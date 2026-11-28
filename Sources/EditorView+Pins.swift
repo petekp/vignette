@@ -172,7 +172,7 @@ extension EditorView {
         let popover = PinPopover(pin: pin, composer: composer, live: live, send: { [weak self] input in self?.handle(.composer(input)) },
                                  zoom: { [weak self] request in self?.onZoom?(request) })
         pinUI.composer = popover
-        popover.show(from: rect, area: area(of: pin.id), of: self, takesKeys: composer.takesKeys)
+        popover.show(from: rect, area: area(of: pin.id), of: self)
     }
 
     /// A comment's delivery changed: the open popover says so.

@@ -59,7 +59,10 @@ the pins' rules are in `pins.md`.
   the tool letters, Delete and the arrows act on the drawing as they would with no popover. None of
   its views takes the focus (`PinPopover.holdNoFocus`), so with Full Keyboard Access on no comment
   shows a focus ring until the person moves into the popover. The
-  field takes the keys when the person clicks into it. Esc closes an open popover before it closes
+  field takes the keys when the person clicks into it, and when they act on the popover in a way that
+  makes the core's `Composer.takesKeys` true: a click on a comment to edit it, a Delete, a Resolve or
+  Reopen, or the pin opened again with a click, Return or a list (`PinPopover.update`). That holds for
+  a click while the popover is still coming up, before `popoverDidShow`. Esc closes an open popover before it closes
   the editor.
 - In the editor, the pointer resting on a pin with a number grows it into a card (`PinHoverCard`),
   while no popover, menu or drag is under way. The card is the teardrop widened, its rim included,

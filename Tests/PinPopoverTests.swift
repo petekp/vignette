@@ -28,6 +28,28 @@ final class PinPopoverTests: XCTestCase {
         trash.performClick(nil)
         XCTAssertEqual(sent, [.delete(0)], "a second press deletes nothing")
     }
+
+    func testAClickOnACommentInAPopoverOpenedWithoutTheKeysGivesTheFieldTheKeys() throws {
+        let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 10, y: 10)), comments: [Pin.Comment(text: "First")])
+        let popover = PinPopover(pin: pin, composer: EditorCore.Composer(pin: pin.id, draft: "", takesKeys: false),
+                                 live: PinLiveComments(), send: { _ in }, zoom: { _ in })
+        var content: NSView = popover.field
+        while let superview = content.superview { content = superview }
+        let popoverWindow = ClickedWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
+        popoverWindow.isReleasedWhenClosed = false
+        popoverWindow.contentView = content
+        defer { popoverWindow.close() }
+
+        popover.update(pin, composer: EditorCore.Composer(pin: pin.id, editing: 0, draft: "First"), live: PinLiveComments())
+
+        XCTAssertNotNil(popover.field.currentEditor(), "the field has the keys")
+    }
+}
+
+private final class ClickedWindow: NSWindow {
+    private var key = false
+    override var isKeyWindow: Bool { key }
+    override func makeKey() { key = true }
 }
 
 private final class KeyWindow: NSWindow {
