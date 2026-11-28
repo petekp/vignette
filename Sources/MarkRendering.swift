@@ -132,7 +132,7 @@ final class AgentLogos: @unchecked Sendable {
     }
 
     private static func bitmap(of key: String) -> CGImage? {
-        let logo = key.isEmpty ? nil : Bundle.main.url(forResource: key, withExtension: "svg", subdirectory: "agents").flatMap { NSImage(contentsOf: $0) }
+        let logo = Agent.logoURL(for: key).flatMap { NSImage(contentsOf: $0) }
         guard let image = logo ?? NSImage(systemSymbolName: Agent.fallbackSymbol, accessibilityDescription: nil),
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,

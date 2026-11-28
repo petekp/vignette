@@ -31,11 +31,11 @@ extension AgentPlugin {
     // MARK: The person's own folders in a test launch
 
     /// Whether this is a test launch and `folder` is one of the person's own agent folders (`.claude`,
-    /// `.codex` and `.agents` of `personHome`) or inside one, compared by `Launch.comparablePath`.
+    /// `.codex`, `.gemini` and `.agents` of `personHome`) or inside one, compared by `Launch.comparablePath`.
     static func isPersons(_ folder: URL, environment: [String: String], personHome: URL) -> Bool {
         guard Launch.isTest(in: environment) else { return false }
         let path = Launch.comparablePath(folder)
-        return [".claude", ".codex", ".agents"].contains { name in
+        return [".claude", ".codex", ".gemini", ".agents"].contains { name in
             let own = Launch.comparablePath(personHome.appendingPathComponent(name))
             return path == own || path.hasPrefix(own + "/")
         }

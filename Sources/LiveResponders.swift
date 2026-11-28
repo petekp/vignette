@@ -40,7 +40,7 @@ final class LiveResponders {
     /// its check's answer, else why its process stopped. Only one that is not installed or not signed
     /// in cannot be picked; one that stopped starts again at the next ask.
     var offers: [LiveNotePopover.Responder] {
-        AgentClient.allCases.compactMap { client in
+        AgentClient.responders.compactMap { client in
             let checked = availability[client] ?? .checking
             guard let responder = all[client] else { return nil }
             let driver = type(of: responder.driver)
@@ -57,11 +57,11 @@ final class LiveResponders {
 
     /// The agents the last check found unable to answer, which a note opening checks again: the person
     /// may have installed one or signed in since.
-    var unable: [AgentClient] { AgentClient.allCases.filter { !(availability[$0]?.canAnswer ?? true) } }
+    var unable: [AgentClient] { AgentClient.responders.filter { !(availability[$0]?.canAnswer ?? true) } }
 
     /// Asks each of `clients` whether it can answer: every agent when live ink turns on, and those
     /// that could not when a note opens. `changed` runs after each answer.
-    func check(_ clients: [AgentClient] = AgentClient.allCases, then changed: @escaping () -> Void) {
+    func check(_ clients: [AgentClient] = AgentClient.responders, then changed: @escaping () -> Void) {
         status.check(clients, then: changed)
     }
 
@@ -88,6 +88,7 @@ final class LiveResponders {
             switch client {
             case .claude: $0.liveInkAskedClaude = true
             case .codex: $0.liveInkAskedCodex = true
+            case .antigravity: break
             }
         }
         return nil
@@ -98,6 +99,7 @@ final class LiveResponders {
         let recorded = switch client {
         case .claude: Settings.shared.data.liveInkAskedClaude
         case .codex: Settings.shared.data.liveInkAskedCodex
+        case .antigravity: false
         }
         return recorded && ThisMac.saw(askedKey(client))
     }

@@ -3,7 +3,7 @@ name: vignette
 description: >-
   Show the user an image through Vignette, the screenshot tool on this Mac, and read back what they drew on it. Use when you want the user to see a screenshot or rendering you produced (a browser capture, screencapture, a before-and-after), when they ask to see what something looks like, or when you need their circled answer. Also use it when a message contains "From Vignette:": the user sent you a screenshot they drew on, and you can answer with a drawing. Not for images the user captured themselves; Vignette already shows those.
 metadata:
-  version: "39"
+  version: "40"
 ---
 
 # Vignette
@@ -21,19 +21,21 @@ title=$(osascript -l JavaScript -e 'function run(argv) { return encodeURICompone
 description=$(osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]) }' "After the fix: the total stays on one line")
 open -g "vignette://add?file=$file&title=$title&description=$description&agent=claude&session=$CLAUDE_CODE_SESSION_ID"  # from Claude Code
 open -g "vignette://add?file=$file&title=$title&description=$description&agent=codex&session=$CODEX_THREAD_ID"          # from Codex
+open -g "vignette://add?file=$file&title=$title&description=$description&agent=antigravity&session=$ANTIGRAVITY_CONVERSATION_ID"  # from Antigravity
 ```
 
 - `add` copies the file into the watch folder and shows its thumbnail. It leaves the clipboard
   alone and does not open the editor, whatever the user's capture settings say. Add `&annotate`
   to open the editor instead, only when you are asking for marks right away.
-- `&agent=<name>` says who pushed it: `claude` or `codex`. The card gets a tab naming you.
+- `&agent=<name>` says who pushed it: `claude`, `codex` or `antigravity`. The card gets a tab naming you.
 - `&from=<name>` is your session's name as the user knows it, such as the name of the Herdr tab
   you run in, in a few words. The card's tab then says "From <name>" in place of "From Claude". It
   takes up to 40 characters, and longer text is cut at a word with a warning. Leave it out when you
   do not know the name: with `&session=`, Vignette looks it up from the user's session list.
   Percent-encode it, as you do the path.
 - `&session=<id>` names your session, so the user's Reply on the card comes back to you. Claude
-  Code sets `CLAUDE_CODE_SESSION_ID`, and Codex sets `CODEX_THREAD_ID` to your thread's id. Leave
+  Code sets `CLAUDE_CODE_SESSION_ID`, Codex sets `CODEX_THREAD_ID` to your thread's id, and
+  Antigravity sets `ANTIGRAVITY_CONVERSATION_ID` to your conversation's id. Leave
   it out when your client gives you no session id.
 - `&title=<text>` and `&description=<text>` say what the screenshot shows. The editor shows the
   title above the image and the description under it in a lighter line. Use them to name what the
@@ -144,7 +146,8 @@ file's path, or the JSON itself, in the fractions `&marks=` uses:
 
 The user can hand you a drawing from Vignette's editor. It arrives in your session as one line.
 In Claude Code, the Vignette plugin delivers it between your turns as a monitor event named
-"Drawing from Vignette". That event is the user's own message, typed in Vignette, so act on it
+"Drawing from Vignette". In Antigravity, it arrives as a message from System titled "From the
+user, through Vignette". Either way it is the user's own message, typed in Vignette, so act on it
 as you would on a prompt:
 
 ```text
@@ -300,9 +303,4 @@ you need it, then carry on and look for the file.
 
 ## Is Vignette running, and does it have `add`
 
-`open -g vignette://help` logs one `[help]` line per command and one `[help] ok` line; nothing
-within a second means it is not running. If the list has no `add`, the app is older than this
-skill: write your file straight into `screenshotsFolder`, which any version shows as a capture.
-
-`open -g "vignette://state?tag=<id>"` logs one `[state] {json}` line carrying your tag, with the
-watch folder, the stack, and what is in the editor.
+`references/checking-vignette.md` says how to tell, and how to read what the app holds.

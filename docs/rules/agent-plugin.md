@@ -10,8 +10,17 @@
   command line tool (`PluginHost`): `claude plugin marketplace add`, then `claude plugin install
   … --scope user`; `codex plugin marketplace add`, then `codex plugin add`. Claude Code reads a
   folder marketplace in place. Codex copies the plugin into its cache, so its update is `codex
-  plugin add` again. A root is `~/.claude` or `~/.codex`, or where `CLAUDE_CONFIG_DIR` and
-  `CODEX_HOME` point, and only one that exists. A launch with `VIGNETTE_SETTINGS` never gets the
+  plugin add` again. Antigravity installs with `agy plugin install <dir>`, which copies the plugin
+  into `~/.gemini/config/plugins/<name>`, so its update is the same command, and its removal is
+  `agy plugin uninstall <name>`. agy has no variable for its folder, so for a root other than
+  `~/.gemini/config` it runs with `HOME` set to the folder holding that root's `.gemini`. Its plugin is its own, `antigravity/<scheme>/` in the marketplace:
+  Claude Code's manifest under the URL scheme's name, and the skill, nothing else. The shared
+  plugin's root `plugin.json` carries an Agent Plugins `$schema`, which has Antigravity load its
+  hooks, and those hooks are Claude Code's. `agy plugin list --json` gives the installed version,
+  and `config.json`'s `plugins` map says whether it is off. Antigravity had no skill before the
+  plugin, so nothing is migrated there. A root is `~/.claude`, `~/.codex` or `~/.gemini/config`, or
+  where `CLAUDE_CONFIG_DIR` and `CODEX_HOME` point, and only one that exists. `.gemini` is one of
+  the person's own folders (`AgentPlugin.isPersons`). A launch with `VIGNETTE_SETTINGS` never gets the
   person's own two, whatever the environment names (`AgentPlugin.guarded`, found from the user
   database, which `CFFIXED_USER_HOME` does not move). Vignette never reads or removes the person's
   `~/.agents` either, and `install(into:)` and `remove(from:)` refuse the person's own folders, which
@@ -34,7 +43,7 @@
   `appEnvironment` included, in `Sources/AgentPlugin*.swift`. It fails a test that builds
   `AgentPlugins()` or reads `AgentPlugin.app…` or the static `claudeRoot`.
   `root(of:)` keeps its default until `CodexConnection.isLoaded` passes an environment. The live
-  check is `install-skill?root=<dir>` (debug only, a folder named `.claude` or `.codex`). A test copy
+  check is `install-skill?root=<dir>` (debug only, a folder named `.claude` or `.codex`, or a `config` in a `.gemini`). A test copy
   launched with `CFFIXED_USER_HOME` installs into its scratch home, as the end-to-end copies do.
   The Codex app's own codex needs nothing from `HOME`. A vite-plus shim does: it finds its package
   through `HOME`, so a test that runs one links

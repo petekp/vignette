@@ -6,7 +6,13 @@ struct PinLiveComments: Equatable {
     var working: AgentClient?
 
     /// What a person calls the agent in these words.
-    static func name(of client: AgentClient) -> String { client == .claude ? "Claude" : "Codex" }
+    static func name(of client: AgentClient) -> String {
+        switch client {
+        case .claude: "Claude"
+        case .codex: "Codex"
+        case .antigravity: "Antigravity"
+        }
+    }
 }
 
 extension CommentDeliveries.Shown {

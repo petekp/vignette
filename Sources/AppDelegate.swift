@@ -60,8 +60,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         callbacks: { [unowned self] in self.setupCallbacks(protectedArea: ScreenshotWatcher.protectedArea(of: self.watchFolder)) })
     let settings = Settings.shared
     var watchFolder: URL { settings.data.folderURL }
-    /// One map, so Send submits through the same connections it lists.
-    static let connections: [AgentClient: any AgentConnection] = [.claude: ClaudeCodeConnection(), .codex: CodexConnection()]
     /// Sending drawings to agent sessions and taking their drawings back. See ScreenshotRequests.
     let requests = ScreenshotRequests(root: ScreenshotRequests.defaultRoot, connections: AppDelegate.connections)
     let commentDeliveries = CommentDeliveries(store: CommentDeliveries.defaultStore, connections: AppDelegate.connections)
@@ -345,7 +343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         }
         let roots = request.root.map { [$0] } ?? AgentPlugin.appRoots()
         guard !roots.isEmpty else {
-            Commands.error("install-skill", .noAgent, "no .claude or .codex in this home folder"); return
+            Commands.error("install-skill", .noAgent, "no agent folder in this home folder"); return
         }
         installAgentPlugin(into: roots) { results in
             let detail = results.filter { ![.absent].contains($0.outcome) }

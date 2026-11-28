@@ -11,7 +11,7 @@ struct AgentName: View {
     /// One line under the name, the most pressing first.
     private var note: String? {
         if let working { return working ? "Installing…" : "Removing…" }
-        if !row.hasTool { return "Needs the `\(row.client == .claude ? "claude" : "codex")` command, which Vignette can't find." }
+        if !row.hasTool { return "Needs the `\(PluginHost.tool(for: row.client))` command, which Vignette can't find." }
         // Claude Code reads its plugins when a session starts.
         if justInstalled && row.client == .claude { return "Sessions already open need `/reload-plugins` to use it." }
         return nil

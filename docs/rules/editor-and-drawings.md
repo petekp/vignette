@@ -47,7 +47,7 @@
   draws the tag with `NoteTag.draw` under its words, wraps at the layout's `wrapWidth`, and sets
   every line's baseline from `TextLayout` through its layout manager's delegate, so typing and the
   drawn text meet within half a point. The badge's logo comes from `AgentLogos`, which rasterizes
-  `Resources/agents/<name>.svg` once so any thread can draw it.
+  the logo `Agent.logoURL(for:)` names once so any thread can draw it.
 - Pins, their teardrops, their popover and an area's outline have their own rules:
   `docs/rules/pins.md`.
 - `MarkLayers` is the one on-screen drawer for a drawing's marks: the editor (`EditorPicture`), a card

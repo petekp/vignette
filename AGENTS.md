@@ -61,7 +61,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   and `pin-popover.md`. `docs/editor.md` is how the editor behaves.
 - Before changing code that decodes or holds an image, read `docs/rules/memory.md`.
 - Before changing Send, a send's notice on its card, or a session list (`CardNotices.swift`,
-  `AgentAddress.swift`, `AgentConnection.swift`, `CodexConnection.swift`, `ClaudeInbox.swift`, `ClaudeReadRule.swift`,
+  `AgentAddress.swift`, `*Connection.swift`, `AntigravityServer.swift`, `ClaudeInbox.swift`, `ClaudeReadRule.swift`,
   `ClaudeSessionStart.swift`, `AppServer*.swift`, `HerdrFocus.swift`, `SessionListing.swift`,
   `SessionStarts.swift`, `SessionPlaces.swift`, `SendGrace.swift`, `SendOverlay.swift`, `CodexQueue.swift`,
   `SubmissionOutcome.swift`, `Subprocess.swift`), read `docs/rules/send.md`.
@@ -152,10 +152,10 @@ Before you drive the app:
 - Never send a synthetic Esc to close the stack or the annotator outside a gated end-to-end
   scenario. Use `vignette://dismiss` and `vignette://cancel`.
 - Delete test files from the watch folder afterwards. It is the user's real screenshot folder.
-- A test copy never touches the person's own `~/.claude`, `~/.codex` and `~/.agents`, or the
+- A test copy never touches the person's own `~/.claude`, `~/.codex`, `~/.gemini` and `~/.agents`, or the
   folders under `~/Library` their own app stores data in. It neither registers nor removes a login
-  item, runs no updater unless `VIGNETTE_FEED` names a feed, and runs no codex, claude, herdr-app or
-  hc unless a `VIGNETTE_*` variable names one. Each of these gates reads `Launch.isTest`, and
+  item, runs no updater unless `VIGNETTE_FEED` names a feed, and runs no codex, claude, herdr-app,
+  hc or agentapi unless a `VIGNETTE_*` variable names one. Each gate reads `Launch.isTest`;
   `docs/rules/driving-the-app.md` says how each works and what it logs. To test the plugin, also
   launch with `CFFIXED_USER_HOME=<scratch home>`.
 - Stop a test copy by its PID before you launch another copy of the same bundle id: `open -a <copy> <url>`

@@ -45,7 +45,10 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   about 282 pt as two lines, yet draws one, leaving a blank line and the logo below the text, so
   `SessionMenu.setSubtitle` cuts it to fit and the tooltip keeps it whole. `SessionMenuBacking` puts the window colour behind the rows of the menu and each submenu; `QuietSearchField` has no bezel. A Claude Code session is active while the plugin's monitor runs in it,
   and a Codex thread when it was used in the last day, since nothing says which threads the Codex
-  app has open.
+  app has open. An Antigravity conversation is active while its `runState` is running or
+  cancelling, or when it was used in the last day, and its row says working while it runs. Its row
+  shows Antigravity's colour arch, `Resources/agents/antigravity.png`, and its tooltip names its
+  project.
   The target's menu is an `NSMenu` (`showTargetMenu`), since SwiftUI's `Menu`
   cannot be opened from a key. A press on the target opens it at once, as on a macOS pop-up button:
   the bar's panel opens it before SwiftUI's button, which acts on the release, sees the press (`ToolbarPanel.onPressMenu`,

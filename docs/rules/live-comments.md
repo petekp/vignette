@@ -33,7 +33,8 @@ pins themselves, `send.md` how a line reaches a session, and ADR 0035 why it wor
   brackets, with each pin's id, the comment's id and its place in percent. It names the
   screenshot's path and the skill's `references/live-comments.md`. It goes through the same
   connection a send does (`AgentConnection.submit`): into the Claude Code session's inbox as a
-  `.line`, or into the Codex thread's queue with `codex queue`. Both are read between turns. No
+  `.line`, into the Codex thread's queue with `codex queue`, or to the Antigravity conversation with
+  `agentapi send-message`, which a running conversation takes when its turn ends. All are read between turns. No
   image goes, since the session can read the file and `vignette://comments`.
 - Each line is a delivery in its own store, `comment-deliveries.json` in the app's Application
   Support folder (`CommentDeliveries`), never in Send's request records. A delivery holds the

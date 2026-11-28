@@ -68,7 +68,12 @@ final class SetupLabModel: ObservableObject {
 
         func agents(over mac: [AgentPluginStatus]) -> [AgentPluginStatus] {
             AgentClient.allCases.compactMap { client in
-                guard let state = client == .claude ? claude : codex else { return mac.first { $0.client == client } }
+                let simulated: AgentState? = switch client {
+                case .claude: claude
+                case .codex: codex
+                case .antigravity: nil
+                }
+                guard let state = simulated else { return mac.first { $0.client == client } }
                 guard state != .absent else { return nil }
                 // With no environment, since CLAUDE_CONFIG_DIR or CODEX_HOME would name a real folder.
                 let root = AgentPlugin.root(of: client, home: Self.home, environment: [:])

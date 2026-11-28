@@ -25,6 +25,7 @@ extension AgentPlugin {
             try retarget(skill: skills.appendingPathComponent(name).appendingPathComponent("SKILL.md"), scheme: marketplace, appName: appName,
                          app: app)
             try Data((inboxRoot.path + "\n").utf8).write(to: plugin.appendingPathComponent("scripts/inbox-root"))
+            try stageAntigravity(from: plugin, into: antigravityFolder(in: staging, name: marketplace), name: marketplace)
             for list in [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"] {
                 try rename(list: staging.appendingPathComponent(list), to: marketplace)
             }
@@ -70,6 +71,23 @@ extension AgentPlugin {
         }
         let quoted = "'" + requestsRoot.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
         try text.replacingOccurrences(of: line, with: "\nrequests_root=\(quoted)\n").write(to: reply, atomically: false, encoding: .utf8)
+    }
+
+    /// Antigravity's plugin, from the staged one: Claude Code's manifest under the plugin's name, and the
+    /// skill as it was staged. The root `plugin.json` is not used: its `$schema` has Antigravity read
+    /// it as an Agent Plugins plugin and run its hooks, which are Claude Code's.
+    private static func stageAntigravity(from plugin: URL, into folder: URL, name: String) throws {
+        let data = try Data(contentsOf: plugin.appendingPathComponent(".claude-plugin/plugin.json"))
+        guard var manifest = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "the plugin's .claude-plugin/plugin.json is not an object"])
+        }
+        manifest["name"] = name
+        let skills = folder.appendingPathComponent("skills")
+        try FileManager.default.createDirectory(at: skills, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
+            .write(to: folder.appendingPathComponent("plugin.json"))
+        try FileManager.default.copyItem(at: plugin.appendingPathComponent("skills/\(self.name)"),
+                                         to: skills.appendingPathComponent(self.name))
     }
 
     /// Sets a marketplace list's top-level `name`.

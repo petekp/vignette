@@ -20,12 +20,13 @@ enum Agent {
     }
 
     /// Where the session a file came from is stored, whether a push or live ink recorded it: a
-    /// Claude Code session, or a Codex thread. These names are a contract on files already in
-    /// people's folders.
+    /// Claude Code session, a Codex thread, or an Antigravity conversation. These names are a
+    /// contract on files already in people's folders.
     private static func attribute(for client: AgentClient) -> String {
         switch client {
         case .claude: return Identity.bundleID + ".session"
         case .codex: return Identity.bundleID + ".thread"
+        case .antigravity: return Identity.bundleID + ".conversation"
         }
     }
 
@@ -38,7 +39,7 @@ enum Agent {
     }
 
     /// The session a push names: `session=` as the address of `agent=`'s client, a Claude Code
-    /// session for `claude` and a Codex thread for `codex`. Nil for another agent, or for a
+    /// session for `claude`, a Codex thread for `codex` and a conversation for `antigravity`. Nil for another agent, or for a
     /// `session=` that is not a session id.
     static func pushOrigin(agent: String?, session: String?) -> AgentAddress? {
         guard let id = cleanSession(session), let client = agent.flatMap({ AgentClient(rawValue: $0.lowercased()) }) else { return nil }
@@ -233,12 +234,21 @@ enum Agent {
         return "From " + first.uppercased() + trimmed.dropFirst()
     }
 
-    /// The vendor's logo, `Resources/agents/<name>.svg` in the bundle, or nil for a vendor without one.
-    /// Loaded once per name; the SVG is rasterized by AppKit at the size it is drawn.
+    /// The vendor's logo file in the bundle: `Resources/agents/<name>.svg`, else `<name>.png` for a mark
+    /// that exists only as a picture, such as Antigravity's gradient arch. Nil for a vendor without one.
+    static func logoURL(for name: String) -> URL? {
+        let key = name.lowercased()
+        guard !key.isEmpty else { return nil }
+        return Bundle.main.url(forResource: key, withExtension: "svg", subdirectory: "agents")
+            ?? Bundle.main.url(forResource: key, withExtension: "png", subdirectory: "agents")
+    }
+
+    /// The vendor's logo (`logoURL(for:)`), or nil for a vendor without one. Loaded once per name; an SVG
+    /// is rasterized by AppKit at the size it is drawn.
     @MainActor static func logo(for name: String) -> NSImage? {
         let key = name.lowercased()
         if let cached = logos[key] { return cached }
-        let image = Bundle.main.url(forResource: key, withExtension: "svg", subdirectory: "agents").flatMap { NSImage(contentsOf: $0) }
+        let image = logoURL(for: key).flatMap { NSImage(contentsOf: $0) }
         image?.isTemplate = oneColourLogos.contains(key)
         logos[key] = .some(image)
         return image
@@ -262,11 +272,11 @@ enum Agent {
     static let fallbackSymbol = "cpu"
 
     /// Whether the bundle holds a logo for the vendor named `name`, in any case.
-    static func hasLogo(_ name: String) -> Bool {
-        !name.isEmpty && Bundle.main.url(forResource: name.lowercased(), withExtension: "svg", subdirectory: "agents") != nil
-    }
+    static func hasLogo(_ name: String) -> Bool { logoURL(for: name) != nil }
 
     /// The colour of each vendor's pins, by lower-case name. Claude's is the fill of `claude.svg`.
-    /// Codex's logo is one black shape, so its pins are black. A vendor not listed takes `ui.agentColor`.
-    static let brandColors: [String: SRGB] = ["claude": SRGB(hex: "#d97757")!, "codex": SRGB(hex: "#000000")!]
+    /// Codex's logo is one black shape, so its pins are black. Antigravity's is the blue of most of its
+    /// arch. A vendor not listed takes `ui.agentColor`.
+    static let brandColors: [String: SRGB] = ["claude": SRGB(hex: "#d97757")!, "codex": SRGB(hex: "#000000")!,
+                                              "antigravity": SRGB(hex: "#3b8bfd")!]
 }
