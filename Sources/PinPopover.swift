@@ -47,8 +47,11 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     var fieldHeight: NSLayoutConstraint?
     /// Closed by the core, so the popover's own close says nothing back.
     private var closing = false
-    /// The view that keeps the keys while the popover the editor opened on its own comes up.
+    /// The view the popover opened from, which keeps the keys while `takesKeys` is false.
     private weak var keepsKeys: NSView?
+    /// False while the popover the editor opened on its own leaves the keys with the editor, until
+    /// the person acts on it.
+    private var takesKeys: Bool
 
     /// `zoom` takes the editor's zoom keys while the field has the keys.
     init(pin: Pin, composer: EditorCore.Composer, live: PinLiveComments, send: @escaping (EditorCore.ComposerInput) -> Void,
@@ -57,6 +60,7 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         self.send = send
         let ui = Settings.shared.data.ui
         resolveControls = PinResolveControls(width: Self.rowWidth)
+        takesKeys = composer.takesKeys
         column = PinPopoverColumn(width: Self.width, inset: Self.inset, spacing: ui.pinPopoverSpacing)
         super.init()
         field.isBezeled = false
@@ -103,8 +107,8 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
 
     /// Opens by the pin's teardrop, `rect` in `view`, as `PinPopoverPlace` says from the pin's `area`
     /// and the room on the screen. With `takesKeys` false the keys stay with `view`'s window until
-    /// the person clicks into the popover.
-    func show(from rect: CGRect, area: CGRect?, of view: NSView, takesKeys: Bool) {
+    /// the person acts on the popover.
+    func show(from rect: CGRect, area: CGRect?, of view: NSView) {
         let onScreen = view.window.map { $0.convertToScreen(view.convert(rect, to: nil)) }
         let screen = view.window?.screen?.visibleFrame
         let roomOnRight = onScreen.flatMap { drop in screen.map { drop.maxX + PinPopoverPlace.reach(width: Self.width) <= $0.maxX } } ?? true
@@ -124,14 +128,13 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     func popoverDidShow(_ notification: Notification) {
         rim.popoverShown()
         holdNoFocus()
-        keepsKeys = nil
     }
 
     /// Opened without the keys, the popover focuses none of its views, so with Full Keyboard Access
     /// on no comment shows a focus ring before the person moves there, and the view it opened from
     /// is the first responder again, so the tool letters and Esc reach the editor.
     private func holdNoFocus() {
-        guard let keepsKeys, let window = keepsKeys.window else { return }
+        guard !takesKeys, let keepsKeys, let window = keepsKeys.window else { return }
         field.window?.makeFirstResponder(nil)
         window.makeKey()
         window.makeFirstResponder(keepsKeys)
@@ -165,16 +168,25 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         if field.stringValue != composer.draft { field.stringValue = composer.draft }
         let stateChanged = shownState.map { $0.resolved != pin.resolved || $0.number != pin.number } ?? true
         if stateChanged { showState(of: pin, over: duration) }
-        if stateChanged || shown?.comments != pin.comments || shown?.editing != composer.editing || self.live != live {
+        let rowsChanged = stateChanged || shown?.comments != pin.comments || shown?.editing != composer.editing || self.live != live
+        if rowsChanged {
             shown = (pin.comments, composer.editing)
             self.live = live
             showComments(of: pin, editing: composer.editing, over: duration)
-            // A row, or a button on it, pressed from the keyboard had the focus, and went with the rows.
-            if let window = field.window, window.isKeyWindow, field.currentEditor() == nil {
-                let focus = window.firstResponder as? NSView
-                let focusIsShown = focus.map { view in (rows + [self.composer]).contains { view.isDescendant(of: $0) } } ?? false
-                if !focusIsShown { window.makeFirstResponder(field) }
-            }
+        }
+        // The person acted on a popover the editor opened without the keys, perhaps while it was still
+        // coming up, before `popoverDidShow`.
+        let tookKeys = composer.takesKeys && !takesKeys
+        if tookKeys {
+            takesKeys = true
+            field.window?.makeKey()
+        }
+        // The field takes the keys unless a view still shown holds them: a row, or a button on it,
+        // pressed from the keyboard may have gone with the rows.
+        if rowsChanged || tookKeys, let window = field.window, window.isKeyWindow, field.currentEditor() == nil {
+            let focus = window.firstResponder as? NSView
+            let focusIsShown = focus.map { view in (rows + [self.composer]).contains { view.isDescendant(of: $0) } } ?? false
+            if !focusIsShown { window.makeFirstResponder(field) }
         }
         showPlaceholder(resolved: pin.isResolved, over: duration)
         showPostable(over: duration)
