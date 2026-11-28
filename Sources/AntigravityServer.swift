@@ -59,8 +59,7 @@ enum AntigravityServer {
         var unreadable: String?
         for name in names {
             let file = folder.appendingPathComponent(name)
-            guard let data = try? Data(contentsOf: file),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            guard let object = object(try? Data(contentsOf: file)) else {
                 unreadable = "\(name) is not JSON"
                 continue
             }
@@ -144,6 +143,10 @@ enum AntigravityServer {
     static func listBody() -> Data { json(["pageSize": listLimit]) }
     static func getBody(_ id: String) -> Data { json(["conversationId": id]) }
 
+    private static func object(_ data: Data?) -> [String: Any]? {
+        data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
     private static func json(_ object: [String: Any]) -> Data {
         (try? JSONSerialization.data(withJSONObject: object)) ?? Data("{}".utf8)
     }
@@ -165,13 +168,13 @@ enum AntigravityServer {
 
     /// The conversations of a `ListConversations` answer; nil when it is not one.
     static func conversations(in data: Data) -> [Conversation]? {
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard let object = object(data) else { return nil }
         return ((object["conversations"] as? [[String: Any]]) ?? []).compactMap(conversation)
     }
 
     /// The conversation of a `GetConversation` answer; nil when it is not one.
     static func conversation(in data: Data) -> Conversation? {
-        (try? JSONSerialization.jsonObject(with: data) as? [String: Any]).flatMap(conversation)
+        object(data).flatMap(conversation)
     }
 
     static func conversation(_ object: [String: Any]) -> Conversation? {
@@ -217,8 +220,7 @@ enum AntigravityServer {
     static func project(_ id: String, in gemini: URL) -> Project? {
         guard !id.isEmpty, !id.hasPrefix("."), !id.contains("/") else { return nil }
         let file = projectsFolder(in: gemini).appendingPathComponent("\(id).json")
-        guard let data = try? Data(contentsOf: file),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard let object = object(try? Data(contentsOf: file)) else { return nil }
         let resources = (object["projectResources"] as? [String: Any])?["resources"] as? [[String: Any]] ?? []
         let folder = resources.lazy.flatMap { $0.values.compactMap { ($0 as? [String: Any])?["folderUri"] as? String } }
             .compactMap { URL(string: $0) }.first { $0.isFileURL }?.path
@@ -240,15 +242,15 @@ enum AntigravityServer {
 
     static func agentapi(gemini: URL?, environment: [String: String] = ProcessInfo.processInfo.environment,
                          exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> Command? {
-        if Launch.isTest(in: environment) {
-            return environment["VIGNETTE_AGENTAPI"].flatMap { exists($0) ? Command(binary: $0) : nil }
+        var prefix: [String] = []
+        let binary = AgentTools.forSessions("VIGNETTE_AGENTAPI", environment: environment, exists: exists) {
+            if let wrapper = gemini?.appendingPathComponent("antigravity/bin/agentapi").path, exists(wrapper) { return wrapper }
+            prefix = ["agentapi"]
+            let server = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?
+                .appendingPathComponent("Contents/Resources/bin/language_server").path
+            return server.flatMap { exists($0) ? $0 : nil }
         }
-        if let wrapper = gemini?.appendingPathComponent("antigravity/bin/agentapi").path, exists(wrapper) {
-            return Command(binary: wrapper)
-        }
-        let server = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?
-            .appendingPathComponent("Contents/Resources/bin/language_server").path
-        return server.flatMap { exists($0) ? Command(binary: $0, prefix: ["agentapi"]) : nil }
+        return binary.map { Command(binary: $0, prefix: prefix) }
     }
 
     /// The argv after the command, built as a list: a line with quotes or spaces is one element.

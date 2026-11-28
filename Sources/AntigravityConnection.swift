@@ -37,6 +37,10 @@ struct AntigravityConnection: AgentConnection {
         AntigravityServer.find(in: gemini, isRunning: isRunning)
     }
 
+    private func get(_ id: String, from hub: AntigravityServer.Hub) -> AntigravityServer.Answer {
+        call(hub, "GetConversation", AntigravityServer.getBody(id))
+    }
+
     func destinations() -> [AgentDestination] { destinations(including: []) }
 
     /// The conversations changed last, and each in `ids` the list does not hold, read by its id. An
@@ -50,7 +54,7 @@ struct AntigravityConnection: AgentConnection {
             return []
         }
         for id in ids where !found.contains(where: { $0.id == id }) {
-            if case .ok(let data) = call(hub, "GetConversation", AntigravityServer.getBody(id)),
+            if case .ok(let data) = get(id, from: hub),
                let conversation = AntigravityServer.conversation(in: data) { found.append(conversation) }
         }
         var projects: [String: AntigravityServer.Project] = [:]
@@ -91,17 +95,15 @@ struct AntigravityConnection: AgentConnection {
         let hub: AntigravityServer.Hub
         switch self.hub() {
         case .hub(let found): hub = found
-        case .none where gemini != nil && appIsRunning():
-            return .notSubmitted(code: .noAgent, detail: "Antigravity runs, but no hub file names its server", reason: Self.unreachable)
-        case .none:
-            return .destinationChanged(detail: "no Antigravity server is running", reason: Self.notRunning)
-        case .unreadable(let why) where appIsRunning():
-            return .notSubmitted(code: .noAgent, detail: why, reason: Self.unreachable)
-        case .unreadable(let why):
+        case let missing:
+            let why = if case .unreadable(let why) = missing { why } else { "no hub file names a running server" }
+            if gemini != nil && appIsRunning() {
+                return .notSubmitted(code: .noAgent, detail: "Antigravity runs, but \(why)", reason: Self.unreachable)
+            }
             return .destinationChanged(detail: "no Antigravity server is running; \(why)", reason: Self.notRunning)
         }
         // The guard: the server has to have this conversation now. send-message would take any id.
-        switch call(hub, "GetConversation", AntigravityServer.getBody(id)) {
+        switch get(id, from: hub) {
         case .ok(let data):
             guard let conversation = AntigravityServer.conversation(in: data) else {
                 return .notSubmitted(code: .sendFailed, detail: "GetConversation answered with no conversation", reason: Self.unreachable)
@@ -109,10 +111,9 @@ struct AntigravityConnection: AgentConnection {
             if conversation.archived { return .destinationChanged(detail: "conversation=\(id) archived", reason: Self.archived) }
         case .refused(404, let body) where AntigravityServer.isNotFound(body):
             return .destinationChanged(detail: "conversation=\(id) not found: \(body)", reason: Self.notFound)
-        case .refused(let status, let body) where status >= 500:
-            return .notSubmitted(code: .sendFailed, detail: "GetConversation \(status): \(body)", reason: Self.noAnswer)
         case .refused(let status, let body):
-            return .notSubmitted(code: .sendFailed, detail: "GetConversation \(status): \(body)", reason: Self.unreachable)
+            return .notSubmitted(code: .sendFailed, detail: "GetConversation \(status): \(body)",
+                                 reason: status >= 500 ? Self.noAnswer : Self.unreachable)
         case .unreachable(let why):
             return .notSubmitted(code: .sendFailed, detail: "GetConversation: \(why)", reason: Self.noAnswer)
         }
@@ -138,7 +139,7 @@ struct AntigravityConnection: AgentConnection {
     /// send can be that earlier turn.
     func turn(of destination: AgentDestination) -> SessionTurn? {
         guard case .antigravityConversation(let id) = destination.address, case .hub(let hub) = hub(),
-              case .ok(let data) = call(hub, "GetConversation", AntigravityServer.getBody(id)) else { return nil }
+              case .ok(let data) = get(id, from: hub) else { return nil }
         return AntigravityServer.turn(of: AntigravityServer.conversation(in: data)?.runState)
     }
 }
