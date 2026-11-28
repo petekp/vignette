@@ -36,7 +36,8 @@ the pins' rules are in `pins.md`.
   placeholder, fade out over what replaces them (`PopoverFade`), and so do the ✓'s symbol and the
   rim's colour. A row stays the same view while it shows the same thing, a comment's row while its
   comment is there (`PinPopover.showComments`), so a change moves only what changed. A row fading out
-  takes no presses and is gone from VoiceOver.
+  takes no presses, from the pointer or the keyboard, and is gone from VoiceOver. When the keyboard
+  focus was on it or on its ✓ or trash, the field takes the focus (`PinPopover.update`).
 - The pin's first comment shown ends its top line with a ✓ before its trash (`ResolveAction`).
   On an open pin it shows with the trash, while the pointer or the keyboard focus is on that
   comment or on them. It resolves the

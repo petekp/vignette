@@ -41,6 +41,7 @@ extension PinPopover {
         } else {
             working = nil
         }
+        for (id, row) in commentRows where rowsNow[id] !== row { row.clearActions() }
         commentRows = rowsNow
         separators = separatorsNow
         self.rows = rows
