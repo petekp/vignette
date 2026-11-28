@@ -1,8 +1,9 @@
 import Foundation
 
-/// The plugin Vignette installs into Claude Code and Codex. It carries the agent skill, and for
-/// Claude Code the monitor and hooks that deliver a drawing sent from Vignette into a running
-/// session (`ClaudeCodeConnection`, docs/claude-code-without-herdr-2026-09-27.md).
+/// The plugin Vignette installs into Claude Code, Codex and Antigravity. It carries the agent skill,
+/// and for Claude Code the monitor and hooks that deliver a drawing sent from Vignette into a running
+/// session (`ClaudeCodeConnection`, docs/claude-code-without-herdr-2026-09-27.md). Antigravity gets
+/// a plugin of its own that carries the skill alone (`antigravityFolder(in:)`).
 ///
 /// Each agent installs it with its own command line tool, from a marketplace the app writes into its
 /// Application Support folder: the bundled `agent-plugin` folder, the bundled skill, and the path of
@@ -12,8 +13,11 @@ import Foundation
 enum AgentPlugin {
     static let name = "vignette"
     static var marketplace: String { Identity.urlScheme }
-    /// The plugin's id in both agents' commands and settings.
+    /// The plugin's id in Claude Code's and Codex's commands and settings.
     static var id: String { "\(name)@\(marketplace)" }
+    /// The plugin's name in Antigravity, which names a plugin by its folder and has no marketplace: the
+    /// URL scheme, so a fork's plugin is its own.
+    static var antigravityName: String { marketplace }
 
     /// The marketplace template in the bundle; nil in a bundle that does not carry it (the test bundle).
     static var bundled: URL? { Bundle.main.url(forResource: "agent-plugin", withExtension: nil) }
@@ -29,6 +33,13 @@ enum AgentPlugin {
         marketplace.appendingPathComponent("plugins").appendingPathComponent(name)
     }
 
+    /// Antigravity's plugin inside a marketplace: a manifest and the skill, nothing else. Antigravity
+    /// would read the Claude Code plugin's hooks under the Agent Plugins spec, and they run Claude
+    /// Code's inbox scripts. `agy plugin install` names the plugin by this folder.
+    static func antigravityFolder(in marketplace: URL, name: String = antigravityName) -> URL {
+        marketplace.appendingPathComponent("antigravity").appendingPathComponent(name)
+    }
+
     /// The `version` in the plugin's Claude Code manifest, which the Codex manifest repeats.
     static func version(inMarketplace folder: URL) -> String? {
         let manifest = pluginFolder(in: folder).appendingPathComponent(".claude-plugin/plugin.json")
@@ -39,8 +50,9 @@ enum AgentPlugin {
 
     // MARK: The agents
 
-    /// The agents' config folders on this Mac that exist, Claude Code's then Codex's: `~/.claude`
-    /// and `~/.codex`, or where `CLAUDE_CONFIG_DIR` and `CODEX_HOME` point. A test launch never gets
+    /// The agents' config folders on this Mac that exist, Claude Code's, Codex's then Antigravity's:
+    /// `~/.claude`, `~/.codex` and `~/.gemini/config`, or where `CLAUDE_CONFIG_DIR` and `CODEX_HOME`
+    /// point. A test launch never gets
     /// the person's own (`guarded`), so the launch, setup and the Agents tab cannot reach them.
     static func roots(home: URL, environment: [String: String], personHome: URL = AgentPlugin.personHome) -> [URL] {
         existingRoots(home: home, environment: environment).filter { !isGuarded($0, environment: environment, personHome: personHome) }
@@ -76,11 +88,12 @@ enum AgentPlugin {
         switch client {
         case .claude: return environment["CLAUDE_CONFIG_DIR"].map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".claude")
         case .codex: return environment["CODEX_HOME"].map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".codex")
+        case .antigravity: return home.appendingPathComponent(".gemini/config")
         }
     }
 
-    /// Which agent a config folder belongs to: `.claude` and `.codex` by name, and a folder
-    /// `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names by that.
+    /// Which agent a config folder belongs to: `.claude`, `.codex` and `.gemini/config` by name, and a
+    /// folder `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names by that.
     static func client(of root: URL, environment: [String: String]) -> AgentClient? {
         let path = root.standardizedFileURL.path
         if environment["CLAUDE_CONFIG_DIR"].map({ URL(fileURLWithPath: $0).standardizedFileURL.path }) == path { return .claude }
@@ -88,14 +101,17 @@ enum AgentPlugin {
         switch root.lastPathComponent {
         case ".claude": return .claude
         case ".codex": return .codex
+        case "config" where root.deletingLastPathComponent().lastPathComponent == ".gemini": return .antigravity
         default: return nil
         }
     }
 
     /// Whether the agent's own settings have the plugin enabled. These are the files the command line
     /// tools write, read here so a window can ask without running one: Claude Code's `enabledPlugins`
-    /// in `settings.json`, and Codex's `[plugins."<id>"]` table in `config.toml`.
-    static func isInstalled(in root: URL, client: AgentClient, id: String = AgentPlugin.id) -> Bool {
+    /// in `settings.json`, Codex's `[plugins."<id>"]` table in `config.toml`, and for Antigravity the
+    /// plugin's folder under `plugins`, unless `config.json`'s `plugins` map turned it off.
+    static func isInstalled(in root: URL, client: AgentClient, id: String = AgentPlugin.id,
+                            antigravityName: String = AgentPlugin.antigravityName) -> Bool {
         switch client {
         case .claude:
             guard let data = try? Data(contentsOf: root.appendingPathComponent("settings.json")),
@@ -105,6 +121,13 @@ enum AgentPlugin {
         case .codex:
             guard let text = try? String(contentsOf: root.appendingPathComponent("config.toml"), encoding: .utf8) else { return false }
             return codexEnabled(id: id, config: text)
+        case .antigravity:
+            let manifest = root.appendingPathComponent("plugins/\(antigravityName)/plugin.json")
+            guard FileManager.default.fileExists(atPath: manifest.path) else { return false }
+            let config = (try? Data(contentsOf: root.appendingPathComponent("config.json")))
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            let entry = (config?["plugins"] as? [String: Any])?[antigravityName] as? [String: Any]
+            return entry?["enabled"] as? Bool != false
         }
     }
 
@@ -150,137 +173,6 @@ enum AgentPlugin {
         let root: URL
         let outcome: Outcome
         var detail = ""
-    }
-}
-
-/// One agent's command line tool, as the installer runs it. Each step is one call, so a failure
-/// names the step and the tool's own words.
-struct PluginHost {
-    let client: AgentClient
-    /// The agent's config folder.
-    let root: URL
-    /// The tool's `HOME`: the home folder of the `AgentPlugins` that runs it.
-    let home: URL
-    var binary: () -> String?
-    var run: (String, [String], TimeInterval, [String: String]) -> (status: Int32, output: String, timedOut: Bool)? = {
-        Subprocess.run($0, $1, timeout: $2, environment: $3)
-    }
-    var id = AgentPlugin.id
-    var marketplace = AgentPlugin.marketplace
-
-    static let timeout: TimeInterval = 60
-
-    init(client: AgentClient, root: URL, home: URL, binary: (() -> String?)? = nil) {
-        self.client = client
-        self.root = root
-        self.home = home
-        self.binary = binary ?? { PluginHost.binary(for: client) }
-    }
-
-    /// Where Claude Code's installer puts its tool. `AgentTools` looks past these.
-    static let claudePaths = [
-        "\(NSHomeDirectory())/.local/bin/claude", "\(NSHomeDirectory())/.claude/local/claude",
-        "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
-    ]
-
-    static func binary(for client: AgentClient, exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
-        switch client {
-        case .claude: return AgentTools.path("claude", fixed: claudePaths, exists: exists)
-        case .codex: return CodexConnection.binary(exists: exists)
-        }
-    }
-
-    /// `HOME` is `home`, which `CFFIXED_USER_HOME` moves for a test copy; the tool would read the
-    /// real one from the environment. The config folder is passed only when it is not the default
-    /// in that home: `CLAUDE_CONFIG_DIR` also moves Claude Code's `.claude.json` into it.
-    var environment: [String: String] {
-        let defaultRoot = AgentPlugin.root(of: client, home: home, environment: [:])
-        guard root.standardizedFileURL.path != defaultRoot.standardizedFileURL.path else { return ["HOME": home.path] }
-        return ["HOME": home.path, client == .claude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME": root.path]
-    }
-
-    func installArguments(marketplaceFolder: URL) -> [[String]] {
-        switch client {
-        case .claude: return [["plugin", "marketplace", "add", marketplaceFolder.path], ["plugin", "install", id, "--scope", "user"]]
-        case .codex: return [["plugin", "marketplace", "add", marketplaceFolder.path], ["plugin", "add", id]]
-        }
-    }
-
-    /// Claude Code reads a folder marketplace in place, so an update only records the new version.
-    /// Codex copies the plugin into its cache, and adding it again copies the new one.
-    var updateArguments: [[String]] {
-        switch client {
-        case .claude: return [["plugin", "update", id]]
-        case .codex: return [["plugin", "add", id]]
-        }
-    }
-
-    var removeArguments: [[String]] {
-        switch client {
-        case .claude: return [["plugin", "uninstall", id, "--scope", "user"], ["plugin", "marketplace", "remove", marketplace]]
-        case .codex: return [["plugin", "remove", id], ["plugin", "marketplace", "remove", marketplace]]
-        }
-    }
-
-    func install(from marketplaceFolder: URL) -> AgentPlugin.Result {
-        steps(installArguments(marketplaceFolder: marketplaceFolder), done: .installed)
-    }
-
-    func update() -> AgentPlugin.Result { steps(updateArguments, done: .updated) }
-
-    /// A second uninstall fails in Claude Code with "not found in installed plugins", which is the
-    /// state asked for, so it counts as done. So does a marketplace already gone.
-    func remove() -> AgentPlugin.Result {
-        steps(removeArguments, done: .removed) { output in
-            let lower = output.lowercased()
-            return lower.contains("not found") || lower.contains("not installed") || lower.contains("no marketplace")
-        }
-    }
-
-    /// The installed version, from the tool's own list: Claude Code's `plugin list --json` is an
-    /// array of `{id, version}`, Codex's an `installed` array of `{pluginId, version}`.
-    func installedVersion() -> String? {
-        guard let tool = binary(), let listed = run(tool, ["plugin", "list", "--json"], Self.timeout, environment),
-              listed.status == 0 else { return nil }
-        return Self.version(of: id, inList: Data(listed.output.utf8), client: client)
-    }
-
-    static func version(of id: String, inList data: Data, client: AgentClient) -> String? {
-        let text = String(decoding: data, as: UTF8.self)
-        // A tool may print a notice before the JSON.
-        guard let start = text.firstIndex(where: { $0 == "[" || $0 == "{" }),
-              let object = try? JSONSerialization.jsonObject(with: Data(text[start...].utf8)) else { return nil }
-        switch client {
-        case .claude:
-            return (object as? [[String: Any]])?.first { $0["id"] as? String == id }?["version"] as? String
-        case .codex:
-            let installed = (object as? [String: Any])?["installed"] as? [[String: Any]]
-            return installed?.first { $0["pluginId"] as? String == id }?["version"] as? String
-        }
-    }
-
-    private func steps(_ commands: [[String]], done: AgentPlugin.Outcome,
-                       tolerated: (String) -> Bool = { _ in false }) -> AgentPlugin.Result {
-        guard let tool = binary() else {
-            return AgentPlugin.Result(root: root, outcome: .noTool, detail: "no \(client == .claude ? "claude" : "codex") at \(Self.paths(for: client).joined(separator: " ")) or on the login shell's PATH")
-        }
-        for arguments in commands {
-            guard let result = run(tool, arguments, Self.timeout, environment) else {
-                return AgentPlugin.Result(root: root, outcome: .failed, detail: "\(arguments.prefix(3).joined(separator: " ")) did not run")
-            }
-            if result.timedOut {
-                return AgentPlugin.Result(root: root, outcome: .failed, detail: "\(arguments.prefix(3).joined(separator: " ")) did not answer in \(Int(Self.timeout)) s")
-            }
-            if result.status != 0 && !tolerated(result.output) {
-                return AgentPlugin.Result(root: root, outcome: .failed,
-                                          detail: "\(arguments.prefix(3).joined(separator: " ")): \(Subprocess.detail(result.output) ?? "exit \(result.status)")")
-            }
-        }
-        return AgentPlugin.Result(root: root, outcome: done)
-    }
-
-    static func paths(for client: AgentClient) -> [String] {
-        client == .claude ? AgentTools.searched("claude", fixed: claudePaths) : AgentTools.searched("codex", fixed: CodexConnection.binaryPaths)
     }
 }
 

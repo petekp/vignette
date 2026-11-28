@@ -105,7 +105,8 @@ The popover's comments and the hover card are in `pin-popover.md`.
 - Who wrote a pin's first comment is its maker (`Pin.maker`, `PinMaker`), and decides its colour
   everywhere, renderings included. A person's pin is in `ui.personColor`. An agent's is in its
   brand's colour (`Agent.brandColors`): Claude's is the fill of `claude.svg`, `#d97757`, and
-  Codex's is black, as its one-colour logo is. Another agent's pin is in `ui.agentColor`.
+  Codex's is black, as its one-colour logo is. Antigravity's is `#3b8bfd`, the blue that covers
+  most of its arch. Another agent's pin is in `ui.agentColor`.
   `MarkStyle.painting` swaps the brand in for the agents' colour, so every drawer keeps taking
   `.agent`. On screen (`PinFace`), a person's pin wears its number. An agent's pin wears its logo
   in the words' colour, or the first letter of its name when the bundle has no logo for it, or

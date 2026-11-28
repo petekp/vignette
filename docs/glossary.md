@@ -178,7 +178,7 @@ _Avoid_: Transition, animation
 ## Agents
 
 **Agent client**:
-The software running an agent conversation, such as Claude Code or Codex. It is distinct from the
+The software running an agent conversation, such as Claude Code, Codex or Antigravity. It is distinct from the
 model vendor and from the terminal displaying it.
 _Avoid_: Provider when it could mean both an agent client and a terminal host
 
@@ -186,6 +186,16 @@ _Avoid_: Provider when it could mean both an agent client and a terminal host
 One conversation with an agent, including the context it has built up. Showing it in another
 window does not make it a different conversation.
 _Avoid_: Session without qualification, pane, tab, thread when Claude Code is included
+
+**Antigravity conversation**:
+An agent session in Google's Antigravity app, addressed by its conversation id. Antigravity's own
+word is conversation, so Vignette's words for it say conversation, never thread or chat.
+_Avoid_: Antigravity session, thread
+
+**Hub file**:
+The file the Antigravity app writes, `~/.gemini/antigravity/daemon/hub_<port>.json`, naming the
+port and token of its language server. It is the only way in from outside the app, and Google has not
+documented it for other apps (ADR 0036).
 
 **Terminal host**:
 The application or multiplexer holding terminal panes, such as the Herdr app. A pane can show different

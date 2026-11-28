@@ -718,8 +718,8 @@ final class LiveInk {
         if let failure = responders.ask(ask, to: agent) { failed(failure, for: id) }
     }
 
-    /// Asks the responders whether they can answer, which decides the note's offer.
-    func checkResponder(_ clients: [AgentClient] = AgentClient.allCases) {
+    /// Asks the responders if they can answer, which decides the note's offer.
+    func checkResponder(_ clients: [AgentClient] = AgentClient.responders) {
         responders.check(clients) { [weak self] in
             guard let self else { return }
             note?.offer(responders.offers, conversing: responders.conversing)

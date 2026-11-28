@@ -67,13 +67,14 @@ enum AgentTools {
     }
 
     /// Asks the login shell once where `names` are. Call at launch.
-    static func start(names: [String] = ["claude", "codex"]) {
+    static func start(names: [String] = ["claude", "codex", "agy"]) {
         guard !lock.withLock({ let was = started; started = true; return was }) else { return }
         if Launch.isTest {
             let env = ProcessInfo.processInfo.environment
             let named = ["codex": "VIGNETTE_CODEX", "claude": "VIGNETTE_CLAUDE",
-                         "herdr-app": "VIGNETTE_HERDR_APP", "hc": "VIGNETTE_HC"]
-            let tools = ["codex", "claude", "herdr-app", "hc"].map { "\($0)=\(env[named[$0]!] ?? "none")" }
+                         "herdr-app": "VIGNETTE_HERDR_APP", "hc": "VIGNETTE_HC",
+                         "agentapi": "VIGNETTE_AGENTAPI", "antigravity-home": "VIGNETTE_ANTIGRAVITY_HOME"]
+            let tools = ["codex", "claude", "herdr-app", "hc", "agentapi", "antigravity-home"].map { "\($0)=\(env[named[$0]!] ?? "none")" }
             Log.write("[tools] test launch: \(tools.joined(separator: " ")), from \(named.values.sorted().joined(separator: ", "))")
         }
         DispatchQueue.global(qos: .utility).async {

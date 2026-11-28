@@ -27,7 +27,7 @@ targets:
       - path: skills/vignette
         type: folder
         buildPhase: resources
-      # Vendor logos for the agent badge, one <name>.svg per agent= value (Agent.logo(for:)).
+      # Vendor logos for the agent badge, one <name>.svg, or <name>.png, per agent= value (Agent.logo(for:)).
       - path: Resources/agents
         type: folder
         buildPhase: resources
@@ -134,7 +134,7 @@ targets:
     sources:
       - path: Tests
       - path: Sources
-        excludes: [AppDelegate.swift, AppDelegate+Annotator.swift, AppDelegate+CaptureClues.swift, AppDelegate+Copy.swift, AppDelegate+Drawings.swift, AppDelegate+Listing.swift, AppDelegate+LiveInkOffer.swift, AppDelegate+Send.swift, AppDelegate+Show.swift, AppDelegate+Stitch.swift, AppDelegate+UndoTimeline.swift, AppDelegate+StatusIcon.swift, AppDelegate+Blockers.swift, AppDelegate+Comments.swift, AppDelegate+CommentDelivery.swift, Updater.swift]
+        excludes: [AppDelegate.swift, AppDelegate+Annotator.swift, AppDelegate+CaptureClues.swift, AppDelegate+Copy.swift, AppDelegate+Drawings.swift, AppDelegate+Listing.swift, AppDelegate+LiveInkOffer.swift, AppDelegate+Send.swift, AppDelegate+Show.swift, AppDelegate+Stitch.swift, AppDelegate+UndoTimeline.swift, AppDelegate+StatusIcon.swift, AppDelegate+Blockers.swift, AppDelegate+Comments.swift, AppDelegate+CommentDelivery.swift, AppDelegate+Connections.swift, Updater.swift]
     settings:
       base:
         SWIFT_VERSION: "5.10"

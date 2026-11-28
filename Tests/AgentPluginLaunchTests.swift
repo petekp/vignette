@@ -1,12 +1,12 @@
 import XCTest
 
 extension AgentPluginTests {
-    private func launcher(home: URL, environment: [String: String] = [:], personHome: URL? = nil, calls: @escaping (AgentClient) -> Calls,
+    private func launcher(home: URL, environment: [String: String] = [:], personHome: URL? = nil, calls: @escaping (AgentClient) -> PluginToolCalls,
                           answer: @escaping ([String]) -> (Int32, String) = { _ in (0, "") }) -> AgentPlugins {
         AgentPlugins(home: home, environment: environment, personHome: personHome ?? dir.appendingPathComponent("nobody"),
                      template: template, skill: skill, marketplaceFolder: staged, inboxRoot: inboxes, requestsRoot: requests,
                      marketplace: "vignette", migrations: LegacySkillMigrations(file: dir.appendingPathComponent("support/migrated.json")),
-                     host: { client, root in self.host(client, root: root, calls: calls(client), answer: answer) })
+                     host: { client, root in stubbedPluginHost(client, root: root, home: self.dir, calls: calls(client), answer: answer) })
     }
 
     private func launch(_ plugins: AgentPlugins) {
@@ -37,7 +37,7 @@ extension AgentPluginTests {
         let claude = home.appendingPathComponent(".claude"), codex = home.appendingPathComponent(".codex")
         try write("{\"enabledPlugins\": {\"vignette@vignette\": true}}", to: claude.appendingPathComponent("settings.json"))
         try write("old", to: AgentPlugin.legacyEntry(in: codex).appendingPathComponent("SKILL.md"))
-        let calls: [AgentClient: Calls] = [.claude: Calls(), .codex: Calls()]
+        let calls: [AgentClient: PluginToolCalls] = [.claude: PluginToolCalls(), .codex: PluginToolCalls()]
         launch(launcher(home: home, calls: { calls[$0]! }) { arguments in
             arguments == ["plugin", "list", "--json"] ? (0, "[{\"id\":\"vignette@vignette\",\"version\":\"5.0.0\"}]") : (0, "")
         })
@@ -49,7 +49,7 @@ extension AgentPluginTests {
     func testLaunchInstallsNothingWhereNothingWas() throws {
         let home = dir.appendingPathComponent("home")
         try FileManager.default.createDirectory(at: home.appendingPathComponent(".codex"), withIntermediateDirectories: true)
-        let calls = Calls()
+        let calls = PluginToolCalls()
         launch(launcher(home: home, calls: { _ in calls }))
         XCTAssertEqual(calls.made, [])
     }
@@ -57,7 +57,7 @@ extension AgentPluginTests {
     func testALaunchLeavesThePluginOffAfterTheSwitchTurnedItOffWhereTheOldSkillIsALink() throws {
         let home = dir.appendingPathComponent("home")
         try linkOldSkill(into: home.appendingPathComponent(".claude"))
-        let calls = Calls(), plugins = launcher(home: home, calls: { _ in calls })
+        let calls = PluginToolCalls(), plugins = launcher(home: home, calls: { _ in calls })
         launch(plugins)
         XCTAssertEqual(calls.made.last, ["plugin", "install", "vignette@vignette", "--scope", "user"])
         calls.made = []
@@ -70,7 +70,7 @@ extension AgentPluginTests {
         let home = dir.appendingPathComponent("home"), claude = home.appendingPathComponent(".claude")
         try linkOldSkill(into: claude)
         try write("{\"enabledPlugins\": {\"vignette@vignette\": true}}", to: claude.appendingPathComponent("settings.json"))
-        let calls = Calls(), plugins = launcher(home: home, calls: { _ in calls })
+        let calls = PluginToolCalls(), plugins = launcher(home: home, calls: { _ in calls })
         launch(plugins)
         try write("{}", to: claude.appendingPathComponent("settings.json"))
         calls.made = []
@@ -84,7 +84,7 @@ extension AgentPluginTests {
         try write("old", to: personsSkill.appendingPathComponent("SKILL.md"))
         try write("old", to: AgentPlugin.legacyEntry(in: scratchCodex).appendingPathComponent("SKILL.md"))
         let test = ["VIGNETTE_SETTINGS": "/tmp/x/settings.json", "CODEX_HOME": scratchCodex.path]
-        let calls = Calls()
+        let calls = PluginToolCalls()
         let plugins = launcher(home: person, environment: test, personHome: person, calls: { _ in calls })
         launch(plugins)
         XCTAssertNotNil(AgentPlugin.version(inMarketplace: staged))
@@ -97,7 +97,7 @@ extension AgentPluginTests {
     func testATestLaunchRefusesToInstallIntoOrRemoveFromThePersonsOwnFolders() throws {
         let person = dir.appendingPathComponent("person"), claude = person.appendingPathComponent(".claude")
         try write("old", to: AgentPlugin.legacyEntry(in: claude).appendingPathComponent("SKILL.md"))
-        let calls = Calls()
+        let calls = PluginToolCalls()
         let plugins = launcher(home: dir.appendingPathComponent("scratch"), environment: ["VIGNETTE_SETTINGS": "/tmp/x/settings.json"],
                                personHome: person, calls: { _ in calls })
         XCTAssertEqual(install(plugins, into: [claude]).map(\.outcome), [.failed])
@@ -112,7 +112,7 @@ extension AgentPluginTests {
         let home = dir.appendingPathComponent("home"), elsewhere = dir.appendingPathComponent("elsewhere/.codex")
         let agentsSkill = AgentPlugin.agentsLegacyEntry(home: home)
         try write("old", to: agentsSkill.appendingPathComponent("SKILL.md"))
-        let plugins = launcher(home: home, calls: { _ in Calls() })
+        let plugins = launcher(home: home, calls: { _ in PluginToolCalls() })
         XCTAssertEqual(install(plugins, into: [elsewhere]).map(\.outcome), [.installed, .absent])
         XCTAssertEqual(AgentPlugin.legacySkill(at: agentsSkill), .folder)
         _ = install(plugins, into: [home.appendingPathComponent(".codex")])
@@ -127,7 +127,7 @@ extension AgentPluginTests {
         try FileManager.default.createDirectory(at: scratch.appendingPathComponent(".agents"), withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: scratch.appendingPathComponent(".agents/skills"),
                                                    withDestinationURL: personsSkill.deletingLastPathComponent())
-        let calls = Calls()
+        let calls = PluginToolCalls()
         launch(launcher(home: scratch, environment: ["VIGNETTE_SETTINGS": "/tmp/x/settings.json"], personHome: person, calls: { _ in calls }))
         XCTAssertEqual(calls.made.last, ["plugin", "add", "vignette@vignette"])
         XCTAssertEqual(AgentPlugin.legacySkill(at: personsSkill), .folder)

@@ -39,7 +39,8 @@
   it; the listing's `status` is that server's own memory and says nothing about a session, so it is
   not kept. No `codex` on the machine means no Codex destinations, which is not an error.
   `docs/codex-discovery-2026-09-21.md` has the protocol, the timings behind `listLimit`, and what
-  was verified against a live desktop session. Claude Code is addressed by
+  was verified against a live desktop session. An Antigravity conversation is addressed by its id
+  (`AntigravityConnection`); `docs/rules/send-antigravity.md` has its rules. Claude Code is addressed by
   its session id, through the plugin's inboxes (`ClaudeCodeConnection`): one folder per Claude Code
   process, `claude-sessions/<pid>/` under Application Support, holding the session it runs now, its
   folder and a file its monitor touches every 3 s. Only a session whose process and monitor are both

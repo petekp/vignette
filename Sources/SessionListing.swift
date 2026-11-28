@@ -94,15 +94,17 @@ final class SessionListing {
         }
     }
 
-    /// The sessions Send asks each client for by id. Codex lists only the threads used last, so a
-    /// kept Codex thread, the image's last thread and the thread the Codex app shows are each read by id, in the same
-    /// listing. Claude Code lists every session it runs, so a kept one needs no read.
+    /// The sessions Send asks each client for by id. Codex and Antigravity list only the sessions used
+    /// last, so a kept one, the image's last one and the thread the Codex app shows are each read by
+    /// id, in the same listing. Claude Code lists every session it runs, so a kept one needs no read.
     nonisolated static func readByID(kept: AgentDestination?,
                                      cameFrom: (client: AgentClient, shown: String?)?,
                                      last: AgentAddress? = nil) -> [AgentClient: [String]] {
         var including: [AgentClient: [String]] = [:]
-        if let kept, kept.client == .codex { including[.codex] = [kept.id] }
-        if case .codexThread(let id)? = last, including[.codex]?.contains(id) != true { including[.codex, default: []].append(id) }
+        if let kept, kept.client != .claude { including[kept.client] = [kept.id] }
+        if let last, last.client != .claude, including[last.client]?.contains(last.id) != true {
+            including[last.client, default: []].append(last.id)
+        }
         if let cameFrom, let shown = cameFrom.shown, including[cameFrom.client]?.contains(shown) != true {
             including[cameFrom.client, default: []].append(shown)
         }

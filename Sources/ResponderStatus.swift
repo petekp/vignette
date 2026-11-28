@@ -71,7 +71,7 @@ final class ResponderStatus: ObservableObject {
 
     /// Asks each of `clients` whether it can answer, off the main thread, and runs `changed` after
     /// each answer.
-    func check(_ clients: [AgentClient] = AgentClient.allCases, then changed: @escaping () -> Void = {}) {
+    func check(_ clients: [AgentClient] = AgentClient.responders, then changed: @escaping () -> Void = {}) {
         guard live else { return }
         for client in clients {
             guard let driver = Self.drivers[client] else { continue }

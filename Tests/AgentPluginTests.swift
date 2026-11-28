@@ -60,6 +60,19 @@ final class AgentPluginTests: XCTestCase {
         XCTAssertEqual(AgentPlugin.version(inMarketplace: staged), "6.0.0")
     }
 
+    func testStageWritesAntigravitysPluginWithTheSkillAloneUnderTheSchemesName() throws {
+        try write("{\"$schema\": \"https://agent-plugins.org/x\", \"name\": \"vignette\", \"version\": \"6.0.0\"}",
+                  to: template.appendingPathComponent("plugins/vignette/plugin.json"))
+        XCTAssertTrue(try stage(marketplace: "vignette-fork"))
+        let plugin = AgentPlugin.antigravityFolder(in: staged, name: "vignette-fork")
+        let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: plugin.appendingPathComponent("plugin.json"))) as? [String: Any]
+        XCTAssertEqual(manifest?["name"] as? String, "vignette-fork")
+        XCTAssertEqual(manifest?["version"] as? String, "6.0.0")
+        XCTAssertNil(manifest?["$schema"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: plugin.path).sorted(), ["plugin.json", "skills"])
+        XCTAssertEqual(try read(plugin.appendingPathComponent("skills/vignette/scripts/reply")), "#!/bin/sh\nrequests_root='\(requests.path)'\n")
+    }
+
     /// A fork's marketplace carries its own name, so its plugin id never collides with Vignette's.
     func testStageNamesBothListsForTheMarketplace() throws {
         XCTAssertTrue(try stage(marketplace: "vignette-fork"))
@@ -103,6 +116,16 @@ final class AgentPluginTests: XCTestCase {
         XCTAssertFalse(AgentPlugin.isInstalled(in: root, client: .claude, id: "vignette@vignette"))
     }
 
+    func testAntigravitysPluginsFolderAndConfigSayWhetherThePluginIsOn() throws {
+        let root = dir.appendingPathComponent(".gemini/config")
+        XCTAssertEqual(AgentPlugin.client(of: root, environment: [:]), .antigravity)
+        XCTAssertFalse(AgentPlugin.isInstalled(in: root, client: .antigravity, antigravityName: "vignette"))
+        try write("{}", to: root.appendingPathComponent("plugins/vignette/plugin.json"))
+        XCTAssertTrue(AgentPlugin.isInstalled(in: root, client: .antigravity, antigravityName: "vignette"))
+        try write("{\"plugins\": {\"vignette\": {\"enabled\": false}}}", to: root.appendingPathComponent("config.json"))
+        XCTAssertFalse(AgentPlugin.isInstalled(in: root, client: .antigravity, antigravityName: "vignette"))
+    }
+
     /// The table has to be the plugin's own: another plugin's `enabled = true` says nothing about it.
     func testCodexConfigSaysWhetherThePluginIsOn() {
         let config = """
@@ -136,75 +159,6 @@ final class AgentPluginTests: XCTestCase {
         XCTAssertEqual(AgentPlugin.removeLegacySkill(at: AgentPlugin.legacyEntry(in: codex), root: codex).outcome, .kept)
         XCTAssertEqual(AgentPlugin.legacySkill(at: AgentPlugin.legacyEntry(in: codex)), .link)
         XCTAssertTrue(FileManager.default.fileExists(atPath: skill.appendingPathComponent("SKILL.md").path))
-    }
-
-    // MARK: The agents' tools
-
-    final class Calls: @unchecked Sendable {
-        var made: [[String]] = []
-        var environments: [[String: String]] = []
-    }
-
-    func host(_ client: AgentClient, root: URL, calls: Calls, tool: String? = "/bin/tool",
-                      answer: @escaping ([String]) -> (Int32, String) = { _ in (0, "") }) -> PluginHost {
-        var host = PluginHost(client: client, root: root, home: dir, binary: { tool })
-        host.run = { _, arguments, _, environment in
-            calls.made.append(arguments)
-            calls.environments.append(environment)
-            let (status, output) = answer(arguments)
-            return (status, output, false)
-        }
-        return host
-    }
-
-    func testInstallRunsEachAgentsCommands() {
-        let folder = URL(fileURLWithPath: "/m")
-        let claude = Calls(), codex = Calls()
-        XCTAssertEqual(host(.claude, root: dir.appendingPathComponent(".claude"), calls: claude).install(from: folder).outcome, .installed)
-        XCTAssertEqual(claude.made, [["plugin", "marketplace", "add", "/m"], ["plugin", "install", "vignette@vignette", "--scope", "user"]])
-        XCTAssertEqual(host(.codex, root: dir.appendingPathComponent(".codex"), calls: codex).install(from: folder).outcome, .installed)
-        XCTAssertEqual(codex.made, [["plugin", "marketplace", "add", "/m"], ["plugin", "add", "vignette@vignette"]])
-    }
-
-    /// A config folder other than the default is named to the tool, and HOME is always the app's, so
-    /// a test copy on a scratch home never installs into the real one.
-    func testTheToolIsToldWhichConfigFolder() {
-        let calls = Calls()
-        let root = dir.appendingPathComponent("elsewhere/.claude")
-        _ = host(.claude, root: root, calls: calls).update()
-        XCTAssertEqual(calls.environments.first?["CLAUDE_CONFIG_DIR"], root.path)
-        XCTAssertEqual(calls.environments.first?["HOME"], dir.path)
-    }
-
-    /// A failure stops at that step and carries the tool's own words.
-    func testAFailedStepStopsAndSaysWhy() {
-        let calls = Calls()
-        let result = host(.codex, root: dir, calls: calls) { $0[1] == "marketplace" ? (1, "marketplace is broken") : (0, "") }
-            .install(from: dir)
-        XCTAssertEqual(result.outcome, .failed)
-        XCTAssertTrue(result.detail.contains("marketplace is broken"), result.detail)
-        XCTAssertEqual(calls.made.count, 1)
-    }
-
-    /// Removing a plugin that is already gone is the state asked for.
-    func testRemovingWhatIsGoneSucceeds() {
-        let calls = Calls()
-        let result = host(.claude, root: dir, calls: calls) { _ in (1, "Plugin \"vignette@vignette\" not found in installed plugins") }.remove()
-        XCTAssertEqual(result.outcome, .removed)
-        XCTAssertEqual(calls.made.count, 2)
-    }
-
-    func testNoToolIsItsOwnOutcome() {
-        XCTAssertEqual(host(.claude, root: dir, calls: Calls(), tool: nil).install(from: dir).outcome, .noTool)
-    }
-
-    /// The two tools list their plugins in different shapes, and may print a notice first.
-    func testInstalledVersionFromEachList() {
-        let claude = Data("[{\"id\":\"other@x\",\"version\":\"1\"},{\"id\":\"vignette@vignette\",\"version\":\"6.0.0\"}]".utf8)
-        XCTAssertEqual(PluginHost.version(of: "vignette@vignette", inList: claude, client: .claude), "6.0.0")
-        let codex = Data("A notice\n{\"installed\":[{\"pluginId\":\"vignette@vignette\",\"version\":\"5.0.0\"}],\"available\":[]}".utf8)
-        XCTAssertEqual(PluginHost.version(of: "vignette@vignette", inList: codex, client: .codex), "5.0.0")
-        XCTAssertNil(PluginHost.version(of: "vignette@vignette", inList: Data("[]".utf8), client: .claude))
     }
 
     // MARK: Launch
@@ -243,23 +197,25 @@ final class AgentPluginTests: XCTestCase {
     func testATestLaunchNeverGetsThePersonsOwnAgentFolders() throws {
         let person = dir.appendingPathComponent("person"), scratch = dir.appendingPathComponent("scratch")
         for folder in [person, scratch] {
-            for name in [".claude", ".codex"] {
+            for name in [".claude", ".codex", ".gemini/config"] {
                 try FileManager.default.createDirectory(at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
             }
         }
-        let own = [person.appendingPathComponent(".claude"), person.appendingPathComponent(".codex")]
+        let own = [person.appendingPathComponent(".claude"), person.appendingPathComponent(".codex"), person.appendingPathComponent(".gemini/config")]
         let test = ["VIGNETTE_SETTINGS": "/tmp/x/settings.json"]
         XCTAssertEqual(AgentPlugin.roots(home: person, environment: [:], personHome: person), own, "an ordinary launch")
         XCTAssertEqual(AgentPlugin.roots(home: person, environment: test, personHome: person), [])
         XCTAssertEqual(AgentPlugin.guarded(home: person, environment: test, personHome: person), own)
         XCTAssertEqual(AgentPlugin.roots(home: scratch, environment: test, personHome: person),
-                       [scratch.appendingPathComponent(".claude"), scratch.appendingPathComponent(".codex")], "with CFFIXED_USER_HOME")
+                       [scratch.appendingPathComponent(".claude"), scratch.appendingPathComponent(".codex"),
+                        scratch.appendingPathComponent(".gemini/config")], "with CFFIXED_USER_HOME")
         XCTAssertEqual(AgentPlugin.roots(home: scratch, environment: test.merging(["CLAUDE_CONFIG_DIR": own[0].path]) { $1 }, personHome: person),
-                       [scratch.appendingPathComponent(".codex")], "a config folder named in the environment is still the person's")
+                       [scratch.appendingPathComponent(".codex"), scratch.appendingPathComponent(".gemini/config")],
+                       "a config folder named in the environment is still the person's")
         let nested = own[1].appendingPathComponent("sub"), otherCase = URL(fileURLWithPath: own[0].path.uppercased())
         try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
         XCTAssertEqual(AgentPlugin.roots(home: scratch, environment: test.merging(["CODEX_HOME": nested.path, "CLAUDE_CONFIG_DIR": otherCase.path]) { $1 },
-                                         personHome: person), [])
+                                         personHome: person), [scratch.appendingPathComponent(".gemini/config")])
         XCTAssertEqual(AgentPlugin.claudeRoot(home: person, environment: [:], personHome: person), own[0])
         XCTAssertNil(AgentPlugin.claudeRoot(home: person, environment: test, personHome: person))
         XCTAssertNil(AgentPlugin.claudeRoot(home: scratch, environment: test.merging(["CLAUDE_CONFIG_DIR": own[0].path]) { $1 }, personHome: person))

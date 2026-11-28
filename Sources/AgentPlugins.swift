@@ -91,7 +91,7 @@ final class AgentPlugins: @unchecked Sendable {
                     results.append(log(installed, "for the skill already there"))
                     guard installed.outcome == .installed else { continue }
                 } else if changed || host.installedVersion() != bundledVersion {
-                    results.append(log(host.update()))
+                    results.append(log(host.update(from: marketplaceFolder)))
                 }
                 results += retireLegacySkill(client, root)
             }
@@ -114,7 +114,7 @@ final class AgentPlugins: @unchecked Sendable {
                         continue
                     }
                     guard let client = AgentPlugin.client(of: root, environment: environment) else {
-                        results.append(log(AgentPlugin.Result(root: root, outcome: .failed, detail: "not a Claude Code or Codex folder")))
+                        results.append(log(AgentPlugin.Result(root: root, outcome: .failed, detail: "not a Claude Code, Codex or Antigravity folder")))
                         continue
                     }
                     let result = log(host(client, root).install(from: marketplaceFolder))
@@ -136,7 +136,7 @@ final class AgentPlugins: @unchecked Sendable {
             } else if let client = AgentPlugin.client(of: root, environment: environment) {
                 result = log(host(client, root).remove())
             } else {
-                result = AgentPlugin.Result(root: root, outcome: .failed, detail: "not a Claude Code or Codex folder")
+                result = AgentPlugin.Result(root: root, outcome: .failed, detail: "not a Claude Code, Codex or Antigravity folder")
             }
             DispatchQueue.main.async { MainActor.assumeIsolated { completion(result) } }
         }
@@ -155,11 +155,13 @@ final class AgentPlugins: @unchecked Sendable {
     }
 
     /// Where the skill from before the plugin may be for an agent: `<root>/skills/vignette`, and for
-    /// the Codex folder this launch's environment names, `<home>/.agents/skills/vignette` too. Every
+    /// the Codex folder this launch's environment names, `<home>/.agents/skills/vignette` too.
+    /// Antigravity had no skill before the plugin. Every
     /// Codex folder of this home reads that one, so an install into another folder leaves it for the
     /// Codex that uses the folder `roots` lists. A test launch never gets an entry whose folder is in
     /// the person's own, through a link included; the entry itself may be the person's link.
     func legacyEntries(for client: AgentClient, root: URL) -> [URL] {
+        guard client != .antigravity else { return [] }
         var entries = [AgentPlugin.legacyEntry(in: root)]
         let ownsAgentsSkill = client == .codex && root.resolvingSymlinksInPath().path
             == AgentPlugin.root(of: .codex, home: home, environment: environment).resolvingSymlinksInPath().path

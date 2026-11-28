@@ -4,16 +4,25 @@ import Foundation
 /// not part of this: a destination is a conversation, and a connection is the native call that
 /// puts a request into it. See docs/glossary.md for the words.
 ///
-/// Two routes exist. Codex is addressed by its thread UUID alone, and the engine that owns the
+/// Three routes exist. Codex is addressed by its thread UUID alone, and the engine that owns the
 /// thread refuses a UUID it does not have. Claude Code is addressed by its session id, through the
-/// plugin's inboxes, and nothing on that route refuses a stale id, so Vignette checks that an inbox
-/// still holds that exact session immediately before it writes. `AgentAddress.guardTier` is the
-/// difference, and it is recorded on every request.
+/// plugin's inboxes, and Antigravity by its conversation id, through its app's `agentapi`. Nothing on
+/// those two routes refuses a stale id, so Vignette checks the session just before it sends.
+/// `AgentAddress.guardTier` is the difference, and it is recorded on every request.
 enum AgentClient: String, Codable, CaseIterable {
-    case claude, codex
+    case claude, codex, antigravity
 
     /// What a person calls it. `rawValue` is also the `agent=` name a reply's card is badged with.
-    var label: String { self == .claude ? "Claude Code" : "Codex" }
+    var label: String {
+        switch self {
+        case .claude: "Claude Code"
+        case .codex: "Codex"
+        case .antigravity: "Antigravity"
+        }
+    }
+
+    /// The agents live ink can ask: each has a responder (`LiveResponders`). Antigravity has none.
+    static let responders: [AgentClient] = [.claude, .codex]
 }
 
 /// How strongly a destination's conversation is pinned at the moment of delivery.
@@ -32,11 +41,14 @@ enum AgentAddress: Equatable, Codable {
     /// A Codex thread. `codex queue --thread` finds the engine that owns it, so there is nothing
     /// else to say: the UUID is the whole address.
     case codexThread(uuid: String)
+    /// A conversation in the Antigravity app. Its server finds it by this id.
+    case antigravityConversation(String)
 
     init(client: AgentClient, id: String) {
         switch client {
         case .claude: self = .claudeSession(id)
         case .codex: self = .codexThread(uuid: id)
+        case .antigravity: self = .antigravityConversation(id)
         }
     }
 
@@ -44,6 +56,7 @@ enum AgentAddress: Equatable, Codable {
         switch self {
         case .claudeSession: return .claude
         case .codexThread: return .codex
+        case .antigravityConversation: return .antigravity
         }
     }
 
@@ -52,12 +65,13 @@ enum AgentAddress: Equatable, Codable {
         switch self {
         case .claudeSession(let id): return id
         case .codexThread(let uuid): return uuid
+        case .antigravityConversation(let id): return id
         }
     }
 
     var guardTier: AddressGuard {
         switch self {
-        case .claudeSession: return .preflight
+        case .claudeSession, .antigravityConversation: return .preflight
         case .codexThread: return .runtimeEnforced
         }
     }
@@ -67,6 +81,7 @@ enum AgentAddress: Equatable, Codable {
         switch self {
         case .claudeSession(let id): return "claude session=\(id)"
         case .codexThread(let uuid): return "codex thread=\(uuid)"
+        case .antigravityConversation(let id): return "antigravity conversation=\(id)"
         }
     }
 }
@@ -125,11 +140,14 @@ struct AgentDestination: Equatable, Identifiable {
     /// Whether this session is known to be in use, which is what Send's menu lists. A Claude Code
     /// session is listed only while the Vignette plugin's monitor runs in it. Nothing says which threads the Codex
     /// app has open, so a Codex thread counts when it was used in the last day: on 2026-09-25, 2 of
-    /// the 15 threads listed had been, and the rest were 33 hours to 17 days old.
+    /// the 15 threads listed had been, and the rest were 33 hours to 17 days old. An Antigravity
+    /// conversation is read the same way, and one running a turn counts too.
     func isActive(now: Date = Date()) -> Bool {
         switch address {
         case .claudeSession: return true
         case .codexThread: return lastUsed.map { now.timeIntervalSince($0) < Self.activeWindow } ?? false
+        case .antigravityConversation:
+            return turn == .busy || (lastUsed.map { now.timeIntervalSince($0) < Self.activeWindow } ?? false)
         }
     }
 

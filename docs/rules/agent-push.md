@@ -6,7 +6,8 @@ paths that rule does not cover.
 minus the copy and annotate toggles (`&annotate` opens the editor; `FolderWrites.add`). `&agent=<name>` says which
 agent is pushing it: the name is recorded on the copy as the `com.petepetrash.vignette.agent`
 extended attribute (`Agent.swift`, `xattr -l` shows it) and the card gets a white "From <Name>" tab
-with the vendor's logo when `Resources/agents/<name>.svg` has one (`Agent.logo(for:)`).
+with the vendor's logo when `Resources/agents/<name>.svg`, or `<name>.png` for a mark that exists
+only as a picture, has one (`Agent.logo(for:)`).
 The name in the tab is the session's when it is known: "From vignette", else "From Claude". The
 session's name is the sender, recorded as `com.petepetrash.vignette.sender` (`Agent.record(sender:on:)`).
 `&from=<name>` gives it, one line cut at a word to `Agent.maxSenderLength` (40) characters with an
@@ -54,7 +55,8 @@ attribute, and its origin is its request. The editor shows no tab.
 `&session=<id>` names the agent session pushing it. With `agent=claude` it is a Claude Code
 session, recorded beside the name as `com.petepetrash.vignette.session`. With `agent=codex` it is
 a Codex thread, recorded as `com.petepetrash.vignette.thread`, the attribute live ink uses for
-one. The card's bar is then Reply and goes back there. `Agent.record(agent:origin:)` is the one
+one. With `agent=antigravity` it is an Antigravity conversation, from the agent's
+`ANTIGRAVITY_CONVERSATION_ID`, recorded as `com.petepetrash.vignette.conversation`. The card's bar is then Reply and goes back there. `Agent.record(agent:origin:)` is the one
 writer of the name and those attributes. It removes a session an earlier push recorded that this
 one does not name, and the earlier push's sender, so a push with `agent=` and no `session=` of a file already in the folder
 leaves it with no Reply. It also removes the file's send, which was of the picture this push replaces.
@@ -66,7 +68,7 @@ pushed again from inside the folder.
 attributes (`Agent.origin(of:)`). The id is the pusher's claim. Sending to it
 still checks that a live plugin inbox holds that Claude Code session
 (`ClaudeCodeConnection.submit`), or that Codex's thread store has that thread (`codex queue
---thread`). Anything but a UUID, or a session from any other agent, is not recorded, and `[add]`
+--thread`), or that Antigravity's server has that conversation (`GetConversation`). Anything but a UUID, or a session from any other agent, is not recorded, and `[add]`
 still answers `ok` with a warning.
 `&marks=<json file>` pushes the agent's own annotations with the image: they join the
 screenshot's drawing before the card appears (`Drawings.add`), and the command answers once that

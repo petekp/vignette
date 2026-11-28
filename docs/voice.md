@@ -52,6 +52,7 @@ anything works inside.
 | Queued, Don't send pressed, Codex had already started the line | Sent to *session* | Codex had already started on it. |
 | Queued, Don't send pressed, Codex refused to remove the line | Queued for *session* | Vignette couldn't remove it. You can delete it in Codex. |
 | Not confirmed in time | Check *session* | Codex didn't confirm it. It may still have arrived. |
+| Antigravity's `agentapi` gave no answer in 15 seconds | Check *session* | Antigravity didn't confirm it. It may still have arrived. |
 | Not sent | Not sent | One of the reasons below |
 | A reply that could not be shown | Reply not shown | You can ask *agent* to send it again. / Vignette couldn't save the reply. The log has details. |
 | A live ink note whose session finished with nothing to show as a result card, or whose window changed while the person was using it | Done in *session* | |
@@ -90,6 +91,14 @@ cancelled with Don't send leaves the tab as it was.
 | The Codex thread is archived | This thread is archived. You can unarchive it in Codex or send to another one. |
 | Codex's engine can't be reached | Codex isn't running. You can send again once it's open. |
 | No Codex on this Mac | Sending to Codex needs the Codex app or its CLI. |
+| Antigravity has no such conversation | Antigravity can't find this conversation. You can send it to another one. |
+| The Antigravity conversation is archived | This conversation is archived. You can unarchive it in Antigravity or send to another one. |
+| Antigravity is not running | Antigravity isn't running. You can send again once it's open. |
+| Antigravity runs, but its hub file is gone or changed, or its server refuses the check in a way Vignette doesn't know (ADR 0036) | Vignette can't reach Antigravity. An update to Antigravity may have changed how. The log has details. |
+| Antigravity's server didn't answer the check in time, or answered with a server error | Antigravity didn't answer. You can send again. |
+| No `agentapi` in the Antigravity app | Sending to Antigravity needs the Antigravity app. |
+| `agentapi` did not run | Antigravity couldn't take it. The log has details. |
+| `agentapi` refused it | Antigravity: *its own words* |
 | Herdr did not open a tab for a session that was not running | Vignette couldn't open a Herdr tab for Claude Code. The log has details. |
 | The started session, or one whose `hc run` gave no answer, had no inbox 45 s later | Claude Code didn't open in time. You can send again once it's running. |
 | Codex did not start | Codex couldn't start. The log has details. |

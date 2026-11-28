@@ -128,6 +128,10 @@ feed in place of the release feed. Each of these gates reads `Launch.isTest`. To
 claude, herdr-app or hc unless `VIGNETTE_CODEX`, `VIGNETTE_CLAUDE`,
 `VIGNETTE_HERDR_APP` or `VIGNETTE_HC` names one
 (`AgentTools.forSessions`), since any other found on the Mac reaches the person's own sessions or
-account; the launch logs `[tools] test launch: codex=… claude=… herdr-app=… hc=…`. The plugin's skill names the copy's own URL scheme and log
+account; the launch logs `[tools] test launch: codex=… claude=… herdr-app=… hc=… agentapi=… antigravity-home=…`.
+It reads no `~/.gemini` and runs no Antigravity `agentapi` unless `VIGNETTE_ANTIGRAVITY_HOME` names
+a folder that stands for `~/.gemini`, holding `antigravity/daemon/hub_<port>.json` and
+`config/projects`, and `VIGNETTE_AGENTAPI` names the command (`AntigravityServer.geminiHome`,
+`AntigravityServer.agentapi`). With no folder named, a send says Antigravity isn't running. The plugin's skill names the copy's own URL scheme and log
 (`AgentPlugin.stage`), and every `open` in it names that copy's path with `-a`, so an agent's
 command never starts another build of the same bundle id on the person's settings.
