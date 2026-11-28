@@ -316,6 +316,13 @@ final class CommentRow: NSView {
         return menu
     }
 
+    /// The row left the popover. Fading out it is still in the window, where the keyboard can press it.
+    func clearActions() {
+        press = nil
+        delete = nil
+        resolve = nil
+    }
+
     @objc private func deletePressed() { delete?() }
     @objc private func checkPressed() { resolve?() }
 

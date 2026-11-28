@@ -169,12 +169,11 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
             shown = (pin.comments, composer.editing)
             self.live = live
             showComments(of: pin, editing: composer.editing, over: duration)
-            // A row pressed from the keyboard had the focus, and went with the rows.
+            // A row, or a button on it, pressed from the keyboard had the focus, and went with the rows.
             if let window = field.window, window.isKeyWindow, field.currentEditor() == nil {
-                let focus = window.firstResponder
-                let focusWent = focus == nil || focus === window
-                    || (focus as? CommentRow).map { row in !commentRows.values.contains { $0 === row } } ?? false
-                if focusWent { window.makeFirstResponder(field) }
+                let focus = window.firstResponder as? NSView
+                let focusIsShown = focus.map { view in (rows + [self.composer]).contains { view.isDescendant(of: $0) } } ?? false
+                if !focusIsShown { window.makeFirstResponder(field) }
             }
         }
         showPlaceholder(resolved: pin.isResolved, over: duration)
