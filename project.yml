@@ -101,6 +101,11 @@ targets:
         CODE_SIGN_STYLE: Manual
         # Hardened runtime from the start, so notarizing later is a certificate and not a redesign.
         ENABLE_HARDENED_RUNTIME: true
+        # Library validation loads only frameworks signed by Apple or by the app's own team. An ad hoc
+        # or self-signed signature has no team, so under the hardened runtime such a build cannot load
+        # Sparkle. A build with DEVELOPMENT_TEAM set keeps library validation.
+        VIGNETTE_NO_TEAM_: true
+        RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION: $(VIGNETTE_NO_TEAM_$(DEVELOPMENT_TEAM):default=NO)
         # Xcode's Debug builds otherwise put the app in Vignette.debug.dylib for previews, which the
         # hardened runtime refuses to load when the signer has no team ID (a self-signed certificate).
         ENABLE_DEBUG_DYLIB: false

@@ -65,7 +65,7 @@ See [docs/rules/driving-the-app.md](rules/driving-the-app.md) for the working lo
 
 ## Signing
 
-Without `scripts/signing.env` the build is ad-hoc signed and runs.
+Without `scripts/signing.env` the build is ad-hoc signed. It launches, in Debug and in Release.
 
 The catch is Accessibility. The double-tap shortcut needs the app trusted for Accessibility, and
 macOS ties that grant to the app's code signature. An ad-hoc signature is a hash of the build, so
@@ -97,6 +97,11 @@ different signer shows the existing row as enabled while staying untrusted. Give
 bundle id. See Forking below.
 
 The hardened runtime is on, because notarization requires it.
+
+A build with no `DEVELOPMENT_TEAM`, ad-hoc or self-signed, also carries the
+`com.apple.security.cs.disable-library-validation` entitlement. Under the hardened runtime an app
+loads only frameworks signed by Apple or by its own team, so without the entitlement an ad-hoc
+Release build dies at launch loading Sparkle. A build with a team does not carry it.
 
 The app is not sandboxed. It writes Apple's screencapture defaults, watches a folder you name, and
 installs global event monitors.
