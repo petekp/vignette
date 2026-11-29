@@ -32,7 +32,7 @@ final class ComposerCapsule: NSView {
             layer?.borderColor = NSColor.tertiaryLabelColor.cgColor
             layer?.backgroundColor = NSColor.quinaryLabelColor.cgColor
         }
-        layer?.borderWidth = 1 / (window?.backingScaleFactor ?? 2)
+        layer?.borderWidth = Settings.shared.data.ui.pinFieldEdgeWidth / (window?.backingScaleFactor ?? 2)
     }
 
     override func viewDidChangeBackingProperties() {
@@ -90,7 +90,14 @@ final class CommentRow: NSView {
     private let deleteSize: CGFloat
     private var action: ResolveAction?
     private var pointerInside = false
+    /// Shows the trash, and an open pin's ✓, as if the pointer were on the comment: the Comments lab's
+    /// comment under the pointer.
+    var holdsButtons = false {
+        didSet { showButtons(over: 0) }
+    }
     private var fade: Double { Settings.shared.motionUI.pinPopoverDuration }
+    /// The buttons' opacity while the pointer and the focus are elsewhere.
+    private var restOpacity: CGFloat { min(max(Settings.shared.data.ui.pinButtonRestOpacity, 0), 1) }
 
     /// The avatar, the name, the time, the status and the buttons share the top line, and the words,
     /// then any note, start under the name's left edge, so the avatar's column holds only avatars.
@@ -110,13 +117,13 @@ final class CommentRow: NSView {
             button.target = self
             button.action = action
             button.focusChanged = { [weak self] in self?.focusChanged() }
-            button.alphaValue = 0
+            button.alphaValue = restOpacity
         }
         check.isHidden = true
         status.font = time.font
         status.textColor = .secondaryLabelColor
         status.lineBreakMode = .byTruncatingTail
-        note.font = .preferredFont(forTextStyle: .subheadline)
+        note.font = Settings.shared.data.ui.pinDetailFont
         note.textColor = .secondaryLabelColor
         note.isSelectable = false
         note.preferredMaxLayoutWidth = words.preferredMaxLayoutWidth
@@ -164,7 +171,7 @@ final class CommentRow: NSView {
 
     private static func symbol(_ name: String, size: CGFloat, accessibility: String) -> NSImage? {
         NSImage(systemSymbolName: name, accessibilityDescription: accessibility)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size * 0.75, weight: .regular))
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size * Settings.shared.data.ui.pinButtonSymbolSize, weight: .regular))
     }
 
     /// The comment's words in `color`, its delivery's `status` after the time and its `note` under
@@ -220,10 +227,10 @@ final class CommentRow: NSView {
     /// The trash, and the ✓ on an open pin, while the pointer or the keyboard focus is on the comment;
     /// the ✓ on a resolved pin always.
     private func showButtons(over duration: Double) {
-        let near = pointerInside || focusInside
-        PopoverFade.alpha(trash, to: near ? 1 : 0, over: duration)
+        let near = holdsButtons || pointerInside || focusInside
+        PopoverFade.alpha(trash, to: near ? 1 : restOpacity, over: duration)
         let checkShown = action == .reopen || (action != nil && near)
-        PopoverFade.alpha(check, to: checkShown ? 1 : 0, over: duration)
+        PopoverFade.alpha(check, to: checkShown ? 1 : restOpacity, over: duration)
     }
 
     private func showActions() {

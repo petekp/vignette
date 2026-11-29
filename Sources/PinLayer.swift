@@ -25,12 +25,9 @@ struct PinShading {
 
     /// The colour of a pin `maker` made: the person's, or the agent's brand, and grey once resolved.
     static func color(of maker: PinMaker, resolved: Bool = false, markStyle: MarkStyle) -> SRGB {
-        if resolved { return resolvedColor }
+        if resolved { return markStyle.pin.resolvedColor }
         return maker.isAgent ? markStyle.painting(maker).agentColor : markStyle.personColor
     }
-
-    /// A resolved pin's colour, whoever made it: macOS's system grey, which reads in light and dark.
-    static let resolvedColor = SRGB(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
 
     /// `color` taken `share` of the way to the grey `level`: 1 is white and 0 black.
     private static func mix(_ color: SRGB, toward level: CGFloat, _ share: CGFloat) -> CGColor {
@@ -153,7 +150,6 @@ final class PinLayer {
         if !body {
             root.shadowColor = CGColor(gray: 0, alpha: 1)
             root.shadowOffset = .zero
-            root.shadowRadius = 1.5
         }
         setScale(scale)
     }
@@ -194,7 +190,10 @@ final class PinLayer {
         fill.frame = box
         fill.colors = [shading.top, shading.bottom]
         fillShape.path = teardrop.body.copy(using: &toBox)
-        if !drawsBody { root.shadowOpacity = Float(min(max(markStyle.pin.gelFaceShadow, 0), 1)) }
+        if !drawsBody {
+            root.shadowOpacity = Float(min(max(markStyle.pin.gelFaceShadow, 0), 1))
+            root.shadowRadius = markStyle.pin.gelFaceShadowRadius
+        }
         let words = markStyle.wordColor.cgColor, logoImage = face.logo.flatMap(AgentLogos.shared.image(for:))
         number.path = logoImage == nil ? teardrop.lettering(face, style: markStyle.pin) : nil
         number.fillColor = words

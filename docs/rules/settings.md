@@ -54,6 +54,19 @@
   numbers are clamped in memory and logged as `[settings] warning clamped`. `appleOriginal` records
   Apple's screencapture values before Vignette changed them; `open -g vignette://restore-apple-defaults`
   puts them back.
+- Every literal of how comments look is a Comments tweak (`UITweaks.Editor`, the Comments section of
+  the panel): the pins' sizes, colours, number weight and shadows, the editor's gel and its ring and
+  corner handles, the popover's sizes, fonts and buttons, the field, the hover card's fonts and
+  shadow, and the menus' sizes. A font is a macOS text style named by the tweak
+  (`UITweaks.textStyleNames`) at a weight, so it follows the system's text size; a name outside the
+  list is put back to its default as the file loads. What stays in code is AppKit's own (the popover's
+  material, radius and arrow, the system label colours, the spinner), the brands' colours, the shader's
+  constants, and timings tied to another motion (the row fade shares the fold's spring, the hover
+  card's fade shares its growth). The Comments section's Comments Lab (`PinCommentsLab*.swift`) shows
+  every state of a pin, the editor's gel, the flat pins of a card, the hover card and six popovers,
+  on a light and a dark backdrop, drawn by the editor's own views from sample pins, and redraws as a
+  tweak changes. It opens beside the panel and takes typing, posting, Delete and Resolve on its
+  samples, which go nowhere.
 - Settings changes push to Apple's `com.apple.screencapture` defaults (location, show-thumbnail,
   disable-shadow, type). Only keys that changed are written. First run is the one exception, and it
   writes one key: `show-thumbnail` goes off, because Apple's thumbnail withholds the file for about

@@ -129,11 +129,11 @@ The popover's comments and the hover card are in `pin-popover.md`.
   with its pin, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
   selected, being placed or open (`EditorCore.outlinedPins`), or its card shows.
   A lone selected area pin's corner handles are squares of its gel, `ui.pinGelHandle` wide and
-  joined to the rod, with a white square `ui.pinGelHandleCore` wide in the middle, so they still read
+  joined to the rod, with a square of `ui.pinGelHandleCoreColor`, white as it ships, `ui.pinGelHandleCore` wide in the middle, so they still read
   as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The corner under the
   teardrop has no white square, since the tip takes the press there. A selected pin has a ring of
   neutral gel `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop, white over dark content
-  and graphite over light content, so it stands apart from every pin's colour on both. The editor's
+  and graphite over light content (`ui.pinGelRingColor`, `ui.pinGelRingDeepColor`), so it stands apart from every pin's colour on both. The editor's
   blue selection outline clashed with a red pin. The pin being placed and the open one keep their gel drifting (`EditorCore.activePins`)
   at the motion setting, so Reduce Motion stills it. The hover card and the popover have a gel rim
   `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover's follows the popover's outline,
@@ -143,7 +143,7 @@ The popover's comments and the hover card are in `pin-popover.md`.
   alone did not match the popover's shape. Cards, Copy, Send and Stitch keep the flat pin. A
   rendering draws the area as a solid rectangle mark.
 - A resolved pin's ask is done (`Pin.resolved`, `Pin.Resolution`). It keeps its number, place and
-  comments, and is grey, the system grey `#8e8e93` (`PinShading.resolvedColor`): in the editor's
+  comments, and is grey, the system grey `#8e8e93` (`ui.pinResolvedColor`, which `PinShading.color` reads): in the editor's
   gel, on cards and in flights, in its popover's and hover card's rims, and in menus. It clusters
   only with resolved pins, so a cluster is all grey or all in colour (`PinPlacement`). A ✓ on the
   first comment's top line in the popover resolves the pin (`ResolveAction`, `pin-popover.md`).

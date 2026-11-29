@@ -69,8 +69,7 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         field.focusRingType = .none
         field.textColor = .labelColor
         field.isEditable = true
-        let body = NSFont.preferredFont(forTextStyle: .body)
-        field.font = body
+        field.font = ui.pinWordsFont
         field.usesSingleLineMode = false
         field.cell?.wraps = true
         field.cell?.isScrollable = false
@@ -90,7 +89,7 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         let size = ui.pinPostSize
         post.isBordered = false
         post.image = NSImage(systemSymbolName: "arrow.up.circle.fill", accessibilityDescription: "Post comment")?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .regular))
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size * ui.pinPostSymbolSize, weight: .regular))
         post.imageScaling = .scaleProportionallyDown
         post.target = self
         post.action = #selector(postPressed)
@@ -103,6 +102,13 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         popover.behavior = .applicationDefined
         popover.delegate = self
         update(pin, composer: composer, live: live)
+    }
+
+    /// Whether the popover moves as it opens and closes, as AppKit's do. The Comments lab, which makes its
+    /// popovers again on every change of the tweaks, swaps them without it.
+    var animates: Bool {
+        get { popover.animates }
+        set { popover.animates = newValue }
     }
 
     /// Opens by the pin's teardrop, `rect` in `view`, as `PinPopoverPlace` says from the pin's `area`

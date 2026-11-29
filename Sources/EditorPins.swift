@@ -38,18 +38,9 @@ final class EditorPins {
     }
 
     init() {
-        handleCores.fillColor = CGColor(gray: 1, alpha: 1)
         handleCores.shadowColor = CGColor(gray: 0, alpha: 1)
-        handleCores.shadowRadius = Self.coreShadowRadius
         handleCores.shadowOffset = .zero
     }
-
-    /// The blur of the shadow that lifts a handle's white core off its gel.
-    private static let coreShadowRadius: CGFloat = 0.75
-    /// A selected pin's ring: white over dark content, graphite over light content, so it stands apart
-    /// from every pin's colour on both.
-    private static let ringLight = SRGB(red: 1, green: 1, blue: 1)
-    private static let ringDeep = SRGB(red: 0x3a / 255.0, green: 0x3a / 255.0, blue: 0x3c / 255.0)
 
     func setScale(_ scale: CGFloat) {
         self.scale = scale
@@ -79,9 +70,9 @@ final class EditorPins {
         }
         let ringOut = style.gelRingGap + style.gelRing / 2
         for (drop, teardrop) in teardrops where what.selected.contains(drop.id) {
-            let body = PinGel.Shape.body(of: teardrop, dome: 0, tint: PinGel.Tint(color: Self.ringLight, deepness: 0))
+            let body = PinGel.Shape.body(of: teardrop, dome: 0, tint: PinGel.Tint(color: style.gelRingColor, deepness: 0))
             shapes.append(PinGel.Shape(rect: body.rect.insetBy(dx: -ringOut, dy: -ringOut), radius: body.radius + ringOut, sharp: body.sharp,
-                                       rod: style.gelRing, tint: ringTint(over: body.rect, toImage: toImage)))
+                                       rod: style.gelRing, tint: ringTint(over: body.rect, toImage: toImage, style: style)))
         }
 
         var faces: [CALayer] = []
@@ -128,6 +119,8 @@ final class EditorPins {
             }
         }
         handleCores.path = cores
+        handleCores.fillColor = style.gelHandleCoreColor.cgColor
+        handleCores.shadowRadius = style.gelHandleCoreShadowRadius
         handleCores.shadowOpacity = Float(min(max(style.gelHandleCoreShadow, 0), 1))
 
         let drifting = !what.drifting.isEmpty
@@ -136,10 +129,11 @@ final class EditorPins {
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
     }
 
-    /// A selected pin's ring over `rect` of the editor: graphite where that stands out more from the
-    /// picture there, white elsewhere.
-    private func ringTint(over rect: CGRect, toImage: CGAffineTransform) -> PinGel.Tint {
-        let deepness = PinGel.Tint.deepness(of: Self.ringLight, deep: Self.ringDeep, over: rect.applying(toImage), backdrop: backdrop)
-        return PinGel.Tint(color: Self.ringLight, deepness: deepness, deep: Self.ringDeep)
+    /// A selected pin's ring over `rect` of the editor: its deep colour, a graphite, where that stands
+    /// out more from the picture there, and its own, white, elsewhere, so it stands apart from every
+    /// pin's colour on both.
+    private func ringTint(over rect: CGRect, toImage: CGAffineTransform, style: PinStyle) -> PinGel.Tint {
+        let deepness = PinGel.Tint.deepness(of: style.gelRingColor, deep: style.gelRingDeepColor, over: rect.applying(toImage), backdrop: backdrop)
+        return PinGel.Tint(color: style.gelRingColor, deepness: deepness, deep: style.gelRingDeepColor)
     }
 }

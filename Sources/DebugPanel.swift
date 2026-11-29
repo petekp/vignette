@@ -14,16 +14,21 @@ final class DebugPanelController: NSObject, NSWindowDelegate {
         var intro: () -> Void
         var check: () -> Void
         var setup: () -> Void
+        /// Set by the controller, which keeps the Comments lab beside its panel.
+        var comments: () -> Void = {}
     }
 
     private var panel: NSPanel?
-    private let previews: Previews
+    private var previews: Previews
     /// Kept with the controller, so the panel opens again where it was left.
     private let place = TweakPlace()
     private let samples = InkSamples()
+    private let commentsLab = CommentsLabController()
 
     init(previews: Previews) {
         self.previews = previews
+        super.init()
+        self.previews.comments = { [weak self] in self?.commentsLab.show(beside: self?.panel) }
     }
 
     func toggle() {
@@ -139,6 +144,7 @@ struct DebugPanelView: View {
                         Button("Menu Bar Intro Lab", action: previews.intro)
                         Button("Check Lab", action: previews.check)
                         Button("Setup Lab", action: previews.setup)
+                        Button("Comments Lab", action: previews.comments)
                         Divider()
                         Button(samples.isShown ? "Hide Ink Samples" : "Ink Samples") { samples.toggle() }
                     } label: {
@@ -239,6 +245,7 @@ struct DebugPanelView: View {
         case .intro: "Menu Bar Intro Lab"
         case .check: "Check Lab"
         case .setup: "Setup Lab"
+        case .comments: "Comments Lab"
         }
     }
 
@@ -247,6 +254,7 @@ struct DebugPanelView: View {
         case .intro: previews.intro()
         case .check: previews.check()
         case .setup: previews.setup()
+        case .comments: previews.comments()
         }
     }
 }

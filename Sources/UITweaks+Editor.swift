@@ -24,6 +24,7 @@ extension UITweaks {
         var pinSize = 24.0               // the square a teardrop fits in
         var pinNumberSize = 0.5
         var pinNumberWidth = 0.64        // the widest a number is set
+        var pinNumberWeight = 600.0      // 100 Ultralight to 900 Black, as the nearest of the system font's weights
         var clusterOverlap = 0.34        // pins cluster when their bodies overlap by more than this share of their width
         var clusterPadding = 0.7         // beside a cluster's label
         var pinFarthestMove = 6.0        // pin sizes a rendering may move a teardrop from its place
@@ -42,6 +43,7 @@ extension UITweaks {
         var pinLogoSize = 0.56           // an agent's logo on its pin, a share of the pin's size
         var pinAnswerSize = 0.5          // the dot on a pin an agent answered
         var pinOneColourLogoSize = 0.7   // a one-colour logo on its white circle, the avatar and the answer dot, a share of the circle
+        var pinResolvedColor = "#8e8e93" // every resolved pin, macOS's system grey
         var pinPopoverWidth = 280.0      // screen pt
         var pinPopoverInset = 12.0
         var pinPopoverSpacing = 10.0
@@ -51,12 +53,29 @@ extension UITweaks {
         var pinFieldPadding = 3.0        // round the post button inside the popover's field
         var pinPopoverDuration = 0.3     // seconds a change inside the popover takes to settle
         var pinComposerLines = 6.0       // the lines a comment's field grows to before it scrolls
-        var pinDeleteSize = 16.0         // a comment's trash button in the popover
+        var pinDeleteSize = 16.0         // a comment's trash button in the popover, and its ✓
+        var pinButtonSymbolSize = 0.75   // the trash's and the ✓'s symbol, a share of that button
+        var pinButtonRestOpacity = 0.0   // the trash and an open pin's ✓ while the pointer and the focus are elsewhere
+        var pinPostSymbolSize = 1.0      // the post button's symbol, a share of the button
+        var pinFieldTextInset = 0.7      // where the field's words start, a share of the capsule's round end
+        var pinFieldEdgeWidth = 1.0      // the capsule's hairline, in device pixels
         var pinAvatarSize = 20.0         // the writer's avatar on a comment's top line, in the popover and the hover card
         var pinNameGap = 6.0             // after the avatar and after the name on that line
         var pinWordsGap = 4.0            // between that line and the comment's words
+        var pinAvatarLetterSize = 0.55   // an initial or a letter on an avatar, a share of the avatar
+        // The text styles of the popover and the hover card: the names of macOS's text styles, which follow the system's text size
+        var pinNameTextStyle = "subheadline"     // a writer's name in the popover
+        var pinNameWeight = 600.0                // and its weight, 100 to 900
+        var pinWordsTextStyle = "body"           // a comment's words, the field, and the hover card's first line
+        var pinDetailTextStyle = "subheadline"   // the time, a delivery's status and note, "Resolved by …", "Claude is working", the hover card's replies
+        var pinHoverNameTextStyle = "headline"   // the writer's name on the hover card
         var pinHoverWidth = 240.0        // the card a pin grows into under the pointer
         var pinHoverDuration = 0.25      // seconds it takes to grow
+        var pinHoverRowGap = 2.0         // between its first line and its replies
+        var pinHoverPastRim = 1.0        // how far the card reaches past the teardrop's rim, so the rim's soft edge stays under it
+        var pinHoverShadowOpacity = 0.18
+        var pinHoverShadowRadius = 8.0
+        var pinHoverShadowOffset = 3.0   // down
         var pinGelBevel = 4.0            // the gel's bevel round a pin's top in the editor, screen pt
         var pinGelDome = 1.0             // the dome on a pin's top, a share of half its side
         var pinGelShade = 0.7            // how much the dome shades a pin's face away from the light, 0 to 1
@@ -67,10 +86,15 @@ extension UITweaks {
         var pinGelHandleCore = 5.0       // the white square in its middle, screen pt
         var pinGelHandleRounding = 0.3   // the rounding of the square and its core, a share of its side
         var pinGelHandleCoreShadow = 0.35 // the shadow that lifts the core off the gel, 0 to 1
+        var pinGelHandleCoreShadowRadius = 0.75 // that shadow's blur, screen pt
+        var pinGelHandleCoreColor = "#ffffff"
         var pinGelRing = 4.0             // the gel ring round a selected pin, screen pt
         var pinGelRingGap = 2.0          // between the ring and the pin, screen pt
+        var pinGelRingColor = "#ffffff"  // the ring over dark content
+        var pinGelRingDeepColor = "#3a3a3c" // and over light content, a graphite
         var pinGelRim = 2.0              // the rim of a pin's hover card and popover, screen pt
         var pinGelFaceShadow = 0.5       // the shadow under a gel pin's number or logo
+        var pinGelFaceShadowRadius = 1.5 // its blur, screen pt
         // Marks (`MarkStyle`, `TextStyle`, `docs/mark-style-settings-2026-09-29.md`)
         var personColor = "#e03131"      // a person's marks, as #rrggbb
         var agentColor = "#364fc7"       // every agent's marks

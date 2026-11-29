@@ -104,13 +104,22 @@ struct SettingsData: Codable, Equatable {
             notes.append("ui.slideInCurve \"\(d.ui.slideInCurve)\" -> \"spring\""); d.ui.slideInCurve = "spring"
         }
         for (name, path) in [("personColor", \UITweaks.personColor), ("agentColor", \.agentColor), ("edgeColor", \.edgeColor),
-                             ("noteTextColor", \.noteTextColor), ("checkColor", \.checkColor), ("checkGlowColor", \.checkGlowColor), ("inkGelLight", \.inkGelLight), ("inkGelDeep", \.inkGelDeep)] where SRGB(hex: d.ui[keyPath: path]) == nil {
+                             ("noteTextColor", \.noteTextColor), ("checkColor", \.checkColor), ("checkGlowColor", \.checkGlowColor), ("inkGelLight", \.inkGelLight), ("inkGelDeep", \.inkGelDeep),
+                             ("pinResolvedColor", \.pinResolvedColor), ("pinGelHandleCoreColor", \.pinGelHandleCoreColor),
+                             ("pinGelRingColor", \.pinGelRingColor), ("pinGelRingDeepColor", \.pinGelRingDeepColor)] where SRGB(hex: d.ui[keyPath: path]) == nil {
             let fixed = UITweaks()[keyPath: path]
             notes.append("ui.\(name) \"\(d.ui[keyPath: path])\" -> \"\(fixed)\": a colour is #rrggbb"); d.ui[keyPath: path] = fixed
         }
         for (name, path) in [("textFont", \UITweaks.textFont), ("agentTextFont", \.agentTextFont)] where !TextStyle.isInstalled(d.ui[keyPath: path]) {
             let fixed = UITweaks()[keyPath: path]
             notes.append("ui.\(name) \"\(d.ui[keyPath: path])\" -> \"\(fixed)\": no font family of that name is installed"); d.ui[keyPath: path] = fixed
+        }
+        for (name, path) in [("pinNameTextStyle", \UITweaks.pinNameTextStyle), ("pinWordsTextStyle", \.pinWordsTextStyle),
+                             ("pinDetailTextStyle", \.pinDetailTextStyle), ("pinHoverNameTextStyle", \.pinHoverNameTextStyle)]
+            where !UITweaks.textStyleNames.contains(d.ui[keyPath: path]) {
+            let fixed = UITweaks()[keyPath: path]
+            notes.append("ui.\(name) \"\(d.ui[keyPath: path])\" -> \"\(fixed)\": a text style is one of \(UITweaks.textStyleNames.joined(separator: ", "))")
+            d.ui[keyPath: path] = fixed
         }
         if d.ui.backdropBands < 1 || d.ui.backdropBands > 64 {
             let fixed = min(max(d.ui.backdropBands, 1), 64)

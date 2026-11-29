@@ -39,7 +39,8 @@ struct PinTeardrop {
         self.orientation = orientation
         square = Self.square(tip: tip, orientation: orientation, side: side)
         body = CGPath(ellipseIn: square, transform: nil).union(CGPath(rect: Self.corner(tip: tip, orientation: orientation, side: side), transform: nil))
-        self.number = number > 0 ? Self.letters("\(number)", centredIn: square, size: side * style.numberSize, widest: side * style.numberWidth, agent: agent)
+        self.number = number > 0 ? Self.letters("\(number)", centredIn: square, size: side * style.numberSize, widest: side * style.numberWidth, agent: agent,
+                                                 weight: style.numberWeight)
             : CGMutablePath()
     }
 
@@ -52,7 +53,8 @@ struct PinTeardrop {
         let right = orientation == .upRight || orientation == .downRight, up = orientation == .upRight || orientation == .upLeft
         let corner = Self.corner(tip: CGPoint(x: right ? tip.x : frame.maxX, y: up ? frame.maxY : tip.y), orientation: orientation, side: side)
         body = CGPath(roundedRect: frame, cornerWidth: side / 2, cornerHeight: side / 2, transform: nil).union(CGPath(rect: corner, transform: nil))
-        number = Self.letters(label, centredIn: frame, size: side * style.numberSize, widest: frame.width - side * style.numberWidth / 2, agent: agent)
+        number = Self.letters(label, centredIn: frame, size: side * style.numberSize, widest: frame.width - side * style.numberWidth / 2, agent: agent,
+                              weight: style.numberWeight)
     }
 
     /// The quarter of the square toward the tip, which squares the round body off into a point.
@@ -111,17 +113,17 @@ struct PinTeardrop {
         }
     }
 
-    /// The face the number is set in: a person's in SF Pro Rounded and an agent's in SF Mono, as their
-    /// notes are by default.
-    private static func face(agent: Bool) -> CTFontDescriptor {
-        let system = NSFont.systemFont(ofSize: 0, weight: .semibold).fontDescriptor
+    /// The face the number is set in, at `weight`, 100 to 900: a person's in SF Pro Rounded and an
+    /// agent's in SF Mono, as their notes are by default.
+    private static func face(agent: Bool, weight: CGFloat) -> CTFontDescriptor {
+        let system = NSFont.systemFont(ofSize: 0, weight: UITweaks.weight(weight, fallback: UITweaks().pinNumberWeight)).fontDescriptor
         return (system.withDesign(agent ? .monospaced : .rounded) ?? system) as CTFontDescriptor
     }
 
     /// `words` as letter outlines, centred in `square`, set at `size` px, or smaller to be no wider than
     /// `widest`.
-    private static func letters(_ words: String, centredIn square: CGRect, size: CGFloat, widest: CGFloat, agent: Bool) -> CGPath {
-        let face = face(agent: agent)
+    private static func letters(_ words: String, centredIn square: CGRect, size: CGFloat, widest: CGFloat, agent: Bool, weight: CGFloat) -> CGPath {
+        let face = face(agent: agent, weight: weight)
         func line(_ size: CGFloat) -> (line: CTLine, font: CTFont, width: CGFloat) {
             let font = CTFontCreateWithFontDescriptor(face, size, nil)
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: words, attributes: [.font: font]))
@@ -144,7 +146,8 @@ struct PinTeardrop {
         case .number: return number
         case .logo: return CGMutablePath()
         case .letter(let letter):
-            return Self.letters(letter, centredIn: square, size: square.height * style.numberSize, widest: square.height * style.numberWidth, agent: true)
+            return Self.letters(letter, centredIn: square, size: square.height * style.numberSize, widest: square.height * style.numberWidth, agent: true,
+                                weight: style.numberWeight)
         }
     }
 

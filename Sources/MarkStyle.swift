@@ -45,6 +45,8 @@ struct PinStyle: Equatable, Sendable {
     /// The number's size, and the widest it is set, as shares of `side`. A longer number is set smaller.
     var numberSize: CGFloat
     var numberWidth: CGFloat
+    /// The number's weight, 100 to 900, as the nearest of the system font's nine.
+    var numberWeight: CGFloat
     /// Two teardrops cluster when their bodies overlap by more than this share of their width.
     var clusterOverlap: CGFloat
     /// The room beside a cluster's label, as a share of `side`.
@@ -78,6 +80,8 @@ struct PinStyle: Equatable, Sendable {
     var logoSize: CGFloat
     var answerSize: CGFloat
     var oneColourLogoSize: CGFloat
+    /// Every resolved pin's colour, whoever made it.
+    var resolvedColor: SRGB
     /// The gel of a pin in the editor (`PinGel`), in screen pt at every zoom: the dome on its top as a
     /// share of half its side, and the share of its colour its deep edge keeps over light content; the
     /// rod of its area's outline, the gel square on each corner of a selected area pin's area and the
@@ -90,9 +94,15 @@ struct PinStyle: Equatable, Sendable {
     var gelHandleCore: CGFloat
     var gelHandleRounding: CGFloat
     var gelHandleCoreShadow: CGFloat
+    var gelHandleCoreShadowRadius: CGFloat
+    var gelHandleCoreColor: SRGB
     var gelRing: CGFloat
     var gelRingGap: CGFloat
+    /// The ring's colour over dark content, and over light content.
+    var gelRingColor: SRGB
+    var gelRingDeepColor: SRGB
     var gelFaceShadow: CGFloat
+    var gelFaceShadowRadius: CGFloat
 }
 
 /// A colour in sRGB, from settings.json's `#rrggbb`.
