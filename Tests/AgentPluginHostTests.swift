@@ -33,6 +33,21 @@ final class AgentPluginHostTests: XCTestCase {
         stubbedPluginHost(client, root: root, home: dir, calls: calls, tool: tool, answer: answer)
     }
 
+    func testATestLaunchUsesOnlyTheSessionToolItIsGiven() {
+        let found = { "/Users/p/.vite-plus/bin/codex" }
+        XCTAssertEqual(AgentTools.forSessions("VIGNETTE_CODEX", environment: [:], otherwise: found), found())
+        XCTAssertNil(AgentTools.forSessions("VIGNETTE_CODEX", environment: ["VIGNETTE_SETTINGS": "/tmp/s.json"], otherwise: found))
+        XCTAssertEqual(AgentTools.forSessions("VIGNETTE_CODEX", environment: ["VIGNETTE_SETTINGS": "/tmp/s.json", "VIGNETTE_CODEX": "/tmp/fake-codex"],
+                                              exists: { $0 == "/tmp/fake-codex" }, otherwise: found), "/tmp/fake-codex")
+        XCTAssertNil(AgentTools.forSessions("VIGNETTE_CODEX", environment: ["VIGNETTE_SETTINGS": "/tmp/s.json", "VIGNETTE_CODEX": "/tmp/gone"],
+                                            exists: { _ in false }, otherwise: found))
+        for (client, variable) in [(AgentClient.claude, "VIGNETTE_CLAUDE"), (.codex, "VIGNETTE_CODEX")] {
+            XCTAssertNil(PluginHost.binary(for: client, environment: ["VIGNETTE_SETTINGS": "/tmp/s.json"], exists: { _ in true }))
+            XCTAssertEqual(PluginHost.binary(for: client, environment: ["VIGNETTE_SETTINGS": "/tmp/s.json", variable: "/tmp/fake"],
+                                             exists: { _ in true }), "/tmp/fake")
+        }
+    }
+
     func testInstallRunsEachAgentsCommands() {
         let folder = URL(fileURLWithPath: "/m")
         let claude = PluginToolCalls(), codex = PluginToolCalls(), antigravity = PluginToolCalls()

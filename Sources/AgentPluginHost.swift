@@ -22,7 +22,7 @@ struct PluginHost {
         self.client = client
         self.root = root
         self.home = home
-        self.binary = binary ?? { PluginHost.binary(for: client) }
+        self.binary = binary ?? { PluginHost.binary(for: client, environment: AgentPlugin.appEnvironment) }
     }
 
     /// Where Claude Code's installer puts its tool. `AgentTools` looks past these.
@@ -43,10 +43,19 @@ struct PluginHost {
         }
     }
 
-    static func binary(for client: AgentClient, exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+    /// In a test launch, `claude` and `codex` are only what `VIGNETTE_CLAUDE` and `VIGNETTE_CODEX`
+    /// name (`AgentTools.forSessions`).
+    static func binary(for client: AgentClient, environment: [String: String],
+                       exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
         switch client {
-        case .claude: return AgentTools.path("claude", fixed: claudePaths, exists: exists)
-        case .codex: return CodexConnection.binary(exists: exists)
+        case .claude:
+            return AgentTools.forSessions("VIGNETTE_CLAUDE", environment: environment, exists: exists) {
+                AgentTools.path("claude", fixed: claudePaths, exists: exists)
+            }
+        case .codex:
+            return AgentTools.forSessions("VIGNETTE_CODEX", environment: environment, exists: exists) {
+                CodexConnection.binary(exists: exists)
+            }
         case .antigravity: return AgentTools.path("agy", fixed: agyPaths, exists: exists)
         }
     }

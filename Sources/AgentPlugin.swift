@@ -149,7 +149,7 @@ enum AgentPlugin {
 
     static func status(of root: URL, client: AgentClient) -> AgentPluginStatus {
         AgentPluginStatus(root: root, client: client, installed: isInstalled(in: root, client: client),
-                          hasTool: PluginHost.binary(for: client) != nil)
+                          hasTool: PluginHost.binary(for: client, environment: appEnvironment) != nil)
     }
 
     /// One row per agent on this Mac, in the order `roots` lists them.
