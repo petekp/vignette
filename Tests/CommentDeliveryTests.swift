@@ -100,7 +100,7 @@ final class CommentDeliveryTests: XCTestCase {
         held.add(.init(change: .deleted(pin: pinID, comment: second, text: "Typo"), number: 3, x: 0.42, y: 0.18))
         XCTAssertEqual(held.comments, [first])
         let line = held.line(file: "/shots/Checkout.png")
-        XCTAssertTrue(line.hasPrefix("Pin 3: Move it left. [From Vignette: comments on \"/shots/Checkout.png\". Pin 3 (id \(pinID.uuidString), comment \(first.uuidString)) at 42% across and 18% down."), line)
+        XCTAssertTrue(line.hasPrefix("From the user: Pin 3: Move it left. [From Vignette: comments on \"/shots/Checkout.png\". Pin 3 (id \(pinID.uuidString), comment \(first.uuidString)) at 42% across and 18% down."), line)
 
         var undone = HeldChanges()
         undone.add(.init(change: .resolved(pin: pinID), number: 3, x: 0, y: 0))
@@ -142,7 +142,7 @@ final class CommentDeliveryTests: XCTestCase {
         timers.removeFirst()()
         runTheMainQueue()
         XCTAssertEqual(connection.lines.count, 1)
-        XCTAssertTrue(connection.lines[0].hasPrefix("Pin 1: Move it. [From Vignette"))
+        XCTAssertTrue(connection.lines[0].hasPrefix("From the user: Pin 1: Move it. [From Vignette"))
         XCTAssertEqual(deliveries.shown(comment: kept, on: file), CommentDeliveries.Shown(state: .sent, client: .claude, reason: nil))
         XCTAssertEqual(deliveries.known(on: file, to: claude), [kept])
     }

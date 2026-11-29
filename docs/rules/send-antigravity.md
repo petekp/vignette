@@ -17,6 +17,9 @@ agent, and ADR 0036 why Vignette depends on Antigravity's hub file.
   --title="From the user, through Vignette" <id> <line>` with `ANTIGRAVITY_LS_ADDRESS` and
   `ANTIGRAVITY_CSRF_TOKEN` in its environment. `agentapi` takes an id no conversation has and exits
   0, so every send first checks the conversation with `GetConversation` (`AddressGuard.preflight`).
+  The person sees the title in Antigravity's window. Its agent reads the line as a message from
+  `system`, without the title (measured 2026-11-28), so the line's own "From the user:" is what
+  tells it who sent it (`send.md`).
   An idle conversation starts a turn on the line, and a running one takes it when its turn ends.
 - Nothing holds a line while the app is closed: the send fails and says so. A hub file left by a
   closed app, even one that does not parse, reads as the app not running.

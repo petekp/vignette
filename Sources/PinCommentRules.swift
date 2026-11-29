@@ -189,7 +189,7 @@ struct HeldChanges: Equatable {
         }
         let note = "From Vignette: comments on \"\(file)\". " + placed.joined(separator: "; ")
             + ". Answer on the pin with show and pins=, and resolve it when it is done (the vignette skill's references/live-comments.md)."
-        return said.joined(separator: " ") + " [\(note)]"
+        return ScreenshotRequests.userLine(said.joined(separator: " "), note: note)
     }
 }
 

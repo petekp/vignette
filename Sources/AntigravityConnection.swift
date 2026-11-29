@@ -4,9 +4,9 @@ import Foundation
 /// run state (`AntigravityServer`). A send checks the conversation with `GetConversation` first,
 /// since `agentapi send-message` takes an id the server does not have without an error, then runs
 /// `agentapi send-message`. An idle conversation starts a turn on it, and a running one takes it
-/// when its turn ends. The agent reads the line as a message from System, titled as from the user
-/// through Vignette. Nothing keeps a line while the app is closed: the send fails and says so.
-/// Vignette never starts, opens or stops an Antigravity conversation.
+/// when its turn ends. The agent reads the line as a message from System. Nothing keeps a line while
+/// the app is closed: the send fails and says so. Vignette never starts, opens or stops an
+/// Antigravity conversation.
 struct AntigravityConnection: AgentConnection {
     let client = AgentClient.antigravity
     let reportsTurns = true

@@ -16,7 +16,10 @@ The language server writes `~/.gemini/antigravity/daemon/hub_<port>.json` with i
 its HTTP port and a CSRF token. `AntigravityServer` reads that file, skips one whose process is
 gone, and calls the service on the loopback with the token. A listing is `ListConversations`. A
 send checks the conversation with `GetConversation`, then runs the app's `agentapi send-message`
-with the port and the token in its environment. The token is never logged or shown.
+with the port and the token in its environment. The token is never logged or shown. The title it
+passes, "From the user, through Vignette", shows to the person in Antigravity's window. The agent
+is told the system sent the message, so the line itself starts "From the user:", as every line
+Vignette sends does.
 
 The file's name, folder and keys are Google's to change, and so is the service's route. If they
 change, Vignette finds no server, or the server answers 404 without `not_found`. While Antigravity

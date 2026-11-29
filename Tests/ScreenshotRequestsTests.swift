@@ -181,12 +181,11 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: store.url(for: output.path)), bytes)
     }
 
-    /// The line names only the image. The skill finds the ticket beside it, so that is where it must be.
     func testTheRequestLineNamesTheImageBesideItsTicketAndNotTheSecret() throws {
         let record = try makeRequest()
         let line = ScreenshotRequests.requestLine(record: record, root: root)
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: record.id)
-        XCTAssertTrue(line.hasPrefix("From Vignette: \"\(directory.appendingPathComponent("image.png").path)\""))
+        XCTAssertTrue(line.hasPrefix("From the user: [From Vignette: \"\(directory.appendingPathComponent("image.png").path)\""))
         XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent("ticket.json").path))
         let secret = try ticket(for: record).secret
         XCTAssertFalse(secret.isEmpty)
@@ -194,13 +193,12 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertFalse(line.contains("\n"), "herdr submits the line with Return")
 
         let asked = ScreenshotRequests.requestLine(record: record, root: root, message: "Make this bigger")
-        XCTAssertEqual(asked, "Make this bigger [\(line)]", "the person's message leads, and the Vignette part is a note after it")
+        XCTAssertEqual(asked, line.replacingOccurrences(of: ": [", with: ": Make this bigger ["))
 
-        // settings.json's `sendInstructions` replaces the sentence after the image, and an empty one drops it.
         let image = directory.appendingPathComponent("image.png").path
         XCTAssertEqual(ScreenshotRequests.requestLine(record: record, root: root, instructions: "Reply with marks."),
-                       "From Vignette: \"\(image)\". Reply with marks.")
-        XCTAssertEqual(ScreenshotRequests.requestLine(record: record, root: root, instructions: ""), "From Vignette: \"\(image)\".")
+                       "From the user: [From Vignette: \"\(image)\". Reply with marks.]")
+        XCTAssertEqual(ScreenshotRequests.requestLine(record: record, root: root, instructions: ""), "From the user: [From Vignette: \"\(image)\".]")
     }
 
     /// The field takes line breaks from a paste or Option+Return; the line cannot hold them.

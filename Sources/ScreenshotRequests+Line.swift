@@ -111,18 +111,18 @@ extension ScreenshotRequests {
     }
 
     /// The one line the agent receives, which arrives in the person's session as their own message.
-    /// The person's message, already one line (`AnnotatorToolbar.Model.sentMessage`), leads, as the
-    /// request, and the Vignette part follows in brackets, as a note on what came with it. One line,
-    /// because the plugin's monitor makes each line it prints one message. "From Vignette:" is fixed,
-    /// because the skill loads on it, and `instructions` (`sendInstructions` in settings.json) ends it.
-    /// The ticket's secret never travels.
+    /// The person's message, already one line (`AnnotatorToolbar.Model.sentMessage`), is the request,
+    /// and the Vignette part follows in brackets, as a note on what came with it (`userLine`). One
+    /// line, because the plugin's monitor makes each line it prints one message. "From Vignette:" is
+    /// fixed, because the skill loads on it, and `instructions` (`sendInstructions` in settings.json)
+    /// ends it. The ticket's secret never travels.
     ///
     /// A drawing names only the image; the skill says the `ticket.json` beside it answers with a
     /// drawing. An unchanged image (`Record.unchanged`) names the card's file, which the agent knows
     /// from its push or its reply, and the title it gave, and says the image is as the agent sent
     /// it, so the agent opens nothing. No image is beside that file, so it names the ticket.
     ///
-    /// The pins' words follow the message, as `Pin.lineWords` writes them, and lead the line when
+    /// The pins' words follow the message, as `Pin.lineWords` writes them, and come first when
     /// there is no message. `apps`, the apps the screenshot shows (`CaptureApps`), follow the image.
     static func requestLine(record: Record, root: URL, message: String? = nil,
                             instructions: String = SettingsData.defaultSendInstructions, title: String? = nil,
@@ -138,9 +138,16 @@ extension ScreenshotRequests {
             about = "\"\(directory.appendingPathComponent("image.png").path)\"." + (apps.isEmpty ? "" : " The screenshot shows \(listed(apps)).")
         }
         let note = "From Vignette: \(about)" + (instructions.isEmpty ? "" : " \(instructions)")
-        guard !pins.isEmpty else { return message.map { "\($0) [\(note)]" } ?? note }
+        guard !pins.isEmpty else { return userLine(message, note: note) }
         let request = [message.map(Pin.ended), Pin.lineWords(pins)].compactMap { $0 }.joined(separator: " ")
-        return "\(request) [\(note)]"
+        return userLine(request, note: note)
+    }
+
+    /// A line for an agent session: the person's words, when there are any, then Vignette's note in
+    /// brackets. It starts by saying it is from the user, since an agent can be handed it under
+    /// another sender's name, as Antigravity's is told the system sent it.
+    nonisolated static func userLine(_ words: String?, note: String) -> String {
+        "From the user: " + (words.map { "\($0) " } ?? "") + "[\(note)]"
     }
 
     /// The line for `picture`, with the title, the pins and the apps it carries.

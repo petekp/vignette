@@ -157,8 +157,9 @@ the editor's own step names come first (the table above).
 
 ### The line an agent receives (`ScreenshotRequests.requestLine`)
 
-The person's message leads, and the Vignette part follows in brackets. "From Vignette:" is fixed,
-because the skill loads on it. The sentence after it is `sendInstructions` from settings.json.
+The line starts "From the user:", for every agent. Then comes the person's message, when there is
+one, and the Vignette part in brackets. "From Vignette:" is fixed, because the skill loads on it.
+The last sentence in the brackets is `sendInstructions` from settings.json.
 
 | When | Vignette part |
 | --- | --- |

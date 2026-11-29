@@ -96,7 +96,7 @@ def field_keys_after_pick(app):
     app.report.step('the message field held the keys after the pick')
     app.keys('toolbar', 'type', ' border', 40)
     sent = send_from_field(app, inbox)
-    if not sent.startswith('add a border [From Vignette: '):
+    if not sent.startswith('From the user: add a border [From Vignette: '):
         raise Failed(f'the words typed after the pick did not follow the ones before: {sent[:160]}')
     app.report.step('the words typed after the pick followed the ones before', detail=sent.strip()[:120])
 
@@ -113,7 +113,7 @@ def field_paste(app):
     if s['editor']['marks']:
         raise Failed(f"Cmd+V put {len(s['editor']['marks'])} marks on the image")
     sent = send_from_field(app, inbox)
-    if not sent.startswith('make it pop [From Vignette: '):
+    if not sent.startswith('From the user: make it pop [From Vignette: '):
         raise Failed(f'the pasted words are not the message: {sent[:160]}')
     app.report.step('Cmd+V pasted the words into the message', detail=sent.strip()[:120])
 

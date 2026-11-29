@@ -9,9 +9,10 @@ It arrives between your turns, as one line. In Claude Code the plugin delivers i
 "Drawing from Vignette" event; in Codex it is a queued message. It reads like this:
 
 ```text
-Pin 3: Yes, that one. Pin 5's comment now reads: Make it 12 pt. [From Vignette: comments on "/Users/me/Screenshots/shot.png". Pin 3 (id 6F…, comment 1A…) at 42% across and 18% down; Pin 5 (id 9C…, comment 4D…) at 10% across and 55% down. Answer on the pin with show and pins=, and resolve it when it is done (the vignette skill's references/live-comments.md).]
+From the user: Pin 3: Yes, that one. Pin 5's comment now reads: Make it 12 pt. [From Vignette: comments on "/Users/me/Screenshots/shot.png". Pin 3 (id 6F…, comment 1A…) at 42% across and 18% down; Pin 5 (id 9C…, comment 4D…) at 10% across and 55% down. Answer on the pin with show and pins=, and resolve it when it is done (the vignette skill's references/live-comments.md).]
 ```
 
+- Every line starts "From the user:".
 - `Pin 3: …` is a new comment. `Pin 3 (reopened): …` is one that reopened a resolved pin.
 - `Pin 3's comment now reads: …` is an edit of a comment you got or wrote.
 - `Pin 3: deleted the comment "…".` takes back a comment you got.

@@ -15,6 +15,10 @@
   not complete never replaces a complete list, since it lacks every session of a client still to
   answer. The complete list stays, even when it is older, and on a swap the image before's, until
   the next complete answer. A new menu of sessions uses the same rule.
+- Every line an agent session gets, Send's, Reply's and a pin comment's, starts "From the user:",
+  then the person's words, then Vignette's note in brackets (`ScreenshotRequests.userLine`). The
+  line says who it is from itself, since Antigravity's agent is told the system sent it. "From
+  Vignette:" stays in the note, because the skill loads on it.
 - Send never brings the destination's app forward. The card says what happened, and the person
   decides where to look. When they sent from the destination's app, the hand-back returns them
   there (`FocusReturn`, `docs/rules/stack.md`). `scripts/check-app-activation.py` fails a call
