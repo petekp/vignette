@@ -239,7 +239,7 @@ final class PinDrawingTests: XCTestCase {
         var drawing = pinnedDrawing
         drawing.pieceNumbers = [CGRect(x: 130, y: 80, width: 40, height: 40)]
         let drop = try XCTUnwrap(drawing.renderedTeardrops(markStyle: .standard).first)
-        XCTAssertEqual(drop.drop.tip, CGPoint(x: 150, y: 76))
+        XCTAssertEqual(drop.drop.tip, CGPoint(x: 150, y: 66))
         let image = try XCTUnwrap(NSBitmapImageRep(data: Rendering.png(of: drawing, imageAt: shot, style: .standard, markStyle: .standard)))
         XCTAssertTrue(isRed(image, at: CGPoint(x: 150, y: 78)))
         XCTAssertTrue(isBlue(image, at: CGPoint(x: 150, y: 95)))

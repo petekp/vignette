@@ -117,10 +117,11 @@ The popover's comments and the hover card are in `pin-popover.md`.
 - In the editor a pin is live ink's gel in its colour, the person's red or the agent's brand
   (`PinGel`, `InkGel.metal`). One gel layer holds every pin, outline and cluster of the editor,
   each shape carrying its own colour, so many pins cost one drawing a frame. What it wears is drawn over it (`PinLayer` without its body) and casts
-  `ui.pinGelFaceShadow`. Its top rises from a `ui.pinGelBevel` bevel into a dome `ui.pinGelDome` of
-  half its side across, and the pointer's light glints only on the bevel. A flat top lit from right
-  above turned white and hid the number, and a glint on the dome crossed it. The dome shades the
-  face, darker away from the light, by `ui.pinGelShade`, so the pin reads as round, and its edge is
+  `ui.pinGelFaceShadow`. Its top has a `ui.pinGelBevel` bevel, and the pointer's light glints only there, so a
+  glint never crosses the number. `ui.pinGelDome` above 0 raises the top from the bevel into a dome
+  that share of half the pin's side across. At 0, as it ships, the top is flat inside the bevel.
+  `ui.pinGelShade` shades the face by how it faces the light, so the bevel, and a dome where there
+  is one, is darker away from it. The pin's edge is
   `ui.pinGelEdge` opaque over dark content, where live ink's translucent edge left the pin soft and
   let the content show through. Over light content its edge turns to its own colour at
   `ui.pinGelDeep`, chosen from the picture's brightness under it (`EditorPins.backdrop`). It draws

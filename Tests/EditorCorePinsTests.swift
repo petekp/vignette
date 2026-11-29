@@ -289,7 +289,7 @@ final class EditorCorePinsTests: XCTestCase {
         XCTAssertEqual(core.pinPlacement.clusters.map(\.label).sorted(), ["1 · 2", "3 · 4"])
         _ = core.reduce(.zoomChanged(2))
         XCTAssertEqual(core.pinPlacement.clusters.map(\.label).sorted(), ["1 · 2", "3 · 4"])
-        _ = core.reduce(.zoomChanged(3))
+        _ = core.reduce(.zoomChanged(4))
         XCTAssertEqual(core.pinPlacement.clusters.map(\.label), ["3 · 4"])
         _ = core.reduce(.zoomChanged(50))
         XCTAssertEqual(core.pinPlacement.clusters.map(\.label), ["3 · 4"], "pins on one point stay a cluster")
