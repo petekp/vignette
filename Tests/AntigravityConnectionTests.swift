@@ -130,6 +130,50 @@ final class AntigravityConnectionTests: XCTestCase {
         XCTAssertEqual(connection(gemini: try runningHub()) { _, _ in .refused(status: 500, body: "") }.destinations().count, 0)
     }
 
+    func testAListingTheServerDoesNotAnswerKeepsTheConversationsItLastRead() throws {
+        let gemini = try runningHub()
+        let list = "{\"conversations\":[" + Self.conversation("a", title: "Fix the toolbar", runState: "RUN_STATE_RUNNING") + "]}"
+        let older = Self.conversation("older", title: "Older one")
+        let listAnswer = OSAllocatedUnfairLock(initialState: AntigravityServer.Answer.ok(Data(list.utf8)))
+        let getAnswer = OSAllocatedUnfairLock(initialState: AntigravityServer.Answer.ok(Data(older.utf8)))
+        let gets = OSAllocatedUnfairLock(initialState: 0)
+        let connection = connection(gemini: gemini) { method, _ in
+            if method == "ListConversations" { return listAnswer.withLock { $0 } }
+            gets.withLock { $0 += 1 }
+            return getAnswer.withLock { $0 }
+        }
+        XCTAssertEqual(connection.destinations(including: ["older"]).map(\.id), ["a", "older"])
+
+        getAnswer.withLock { $0 = .unreachable("no answer in 5 s") }
+        XCTAssertEqual(connection.destinations(including: ["older"]).map(\.id), ["a", "older"], "a slow read by id")
+
+        for failure in [AntigravityServer.Answer.unreachable("no answer in 5 s"), .refused(status: 503, body: "")] {
+            listAnswer.withLock { $0 = failure }
+            let before = gets.withLock { $0 }
+            let copy = connection
+            XCTAssertEqual(copy.destinations().map(\.id), ["a"])
+            let kept = copy.destinations(including: ["older", "never read"])
+            XCTAssertEqual(kept.map(\.id), ["a", "older"])
+            XCTAssertEqual(kept.map(\.turn), [nil, nil], "an old run state is not shown")
+            XCTAssertEqual(gets.withLock { $0 }, before, "a failed listing waits on no further call")
+        }
+
+        let newer = "{\"conversations\":[" + Self.conversation("b") + "]}"
+        listAnswer.withLock { $0 = .ok(Data(newer.utf8)) }
+        XCTAssertEqual(connection.destinations().map(\.id), ["b"])
+        listAnswer.withLock { $0 = .unreachable("no answer in 5 s") }
+        XCTAssertEqual(connection.destinations(including: ["a"]).map(\.id), ["b", "a"], "listed before, no longer among the last")
+
+        listAnswer.withLock { $0 = .refused(status: 401, body: "bad token") }
+        XCTAssertEqual(connection.destinations().count, 0, "a refusal asking again would repeat")
+
+        listAnswer.withLock { $0 = .unreachable("no answer in 5 s") }
+        var closed = connection
+        closed.isRunning = { _ in false }
+        XCTAssertEqual(closed.destinations().count, 0)
+        XCTAssertEqual(connection.destinations().count, 0, "a closed app's conversations are not kept")
+    }
+
     func testASendChecksTheConversationThenRunsAgentapiWithTheLineAsOneArgument() throws {
         let gemini = try runningHub()
         let calls = OSAllocatedUnfairLock(initialState: [String]())

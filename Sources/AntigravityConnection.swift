@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A conversation in the Antigravity app. Its server lists the conversations and reads each one's
 /// run state (`AntigravityServer`). A send checks the conversation with `GetConversation` first,
@@ -19,6 +20,45 @@ struct AntigravityConnection: AgentConnection {
     var agentapi: @Sendable (URL?) -> AntigravityServer.Command? = { AntigravityServer.agentapi(gemini: $0) }
     var run: @Sendable (String, [String], TimeInterval, [String: String]) -> (status: Int32, output: String, timedOut: Bool)? = {
         Subprocess.run($0, $1, timeout: $2, environment: $3)
+    }
+    /// What the server last answered with, shared by every copy of this connection, for a call it
+    /// does not answer in time.
+    private let lastRead = LastRead()
+
+    /// Each conversation as the server last answered it, and the ids of its last listing.
+    private final class LastRead: Sendable {
+        private struct Held {
+            var listed: [String] = []
+            var conversations: [String: AntigravityServer.Conversation] = [:]
+        }
+        private let held = OSAllocatedUnfairLock(initialState: Held())
+
+        /// The last listing's conversations, then each in `ids` it does not hold that was read before.
+        func conversations(including ids: [String]) -> [AntigravityServer.Conversation] {
+            held.withLock { held in
+                let wanted = held.listed + ids.filter { !held.listed.contains($0) }
+                return wanted.compactMap { held.conversations[$0] }
+            }
+        }
+        func conversation(_ id: String) -> AntigravityServer.Conversation? {
+            held.withLock { $0.conversations[id] }
+        }
+        func keep(listed: [AntigravityServer.Conversation]) {
+            held.withLock { held in
+                held.listed = listed.map(\.id)
+                for conversation in listed { held.conversations[conversation.id] = conversation }
+            }
+        }
+        func keep(_ conversation: AntigravityServer.Conversation) {
+            held.withLock { $0.conversations[conversation.id] = conversation }
+        }
+        func forget(_ id: String) {
+            held.withLock { held in
+                held.conversations[id] = nil
+                held.listed.removeAll { $0 == id }
+            }
+        }
+        func forgetAll() { held.withLock { $0 = Held() } }
     }
 
     static let sendTimeout: TimeInterval = 15
@@ -45,18 +85,14 @@ struct AntigravityConnection: AgentConnection {
 
     /// The conversations changed last, and each in `ids` the list does not hold, read by its id. An
     /// archived conversation and one an agent started are left out. No app running means no
-    /// Antigravity destinations, which is not an error.
+    /// Antigravity destinations, which is not an error. A call the server does not answer, or answers
+    /// with a server error, gives what it answered before.
     func destinations(including ids: [String]) -> [AgentDestination] {
-        guard case .hub(let hub) = hub() else { return [] }
-        guard case .ok(let data) = call(hub, "ListConversations", AntigravityServer.listBody()),
-              var found = AntigravityServer.conversations(in: data) else {
-            Log.write("[antigravity] list failed")
+        guard case .hub(let hub) = hub() else {
+            lastRead.forgetAll()
             return []
         }
-        for id in ids where !found.contains(where: { $0.id == id }) {
-            if case .ok(let data) = get(id, from: hub),
-               let conversation = AntigravityServer.conversation(in: data) { found.append(conversation) }
-        }
+        let found = conversations(from: hub, including: ids)
         var projects: [String: AntigravityServer.Project] = [:]
         return found.filter { !$0.archived && $0.parentID == nil }.map { conversation in
             let project = conversation.projectID.flatMap { id -> AntigravityServer.Project? in
@@ -66,6 +102,56 @@ struct AntigravityConnection: AgentConnection {
                 return read
             }
             return Self.destination(conversation, project: project)
+        }
+    }
+
+    private func conversations(from hub: AntigravityServer.Hub, including ids: [String]) -> [AntigravityServer.Conversation] {
+        let answer = call(hub, "ListConversations", AntigravityServer.listBody())
+        guard case .ok(let data) = answer, var found = AntigravityServer.conversations(in: data) else {
+            guard Self.mayAnswerLater(answer) else {
+                Log.write("[antigravity] list failed: \(Self.failure(answer))")
+                return []
+            }
+            // No reads by id here: each could wait as long again. A run state this old says nothing.
+            let kept = lastRead.conversations(including: ids)
+            Log.write("[antigravity] list failed: \(Self.failure(answer)); kept \(kept.count)")
+            return kept.map(Self.withoutRunState)
+        }
+        lastRead.keep(listed: found)
+        for id in ids where !found.contains(where: { $0.id == id }) {
+            let answer = get(id, from: hub)
+            if case .ok(let data) = answer, let conversation = AntigravityServer.conversation(in: data) {
+                lastRead.keep(conversation)
+                found.append(conversation)
+            } else if Self.mayAnswerLater(answer) {
+                if let kept = lastRead.conversation(id) { found.append(Self.withoutRunState(kept)) }
+            } else {
+                lastRead.forget(id)
+            }
+        }
+        return found
+    }
+
+    private static func withoutRunState(_ conversation: AntigravityServer.Conversation) -> AntigravityServer.Conversation {
+        var stale = conversation
+        stale.runState = nil
+        return stale
+    }
+
+    /// No answer or a server error, as against a refusal that asking again would repeat.
+    private static func mayAnswerLater(_ answer: AntigravityServer.Answer) -> Bool {
+        switch answer {
+        case .ok: return false
+        case .refused(let status, _): return status >= 500
+        case .unreachable: return true
+        }
+    }
+
+    private static func failure(_ answer: AntigravityServer.Answer) -> String {
+        switch answer {
+        case .ok: return "an answer that is no list"
+        case .refused(let status, _): return "status \(status)"
+        case .unreachable(let why): return why
         }
     }
 
