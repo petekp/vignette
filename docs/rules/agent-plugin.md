@@ -44,7 +44,9 @@
   `AgentPlugins()` or reads `AgentPlugin.app…` or the static `claudeRoot`.
   `root(of:)` keeps its default until `CodexConnection.isLoaded` passes an environment. The live
   check is `install-skill?root=<dir>` (debug only, a folder named `.claude` or `.codex`, or a `config` in a `.gemini`). A test copy
-  launched with `CFFIXED_USER_HOME` installs into its scratch home, as the end-to-end copies do.
+  launched with `CFFIXED_USER_HOME` installs into its scratch home, as the end-to-end copies do,
+  with the `claude`, `codex` or `agy` that `VIGNETTE_CLAUDE`, `VIGNETTE_CODEX` or `VIGNETTE_AGY`
+  names and none without it.
   The Codex app's own codex needs nothing from `HOME`. A vite-plus shim does: it finds its package
   through `HOME`, so a test that runs one links
   the scratch home's `.vite-plus` to the real one, and unlinks it before anything lists Codex
@@ -81,7 +83,7 @@
   update of an installed plugin says a failure only in the log.
   The tools are found by `AgentTools`: the installers' folders, the version managers' (nvm, fnm,
   Volta, Bun, pnpm, asdf, mise), then the login shell's `PATH`, asked once at launch off the main
-  thread (`[tools] login shell found …`). A lookup on the main thread answers at once with what is
+  thread (`[tools] login shell found …`). A test launch does not ask it. A lookup on the main thread answers at once with what is
   known, and setup and the Agents tab refresh on `AgentTools.found`. Without the agent's tool the
   switch is off and says which command is missing. After a Claude Code install, the Agents tab and
   setup's last page say sessions already open need `/reload-plugins`. An older file holding `on` is read

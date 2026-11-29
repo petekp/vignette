@@ -4,7 +4,7 @@ import Foundation
 /// no shell `PATH`: a tool is found in its installer's usual folders, then in the folders the
 /// version managers put a global npm or Bun command in, then where the person's login shell finds
 /// it. The shell is asked once, off the main thread, at launch (`start`), since it runs the
-/// person's startup files and can take seconds.
+/// person's startup files and can take seconds. A test launch never asks it.
 enum AgentTools {
     /// Posted on the main thread when the login shell found a tool the folders did not.
     static let found = Notification.Name("vignette.agentToolsFound")
@@ -34,9 +34,9 @@ enum AgentTools {
 
     /// A tool that reaches the person's agent sessions or account: codex, which lists and queues to
     /// their threads, the Herdr app and hc, which read their terminals and start sessions in them,
-    /// and claude, which answers live ink. In a test launch (`VIGNETTE_SETTINGS` set) it is
-    /// only the one the environment names in `variable`, and none without it, since any other found
-    /// on this Mac is the person's own.
+    /// and claude, which answers live ink. codex, claude and agy install the plugin. In a test launch
+    /// (`VIGNETTE_SETTINGS` set) it is only the one the environment names in `variable`, and none
+    /// without it, since any other found on this Mac is the person's own.
     static func forSessions(_ variable: String, environment: [String: String] = ProcessInfo.processInfo.environment,
                             exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) },
                             otherwise: () -> String?) -> String? {
@@ -66,17 +66,19 @@ enum AgentTools {
         return paths
     }
 
-    /// Asks the login shell once where `names` are. Call at launch.
+    /// Asks the login shell once where `names` are. Call at launch. A test launch only logs the tools
+    /// the environment names: the shell runs the person's startup files, and finds their own tools.
     static func start(names: [String] = ["claude", "codex", "agy"]) {
-        guard !lock.withLock({ let was = started; started = true; return was }) else { return }
         if Launch.isTest {
             let env = ProcessInfo.processInfo.environment
             let named = ["codex": "VIGNETTE_CODEX", "claude": "VIGNETTE_CLAUDE",
-                         "herdr-app": "VIGNETTE_HERDR_APP", "hc": "VIGNETTE_HC",
+                         "herdr-app": "VIGNETTE_HERDR_APP", "hc": "VIGNETTE_HC", "agy": "VIGNETTE_AGY",
                          "agentapi": "VIGNETTE_AGENTAPI", "antigravity-home": "VIGNETTE_ANTIGRAVITY_HOME"]
-            let tools = ["codex", "claude", "herdr-app", "hc", "agentapi", "antigravity-home"].map { "\($0)=\(env[named[$0]!] ?? "none")" }
-            Log.write("[tools] test launch: \(tools.joined(separator: " ")), from \(named.values.sorted().joined(separator: ", "))")
+            let tools = ["codex", "claude", "herdr-app", "hc", "agy", "agentapi", "antigravity-home"].map { "\($0)=\(env[named[$0]!] ?? "none")" }
+            Log.write("[tools] test launch: \(tools.joined(separator: " ")), from \(named.values.sorted().joined(separator: ", ")); login shell not asked")
+            return
         }
+        guard !lock.withLock({ let was = started; started = true; return was }) else { return }
         DispatchQueue.global(qos: .utility).async {
             let (found, path) = shellPaths(names)
             let new = lock.withLock { () -> Bool in

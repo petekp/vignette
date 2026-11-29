@@ -41,7 +41,7 @@ final class ClaudeDriver: ResponderDriver {
 
     /// The `claude` that answers live ink. In a test launch it is only what `VIGNETTE_CLAUDE` names.
     nonisolated static func findBinary() -> String? {
-        AgentTools.forSessions("VIGNETTE_CLAUDE") { PluginHost.binary(for: .claude) }
+        PluginHost.binary(for: .claude, environment: AgentPlugin.appEnvironment)
     }
 
     /// `claude auth status`, which sends no message and costs nothing. A `claude` whose answer cannot
