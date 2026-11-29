@@ -125,15 +125,15 @@ path into `Library` with the bundle id built outside `Identity.swift`. It neithe
 `[update] test launch: no updater`, unless `VIGNETTE_FEED` names a feed. With one, it checks that
 feed in place of the release feed. Each of these gates reads `Launch.isTest`. To test the plugin, also launch with
 `CFFIXED_USER_HOME=<scratch home>` (`docs/test-isolation-2026-09-29.md`). It runs no codex,
-claude, herdr-app or hc unless `VIGNETTE_CODEX`, `VIGNETTE_CLAUDE`,
-`VIGNETTE_HERDR_APP` or `VIGNETTE_HC` names one
+claude, herdr-app, hc or agy (Antigravity's command line tool) unless `VIGNETTE_CODEX`,
+`VIGNETTE_CLAUDE`, `VIGNETTE_HERDR_APP`, `VIGNETTE_HC` or `VIGNETTE_AGY` names one
 (`AgentTools.forSessions`), since any other found on the Mac reaches the person's own sessions or
 account. This covers the plugin too: setup, the Agents tab, the launch's update and `install-skill`
-run only the named `claude` or `codex` (`PluginHost.binary`), so a test of the plugin names the tool
-as well as the scratch home. A test launch also never asks the login shell where tools are, since
+run only the named `claude`, `codex` or `agy` (`PluginHost.binary`), so a test of the plugin
+names the tool as well as the scratch home. A test launch also never asks the login shell where tools are, since
 that runs the person's startup files and its answer is their own tools. A named tool therefore runs
 with no login shell `PATH`: its own folder, then the app's (`AgentTools.searchPath`). The launch logs
-`[tools] test launch: codex=… claude=… herdr-app=… hc=… agentapi=… antigravity-home=…, from …; login shell not asked`.
+`[tools] test launch: codex=… claude=… herdr-app=… hc=… agy=… agentapi=… antigravity-home=…, from …; login shell not asked`.
 It reads no `~/.gemini` and runs no Antigravity `agentapi` unless `VIGNETTE_ANTIGRAVITY_HOME` names
 a folder that stands for `~/.gemini`, holding `antigravity/daemon/hub_<port>.json` and
 `config/projects`, and `VIGNETTE_AGENTAPI` names the command (`AntigravityServer.geminiHome`,

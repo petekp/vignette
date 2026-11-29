@@ -45,7 +45,8 @@
   `root(of:)` keeps its default until `CodexConnection.isLoaded` passes an environment. The live
   check is `install-skill?root=<dir>` (debug only, a folder named `.claude` or `.codex`, or a `config` in a `.gemini`). A test copy
   launched with `CFFIXED_USER_HOME` installs into its scratch home, as the end-to-end copies do,
-  with the `claude` or `codex` that `VIGNETTE_CLAUDE` or `VIGNETTE_CODEX` names and none without it.
+  with the `claude`, `codex` or `agy` that `VIGNETTE_CLAUDE`, `VIGNETTE_CODEX` or `VIGNETTE_AGY`
+  names and none without it.
   The Codex app's own codex needs nothing from `HOME`. A vite-plus shim does: it finds its package
   through `HOME`, so a test that runs one links
   the scratch home's `.vite-plus` to the real one, and unlinks it before anything lists Codex

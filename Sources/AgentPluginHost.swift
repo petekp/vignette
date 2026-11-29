@@ -43,8 +43,8 @@ struct PluginHost {
         }
     }
 
-    /// In a test launch, `claude` and `codex` are only what `VIGNETTE_CLAUDE` and `VIGNETTE_CODEX`
-    /// name (`AgentTools.forSessions`).
+    /// In a test launch, `claude`, `codex` and `agy` are only what `VIGNETTE_CLAUDE`, `VIGNETTE_CODEX`
+    /// and `VIGNETTE_AGY` name (`AgentTools.forSessions`).
     static func binary(for client: AgentClient, environment: [String: String],
                        exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
         switch client {
@@ -56,7 +56,10 @@ struct PluginHost {
             return AgentTools.forSessions("VIGNETTE_CODEX", environment: environment, exists: exists) {
                 CodexConnection.binary(exists: exists)
             }
-        case .antigravity: return AgentTools.path("agy", fixed: agyPaths, exists: exists)
+        case .antigravity:
+            return AgentTools.forSessions("VIGNETTE_AGY", environment: environment, exists: exists) {
+                AgentTools.path("agy", fixed: agyPaths, exists: exists)
+            }
         }
     }
 

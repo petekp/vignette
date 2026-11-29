@@ -41,7 +41,7 @@ final class AgentPluginHostTests: XCTestCase {
                                               exists: { $0 == "/tmp/fake-codex" }, otherwise: found), "/tmp/fake-codex")
         XCTAssertNil(AgentTools.forSessions("VIGNETTE_CODEX", environment: ["VIGNETTE_SETTINGS": "/tmp/s.json", "VIGNETTE_CODEX": "/tmp/gone"],
                                             exists: { _ in false }, otherwise: found))
-        for (client, variable) in [(AgentClient.claude, "VIGNETTE_CLAUDE"), (.codex, "VIGNETTE_CODEX")] {
+        for (client, variable) in [(AgentClient.claude, "VIGNETTE_CLAUDE"), (.codex, "VIGNETTE_CODEX"), (.antigravity, "VIGNETTE_AGY")] {
             XCTAssertNil(PluginHost.binary(for: client, environment: ["VIGNETTE_SETTINGS": "/tmp/s.json"], exists: { _ in true }))
             XCTAssertEqual(PluginHost.binary(for: client, environment: ["VIGNETTE_SETTINGS": "/tmp/s.json", variable: "/tmp/fake"],
                                              exists: { _ in true }), "/tmp/fake")
