@@ -11,7 +11,7 @@ final class PinResolveControls {
 
     /// The line is `width` wide.
     init(width: CGFloat) {
-        resolvedWords.font = .preferredFont(forTextStyle: .subheadline)
+        resolvedWords.font = Settings.shared.data.ui.pinDetailFont
         resolvedWords.textColor = .secondaryLabelColor
         resolvedWords.lineBreakMode = .byTruncatingTail
         resolvedWords.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

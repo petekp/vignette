@@ -40,7 +40,7 @@ extension PinPopover {
     }
 
     /// Where the words start inside the capsule, clear of its round end.
-    private static var textInset: CGFloat { capsuleHeight / 2 * 0.7 }
+    private static var textInset: CGFloat { capsuleHeight / 2 * Settings.shared.data.ui.pinFieldTextInset }
 
     /// The field's width: the capsule's, less where its words start, the post button and the padding
     /// on each side of the button.
@@ -80,7 +80,7 @@ extension PinPopover {
         let oneLine = NSMutableParagraphStyle()
         oneLine.lineBreakMode = .byTruncatingTail
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: field.font ?? NSFont.preferredFont(forTextStyle: .body), .foregroundColor: NSColor.secondaryLabelColor,
+            .font: field.font ?? Settings.shared.data.ui.pinWordsFont, .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: oneLine,
         ]
         if let old = field.placeholderAttributedString { PopoverFade.fadeOut(old, like: field, over: duration) }

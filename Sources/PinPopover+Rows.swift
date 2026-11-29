@@ -65,17 +65,16 @@ extension PinPopover {
         avatar.layer?.cornerRadius = ui.pinAvatarSize / 2
         avatar.layer?.masksToBounds = true
         PinHoverCard.paint(avatar, as: comment.writer)
-        let small = NSFont.preferredFont(forTextStyle: .subheadline)
         let name = NSTextField(labelWithString: author)
-        name.font = .systemFont(ofSize: small.pointSize, weight: .semibold)
+        name.font = ui.pinNameFont
         name.textColor = .labelColor
         name.lineBreakMode = .byTruncatingTail
         let time = NSTextField(labelWithString: PinHoverCard.Words.ago(comment, now: opened) ?? "")
-        time.font = small
+        time.font = ui.pinDetailFont
         time.textColor = .secondaryLabelColor
         time.lineBreakMode = .byTruncatingTail
         let words = NSTextField(wrappingLabelWithString: "")
-        words.font = .preferredFont(forTextStyle: .body)
+        words.font = ui.pinWordsFont
         words.isSelectable = false
         words.preferredMaxLayoutWidth = Self.rowWidth - Self.wordsIndent
         return CommentRow(author: author, avatar: avatar, name: name, time: time, words: words, width: Self.rowWidth,

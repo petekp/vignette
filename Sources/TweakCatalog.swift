@@ -82,7 +82,7 @@ struct TweakGroup: @unchecked Sendable {
 /// One entry of the panel's sidebar. A section a lab also shows names the lab, and one that changes
 /// how live ink looks offers its samples (`InkSamples`).
 struct TweakSection: @unchecked Sendable, Identifiable {
-    enum Lab { case intro, check, setup }
+    enum Lab { case intro, check, setup, comments }
 
     let name: String
     let lab: Lab?

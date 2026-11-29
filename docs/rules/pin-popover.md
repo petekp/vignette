@@ -14,10 +14,14 @@ the pins' rules are in `pins.md`.
   name, or `Agent.fallbackSymbol` when it gave no name, in the words' colour and at the pin's
   `ui.pinLogoSize`, as Claude's white logo on orange. Codex's is its black logo on a white
   circle (`Agent.oneColourAvatar`), `ui.pinOneColourLogoSize` of the circle across, larger than the
-  pin's share since nothing but the logo shows on the white. The popover is
+  pin's share since nothing but the logo shows on the white. The popover's fonts are macOS text styles
+  the tweaks name, so they follow the system's text size: the name in `ui.pinNameTextStyle` at
+  `ui.pinNameWeight`, the words and the field in `ui.pinWordsTextStyle`, and the time, a delivery's
+  status and note and the "Resolved by …" line in `ui.pinDetailTextStyle` (`UITweaks.pinNameFont`,
+  `pinWordsFont`, `pinDetailFont`). The popover is
   macOS's own, with nothing behind its content: a view of our own under the content is not clipped
   to the popover's shape, so its arrow and body part ways. The field is a capsule with a hairline
-  edge in the tertiary label colour (`ComposerCapsule`), so it reads as a place to type, with the
+  edge `ui.pinFieldEdgeWidth` screen pixels wide in the tertiary label colour (`ComposerCapsule`), so it reads as a place to type, with the
   post button inside its trailing end, `ui.pinFieldPadding` from its edge. Its placeholder is in the
   field's font and the secondary label colour: "Reply" on a pin with comments, "Comment" on a new
   pin, and "Reply to reopen" on a resolved one. It names no session: the toolbar's Send target and
@@ -80,7 +84,10 @@ the pins' rules are in `pins.md`.
   and goes back into its teardrop when it leaves both. A pin that was clicked grows no card again
   until the pointer has left it (`EditorPinUI.pressedPin`), so closing its popover does not bring the
   card straight back. VoiceOver reads the pin instead of the card. The card's width is `ui.pinHoverWidth`
-  and it grows over `ui.pinHoverDuration`, which the motion setting scales. The card draws in a
+  and it grows over `ui.pinHoverDuration`, which the motion setting scales. Its name is in
+  `ui.pinHoverNameTextStyle`, its first line in the words' style and its time and replies in the
+  small text's, and its shadow is `ui.pinHoverShadowOpacity`, `ui.pinHoverShadowRadius` and
+  `ui.pinHoverShadowOffset`, read each time it shows. The card draws in a
   borderless panel of its own, a child of the editor's window at the
   toolbar's level, above the stack's column. So it reaches past the picture's frame over whatever is
   beside the editor, as the popover does. It grows the way the teardrop faces and turns back on an axis

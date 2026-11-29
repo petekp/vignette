@@ -53,9 +53,6 @@ final class PinHoverCard: NSView {
         room.addSubview(self)
         wantsLayer = true
         layer?.shadowColor = NSColor.black.cgColor
-        layer?.shadowOpacity = 0.18
-        layer?.shadowRadius = 8
-        layer?.shadowOffset = CGSize(width: 0, height: -3)
         clip.clipsToBounds = true
         clip.autoresizingMask = [.width, .height]
         addSubview(clip)
@@ -69,11 +66,7 @@ final class PinHoverCard: NSView {
         content.addSubview(avatar)
         avatar.imageScaling = .scaleProportionallyUpOrDown
         avatar.wantsLayer = true
-        name.font = .preferredFont(forTextStyle: .headline)
-        time.font = .preferredFont(forTextStyle: .subheadline)
         time.textColor = .secondaryLabelColor
-        firstLine.font = .preferredFont(forTextStyle: .body)
-        replies.font = .preferredFont(forTextStyle: .subheadline)
         replies.textColor = .secondaryLabelColor
         for label in [name, time, firstLine, replies] {
             label.lineBreakMode = .byTruncatingTail
@@ -101,8 +94,9 @@ final class PinHoverCard: NSView {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: onScreen.midX, y: onScreen.midY)) }) ?? window.screen else { return }
         let bounds = editor.convert(window.convertFromScreen(screen.visibleFrame), from: nil)
         let words = Words(pin, now: Date()), ui = Settings.shared.data.ui, style = ui.markStyle.pin
+        wearLook(ui)
         let rim = style.side > 0 ? square.height * style.rimWidth / style.side : 0
-        let body = square.insetBy(dx: -(rim + Self.pastRim), dy: -(rim + Self.pastRim))
+        let body = square.insetBy(dx: -(rim + ui.pinHoverPastRim), dy: -(rim + ui.pinHoverPastRim))
         let size = measure(words, maker: pin.maker, width: max(ui.pinHoverWidth, body.width), least: body.height)
         let facesRight = orientation == .upRight || orientation == .downRight, facesUp = orientation == .upRight || orientation == .upLeft
         var right = facesRight, up = facesUp
@@ -112,7 +106,8 @@ final class PinHoverCard: NSView {
         else if !up, body.minY + size.height > bounds.maxY, body.maxY - size.height >= bounds.minY { up = true }
         let card = CGRect(x: right ? body.minX : body.maxX - size.width, y: up ? body.maxY - size.height : body.minY,
                           width: size.width, height: size.height)
-        let room = body.union(card).insetBy(dx: -Self.shadowRoom, dy: -Self.shadowRoom)
+        let shadowRoom = Self.shadowRoom(ui)
+        let room = body.union(card).insetBy(dx: -shadowRoom, dy: -shadowRoom)
         let panelFrame = window.convertToScreen(editor.convert(room, to: nil))
         if panel.frame != panelFrame { panel.setFrame(panelFrame, display: false) }
         if panel.parent !== window { window.addChildWindow(panel, ordered: .above) }
@@ -191,18 +186,27 @@ final class PinHoverCard: NSView {
         firstLine.frame = CGRect(x: afterAvatar, y: topLine + ui.pinWordsGap, width: wordsWidth, height: firstLine.fittingSize.height)
         var bottom = firstLine.frame.maxY
         if words.footnote != nil {
-            replies.frame = CGRect(x: afterAvatar, y: bottom + Self.rowGap, width: wordsWidth, height: replies.fittingSize.height)
+            replies.frame = CGRect(x: afterAvatar, y: bottom + ui.pinHoverRowGap, width: wordsWidth, height: replies.fittingSize.height)
             bottom = replies.frame.maxY
         }
         return CGSize(width: width, height: max(least, bottom + inset))
     }
 
-    private static let rowGap: CGFloat = 2
-    /// How far the card reaches past the teardrop's rim, so the rim's soft outer edge stays under the
-    /// card instead of showing as a white hairline along it.
-    private static let pastRim: CGFloat = 1
+    /// The card's fonts and its shadow, as the tweaks say now.
+    private func wearLook(_ ui: UITweaks) {
+        name.font = ui.pinHoverNameFont
+        time.font = ui.pinDetailFont
+        firstLine.font = ui.pinWordsFont
+        replies.font = ui.pinDetailFont
+        layer?.shadowOpacity = Float(min(max(ui.pinHoverShadowOpacity, 0), 1))
+        layer?.shadowRadius = ui.pinHoverShadowRadius
+        layer?.shadowOffset = CGSize(width: 0, height: -ui.pinHoverShadowOffset)
+    }
+
     /// How far the panel reaches past the card on every side, so the card's shadow is not cut off.
-    private static let shadowRoom: CGFloat = 24
+    private static func shadowRoom(_ ui: UITweaks) -> CGFloat {
+        max(24, 2 * (ui.pinHoverShadowRadius + abs(ui.pinHoverShadowOffset)))
+    }
 
     /// A writer's avatar. The person's is their macOS account picture, or their initial on their pins'
     /// colour when the account has none. An agent's is what its pin wears (`PinFace`) on its pins'
@@ -237,7 +241,7 @@ final class PinHoverCard: NSView {
             NSColor(srgbRed: fill.red, green: fill.green, blue: fill.blue, alpha: 1).setFill()
             rect.fill()
             let words = NSAttributedString(string: letter, attributes: [
-                .font: NSFont.systemFont(ofSize: rect.height * 0.55, weight: .semibold),
+                .font: NSFont.systemFont(ofSize: rect.height * Settings.shared.data.ui.pinAvatarLetterSize, weight: .semibold),
                 .foregroundColor: NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1),
             ])
             let size = words.size()
