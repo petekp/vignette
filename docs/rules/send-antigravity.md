@@ -11,6 +11,15 @@ agent, and ADR 0036 why Vignette depends on Antigravity's hub file.
   the file's `csrfToken` in an `x-antigravity-csrf-token` header. A listing is `ListConversations`,
   the 20 conversations changed last, and a `GetConversation` of each one asked for by its id. An
   archived conversation and one an agent started (one with a `parentConversationId`) are left out.
+- The server can be slow: `ListConversations` took 0.8 to 3.6 s in 33 reads, and once Send's
+  call got no answer in the 5 s it waits (2026-11-29).
+- A listing the server does not answer, or answers with a server error, gives the conversations it
+  last listed, plus any asked for by id that it answered before, with no run state. It makes no
+  further call. A read by id that fails the same way gives what was last read. Any other refusal, or
+  an answer that is no list, gives none. With no running Antigravity, what was kept is dropped. A
+  conversation archived since can still be listed, and the send's check refuses it. Conversations
+  are kept in memory, so a first listing that fails after Vignette launches gives none. The log says
+  `[antigravity] list failed: <why>; kept <n>`.
 - A conversation is named by its title, else the summary its agent wrote, as the app names it, and
   placed by its project's first folder (`~/.gemini/config/projects/<id>.json`).
 - The service has no method that sends, so a send runs the app's `agentapi send-message
