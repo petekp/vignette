@@ -229,8 +229,8 @@ enum AntigravityServer {
 
     // MARK: agentapi
 
-    /// What a sent line is titled. The agent reads it as a message from System, so the title says
-    /// whose it is.
+    /// What a sent line is titled in Antigravity's window. The agent reads the line as a message from
+    /// System, without this title.
     static let messageTitle = "From the user, through Vignette"
 
     /// The command that runs `agentapi`: the wrapper the app keeps in `~/.gemini/antigravity/bin`, else

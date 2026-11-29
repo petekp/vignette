@@ -179,9 +179,9 @@ final class SentDrawingTests: XCTestCase {
         XCTAssertEqual(record.unchanged, true)
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: record.id)
         let line = ScreenshotRequests.requestLine(record: record, root: root, message: "Make the total bigger", title: "Checkout at 390 px")
-        XCTAssertEqual(line, "Make the total bigger [From Vignette: about your image \"\(url.path)\" (\"Checkout at 390 px\"), unchanged since you sent it. The reply ticket is \"\(directory.path)/ticket.json\". If a drawing would answer better than words, you can send one back.]")
+        XCTAssertEqual(line, "From the user: Make the total bigger [From Vignette: about your image \"\(url.path)\" (\"Checkout at 390 px\"), unchanged since you sent it. The reply ticket is \"\(directory.path)/ticket.json\". If a drawing would answer better than words, you can send one back.]")
         XCTAssertEqual(ScreenshotRequests.requestLine(record: record, root: root, message: "Bigger", instructions: ""),
-                       "Bigger [From Vignette: about your image \"\(url.path)\", unchanged since you sent it. The reply ticket is \"\(directory.path)/ticket.json\".]")
+                       "From the user: Bigger [From Vignette: about your image \"\(url.path)\", unchanged since you sent it. The reply ticket is \"\(directory.path)/ticket.json\".]")
         let secret = try JSONDecoder().decode(ReplyProtocol.Ticket.self, from: Data(contentsOf: directory.appendingPathComponent("ticket.json"))).secret
         XCTAssertFalse(line.contains(secret))
         XCTAssertFalse(line.contains("image.png"))
@@ -206,7 +206,7 @@ final class SentDrawingTests: XCTestCase {
         let record = try ScreenshotRequests(root: root).send(png: png(), source: url.screenshotKey, to: destination)
         XCTAssertNil(record.unchanged)
         let image = ReplyProtocol.requestDirectory(root: root, requestID: record.id).appendingPathComponent("image.png").path
-        XCTAssertTrue(ScreenshotRequests.requestLine(record: record, root: root).hasPrefix("From Vignette: \"\(image)\". "))
+        XCTAssertTrue(ScreenshotRequests.requestLine(record: record, root: root).hasPrefix("From the user: [From Vignette: \"\(image)\". "))
     }
 
     func testTheLineNamesTheAppsTheScreenshotShowsAfterTheImage() throws {
@@ -215,7 +215,7 @@ final class SentDrawingTests: XCTestCase {
         func line(_ apps: [String]) -> String {
             ScreenshotRequests.requestLine(record: record, root: root, message: nil, instructions: "", picture: .drawing(png: Data(), apps: apps))
         }
-        XCTAssertEqual(line(["Safari"]), "From Vignette: \"\(image)\". The screenshot shows Safari.")
-        XCTAssertEqual(line(["Safari", "Xcode", "Finder"]), "From Vignette: \"\(image)\". The screenshot shows Safari, Xcode and Finder.")
+        XCTAssertEqual(line(["Safari"]), "From the user: [From Vignette: \"\(image)\". The screenshot shows Safari.]")
+        XCTAssertEqual(line(["Safari", "Xcode", "Finder"]), "From the user: [From Vignette: \"\(image)\". The screenshot shows Safari, Xcode and Finder.]")
     }
 }

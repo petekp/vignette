@@ -240,14 +240,16 @@ final class PinTests: XCTestCase {
                                        message: "Tighten the session menu", instructions: "")
         await fulfillment(of: [arrived], timeout: 3)
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: record.id)
-        let image = directory.appendingPathComponent("image.png").path
-        XCTAssertEqual(catcher.lines, ["Tighten the session menu. Pin 1: remove extra margin. Pin 2: why such a big gap between these? "
+        let note = "[From Vignette: \"\(directory.appendingPathComponent("image.png").path)\".]"
+        XCTAssertEqual(catcher.lines, ["From the user: Tighten the session menu. Pin 1: remove extra margin. Pin 2: why such a big gap between these? "
             + "Pin 3: the shimmer effect is too narrow; needs more width and spread. / can we have the dot indicator pulse gently with a subtle glow? "
-            + "[From Vignette: \"\(image)\".]"])
-        XCTAssertEqual(ScreenshotRequests.requestLine(record: record, root: root, instructions: "", pins: [pins[1]]),
-                       "Pin 1: remove extra margin. [From Vignette: \"\(image)\".]")
-        XCTAssertEqual(ScreenshotRequests.requestLine(record: record, root: root, message: "check this :)", instructions: "", pins: [pins[2]]),
-                       "check this :) Pin 2: why such a big gap between these? [From Vignette: \"\(image)\".]")
+            + note])
+        func line(_ pin: Pin, _ words: String? = nil) -> String {
+            ScreenshotRequests.requestLine(record: record, root: root, message: words, instructions: "", pins: [pin])
+        }
+        XCTAssertEqual(line(pins[1]), "From the user: Pin 1: remove extra margin. \(note)")
+        XCTAssertEqual(line(pins[2], "check this :)"),
+                       "From the user: check this :) Pin 2: why such a big gap between these? \(note)")
         let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("pins.json"))) as? [String: Any])
         let listed = try XCTUnwrap(stored["pins"] as? [[String: Any]])
         XCTAssertEqual(listed.map { $0["number"] as? Int }, [1, 2, 3])

@@ -3,7 +3,7 @@ name: vignette
 description: >-
   Show the user an image through Vignette, the screenshot tool on this Mac, and read back what they drew on it. Use when you want the user to see a screenshot or rendering you produced (a browser capture, screencapture, a before-and-after), when they ask to see what something looks like, or when you need their circled answer. Also use it when a message contains "From Vignette:": the user sent you a screenshot they drew on, and you can answer with a drawing. Not for images the user captured themselves; Vignette already shows those.
 metadata:
-  version: "40"
+  version: "41"
 ---
 
 # Vignette
@@ -151,17 +151,16 @@ user, through Vignette". Either way it is the user's own message, typed in Vigne
 as you would on a prompt:
 
 ```text
-From Vignette: "<folder>/image.png". If a drawing would answer better than words, you can send one back.
+From the user: [From Vignette: "<folder>/image.png". If a drawing would answer better than words, you can send one back.]
 ```
 
-When the user typed a message to go with the drawing, the message comes first and the Vignette
-part follows in brackets:
+A message the user typed to go with the drawing comes before the brackets:
 
 ```text
-Make this button bigger [From Vignette: "<folder>/image.png". If a drawing would answer better than words, you can send one back.]
+From the user: Make this button bigger [From Vignette: "<folder>/image.png". If a drawing would answer better than words, you can send one back.]
 ```
 
-The message is their request about the image. The sentence after the image's path is the user's
+That message is their request. The sentence after the image's path is the user's
 to change in Vignette's settings, so know the line by "From Vignette:" and the quoted path. A
 sentence after the path may name the apps it shows, largest first: "The screenshot shows Safari."
 
@@ -181,7 +180,7 @@ When the user answers an image you sent with words alone, and left your marks as
 line names that image and sends no new picture:
 
 ```text
-Make the total bigger [From Vignette: about your image "<watch folder>/Checkout.png" ("Checkout at 390 px"), unchanged since you sent it. The reply ticket is "<folder>/ticket.json". If a drawing would answer better than words, you can send one back.]
+From the user: Make the total bigger [From Vignette: about your image "<watch folder>/Checkout.png" ("Checkout at 390 px"), unchanged since you sent it. The reply ticket is "<folder>/ticket.json". If a drawing would answer better than words, you can send one back.]
 ```
 
 The quoted path is the file your push or your reply made: the name in `[add] ok <name>`, or
@@ -227,7 +226,7 @@ Live ink is drawn on the user's screen itself, over a running app, not on a scre
 says where the ink is:
 
 ```text
-Move these under the title, smaller. Drawn with Vignette's live ink on Google Chrome, "Postcard", http://localhost:5173/. [From Vignette: "<folder>/image.png". …]
+From the user: Move these under the title, smaller. Drawn with Vignette's live ink on Google Chrome, "Postcard", http://localhost:5173/. [From Vignette: "<folder>/image.png". …]
 ```
 
 When they asked without drawing, the message says so and there is no ink; a line such as "The pointer

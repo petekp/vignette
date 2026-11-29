@@ -228,7 +228,7 @@ def ink_to_session(app):
     if len(app.lines_in(inbox)) != 1:
         raise Failed(f'the inbox has {app.lines_in(inbox)}')
     line = open(os.path.join(inbox, app.lines_in(inbox)[0])).read()
-    if not line.startswith(WORDS) or "Drawn with Vignette's live ink on" not in line:
+    if not line.startswith(f'From the user: {WORDS}') or "Drawn with Vignette's live ink on" not in line:
         raise Failed(f'the request line does not carry the words and the place: {line[:200]}')
     app.report.step('one line in the inbox with the words and where they were drawn', detail=line.strip()[:160])
     wait_ink(app, lambda ink: not person_marks(ink) and ink['note'] is None, 'the ink leaving the window')

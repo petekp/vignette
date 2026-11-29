@@ -672,8 +672,8 @@ def send_message(app):
     if len(lines) != 1:
         raise Failed(f'the inbox has {lines}')
     line = open(os.path.join(inbox, lines[0])).read()
-    if not line.startswith(f'{message} [From Vignette: '):
-        raise Failed(f'the request line does not lead with the message: {line[:160]}')
+    if not line.startswith(f'From the user: {message} [From Vignette: '):
+        raise Failed(f'wrong start of the request line: {line[:160]}')
     app.report.step('Return in the field sent the image with the message', detail=line.strip()[:120])
     app.wait_state(lambda s: not s['annotator']['windowVisible'], 'the editor closing after the send')
 

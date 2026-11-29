@@ -143,7 +143,7 @@ final class AntigravityConnectionTests: XCTestCase {
             ran.withLock { $0 = (binary, arguments, environment) }
             return (0, "", false)
         }
-        let line = "From Vignette: look at \"a b.png\""
+        let line = ScreenshotRequests.userLine("Make it bigger", note: "From Vignette: \"a b.png\".")
         guard case .accepted(let detail, _) = sender.submit(line, to: destination) else { return XCTFail("a known conversation takes it") }
         XCTAssertEqual(detail, "conversation=c1")
         XCTAssertEqual(calls.withLock { $0 }, ["GetConversation"])

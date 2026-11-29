@@ -29,8 +29,8 @@ pins themselves, `send.md` how a line reaches a session, and ADR 0035 why it wor
   replaces a held edit, and a Resolve and a Reopen of the same pin cancel. A hold left with nothing
   is dropped (`[comments] held <id> went empty`). At quit every hold goes at once, and Vignette
   waits at most 0.5 s for their answers.
-- The hold becomes one line (`HeldChanges.line`): what changed, pin by pin, then where in
-  brackets, with each pin's id, the comment's id and its place in percent. It names the
+- The hold becomes one line (`HeldChanges.line`): "From the user:", what changed, pin by pin,
+  then where in brackets, with each pin's id, the comment's id and its place in percent. It names the
   screenshot's path and the skill's `references/live-comments.md`. It goes through the same
   connection a send does (`AgentConnection.submit`): into the Claude Code session's inbox as a
   `.line`, into the Codex thread's queue with `codex queue`, or to the Antigravity conversation with
