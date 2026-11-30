@@ -70,6 +70,14 @@ still checks that a live plugin inbox holds that Claude Code session
 (`ClaudeCodeConnection.submit`), or that Codex's thread store has that thread (`codex queue
 --thread`), or that Antigravity's server has that conversation (`GetConversation`). Anything but a UUID, or a session from any other agent, is not recorded, and `[add]`
 still answers `ok` with a warning.
+The skill's push helper, `skills/vignette/scripts/push`, writes `add` and `show` for an agent. It
+takes `--agent` and the push's fields as options, and adds `session=` from that agent's own
+variable: `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID` or `ANTIGRAVITY_CONVERSATION_ID`. It
+percent-encodes each value and opens the URL with `open -g -a <app>`. When the variable is empty
+or not a UUID it opens nothing and exits 1, so a push never leaves its session out unnoticed
+(`docs/codex-issues.md` C8). `AgentPlugin.stage` writes the copy's app and URL scheme into its
+`app=` and `scheme=` lines, so a fork's or test copy's helper reaches that copy. The repo's copy
+leaves both empty, and opens `vignette://` with a bare `open`.
 `&marks=<json file>` pushes the agent's own annotations with the image: they join the
 screenshot's drawing before the card appears (`Drawings.add`), and the command answers once that
 drawing is written. That JSON file may also be anywhere; it is read on the main thread, so it is

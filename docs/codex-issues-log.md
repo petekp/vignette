@@ -2,6 +2,12 @@
 
 The progress on the issues in `docs/codex-issues.md`, newest first.
 
+## 2026-11-30, C8: the skill's push helper adds the thread
+
+- The skill's `add` and `show` now go through `skills/vignette/scripts/push`, which reads
+  `CODEX_THREAD_ID` itself and refuses to open a push without it. Skill 42, plugin 6.3.33. Whether
+  Codex pushes all carry a thread after the install is not yet checked.
+
 ## 2026-11-27, live comments: a queued comment after a relaunch
 
 - Fixed finding 1 of the nightly review in petekp/vignette#10: a pin comment queued for Codex said

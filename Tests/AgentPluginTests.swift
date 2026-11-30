@@ -25,7 +25,10 @@ final class AgentPluginTests: XCTestCase {
         try write("#!/bin/sh\n", to: template.appendingPathComponent("plugins/vignette/scripts/inbox.sh"))
         try write("---\nname: vignette\n---\n", to: skill.appendingPathComponent("SKILL.md"))
         try write("#!/bin/sh\nrequests_root=\n", to: skill.appendingPathComponent("scripts/reply"))
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: skill.appendingPathComponent("scripts/reply").path)
+        try write("#!/bin/sh\napp=\nscheme=\n", to: skill.appendingPathComponent("scripts/push"))
+        for script in ["reply", "push"] {
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: skill.appendingPathComponent("scripts/\(script)").path)
+        }
     }
 
     override func tearDownWithError() throws {
@@ -60,6 +63,9 @@ final class AgentPluginTests: XCTestCase {
         let reply = plugin.appendingPathComponent("skills/vignette/scripts/reply")
         XCTAssertEqual(try read(reply), "#!/bin/sh\nrequests_root='\(requests.path)'\n")
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: reply.path))
+        let push = plugin.appendingPathComponent("skills/vignette/scripts/push")
+        XCTAssertEqual(try read(push), "#!/bin/sh\napp='/Applications/Vignette.app'\nscheme='vignette'\n")
+        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: push.path))
         XCTAssertEqual(AgentPlugin.version(inMarketplace: staged), "6.0.0")
     }
 
@@ -74,6 +80,8 @@ final class AgentPluginTests: XCTestCase {
         XCTAssertNil(manifest?["$schema"])
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: plugin.path).sorted(), ["plugin.json", "skills"])
         XCTAssertEqual(try read(plugin.appendingPathComponent("skills/vignette/scripts/reply")), "#!/bin/sh\nrequests_root='\(requests.path)'\n")
+        XCTAssertEqual(try read(plugin.appendingPathComponent("skills/vignette/scripts/push")),
+                       "#!/bin/sh\napp='/Applications/Vignette.app'\nscheme='vignette-fork'\n")
     }
 
     /// A fork's marketplace carries its own name, so its plugin id never collides with Vignette's.
@@ -85,9 +93,9 @@ final class AgentPluginTests: XCTestCase {
         }
     }
 
-    /// A test copy's or a fork's skill names its own URL scheme, log and settings file; left as
-    /// written, its agent would drive the real Vignette. Every copy's commands name the copy itself,
-    /// since a bare `open` can start another build of the app on the person's settings.
+    /// A test copy's or a fork's skill and push helper name its own URL scheme, log and settings
+    /// file; left as written, its agent would drive the real Vignette. Every copy's commands name the
+    /// copy itself, since a bare `open` can start another build of the app on the person's settings.
     func testStageNamesThisCopyOfTheAppInTheSkill() throws {
         try write("---\nname: vignette\n---\nRun `open -g vignette://help`, then `open -g \"vignette://state?tag=1\"`, "
                   + "and read `~/Library/Logs/Vignette.log` and `~/.config/vignette/settings.json`.\n",
@@ -104,6 +112,8 @@ final class AgentPluginTests: XCTestCase {
         XCTAssertEqual(try read(AgentPlugin.pluginFolder(in: staged).appendingPathComponent("skills/vignette/references/checking.md")),
                        "Run `open -g -a '/tmp/Pete'\\''s builds/Vignette E2E.app' vignette-e2e://help`, "
                        + "then read `/tmp/vignette-e2e/settings.json`.\n")
+        XCTAssertEqual(try read(AgentPlugin.pluginFolder(in: staged).appendingPathComponent("skills/vignette/scripts/push")),
+                       "#!/bin/sh\napp='/tmp/Pete'\\''s builds/Vignette E2E.app'\nscheme='vignette-e2e'\n")
     }
 
     func testStageWritesFilesInThePersonsHomeFromTheTilde() throws {

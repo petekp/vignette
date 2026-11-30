@@ -20,7 +20,7 @@ and gets an end-to-end scenario wherever the fake can show it.
 | C5 | Opening the editor from the Codex app waits 0.3 to 0.5 s for nothing | Low | Fixed with C1: 9 to 20 ms |
 | C6 | Two spellings of one path reach two drawings | Low | Fixed |
 | C7 | "Sent" while Codex still holds the line, and a stopped turn holds it until the next message | Medium | Fixed, merged as 1d5bdef |
-| C8 | Some Codex pushes name no thread, so their cards offer Send, not Reply | Low | Open; cause unverified |
+| C8 | Some Codex pushes name no thread, so their cards offer Send, not Reply | Low | Fixed in skill 42; unverified in use |
 | C9 | Don't send took every queued line of the file out of Codex's queue | High | Fixed; verified with unit tests |
 | C10 | A line Codex just took may read as removed in Codex | Medium | Open; unverified |
 | X1 | The CLI on this Mac's PATH cannot run the configured model | Not Vignette's | Noted |
@@ -208,6 +208,20 @@ empty `CODEX_THREAD_ID` would have left `session=` with nothing after it in that
 
 **Not yet known.** Why the agent leaves it out on some pushes. The earlier pushes' `[url]` lines
 were not checked.
+
+**Fix.** The skill no longer has the agent write `session=`. Its push helper,
+`skills/vignette/scripts/push`, takes `--agent codex` and the push's fields, reads
+`CODEX_THREAD_ID` itself, percent-encodes every value and opens the URL. With the variable empty,
+or holding something that is not a UUID, it opens nothing and exits 1 saying why. The skill then
+has the agent tell the user that the card cannot offer Reply. Claude Code and Antigravity pushes
+go through the same helper, with their own variables. Skill 42, plugin 6.3.33.
+
+**Verified.** The helper, run with a stand-in `open` on `PATH`, adds the session for each agent,
+refuses an empty, unset or malformed one without opening anything, and round-trips a title holding
+`&`, `+`, `%`, `#`, quotes, accented letters, an emoji and a newline. `AgentPluginTests` covers
+staging the copy's app and scheme into it. Not yet verified: that Codex pushes after the update
+all carry a thread. Count the Codex pushes with no thread attribute in the screenshots folder a
+week after the install.
 
 ### C9: Don't send took every queued line of the file out of Codex's queue
 

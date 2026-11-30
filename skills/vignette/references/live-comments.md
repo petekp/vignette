@@ -21,12 +21,14 @@ From the user: Pin 3: Yes, that one. Pin 5's comment now reads: Make it 12 pt. [
 Changes made within the same 3 s come as one line. The words are the user's own, typed to you:
 act on them as on a prompt.
 
-Answer on the pin, on the user's own screenshot, with `show` and `&pins=` (SKILL.md, Leave comment
-pins). Name the pin by its `number` or its `id` from the brackets. Name your session with
-`&session=` and `&from=`. The pin then becomes yours, and its next comments reach you:
+Answer on the pin, on the user's own screenshot, with the push helper's `show` and `--pins`
+(SKILL.md, Leave comment pins). Name the pin by its `number` or its `id` from the brackets. The
+helper names your session, and `--from` gives its name. The pin then becomes yours, and its next
+comments reach you:
 
 ```sh
-open -g "vignette://show?file=$file&pins=%5B%7B%22pin%22%3A3%2C%22text%22%3A%22Done%22%2C%22resolve%22%3Atrue%7D%5D&agent=claude&session=$CLAUDE_CODE_SESSION_ID&from=$name"
+sh "<this skill's folder>/scripts/push" show --agent claude --file "$file" --from "$name" \
+  --pins '[{"pin": 3, "text": "Done", "resolve": true}]'
 ```
 
 Add `"resolve": true` when your answer finishes what the pin asked, as `references/comments.md`
