@@ -193,7 +193,8 @@ struct HerdrLauncher: Sendable {
     var core: @Sendable () -> String? = { HerdrFocus.coreToRun() }
     var claude: @Sendable () -> String? = { HerdrLauncher.claudeToRun() }
     var run: @Sendable (String, [String], TimeInterval) -> HerdrFocus.Answer? = { Subprocess.run($0, $1, timeout: $2) }
-    /// The person's login shell, which runs `claude` (`wrapped`).
+    var isTestLaunch = Launch.isTest
+    /// The person's login shell, which runs `claude` outside a test launch (`wrapped`).
     var loginShell: @Sendable () -> String? = { getpwuid(getuid())?.pointee.pw_shell.map { String(cString: $0) } }
     var newTab: @Sendable () -> String = { "tb" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
     var now: @Sendable () -> Date = { Date() }
@@ -209,7 +210,7 @@ struct HerdrLauncher: Sendable {
     static let renameWait: TimeInterval = 5
 
     /// The `claude` a started session runs: the bare name, which the login shell finds (`wrapped`).
-    /// In a test launch it is only what `VIGNETTE_CLAUDE` names.
+    /// In a test launch it is only what `VIGNETTE_CLAUDE` names, run without that shell (`direct`).
     static func claudeToRun(environment: [String: String] = ProcessInfo.processInfo.environment,
                             exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
         AgentTools.forSessions("VIGNETTE_CLAUDE", environment: environment, exists: exists) { "claude" }
@@ -239,9 +240,11 @@ struct HerdrLauncher: Sendable {
             return .failed(detail: "herdr-app status names no space")
         }
         let tab = newTab()
+        let program = [claude] + start.arguments(session: id)
+        let command = isTestLaunch ? Self.direct(program) : Self.wrapped(program, loginShell: loginShell())
         let arguments = ["run", "--bg", "--json", "--cwd", start.folder, "--no-parent",
                          "--label", "herdr.space=\(space)", "--label", "herdr.tab=\(tab)", "--"]
-            + Self.wrapped([claude] + start.arguments(session: id), loginShell: loginShell())
+            + command
         guard let ran = run(core, arguments, Self.timeout) else { return .failed(detail: "hc run did not run") }
         if ran.timedOut {
             if !start.label.isEmpty { name(tab, start.label, app: app, since: now()) }
@@ -261,6 +264,12 @@ struct HerdrLauncher: Sendable {
     static func wrapped(_ program: [String], loginShell: String?) -> [String] {
         let shell = loginShell.flatMap { ["zsh", "bash"].contains(($0 as NSString).lastPathComponent) ? $0 : nil } ?? "/bin/zsh"
         return [shell, "-lic", #""$@"; exec "$0" -li"#, shell] + program
+    }
+
+    /// `program` run with no shell, so none of the person's startup files run. herdr-core gives a
+    /// terminal its own environment, so the program's `PATH` is set on the command line.
+    static func direct(_ program: [String]) -> [String] {
+        ["/usr/bin/env", "PATH=\(AgentTools.searchPath(for: program[0]))"] + program
     }
 
     private func name(_ tab: String, _ label: String, app: String, since began: Date) {
