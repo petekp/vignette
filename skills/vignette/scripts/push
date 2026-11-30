@@ -1,0 +1,104 @@
+#!/bin/sh
+# Opens Vignette's add or show command for an agent, with the agent's session read from its own
+# environment, so the user's Reply on the card comes back to that session.
+
+usage() {
+  cat <<'USAGE'
+usage: push add --agent <agent> --file <image> [--title <text>] [--description <text>] [--from <name>]
+                [--marks <json or file>] [--pins <json or file>] [--annotate]
+       push show --agent <agent> --file <screenshot> [--file <screenshot> ...] [--message <text>] [--from <name>]
+                 [--marks <json or file>] [--pins <json or file>]
+
+<agent> is claude, codex or antigravity. The session is read from CLAUDE_CODE_SESSION_ID,
+CODEX_THREAD_ID or ANTIGRAVITY_CONVERSATION_ID. It prints the URL it opened and exits 0, or says
+what is wrong and exits 1 without opening anything.
+USAGE
+  exit 0
+}
+
+fail() {
+  printf 'push: %s\n' "$1" >&2
+  exit 1
+}
+
+# Every byte but the URL's unreserved characters as %XX, so a path, a title or JSON arrives as written.
+encode() {
+  printf '%s' "$1" | LC_ALL=C od -An -v -tx1 | LC_ALL=C awk '
+    BEGIN {
+      unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+      for (i = 1; i < 128; i++) {
+        c = sprintf("%c", i)
+        if (index(unreserved, c) > 0) kept[sprintf("%02x", i)] = c
+      }
+    }
+    { for (i = 1; i <= NF; i++) printf "%s", ($i in kept) ? kept[$i] : "%" toupper($i) }'
+}
+
+# The copy of Vignette that staged this skill writes its app and URL scheme into the next two lines.
+# Left empty, as in the repo, the command goes to the vignette scheme and whichever copy macOS picks.
+app=
+scheme=
+
+command=$1
+case $command in
+  add|show) shift ;;
+  -h|--help|'') usage ;;
+  *) fail "the first argument is add or show, not \"$command\"" ;;
+esac
+
+agent= query= files=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    -h|--help) usage ;;
+    --annotate)
+      [ "$command" = add ] || fail "--annotate goes with add only"
+      query="$query&annotate"
+      shift
+      continue ;;
+    --*=*) option=${1%%=*} value=${1#*=}; shift ;;
+    --*)
+      [ $# -ge 2 ] || fail "$1 needs a value"
+      option=$1 value=$2; shift 2 ;;
+    *) fail "\"$1\" is not an option; run with --help to see them" ;;
+  esac
+  case $command:$option in
+    *:--agent) agent=$value; continue ;;
+    *:--file)
+      files=$((files + 1))
+      case $value in /*) ;; *) value=$PWD/$value ;; esac
+      [ -f "$value" ] || fail "there is no file at $value" ;;
+    *:--marks|*:--pins)
+      case $value in
+        \[*|\{*) ;;
+        *)
+          case $value in /*) ;; *) value=$PWD/$value ;; esac
+          [ -f "$value" ] || fail "$option takes JSON or a JSON file, and there is no file at $value" ;;
+      esac ;;
+    *:--from|add:--title|add:--description|show:--message) ;;
+    *) fail "$option is not an option of $command; run with --help to see them" ;;
+  esac
+  query="$query&${option#--}=$(encode "$value")"
+done
+
+case $agent in
+  claude) variable=CLAUDE_CODE_SESSION_ID session=${CLAUDE_CODE_SESSION_ID-} ;;
+  codex) variable=CODEX_THREAD_ID session=${CODEX_THREAD_ID-} ;;
+  antigravity) variable=ANTIGRAVITY_CONVERSATION_ID session=${ANTIGRAVITY_CONVERSATION_ID-} ;;
+  '') fail "--agent is required: claude, codex or antigravity" ;;
+  *) fail "--agent is claude, codex or antigravity, not \"$agent\"" ;;
+esac
+[ -n "$session" ] ||
+  fail "$variable is empty in this shell, so the card could not name your session and the user's Reply would not reach you. Nothing was opened."
+printf '%s\n' "$session" | grep -Eqx '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}' ||
+  fail "$variable is \"$session\", which is not a session id, so Vignette would not record it. Nothing was opened."
+[ "$files" -gt 0 ] || fail "--file is required: the image to show"
+[ "$command" = show ] || [ "$files" -eq 1 ] || fail "add takes one --file; show takes several"
+
+url="${scheme:-vignette}://$command?${query#&}&agent=$agent&session=$session"
+if [ -n "$app" ]; then
+  [ -d "$app" ] || fail "the Vignette that installed this skill is no longer at $app"
+  open -g -a "$app" "$url" || fail "open could not hand the command to $app"
+else
+  open -g "$url" || fail "open could not hand the command to Vignette"
+fi
+printf '%s\n' "$url"

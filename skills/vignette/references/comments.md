@@ -11,7 +11,7 @@ The file holds:
 
 - `file`: the card's path.
 - `pins`: in number order. Each has its `id`, its `number` ("Pin 2"), and `x`, `y`, plus `w`, `h`
-  and `corner` for an area, in the fractions `&pins=` takes.
+  and `corner` for an area, in the fractions the push helper's `--pins` takes.
 - Each pin's `comments`, oldest first. Each has an `id`, `text`, and `writer`, `person` or `agent`.
   An edit keeps the `id` and makes the words the user's, so `writer` turns `person`. An agent's
   comment adds `agentName`, and `session` and `sessionName` when it named its session, so you can
@@ -30,10 +30,10 @@ The file holds:
 
 A comment with an empty `sentIn` has not reached any session yet. A comment written after the
 send that carried it, by `at`, was edited since. To answer a pin, use its `number` or `id` in
-`&pins=` on `show`, or in `--comments` on a reply.
+`--pins` on the push helper's `show`, or in `--comments` on a reply.
 
 When your answer finishes what a pin asked, resolve it: add `"resolve": true` to the answer in
-`&pins=` (`{"pin": 2, "text": "Moved the date under the title", "resolve": true}`), or pass
+`--pins` (`{"pin": 2, "text": "Moved the date under the title", "resolve": true}`), or pass
 `--resolve 2,5` on a reply, naming pins your `--comments` answer. The pin turns grey and stays
 out of the user's next sends until they reopen it. Leave it off when you are unsure or ask a
 question back. An answer without it reopens a resolved pin.

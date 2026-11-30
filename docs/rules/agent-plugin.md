@@ -4,7 +4,8 @@
   the bundle as folder resources (project.yml), and `AgentPlugin.swift` installs them.
   `AgentPlugin.stage` writes a marketplace into Application Support: the template, the skill copied
   into `plugins/vignette/skills/vignette` with this app's requests folder written into the reply
-  helper's `requests_root=` line (`docs/rules/replies.md`), `scripts/inbox-root` naming this app's inboxes, and both
+  helper's `requests_root=` line (`docs/rules/replies.md`), this app's path and URL scheme written
+  into the push helper's `app=` and `scheme=` lines (`docs/rules/agent-push.md`), `scripts/inbox-root` naming this app's inboxes, and both
   marketplace lists named for the URL scheme, so a fork installs `vignette@<its scheme>`. In the
   skill's Markdown files, staging also writes this copy's app path, URL scheme, log file
   (`Identity.logURL`) and settings file (`Settings.fileURL`), each file from `~` when it is in the

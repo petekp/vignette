@@ -2,10 +2,10 @@ import Foundation
 
 extension AgentPlugin {
     /// Writes the marketplace the agents install from: `template` with `skill` in it, the inbox path
-    /// the scripts read, the requests folder the skill's reply helper takes tickets from, and
-    /// `marketplace`, the URL scheme, as both lists' name. The skill is written
-    /// for Vignette, so it is rewritten to name this copy: `app`, its scheme, `log`, its log, and
-    /// `settings`, its settings file (`retarget`). `personHome` is the folder the skill writes as `~`.
+    /// the scripts read, the requests folder the skill's reply helper takes tickets from, `app` and
+    /// `marketplace`, the URL scheme, in the push helper, and `marketplace` as both lists' name. The
+    /// skill is written for Vignette, so it is rewritten to name this copy: `app`, its scheme, `log`,
+    /// its log, and `settings`, its settings file (`retarget`). `personHome` is the folder the skill writes as `~`.
     /// It is assembled beside `folder` and swapped in whole, so an agent never reads half of it.
     /// Returns whether anything changed.
     @discardableResult
@@ -22,7 +22,10 @@ extension AgentPlugin {
             let skills = plugin.appendingPathComponent("skills")
             try fileManager.createDirectory(at: skills, withIntermediateDirectories: true)
             try fileManager.copyItem(at: skill, to: skills.appendingPathComponent(name))
-            try write(requestsRoot: requestsRoot, into: skills.appendingPathComponent("\(name)/scripts/reply"))
+            let scripts = skills.appendingPathComponent("\(name)/scripts")
+            try fill("requests_root", with: requestsRoot.path, in: scripts.appendingPathComponent("reply"))
+            try fill("app", with: app.path, in: scripts.appendingPathComponent("push"))
+            try fill("scheme", with: marketplace, in: scripts.appendingPathComponent("push"))
             try retarget(skill: skills.appendingPathComponent(name), scheme: marketplace, app: app, log: log, settings: settings,
                          personHome: personHome)
             try Data((inboxRoot.path + "\n").utf8).write(to: plugin.appendingPathComponent("scripts/inbox-root"))
@@ -73,17 +76,18 @@ extension AgentPlugin {
         }
     }
 
-    /// Writes the requests folder into the reply helper's `requests_root=` line. A folder the helper
-    /// read from beside itself would follow `$0`, which the caller chooses. Written in place, the file
-    /// keeps its executable bit.
-    private static func write(requestsRoot: URL, into reply: URL) throws {
-        let text = try String(contentsOf: reply, encoding: .utf8)
-        let line = "\nrequests_root=\n"
+    /// Writes `value` into a helper script's empty `<variable>=` line: the reply helper's requests
+    /// folder, the push helper's app and URL scheme. A value the helper read from beside itself would
+    /// follow `$0`, which the caller chooses. Written in place, the file keeps its executable bit.
+    private static func fill(_ variable: String, with value: String, in script: URL) throws {
+        let text = try String(contentsOf: script, encoding: .utf8)
+        let line = "\n\(variable)=\n"
         guard text.contains(line) else {
-            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "the reply helper has no requests_root line"])
+            throw CocoaError(.fileReadCorruptFile,
+                             userInfo: [NSLocalizedDescriptionKey: "\(script.lastPathComponent) has no \(variable) line"])
         }
-        let quoted = "'" + requestsRoot.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
-        try text.replacingOccurrences(of: line, with: "\nrequests_root=\(quoted)\n").write(to: reply, atomically: false, encoding: .utf8)
+        let quoted = "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        try text.replacingOccurrences(of: line, with: "\n\(variable)=\(quoted)\n").write(to: script, atomically: false, encoding: .utf8)
     }
 
     /// Antigravity's plugin, from the staged one: Claude Code's manifest under the plugin's name, and the

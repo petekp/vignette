@@ -3,7 +3,7 @@ name: vignette
 description: >-
   Show the user an image through Vignette, the screenshot tool on this Mac, and read back what they drew on it. Use when you want the user to see a screenshot or rendering you produced (a browser capture, screencapture, a before-and-after), when they ask to see what something looks like, or when you need their circled answer. Also use it when a message contains "From Vignette:": the user sent you a screenshot they drew on, and you can answer with a drawing. Not for images the user captured themselves; Vignette already shows those.
 metadata:
-  version: "41"
+  version: "42"
 ---
 
 # Vignette
@@ -15,45 +15,46 @@ command is a `vignette://` URL. Each one answers with one line in `~/Library/Log
 
 ## Show the user an image
 
+The helper `scripts/push` in this skill's folder pushes it. Name yourself with `--agent`:
+`claude` from Claude Code, `codex` from Codex, `antigravity` from Antigravity.
+
 ```sh
-file=$(osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]) }' "/abs/path/Checkout at 390px.png")
-title=$(osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]) }' "Checkout at 390 px")
-description=$(osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]) }' "After the fix: the total stays on one line")
-open -g "vignette://add?file=$file&title=$title&description=$description&agent=claude&session=$CLAUDE_CODE_SESSION_ID"  # from Claude Code
-open -g "vignette://add?file=$file&title=$title&description=$description&agent=codex&session=$CODEX_THREAD_ID"          # from Codex
-open -g "vignette://add?file=$file&title=$title&description=$description&agent=antigravity&session=$ANTIGRAVITY_CONVERSATION_ID"  # from Antigravity
+sh "<this skill's folder>/scripts/push" add --agent claude --file "/abs/path/Checkout at 390px.png" \
+  --title "Checkout at 390 px" --description "After the fix: the total stays on one line"
 ```
 
 - `add` copies the file into the watch folder and shows its thumbnail. It leaves the clipboard
-  alone and does not open the editor, whatever the user's capture settings say. Add `&annotate`
+  alone and does not open the editor, whatever the user's capture settings say. Add `--annotate`
   to open the editor instead, only when you are asking for marks right away.
-- `&agent=<name>` says who pushed it: `claude`, `codex` or `antigravity`. The card gets a tab naming you.
-- `&from=<name>` is your session's name as the user knows it, such as the name of the Herdr tab
+- The helper adds your session to the push itself, from `CLAUDE_CODE_SESSION_ID`,
+  `CODEX_THREAD_ID` or `ANTIGRAVITY_CONVERSATION_ID`, so the user's Reply on the card comes back
+  to you. The card gets a tab naming you.
+- It percent-encodes every value, opens the command in the background, and keeps the focus where
+  it is. It prints the URL it opened and exits 0, or says what is wrong and exits 1 having opened
+  nothing. `--help` lists its options.
+- When it says your session variable is empty, your client gave this shell no session id. Tell the
+  user that a card from this session cannot offer Reply, and push without it only if they still
+  want the image, as the last item here says.
+- `--from <name>` is your session's name as the user knows it, such as the name of the Herdr tab
   you run in, in a few words. The card's tab then says "From <name>" in place of "From Claude". It
   takes up to 40 characters, and longer text is cut at a word with a warning. Leave it out when you
-  do not know the name: with `&session=`, Vignette looks it up from the user's session list.
-  Percent-encode it, as you do the path.
-- `&session=<id>` names your session, so the user's Reply on the card comes back to you. Claude
-  Code sets `CLAUDE_CODE_SESSION_ID`, Codex sets `CODEX_THREAD_ID` to your thread's id, and
-  Antigravity sets `ANTIGRAVITY_CONVERSATION_ID` to your conversation's id. Leave
-  it out when your client gives you no session id.
-- `&title=<text>` and `&description=<text>` say what the screenshot shows. The editor shows the
+  do not know the name: Vignette looks it up from the user's session list.
+- `--title <text>` and `--description <text>` say what the screenshot shows. The editor shows the
   title above the image and the description under it in a lighter line. Use them to name what the
   user is looking at, such as "Checkout at 390 px, after the fix". Keep marks for pointing at a
   place in the image. The title takes up to 60 characters and the description up to 140. Longer
   text is cut at a word with an ellipsis, and `[add]` still answers `ok` with a warning. They show
-  only in the editor: the card, a copy and what the user sends back leave them out. Percent-encode
-  both, as you do the path.
-- `open -g` keeps the focus where it is. Always percent-encode the path yourself; `open` will not.
-- When the commands here name an app with `-a`, that is the copy of Vignette that installed this
-  skill. Name it in every command you send: a bare `open` can start another build of Vignette.
-- In Codex, invoke `open` as a direct tool command. Python may encode URL arguments. A sandboxed
-  Python subprocess can return `kLSNoExecutableErr` for an intact app; request approved host
-  execution if Python must launch it.
-- If `open -a` fails, read `CFBundleExecutable` from that app's `Contents/Info.plist` and check
-  `Contents/MacOS/<executable>` before reporting a missing installation. If the bundle or executable
-  is absent, tell the user its path is missing and go on without the image. Keep `-a` on retries:
-  a bare `open` can start another build on the user's settings.
+  only in the editor: the card, a copy and what the user sends back leave them out.
+- The helper and the commands here that name an app with `-a` reach the copy of Vignette that
+  installed this skill. Name it in every command you send: a bare `open` can start another build
+  of Vignette.
+- In Codex, run the helper as a direct tool command. A sandboxed Python subprocess can return
+  `kLSNoExecutableErr` for an intact app; request approved host execution if Python must launch it.
+- If the helper says the app is no longer where it was, or `open` fails, read `CFBundleExecutable`
+  from that app's `Contents/Info.plist` and check `Contents/MacOS/<executable>` before reporting a
+  missing installation. If the bundle or executable is absent, tell the user its path is missing
+  and go on without the image. Keep `-a` on retries: a bare `open` can start another build on the
+  user's settings.
 - The file may be anywhere outside the watch folder. Every other command takes files inside it
   only. For a screenshot already in the folder, use `show` (below).
 - Wait for `[add] ok <name>` in the log. The name gains a counter (`x 2.png`) when one is taken.
@@ -61,6 +62,10 @@ open -g "vignette://add?file=$file&title=$title&description=$description&agent=a
   only, and never a `-annotated` name), `write-failed`, or `invalid-marks`.
 - Push what the user should see, not every image you make. Name the file for them: what it shows,
   at what size or state.
+- An agent other than these three, or one pushing without a session, opens the URL itself, each
+  value percent-encoded, with the helper's options as its parameters:
+  `open -g "vignette://add?file=<path>&title=<text>&agent=<name>"`. `&session=<id>` names the
+  session.
 
 ## Point the user at screenshots they already have
 
@@ -69,24 +74,21 @@ use `show`, never `add`. `add` would label the user's own screenshot as yours, s
 with `unsupported-type`. `[state]` gives the folder as `app.watchFolder`.
 
 ```sh
-a=$(osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]) }' "/abs/path/Screenshots/Checkout.png")
-b=$(osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]) }' "/abs/path/Screenshots/Cart.png")
-message=$(osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]) }' "The total wraps in both")
-open -g "vignette://show?file=$a&file=$b&message=$message&agent=claude&session=$CLAUDE_CODE_SESSION_ID"  # from Claude Code
-open -g "vignette://show?file=$a&file=$b&message=$message&agent=codex&session=$CODEX_THREAD_ID"          # from Codex
+sh "<this skill's folder>/scripts/push" show --agent claude --file "/abs/path/Screenshots/Checkout.png" \
+  --file "/abs/path/Screenshots/Cart.png" --message "The total wraps in both"
 ```
 
 - `show` brings each card to the corner in the order you name the files, or marks it where it
   already is, and dims the others. The card says "From <your session's name>", or "From Claude"
   when the name is unknown, with your message under it. It takes no keys from the user.
-- `&from=<name>` is your session's name, as for `add`.
-- `&message=<text>` is one line of up to 60 characters. Longer text is cut at a word, and `[show]`
-  still answers `ok` with a warning. Percent-encode it, as you do the paths.
-- `&marks=` takes marks in the format under "Draw on it yourself", for the first file. They join the
+- The helper adds your session as it does for `add`. Send on a card you showed then starts on
+  your session.
+- `--from <name>` is your session's name, as for `add`.
+- `--message <text>` is one line of up to 60 characters. Longer text is cut at a word, and `[show]`
+  still answers `ok` with a warning.
+- `--marks` takes marks in the format under "Draw on it yourself", for the first file. They join the
   user's drawing at once, as one step the user can undo, as with `add`.
-- `&pins=` takes pins as under "Leave comment pins", for the first file. They join with your marks.
-- `&session=<id>` names your session, as for `add`. Send on a card you showed then starts on your
-  session.
+- `--pins` takes pins as under "Leave comment pins", for the first file. They join with your marks.
 - Name at most as many files as the user's column keeps (`app.recentCount` in `[state]`, 30 by
   default). More answers `too-many-files`.
 - Wait for `[show] ok files=[…] … joined=<n> inColumn=<n> inEditor=<n>`. While the user's hand is in
@@ -96,7 +98,7 @@ open -g "vignette://show?file=$a&file=$b&message=$message&agent=codex&session=$C
 
 ## Draw on it yourself
 
-`&marks=` takes the path to a JSON file, or the JSON itself. The marks join the image's drawing
+`--marks` takes the path to a JSON file, or the JSON itself. The marks join the image's drawing
 before the card appears, so the card shows them and the user edits them like their own. Every
 number is a fraction of the image: `x`,`y` is a shape's top-left corner or an arrow's tail, `w`,`h`
 its size, `x2`,`y2` an arrow's head.
@@ -125,8 +127,8 @@ its size, `x2`,`y2` an arrow's head.
 
 ## Leave comment pins
 
-`&pins=` on `add` or `show` leaves comment pins, like the user's, or answers theirs: a JSON
-file's path, or the JSON itself, in the fractions `&marks=` uses:
+`--pins` on `add` or `show` leaves comment pins, like the user's, or answers theirs: a JSON
+file's path, or the JSON itself, in the fractions `--marks` uses:
 
 ```json
 [{"x": 0.42, "y": 0.18, "text": "This label wraps at 390 px"},
@@ -200,14 +202,14 @@ JSON
 sh "<this skill's folder>/scripts/reply" --ticket "<folder>/ticket.json" --marks /tmp/reply.json
 ```
 
-- The marks are the same format as `&marks=` above, with the same limits.
+- The marks are the same format as `--marks` above, with the same limits.
 - `--image <your image>` puts them on a picture of your own instead of the one you were sent. A
   JPEG or any image macOS reads works too. With a picture, the marks may be `[]`.
 - `--comments '{"3": "Widened the band"}'` answers the user's pins by number. Each answer joins its
   pin on the new card, under the user's words. It needs no `--marks` and does not go with `--image`.
-- `--title <text>` and `--description <text>` say what your reply shows, as `&title=` and
-  `&description=` do for `add`, with the same limits. The JSON line names a part that was cut under
-  `cut`. Neither goes with `--answer`.
+- `--title <text>` and `--description <text>` say what your reply shows, as they do for `add`,
+  with the same limits. The JSON line names a part that was cut under `cut`. Neither goes with
+  `--answer`.
 - It prints one JSON line and exits **0** accepted, **1** not sent, **2** refused, or
   **3** unconfirmed. Accepted means Vignette has your reply and will keep it, not that the card is
   on screen yet. Not sent means an argument, a file or a mark is wrong, and `error` says which.
@@ -293,7 +295,7 @@ If the user drew nothing, no file is written and the line is
 `[annotate] done <name> nothing drawn, original copied`. The folder is `screenshotsFolder` in
 `~/.config/vignette/settings.json`.
 
-On a card you pushed with `&session=`, Return sends the drawing to your session instead: it
+On a card you pushed with your session, Return sends the drawing to your session instead: it
 arrives as a request, as in "When the user sends you a drawing" above, and no `-annotated.png` is
 written.
 
