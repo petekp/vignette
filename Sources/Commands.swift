@@ -38,6 +38,25 @@ enum CommandError: String, CaseIterable {
     case invalidPins = "invalid-pins"
 }
 
+/// Holds the commands that arrive before launch has wired what they run on, until `open()`.
+@MainActor
+final class LaunchGate {
+    private var held: [(_ waited: Bool) -> Void] = []
+    private var isOpen = false
+
+    /// Runs `command` now when the gate is open, and holds it otherwise. `waited` says which.
+    func run(_ command: @escaping (_ waited: Bool) -> Void) {
+        guard isOpen else { held.append(command); return }
+        command(false)
+    }
+
+    /// Runs the held commands in arrival order. One that arrives while they run goes behind them.
+    func open() {
+        while !held.isEmpty { held.removeFirst()(true) }
+        isOpen = true
+    }
+}
+
 /// A `vignette://<name>?file=…&file=…` URL, decoded once.
 struct CommandRequest: Equatable {
     let name: String

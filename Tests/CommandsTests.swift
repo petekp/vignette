@@ -249,6 +249,25 @@ final class CommandsTests: XCTestCase {
         XCTAssertEqual(Config.stripAction(in: row, for: [image, recording]).id, "annotate")
     }
 
+    @MainActor
+    func testLaunchGateHoldsCommandsUntilItOpensAndRunsThemInArrivalOrder() {
+        let gate = LaunchGate()
+        var ran: [String] = []
+        func arrive(_ name: String) { gate.run { ran.append("\(name) waited=\($0)") } }
+        arrive("first")
+        gate.run { waited in
+            ran.append("second waited=\(waited)")
+            arrive("during")
+        }
+        arrive("third")
+        XCTAssertEqual(ran, [])
+        gate.open()
+        XCTAssertEqual(ran, ["first waited=true", "second waited=true", "third waited=true", "during waited=true"])
+        arrive("after")
+        XCTAssertEqual(ran.last, "after waited=false")
+        XCTAssertEqual(ran.count, 5)
+    }
+
     func testErrorCodesAreKebabCase() {
         for code in CommandError.allCases.map(\.rawValue) { XCTAssertNil(code.rangeOfCharacter(from: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz-").inverted), code) }
     }

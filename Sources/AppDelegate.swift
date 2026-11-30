@@ -78,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             addMarks(AgentAdditions(marks: marks, agent: agent), to: url, rule: settings.data.ui.liveInkMarkScaleRule) { done($0.map(\.marks)) }
         })
     private var watcherGeneration = 0
+    private let launchGate = LaunchGate()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let replacing = replaceOlderInstances()
@@ -181,6 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         CheckCoin.compileShaders()
         // The contract for agents: after this line every command answers.
         Log.write("[app] ready pid=\(ProcessInfo.processInfo.processIdentifier) build=\(BuildInfo.current.build) watching=\(watchFolder.path)")
+        launchGate.open()
     }
 
     /// Opening Vignette again, from Finder, Spotlight or the Dock, opens Settings. With the menu bar
@@ -475,7 +477,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             Log.write("[url] \(url.absoluteString)")
-            run(Commands.parse(url))
+            launchGate.run { [weak self] waited in
+                if waited { Log.write("[url] waited for setup: \(url.absoluteString)") }
+                self?.run(Commands.parse(url))
+            }
         }
     }
 
@@ -642,12 +647,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         menu.delegate = self
         item.menu = menu
         statusItem = item
-    }
-
-    /// The status item's button when a person can see it: not turned off, and not hidden by macOS
-    /// for want of room (`MenuBarIntro.canSee`).
-    var visibleStatusButton: NSStatusBarButton? {
-        statusItem?.button.flatMap { MenuBarIntro.canSee($0) ? $0 : nil }
     }
 
     /// What setup reads from this Mac and asks of it. `protectedArea` names the folder macOS will ask
