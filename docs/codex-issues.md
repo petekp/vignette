@@ -202,8 +202,12 @@ It still happens. On 2026-11-30, 12 Codex pushes in Pete's screenshot folder fro
 2026-11-30 had no thread attribute, out of 359 pushed since 2026-10-28 that are still there. The
 latest was on 2026-11-30. Replies are left out of both counts, since a reply records no thread.
 
-**Not yet known.** Whether `CODEX_THREAD_ID` was empty in those runs, or the agent left the
-parameter out.
+The agent leaves the parameter out. The `[url]` line Vignette logs for the 2026-11-30 push
+(`Inbox-Back-repeat-comparison.png`, 12:09) ends `&agent=codex`, with no `session=` at all. An
+empty `CODEX_THREAD_ID` would have left `session=` with nothing after it in that line.
+
+**Not yet known.** Why the agent leaves it out on some pushes. The earlier pushes' `[url]` lines
+were not checked.
 
 ### C9: Don't send took every queued line of the file out of Codex's queue
 
