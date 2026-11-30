@@ -229,9 +229,8 @@ enum Agent {
     /// `agent=claude` and "From an agent" for a push with no name.
     static func label(for name: String, sender: String?) -> String {
         if let sender, !sender.isEmpty { return "From " + sender }
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard let first = trimmed.first else { return "From an agent" }
-        return "From " + first.uppercased() + trimmed.dropFirst()
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return "From an agent" }
+        return "From " + NoteBadge.label(for: name)
     }
 
     /// The vendor's logo file in the bundle: `Resources/agents/<name>.svg`, else `<name>.png` for a mark

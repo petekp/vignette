@@ -37,7 +37,7 @@ final class EditorCoreUndoTests: XCTestCase {
         XCTAssertEqual(core.undoTitle, "Undo Typing")
         _ = core.reduce(.paste(.text("pasted")))
         XCTAssertEqual(core.undoTitle, "Undo Paste")
-        _ = core.reduce(.agentMarks([Mark(geometry: .rectangle(CGRect(x: 600, y: 100, width: 100, height: 100)), agent: true, agentName: "Claude")]))
+        _ = core.reduce(.agentMarks([Mark(geometry: .rectangle(CGRect(x: 600, y: 100, width: 100, height: 100)), agent: true, agentName: "claude")]))
         XCTAssertEqual(core.undoTitle, "Undo Claude's Marks")
 
         let undone = core.key(.character("z"), .command)

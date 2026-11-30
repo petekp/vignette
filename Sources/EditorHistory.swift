@@ -143,7 +143,7 @@ enum HistoryStep {
         let comments = step.pins.flatMap { ($0.after?.comments ?? []).dropFirst($0.before?.comments.count ?? 0) }
         let agents = Set(step.changes.map { $0.after?.mark.agentName } + comments.map(\.agentName))
         guard agents.count == 1, let agent = agents.first ?? nil else { return name.title }
-        return "\(agent)'s Marks"
+        return "\(NoteBadge.label(for: agent))'s Marks"
     }
 
     /// This step with `name` given to each comment `session` wrote that has no session name yet.

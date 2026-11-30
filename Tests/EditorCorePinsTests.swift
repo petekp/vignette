@@ -364,7 +364,7 @@ final class EditorCorePinsTests: XCTestCase {
         core.key(.character("z"), .command)
         XCTAssertEqual(core.drawing.pins.first?.place, area)
         XCTAssertEqual(core.drawing.pins.first?.comments.count, 3, "undoing the move leaves the answer")
-        XCTAssertEqual(core.undoTitle, "Undo claude's Marks")
+        XCTAssertEqual(core.undoTitle, "Undo Claude's Marks")
         core.key(.character("z"), .command)
         XCTAssertEqual(core.drawing.pins.first?.comments.map(\.text), ["This box", "Fixed"])
         XCTAssertEqual(core.drawing.pins.first?.place, area)
