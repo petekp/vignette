@@ -119,6 +119,7 @@ final class ClaudeSessionStartTests: XCTestCase {
         var launcher = HerdrLauncher()
         launcher.app = { "/fake/herdr-app" }
         launcher.core = { "/fake/hc" }
+        launcher.claude = { "claude" }
         launcher.loginShell = { shell }
         launcher.newTab = { "tb00112233445566778899aabbccddeeff" }
         let clock = Clock()
@@ -177,7 +178,11 @@ final class ClaudeSessionStartTests: XCTestCase {
         XCTAssertEqual(closed.start(.new(folder: "/f"), session: past), .failed(detail: "herdr-app status: no Herdr window"))
         let spaceless = launcher(calls) { call in call[1] == "status" ? (0, #"{"space":"","tab":"tbA"}"#, false) : Self.ran }
         XCTAssertEqual(spaceless.start(.new(folder: "/f"), session: past), .failed(detail: "herdr-app status names no space"))
-        XCTAssertFalse(calls.all.contains { $0[1] == "run" }, "a terminal without its space would be hidden")
+        var claudeless = launcher(calls) { call in call[1] == "status" ? Self.status : Self.ran }
+        claudeless.claude = { nil }
+        XCTAssertEqual(claudeless.start(.new(folder: "/f"), session: past),
+                       .failed(detail: "no claude: a test launch runs only the one VIGNETTE_CLAUDE names"))
+        XCTAssertFalse(calls.all.contains { $0[1] == "run" }, "a terminal without its space or its claude is not started")
 
         let refused = launcher(calls) { call in call[1] == "status" ? Self.status : (1, "core not running", false) }
         XCTAssertEqual(refused.start(.new(folder: "/f"), session: past), .failed(detail: "hc run: core not running"))

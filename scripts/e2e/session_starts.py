@@ -1,6 +1,7 @@
 """Send's end-to-end scenarios for a project with no Claude Code session running: Continue last
 session and New session, started through the fake Herdr app and hc (`fake_herdr.py`)."""
 import json
+import os
 import time
 
 import fake_herdr
@@ -29,7 +30,11 @@ def send_starts_session(app):
     project's folder, in a new tab of the space the Herdr window shows, resumes that session there,
     names the tab with the project, and puts the line in its inbox once it is up."""
     folder, session = app.past_project('e2e-site')
-    start(app, **app.fake_herdr())
+    claude = os.path.join(app.folder, 'claude')
+    with open(claude, 'w') as f:
+        f.write('#!/bin/sh\nexit 1\n')
+    os.chmod(claude, 0o755)
+    start(app, VIGNETTE_CLAUDE=claude, **app.fake_herdr())
     path = app.image('Screenshot site.png', folder=app.watch)
     time.sleep(1)
     click_to_open(app, path)
@@ -54,7 +59,7 @@ def send_starts_session(app):
     if not run or run[run.index('--cwd') + 1] != folder or 'herdr.space=' + fake_herdr.SPACE not in run:
         raise Failed(f'no terminal in {folder} in the window\'s space: {calls}')
     tab = next((w.split('=', 1)[1] for w in run if w.startswith('herdr.tab=')), None)
-    if run[run.index('--') + 1:][-3:] != ['claude', '--resume', session]:
+    if run[run.index('--') + 1:][-3:] != [claude, '--resume', session]:
         raise Failed(f'the terminal did not resume {session}: {run}')
     app.report.step('hc started a terminal in the folder and resumed the session', detail=' '.join(run))
     deadline = time.time() + 10

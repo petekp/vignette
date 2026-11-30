@@ -35,13 +35,13 @@ enum AgentTools {
     /// A tool that reaches the person's agent sessions or account: codex, which lists and queues to
     /// their threads, the Herdr app and hc, which read their terminals and start sessions in them,
     /// and claude, which answers live ink. codex, claude and agy install the plugin. In a test launch
-    /// (`VIGNETTE_SETTINGS` set) it is only the one the environment names in `variable`, and none
-    /// without it, since any other found on this Mac is the person's own.
+    /// (`VIGNETTE_SETTINGS` set) it is only the one the environment names in `variable` by its
+    /// absolute path, since a shell looks a bare name up on the person's `PATH`, and none without it, since any other found on this Mac is the person's own.
     static func forSessions(_ variable: String, environment: [String: String] = ProcessInfo.processInfo.environment,
                             exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) },
                             otherwise: () -> String?) -> String? {
         guard Launch.isTest(in: environment) else { return otherwise() }
-        return environment[variable].flatMap { exists($0) ? $0 : nil }
+        return environment[variable].flatMap { $0.hasPrefix("/") && exists($0) ? $0 : nil }
     }
 
     /// Every folder `path` looks in before the shell, for an error line that names them.
