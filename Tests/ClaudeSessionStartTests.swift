@@ -117,6 +117,7 @@ final class ClaudeSessionStartTests: XCTestCase {
     private func launcher(_ calls: Calls, shell: String? = "/bin/zsh",
                           answer: @escaping @Sendable ([String]) -> HerdrFocus.Answer?) -> HerdrLauncher {
         var launcher = HerdrLauncher()
+        launcher.isTestLaunch = false
         launcher.app = { "/fake/herdr-app" }
         launcher.core = { "/fake/hc" }
         launcher.claude = { "claude" }
@@ -170,6 +171,21 @@ final class ClaudeSessionStartTests: XCTestCase {
                        ["/opt/homebrew/bin/bash", "-lic", #""$@"; exec "$0" -li"#, "/opt/homebrew/bin/bash"] + program)
         XCTAssertEqual(HerdrLauncher.wrapped(program, loginShell: "/opt/homebrew/bin/fish").first, "/bin/zsh", "fish cannot run the line")
         XCTAssertEqual(HerdrLauncher.wrapped(program, loginShell: nil).first, "/bin/zsh")
+    }
+
+    func testATestLaunchRunsTheNamedClaudeWithNoLoginShellAndAPathThatStartsAtItsFolder() throws {
+        let calls = Calls()
+        var test = launcher(calls) { call in call[1] == "status" ? Self.status : call[1] == "run" ? Self.ran : (0, "", false) }
+        test.isTestLaunch = true
+        test.claude = { "/scratch/bin/claude" }
+        XCTAssertEqual(test.start(.new(folder: "/f"), session: past),
+                       .started(tab: "tb00112233445566778899aabbccddeeff", terminal: "t42"))
+        let run = try XCTUnwrap(calls.all.first { $0[1] == "run" })
+        let command = Array(run.drop { $0 != "--" }.dropFirst())
+        XCTAssertEqual(command.first, "/usr/bin/env", "a login shell would run the person's startup files")
+        XCTAssertEqual(Array(command.dropFirst(2)), ["/scratch/bin/claude", "--session-id", past])
+        let path = try XCTUnwrap(command.dropFirst().first)
+        XCTAssertTrue(path.hasPrefix("PATH=/scratch/bin:"), path)
     }
 
     func testWithoutASpaceOrWhenHcRefusesNothingStartsAndAFailedRenameIsNoFailedStart() {

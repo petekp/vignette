@@ -59,8 +59,11 @@ def send_starts_session(app):
     if not run or run[run.index('--cwd') + 1] != folder or 'herdr.space=' + fake_herdr.SPACE not in run:
         raise Failed(f'no terminal in {folder} in the window\'s space: {calls}')
     tab = next((w.split('=', 1)[1] for w in run if w.startswith('herdr.tab=')), None)
-    if run[run.index('--') + 1:][-3:] != [claude, '--resume', session]:
-        raise Failed(f'the terminal did not resume {session}: {run}')
+    command = run[run.index('--') + 1:]
+    if command[:1] != ['/usr/bin/env'] or command[2:] != [claude, '--resume', session]:
+        raise Failed(f'the terminal did not resume {session} with no shell: {run}')
+    if not command[1].startswith(f'PATH={os.path.dirname(claude)}:'):
+        raise Failed(f'the session\'s PATH does not start at the named claude\'s folder: {run}')
     app.report.step('hc started a terminal in the folder and resumed the session', detail=' '.join(run))
     deadline = time.time() + 10
     while not any(c[:3] == ['herdr-app', 'do', 'tab.rename'] and json.loads(c[3]) == {'id': tab, 'name': 'e2e-site'}

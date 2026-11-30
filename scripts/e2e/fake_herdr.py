@@ -8,8 +8,8 @@ its arguments.
 It speaks only what Vignette asks, as the real tools print it. `herdr-app status` answers a window on one space and one tab, and
 `herdr-app ls` that tab with no terminals, and `hc connect` answers `terminal.list` with no
 terminals, so Herdr's focus marks nothing (`HerdrFocus`). `herdr-app do tab.rename` succeeds.
-`hc run … -- <shell> -lic <line> <shell> <claude> --resume|--session-id <id>` stands for herdr-core
-running `claude` in a new terminal (`HerdrLauncher`): unless `<folder>/stays-down` exists, it starts a
+`hc run … -- /usr/bin/env PATH=<path> <claude> --resume|--session-id <id>` stands for herdr-core
+running `claude` in a new terminal, as a test launch asks for it (`HerdrLauncher`): unless `<folder>/stays-down` exists, it starts a
 process that keeps a plugin inbox for that session under the folder `<folder>/inboxes` names, as the
 plugin's monitor would, and records its pid in `<folder>/pids` for the runner to stop.
 """
@@ -38,17 +38,25 @@ def main():
             request = json.loads(line)
             if 'id' in request:
                 answer({'id': request['id'], 'jsonrpc': '2.0', 'result': {'hidden_finished': 0, 'machines': [], 'terminals': []}})
-    elif tool == 'hc' and args[:1] == ['run']:
+    elif tool == 'hc' and args[:1] == ['run'] and session_of(args[args.index('--') + 1:]):
         n = len([c for c in calls(folder) if c['args'][:2] == ['hc', 'run']])
         program = args[args.index('--') + 1:]
-        session = next((program[i + 1] for i, w in enumerate(program[:-1]) if w in ('--resume', '--session-id')), None)
+        session = session_of(program)
         cwd = args[args.index('--cwd') + 1] if '--cwd' in args else os.getcwd()
-        if session and not os.path.exists(os.path.join(folder, 'stays-down')):
+        if not os.path.exists(os.path.join(folder, 'stays-down')):
             come_up(folder, session, cwd)
         answer({'address': f't{n}', 'argv': program, 'cwd': cwd})
     else:
         print(f'fake_herdr: {tool} {" ".join(args)} is not faked', file=sys.stderr)
         sys.exit(2)
+
+
+def session_of(program):
+    """The session a test launch's `claude` command line starts, or None for any other program."""
+    if len(program) == 5 and program[0] == '/usr/bin/env' and program[1].startswith('PATH=') \
+            and program[3] in ('--resume', '--session-id'):
+        return program[4]
+    return None
 
 
 def install(folder, inboxes):
