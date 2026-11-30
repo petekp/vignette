@@ -22,8 +22,7 @@ extension AgentPlugin {
             try fileManager.createDirectory(at: skills, withIntermediateDirectories: true)
             try fileManager.copyItem(at: skill, to: skills.appendingPathComponent(name))
             try write(requestsRoot: requestsRoot, into: skills.appendingPathComponent("\(name)/scripts/reply"))
-            try retarget(skill: skills.appendingPathComponent(name).appendingPathComponent("SKILL.md"), scheme: marketplace, appName: appName,
-                         app: app)
+            try retarget(skill: skills.appendingPathComponent(name), scheme: marketplace, appName: appName, app: app)
             try Data((inboxRoot.path + "\n").utf8).write(to: plugin.appendingPathComponent("scripts/inbox-root"))
             try stageAntigravity(from: plugin, into: antigravityFolder(in: staging, name: marketplace), name: marketplace)
             for list in [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"] {
@@ -45,19 +44,24 @@ extension AgentPlugin {
         }
     }
 
-    /// Points the skill's commands and log at this copy of the app. Left as written, a test copy's or
-    /// a fork's agent would drive the real Vignette. Every `open -g` names `app` with `-a`: a bare
-    /// `open` goes to the copy LaunchServices registered last, which on a Mac with another build of
-    /// the app can be one that is not running, and it starts that build on the person's settings.
+    /// Points the commands and log in each of the skill's Markdown files at this copy of the app. Left
+    /// as written, a test copy's or a fork's agent would drive the real Vignette. Every `open -g` names
+    /// `app` with `-a`: a bare `open` goes to the copy LaunchServices registered last, which on a Mac
+    /// with another build of the app can be one that is not running, and it starts that build on the
+    /// person's settings.
     private static func retarget(skill: URL, scheme: String, appName: String, app: URL) throws {
-        let text = try String(contentsOf: skill, encoding: .utf8)
         let quoted = "'" + app.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
-        let aimed = try NSRegularExpression(pattern: #"open -g ("?)vignette://"#)
-            .stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text),
-                                      withTemplate: NSRegularExpression.escapedTemplate(for: "open -g -a \(quoted) ") + "$1vignette://")
-        try aimed.replacingOccurrences(of: "vignette://", with: "\(scheme)://")
-            .replacingOccurrences(of: "Logs/Vignette.log", with: "Logs/\(appName).log")
-            .write(to: skill, atomically: true, encoding: .utf8)
+        let command = try NSRegularExpression(pattern: #"open -g ("?)vignette://"#)
+        let aimedCommand = NSRegularExpression.escapedTemplate(for: "open -g -a \(quoted) ") + "$1vignette://"
+        for path in try FileManager.default.subpathsOfDirectory(atPath: skill.path) where path.hasSuffix(".md") {
+            let file = skill.appendingPathComponent(path)
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let aimed = command.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text),
+                                                         withTemplate: aimedCommand)
+            try aimed.replacingOccurrences(of: "vignette://", with: "\(scheme)://")
+                .replacingOccurrences(of: "Logs/Vignette.log", with: "Logs/\(appName).log")
+                .write(to: file, atomically: true, encoding: .utf8)
+        }
     }
 
     /// Writes the requests folder into the reply helper's `requests_root=` line. A folder the helper
