@@ -1,6 +1,12 @@
 import AppKit
 
 extension AppDelegate {
+    /// The status item's button when a person can see it: not turned off, and not hidden by macOS
+    /// for want of room (`MenuBarIntro.canSee`).
+    var visibleStatusButton: NSStatusBarButton? {
+        statusItem?.button.flatMap { MenuBarIntro.canSee($0) ? $0 : nil }
+    }
+
     /// A template disc `size` across with a hole `hole` across. The hole is half a point smaller
     /// than the dot it frames, so the two overlap and no background shows between them.
     static func ring(size: CGFloat, hole: CGFloat) -> NSImage {

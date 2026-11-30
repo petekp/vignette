@@ -160,7 +160,7 @@ Runs from `main` before settings exist, when the app starts from a disk image.
 
 ### Launch sequence (implicit, ordered)
 
-Owner: `AppDelegate.swift`. Tests: none.
+Owner: `AppDelegate.swift`; `LaunchGate` in `Commands.swift` holds early URLs. Tests: in `CommandsTests`, `testLaunchGateHoldsCommandsUntilItOpensAndRunsThemInArrivalOrder`, for the gate alone.
 
 The order of `applicationDidFinishLaunching`. Order that matters:
 
@@ -172,7 +172,7 @@ The order of `applicationDidFinishLaunching`. Order that matters:
 6. `registerHotKey`, `liveInk.setOn`.
 7. `settings.onChange` is assigned, so changes made earlier, including `followAppleLocation` at launch, never reach `settingsChanged`.
 8. Either `setupWindow.show`, or the login item plus `startAgentPlugin` and `offerLiveInk`.
-9. `sessions.refreshKeptLists`, then `[app] ready` last.
+9. `sessions.refreshKeptLists`, then `[app] ready`, then `launchGate.open()` last.
 
 **Transitions**
 
@@ -180,16 +180,18 @@ The order of `applicationDidFinishLaunching`. Order that matters:
 |---|---|---|---|
 | `watcherWaitsForSetup` | first launch, protected folder | — | no watcher until setup's Allow…, Continue or close; `askForFolder` is the only place that clears it |
 | `watcherWaitsForSetup` false | `settingsChanged` with a folder in the Desktop, Documents or Downloads | watcher started | macOS's prompt appears with no row in setup to explain it ([setup-14](plausible-findings-requests-to-live-ink.md#setup-14)) |
-| before `[app] ready` | `application(_:open:)` | command runs | no ready gate ([setup-10](plausible-findings-requests-to-live-ink.md#setup-10)) |
+| gate closed | `application(_:open:)` | command held | logs `[url]` |
+| gate closed | `launchGate.open()`, after `[app] ready` | gate open | held commands run in arrival order, each logging `[url] waited for setup`; one arriving meanwhile goes behind them |
+| gate open | `application(_:open:)` | — | command runs at once |
 
 **Invariants**
 
-- After `[app] ready`, every command answers. Checked by: nothing; commands arriving earlier are not held ([setup-10](plausible-findings-requests-to-live-ink.md#setup-10)).
+- No URL command runs before launch has wired what it runs on. Checked by: `launchGate.open()` being the last line of `applicationDidFinishLaunching`; the gate's order by its test.
 - A first launch with a protected folder starts no watcher until setup asks. Checked by: `watcherWaitsForSetup`, cleared only in `askForFolder` (`AppDelegate.swift`); a later folder change bypasses it ([setup-14](plausible-findings-requests-to-live-ink.md#setup-14)).
 
 **Late and concurrent answers**
 
-- A URL delivered before `applicationDidFinishLaunching` runs on unwired controllers: `thumbnail.actions`, the callbacks, `startDrawings`, `startRequests` and `settings.onChange` are all set inside it ([setup-10](plausible-findings-requests-to-live-ink.md#setup-10); unverified whether macOS delivers it first).
+- A URL the app delegate gets before `applicationDidFinishLaunching` returns waits in `LaunchGate`. Apple documents that `application(_:openFile:)` precedes `applicationDidFinishLaunching` on a launch that opens a file. Its page for `application(_:open:)` states no order, and the order for a URL has not been observed.
 
 ### Hotkey press and hold pair (implicit)
 

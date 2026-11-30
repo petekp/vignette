@@ -84,7 +84,9 @@
    Frames are `[x, y, w, h]` in global top-left points, except a drawing's mark's, which is in the
    image's pixels.
    `[app] ready pid=… build=… watching=…` marks the end of launch: after it every command
-   answers. `build` is `git describe` of the checkout, written into the bundle by a build phase
+   answers. A URL the app delegate gets earlier logs its `[url]` line on arrival and is held, as is
+   one it gets while held URLs run. After the ready line, they run in arrival order, each behind `[url] waited for setup: <url>`
+   (`LaunchGate`). `build` is `git describe` of the checkout, written into the bundle by a build phase
    (project.yml), so a build from Xcode carries it too.
    Log grammar (`Log.swift`): one event per line, `HH:mm:ss.SSS [tag] …`, details as
    `key=value` pairs, never an embedded newline (the logger flattens them); the launch line ends
