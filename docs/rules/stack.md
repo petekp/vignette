@@ -68,6 +68,9 @@
   `ui.stitchLongSide` caps the output, and `[stitch] ok` reports the composed size and that scale.
   Each piece carries its drawing, the editor's own for the image open in it and the stored one
   otherwise, and `Drawing.draw` draws it into the piece's pixels as Done does, off the main thread.
+  A piece is sized and drawn as displayed, turned or mirrored by its file's orientation flag as the
+  editor shows it (`PixelSize(imageAt:)`, `kCGImageSourceCreateThumbnailWithTransform`), so its
+  drawing and pins land on the pixels they were made on.
   Its pins become the stitch's live pins (`docs/rules/editor-and-drawings.md`). `docs/stitch-2026-09-17.md` has the numbers;
   separate images are better when the model has to read the text.
 - A sideways two-finger swipe over the corner moves the column with the fingers, and a release

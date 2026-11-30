@@ -98,7 +98,7 @@ enum Stitch {
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
         var drawn = 0, pins: [Pin] = [], badges: [CGRect] = []
         for (i, source) in sources.enumerated() {
-            guard let cg = decode(source.url) else { unread.append(source.url); continue }
+            guard let cg = decode(source.url, size: source.size) else { unread.append(source.url); continue }
             drawn += 1
             let frame = plan.frames[i]
             // CGContext draws from the bottom left; the layout counts from the top left.
@@ -162,26 +162,28 @@ enum Stitch {
         return Pin(id: UUID(), number: number, place: place, comments: pin.comments.map(\.copied), resolved: pin.resolved)
     }
 
-    /// The image's size in pixels, read from its header. Nil when the file is not an image this Mac
+    /// The image's size in pixels as displayed, read from its header and turned by its orientation
+    /// flag, which is the size its drawing was made on. Nil when the file is not an image this Mac
     /// can read, which is what drops it from the composition. A recording has no header to read, so
     /// its first frame is decoded for its size.
     private static func pixelSize(of url: URL) -> CGSize? {
         if Screenshot.Kind(of: url) == .recording {
             return Thumbnailer.posterFrame(url, maxPixel: 0).map { CGSize(width: $0.width, height: $0.height) }
         }
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
-              let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
-              width > 0, height > 0 else { return nil }
-        return CGSize(width: width, height: height)
+        return PixelSize(imageAt: url).map { CGSize(width: $0.width, height: $0.height) }
     }
 
-    /// The image, or a recording's first frame, which is what its card shows.
-    private static func decode(_ url: URL) -> CGImage? {
+    /// The image at `size`, its size as displayed: turned and mirrored by its orientation flag, as the
+    /// editor and its card show it. A recording gives its first frame, which is what its card shows.
+    private static func decode(_ url: URL, size: CGSize) -> CGImage? {
         if Screenshot.Kind(of: url) == .recording { return Thumbnailer.posterFrame(url, maxPixel: 0) }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: Int(max(size.width, size.height)),
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
     /// The layout that survives a reader's resize best: every column count is tried and the one
