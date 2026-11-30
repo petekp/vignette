@@ -56,6 +56,7 @@ final class EditorView: NSView {
 
     /// Everything the editor decides; the host reads it for `[state]`.
     private(set) var core = EditorCore()
+    private lazy var dragWatch = EditorDragWatch { [weak self] in self?.core }
 
     /// The marks of the image open now, or of the one just parked until `clear`: a flight takes their
     /// text bitmaps.
@@ -169,7 +170,7 @@ final class EditorView: NSView {
     func park() -> Drawing? {
         guard core.isOpen else { return nil }
         var parked: Drawing?
-        for effect in core.reduce(.park) {
+        for effect in reduce(.park) {
             if case .handOver(let drawing) = effect { parked = drawing } else { run(effect, event: nil) }
         }
         heldArrows = []
@@ -180,7 +181,7 @@ final class EditorView: NSView {
 
     /// An input with nothing to redraw: the message field's `messageChanged` or `messageTypingEnded`, or where the picture sits.
     func message(_ input: EditorCore.Input) {
-        for effect in core.reduce(input) { run(effect, event: nil) }
+        for effect in reduce(input) { run(effect, event: nil) }
     }
 
     /// The screenshot's decode, when it arrives after `open`. The drawing and everything else stay.
@@ -238,9 +239,9 @@ final class EditorView: NSView {
         let rescaled = scale.map { $0.point != core.drawing.pointScale || $0.mark != core.drawing.markScale } ?? false
         guard core.isOpen, rescaled || style != core.style || metrics != core.metrics || markStyle != core.markStyle else { return }
         let restyled = rescaled || style != core.style || markStyle != core.markStyle
-        for effect in core.reduce(.tweaksChanged(style: style, metrics: metrics, markStyle: markStyle)) { run(effect, event: nil) }
+        for effect in reduce(.tweaksChanged(style: style, metrics: metrics, markStyle: markStyle)) { run(effect, event: nil) }
         if let scale, rescaled {
-            for effect in core.reduce(.rescaled(pointScale: scale.point, markScale: scale.mark)) { run(effect, event: nil) }
+            for effect in reduce(.rescaled(pointScale: scale.point, markScale: scale.mark)) { run(effect, event: nil) }
         }
         if restyled {
             for field in [typingField, lingering].compactMap({ $0 }) {
@@ -253,9 +254,16 @@ final class EditorView: NSView {
 
     // MARK: Running the core
 
+    private func reduce(_ input: EditorCore.Input) -> [EditorCore.Effect] {
+        let gesture = core.gesture
+        let effects = core.reduce(input)
+        dragWatch.reduced(input, from: gesture, to: core.gesture, drawing: core.drawing)
+        return effects
+    }
+
     @discardableResult
     func handle(_ input: EditorCore.Input, event: NSEvent? = nil) -> [EditorCore.Effect] {
-        let effects = core.reduce(input)
+        let effects = reduce(input)
         for effect in effects { run(effect, event: event) }
         if !core.holdsKey { heldKeys = [] }
         refresh()
@@ -586,6 +594,7 @@ final class EditorView: NSView {
         super.viewWillMove(toWindow: newWindow)
         if let resignKeyObserver { NotificationCenter.default.removeObserver(resignKeyObserver) }
         resignKeyObserver = nil
+        dragWatch.watch(newWindow)
         guard let newWindow else { return }
         // A key released in another window never reaches this one; the core would keep nudging diagonally.
         resignKeyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: newWindow, queue: .main) { [weak self] _ in
@@ -702,18 +711,6 @@ final class EditorView: NSView {
                                        owner: self, userInfo: nil))
     }
 
-    override func magnify(with event: NSEvent) {
-        if let onZoomGesture { onZoomGesture(event) } else { super.magnify(with: event) }
-    }
-
-    override func smartMagnify(with event: NSEvent) {
-        if let onZoomGesture { onZoomGesture(event) } else { super.smartMagnify(with: event) }
-    }
-
-    override func scrollWheel(with event: NSEvent) {
-        if let onZoomGesture { onZoomGesture(event) } else { super.scrollWheel(with: event) }
-    }
-
     private var pointerIsInside: Bool {
         guard let window, window.isVisible else { return false }
         return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
@@ -776,7 +773,7 @@ extension EditorView: OpenDrawing {
     /// caller writes it and `onHandOver` does not write it again.
     func handOver(_ input: EditorCore.Input) -> Drawing? {
         var handed: Drawing?
-        for effect in core.reduce(input) {
+        for effect in reduce(input) {
             if case .handOver(let drawing) = effect { handed = drawing } else { run(effect, event: nil) }
         }
         if !core.holdsKey { heldKeys = [] }
