@@ -130,7 +130,12 @@ claude, herdr-app, hc or agy (Antigravity's command line tool) unless `VIGNETTE_
 (`AgentTools.forSessions`), since any other found on the Mac reaches the person's own sessions or
 account. This covers the plugin too: setup, the Agents tab, the launch's update and `install-skill`
 run only the named `claude`, `codex` or `agy` (`PluginHost.binary`), so a test of the plugin
-names the tool as well as the scratch home. A test launch also never asks the login shell where tools are, since
+names the tool as well as the scratch home. A session Send starts runs the named `claude` too
+(`HerdrLauncher.claudeToRun`). With none named it starts nothing, and the failed send's line ends
+`no claude: a test launch runs only the one VIGNETTE_CLAUDE names`. A tool is named by its absolute
+path. A started session still goes through the person's login shell (`HerdrLauncher.wrapped`), so a
+real `hc` named in `VIGNETTE_HC` runs their startup files; the end-to-end tests name a fake one,
+which runs nothing. A test launch also never asks the login shell where tools are, since
 that runs the person's startup files and its answer is their own tools. A named tool therefore runs
 with no login shell `PATH`: its own folder, then the app's (`AgentTools.searchPath`). The launch logs
 `[tools] test launch: codex=… claude=… herdr-app=… hc=… agy=… agentapi=… antigravity-home=…, from …; login shell not asked`.

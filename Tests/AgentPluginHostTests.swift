@@ -41,6 +41,12 @@ final class AgentPluginHostTests: XCTestCase {
                                               exists: { $0 == "/tmp/fake-codex" }, otherwise: found), "/tmp/fake-codex")
         XCTAssertNil(AgentTools.forSessions("VIGNETTE_CODEX", environment: ["VIGNETTE_SETTINGS": "/tmp/s.json", "VIGNETTE_CODEX": "/tmp/gone"],
                                             exists: { _ in false }, otherwise: found))
+        XCTAssertNil(AgentTools.forSessions("VIGNETTE_CODEX", environment: ["VIGNETTE_SETTINGS": "/tmp/s.json", "VIGNETTE_CODEX": "codex"],
+                                            exists: { _ in true }, otherwise: found))
+        XCTAssertEqual(HerdrLauncher.claudeToRun(environment: [:], exists: { _ in false }), "claude")
+        XCTAssertNil(HerdrLauncher.claudeToRun(environment: ["VIGNETTE_SETTINGS": "/tmp/s.json"], exists: { _ in true }))
+        XCTAssertEqual(HerdrLauncher.claudeToRun(environment: ["VIGNETTE_SETTINGS": "/tmp/s.json", "VIGNETTE_CLAUDE": "/tmp/fake-claude"],
+                                                 exists: { $0 == "/tmp/fake-claude" }), "/tmp/fake-claude")
         for (client, variable) in [(AgentClient.claude, "VIGNETTE_CLAUDE"), (.codex, "VIGNETTE_CODEX"), (.antigravity, "VIGNETTE_AGY")] {
             XCTAssertNil(PluginHost.binary(for: client, environment: ["VIGNETTE_SETTINGS": "/tmp/s.json"], exists: { _ in true }))
             XCTAssertEqual(PluginHost.binary(for: client, environment: ["VIGNETTE_SETTINGS": "/tmp/s.json", variable: "/tmp/fake"],

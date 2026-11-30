@@ -191,6 +191,7 @@ final class FileMemo<Value>: @unchecked Sendable {
 struct HerdrLauncher: Sendable {
     var app: @Sendable () -> String? = { HerdrFocus.appToRun() }
     var core: @Sendable () -> String? = { HerdrFocus.coreToRun() }
+    var claude: @Sendable () -> String? = { HerdrLauncher.claudeToRun() }
     var run: @Sendable (String, [String], TimeInterval) -> HerdrFocus.Answer? = { Subprocess.run($0, $1, timeout: $2) }
     /// The person's login shell, which runs `claude` (`wrapped`).
     var loginShell: @Sendable () -> String? = { getpwuid(getuid())?.pointee.pw_shell.map { String(cString: $0) } }
@@ -207,6 +208,13 @@ struct HerdrLauncher: Sendable {
     static let renameStep: TimeInterval = 0.5
     static let renameWait: TimeInterval = 5
 
+    /// The `claude` a started session runs: the bare name, which the login shell finds (`wrapped`).
+    /// In a test launch it is only what `VIGNETTE_CLAUDE` names.
+    static func claudeToRun(environment: [String: String] = ProcessInfo.processInfo.environment,
+                            exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+        AgentTools.forSessions("VIGNETTE_CLAUDE", environment: environment, exists: exists) { "claude" }
+    }
+
     /// What a start did: the tab and terminal it made, the tab it asked for when `hc run` did not
     /// answer in time and the terminal may have started, or why it made none.
     enum Started: Equatable {
@@ -222,6 +230,7 @@ struct HerdrLauncher: Sendable {
     func start(_ start: SessionStart, session id: String) -> Started {
         guard let app = app() else { return .failed(detail: "no Herdr app") }
         guard let core = core() else { return .failed(detail: "no hc") }
+        guard let claude = claude() else { return .failed(detail: "no claude: a test launch runs only the one VIGNETTE_CLAUDE names") }
         guard let status = run(app, ["status"], Self.timeout) else { return .failed(detail: "herdr-app status did not run") }
         guard status.status == 0, !status.timedOut else {
             return .failed(detail: "herdr-app status: \(Subprocess.detail(status.output) ?? "exit \(status.status)")")
@@ -232,7 +241,7 @@ struct HerdrLauncher: Sendable {
         let tab = newTab()
         let arguments = ["run", "--bg", "--json", "--cwd", start.folder, "--no-parent",
                          "--label", "herdr.space=\(space)", "--label", "herdr.tab=\(tab)", "--"]
-            + Self.wrapped(["claude"] + start.arguments(session: id), loginShell: loginShell())
+            + Self.wrapped([claude] + start.arguments(session: id), loginShell: loginShell())
         guard let ran = run(core, arguments, Self.timeout) else { return .failed(detail: "hc run did not run") }
         if ran.timedOut {
             if !start.label.isEmpty { name(tab, start.label, app: app, since: now()) }

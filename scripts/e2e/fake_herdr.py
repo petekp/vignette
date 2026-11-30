@@ -8,7 +8,7 @@ its arguments.
 It speaks only what Vignette asks, as the real tools print it. `herdr-app status` answers a window on one space and one tab, and
 `herdr-app ls` that tab with no terminals, and `hc connect` answers `terminal.list` with no
 terminals, so Herdr's focus marks nothing (`HerdrFocus`). `herdr-app do tab.rename` succeeds.
-`hc run … -- <shell> -lic <line> <shell> claude --resume|--session-id <id>` stands for herdr-core
+`hc run … -- <shell> -lic <line> <shell> <claude> --resume|--session-id <id>` stands for herdr-core
 running `claude` in a new terminal (`HerdrLauncher`): unless `<folder>/stays-down` exists, it starts a
 process that keeps a plugin inbox for that session under the folder `<folder>/inboxes` names, as the
 plugin's monitor would, and records its pid in `<folder>/pids` for the runner to stop.
