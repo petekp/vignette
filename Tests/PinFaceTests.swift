@@ -1,5 +1,4 @@
 import XCTest
-@testable import Vignette
 
 final class PinFaceTests: XCTestCase {
     private func pin(_ comments: [Pin.Comment], number: Int = 3) -> Pin {
