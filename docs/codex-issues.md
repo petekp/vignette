@@ -198,6 +198,10 @@ Vignette can see from outside the engine, the card's wording and the options.
 Send starts on the usual choice. On 2026-11-17 one such card, opened from the stack, started Send on
 the thread the Codex app showed, and Pete found the pushing thread by search.
 
+It still happens. On 2026-11-30, 12 Codex pushes in Pete's screenshot folder from 2026-11-17 to
+2026-11-30 had no thread attribute, out of 359 pushed since 2026-10-28 that are still there. The
+latest was on 2026-11-30. Replies are left out of both counts, since a reply records no thread.
+
 **Not yet known.** Whether `CODEX_THREAD_ID` was empty in those runs, or the agent left the
 parameter out.
 
