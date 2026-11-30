@@ -1,3 +1,4 @@
+import ImageIO
 import XCTest
 
 final class StitchTests: XCTestCase {
@@ -97,6 +98,54 @@ final class StitchTests: XCTestCase {
         XCTAssertEqual(strongest(image, at: at(plan.frames[0], CGPoint(x: box.minX - 12, y: box.midY))), .blue, "outside it")
     }
 
+    func testEveryOrientationIsStitchedAsTheEditorShowsIt() throws {
+        for orientation in 1...8 {
+            let url = try storedTurned(orientation: orientation)
+            let upright = orientation >= 5 ? CGSize(width: 400, height: 600) : CGSize(width: 600, height: 400)
+            let composed = try XCTUnwrap(Stitch.compose(plain([url]), style: .standard, markStyle: .standard, longSideLimit: 8192))
+            let plan = Stitch.layout([upright])
+            XCTAssertEqual(composed.size, plan.size, "orientation \(orientation)")
+            let stitched = try XCTUnwrap(NSBitmapImageRep(data: composed.png))
+            let shown = try XCTUnwrap(Thumbnailer.image(at: url, maxPixel: 600, space: nil, caches: false)?
+                .cgImage(forProposedRect: nil, context: nil, hints: nil))
+            let editor = NSBitmapImageRep(cgImage: shown)
+            XCTAssertEqual(CGSize(width: editor.pixelsWide, height: editor.pixelsHigh), upright, "orientation \(orientation)")
+            var sawBlue = false
+            for column in 0..<4 {
+                for row in 0..<4 {
+                    let point = CGPoint(x: upright.width * (CGFloat(column) + 0.5) / 4, y: upright.height * (CGFloat(row) + 0.5) / 4)
+                    let expected = strongest(editor, at: point)
+                    sawBlue = sawBlue || expected == .blue
+                    XCTAssertEqual(strongest(stitched, at: CGPoint(x: plan.frames[0].minX + point.x, y: plan.frames[0].minY + point.y)),
+                                   expected, "orientation \(orientation) at \(point)")
+                }
+            }
+            XCTAssertTrue(sawBlue, "orientation \(orientation)")
+        }
+    }
+
+    func testATurnedPieceKeepsItsDrawingAndPins() throws {
+        let turned = try storedTurned(orientation: 6)
+        let second = try piece(600, 400, .green)
+        let pixels = PixelSize(width: 400, height: 600)
+        let box = CGRect(x: 120, y: 340, width: 160, height: 140)
+        let tip = CGPoint(x: 200, y: 500)
+        let drawing = Drawing(key: turned.path, pixels: pixels, pointScale: 2, marks: [Mark(geometry: .rectangle(box))],
+                              pins: [Pin(id: UUID(), number: 1, place: .point(tip), comments: [Pin.Comment(text: "Too tight")])])
+        let composed = try XCTUnwrap(Stitch.compose([Stitch.Piece(url: turned, drawing: drawing), Stitch.Piece(url: second, drawing: nil)],
+                                                    style: .standard, markStyle: .standard, longSideLimit: 8192))
+        let plan = Stitch.layout([CGSize(width: 400, height: 600), CGSize(width: 600, height: 400)])
+        XCTAssertEqual(composed.size, plan.size)
+        let image = try XCTUnwrap(NSBitmapImageRep(data: composed.png))
+        let at = { (point: CGPoint) in CGPoint(x: plan.frames[0].minX + point.x, y: plan.frames[0].minY + point.y) }
+        for edge in [CGPoint(x: box.minX, y: box.midY), CGPoint(x: box.maxX, y: box.midY), CGPoint(x: box.midX, y: box.minY), CGPoint(x: box.midX, y: box.maxY)] {
+            XCTAssertEqual(strongest(image, at: at(edge)), .red, "the rectangle's edge at \(edge)")
+        }
+        XCTAssertEqual(composed.pins.count, 1)
+        XCTAssertEqual(composed.pins.first?.place, .point(at(tip)))
+        XCTAssertEqual(composed.pins.first?.comments.map(\.text), ["Too tight"])
+    }
+
     private func plain(_ urls: [URL]) -> [Stitch.Piece] { urls.map { Stitch.Piece(url: $0, drawing: nil) } }
 
     /// A solid PNG on disk, one of the pieces a stitch is made of.
@@ -111,6 +160,23 @@ final class StitchTests: XCTestCase {
         NSGraphicsContext.restoreGraphicsState()
         let url = dir.appendingPathComponent("\(UUID().uuidString).png")
         try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: url)
+        return url
+    }
+
+    private func storedTurned(orientation: Int) throws -> URL {
+        let width = 600, height = 400
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: height - 100, width: 300, height: 100))
+        let image = try XCTUnwrap(context.makeImage())
+        let url = dir.appendingPathComponent("\(UUID().uuidString).jpg")
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, [kCGImagePropertyOrientation: orientation,
+                                                        kCGImageDestinationLossyCompressionQuality: 1] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
         return url
     }
 
