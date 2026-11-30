@@ -188,7 +188,7 @@ final class AgentPlugins: @unchecked Sendable {
         }
         let changed = try AgentPlugin.stage(template: template, skill: skill, into: marketplaceFolder,
                                             inboxRoot: inboxRoot, requestsRoot: requestsRoot, marketplace: marketplace, appName: appName,
-                                            app: Bundle.main.bundleURL)
+                                            app: Bundle.main.bundleURL, settings: Settings.fileURL, personHome: personHome)
         if changed { Log.write("[plugin] staged \(marketplaceFolder.path) version=\(bundledVersion ?? "?")") }
         return changed
     }

@@ -4,12 +4,13 @@ extension AgentPlugin {
     /// Writes the marketplace the agents install from: `template` with `skill` in it, the inbox path
     /// the scripts read, the requests folder the skill's reply helper takes tickets from, and
     /// `marketplace`, the URL scheme, as both lists' name. The skill is written
-    /// for Vignette, so it is rewritten to name this copy: `app`, its scheme and its log (`retarget`).
+    /// for Vignette, so it is rewritten to name this copy: `app`, its scheme, its log and
+    /// `settings`, its settings file (`retarget`). `personHome` is the folder the skill writes as `~`.
     /// It is assembled beside `folder` and swapped in whole, so an agent never reads half of it.
     /// Returns whether anything changed.
     @discardableResult
     static func stage(template: URL, skill: URL, into folder: URL, inboxRoot: URL, requestsRoot: URL, marketplace: String,
-                      appName: String, app: URL) throws -> Bool {
+                      appName: String, app: URL, settings: URL, personHome: URL) throws -> Bool {
         let fileManager = FileManager.default
         let parent = folder.deletingLastPathComponent()
         let staging = parent.appendingPathComponent(".\(folder.lastPathComponent)-incoming")
@@ -22,7 +23,8 @@ extension AgentPlugin {
             try fileManager.createDirectory(at: skills, withIntermediateDirectories: true)
             try fileManager.copyItem(at: skill, to: skills.appendingPathComponent(name))
             try write(requestsRoot: requestsRoot, into: skills.appendingPathComponent("\(name)/scripts/reply"))
-            try retarget(skill: skills.appendingPathComponent(name), scheme: marketplace, appName: appName, app: app)
+            try retarget(skill: skills.appendingPathComponent(name), scheme: marketplace, appName: appName, app: app,
+                         settings: settings, personHome: personHome)
             try Data((inboxRoot.path + "\n").utf8).write(to: plugin.appendingPathComponent("scripts/inbox-root"))
             try stageAntigravity(from: plugin, into: antigravityFolder(in: staging, name: marketplace), name: marketplace)
             for list in [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"] {
@@ -44,12 +46,15 @@ extension AgentPlugin {
         }
     }
 
-    /// Points the commands and log in each of the skill's Markdown files at this copy of the app. Left
-    /// as written, a test copy's or a fork's agent would drive the real Vignette. Every `open -g` names
-    /// `app` with `-a`: a bare `open` goes to the copy LaunchServices registered last, which on a Mac
-    /// with another build of the app can be one that is not running, and it starts that build on the
-    /// person's settings.
-    private static func retarget(skill: URL, scheme: String, appName: String, app: URL) throws {
+    /// Points the commands, log and settings file in each of the skill's Markdown files at this copy of
+    /// the app. Left as written, a test copy's or a fork's agent would drive the real Vignette. Every
+    /// `open -g` names `app` with `-a`: a bare `open` goes to the copy LaunchServices registered last,
+    /// which on a Mac with another build of the app can be one that is not running, and it starts that
+    /// build on the person's settings.
+    private static func retarget(skill: URL, scheme: String, appName: String, app: URL, settings: URL,
+                                 personHome: URL) throws {
+        let home = personHome.path + "/"
+        let settingsPath = settings.path.hasPrefix(home) ? "~/" + settings.path.dropFirst(home.count) : settings.path
         let quoted = "'" + app.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
         let command = try NSRegularExpression(pattern: #"open -g ("?)vignette://"#)
         let aimedCommand = NSRegularExpression.escapedTemplate(for: "open -g -a \(quoted) ") + "$1vignette://"
@@ -60,6 +65,7 @@ extension AgentPlugin {
                                                          withTemplate: aimedCommand)
             try aimed.replacingOccurrences(of: "vignette://", with: "\(scheme)://")
                 .replacingOccurrences(of: "Logs/Vignette.log", with: "Logs/\(appName).log")
+                .replacingOccurrences(of: "~/.config/vignette/settings.json", with: settingsPath)
                 .write(to: file, atomically: true, encoding: .utf8)
         }
     }
