@@ -88,11 +88,14 @@ final class AgentPluginTests: XCTestCase {
     func testStageNamesThisCopyOfTheAppInTheSkill() throws {
         try write("---\nname: vignette\n---\nRun `open -g vignette://help`, then `open -g \"vignette://state?tag=1\"`, "
                   + "and read `~/Library/Logs/Vignette.log`.\n", to: skill.appendingPathComponent("SKILL.md"))
+        try write("Run `open -g vignette://help`.\n", to: skill.appendingPathComponent("references/checking.md"))
         XCTAssertTrue(try stage(marketplace: "vignette-e2e", appName: "Vignette E2E", app: URL(fileURLWithPath: "/tmp/Pete's builds/Vignette E2E.app")))
         XCTAssertEqual(try read(AgentPlugin.pluginFolder(in: staged).appendingPathComponent("skills/vignette/SKILL.md")),
                        "---\nname: vignette\n---\nRun `open -g -a '/tmp/Pete'\\''s builds/Vignette E2E.app' vignette-e2e://help`, "
                        + "then `open -g -a '/tmp/Pete'\\''s builds/Vignette E2E.app' \"vignette-e2e://state?tag=1\"`, "
                        + "and read `~/Library/Logs/Vignette E2E.log`.\n")
+        XCTAssertEqual(try read(AgentPlugin.pluginFolder(in: staged).appendingPathComponent("skills/vignette/references/checking.md")),
+                       "Run `open -g -a '/tmp/Pete'\\''s builds/Vignette E2E.app' vignette-e2e://help`.\n")
     }
 
     /// Launch updates the agents only when the copy changed, so an unchanged one has to say so.
