@@ -30,6 +30,7 @@ final class PinFaceTests: XCTestCase {
         XCTAssertNotNil(words.time)
         XCTAssertNil(PinHoverCard.Words(pin([Pin.Comment(text: "Old")]), now: now).time)
         XCTAssertEqual(words.replies, "1 reply from Codex")
+        XCTAssertEqual(PinHoverCard.Words(pin([Pin.Comment(text: "Hm", agent: true, agentName: " gemini ")]), now: now).name, "Gemini")
         let both = pin(answered.comments + [Pin.Comment(text: "Thanks", at: now)])
         XCTAssertEqual(PinHoverCard.Words(both, now: now).replies, "2 replies")
         XCTAssertNil(pin([Pin.Comment(text: "Mine", agent: true, agentName: "claude")]).answeringAgent)

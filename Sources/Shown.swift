@@ -36,7 +36,8 @@ struct Shown: Equatable {
     /// The words VoiceOver says once for a call: "vignette showed you 3 screenshots", else "Claude
     /// showed you 3 screenshots".
     static func announcement(agent: String, sender: String?, count: Int) -> String {
-        let who = sender ?? (agent.isEmpty ? "An agent" : agent.prefix(1).uppercased() + agent.dropFirst())
+        let unnamed = agent.trimmingCharacters(in: .whitespaces).isEmpty
+        let who = sender ?? (unnamed ? "An agent" : NoteBadge.label(for: agent))
         return "\(who) showed you \(count == 1 ? "a screenshot" : "\(count) screenshots")"
     }
 }

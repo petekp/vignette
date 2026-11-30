@@ -36,9 +36,9 @@ extension PinHoverCard {
         /// Who wrote `comment`: "You", or the agent's name, as "Claude".
         static func writer(_ comment: Pin.Comment?, capitalized: Bool) -> String {
             guard let comment, comment.agent else { return capitalized ? "You" : "you" }
-            let name = (comment.agentName ?? "").trimmingCharacters(in: .whitespaces)
-            guard let letter = name.first else { return capitalized ? "An agent" : "an agent" }
-            return letter.uppercased() + name.dropFirst()
+            let name = comment.agentName ?? ""
+            guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return capitalized ? "An agent" : "an agent" }
+            return NoteBadge.label(for: name)
         }
 
         /// Who resolved a pin, as the middle of a sentence names them: "you", or the agent's name, as "Claude".
