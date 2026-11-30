@@ -5,7 +5,9 @@
   `AgentPlugin.stage` writes a marketplace into Application Support: the template, the skill copied
   into `plugins/vignette/skills/vignette` with this app's requests folder written into the reply
   helper's `requests_root=` line (`docs/rules/replies.md`), `scripts/inbox-root` naming this app's inboxes, and both
-  marketplace lists named for the URL scheme, so a fork installs `vignette@<its scheme>`. It is
+  marketplace lists named for the URL scheme, so a fork installs `vignette@<its scheme>`. In the
+  skill's Markdown files, staging also writes this copy's app path, URL scheme, log name and
+  settings file (`Settings.fileURL`, from `~` when it is in the person's home folder). It is
   assembled beside the old copy and swapped in whole. Each agent installs from it with its own
   command line tool (`PluginHost`): `claude plugin marketplace add`, then `claude plugin install
   … --scope user`; `codex plugin marketplace add`, then `codex plugin add`. Claude Code reads a
