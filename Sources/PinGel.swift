@@ -5,9 +5,9 @@ import QuartzCore
 /// Comments' gel in the editor: live ink's material (`InkGel.metal`) on the pins' teardrops, on their
 /// areas' outlines and on the rim of a hover card or popover, each in its pin's colour and lit from the
 /// pointer. Each shape is a rounded box: a teardrop is its square with every corner but the tip's
-/// rounded to half its side, bevelled and domed on top, and an outline or a rim is a rod along a
-/// box's edge. The shapes of one layer are one surface, as live ink's line and its head are, so an
-/// area and its pin join. One layer holds every pin of the editor, so a redraw costs two passes
+/// rounded to half its side, bevelled on top, and domed where `dome` is above 0, and an outline or a
+/// rim is a rod along a box's edge. The shapes of one layer are one surface, as live ink's line and
+/// its head are, so an area and its pin join. One layer holds every pin of the editor, so a redraw costs two passes
 /// however many pins there are. It draws on live ink's clock (`InkClock`), which redraws it as the
 /// pointer moves and while its material drifts.
 @MainActor

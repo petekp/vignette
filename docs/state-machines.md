@@ -132,8 +132,8 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | ShortcutRecorderView | `ShortcutRecorderView` | [setup](state-machines/setup.md) |
 | SettingsSync (explicit) and Settings | `SettingsSync`, `Settings` | [settings-and-launch](state-machines/settings-and-launch.md) |
 | Apple screencapture reconcile | `Settings`, `AppleScreencapture` | [settings-and-launch](state-machines/settings-and-launch.md) |
-| AgentPlugins | `AgentPlugins` | [settings-and-launch](state-machines/settings-and-launch.md) |
-| AgentTools | `AgentTools` | [settings-and-launch](state-machines/settings-and-launch.md) |
+| AgentPlugins | `AgentPlugins` | [agent-plugins](state-machines/agent-plugins.md) |
+| AgentTools | `AgentTools` | [agent-plugins](state-machines/agent-plugins.md) |
 | LoginItem | `LoginItem` | [settings-and-launch](state-machines/settings-and-launch.md) |
 | Updater and the update dot | `Updater`, `AppDelegate` | [settings-and-launch](state-machines/settings-and-launch.md) |
 | AppLocation | `AppLocation` | [settings-and-launch](state-machines/settings-and-launch.md) |
