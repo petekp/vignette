@@ -19,7 +19,6 @@ final class AgentPlugins: @unchecked Sendable {
     private let inboxRoot: URL
     private let requestsRoot: URL
     private let marketplace: String
-    private let appName: String
     private let migrations: LegacySkillMigrations
     /// Makes the host for an agent; tests give one whose tool is a script.
     private let host: (AgentClient, URL) -> PluginHost
@@ -32,7 +31,7 @@ final class AgentPlugins: @unchecked Sendable {
          template: URL? = AgentPlugin.bundled, skill: URL? = AgentPlugin.bundledSkill,
          marketplaceFolder: URL = AgentPlugin.marketplaceFolder, inboxRoot: URL = AgentPlugin.inboxRoot,
          requestsRoot: URL = ScreenshotRequests.defaultRoot,
-         marketplace: String = AgentPlugin.marketplace, appName: String = Identity.name,
+         marketplace: String = AgentPlugin.marketplace,
          migrations: LegacySkillMigrations = LegacySkillMigrations(file: LegacySkillMigrations.standard),
          host: ((AgentClient, URL) -> PluginHost)? = nil) {
         self.home = home
@@ -44,7 +43,6 @@ final class AgentPlugins: @unchecked Sendable {
         self.inboxRoot = inboxRoot
         self.requestsRoot = requestsRoot
         self.marketplace = marketplace
-        self.appName = appName
         self.migrations = migrations
         self.host = host ?? { PluginHost(client: $0, root: $1, home: home) }
         runsNoTool = Launch.isOnPersonsHome(home, environment: environment, personHome: personHome)
@@ -187,8 +185,9 @@ final class AgentPlugins: @unchecked Sendable {
             throw CocoaError(.fileNoSuchFile, userInfo: [NSLocalizedDescriptionKey: "the plugin is missing from this copy of \(Identity.name)"])
         }
         let changed = try AgentPlugin.stage(template: template, skill: skill, into: marketplaceFolder,
-                                            inboxRoot: inboxRoot, requestsRoot: requestsRoot, marketplace: marketplace, appName: appName,
-                                            app: Bundle.main.bundleURL, settings: Settings.fileURL, personHome: personHome)
+                                            inboxRoot: inboxRoot, requestsRoot: requestsRoot, marketplace: marketplace,
+                                            app: Bundle.main.bundleURL, log: Identity.logURL, settings: Settings.fileURL,
+                                            personHome: personHome)
         if changed { Log.write("[plugin] staged \(marketplaceFolder.path) version=\(bundledVersion ?? "?")") }
         return changed
     }

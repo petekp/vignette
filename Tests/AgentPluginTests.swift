@@ -39,11 +39,12 @@ final class AgentPluginTests: XCTestCase {
 
     private func read(_ url: URL) throws -> String { try String(contentsOf: url, encoding: .utf8) }
 
-    private func stage(marketplace: String = "vignette", appName: String = "Vignette",
+    private func stage(marketplace: String = "vignette",
                        app: URL = URL(fileURLWithPath: "/Applications/Vignette.app"),
+                       log: URL = URL(fileURLWithPath: "/Users/someone/Library/Logs/Vignette.log"),
                        settings: URL = URL(fileURLWithPath: "/Users/someone/.config/vignette/settings.json")) throws -> Bool {
         try AgentPlugin.stage(template: template, skill: skill, into: staged, inboxRoot: inboxes, requestsRoot: requests,
-                              marketplace: marketplace, appName: appName, app: app, settings: settings,
+                              marketplace: marketplace, app: app, log: log, settings: settings,
                               personHome: URL(fileURLWithPath: "/Users/someone"))
     }
 
@@ -93,24 +94,26 @@ final class AgentPluginTests: XCTestCase {
                   to: skill.appendingPathComponent("SKILL.md"))
         try write("Run `open -g vignette://help`, then read `~/.config/vignette/settings.json`.\n",
                   to: skill.appendingPathComponent("references/checking.md"))
-        XCTAssertTrue(try stage(marketplace: "vignette-e2e", appName: "Vignette E2E", app: URL(fileURLWithPath: "/tmp/Pete's builds/Vignette E2E.app"),
+        XCTAssertTrue(try stage(marketplace: "vignette-e2e", app: URL(fileURLWithPath: "/tmp/Pete's builds/Vignette E2E.app"),
+                                log: URL(fileURLWithPath: "/tmp/vignette-e2e/home/Library/Logs/Vignette E2E.log"),
                                 settings: URL(fileURLWithPath: "/tmp/vignette-e2e/settings.json")))
         XCTAssertEqual(try read(AgentPlugin.pluginFolder(in: staged).appendingPathComponent("skills/vignette/SKILL.md")),
                        "---\nname: vignette\n---\nRun `open -g -a '/tmp/Pete'\\''s builds/Vignette E2E.app' vignette-e2e://help`, "
                        + "then `open -g -a '/tmp/Pete'\\''s builds/Vignette E2E.app' \"vignette-e2e://state?tag=1\"`, "
-                       + "and read `~/Library/Logs/Vignette E2E.log` and `/tmp/vignette-e2e/settings.json`.\n")
+                       + "and read `/tmp/vignette-e2e/home/Library/Logs/Vignette E2E.log` and `/tmp/vignette-e2e/settings.json`.\n")
         XCTAssertEqual(try read(AgentPlugin.pluginFolder(in: staged).appendingPathComponent("skills/vignette/references/checking.md")),
                        "Run `open -g -a '/tmp/Pete'\\''s builds/Vignette E2E.app' vignette-e2e://help`, "
                        + "then read `/tmp/vignette-e2e/settings.json`.\n")
     }
 
-    func testStageWritesASettingsFileInThePersonsHomeFromTheTilde() throws {
-        try write("Read `~/.config/vignette/settings.json`.\n", to: skill.appendingPathComponent("SKILL.md"))
+    func testStageWritesFilesInThePersonsHomeFromTheTilde() throws {
+        try write("Read `~/Library/Logs/Vignette.log` and `~/.config/vignette/settings.json`.\n", to: skill.appendingPathComponent("SKILL.md"))
         let file = AgentPlugin.pluginFolder(in: staged).appendingPathComponent("skills/vignette/SKILL.md")
         XCTAssertTrue(try stage())
-        XCTAssertEqual(try read(file), "Read `~/.config/vignette/settings.json`.\n")
-        XCTAssertTrue(try stage(settings: URL(fileURLWithPath: "/Users/someone/.config/vignette-fork/settings.json")))
-        XCTAssertEqual(try read(file), "Read `~/.config/vignette-fork/settings.json`.\n")
+        XCTAssertEqual(try read(file), "Read `~/Library/Logs/Vignette.log` and `~/.config/vignette/settings.json`.\n")
+        XCTAssertTrue(try stage(log: URL(fileURLWithPath: "/Users/someone/Library/Logs/Vignette Fork.log"),
+                                settings: URL(fileURLWithPath: "/Users/someone/.config/vignette-fork/settings.json")))
+        XCTAssertEqual(try read(file), "Read `~/Library/Logs/Vignette Fork.log` and `~/.config/vignette-fork/settings.json`.\n")
     }
 
     /// Launch updates the agents only when the copy changed, so an unchanged one has to say so.
