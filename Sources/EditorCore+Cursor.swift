@@ -40,12 +40,12 @@ extension EditorCore {
         }
     }
 
-    /// A click on this mark starts typing in it: any text with the Text tool or while another text is
-    /// typed, and the lone selected text with every tool, unless Shift or Command makes the click
-    /// change the selection or Control makes it a right-click.
+    /// A click on this mark starts typing in it: any text while another text is typed, and any text
+    /// with the Text tool unless Shift or Command makes the click change the selection or Control
+    /// makes it a right-click. Every other tool selects a text and moves it, as it does a box.
     private func clickTypes(in id: Mark.ID) -> Bool {
         guard mark(id)?.kind == .text else { return false }
-        if tool == .text || typing != nil { return true }
-        return selection == [id] && modifiers.isDisjoint(with: [.shift, .command, .control])
+        if typing != nil { return true }
+        return tool == .text && modifiers.isDisjoint(with: [.shift, .command, .control])
     }
 }

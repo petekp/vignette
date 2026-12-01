@@ -38,14 +38,30 @@ final class EditorCoreTextEditingTests: XCTestCase {
         return CGPoint(x: (left?.hitArea.maxX ?? box.minX) - 0.5, y: box.midY)
     }
 
-    func testATextClickOnAnExistingTextEditsIt() {
+    func testATextClickOnAnExistingTextEditsItOnReleaseAndADragMovesIt() {
         var core = core(.text)
         let id = core.drawing.marks[0].id
-        let effects = core.click(210, 210)
+        core.press(210, 210)
+        XCTAssertNil(core.typing, "the press waits for the release")
+        XCTAssertEqual(core.cursor, .iBeam)
+        let effects = core.release(210, 210, time: 0.05)
         XCTAssertTrue(effects.contains(.beginTyping(id, .at(CGPoint(x: 210, y: 210)))))
         XCTAssertEqual(core.typing?.id, id)
         XCTAssertEqual(core.drawing.marks.count, 1)
         XCTAssertEqual(core.cursor, .iBeam)
+
+        var moved = self.core(.text, notes: [CGPoint(x: 200, y: 200), CGPoint(x: 500, y: 300)])
+        let other = moved.drawing.marks[0].id, start = origin(moved)
+        moved.press(210, 210)
+        moved.dragTo(235, 225)
+        XCTAssertEqual(moved.cursor, .closedHand)
+        moved.dragTo(260, 240)
+        moved.release(260, 240)
+        XCTAssertNil(moved.typing)
+        XCTAssertEqual(moved.selection, [other])
+        XCTAssertEqual(moved.drawing.marks.count, 2)
+        XCTAssertEqual(origin(moved)?.x ?? 0, (start?.x ?? 0) + 50, accuracy: 0.001)
+        XCTAssertEqual(origin(moved)?.y ?? 0, (start?.y ?? 0) + 30, accuracy: 0.001)
     }
 
     func testADoubleClickOnATextTypesInItWithAllItsWordsSelectedWhateverTheTool() {
@@ -96,38 +112,48 @@ final class EditorCoreTextEditingTests: XCTestCase {
         }
     }
 
-    func testAClickOnTheLoneSelectedTextTypesAtTheClickWhateverTheToolAndADragMovesIt() {
+    func testAClickOnTheLoneSelectedTextKeepsItSelectedWithEveryToolButTextAndADragMovesIt() {
         for tool in Self.everyToolButText {
             var core = core(tool)
             let id = core.drawing.marks[0].id, start = origin(core), middle = CGPoint(x: box(core).midX, y: box(core).midY)
             XCTAssertEqual(core.selection, [id])
-            XCTAssertTrue(core.click(middle.x, middle.y).contains(.beginTyping(id, .at(middle))), "\(tool)")
-            XCTAssertEqual(core.typing?.id, id, "\(tool)")
+            XCTAssertFalse(beginsTyping(core.click(middle.x, middle.y)), "\(tool)")
+            XCTAssertNil(core.typing, "\(tool)")
+            XCTAssertEqual(core.selection, [id], "\(tool)")
 
             var moved = self.core(tool)
-            moved.drag(from: (middle.x, middle.y), to: (middle.x + 50, middle.y + 30))
+            moved.press(middle.x, middle.y)
+            moved.dragTo(middle.x + 25, middle.y + 15)
+            XCTAssertEqual(moved.cursor, .closedHand, "\(tool)")
+            moved.dragTo(middle.x + 50, middle.y + 30)
+            moved.release(middle.x + 50, middle.y + 30)
             XCTAssertNil(moved.typing, "\(tool)")
             XCTAssertEqual(origin(moved)?.x ?? 0, (start?.x ?? 0) + 50, accuracy: 0.001, "\(tool)")
             XCTAssertEqual(origin(moved)?.y ?? 0, (start?.y ?? 0) + 30, accuracy: 0.001, "\(tool)")
         }
     }
 
-    func testTheIBeamShowsWhereAClickTypesAndTheResizeCursorOnTheHandles() {
+    func testTheIBeamShowsOnlyWhereAClickTypesAndTheResizeCursorOnTheHandles() {
+        var text = core(.text)
+        let textMiddle = CGPoint(x: box(text).midX, y: box(text).midY)
+        text.move(textMiddle.x, textMiddle.y)
+        XCTAssertEqual(text.cursor, .iBeam)
+        _ = text.reduce(.modifiersChanged(.shift))
+        XCTAssertEqual(text.cursor, .arrow, "Shift makes the click take the text out of the selection")
+        _ = text.reduce(.modifiersChanged(.control))
+        XCTAssertEqual(text.cursor, .arrow, "a Control-click is a right-click")
+        _ = text.reduce(.modifiersChanged([]))
+        text.press(textMiddle.x, textMiddle.y)
+        _ = text.reduce(.modifiersChanged(.shift))
+        XCTAssertEqual(text.cursor, .iBeam, "the release types whatever is held by then")
+        text.key(.escape)
+        XCTAssertNil(text.typing)
+
         for tool in Self.everyToolButText {
             var core = core(tool)
             let middle = CGPoint(x: box(core).midX, y: box(core).midY), rim = rim(core)
             core.move(middle.x, middle.y)
-            XCTAssertEqual(core.cursor, .iBeam, "\(tool)")
-            _ = core.reduce(.modifiersChanged(.shift))
-            XCTAssertEqual(core.cursor, .arrow, "\(tool): Shift makes the click take the text out of the selection")
-            _ = core.reduce(.modifiersChanged(.control))
-            XCTAssertEqual(core.cursor, .arrow, "\(tool): a Control-click is a right-click")
-            _ = core.reduce(.modifiersChanged([]))
-            core.press(middle.x, middle.y)
-            _ = core.reduce(.modifiersChanged(.shift))
-            XCTAssertEqual(core.cursor, .iBeam, "\(tool): the release types whatever is held by then")
-            core.key(.escape)
-            _ = core.reduce(.modifiersChanged([]))
+            XCTAssertEqual(core.cursor, .arrow, "\(tool): a click on the lone selected text keeps it selected")
             core.move(rim.x, rim.y)
             XCTAssertEqual(core.cursor, .resize(.left), "\(tool)")
             core.click(900, 500)
@@ -145,6 +171,14 @@ final class EditorCoreTextEditingTests: XCTestCase {
         XCTAssertEqual(typing.cursor, .iBeam, "a click on another text while typing types in it")
         typing.click(second.midX, second.midY)
         XCTAssertEqual(typing.typing?.id, typing.drawing.marks[1].id)
+
+        var typingThenDrag = core(.rectangle, notes: [CGPoint(x: 200, y: 200), CGPoint(x: 500, y: 300)])
+        typingThenDrag.click(first.midX, first.midY, count: 2)
+        typingThenDrag.drag(from: (second.midX, second.midY), to: (second.midX + 50, second.midY + 30))
+        XCTAssertNil(typingThenDrag.typing, "a drag from another text while typing moves it")
+        guard case .text(let moved) = typingThenDrag.drawing.marks[1].geometry else { return XCTFail("not a note") }
+        XCTAssertEqual(moved.origin.x, 550, accuracy: 0.001)
+        XCTAssertEqual(moved.origin.y, 330, accuracy: 0.001)
     }
 
     func testAPressTheCursorSaysWillDrawNeverTypesAndDrawsWhenDragged() {

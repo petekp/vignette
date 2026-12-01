@@ -601,6 +601,7 @@ struct EditorCore {
         // A Control-click is a right-click, and a right-click does nothing.
         if event.modifiers.contains(.control) { return }
         let at = event.location
+        let typedBefore = typing?.id
         if let typing {
             if let box = typingBox, box.encloses(at) {
                 if clickCount >= 2, typing.startedByClick {
@@ -609,11 +610,6 @@ struct EditorCore {
                 } else {
                     emit(.passPressToText)
                 }
-                return
-            }
-            if case .mark(let id)? = target(at: at), id != typing.id, mark(id)?.kind == .text {
-                endTyping()
-                beginTyping(id, caret: .at(at), edit: newEdit)
                 return
             }
             endTyping()
@@ -640,15 +636,22 @@ struct EditorCore {
             press(.cluster(ids))
         case .mark(let id)?:
             guard let mark = mark(id) else { return }
-            if mark.kind == .text, tool == .text || clickCount >= 2 {
-                beginTyping(id, caret: tool == .text ? .at(at) : .selectAll, edit: newEdit)
+            if mark.kind == .text, clickCount >= 2 {
+                beginTyping(id, caret: .selectAll, edit: newEdit)
                 return
             }
+            // A click types only on release, so a drag from the same press moves the text.
+            let movesTyping = typedBefore != nil && typedBefore != id
+            let textToolClick = tool == .text && event.modifiers.isDisjoint(with: [.shift, .command])
+            let clickTypes = mark.kind == .text && (movesTyping || textToolClick)
             var click = Click.nothing
-            if !event.modifiers.isDisjoint(with: [.shift, .command]) {
+            if clickTypes {
+                if !selection.contains(id) { selection = [id] }
+                click = .type(.at(at))
+            } else if !event.modifiers.isDisjoint(with: [.shift, .command]) {
                 if selection.contains(id) { click = .deselect } else { selection.insert(id) }
             } else if selection.contains(id) {
-                if selection.count > 1 { click = .selectOnly } else if mark.kind == .text, clickCount == 1 { click = .type(.at(at)) }
+                if selection.count > 1 { click = .selectOnly }
             } else {
                 selection = [id]
             }
@@ -684,33 +687,6 @@ struct EditorCore {
         if case .drawing = gesture.phase, tool == .arrow { gesture.stroke.append(geometry.inside(event.location)) }
         update(&gesture)
         self.gesture = gesture
-    }
-
-    /// What a press becomes once the pointer has moved far enough, or nil while it has not.
-    private func dragPhase(for press: Press, at event: Pointer) -> Phase? {
-        let dx = event.location.x - press.location.x, dy = event.location.y - press.location.y
-        if press.target == .empty, tool == .text {
-            let waited = event.time - press.time >= metrics.textDragDelay
-            return waited && abs(dx) * zoom > metrics.textDragDistance ? .wrapping : nil
-        }
-        guard hypot(dx, dy) * zoom > metrics.dragDistance else { return nil }
-        switch press.target {
-        case .empty:
-            switch tool {
-            case .select: return .brushing
-            case .rectangle, .arrow: return .drawing(UUID())
-            case .comment: return drawing.pins.count < Pin.maxCount ? .placing(UUID()) : nil
-            case .text: return nil
-            }
-        case .cluster:
-            return nil
-        case .frame, .mark, .pin:
-            let originals = drawing.marks.filter { selection.contains($0.id) }.map(\.id)
-            return .moving(originals: originals, copies: originals.map { _ in UUID() })
-        case .handle(let id, let position, _): return .resizing(id, position)
-        case .dot(let id, .middle): return .bending(id)
-        case .dot(let id, let kind): return .draggingEnd(id, kind)
-        }
     }
 
     /// Opens the edit of a drag that changes marks, and notes the marks it starts from.
