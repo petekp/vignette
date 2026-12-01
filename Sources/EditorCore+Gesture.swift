@@ -66,6 +66,33 @@ extension EditorCore {
 }
 
 extension EditorCore {
+    /// What a press becomes once the pointer has moved far enough, or nil while it has not.
+    func dragPhase(for press: Press, at event: Pointer) -> Phase? {
+        let dx = event.location.x - press.location.x, dy = event.location.y - press.location.y
+        if press.target == .empty, tool == .text {
+            let waited = event.time - press.time >= metrics.textDragDelay
+            return waited && abs(dx) * zoom > metrics.textDragDistance ? .wrapping : nil
+        }
+        guard hypot(dx, dy) * zoom > metrics.dragDistance else { return nil }
+        switch press.target {
+        case .empty:
+            switch tool {
+            case .select: return .brushing
+            case .rectangle, .arrow: return .drawing(UUID())
+            case .comment: return drawing.pins.count < Pin.maxCount ? .placing(UUID()) : nil
+            case .text: return nil
+            }
+        case .cluster:
+            return nil
+        case .frame, .mark, .pin:
+            let originals = drawing.marks.filter { selection.contains($0.id) }.map(\.id)
+            return .moving(originals: originals, copies: originals.map { _ in UUID() })
+        case .handle(let id, let position, _): return .resizing(id, position)
+        case .dot(let id, .middle): return .bending(id)
+        case .dot(let id, let kind): return .draggingEnd(id, kind)
+        }
+    }
+
     /// A gesture whose release never reached the editor ends as a release where its last drag left
     /// the pointer, so the shape it drew or moved stays there.
     mutating func endWithoutRelease(at time: TimeInterval) {

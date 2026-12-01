@@ -33,7 +33,7 @@ parks and zooms the editor, and the rest of the app, which stores and renders it
 
 | # | Question | Answer | Why |
 |---|---|---|---|
-| 1 | Which tool is active after drawing a mark? | The same tool. The new mark is selected, and its handles work while the tool is active. A press on a mark acts as in Select (the Text tool edits a text), and a press anywhere else draws. V goes back to Select. Section 3 has the details. | Marking several things in a row is common. The cursor and the outline say before the press whether it will select or draw. |
+| 1 | Which tool is active after drawing a mark? | The same tool. The new mark is selected, and its handles work while the tool is active. A press on a mark acts as in Select (the Text tool edits a text), and a press anywhere else draws. V goes back to Select. Section 3 has the details. | Marking several things in a row is common. The cursor and the outline say before the press whether it will select or draw. Editing a text you left takes a double-click, as in Figma. |
 | 2 | What does a click without a drag do with the Rectangle tool? | Nothing is created. | A click gives no size, and a default box would cover part of a small crop. The Arrow tool behaves the same way. |
 | 3 | Do arrows attach to the marks they point at? | No. The tip lands exactly where the pointer was released and stays there. | An arrow points at a place, and attaching would move the tip away from it. Revisit if people expect an arrow to follow the box it points at. |
 | 4 | Do rectangles and arrows carry text labels? | No. The Text tool is the one way to add words. | One way to add words keeps the tools simple. |
@@ -209,7 +209,7 @@ everywhere else. The cursor and the hover outline show which will happen before 
 | A mark, by the hit rules in section 4 | The arrow, and the hover outline on the mark | Selects the mark. A drag moves it. Shift adds it to the selection. The tool stays. |
 | A selected mark's resize handle | That handle's resize cursor | Resizes the mark |
 | A selected arrow's dot | The open hand | Drags the dot |
-| The lone selected text, or any text with the Text tool | The I-beam | Edits it, caret at the click |
+| Any text with the Text tool | The I-beam | A click edits it, caret at the click. A drag moves it. |
 
 - The empty inside of a selected rectangle draws, so a second box can go inside the one just drawn.
   In Select, the same press moves the rectangle.
@@ -255,7 +255,6 @@ everywhere else. The cursor and the hover outline show which will happen before 
 |---|---|
 | Click | A text mark starts at the click, and typing begins at once. The click is the left end of the first line and its vertical centre. |
 | Press, wait 150 ms, then drag more than 24 screen pt sideways | A text mark whose wrap width is the drag's width, at least 1 em. Vertical movement is ignored. A drag brought back under 24 screen pt before the release is a click. |
-| Click on an existing text | That text is edited, with the caret at the click |
 | Typing ends with no text | The text mark is removed. Spaces and empty lines count as no text. |
 | Esc with the Text tool active and nothing being typed | The editor closes |
 
@@ -288,7 +287,7 @@ Hover, press and release use one rule:
 
 - The mark under the pointer gets the hover outline in Select, with a drawing tool per section 3,
   and while a text is being typed.
-- The cursor says what a press will do. It is the I-beam over the lone selected text, unless
+- The cursor says what a press will do. It is the I-beam over any text with the Text tool, unless
   Shift, Command or Control is held, and over any text while one is typed.
 
 ### Selecting
@@ -386,9 +385,9 @@ The double-click interval is the system's setting, for editing and for zoom.
 | Text tool click or drag | Typing starts in the new text |
 | A character typed right after drawing a box or an arrow | Typing starts in a note for that mark, with that character |
 | Double-click a text or its handle | Typing starts, all text selected |
-| Click the lone selected text | Typing starts, caret at the click |
+| Text tool click on a text | Typing starts, caret at the click |
 | Shift+Return or Option+Return with one text selected | Typing starts, all text selected |
-| While typing, click another text | Typing moves there, caret at the click |
+| While typing, click another text | Typing moves there, caret at the click. A drag moves it. |
 | While typing, click anywhere else | Typing ends, and the click acts as usual |
 | Return | Typing ends. The text stays selected. |
 | Cmd+Return | Typing ends, then what Cmd+Return does in section 6 |
