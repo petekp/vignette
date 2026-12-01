@@ -16,7 +16,7 @@ final class EditorCoreSequenceTests: XCTestCase {
     }
 }
 
-private struct SequenceRun {
+struct SequenceRun {
     typealias Core = EditorCore
 
     var rng: SeededGenerator
@@ -207,13 +207,6 @@ private struct SequenceRun {
         return CGPoint(x: CGFloat.random(in: -0.1...1.1, using: &rng) * image.width, y: CGFloat.random(in: -0.1...1.1, using: &rng) * image.height)
     }
 
-    static let texts = [
-        "", "  ", "\n", "note", "a longer sentence that should wrap somewhere near the edge of a narrow image",
-        "two\nlines", "字🎉 mixed", "trailing\n", "unbreakable_identifier_longer_than_a_narrow_image_is_wide",
-    ]
-    /// Past what a drawing file may hold, in characters and in bytes. Laying these out is slow, so they are rare.
-    static let oversized = [String(repeating: "overflow ", count: 300), "e" + String(repeating: "\u{301}", count: 70_000)]
-
     mutating func pasteContent() -> Core.PasteContent {
         switch Int.random(in: 0..<5, using: &rng) {
         case 0, 1: return copied.map { .items($0) } ?? .text(words())
@@ -385,6 +378,8 @@ private struct SequenceRun {
             step = Depth(marks: marks, selectionBefore: selectionBefore, selectionAfter: core.selection)
         } else if before.typing != nil {
             // A press that ends typing commits it and starts something new in the same input.
+            step = Depth(marks: core.drawing.marks, selectionBefore: editSelection)
+        } else if before.gesture != nil, case .pointerPressed = input {
             step = Depth(marks: core.drawing.marks, selectionBefore: editSelection)
         } else {
             return "the undo depth went from \(d0) to \(d1) with a gesture or typing still open"

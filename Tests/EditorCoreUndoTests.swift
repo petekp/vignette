@@ -8,6 +8,31 @@ final class EditorCoreUndoTests: XCTestCase {
         return core
     }
 
+    private func rectangle(_ mark: Mark?) -> CGRect? {
+        if case .rectangle(let frame)? = mark?.geometry { return frame }
+        return nil
+    }
+
+    func testADragWhoseReleaseNeverArrivesKeepsItsShapeWhereTheLastDragLeftIt() {
+        var core = core()
+        core.press(100, 100)
+        core.dragTo(200, 180)
+        core.dragTo(300, 250)
+        core.move(600, 500)
+        XCTAssertNil(core.gesture)
+        XCTAssertEqual(rectangle(core.drawing.marks.first), CGRect(x: 100, y: 100, width: 200, height: 150))
+        XCTAssertEqual(core.selection, [core.drawing.marks[0].id])
+        XCTAssertEqual(core.undoSteps.map(\.name), [.rectangle])
+
+        let moved = core.drawing.marks[0].id
+        _ = core.reduce(.setTool(.select))
+        core.press(200, 100)
+        core.dragTo(260, 140)
+        core.press(700, 700)
+        XCTAssertEqual(rectangle(core.mark(moved)), CGRect(x: 160, y: 140, width: 200, height: 150))
+        XCTAssertEqual(core.undoSteps.map(\.name), [.rectangle, .move])
+    }
+
     func testEachUndoStepIsNamedAsTheEditMenuNamesItAndUndoSaysWhatItUndid() throws {
         var core = core()
         XCTAssertEqual(core.undoTitle, "Undo")

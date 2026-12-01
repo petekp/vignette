@@ -64,3 +64,12 @@ extension EditorCore {
         return CGPoint(x: pivot.x + p.x * cos - p.y * sin, y: pivot.y + p.x * sin + p.y * cos)
     }
 }
+
+extension EditorCore {
+    /// A gesture whose release never reached the editor ends as a release where its last drag left
+    /// the pointer, so the shape it drew or moved stays there.
+    mutating func endWithoutRelease(at time: TimeInterval) {
+        guard let gesture else { return }
+        released(Pointer(location: gesture.pointer, modifiers: modifiers, time: time))
+    }
+}

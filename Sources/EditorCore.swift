@@ -589,13 +589,13 @@ struct EditorCore {
 
     private mutating func moved(_ event: Pointer) {
         // A move with no button while a press is held means its release never came.
-        if gesture != nil { cancelGesture() }
+        endWithoutRelease(at: event.time)
         pointer = event.location
         modifiers = event.modifiers
     }
 
     private mutating func pressed(_ event: Pointer, clickCount: Int) {
-        if gesture != nil { cancelGesture() }
+        endWithoutRelease(at: event.time)
         pointer = event.location
         modifiers = event.modifiers
         // A Control-click is a right-click, and a right-click does nothing.
@@ -847,7 +847,7 @@ struct EditorCore {
     }
 
     /// The button came up at `event`, or, with nil, the drag ends where it is for park, Done or Send.
-    private mutating func released(_ event: Pointer?) {
+    mutating func released(_ event: Pointer?) {
         guard var gesture else { return }
         if let event {
             pointer = event.location

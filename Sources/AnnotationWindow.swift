@@ -10,6 +10,32 @@ final class AnnotationWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
     override func performClose(_ sender: Any?) { onCloseRequest?() }
+    /// Told of each drag and release this window passes on, for `[drag-watch]`.
+    weak var dragWatch: EditorDragWatch?
+
+    override func sendEvent(_ event: NSEvent) {
+        let isLeftDrag = event.type == .leftMouseDragged || event.type == .leftMouseUp
+        let before = isLeftDrag ? dragWatch?.windowWillSend(event) : nil
+        super.sendEvent(event)
+        if let before { dragWatch?.windowSent(event, before: before) }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        dragWatch?.fellToWindow(event)
+        super.mouseDragged(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        dragWatch?.fellToWindow(event)
+        super.mouseUp(with: event)
+    }
+
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let before = firstResponder
+        let made = super.makeFirstResponder(responder)
+        if made, firstResponder !== before { dragWatch?.firstResponderChanged(to: firstResponder) }
+        return made
+    }
     /// Esc reaches the window only when no view took it, which means the editor was not the first
     /// responder. It still closes, as Esc does from the editor, and says what held the keys.
     override func keyDown(with event: NSEvent) {
