@@ -188,7 +188,7 @@ struct HeldChanges: Equatable {
             placed.append("Pin \(item.number) (\(ids)) at \(Int((item.x * 100).rounded()))% across and \(Int((item.y * 100).rounded()))% down")
         }
         let note = "From Vignette: comments on \"\(file)\". " + placed.joined(separator: "; ")
-            + ". Answer on the pin with show and pins=, and resolve it when it is done (the vignette skill's references/live-comments.md)."
+            + ". Answer on each pin with show and pins= as you handle it: a question at once, and before work that takes more than a moment, one line saying what you will do, unresolved. Resolve it when the work is done (the vignette skill's references/live-comments.md)."
         return ScreenshotRequests.userLine(said.joined(separator: " "), note: note)
     }
 }

@@ -9,7 +9,7 @@ It arrives between your turns, as one line. In Claude Code the plugin delivers i
 "Drawing from Vignette" event; in Codex it is a queued message. It reads like this:
 
 ```text
-From the user: Pin 3: Yes, that one. Pin 5's comment now reads: Make it 12 pt. [From Vignette: comments on "/Users/me/Screenshots/shot.png". Pin 3 (id 6F…, comment 1A…) at 42% across and 18% down; Pin 5 (id 9C…, comment 4D…) at 10% across and 55% down. Answer on the pin with show and pins=, and resolve it when it is done (the vignette skill's references/live-comments.md).]
+From the user: Pin 3: Yes, that one. Pin 5's comment now reads: Make it 12 pt. [From Vignette: comments on "/Users/me/Screenshots/shot.png". Pin 3 (id 6F…, comment 1A…) at 42% across and 18% down; Pin 5 (id 9C…, comment 4D…) at 10% across and 55% down. Answer on each pin with show and pins= as you handle it: a question at once, and before work that takes more than a moment, one line saying what you will do, unresolved. Resolve it when the work is done (the vignette skill's references/live-comments.md).]
 ```
 
 - Every line starts "From the user:".
@@ -31,9 +31,17 @@ sh "<this skill's folder>/scripts/push" show --agent claude --file "$file" --fro
   --pins '[{"pin": 3, "text": "Done", "resolve": true}]'
 ```
 
-Add `"resolve": true` when your answer finishes what the pin asked, as `references/comments.md`
-says. While your turn runs, the user sees "Claude is working" under the pin, and your answer on the
-pin ends it.
+Answer each pin on its own, as you handle it. Never hold the replies for one batch at the end.
+
+1. Answer a question on its pin at once, before any other work.
+2. Before work that takes more than a moment (an edit, a build, a push, a recapture), first reply
+   on the pin in one line with what you will do, such as "Rounding up to whole minutes; I'll
+   recapture after". Leave `"resolve"` off.
+3. When the work is done, answer on the pin again and add `"resolve": true`, as
+   `references/comments.md` says.
+
+While your turn runs, the user sees "Claude is working" under the pin. Your first answer on the
+pin, the one-line plan included, ends it.
 
 `vignette://comments` lists each comment's `delivered` field: which sessions got it, when, and
 whether it arrived (`references/comments.md`).
