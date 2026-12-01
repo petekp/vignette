@@ -35,5 +35,5 @@ send that carried it, by `at`, was edited since. To answer a pin, use its `numbe
 When your answer finishes what a pin asked, resolve it: add `"resolve": true` to the answer in
 `--pins` (`{"pin": 2, "text": "Moved the date under the title", "resolve": true}`), or pass
 `--resolve 2,5` on a reply, naming pins your `--comments` answer. The pin turns grey and stays
-out of the user's next sends until they reopen it. Leave it off when you are unsure or ask a
-question back. An answer without it reopens a resolved pin.
+out of the user's next sends until they reopen it. Leave it off when you are unsure, ask a
+question back, or are only saying what you will do before the work (`references/live-comments.md`). An answer without it reopens a resolved pin.
