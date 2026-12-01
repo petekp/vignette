@@ -88,7 +88,7 @@ The editor's whole logic: gestures, typing, selection, undo, the 0.3 s save time
 - The save firing after another image opens: `.cancelTimer` and `EditorView.stopTimers()` (`EditorView.swift`).
 - The save firing while a button is held: `timerFired` re-arms; `drawingForHost` shows the gesture's marks reverted.
 - A text with no words is never handed over.
-- A lost release: a move with no button down cancels the gesture; `zoomCameToRest` sends a move only with no button down (`EditorView.swift`).
+- A lost release: a move with no button down, or a new press, ends the gesture as a release where its last drag left the pointer, so the shape it drew or moved stays (`endWithoutRelease`); `zoomCameToRest` sends a move only with no button down (`EditorView.swift`). Checked by: `EditorCoreUndoTests.testADragWhoseReleaseNeverArrivesKeepsItsShapeWhereTheLastDragLeftIt`.
 - Agent marks arriving mid-gesture survive Esc: `reverted` re-places only the touched marks (`EditorHistory.swift`).
 - `step` saves and restores the open edit, so a join does not end a gesture's or typing's edit.
 - `open` on a core that is still open drops its unsaved edits, gesture and typing, and replaces its undo history with the one given. Nothing guards it. Every `prepare` is preceded by `park()` or `abandon()` today (`AnnotationController.swift`).
