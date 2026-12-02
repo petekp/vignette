@@ -8,6 +8,7 @@ import AppKit
 /// held it also logs the first drag and the release the window passed on without the editor taking
 /// it, what the window then held, and any change of key window, active app, first responder or
 /// trackpad pressure stage, so the moment the editor lost the drag lines up with its cause.
+/// Temporary: `docs/rules/editor-and-drawings.md` says when it goes and every hook to remove with it.
 @MainActor
 final class EditorDragWatch {
     private struct Drag {
@@ -48,7 +49,6 @@ final class EditorDragWatch {
     private var ticker: Timer?
     private var drag: Drag?
 
-    /// `gesture`: the editor's gesture under way, for the log.
     /// `core`: the editor's core now, for the log.
     init(core: @escaping () -> EditorCore?) {
         self.core = core
