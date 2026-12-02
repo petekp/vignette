@@ -59,6 +59,10 @@ final class AgentTitleView: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    /// The block takes no press. Faded out for an image without one, it keeps its last frame, which
+    /// can sit over this image's frame.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
     /// What the image's block says, or nil for an image no agent pushed, which hides the block at once.
     func set(_ content: Content?, ui: UITweaks) {
         self.content = content
