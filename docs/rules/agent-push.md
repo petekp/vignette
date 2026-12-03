@@ -98,7 +98,7 @@ to tell that the person changed nothing (`docs/rules/send.md`).
 `Agent.record(title:on:)` writes the two parts as extended attributes beside the agent's name,
 and `Agent.title(of:)` reads them back through the same `AgentTitle` check. Only the editor shows
 them, above the frame (`AgentTitleView`, which only `AnnotationController` makes). The block
-takes no press (`AgentTitleView.hitTest`). An image without a title leaves it in the window, faded
+takes no press (`AgentTitleView.hitTest`). An image no agent pushed leaves it in the window, faded
 out where the last title stood, which can be over the new frame. A label that took a press there
 would pass drags to the editor only while the pointer stayed over it. The text
 sits on the editor's blur with no background. Its left edge sits `ui.annotationCornerRadius` in
