@@ -1,0 +1,78 @@
+import AppKit
+import ImageIO
+import XCTest
+
+@MainActor
+final class AnnotationControllerPressTests: XCTestCase {
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("vignette-presses-\(UUID().uuidString)")
+    private var controller: AnnotationController?
+
+    override func setUpWithError() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        controller?.abandon()
+        controller?.window?.orderOut(nil)
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func testEveryPressOverAnUntitledImageReachesTheEditorWhereAnEarlierTitleStood() throws {
+        let room = try XCTUnwrap(NSScreen.main).visibleFrame
+        let titledFrame = NSRect(x: room.minX + 200, y: room.minY + 200, width: 800, height: 200)
+        let untitledFrame = NSRect(x: room.minX + 100, y: room.minY + 100, width: 1000, height: 600)
+        let controller = AnnotationController()
+        self.controller = controller
+
+        let pushed = try image(named: "Pushed.png")
+        Agent.record(agent: "claude", origin: nil, on: pushed)
+        Agent.record(title: AgentTitle.validated(title: "Checkout page", description: "The total under the cart").value, on: pushed)
+        open(pushed, id: 1, in: titledFrame, room: room, with: controller)
+        let window = try XCTUnwrap(controller.window)
+        let titleStood = window.convertToScreen(controller.titleView.frame)
+        controller.hide()
+
+        open(try image(named: "Screenshot.png"), id: 2, in: untitledFrame, room: room, with: controller)
+        XCTAssertFalse(titleStood.isEmpty, "the pushed image showed a title")
+        XCTAssertTrue(untitledFrame.contains(titleStood), "the untitled frame covers where the title stood")
+
+        let root = try XCTUnwrap(window.contentView)
+        let missed = (points(over: untitledFrame, step: 20) + points(over: titleStood, step: 4)).compactMap { point -> String? in
+            let inWindow = window.convertPoint(fromScreen: point)
+            let hit = root.hitTest(root.superview?.convert(inWindow, from: nil) ?? inWindow)
+            let reachesEditor = hit.map { $0 === controller.editor || $0.isDescendant(of: controller.editor) } ?? false
+            return reachesEditor ? nil : "\(point) went to \(hit.map { String(describing: type(of: $0)) } ?? "nothing")"
+        }
+        XCTAssertEqual(missed.count, 0, "presses that missed the editor: \(missed.prefix(5).joined(separator: "; "))")
+    }
+
+    private func open(_ url: URL, id: Int, in frame: NSRect, room: NSRect, with controller: AnnotationController) {
+        let key = ScreenshotKey(asGiven: url)
+        controller.prepare(Screenshot(key: key), opening: Opening(id: id, key: key), in: frame, room: room)
+    }
+
+    private func points(over rect: NSRect, step: CGFloat) -> [NSPoint] {
+        let inner = rect.insetBy(dx: 1, dy: 1)
+        return stride(from: inner.minX, through: inner.maxX, by: step).flatMap { x in
+            stride(from: inner.minY, through: inner.maxY, by: step).map { y in NSPoint(x: x, y: y) }
+        }
+    }
+
+    private func image(named name: String) throws -> URL {
+        let url = folder.appendingPathComponent(name)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: 400, height: 200, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw CocoaError(.featureUnsupported)
+        }
+        context.setFillColor(CGColor(gray: 0.9, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 400, height: 200))
+        guard let picture = context.makeImage(),
+              let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        CGImageDestinationAddImage(destination, picture, nil)
+        guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+        return url
+    }
+}
