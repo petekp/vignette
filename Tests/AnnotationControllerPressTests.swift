@@ -19,8 +19,9 @@ final class AnnotationControllerPressTests: XCTestCase {
 
     func testEveryPressOverAnUntitledImageReachesTheEditorWhereAnEarlierTitleStood() throws {
         let room = try XCTUnwrap(NSScreen.main).visibleFrame
-        let titledFrame = NSRect(x: room.minX + 200, y: room.minY + 200, width: 800, height: 200)
-        let untitledFrame = NSRect(x: room.minX + 100, y: room.minY + 100, width: 1000, height: 600)
+        let untitledFrame = room.insetBy(dx: room.width * 0.1, dy: room.height * 0.1)
+        let titledFrame = NSRect(x: untitledFrame.minX + untitledFrame.width * 0.1, y: untitledFrame.minY + untitledFrame.height * 0.17,
+                                 width: untitledFrame.width * 0.8, height: untitledFrame.height * 0.33)
         let controller = AnnotationController()
         self.controller = controller
 
