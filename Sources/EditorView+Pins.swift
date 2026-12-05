@@ -96,6 +96,7 @@ extension EditorView {
                 guard let self, let card else { return }
                 self.relay(event, onCard: onCard, from: card)
             }
+            card.onPointerMoved = { [weak self] event in self?.pointerMovedWhileCarded(event) }
             pinUI.hoverCard = card
             pinUI.lastCard = card
         }
@@ -134,6 +135,20 @@ extension EditorView {
             pinUI.cardClick = nil
         case .released:
             pinUI.cardPress = nil
+        }
+    }
+
+    /// Tells the core where the pointer is after a move the editor's window did not hear itself, made while a
+    /// card is on screen. Anywhere but over the editor's window is away from the editor, the card included.
+    private func pointerMovedWhileCarded(_ event: NSEvent) {
+        guard let window, event.window !== window, core.isOpen, core.gesture == nil else { return }
+        let onScreen = NSEvent.mouseLocation
+        let point = convert(window.convertPoint(fromScreen: onScreen), from: nil)
+        let overEditor = bounds.contains(point) && NSWindow.windowNumber(at: onScreen, belowWindowWithWindowNumber: 0) == window.windowNumber
+        if overEditor {
+            handle(.pointerMoved(EditorCore.Pointer(location: imagePoint(forViewPoint: point), modifiers: Self.modifiers(event), time: event.timestamp)))
+        } else {
+            handle(.pointerExited)
         }
     }
 

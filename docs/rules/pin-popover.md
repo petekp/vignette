@@ -81,7 +81,11 @@ the pins' rules are in `pins.md`.
   press of a double-click on the card is dropped, so it does not land on what was under the card.
   A press, an open popover or a parked editor takes the card away at once; during a press the panel
   stays, clear, until the release. The card stays while the pointer is on the pin or on the card,
-  and goes back into its teardrop when it leaves both. A pin that was clicked grows no card again
+  and goes back into its teardrop when it leaves both. Its panel takes the moves over the card from
+  the editor's window, and the pointer can leave the card without the editor hearing a move. So
+  while the card is on screen it also hears the moves the editor's window does not, over the card,
+  Vignette's other windows and other apps (`PinHoverCard.watchPointer`), and the core hears from it
+  where the pointer went (`EditorView.pointerMovedWhileCarded`). A pin that was clicked grows no card again
   until the pointer has left it (`EditorPinUI.pressedPin`), so closing its popover does not bring the
   card straight back. VoiceOver reads the pin instead of the card. The card's width is `ui.pinHoverWidth`
   and it grows over `ui.pinHoverDuration`, which the motion setting scales. Its name is in

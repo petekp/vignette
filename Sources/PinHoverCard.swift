@@ -32,6 +32,10 @@ final class PinHoverCard: NSView {
     /// the card turned away from an edge of the view.
     private var tipCorner = (right: false, bottom: true), sharp = true
     private lazy var growth = Tween(initial: 0) { [weak self] progress in self?.grow(to: progress) }
+    /// Called with each move of the pointer while the card is on screen, over this app's windows or any
+    /// other app's.
+    var onPointerMoved: ((NSEvent) -> Void)?
+    private var pointerWatch: [Any] = []
 
     init(pin: Pin.ID) {
         self.pin = pin
@@ -90,6 +94,7 @@ final class PinHoverCard: NSView {
     func show(_ pin: Pin, body square: CGRect, orientation: PinTeardrop.Orientation, in editor: NSView) {
         guard let window = editor.window else { return }
         closesAfterPress = false
+        watchPointer()
         let onScreen = window.convertToScreen(editor.convert(square, to: nil))
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: onScreen.midX, y: onScreen.midY)) }) ?? window.screen else { return }
         let bounds = editor.convert(window.convertFromScreen(screen.visibleFrame), from: nil)
@@ -149,6 +154,7 @@ final class PinHoverCard: NSView {
     /// Goes off the screen at once.
     func close() {
         growth.stop()
+        stopWatchingPointer()
         if room.pressing {
             panel.alphaValue = 0
             closesAfterPress = true
@@ -161,6 +167,22 @@ final class PinHoverCard: NSView {
 
     func pressEnded() {
         if closesAfterPress { close() }
+    }
+
+    /// The panel takes the moves over the card from the editor's window, so the editor's own mouse
+    /// events cannot say where the pointer went after it left the card.
+    private func watchPointer() {
+        guard pointerWatch.isEmpty, onPointerMoved != nil else { return }
+        let moved: (NSEvent) -> Void = { [weak self] event in MainActor.assumeIsolated { self?.onPointerMoved?(event) } }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: moved) { pointerWatch.append(global) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { event in moved(event); return event }) {
+            pointerWatch.append(local)
+        }
+    }
+
+    private func stopWatchingPointer() {
+        pointerWatch.forEach(NSEvent.removeMonitor)
+        pointerWatch = []
     }
 
     /// Sets the words and the avatar, lays them out across a card `width` wide, and answers the card's
