@@ -118,24 +118,30 @@ extension CommentsLabStage {
         labels.forEach { $0.textColor = labelColor(at: $0.frame.origin) }
     }
 
+    private static let labelWidth: CGFloat = 120, labelGap: CGFloat = 6
+
     func makeLabels() {
-        var words: [(String, CGPoint)] = []
+        var words: [(text: String, origin: CGPoint, width: CGFloat)] = []
         for band in [Self.lightBand, Self.darkBand] {
             let y = band.minY + 100
-            words += [("Point", CGPoint(x: 22, y: y)), ("Area, selected", CGPoint(x: 96, y: y)), ("Cluster", CGPoint(x: 250, y: y)),
-                      ("Claude", CGPoint(x: 340, y: y)), ("Codex", CGPoint(x: 412, y: y)), ("Claude answered", CGPoint(x: 470, y: y)),
-                      ("Codex answered", CGPoint(x: 550, y: y)), ("Resolved", CGPoint(x: 622, y: y)), ("Hover card", CGPoint(x: 694, y: y)),
-                      ("On a card", CGPoint(x: 938, y: band.minY + 4))]
+            let row: [(text: String, x: CGFloat)] = [("Point", 22), ("Area, selected", 96), ("Cluster", 250), ("Claude", 340), ("Codex", 412),
+                                                     ("Claude answered", 470), ("Codex answered", 550), ("Resolved", 622), ("Hover card", 694)]
+            // A caption wraps before the next one in its row starts: their pins are 72 pt apart.
+            for (index, caption) in row.enumerated() {
+                let room = row.indices.contains(index + 1) ? row[index + 1].x - caption.x - Self.labelGap : Self.labelWidth
+                words.append((caption.text, CGPoint(x: caption.x, y: y), min(room, Self.labelWidth)))
+            }
+            words.append(("On a card", CGPoint(x: 938, y: band.minY + 4), Self.labelWidth))
         }
         let band = Self.popoverBand
         for (index, sample) in samples.enumerated() {
             let column = CGFloat(index % 3), row = index / 3
-            words.append((sample.title, CGPoint(x: band.minX + 16 + column * 370, y: band.minY + (row == 0 ? 186 : 411))))
+            words.append((sample.title, CGPoint(x: band.minX + 16 + column * 370, y: band.minY + (row == 0 ? 186 : 411)), Self.labelWidth))
         }
-        for (text, origin) in words {
+        for (text, origin, width) in words {
             let label = NSTextField(wrappingLabelWithString: text)
             label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-            label.preferredMaxLayoutWidth = 120
+            label.preferredMaxLayoutWidth = width
             label.frame = CGRect(origin: origin, size: label.fittingSize)
             label.textColor = labelColor(at: origin)
             addSubview(label)
