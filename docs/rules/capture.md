@@ -37,19 +37,8 @@
   scenario drives it with `screencapture -i`. Once the rect is found, `CaptureOrigin` also reads
   which apps' windows the capture showed (`CaptureRect.owners`) and keeps them for Send, which
   takes them once for that file within 30 s (`windows(of:)`, `docs/rules/send-start.md`).
-  Every new image the person took, whether or not `annotateOnCapture` is on, asks `CaptureOrigin`
-  once where it was taken, and logs the two clues a project label could be read from:
-  `[capture] clues <file> apps=<app>:<share>%,… herdr=<pane>/<session or none> focus=<pane|tab|none> project=<repository or folder, or none>`.
-  `apps` is the three largest by share (`none` when no window was under the capture, `unlocated`
-  when Vignette did not see where it was taken), as bundle ids with no window title. The Herdr part is read off the main thread
-  with the same focus and pick as Send's target (`HerdrFocus.clue`, `DestinationChoice`): the focused pane,
-  the Claude Code session in it or, for a pane that runs none, the one in its tab, and that session's repository, or its folder
-  when it has none. A Codex pane, a tab with two agents or no Herdr logs `none`. A focus that cannot be read logs
-  `herdr=unread:<reason with its spaces as hyphens>`, with no session listing. A test launch reads no Herdr unless
-  `VIGNETTE_HERDR_APP` and `VIGNETTE_HC` name one, so it logs `herdr=unread:no-herdr-app-or-hc`. The line comes after
-  the `[origin]` line, once Herdr answers. An agent's file, a Stitch, a drawing's output and a recording log none.
-  With `sendCaptureApps` on (off by default), the same capture keeps the names of those three apps on its
-  file, the largest first, as the extended attribute `<bundle id>.capture-apps`, a JSON list of
+  With `sendCaptureApps` on (off by default), every new image the person took keeps the names of the three
+  largest apps its windows showed on its file, the largest first, as the extended attribute `<bundle id>.capture-apps`, a JSON list of
   strings (`CaptureApps`, `[capture] apps kept <file> <names>`). A name is the running app's
   localized name, such as Safari, never a window's title. The attribute is on the file because Send
   can come any time after the capture, after a relaunch or a rename: it follows the file and goes

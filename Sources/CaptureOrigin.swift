@@ -140,15 +140,6 @@ enum CaptureRect {
         }.map(\.element)
     }
 
-    /// How the log names the apps a capture showed: the three largest as `app:share%`, the largest
-    /// first, `none` when no window was under it, and `unlocated` when Vignette did not see where it
-    /// was taken (nil). Only bundle ids and shares, never a window's title.
-    static func logged(_ owners: [Owner]?) -> String {
-        guard let owners else { return "unlocated" }
-        guard !owners.isEmpty else { return "none" }
-        return owners.prefix(3).map { "\($0.app):\(Int(($0.share * 100).rounded()))%" }.joined(separator: ",")
-    }
-
     private static func near(_ a: CGRect, _ b: CGRect) -> Bool {
         abs(a.minX - b.minX) <= 1 && abs(a.minY - b.minY) <= 1 && abs(a.width - b.width) <= 1 && abs(a.height - b.height) <= 1
     }
@@ -328,7 +319,7 @@ final class CaptureOrigin {
 enum CaptureApps {
     /// After the bundle id, so a fork keeps its own.
     static let attributeName = Identity.bundleID + ".capture-apps"
-    /// The most apps a file keeps, as many as `[capture] clues` logs.
+    /// The most apps a file keeps.
     static let kept = 3
 
     /// The names of the largest `owners`, the largest first. An app with no running copy keeps its
