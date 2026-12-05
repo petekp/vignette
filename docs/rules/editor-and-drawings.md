@@ -160,10 +160,3 @@
   `ui.agentTextSize` of the image's width, with the same floor (`AgentMarks`). Live ink's cards keep
   full-size marks (`UITweaks.liveInkMarkScaleRule`, `docs/live-ink.md`).
   `docs/mark-scale-2026-10-27.md` has the reasons and the measurements.
-- `[drag-watch]` (`EditorDragWatch`) is a temporary diagnostic for a shape drag that stops following
-  the pointer. It goes once the cause is found, and before 0.2.2 at the latest, since every drag
-  writes at least a press and a release line to the person's log. Removing it means deleting
-  `EditorDragWatch.swift`, `EditorView`'s `dragWatch` property and its two calls (`reduced` in the
-  input handling, `watch` when the view moves to a window), and `AnnotationWindow`'s `dragWatch`
-  property with its `sendEvent`, `mouseDragged`, `mouseUp` and `makeFirstResponder` overrides.
-  `EditorCore.endWithoutRelease` stays: it keeps a shape whose release never arrived.
