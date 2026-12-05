@@ -56,7 +56,6 @@ final class EditorView: NSView {
 
     /// Everything the editor decides; the host reads it for `[state]`.
     private(set) var core = EditorCore()
-    private lazy var dragWatch = EditorDragWatch { [weak self] in self?.core }
 
     /// The marks of the image open now, or of the one just parked until `clear`: a flight takes their
     /// text bitmaps.
@@ -255,10 +254,7 @@ final class EditorView: NSView {
     // MARK: Running the core
 
     private func reduce(_ input: EditorCore.Input) -> [EditorCore.Effect] {
-        let gesture = core.gesture
-        let effects = core.reduce(input)
-        dragWatch.reduced(input, from: gesture, to: core.gesture, drawing: core.drawing)
-        return effects
+        core.reduce(input)
     }
 
     @discardableResult
@@ -594,7 +590,6 @@ final class EditorView: NSView {
         super.viewWillMove(toWindow: newWindow)
         if let resignKeyObserver { NotificationCenter.default.removeObserver(resignKeyObserver) }
         resignKeyObserver = nil
-        dragWatch.watch(newWindow)
         guard let newWindow else { return }
         // A key released in another window never reaches this one; the core would keep nudging diagonally.
         resignKeyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: newWindow, queue: .main) { [weak self] _ in
