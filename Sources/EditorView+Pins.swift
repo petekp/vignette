@@ -138,10 +138,10 @@ extension EditorView {
         }
     }
 
-    /// Tells the core where the pointer is after a move made while a card is on screen. Anywhere but over
-    /// the editor's window is away from the editor, the card included.
+    /// Tells the core where the pointer is after a move the editor's window did not hear itself, made while a
+    /// card is on screen. Anywhere but over the editor's window is away from the editor, the card included.
     private func pointerMovedWhileCarded(_ event: NSEvent) {
-        guard let window, core.isOpen, core.gesture == nil else { return }
+        guard let window, event.window !== window, core.isOpen, core.gesture == nil else { return }
         let onScreen = NSEvent.mouseLocation
         let point = convert(window.convertPoint(fromScreen: onScreen), from: nil)
         let overEditor = bounds.contains(point) && NSWindow.windowNumber(at: onScreen, belowWindowWithWindowNumber: 0) == window.windowNumber

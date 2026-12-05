@@ -126,7 +126,7 @@ extension CommentsLabStage {
             let y = band.minY + 100
             let row: [(text: String, x: CGFloat)] = [("Point", 22), ("Area, selected", 96), ("Cluster", 250), ("Claude", 340), ("Codex", 412),
                                                      ("Claude answered", 470), ("Codex answered", 550), ("Resolved", 622), ("Hover card", 694)]
-            // A caption wraps before the next one in its row starts: their pins are 72 pt apart.
+            // A caption wraps before the next one in its row starts.
             for (index, caption) in row.enumerated() {
                 let room = row.indices.contains(index + 1) ? row[index + 1].x - caption.x - Self.labelGap : Self.labelWidth
                 words.append((caption.text, CGPoint(x: caption.x, y: y), min(room, Self.labelWidth)))
