@@ -138,8 +138,9 @@ The popover's comments and the hover card are in `pin-popover.md`.
   as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The corner under the
   teardrop has no white square, since the tip takes the press there. A selected pin has a ring of
   neutral gel `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop, white over dark content
-  and graphite over light content (`ui.pinGelRingColor`, `ui.pinGelRingDeepColor`), so it stands apart from every pin's colour on both. The editor's
-  blue selection outline would not stand apart from the person's blue pin. The pin being placed and the open one keep their gel drifting (`EditorCore.activePins`)
+  over light content live ink's ice, `ui.inkGelLight`, round an open pin the person made, and graphite round an agent's or a resolved pin (`ui.pinGelRingColor`,
+  `ui.pinGelRingDeepColor`, `PinShading.ringDeepColor`), so it stands apart from every pin's colour on both. Graphite would blend with the person's deep blue (1.18:1), and the ice stands out from it (3.7:1).
+  The editor's blue selection outline would not stand apart from the person's blue pin. The pin being placed and the open one keep their gel drifting (`EditorCore.activePins`)
   at the motion setting, so Reduce Motion stills it. The hover card has a gel rim `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover
   has none. Cards, Copy, Send and Stitch keep the flat pin. A
   rendering draws the area as a solid rectangle mark.

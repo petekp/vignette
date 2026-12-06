@@ -72,7 +72,7 @@ final class EditorPins {
         for (drop, teardrop) in teardrops where what.selected.contains(drop.id) {
             let body = PinGel.Shape.body(of: teardrop, dome: 0, tint: PinGel.Tint(color: style.gelRingColor, deepness: 0))
             shapes.append(PinGel.Shape(rect: body.rect.insetBy(dx: -ringOut, dy: -ringOut), radius: body.radius + ringOut, sharp: body.sharp,
-                                       rod: style.gelRing, tint: ringTint(over: body.rect, toImage: toImage, style: style)))
+                                       rod: style.gelRing, tint: ringTint(of: drop, over: body.rect, toImage: toImage, markStyle: what.markStyle)))
         }
 
         var faces: [CALayer] = []
@@ -129,11 +129,13 @@ final class EditorPins {
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
     }
 
-    /// A selected pin's ring over `rect` of the editor: its deep colour, a graphite, where that stands
-    /// out more from the picture there, and its own, white, elsewhere, so it stands apart from every
+    /// A selected pin's ring over `rect` of the editor: its deep colour (`PinShading.ringDeepColor`) where that
+    /// stands out more from the picture there, and its own, white, elsewhere, so it stands apart from every
     /// pin's colour on both.
-    private func ringTint(over rect: CGRect, toImage: CGAffineTransform, style: PinStyle) -> PinGel.Tint {
-        let deepness = PinGel.Tint.deepness(of: style.gelRingColor, deep: style.gelRingDeepColor, over: rect.applying(toImage), backdrop: backdrop)
-        return PinGel.Tint(color: style.gelRingColor, deepness: deepness, deep: style.gelRingDeepColor)
+    private func ringTint(of drop: PinPlacement.Drop, over rect: CGRect, toImage: CGAffineTransform, markStyle: MarkStyle) -> PinGel.Tint {
+        let style = markStyle.pin
+        let deep = PinShading.ringDeepColor(of: drop.maker, resolved: drop.resolved, markStyle: markStyle)
+        let deepness = PinGel.Tint.deepness(of: style.gelRingColor, deep: deep, over: rect.applying(toImage), backdrop: backdrop)
+        return PinGel.Tint(color: style.gelRingColor, deepness: deepness, deep: deep)
     }
 }

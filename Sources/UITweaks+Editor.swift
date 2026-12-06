@@ -91,7 +91,7 @@ extension UITweaks {
         var pinGelRing = 4.0             // the gel ring round a selected pin, screen pt
         var pinGelRingGap = 2.0          // between the ring and the pin, screen pt
         var pinGelRingColor = "#ffffff"  // the ring over dark content
-        var pinGelRingDeepColor = "#3a3a3c" // and over light content, a graphite
+        var pinGelRingDeepColor = "#3a3a3c" // and over light content, a graphite, on agents' pins
         var pinGelRim = 2.0              // the rim of a pin's hover card, screen pt
         var pinGelFaceShadow = 0.5       // the shadow under a gel pin's number or logo
         var pinGelFaceShadowRadius = 1.5 // its blur, screen pt

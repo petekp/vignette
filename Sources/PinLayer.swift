@@ -35,6 +35,12 @@ struct PinShading {
         resolved || maker.isAgent ? nil : markStyle.pin.personDeepColor
     }
 
+    /// The colour a selected pin's ring wears over light content: live ink's ice (`ui.inkGelLight`) round an open pin
+    /// the person made, whose gel is live ink's deep blue there, and `ui.pinGelRingDeepColor` round any other.
+    static func ringDeepColor(of maker: PinMaker, resolved: Bool = false, markStyle: MarkStyle) -> SRGB {
+        resolved || maker.isAgent ? markStyle.pin.gelRingDeepColor : markStyle.pin.personColor
+    }
+
     /// `color` taken `share` of the way to the grey `level`: 1 is white and 0 black.
     private static func mix(_ color: SRGB, toward level: CGFloat, _ share: CGFloat) -> CGColor {
         let share = min(max(share, 0), 1)
