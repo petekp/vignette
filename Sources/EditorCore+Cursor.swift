@@ -34,7 +34,7 @@ extension EditorCore {
         case nil:
             switch tool {
             case .select: return .arrow
-            case .comment: return .comment(markStyle.personColor)
+            case .comment: return .comment(markStyle.pin.personColor)
             default: return .crosshair
             }
         }

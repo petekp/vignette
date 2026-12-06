@@ -55,7 +55,10 @@ pins themselves, `send.md` how a line reaches a session, and ADR 0035 why it wor
 - In the popover, a delivered comment shows just its time. While sending, queued, unconfirmed or
   failed, it also shows "Sending to Claude", "Queued for Codex", "Not confirmed" or "Not sent"
   (`CommentDeliveries.Shown`, `PinPopover+Delivery.swift`). For a queued, unconfirmed or failed
-  delivery, the reason is under the comment, in the secondary label colour. While the turn it started
+  delivery, the reason has its own row under the comment's words, `ui.pinNoteGap` below them, in the
+  small text and the secondary label colour, from the name's left edge. A queued delivery's reason
+  follows a small clock, as its card's notice has one, the name gap after it, so the row reads as the
+  working row does. An unconfirmed or failed one has no symbol, since a clock says the line will still go. While the turn it started
   runs, a row under the pin's comments holds the agent's avatar, "Claude is working" and the
   system's small spinner, still at `ui.motion` 0. The row goes when the turn ends, or when the
   agent answers on the pin. A delivery's change reaches the open popover

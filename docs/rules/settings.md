@@ -55,9 +55,10 @@
   Apple's screencapture values before Vignette changed them; `open -g vignette://restore-apple-defaults`
   puts them back.
 - Every literal of how comments look is a Comments tweak (`UITweaks.Editor`, the Comments section of
-  the panel): the pins' sizes, colours, number weight and shadows, the editor's gel and its ring and
+  the panel): the pins' sizes, the resolved grey, number weight and shadows, the editor's gel and its ring and
   corner handles, the popover's sizes, fonts and buttons, the field, the hover card's fonts and
-  shadow, and the menus' sizes. A font is a macOS text style named by the tweak
+  shadow, and the menus' sizes. The person's pins are the exception: they take live ink's ice and
+  deep blue (`ui.inkGelLight`, `ui.inkGelDeep`), so a comment and live ink are the same blue. A font is a macOS text style named by the tweak
   (`UITweaks.textStyleNames`) at a weight, so it follows the system's text size; a name outside the
   list is put back to its default as the file loads. What stays in code is AppKit's own (the popover's
   material, radius and arrow, the system label colours, the spinner), the brands' colours, the shader's

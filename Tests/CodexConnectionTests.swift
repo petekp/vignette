@@ -95,7 +95,7 @@ final class CodexConnectionTests: XCTestCase {
         guard case .queued(_, let reason, _) = connection.submit("look", to: destination) else {
             return XCTFail("a thread no engine has loaded only stores the message")
         }
-        XCTAssertEqual(reason, "Codex reads it when you open this thread.")
+        XCTAssertEqual(reason, "Codex reads this once you open the thread in Codex.")
         connection.isLoaded = { _ in true }
         guard case .accepted = connection.submit("look", to: destination) else { return XCTFail("a loaded thread takes it") }
 
@@ -180,7 +180,7 @@ final class CodexConnectionTests: XCTestCase {
 
         answer(queue: ["other", line.id], rollout: try rollout([RolloutLines.started]))
         guard case .queued(_, let running, let held) = connection.submit("look", to: destination) else { return XCTFail("a turn is running") }
-        XCTAssertEqual(running, "Codex reads it when its current turn ends.")
+        XCTAssertEqual(running, "Codex reads this when its current turn ends.")
         XCTAssertEqual(held, line)
         let look = try XCTUnwrap(asks.withLock { $0.last })
         XCTAssertTrue(look[0].contains(#""capabilities":{"experimentalApi":true}"#), look[0])
@@ -188,11 +188,11 @@ final class CodexConnectionTests: XCTestCase {
 
         answer(queue: [line.id], rollout: try rollout([RolloutLines.started, RolloutLines.asked]))
         guard case .queued(_, let question, _) = connection.submit("look", to: destination) else { return XCTFail("a question is open") }
-        XCTAssertEqual(question, "Codex is waiting for your answer, then reads this.")
+        XCTAssertEqual(question, "Codex reads this after you answer its question in Codex.")
 
         answer(queue: [line.id], rollout: try rollout([RolloutLines.started, RolloutLines.aborted]))
         guard case .queued(_, let stopped, _) = connection.submit("look", to: destination) else { return XCTFail("the turn was stopped") }
-        XCTAssertEqual(stopped, "Codex stopped its last turn. You can resume it in Codex.")
+        XCTAssertEqual(stopped, "Codex stopped its last turn. You can resume the thread in Codex.")
 
         answer(queue: [line.id], rollout: try rollout([RolloutLines.started, RolloutLines.completed]))
         guard case .accepted(_, let idle) = connection.submit("look", to: destination) else { return XCTFail("an idle thread takes it") }
@@ -214,7 +214,7 @@ final class CodexConnectionTests: XCTestCase {
         XCTAssertEqual(unread, line)
         connection.isLoaded = { _ in false }
         guard case .queued(_, let closed, let stillWatched) = connection.submit("look", to: destination) else { return XCTFail("nobody has it open") }
-        XCTAssertEqual(closed, "Codex reads it when you open this thread.")
+        XCTAssertEqual(closed, "Codex reads this once you open the thread in Codex.")
         XCTAssertEqual(stillWatched, line)
 
         let before = asks.withLock { $0.count }

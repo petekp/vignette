@@ -34,6 +34,9 @@ extension CommentDeliveries.Shown {
         case .queued, .uncertain, .failed: return reason
         }
     }
+
+    /// Whether the note follows a clock: only while Codex holds the line, since the line will still go.
+    var noteHasClock: Bool { state == .queued }
 }
 
 extension PinPopover {

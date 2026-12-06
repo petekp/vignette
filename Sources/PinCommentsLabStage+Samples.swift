@@ -57,21 +57,28 @@ extension CommentsLabStage {
                    ], resolved: Pin.Resolution(agent: true, agentName: "Claude", at: ago(5))),
                    composer: Self.composer(nil)),
             Sample(title: "A new pin", pin: Pin(id: UUID(), number: 0, place: at(0, 1), comments: []), composer: Self.composer(nil)),
-            Sample(title: "Codex's pin, a reply that did not go", pin: Self.codexPin(at: at(1, 1), ago: ago),
+            Sample(title: "Codex's pin, a reply that did not go and one queued", pin: Self.codexPin(at: at(1, 1), ago: ago),
                    composer: Self.composer(nil)),
             Sample(title: "A reply coming and going",
                    pin: Pin(id: UUID(), number: 15, place: at(2, 1), comments: [agent("Claude", "The chart's legend overlaps its last bar.", 2), reply]),
                    composer: Self.composer(nil), comesAndGoes: reply),
         ]
-        if let codex = samples.firstIndex(where: { $0.pin.number == 14 }), let last = samples[codex].pin.comments.last {
-            samples[codex].live.shown[last.id] = CommentDeliveries.Shown(state: .failed, client: .codex, reason: ScreenshotRequests.threadGoneReason)
+        if let codex = samples.firstIndex(where: { $0.pin.number == 14 }) {
+            let replies = samples[codex].pin.comments.dropFirst()
+            if let failed = replies.first {
+                samples[codex].live.shown[failed.id] = CommentDeliveries.Shown(state: .failed, client: .codex, reason: SubmissionOutcome.internalReason)
+            }
+            if let queued = replies.dropFirst().first {
+                samples[codex].live.shown[queued.id] = CommentDeliveries.Shown(state: .queued, client: .codex, reason: QueuedLine.Hold.notOpen.reason)
+            }
         }
     }
 
     private static func codexPin(at place: Pin.Place, ago: (Double) -> Date) -> Pin {
         Pin(id: UUID(), number: 14, place: place, comments: [
             Pin.Comment(text: "The empty state has no way back to the list.", agent: true, agentName: "Codex", at: ago(3)),
-            Pin.Comment(text: "Add a Back button there.", at: ago(1)),
+            Pin.Comment(text: "Add a Back button there.", at: ago(2)),
+            Pin.Comment(text: "And keep the list's scroll position.", at: ago(1)),
         ])
     }
 

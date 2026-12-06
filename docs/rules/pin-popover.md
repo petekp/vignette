@@ -9,7 +9,7 @@ the pins' rules are in `pins.md`.
   secondary label colour. The time is said as of when the popover opened and holds still while it is
   open; a comment with no time (`Pin.Comment.at`) shows none. The words, separators, working row,
   field and a resolved pin's "Resolved by …" line start at the name's left edge. The person's avatar is their macOS
-  account picture (`CBIdentity`), or their initial on `ui.personColor` when the account has none.
+  account picture (`CBIdentity`), or their initial on their pins' blue (`PinStyle.personColor`) when the account has none.
   An agent's is what its pin wears (`PinFace`) on its pin's colour: its logo, the first letter of its
   name, or `Agent.fallbackSymbol` when it gave no name, in the words' colour and at the pin's
   `ui.pinLogoSize`, as Claude's white logo on orange. Codex's is its black logo on a white
@@ -20,9 +20,12 @@ the pins' rules are in `pins.md`.
   status and note and the "Resolved by …" line in `ui.pinDetailTextStyle` (`UITweaks.pinNameFont`,
   `pinWordsFont`, `pinDetailFont`). The popover is
   macOS's own, with nothing behind its content: a view of our own under the content is not clipped
-  to the popover's shape, so its arrow and body part ways. The field is a capsule with a hairline
-  edge `ui.pinFieldEdgeWidth` screen pixels wide in the tertiary label colour (`ComposerCapsule`), so it reads as a place to type, with the
-  post button inside its trailing end, `ui.pinFieldPadding` from its edge. Its placeholder is in the
+  to the popover's shape, so its arrow and body part ways. The popover has no rim of its own: only
+  the pin's teardrop and its hover card wear the pin's colour. The field is a capsule with no edge,
+  filled with the system's tertiary fill, the fill macOS gives an input field, so it reads as a place
+  to type and sits in the glass with little contrast (`ComposerCapsule`). The popover's content has a
+  vibrant appearance, in which that fill resolves opaque, near-black in Dark Mode. So the capsule resolves
+  it in plain Aqua or Dark Aqua, translucent black or white. The post button sits inside the capsule's trailing end, `ui.pinFieldPadding` from its edge. Its placeholder is in the
   field's font and the secondary label colour: "Reply" on a pin with comments, "Comment" on a new
   pin, and "Reply to reopen" on a resolved one. It names no session: the toolbar's Send target and
   the working row name the agent. The post button is centred on the field's last line
@@ -37,8 +40,7 @@ the pins' rules are in `pins.md`.
   goes folds its slot away as it fades out. The rows after them follow, and the popover's height is
   its slots', so it grows and shrinks round its arrow. The field growing a line moves the same way. Words that change in place, a delivery's
   status or note, a comment's colour on Resolve and Reopen, the "Resolved by …" words and the
-  placeholder, fade out over what replaces them (`PopoverFade`), and so do the ✓'s symbol and the
-  rim's colour. A row stays the same view while it shows the same thing, a comment's row while its
+  placeholder, fade out over what replaces them (`PopoverFade`), and so does the ✓'s symbol. A row stays the same view while it shows the same thing, a comment's row while its
   comment is there (`PinPopover.showComments`), so a change moves only what changed. A row fading out
   takes no presses, from the pointer or the keyboard, and is gone from VoiceOver. When the keyboard
   focus was on it or on its ✓ or trash, the field takes the focus (`PinPopover.update`).

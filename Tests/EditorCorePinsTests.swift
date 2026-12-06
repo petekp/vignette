@@ -25,7 +25,7 @@ final class EditorCorePinsTests: XCTestCase {
     func testTheCommentToolsPointerOverThePictureIsItsOwnAndOverAPinIsTheArrow() {
         var core = core(pins: [pin(1, 500, 300)])
         core.move(200, 200)
-        XCTAssertEqual(core.cursor, .comment(MarkStyle.standard.personColor))
+        XCTAssertEqual(core.cursor, .comment(MarkStyle.standard.pin.personColor))
         core.move(512, 288)
         XCTAssertEqual(core.cursor, .arrow)
         _ = core.reduce(.setTool(.rectangle))
