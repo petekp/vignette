@@ -239,7 +239,8 @@ final class CaptureOrigin {
         return found.rect
     }
 
-    /// The apps whose windows the capture of `url` showed, without taking them, for the log.
+    /// The apps whose windows the capture of `url` showed, read without taking them, so Send's `windows(of:)`
+    /// still gets them once.
     func owners(of url: URL) -> [CaptureRect.Owner]? {
         guard let shown, shown.file.path == url.path else { return nil }
         return shown.owners

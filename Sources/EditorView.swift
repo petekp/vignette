@@ -169,7 +169,7 @@ final class EditorView: NSView {
     func park() -> Drawing? {
         guard core.isOpen else { return nil }
         var parked: Drawing?
-        for effect in reduce(.park) {
+        for effect in core.reduce(.park) {
             if case .handOver(let drawing) = effect { parked = drawing } else { run(effect, event: nil) }
         }
         heldArrows = []
@@ -180,7 +180,7 @@ final class EditorView: NSView {
 
     /// An input with nothing to redraw: the message field's `messageChanged` or `messageTypingEnded`, or where the picture sits.
     func message(_ input: EditorCore.Input) {
-        for effect in reduce(input) { run(effect, event: nil) }
+        for effect in core.reduce(input) { run(effect, event: nil) }
     }
 
     /// The screenshot's decode, when it arrives after `open`. The drawing and everything else stay.
@@ -238,9 +238,9 @@ final class EditorView: NSView {
         let rescaled = scale.map { $0.point != core.drawing.pointScale || $0.mark != core.drawing.markScale } ?? false
         guard core.isOpen, rescaled || style != core.style || metrics != core.metrics || markStyle != core.markStyle else { return }
         let restyled = rescaled || style != core.style || markStyle != core.markStyle
-        for effect in reduce(.tweaksChanged(style: style, metrics: metrics, markStyle: markStyle)) { run(effect, event: nil) }
+        for effect in core.reduce(.tweaksChanged(style: style, metrics: metrics, markStyle: markStyle)) { run(effect, event: nil) }
         if let scale, rescaled {
-            for effect in reduce(.rescaled(pointScale: scale.point, markScale: scale.mark)) { run(effect, event: nil) }
+            for effect in core.reduce(.rescaled(pointScale: scale.point, markScale: scale.mark)) { run(effect, event: nil) }
         }
         if restyled {
             for field in [typingField, lingering].compactMap({ $0 }) {
@@ -253,13 +253,9 @@ final class EditorView: NSView {
 
     // MARK: Running the core
 
-    private func reduce(_ input: EditorCore.Input) -> [EditorCore.Effect] {
-        core.reduce(input)
-    }
-
     @discardableResult
     func handle(_ input: EditorCore.Input, event: NSEvent? = nil) -> [EditorCore.Effect] {
-        let effects = reduce(input)
+        let effects = core.reduce(input)
         for effect in effects { run(effect, event: event) }
         if !core.holdsKey { heldKeys = [] }
         refresh()
@@ -768,7 +764,7 @@ extension EditorView: OpenDrawing {
     /// caller writes it and `onHandOver` does not write it again.
     func handOver(_ input: EditorCore.Input) -> Drawing? {
         var handed: Drawing?
-        for effect in reduce(input) {
+        for effect in core.reduce(input) {
             if case .handOver(let drawing) = effect { handed = drawing } else { run(effect, event: nil) }
         }
         if !core.holdsKey { heldKeys = [] }
