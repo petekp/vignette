@@ -14,8 +14,6 @@ final class PinPopoverColumn: CommandKeyView {
     var onHeight: ((CGFloat) -> Void)?
     /// Every row has come to rest, so a row that moved under a still pointer can say whether it is under it.
     var onSettle: (() -> Void)?
-    /// The view the rows go under: the popover's rim.
-    weak var cover: NSView?
     private let width: CGFloat
     private let inset: CGFloat
     private let spacing: CGFloat
@@ -150,7 +148,7 @@ final class PinPopoverColumn: CommandKeyView {
         slot.translatesAutoresizingMaskIntoConstraints = false
         view.translatesAutoresizingMaskIntoConstraints = false
         slot.addSubview(view)
-        if let cover, cover.superview === self { addSubview(slot, positioned: .below, relativeTo: cover) } else { addSubview(slot) }
+        addSubview(slot)
         let top = slot.topAnchor.constraint(equalTo: topAnchor, constant: inset)
         let slotHeight = slot.heightAnchor.constraint(equalToConstant: 0)
         [top, slotHeight, slot.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
@@ -257,6 +255,15 @@ enum PopoverFade {
     static func fadeOut(_ words: NSAttributedString, like label: NSTextField, over duration: Double) {
         guard duration > 0, label.window != nil, let superview = label.superview, words.length > 0 else { return }
         fadeOut(copy(of: words, color: nil, like: label), at: label.frame, in: superview, above: label, over: duration)
+    }
+
+    /// A copy of `image` where it is, fading out over `duration`: a symbol that goes.
+    static func fadeOut(_ image: NSImageView, over duration: Double) {
+        guard duration > 0, image.window != nil, !image.isHidden, let picture = image.image, let superview = image.superview else { return }
+        let copy = NSImageView(image: picture)
+        copy.imageScaling = image.imageScaling
+        copy.contentTintColor = image.contentTintColor
+        fadeOut(copy, at: image.frame, in: superview, above: image, over: duration)
     }
 
     /// Changes a button's image with `change`, the old image fading out over the new one.

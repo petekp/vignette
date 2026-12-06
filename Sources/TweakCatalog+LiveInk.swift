@@ -16,7 +16,7 @@ extension TweakCatalog {
                 .number("inkGelMotion", "Drift speed", \.inkGelMotion, 0...3, step: 0.05, safe: 0...3),
                 .number("inkGelShimmer", "Shimmer", \.inkGelShimmer, 0...3, step: 0.05, safe: 0...3),
                 .number("inkGelWander", "Light wander", \.inkGelWander, 0...1.5, step: 0.05, unit: " rad", safe: 0...1.5),
-            ], caption: { _ in "Your live ink is luminous ice over dark windows and deep blue over light ones, whichever of the two has more contrast with what is behind it. Each stroke takes one colour for its whole length; one that crosses both kinds of content gets a light middle in a deep blue sheath. Vignette reads what is behind the ink when you start inking and after an answer is drawn. The light drifts slowly round the line, and drift speed 0 holds it still." }),
+            ], caption: { _ in "Your live ink is luminous ice over dark windows and deep blue over light ones, whichever of the two has more contrast with what is behind it. Your comment pins take the same two colours. Each stroke takes one colour for its whole length; one that crosses both kinds of content gets a light middle in a deep blue sheath. Vignette reads what is behind the ink when you start inking and after an answer is drawn. The light drifts slowly round the line, and drift speed 0 holds it still." }),
             TweakGroup("Material", [
                 .number("inkGelHighlightSharpness", "Highlight sharpness", \.inkGelHighlightSharpness, 10...300, safe: 1...1000),
                 .number("inkGelGlowFalloff", "Glow falloff", \.inkGelGlowFalloff, 0.5...6, step: 0.1, safe: 0.1...20),

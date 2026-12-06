@@ -43,12 +43,12 @@ anything works inside.
 | Sending | Sending to *session* | |
 | Starting the session, which was not running at Send | Starting in *session* | |
 | Sent | Sent to *session* | |
-| Queued: Codex holds the line while a turn runs, or while a command waits for approval | Queued for *session* | Codex reads it when its current turn ends. |
-| Queued: Codex holds the line while its question waits for an answer | Queued for *session* | Codex is waiting for your answer, then reads this. |
-| Queued: the thread's last turn was stopped | Queued for *session* | Codex stopped its last turn. You can resume it in Codex. |
-| Queued: no Codex engine has the thread open | Queued for *session* | Codex reads it when you open this thread. |
-| Queued: the thread is archived | Queued for *session* | This thread is archived. Codex reads it once you unarchive it. |
-| Queued: Codex has the thread open and has not taken the line after 15 seconds | Queued for *session* | Codex hasn't picked it up yet. You can check the thread in Codex. |
+| Queued: Codex holds the line while a turn runs, or while a command waits for approval | Queued for *session* | Codex reads this when its current turn ends. |
+| Queued: Codex holds the line while its question waits for an answer | Queued for *session* | Codex reads this after you answer its question in Codex. |
+| Queued: the thread's last turn was stopped | Queued for *session* | Codex stopped its last turn. You can resume the thread in Codex. |
+| Queued: no Codex engine has the thread open | Queued for *session* | Codex reads this once you open the thread in Codex. |
+| Queued: the thread is archived | Queued for *session* | Codex reads this once you unarchive the thread in Codex. |
+| Queued: Codex has the thread open and has not taken the line after 15 seconds | Queued for *session* | Codex hasn't picked this up yet. You can check the thread in Codex. |
 | Queued, Don't send pressed, Codex had already started the line | Sent to *session* | Codex had already started on it. |
 | Queued, Don't send pressed, Codex refused to remove the line | Queued for *session* | Vignette couldn't remove it. You can delete it in Codex. |
 | Not confirmed in time | Check *session* | Codex didn't confirm it. It may still have arrived. |

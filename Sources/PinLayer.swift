@@ -23,10 +23,16 @@ struct PinShading {
         shadowOpacity = Float(min(1, max(0, style.shadowOpacity * markStyle.shadowOpacity)))
     }
 
-    /// The colour of a pin `maker` made: the person's, or the agent's brand, and grey once resolved.
+    /// The colour of a pin `maker` made: the person's live ink ice, or the agent's brand, and grey once resolved.
     static func color(of maker: PinMaker, resolved: Bool = false, markStyle: MarkStyle) -> SRGB {
         if resolved { return markStyle.pin.resolvedColor }
-        return maker.isAgent ? markStyle.painting(maker).agentColor : markStyle.personColor
+        return maker.isAgent ? markStyle.painting(maker).agentColor : markStyle.pin.personColor
+    }
+
+    /// The colour a pin's gel wears over light content when it is not `ui.pinGelDeep` of `color(of:)`:
+    /// live ink's deep blue on an open pin the person made.
+    static func deepColor(of maker: PinMaker, resolved: Bool = false, markStyle: MarkStyle) -> SRGB? {
+        resolved || maker.isAgent ? nil : markStyle.pin.personDeepColor
     }
 
     /// `color` taken `share` of the way to the grey `level`: 1 is white and 0 black.

@@ -103,7 +103,9 @@ The popover's comments and the hover card are in `pin-popover.md`.
   that names a pin the drawing lacks or overflows 99, before anything is shown or written. With
   `show` as with `add`, they join the drawing at once, as one undo step with the marks.
 - Who wrote a pin's first comment is its maker (`Pin.maker`, `PinMaker`), and decides its colour
-  everywhere, renderings included. A person's pin is in `ui.personColor`. An agent's is in its
+  everywhere, renderings included. A person's pin is in live ink's blue (`PinStyle.personColor`): flat, on
+  cards, in flights, menus and renderings, it is the ice, `ui.inkGelLight`. `ui.personColor` stays the
+  colour of the person's marks only. An agent's is in its
   brand's colour (`Agent.brandColors`): Claude's is the fill of `claude.svg`, `#d97757`, and
   Codex's is black, as its one-colour logo is. Antigravity's is `#3b8bfd`, the blue that covers
   most of its arch. Another agent's pin is in `ui.agentColor`.
@@ -114,7 +116,7 @@ The popover's comments and the hover card are in `pin-popover.md`.
   that is that agent's avatar, its logo on its colour or Codex's black on white (`ui.pinOneColourLogoSize` of the dot across), on the rim across from the tip (`Pin.answeringAgent`).
   Copy, Send and Stitch draw a number on every pin and no dot, so the picture matches the "Pin 3:"
   in the words beside it. A pin's row in a menu shows no dot either. A cluster keeps its numbers, in its pins' one maker's colour.
-- In the editor a pin is live ink's gel in its colour, the person's red or the agent's brand
+- In the editor a pin is live ink's gel in its colour, the person's blue or the agent's brand
   (`PinGel`, `InkGel.metal`). One gel layer holds every pin, outline and cluster of the editor,
   each shape carrying its own colour, so many pins cost one drawing a frame. What it wears is drawn over it (`PinLayer` without its body) and casts
   `ui.pinGelFaceShadow`. Its top has a `ui.pinGelBevel` bevel, and the pointer's light glints only there, so a
@@ -124,7 +126,9 @@ The popover's comments and the hover card are in `pin-popover.md`.
   is one, is darker away from it. The pin's edge is
   `ui.pinGelEdge` opaque over dark content, where live ink's translucent edge left the pin soft and
   let the content show through. Over light content its edge turns to its own colour at
-  `ui.pinGelDeep`, chosen from the picture's brightness under it (`EditorPins.backdrop`). It draws
+  `ui.pinGelDeep`, chosen from the picture's brightness under it (`EditorPins.backdrop`). A person's
+  pin turns from live ink's ice to live ink's deep blue, `ui.inkGelDeep`, instead, chosen the way live
+  ink chooses (`InkContrast`), and so does its hover card's rim in light mode (`PinShading.deepColor`). It draws
   on live ink's clock (`InkClock`), so it is lit from the pointer, and drifts and comes to rest as
   live ink does. An area's outline is a gel rod `ui.pinGelRod` wide in its pin's colour, one shape
   with its pin, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
@@ -135,17 +139,13 @@ The popover's comments and the hover card are in `pin-popover.md`.
   teardrop has no white square, since the tip takes the press there. A selected pin has a ring of
   neutral gel `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop, white over dark content
   and graphite over light content (`ui.pinGelRingColor`, `ui.pinGelRingDeepColor`), so it stands apart from every pin's colour on both. The editor's
-  blue selection outline clashed with a red pin. The pin being placed and the open one keep their gel drifting (`EditorCore.activePins`)
-  at the motion setting, so Reduce Motion stills it. The hover card and the popover have a gel rim
-  `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover's follows the popover's outline,
-  its arrow included: the rim covers the popover's frame and reads the outline from the shape layer
-  AppKit draws the popover's glass with, and moves when that path changes (`PinGelRim.Edge.popover`).
-  Before macOS 26 AppKit draws no such layer, and the popover has no rim, since a box round the body
-  alone did not match the popover's shape. Cards, Copy, Send and Stitch keep the flat pin. A
+  blue selection outline would not stand apart from the person's blue pin. The pin being placed and the open one keep their gel drifting (`EditorCore.activePins`)
+  at the motion setting, so Reduce Motion stills it. The hover card has a gel rim `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover
+  has none. Cards, Copy, Send and Stitch keep the flat pin. A
   rendering draws the area as a solid rectangle mark.
 - A resolved pin's ask is done (`Pin.resolved`, `Pin.Resolution`). It keeps its number, place and
   comments, and is grey, the system grey `#8e8e93` (`ui.pinResolvedColor`, which `PinShading.color` reads): in the editor's
-  gel, on cards and in flights, in its popover's and hover card's rims, and in menus. It clusters
+  gel, on cards and in flights, in its hover card's rim, and in menus. It clusters
   only with resolved pins, so a cluster is all grey or all in colour (`PinPlacement`). A ✓ on the
   first comment's top line in the popover resolves the pin (`ResolveAction`, `pin-popover.md`).
   It is one "Resolve" undo step, with the field's words posted in it while it holds some

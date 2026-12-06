@@ -24,8 +24,6 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     let resolveControls: PinResolveControls
     /// The state the popover shows, set by `showState`.
     var shownState: (resolved: Pin.Resolution?, number: Int)?
-    private let rim = PinGelRim()
-    private var rimColor: SRGB?
     let send: (EditorCore.ComposerInput) -> Void
     var shown: (comments: [Pin.Comment], editing: Int?)?
     /// What the comments' deliveries say (`PinLiveComments`).
@@ -96,8 +94,6 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         post.toolTip = "Post comment"
         self.composer = composerRow(postSize: size, padding: ui.pinFieldPadding)
         controller.view = column
-        column.addSubview(rim)
-        column.cover = rim
         popover.contentViewController = controller
         popover.behavior = .applicationDefined
         popover.delegate = self
@@ -132,7 +128,6 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     }
 
     func popoverDidShow(_ notification: Notification) {
-        rim.popoverShown()
         holdNoFocus()
     }
 
@@ -215,21 +210,10 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         return shownState.resolved == nil ? .resolve(replying: replying) : .reopen
     }
 
-    /// Whether the pin is resolved, and by whom: the line over its comments and its rim's colour, the
-    /// old colour fading out over the new.
+    /// Whether the pin is resolved, and by whom: the line over its comments.
     private func showState(of pin: Pin, over duration: Double) {
         shownState = (pin.resolved, pin.number)
-        let ui = Settings.shared.data.ui
         resolveControls.show(pin, now: opened, over: duration)
-        let color = PinShading.color(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle)
-        if let old = rimColor, old != color, duration > 0, rim.window != nil {
-            let fading = PinGelRim()
-            column.addSubview(fading, positioned: .above, relativeTo: rim)
-            fading.wear(old, edge: .popover)
-            PopoverFade.alpha(fading, to: 0, over: duration) { fading.removeFromSuperview() }
-        }
-        rimColor = color
-        rim.wear(color, edge: .popover)
     }
 
     @objc private func postPressed() { send(.post) }

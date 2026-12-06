@@ -10,8 +10,8 @@ final class ComposerField: NSTextField {
     }
 }
 
-/// The field's capsule, with a hairline edge round the field and its post button, so it reads as a
-/// place to type. A press on it outside the field puts the caret in the field.
+/// The field's capsule round the field and its post button, filled so it reads as a place to type. A
+/// press on it outside the field puts the caret in the field.
 final class ComposerCapsule: NSView {
     var press: (() -> Void)?
 
@@ -27,17 +27,14 @@ final class ComposerCapsule: NSView {
 
     override var wantsUpdateLayer: Bool { true }
 
+    /// The system's fill for an input field, resolved in plain Aqua or Dark Aqua. The popover's content
+    /// has a vibrant appearance, in which the system fills resolve opaque, for drawing with vibrancy.
+    /// A layer's colour draws without it, so it would show as a solid grey or near-black bar.
     override func updateLayer() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.borderColor = NSColor.tertiaryLabelColor.cgColor
-            layer?.backgroundColor = NSColor.quinaryLabelColor.cgColor
+        let plain = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]).flatMap(NSAppearance.init(named:)) ?? effectiveAppearance
+        plain.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.tertiarySystemFill.cgColor
         }
-        layer?.borderWidth = Settings.shared.data.ui.pinFieldEdgeWidth / (window?.backingScaleFactor ?? 2)
-    }
-
-    override func viewDidChangeBackingProperties() {
-        super.viewDidChangeBackingProperties()
-        needsDisplay = true
     }
 
     override func mouseDown(with event: NSEvent) { press?() }
@@ -83,10 +80,15 @@ final class CommentRow: NSView {
     private let words: NSTextField
     /// Sending, queued, unconfirmed or failed, after the time.
     private let status = NSTextField(labelWithString: "")
-    /// Why a delivery is queued, unconfirmed or failed, under the words.
+    /// Why a delivery is queued, unconfirmed or failed, on its own row under the words, after a clock
+    /// while the line is queued.
     private let note = NSTextField(wrappingLabelWithString: "")
+    private let noteClock = NSImageView()
     private lazy var wordsAtBottom = words.bottomAnchor.constraint(equalTo: bottomAnchor)
     private lazy var noteAtBottom = note.bottomAnchor.constraint(equalTo: bottomAnchor)
+    private lazy var noteAtName = note.leadingAnchor.constraint(equalTo: noteClock.leadingAnchor)
+    private lazy var noteAfterClock = note.leadingAnchor.constraint(equalTo: noteClock.trailingAnchor, constant: noteClockGap)
+    private let noteClockGap: CGFloat
     private let deleteSize: CGFloat
     private var action: ResolveAction?
     private var pointerInside = false
@@ -106,6 +108,7 @@ final class CommentRow: NSView {
         self.author = author
         self.words = words
         self.deleteSize = deleteSize
+        noteClockGap = gaps.name
         super.init(frame: .zero)
         for (button, symbol, help, action) in [(trash, "trash", "Delete comment", #selector(deletePressed)),
                                                (check, "checkmark.circle", ResolveAction.resolve(replying: false).help, #selector(checkPressed))] {
@@ -123,12 +126,19 @@ final class CommentRow: NSView {
         status.font = time.font
         status.textColor = .secondaryLabelColor
         status.lineBreakMode = .byTruncatingTail
-        note.font = Settings.shared.data.ui.pinDetailFont
+        let detailFont = Settings.shared.data.ui.pinDetailFont
+        note.font = detailFont
         note.textColor = .secondaryLabelColor
         note.isSelectable = false
         note.preferredMaxLayoutWidth = words.preferredMaxLayoutWidth
         note.isHidden = true
-        for view in [avatar, name, time, status, words, note, check, trash] as [NSView] {
+        noteClock.image = NSImage(systemSymbolName: "clock", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: detailFont.pointSize, weight: .regular))
+        noteClock.contentTintColor = .secondaryLabelColor
+        noteClock.setAccessibilityElement(false)
+        noteClock.isHidden = true
+        let noteLineHeight = NSLayoutManager().defaultLineHeight(for: detailFont)
+        for view in [avatar, name, time, status, words, note, noteClock, check, trash] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -149,8 +159,10 @@ final class CommentRow: NSView {
                            words.leadingAnchor.constraint(equalTo: name.leadingAnchor),
                            words.topAnchor.constraint(equalTo: avatar.bottomAnchor, constant: gaps.words),
                            words.trailingAnchor.constraint(equalTo: trailingAnchor),
-                           note.leadingAnchor.constraint(equalTo: name.leadingAnchor),
-                           note.topAnchor.constraint(equalTo: words.bottomAnchor),
+                           noteClock.leadingAnchor.constraint(equalTo: name.leadingAnchor),
+                           noteClock.centerYAnchor.constraint(equalTo: note.topAnchor, constant: noteLineHeight / 2),
+                           noteAtName,
+                           note.topAnchor.constraint(equalTo: words.bottomAnchor, constant: Settings.shared.data.ui.pinNoteGap),
                            note.trailingAnchor.constraint(equalTo: trailingAnchor),
                            wordsAtBottom,
                            check.trailingAnchor.constraint(equalTo: trash.leadingAnchor, constant: -gaps.name),
@@ -175,8 +187,8 @@ final class CommentRow: NSView {
     }
 
     /// The comment's words in `color`, its delivery's `status` after the time and its `note` under
-    /// the words. A change fades over `duration`.
-    func show(words text: String, color: NSColor, status statusWords: String?, note noteWords: String?, over duration: Double) {
+    /// the words, after a clock when `clock`. A change fades over `duration`.
+    func show(words text: String, color: NSColor, status statusWords: String?, note noteWords: String?, clock: Bool, over duration: Double) {
         if words.stringValue != text || words.textColor != color {
             PopoverFade.change(words, over: duration) {
                 words.stringValue = text
@@ -185,7 +197,7 @@ final class CommentRow: NSView {
         }
         let statusText = statusWords.map { " · \($0)" } ?? ""
         if status.stringValue != statusText { PopoverFade.change(status, over: duration) { status.stringValue = statusText } }
-        showNote(noteWords, over: duration)
+        showNote(noteWords, clock: noteWords != nil && clock, over: duration)
     }
 
     /// What the comment's ✓ does, nil on every comment but the first. A change fades over `duration`.
@@ -205,11 +217,23 @@ final class CommentRow: NSView {
         showButtons(over: duration)
     }
 
-    private func showNote(_ text: String?, over duration: Double) {
-        let shown = !note.isHidden
-        guard text != (shown ? note.stringValue : nil) else { return }
+    private func showNote(_ text: String?, clock: Bool, over duration: Double) {
+        let shownText = note.isHidden ? nil : note.stringValue
+        if clock != !noteClock.isHidden {
+            if clock {
+                noteClock.isHidden = false
+                PopoverFade.alpha(noteClock, from: 0, to: 1, over: duration)
+            } else {
+                PopoverFade.fadeOut(noteClock, over: duration)
+                noteClock.isHidden = true
+            }
+            let (off, on) = clock ? (noteAtName, noteAfterClock) : (noteAfterClock, noteAtName)
+            off.isActive = false
+            on.isActive = true
+        }
+        guard text != shownText else { return }
         if let text {
-            if shown {
+            if shownText != nil {
                 PopoverFade.change(note, over: duration) { note.stringValue = text }
             } else {
                 note.stringValue = text

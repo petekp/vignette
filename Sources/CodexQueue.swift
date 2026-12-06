@@ -54,12 +54,12 @@ struct QueuedLine: Equatable, Sendable, Codable {
         /// What the card says under "Queued for *session*" (docs/voice.md).
         var reason: String {
             switch self {
-            case .turnRunning: return "Codex reads it when its current turn ends."
-            case .question: return "Codex is waiting for your answer, then reads this."
-            case .stopped: return "Codex stopped its last turn. You can resume it in Codex."
-            case .notOpen: return "Codex reads it when you open this thread."
-            case .archived: return "This thread is archived. Codex reads it once you unarchive it."
-            case .nothing: return "Codex hasn't picked it up yet. You can check the thread in Codex."
+            case .turnRunning: return "Codex reads this when its current turn ends."
+            case .question: return "Codex reads this after you answer its question in Codex."
+            case .stopped: return "Codex stopped its last turn. You can resume the thread in Codex."
+            case .notOpen: return "Codex reads this once you open the thread in Codex."
+            case .archived: return "Codex reads this once you unarchive the thread in Codex."
+            case .nothing: return "Codex hasn't picked this up yet. You can check the thread in Codex."
             }
         }
 

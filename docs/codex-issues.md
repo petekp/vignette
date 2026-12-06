@@ -145,7 +145,7 @@ thread is opened, and the card said "Sent".
 
 **Fix.** After `codex queue` answers, Vignette looks for the thread's lock file
 (`CodexConnection.isLoaded`). Without one the outcome is `queued`, and the card says "Queued for
-<project>" with a clock and "Codex reads it when you open this thread." It holds as a failure does,
+<project>" with a clock and "Codex reads this once you open the thread in Codex." It holds as a failure does,
 and comes back as the lone thumbnail when its card has left the screen, since the person has
 something to do. A lock file a crashed engine left behind reads as loaded, which is how every send
 read before. The fake codex writes the lock for its thread unless told not to, and

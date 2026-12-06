@@ -137,8 +137,8 @@ _Avoid_: Text box, label, comment
 
 **Pin**:
 A numbered place on a screenshot, a point or an area, that holds one or more comments. On the
-picture it shows as a teardrop holding its number, whose tip marks the place: red for a person's
-pin, indigo for an agent's. A pin is part of the drawing and is not a mark.
+picture it shows as a teardrop holding its number, whose tip marks the place: live ink's blue for a
+person's pin, the agent's brand colour for an agent's. A pin is part of the drawing and is not a mark.
 _Avoid_: Badge, marker, comment
 
 **Comment**:

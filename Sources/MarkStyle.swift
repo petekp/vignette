@@ -82,6 +82,10 @@ struct PinStyle: Equatable, Sendable {
     var oneColourLogoSize: CGFloat
     /// Every resolved pin's colour, whoever made it.
     var resolvedColor: SRGB
+    /// The person's pins, in live ink's colours (`ui.inkGelLight`, `ui.inkGelDeep`): the ice, which a
+    /// flat pin wears and the gel wears over dark content, and the deep blue the gel wears over light content.
+    var personColor: SRGB
+    var personDeepColor: SRGB
     /// The gel of a pin in the editor (`PinGel`), in screen pt at every zoom: the dome on its top as a
     /// share of half its side, and the share of its colour its deep edge keeps over light content; the
     /// rod of its area's outline, the gel square on each corner of a selected area pin's area and the

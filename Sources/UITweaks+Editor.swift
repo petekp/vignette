@@ -58,10 +58,10 @@ extension UITweaks {
         var pinButtonRestOpacity = 0.0   // the trash and an open pin's ✓ while the pointer and the focus are elsewhere
         var pinPostSymbolSize = 1.0      // the post button's symbol, a share of the button
         var pinFieldTextInset = 0.85     // where the field's words start, a share of the capsule's round end
-        var pinFieldEdgeWidth = 2.0      // the capsule's hairline, in device pixels
         var pinAvatarSize = 17.0         // the writer's avatar on a comment's top line, in the popover and the hover card
         var pinNameGap = 8.0             // after the avatar and after the name on that line
         var pinWordsGap = 2.0            // between that line and the comment's words
+        var pinNoteGap = 6.0             // between a comment's words and its delivery's note
         var pinAvatarLetterSize = 0.52   // an initial or a letter on an avatar, a share of the avatar
         // The text styles of the popover and the hover card: the names of macOS's text styles, which follow the system's text size
         var pinNameTextStyle = "subheadline"     // a writer's name in the popover
@@ -92,7 +92,7 @@ extension UITweaks {
         var pinGelRingGap = 2.0          // between the ring and the pin, screen pt
         var pinGelRingColor = "#ffffff"  // the ring over dark content
         var pinGelRingDeepColor = "#3a3a3c" // and over light content, a graphite
-        var pinGelRim = 2.0              // the rim of a pin's hover card and popover, screen pt
+        var pinGelRim = 2.0              // the rim of a pin's hover card, screen pt
         var pinGelFaceShadow = 0.5       // the shadow under a gel pin's number or logo
         var pinGelFaceShadowRadius = 1.5 // its blur, screen pt
         // Marks (`MarkStyle`, `TextStyle`, `docs/mark-style-settings-2026-09-29.md`)
