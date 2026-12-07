@@ -131,7 +131,7 @@ The popover's comments and the hover card are in `pin-popover.md`.
   ink chooses (`InkContrast`), and so does its hover card's rim in light mode (`PinShading.deepColor`).
   The editor remembers which edge each gel shape took. The other edge takes over only once it stands
   out more by `ui.pinGelDeepMargin`, a share of contrast ratio (`InkContrast.deepWins(behind:wasDeep:margin:)`,
-  `EditorPins.deepEdges`). A zoom changes the picture under a teardrop, which keeps one size on
+  `EditorPins.shownTints`). A zoom changes the picture under a teardrop, which keeps one size on
   screen, and over content near the line between the two edges a choice made afresh each step would
   flip it back and forth. A new picture judges every shape afresh, as a flight's gel does. Live ink's own
   choices keep `InkContrast.deepWins(behind:)`: its lamp eases between the two colours, and a line's

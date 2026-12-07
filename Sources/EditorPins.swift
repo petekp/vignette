@@ -18,7 +18,7 @@ final class EditorPins {
     var backdrop: LivePacket.Luminance? {
         didSet {
             shown = nil
-            deepEdges = [:]
+            shownTints = [:]
         }
     }
     private let gel = PinGel(scale: 2)
@@ -28,10 +28,10 @@ final class EditorPins {
     private let handleCores = CAShapeLayer()
     private var scale: CGFloat = 2
     private var shown: Shown?
-    /// Whether each shape's gel took its deep edge when last shown, which it keeps until the other edge
+    /// Each shape's tint when last shown. A shape in the same colours keeps its edge until the other one
     /// stands out more by `PinStyle.gelDeepMargin`, so a zoom, which changes the picture under a
-    /// teardrop, cannot flip it back and forth. A new picture judges every shape afresh.
-    private var deepEdges: [TintedShape: Bool] = [:]
+    /// teardrop, cannot flip it back and forth. A new picture or new colours judge it afresh.
+    private var shownTints: [TintedShape: PinGel.Tint] = [:]
 
     private enum TintedShape: Hashable {
         case outline(Pin.ID), teardrop(Pin.ID), cluster([Pin.ID]), ring(Pin.ID), corners(Pin.ID)
@@ -66,10 +66,12 @@ final class EditorPins {
         shown = what
         let transform = what.transform, zoom = transform.a, style = what.markStyle.pin
         let toImage = transform.inverted()
-        var edges: [TintedShape: Bool] = [:]
+        var tints: [TintedShape: PinGel.Tint] = [:]
         func judged(_ shape: TintedShape, _ make: (Bool?) -> PinGel.Tint) -> PinGel.Tint {
-            let tint = make(deepEdges[shape])
-            edges[shape] = tint.isDeep
+            let held = shownTints[shape]
+            var tint = make(held?.isDeep)
+            if let held, held.color != tint.color || held.deep != tint.deep { tint = make(nil) }
+            tints[shape] = tint
             return tint
         }
 
@@ -149,7 +151,7 @@ final class EditorPins {
         handleCores.shadowRadius = style.gelHandleCoreShadowRadius
         handleCores.shadowOpacity = Float(min(max(style.gelHandleCoreShadow, 0), 1))
 
-        deepEdges = edges
+        shownTints = tints
         let drifting = !what.drifting.isEmpty
         gel.show(shapes, drifting: drifting, within: host?.bounds)
         let layers = [gel, handleCores] + faces

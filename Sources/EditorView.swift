@@ -696,11 +696,6 @@ final class EditorView: NSView {
                                        owner: self, userInfo: nil))
     }
 
-    private var pointerIsInside: Bool {
-        guard let window, window.isVisible else { return false }
-        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
-    }
-
     // MARK: Clipboard and drops
 
     private func write(_ marks: CopiedItems, text: String?) {
