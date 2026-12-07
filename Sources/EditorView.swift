@@ -383,18 +383,12 @@ final class EditorView: NSView {
         if core.isOpen { zoomChanged() } else { refresh() }
     }
 
-    /// The zoom is still: the texts are drawn for it, and the hover is found again under a pointer the
-    /// picture moved beneath.
+    /// The zoom is still: the texts are drawn for it.
     private func zoomCameToRest() {
         restTimer = nil
         zoomMoving = false
         guard core.isOpen else { return }
-        if core.gesture == nil, NSEvent.pressedMouseButtons == 0, pointerIsInside, let window {
-            let at = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-            handle(.pointerMoved(EditorCore.Pointer(location: imagePoint(forViewPoint: at), modifiers: EditorCore.Modifiers(eventFlags: NSEvent.modifierFlags.rawValue))))
-        } else {
-            refresh()
-        }
+        refresh()
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -700,11 +694,6 @@ final class EditorView: NSView {
         for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeAlways, .inVisibleRect],
                                        owner: self, userInfo: nil))
-    }
-
-    private var pointerIsInside: Bool {
-        guard let window, window.isVisible else { return false }
-        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 
     // MARK: Clipboard and drops

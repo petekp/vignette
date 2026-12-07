@@ -81,6 +81,7 @@ extension UITweaks {
         var pinGelShade = 0.1            // how much a pin's face is shaded by how it faces the light, darker away from it, 0 to 1
         var pinGelEdge = 1.0             // a pin's edge's opacity over dark content, 0 to 1
         var pinGelDeep = 0.85            // the share of a pin's colour its deep edge keeps over light content
+        var pinGelDeepMargin = 0.25      // how much more the other edge must stand out, as a share of contrast ratio, to take over in the editor
         var pinGelRod = 4.5              // an area's outline, screen pt
         var pinGelHandle = 12.0          // the gel square on each corner of a selected area pin's area, screen pt
         var pinGelHandleCore = 5.0       // the white square in its middle, screen pt

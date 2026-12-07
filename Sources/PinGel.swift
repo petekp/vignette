@@ -60,20 +60,29 @@ final class PinGel: CALayer, GelLayer {
 
         /// The gel of a pin `maker` made over `rect` of the picture, in image px: in the pin's colour,
         /// or grey once `resolved`, with its deep edge where that stands out more from `backdrop` there.
-        static func pin(_ maker: PinMaker, resolved: Bool, over rect: CGRect, backdrop: LivePacket.Luminance?, markStyle: MarkStyle) -> Tint {
+        /// `wasDeep` is the edge the same shape took before, which it keeps within `markStyle`'s margin.
+        static func pin(_ maker: PinMaker, resolved: Bool, over rect: CGRect, backdrop: LivePacket.Luminance?, markStyle: MarkStyle,
+                        wasDeep: Bool? = nil) -> Tint {
             let color = PinShading.color(of: maker, resolved: resolved, markStyle: markStyle)
             let own = PinShading.deepColor(of: maker, resolved: resolved, markStyle: markStyle)
             let share = markStyle.pin.gelDeep
             let deep = own ?? SRGB(red: color.red * share, green: color.green * share, blue: color.blue * share)
-            return Tint(color: color, deepness: deepness(of: color, deep: deep, over: rect, backdrop: backdrop), deep: own)
+            return Tint(color: color, deepness: deepness(of: color, deep: deep, over: rect, backdrop: backdrop, wasDeep: wasDeep,
+                                                         margin: markStyle.pin.gelDeepMargin), deep: own)
         }
 
         /// 1 where `deep` stands out more than `color` from `backdrop` under `rect`, in image px, and 0
-        /// elsewhere or with no backdrop.
-        static func deepness(of color: SRGB, deep: SRGB, over rect: CGRect, backdrop: LivePacket.Luminance?) -> CGFloat {
+        /// elsewhere or with no backdrop. With `wasDeep`, the other edge takes over only by `margin`
+        /// (`InkContrast.deepWins(behind:wasDeep:margin:)`).
+        static func deepness(of color: SRGB, deep: SRGB, over rect: CGRect, backdrop: LivePacket.Luminance?, wasDeep: Bool? = nil,
+                             margin: CGFloat = 0) -> CGFloat {
             guard let brightness = backdrop?.mean(in: rect) else { return 0 }
-            return InkContrast(ice: color.cgColor, deep: deep.cgColor).deepWins(behind: brightness) ? 1 : 0
+            let contrast = InkContrast(ice: color.cgColor, deep: deep.cgColor)
+            let wins = wasDeep.map { contrast.deepWins(behind: brightness, wasDeep: $0, margin: Double(margin)) } ?? contrast.deepWins(behind: brightness)
+            return wins ? 1 : 0
         }
+
+        var isDeep: Bool { deepness >= 0.5 }
     }
 
     /// The most colours one layer draws; a shape in a colour past them takes the last one's.
@@ -227,6 +236,7 @@ final class PinGel: CALayer, GelLayer {
             let mouse = LiveInkTap.pointer
             uniforms.pointer = SIMD4(Float((mouse.x - place.minX) * scale), Float((StateReport.primaryHeight - mouse.y - place.minY) * scale),
                                      Float(ui.inkGelPointerHeight * scale), Float(ui.inkGelPointerLight))
+            uniforms.offset = SIMD4(0, 0, Float(place.minX * scale), Float(place.minY * scale))
         }
         guard InkGel.encode([(vertices, 0, vertexCount)], uniforms: uniforms, targets: targets, into: drawable, commands: commands,
                             palette: palette) else { return nil }

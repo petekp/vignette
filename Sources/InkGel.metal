@@ -32,7 +32,8 @@ struct GelUniforms {
     float4 glow;       // glow, bloom, glow radius in px, shadow
     float4 more;       // unused, light wander in radians, shimmer, highlight
     float4 behind;     // x: the stroke's colour, 0 the ice and 1 the deep blue; w: the sheath's depth
-    float4 offset;     // xy: px taken off every vertex's place, so a line laid out once is drawn as its layer moves
+    float4 offset;     // xy: px taken off every vertex's place, so a line laid out once is drawn as its layer moves;
+                       // zw: the layer's corner on the screen in px, which a rounded box's shimmer is measured from
     float4 material;   // the highlight's sharpness, the glow's falloff, the deep blue's edge, the ice's edge opacity
     float4 lightPlace; // the shimmer's wavelength in pt and its speed, the light's angle in radians and its height
     float4 head[4];    // the head's corners, px, two to a float4, already moved in by its rounding
@@ -143,7 +144,7 @@ fragment FieldOut gelField(FieldVaryings in [[stage_in]], constant GelUniforms &
         sd = rod ? abs(box) - in.s : box;
         r = rod ? in.s : -in.s;
         fieldTint = 1 + (rod ? 0 : 1) + tint.colour * 2 + tint.depth * 16;
-        s = in.pixel.x + in.pixel.y;
+        s = in.pixel.x + in.pixel.y + uni.offset.z + uni.offset.w;
     }
     // The shimmer only needs the phase, and a half float keeps a phase where it could not keep a length.
     float period = 2 * M_PI_F * max(uni.lightPlace.x, 1.0) * uni.scale;

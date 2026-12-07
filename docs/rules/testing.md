@@ -71,6 +71,12 @@ The unit tests' pixel checks read their window back through the window server
 instead of failing, and `scripts/build.sh --test` names each skipped test and its reason after
 "tests: passed". Run them with a display awake.
 
+The unit tests run the app's code inside xctest, whose main bundle holds no shaders. A Metal library
+loads from the bundle that holds its code (`makeDefaultLibrary(bundle: Bundle(for: PinGel.self))`),
+never `makeDefaultLibrary()`: that is the app in the app and the test bundle in a test, which
+compiles the shaders too. So the gel and the pointer field draw in a test as they do in the app, and
+a pixel check can see them.
+
 A unit test that places a window, or a frame inside the editor's window, sizes it from the screen it
 runs on (`NSScreen.main.visibleFrame`), never from fixed points. CI's runner has a smaller screen than
 the Macs the suite runs on by hand. On 2026-12-03 a fixed 1000 × 600 frame reached past the top of its

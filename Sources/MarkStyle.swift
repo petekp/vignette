@@ -87,12 +87,14 @@ struct PinStyle: Equatable, Sendable {
     var personColor: SRGB
     var personDeepColor: SRGB
     /// The gel of a pin in the editor (`PinGel`), in screen pt at every zoom: the dome on its top as a
-    /// share of half its side, and the share of its colour its deep edge keeps over light content; the
+    /// share of half its side, the share of its colour its deep edge keeps over light content, and how
+    /// much more one edge must stand out than the other, as a share of contrast ratio, to take its place; the
     /// rod of its area's outline, the gel square on each corner of a selected area pin's area and the
     /// white square in its middle, their rounding and the core's shadow, the ring round a selected pin
     /// and its gap from the pin, and the darkness of the shadow under its number or logo.
     var gelDome: CGFloat
     var gelDeep: CGFloat
+    var gelDeepMargin: CGFloat
     var gelRod: CGFloat
     var gelHandle: CGFloat
     var gelHandleCore: CGFloat
