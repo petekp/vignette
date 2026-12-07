@@ -63,7 +63,7 @@ extension UITweaks {
                  shadowRadius: self.pinShadowRadius, shadowOffset: self.pinShadowOffset, shadowOpacity: self.pinShadowOpacity,
                  logoSize: self.pinLogoSize, answerSize: self.pinAnswerSize, oneColourLogoSize: self.pinOneColourLogoSize,
                  resolvedColor: color(\.pinResolvedColor), personColor: color(\.inkGelLight), personDeepColor: color(\.inkGelDeep),
-                 gelDome: self.pinGelDome, gelDeep: self.pinGelDeep, gelRod: self.pinGelRod,
+                 gelDome: self.pinGelDome, gelDeep: self.pinGelDeep, gelDeepMargin: self.pinGelDeepMargin, gelRod: self.pinGelRod,
                  gelHandle: self.pinGelHandle, gelHandleCore: self.pinGelHandleCore,
                  gelHandleRounding: self.pinGelHandleRounding, gelHandleCoreShadow: self.pinGelHandleCoreShadow,
                  gelHandleCoreShadowRadius: self.pinGelHandleCoreShadowRadius, gelHandleCoreColor: color(\.pinGelHandleCoreColor),

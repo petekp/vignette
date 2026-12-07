@@ -15,7 +15,7 @@ enum InkGel {
     static let metal: (device: MTLDevice, queue: MTLCommandQueue, field: MTLRenderPipelineState, nearest: MTLDepthStencilState,
                        light: MTLRenderPipelineState)? = {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-              let library = device.makeDefaultLibrary() else { return nil }
+              let library = try? device.makeDefaultLibrary(bundle: Bundle(for: PinGel.self)) else { return nil }
         let field = MTLRenderPipelineDescriptor()
         field.vertexFunction = library.makeFunction(name: "gelFieldVertex")
         field.fragmentFunction = library.makeFunction(name: "gelField")
@@ -42,20 +42,6 @@ enum InkGel {
     /// What the field reads where no part of the mark is near.
     static let far: Double = 10_000
 
-    /// A field pass's targets for a layer `width` by `height` px.
-    static func targets(width: Int, height: Int, device: MTLDevice) -> (field: MTLTexture, depth: MTLTexture)? {
-        let field = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: fieldFormat, width: width, height: height, mipmapped: false)
-        field.usage = [.renderTarget, .shaderRead]
-        field.storageMode = .private
-        let depth = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: width, height: height, mipmapped: false)
-        depth.usage = .renderTarget
-        // The depth only picks the nearest part within the field pass, so on Apple's GPUs it never
-        // needs memory.
-        depth.storageMode = device.supportsFamily(.apple7) ? .memoryless : .private
-        guard let fieldTexture = device.makeTexture(descriptor: field), let depthTexture = device.makeTexture(descriptor: depth) else { return nil }
-        return (fieldTexture, depthTexture)
-    }
-
     struct Uniforms {
         var size: SIMD2<Float>
         var scale: Float
@@ -66,6 +52,8 @@ enum InkGel {
         var more: SIMD4<Float>
         var behind: SIMD4<Float>
         /// xy: px taken off every vertex's place, so a line laid out once can be drawn as its layer moves.
+        /// zw: the layer's corner on the screen in px, which a rounded box's shimmer is measured from, so
+        /// the shimmer stays put on the screen as the layer's frame steps; 0 where that place is not known.
         var offset: SIMD4<Float>
         var material: SIMD4<Float>
         var lightPlace: SIMD4<Float>

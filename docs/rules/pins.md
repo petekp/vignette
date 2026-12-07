@@ -128,7 +128,16 @@ The popover's comments and the hover card are in `pin-popover.md`.
   let the content show through. Over light content its edge turns to its own colour at
   `ui.pinGelDeep`, chosen from the picture's brightness under it (`EditorPins.backdrop`). A person's
   pin turns from live ink's ice to live ink's deep blue, `ui.inkGelDeep`, instead, chosen the way live
-  ink chooses (`InkContrast`), and so does its hover card's rim in light mode (`PinShading.deepColor`). It draws
+  ink chooses (`InkContrast`), and so does its hover card's rim in light mode (`PinShading.deepColor`).
+  The editor remembers which edge each gel shape took. The other edge takes over only once it stands
+  out more by `ui.pinGelDeepMargin`, a share of contrast ratio (`InkContrast.deepWins(behind:wasDeep:margin:)`,
+  `EditorPins.deepEdges`). A zoom changes the picture under a teardrop, which keeps one size on
+  screen, and over content near the line between the two edges a choice made afresh each step would
+  flip it back and forth. A new picture judges every shape afresh, as a flight's gel does. Live ink's own
+  choices keep `InkContrast.deepWins(behind:)`: its lamp eases between the two colours, and a line's
+  colour follows the share of it over each. The gel's shimmer is measured from the screen, not from
+  the gel's layer (`InkGel.Uniforms.offset`), so it stays put while the layer's frame steps on its
+  32 pt grid (`PinGel.frameStep`) during a zoom or a drag. It draws
   on live ink's clock (`InkClock`), so it is lit from the pointer, and drifts and comes to rest as
   live ink does. An area's outline is a gel rod `ui.pinGelRod` wide in its pin's colour, one shape
   with its pin, or on its own while the pin is in a cluster. It shows only while its pin is hovered,

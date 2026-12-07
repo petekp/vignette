@@ -38,9 +38,11 @@ final class EditorPinUI: NSObject {
 }
 
 extension EditorView {
-    /// A zoom step: the core hears the part of the picture in view, then the zoom, which redraws.
+    /// A zoom step: the core hears the part of the picture in view and the pointer's place over it, as
+    /// the picture moves under a pointer that stays still, then the zoom, which redraws.
     func zoomChanged() {
         message(.viewChanged(visible: resolution.visible))
+        if let pointer = pointerOverMovedPicture() { message(pointer) }
         handle(.zoomChanged(zoom))
     }
 

@@ -83,7 +83,12 @@
   neither the fit nor the room asks for nothing, since a screen change posts several
   notifications.
 
-  The texts are drawn again for the
+  Each step also tells the editor where the pointer is over the picture now, since the picture moved
+  under a pointer that stayed still (`EditorView.pointerOverMovedPicture`). What the pointer is on,
+  a pin's hover outline and hover card and the cursor among them, follows the picture in the same
+  step. Judged at the pointer's last place in image px, a pin near a still pointer would show and hide
+  its outline and card as the zoom moved the picture. A held press is
+  left to its own drag events. The texts are drawn again for the
   new zoom once the picture has stayed put for `EditorView.restDelay`. The state report's `annotator.zoomLevel` is the one number,
   `annotator.zoom` and `annotator.canvasZoom` its two halves per direction, `annotator.zoomAnchor`
   the point the window grows away from, `annotator.zoomCenter` the middle of the visible part, and

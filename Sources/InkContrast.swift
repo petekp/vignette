@@ -24,6 +24,14 @@ struct InkContrast: Equatable {
         return Self.ratio(deep, behind) > Self.ratio(ice, behind)
     }
 
+    /// `deepWins(behind:)` for a colour chosen before, `wasDeep`: the other one takes over only once its
+    /// contrast ratio is `margin` more, as a share, so content near the line between them keeps one.
+    func deepWins(behind cell: CGFloat, wasDeep: Bool, margin: Double) -> Bool {
+        let behind = Self.linear(Double(cell))
+        let deepRatio = Self.ratio(deep, behind), iceRatio = Self.ratio(ice, behind)
+        return wasDeep ? iceRatio <= deepRatio * (1 + margin) : deepRatio > iceRatio * (1 + margin)
+    }
+
     /// A stroke's colour from the share of its length over content where the deep blue wins: 0 the
     /// ice, 1 the deep blue, and `mixed` for a stroke with a real share of both.
     static func state(deepShare: CGFloat, mixed: CGFloat) -> CGFloat {

@@ -43,7 +43,7 @@ final class GPUTimes: @unchecked Sendable {
 final class PointerField: NSObject {
     private static let metal: (device: MTLDevice, queue: MTLCommandQueue, ring: MTLRenderPipelineState)? = {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-              let library = device.makeDefaultLibrary() else { return nil }
+              let library = try? device.makeDefaultLibrary(bundle: Bundle(for: PointerField.self)) else { return nil }
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: "fieldVertex")
         descriptor.fragmentFunction = library.makeFunction(name: "ringFragment")
