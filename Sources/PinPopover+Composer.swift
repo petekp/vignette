@@ -4,8 +4,10 @@ extension PinPopover {
     /// The capsule round the field and the post button. The button sits inside its trailing end,
     /// `padding` from its edge, centred on the field's last line, so one line of words, its placeholder
     /// and its caret sit on the capsule's centre line with the button, and the button stays beside the
-    /// last line as the words wrap. The capsule starts at the writers' names' left edge while a row with an
-    /// avatar is shown, and at the popover content's left edge while none is (`showComposerIndent`).
+    /// last line as the words wrap. While a row with an avatar is shown, the capsule starts left of the writers'
+    /// names, so the field's words start at the names' left edge, as the comments' words do, as far as the
+    /// row's own edge allows (`capsuleIndent`). While none is, it starts at the popover content's left edge
+    /// (`showComposerIndent`).
     func composerRow(postSize: CGFloat, padding: CGFloat) -> NSView {
         let row = NSView()
         let capsule = ComposerCapsule(radius: Self.capsuleHeight / 2)
@@ -46,6 +48,13 @@ extension PinPopover {
     /// Where the words start inside the capsule, clear of its round end.
     private static var textInset: CGFloat { capsuleHeight / 2 * Settings.shared.data.ui.pinFieldTextInset }
 
+    /// Where the capsule starts from the row's left edge. While a row is shown, that is `textInset` left of
+    /// the names' edge, so the field's words start where the comments' words do. Both are text fields in
+    /// the same font, which inset their words alike. It goes no further left than the row's own edge.
+    static func capsuleIndent(rowsShown: Bool) -> CGFloat {
+        rowsShown ? max(0, wordsIndent - textInset) : 0
+    }
+
     /// The field's width with the capsule starting `indent` from the row's left edge: the capsule's, less
     /// where its words start, the post button and the padding on each side of the button.
     static func fieldWidth(indent: CGFloat) -> CGFloat {
@@ -53,12 +62,12 @@ extension PinPopover {
         return rowWidth - indent - textInset - ui.pinPostSize - 2 * ui.pinFieldPadding
     }
 
-    /// Moves the capsule's left edge to the names' left edge while a row with an avatar is shown, and to
-    /// the row's own while none is, on the popover's spring, or at once when `duration` is 0 or the
-    /// field is not on screen. The field's width follows, so its words wrap where its width says. A capsule
-    /// that moved on the spring fits the field to its words again once it settles.
+    /// Moves the capsule's left edge to `capsuleIndent(rowsShown:)`, on the popover's spring, or at once
+    /// when `duration` is 0 or the field is not on screen. The field's width follows, so its words wrap
+    /// where its width says. A capsule that moved on the spring fits the field to its words again once it
+    /// settles.
     func showComposerIndent(rowsShown: Bool, over duration: Double) {
-        let target = rowsShown ? Self.wordsIndent : 0
+        let target = Self.capsuleIndent(rowsShown: rowsShown)
         guard target != composerIndent else { return }
         composerIndent = target
         let place: (CGFloat) -> Void = { [weak self] indent in
