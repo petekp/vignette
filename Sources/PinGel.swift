@@ -8,8 +8,8 @@ import QuartzCore
 /// rounded to half its side, bevelled on top, and domed where `dome` is above 0, and an outline or a
 /// rim is a rod along a box's edge. The shapes of one layer are one surface, as live ink's line and
 /// its head are, so an area and its pin join. One layer holds every pin of the editor, so a redraw costs two passes
-/// however many pins there are. It draws on live ink's clock (`InkClock`), which redraws it as the
-/// pointer moves and while its material drifts.
+/// however many pins there are. `show` draws new shapes in the transaction that places them, and live
+/// ink's clock (`InkClock`) redraws them as the pointer moves and while the material drifts.
 @MainActor
 final class PinGel: CALayer, GelLayer {
     /// A corner of a box, with y down.
@@ -184,8 +184,15 @@ final class PinGel: CALayer, GelLayer {
 
     private static let frameStep: CGFloat = 32
 
+    /// When `show` last drew the gel itself.
+    private var drawnAt: CFTimeInterval = -.infinity
+    /// How long the clock leaves the gel alone after `show` drew it. With both drawing during a zoom,
+    /// the outline often showed another step than the picture's (`docs/pin-zoom-jitter-2026-12-06.md`).
+    private static let clockHold: CFTimeInterval = 0.3
+
     private func drawNow() {
-        guard let frame = encode(at: CACurrentMediaTime(), time: InkClock.shared.time) else { return }
+        drawnAt = CACurrentMediaTime()
+        guard let frame = draw(time: InkClock.shared.time) else { return }
         frame.commands.commit()
         frame.commands.waitUntilScheduled()
         frame.drawable.present()
@@ -217,6 +224,11 @@ final class PinGel: CALayer, GelLayer {
     func backdropChanged() {}
 
     func encode(at now: CFTimeInterval, time: CFTimeInterval) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
+        guard now - drawnAt >= Self.clockHold else { return nil }
+        return draw(time: time)
+    }
+
+    private func draw(time: CFTimeInterval) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
         guard let metal = InkGel.metal, let shown, !gel.isHidden, gel.bounds.width > 0, gel.bounds.height > 0 else { return nil }
         needsGel = false
         let ui = Settings.shared.data.ui
