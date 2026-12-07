@@ -188,6 +188,7 @@ final class PinGel: CALayer, GelLayer {
     private var drawnAt: CFTimeInterval = -.infinity
     /// How long the clock leaves the gel alone after `show` drew it. With both drawing during a zoom,
     /// the outline often showed another step than the picture's (`docs/pin-zoom-jitter-2026-12-06.md`).
+    /// A redraw the clock asks for meanwhile, such as for a pointer move, waits for the hold to end.
     private static let clockHold: CFTimeInterval = 0.3
 
     private func drawNow() {
@@ -224,7 +225,11 @@ final class PinGel: CALayer, GelLayer {
     func backdropChanged() {}
 
     func encode(at now: CFTimeInterval, time: CFTimeInterval) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
-        guard now - drawnAt >= Self.clockHold else { return nil }
+        guard now - drawnAt >= Self.clockHold else {
+            // At motion 0 the clock rests once no layer needs the gel, and nothing else draws it again.
+            needsGel = true
+            return nil
+        }
         return draw(time: time)
     }
 

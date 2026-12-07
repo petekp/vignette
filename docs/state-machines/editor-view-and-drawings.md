@@ -26,7 +26,7 @@ The view owns the timers, the text view being typed, and the hand-over to the ho
 | Typing | `.endTyping` | Lingering | `typingField = nil` first, first responder back to the view, `lingering = field`. |
 | Typing | text view resigns to another responder | Typing or Open | `onResign` sends `.typingEnded` only if `typingField === field`. |
 | Lingering | text drawn or mark gone | Open | `dropLingering` (`onTextDrawn`, `refresh`). |
-| Open | zoom or size step | Open | `pictureMoved` sets `zoomMoving`, re-arms `restTimer`. At rest, `zoomCameToRest` re-hovers and redraws texts. |
+| Open | zoom or size step | Open | `pictureMoved` sets `zoomMoving`, re-arms `restTimer`, and re-hovers through `zoomChanged` (`pointerOverMovedPicture`: a move, or an exit once the pointer is off the view or over another window; none during a gesture or with a button down). At rest, `zoomCameToRest` only redraws texts. |
 | Open | `applyTweaks` | Open | `.tweaksChanged` then `.rescaled`. Typing and lingering fields are restyled, with no check for a composition. ([editor-3](plausible-findings-run-to-toolbar.md#editor-3)) |
 | Typing | Cmd+Z | Typing | `performKeyEquivalent` takes it before `typingKey`'s composition check; `undo` calls `field.undo.undo()` when `canUndo`. ([editor-4](plausible-findings-run-to-toolbar.md#editor-4)) |
 | Typing | text view `onChange` | Typing | Sends `.typingChanged` with no check that the field is still `typingField`. ([editor-5](plausible-findings-run-to-toolbar.md#editor-5)) |
