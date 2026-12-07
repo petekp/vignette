@@ -7,8 +7,12 @@ the pins' rules are in `pins.md`.
   holding its writer's avatar, the one the hover card shows (`PinHoverCard.paint`, `Pin.Comment.writer`),
   their name in the label colour, "You" or the agent's capitalized, and how long ago they wrote in the
   secondary label colour. The time is said as of when the popover opened and holds still while it is
-  open; a comment with no time (`Pin.Comment.at`) shows none. The words, separators, working row,
-  field and a resolved pin's "Resolved by …" line start at the name's left edge. The person's avatar is their macOS
+  open; a comment with no time (`Pin.Comment.at`) shows none. The words, separators, working row
+  and a resolved pin's "Resolved by …" line start at the name's left edge. So does the field's capsule while any
+  of those rows is shown. While none is, on a new pin, the capsule starts at the popover content's left edge, so its left
+  margin matches its right, since the avatars' column is empty (`PinPopover.showComposerIndent`, called from
+  `showComments`). When the first comment posts, or the last one goes, the capsule's edge moves on the popover's
+  springs with the rows, and the field's width with it, so the words wrap where its width says. The person's avatar is their macOS
   account picture (`CBIdentity`), or their initial on their pins' blue (`PinStyle.personColor`) when the account has none.
   An agent's is what its pin wears (`PinFace`) on its pin's colour: its logo, the first letter of its
   name, or `Agent.fallbackSymbol` when it gave no name, in the words' colour and at the pin's

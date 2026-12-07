@@ -43,6 +43,12 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     /// `ui.pinComposerLines` lines.
     var lineHeight: CGFloat = 0
     var fieldHeight: NSLayoutConstraint?
+    /// Where the capsule starts and how wide the field is. Both follow `composerIndent`, which is where
+    /// the capsule is going, and `indentTween` moves them there.
+    var capsuleLeading: NSLayoutConstraint?
+    var fieldWidthConstraint: NSLayoutConstraint?
+    var composerIndent = PinPopover.wordsIndent
+    var indentTween: Tween?
     /// Closed by the core, so the popover's own close says nothing back.
     private var closing = false
     /// The view the popover opened from, which keeps the keys while `takesKeys` is false.
@@ -75,7 +81,7 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         // The field editor's clip view reaches 2 points above the field, so a field scrolled past
         // `ui.pinComposerLines` lines would show the bottom of the line above its first.
         field.clipsToBounds = true
-        field.preferredMaxLayoutWidth = Self.fieldWidth
+        field.preferredMaxLayoutWidth = Self.fieldWidth(indent: composerIndent)
         field.delegate = self
         field.setAccessibilityLabel(pin.number > 0 ? "Comment on pin \(pin.number)" : "Comment on new pin")
         column.commandReturn = { [weak self] in self?.send(.finish) }

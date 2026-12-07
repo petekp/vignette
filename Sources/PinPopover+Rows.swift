@@ -45,6 +45,7 @@ extension PinPopover {
         commentRows = rowsNow
         separators = separatorsNow
         self.rows = rows
+        showComposerIndent(rowsShown: !rows.isEmpty, over: duration)
     }
 
     /// A comment's words, in the secondary label colour on a resolved pin, whose comments are done
