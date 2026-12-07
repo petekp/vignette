@@ -12,7 +12,8 @@ the pins' rules are in `pins.md`.
   of those rows is shown. While none is, on a new pin, the capsule starts at the popover content's left edge, so its left
   margin matches its right, since the avatars' column is empty (`PinPopover.showComposerIndent`, called from
   `showComments`). When the first comment posts, or the last one goes, the capsule's edge moves on the popover's
-  springs with the rows, and the field's width with it, so the words wrap where its width says. The person's avatar is their macOS
+  springs with the rows, and the field's width with it, so the words wrap where its width says. The field
+  fits its words again once the capsule settles, since the words being edited wrap at the field's laid-out width. The person's avatar is their macOS
   account picture (`CBIdentity`), or their initial on their pins' blue (`PinStyle.personColor`) when the account has none.
   An agent's is what its pin wears (`PinFace`) on its pin's colour: its logo, the first letter of its
   name, or `Agent.fallbackSymbol` when it gave no name, in the words' colour and at the pin's

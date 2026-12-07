@@ -232,7 +232,10 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     }
 
     /// The rows and the composer, the field at its words' height, moving to their places over `duration`.
+    /// The composer is laid out first: while the field is edited, its words wrap at the field's laid-out
+    /// width, which lags the width `showComposerIndent` gave it until the next layout pass.
     func fit(over duration: Double) {
+        composer.layoutSubtreeIfNeeded()
         fieldHeight?.constant = wrappedHeight
         column.show(rows, foot: composer, over: duration)
     }
