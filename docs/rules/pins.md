@@ -141,8 +141,10 @@ The popover's comments and the hover card are in `pin-popover.md`.
   transaction that moves the picture, so a zoom's step and its outline reach the screen together.
   Between those, it draws on live ink's clock (`InkClock`), so it is lit from the pointer, and drifts
   and comes to rest as live ink does. The clock leaves the gel alone for `PinGel.clockHold` after the
-  editor drew it. With both drawing during a zoom, the outline often showed another step than the
-  picture's, up to 61 px off (`docs/pin-zoom-jitter-2026-12-06.md`). An area's outline is a gel rod `ui.pinGelRod` wide in its pin's colour, one shape
+  editor drew it. A redraw the clock asks for meanwhile, such as for a pointer move, waits for the
+  hold to end, since at motion 0 nothing else would move the light to where the pointer stopped.
+  With both drawing during a zoom, the outline often showed another step than the picture's, up to
+  61 px off (`docs/pin-zoom-jitter-2026-12-06.md`). An area's outline is a gel rod `ui.pinGelRod` wide in its pin's colour, one shape
   with its pin, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
   selected, being placed or open (`EditorCore.outlinedPins`), or its card shows.
   A lone selected area pin's corner handles are squares of its gel, `ui.pinGelHandle` wide and
