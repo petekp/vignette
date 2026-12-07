@@ -55,7 +55,8 @@ extension PinPopover {
 
     /// Moves the capsule's left edge to the names' left edge while a row with an avatar is shown, and to
     /// the row's own while none is, on the popover's spring, or at once when `duration` is 0 or the
-    /// field is not on screen. The field's width follows, so its words wrap where its width says.
+    /// field is not on screen. The field's width follows, so its words wrap where its width says. A capsule
+    /// that moved on the spring fits the field to its words again once it settles.
     func showComposerIndent(rowsShown: Bool, over duration: Double) {
         let target = rowsShown ? Self.wordsIndent : 0
         guard target != composerIndent else { return }
@@ -75,7 +76,7 @@ extension PinPopover {
         }
         let tween = indentTween ?? Tween(initial: current, apply: place)
         indentTween = tween
-        tween.animate(to: target, duration: duration)
+        tween.animate(to: target, duration: duration) { [weak self] in self?.fit(over: duration) }
     }
 
     /// The field's words as they wrap at its width, up to `ui.pinComposerLines` lines, past which the
