@@ -47,7 +47,7 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     /// the capsule is going, and `indentTween` moves them there.
     var capsuleLeading: NSLayoutConstraint?
     var fieldWidthConstraint: NSLayoutConstraint?
-    var composerIndent = PinPopover.wordsIndent
+    var composerIndent = PinPopover.capsuleIndent(rowsShown: true)
     var indentTween: Tween?
     /// Closed by the core, so the popover's own close says nothing back.
     private var closing = false
