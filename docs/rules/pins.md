@@ -65,7 +65,12 @@ The popover's comments and the hover card are in `pin-popover.md`.
   right (`Cursor.comment`), so it is not taken for a shape tool's. The toolbar's Comment tool shows
   the teardrop's outline, a template image as wide and heavy as the symbols beside it
   (`AnnotatorToolbarView.commentIcon`). A drag that sizes an area keeps
-  the plain crosshair.
+  the plain crosshair. A new pin blooms out of its tip the first time it shows, from `ui.pinBloomFrom`
+  of its size, on a spring that settles in `ui.pinBloomDuration`, which the motion setting scales
+  (`EditorPins`). A drag's pin blooms as the drag starts, its tip following the pointer as it grows, and a
+  press's as the press ends. Its selection ring and its area's outline grow with it, and its gel's edge is
+  chosen from the picture under its whole size, so the edge does not change as it grows. A drag that ends
+  during the bloom lands as it would without it, and the pin goes on growing where it landed.
 - A cluster and the toolbar's Pins button open one list, an `NSMenu` a turn later, under the
   capsule or the button (`EditorView.showPinList`, `pinListItem`). A pick, a turn later again, goes through `openFromList`: `EditorPinUI.onReveal` pans to its teardrop and area, or `onZoom(.fit)`
   when they are larger than `EditorCore.visible`, then the composer opens. The controller closes the

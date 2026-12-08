@@ -5,12 +5,14 @@ extension TweakCatalog {
     static let commentsSection = TweakSection("Comments", lab: .comments, [
         TweakGroup(nil, [
             .number("pinSize", "Pin size", \.pinSize, 8...64, step: 0.5, unit: "pt", safe: 1...1000),
+            .number("pinBloomDuration", "Blooms", \.pinBloomDuration, 0...1, step: 0.05, unit: "s", safe: 0...60),
+            .number("pinBloomFrom", "Blooms from", \.pinBloomFrom, 0...1, step: 0.05, safe: 0...1),
             .number("pinNumberSize", "Number size", \.pinNumberSize, 0.2...1, step: 0.01, safe: 0.01...10),
             .number("pinNumberWidth", "Widest number", \.pinNumberWidth, 0.2...1, step: 0.01, safe: 0.01...10),
             .number("pinNumberWeight", "Number weight", \.pinNumberWeight, 100...900, step: 100, safe: 100...900),
             .number("clusterOverlap", "Pins cluster past", \.clusterOverlap, 0...1, step: 0.05, safe: 0...1),
             .number("clusterPadding", "Cluster padding", \.clusterPadding, 0...2, step: 0.05, safe: 0...10),
-        ], caption: { _ in "A pin's size is in screen points in the editor, at every zoom, and in the drawing's points on a card, in flight and in Copy, Send and Stitch. Its number's size and widest setting are shares of it, and its weight runs from 100, the thinnest, to 900. Two pins are drawn as one cluster when their bodies overlap by more than the cluster share of their width, and a cluster's label has its padding, a share of the pin's size, beside it." }),
+        ], caption: { _ in "A pin's size is in screen points in the editor, at every zoom, and in the drawing's points on a card, in flight and in Copy, Send and Stitch. A new pin in the editor blooms out of its tip over the bloom time, from the bloom's share of its size. Its number's size and widest setting are shares of it, and its weight runs from 100, the thinnest, to 900. Two pins are drawn as one cluster when their bodies overlap by more than the cluster share of their width, and a cluster's label has its padding, a share of the pin's size, beside it." }),
         TweakGroup("On screen", [
             .number("pinGradient", "Lighter top", \.pinGradient, 0...0.6, step: 0.01, safe: 0...1),
             .number("pinBottomShade", "Darker bottom", \.pinBottomShade, 0...0.6, step: 0.01, safe: 0...1),

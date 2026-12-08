@@ -33,6 +33,10 @@ final class EditorPins {
     /// teardrop, cannot flip it back and forth. A new picture or new colours judge it afresh.
     private var shownTints: [TintedShape: PinGel.Tint] = [:]
     private var shownTeardrops: [Pin.ID: (shape: PinTeardrop, tint: PinGel.Tint)] = [:]
+    /// The new pins, numbered 0, last shown, and those still blooming out of their tips, each with the
+    /// share of its size it has grown to.
+    private var newPins: Set<Pin.ID> = []
+    private var blooms: [Pin.ID: Tween] = [:]
 
     private enum TintedShape: Hashable {
         case outline(Pin.ID), teardrop(Pin.ID), cluster([Pin.ID]), ring(Pin.ID), corners(Pin.ID)
@@ -75,11 +79,41 @@ final class EditorPins {
         gel.setScale(scale)
     }
 
-    /// Shows `what`, unless it is shown already.
+    /// Shows `what`, unless it is shown already. A new pin showing for the first time, whether a drag or a
+    /// press placed it, blooms out of its tip from `ui.pinBloomFrom` of its size over `ui.pinBloomDuration`.
     func show(_ what: Shown) {
         guard what != shown else { return }
         let moving = shown.map(what.moved(since:)) ?? false
+        bloomNewPins(in: what.placement)
+        draw(what, moving: moving)
+    }
+
+    private func bloomNewPins(in placement: PinPlacement) {
+        let new = Set(placement.drops.filter { $0.number == 0 }.map(\.id))
+        for id in Array(blooms.keys) where !new.contains(id) { blooms.removeValue(forKey: id)?.stop() }
+        let ui = Settings.shared.motionUI
+        let from = CGFloat(min(max(ui.pinBloomFrom, 0), 1))
+        for id in new.subtracting(newPins) where ui.pinBloomDuration > 0 && from < 1 {
+            let bloom = Tween(initial: from) { [weak self] _ in self?.bloomed() }
+            blooms[id] = bloom
+            bloom.animate(to: 1, duration: ui.pinBloomDuration)
+        }
+        newPins = new
+    }
+
+    /// A bloom's step, drawn in one transaction with the teardrop's face. It leaves the clock lighting the
+    /// gel, since nothing else on screen moves with it, and the clock draws the same shapes.
+    private func bloomed() {
+        guard let shown else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        draw(shown, moving: false)
+        CATransaction.commit()
+    }
+
+    private func draw(_ what: Shown, moving: Bool) {
         shown = what
+        func grown(_ id: Pin.ID) -> CGFloat { blooms[id].map { min(max($0.value, 0), 1) } ?? 1 }
         let transform = what.transform, zoom = transform.a, style = what.markStyle.pin
         let toImage = transform.inverted()
         var tints: [TintedShape: PinGel.Tint] = [:]
@@ -93,23 +127,28 @@ final class EditorPins {
 
         var shapes: [PinGel.Shape] = []
         for pin in what.outlined {
-            guard case .area(let frame, _) = pin.place else { continue }
+            guard case .area(let frame, _) = pin.place, grown(pin.id) > 0 else { continue }
             let rect = frame.applying(transform)
-            shapes.append(.outline(rect, width: style.gelRod, tint: judged(.outline(pin.id)) {
+            shapes.append(.outline(rect, width: style.gelRod * grown(pin.id), tint: judged(.outline(pin.id)) {
                 .pin(pin.maker, resolved: pin.isResolved, over: frame, backdrop: backdrop, markStyle: what.markStyle, wasDeep: $0)
             }))
         }
 
+        // A blooming teardrop takes the tint of the picture under its whole size, so its edge does not flip as it grows.
         let teardrops = what.placement.drops.map { drop in
-            (drop, PinTeardrop(number: drop.number, agent: drop.agent, tip: drop.tip.applying(transform), orientation: drop.orientation,
-                               side: what.placement.side * zoom, style: style))
+            let tip = drop.tip.applying(transform), side = what.placement.side * zoom
+            let whole = PinTeardrop(number: drop.number, agent: drop.agent, tip: tip, orientation: drop.orientation, side: side, style: style)
+            let drawn = grown(drop.id) < 1
+                ? PinTeardrop(number: drop.number, agent: drop.agent, tip: tip, orientation: drop.orientation, side: side * grown(drop.id), style: style)
+                : whole
+            return (drop, drawn, whole.square)
         }
-        let ringOut = style.gelRingGap + style.gelRing / 2
-        for (drop, teardrop) in teardrops where what.selected.contains(drop.id) {
+        for (drop, teardrop, whole) in teardrops where what.selected.contains(drop.id) && grown(drop.id) > 0 {
+            let ringOut = (style.gelRingGap + style.gelRing / 2) * grown(drop.id)
             let body = PinGel.Shape.body(of: teardrop, dome: 0, tint: PinGel.Tint(color: style.gelRingColor, deepness: 0))
             shapes.append(PinGel.Shape(rect: body.rect.insetBy(dx: -ringOut, dy: -ringOut), radius: body.radius + ringOut, sharp: body.sharp,
-                                       rod: style.gelRing, tint: judged(.ring(drop.id)) {
-                                           ringTint(of: drop, over: body.rect, toImage: toImage, markStyle: what.markStyle, wasDeep: $0)
+                                       rod: style.gelRing * grown(drop.id), tint: judged(.ring(drop.id)) {
+                                           ringTint(of: drop, over: whole, toImage: toImage, markStyle: what.markStyle, wasDeep: $0)
                                        }))
         }
 
@@ -117,13 +156,13 @@ final class EditorPins {
         let kept = Set(teardrops.map(\.0.id))
         drops = drops.filter { kept.contains($0.key) }
         shownTeardrops = [:]
-        for (drop, teardrop) in teardrops {
+        for (drop, teardrop, whole) in teardrops {
             let tint = judged(.teardrop(drop.id)) {
-                .pin(drop.maker, resolved: drop.resolved, over: teardrop.square.applying(toImage), backdrop: backdrop, markStyle: what.markStyle,
+                .pin(drop.maker, resolved: drop.resolved, over: whole.applying(toImage), backdrop: backdrop, markStyle: what.markStyle,
                      wasDeep: $0)
             }
             shownTeardrops[drop.id] = (teardrop, tint)
-            guard !what.covered.contains(drop.id) else { continue }
+            guard !what.covered.contains(drop.id), grown(drop.id) > 0 else { continue }
             let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
             shapes.append(.body(of: teardrop, dome: teardrop.square.height / 2 * style.gelDome, tint: tint))
             face.show(teardrop, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
