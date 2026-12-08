@@ -16,7 +16,7 @@
   `AnnotatorZoom+Types.swift`), held by
   `AnnotationController`. The controller turns events into its inputs: a wheel's lines into points,
   the trackpad's phases into a hand and a lift, and a point in the window into a fraction of the
-  frame. It runs the spring the zoom asks for on a `Tween`, scaled by the motion setting, sends each
+  frame. It runs the spring the zoom asks for on a `Tween` ticked by live ink's clock (`pins.md` says why), scaled by the motion setting, sends each
   tick back, and puts the frame and the picture where the answer says. Nothing zooms until the
   flight has landed or once the card has started home: the editor takes keys from `prepare` and
   presses handed over from the flight, a zoom before the landing would grow the window under a

@@ -133,9 +133,9 @@ final class AnnotationController {
 
     /// The zoom's rules and where they put the frame and the picture. The spring is `zoomTween`.
     var zoom = AnnotatorZoom()
-    lazy var zoomTween = Tween(initial: 1) { [weak self] level in self?.run(.tick(level)) }
+    lazy var zoomTween = Tween(initial: 1, ticks: .inkClock) { [weak self] level in self?.run(.tick(level)) }
     /// The re-fit's spring, from 0 where the room changed to 1 in the new room.
-    lazy var refitTween = Tween(initial: 1) { [weak self] progress in self?.run(.refitTick(progress)) }
+    lazy var refitTween = Tween(initial: 1, ticks: .inkClock) { [weak self] progress in self?.run(.refitTick(progress)) }
     /// Counts the title's ink measurements, so an answer for a block that has moved since is dropped.
     var inkMeasurement = 0
     /// Where the title's ink came from, for `[state]`.

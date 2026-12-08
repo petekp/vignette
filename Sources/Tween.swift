@@ -4,11 +4,23 @@ import AppKit
 /// mid-flight retargets instead of jumping. Used for window alpha, which NSAnimationContext
 /// restarts from the model value. The spring keeps its velocity across retargets, so a reversal
 /// mid-flight slows and turns instead of restarting from rest. Ticks come from the main screen's display link
-/// (`ScreenLink`), so a 120 Hz display gets a step per refresh; a fixed timer would step at 60 Hz on it.
+/// (`ScreenLink`) or from live ink's clock (`Ticks`), so a 120 Hz display gets a step per refresh; a fixed
+/// timer would step at 60 Hz on it.
 @MainActor
 final class Tween: NSObject {
+    /// Where a spring's ticks come from.
+    enum Ticks {
+        /// A display link of its own.
+        case screen
+        /// The start of each refresh of live ink's clock (`InkClock.onTick`), before it draws any gel, so a step
+        /// that moves a picture under a gel layer comes before the clock draws that layer in the same refresh.
+        case inkClock
+    }
+
     private(set) var value: CGFloat
+    private let ticks: Ticks
     private var link: ScreenLink?
+    private var onInkClock = false
     private var timer: Timer?   // only when no screen can provide a display link
     /// A critically damped spring: no overshoot, and `omega` sized so it settles within the duration.
     private var spring: (target: CGFloat, omega: Double, lastTick: CFTimeInterval)?
@@ -16,14 +28,23 @@ final class Tween: NSObject {
     private let apply: (CGFloat) -> Void
     private var completion: (() -> Void)?
 
-    init(initial: CGFloat, apply: @escaping (CGFloat) -> Void) {
+    init(initial: CGFloat, ticks: Ticks = .screen, apply: @escaping (CGFloat) -> Void) {
         value = initial
+        self.ticks = ticks
         self.apply = apply
+    }
+
+    /// The clock holds its tickers by owner and does not rest while it has one.
+    isolated deinit {
+        if onInkClock { InkClock.shared.onTick(self, nil) }
     }
 
     private func startTicking() {
         stopTicking()
-        if !NSScreen.screens.isEmpty {
+        if !NSScreen.screens.isEmpty, ticks == .inkClock {
+            onInkClock = true
+            InkClock.shared.onTick(self) { [weak self] _ in self?.tick() }
+        } else if !NSScreen.screens.isEmpty {
             link = ScreenLink(self, #selector(linkTick))
         } else {
             // Runs on the main run loop (added to it with .common below).
@@ -35,6 +56,8 @@ final class Tween: NSObject {
     }
 
     private func stopTicking() {
+        if onInkClock { InkClock.shared.onTick(self, nil) }
+        onInkClock = false
         link?.invalidate(); link = nil
         timer?.invalidate(); timer = nil
     }
@@ -50,7 +73,7 @@ final class Tween: NSObject {
         // steps of 33, 69, 40, and 65 pixels under a wheel that moved evenly).
         let lastTick = spring?.lastTick ?? CACurrentMediaTime()
         spring = (target, Self.omega(settling: duration), lastTick)
-        if link == nil && timer == nil { startTicking() }
+        if link == nil && timer == nil && !onInkClock { startTicking() }
     }
 
     func set(_ target: CGFloat) {
