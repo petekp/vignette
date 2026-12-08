@@ -4,8 +4,9 @@ import QuartzCore
 /// The pins as the editor shows them, in the editor's coordinates, at one size on screen whatever the
 /// zoom (`PinPlacement`), from the bottom up: the outline of each area that is hovered, selected, being
 /// placed or open as a gel rod, with a lone selected area pin's corner handles as squares of its gel,
-/// then their white cores, then every teardrop and cluster in gel (`PinGel`) with a ring of neutral gel
-/// round each selected teardrop, then what each teardrop wears (`PinLayer`).
+/// then their white cores, both masked out inside each selected teardrop's ring, then every teardrop and
+/// cluster in gel (`PinGel`) with a ring of neutral gel round each selected teardrop, then what each
+/// teardrop wears (`PinLayer`).
 @MainActor
 final class EditorPins {
     /// The owner puts this between the picture and the overlay.
@@ -25,13 +26,18 @@ final class EditorPins {
         }
     }
     /// The areas' outlines and handles, a surface of their own under the teardrops, so a rod running
-    /// along a teardrop's edge passes under it and under its ring rather than joining them.
+    /// along a teardrop's edge passes under it rather than joining it.
     private let areaGel = PinGel(scale: 2)
     private let gel = PinGel(scale: 2)
     private var drops: [Pin.ID: PinLayer] = [:]
     private var clusters: [[Pin.ID]: PinLayer] = [:]
     /// The white squares in the middle of an area pin's corner handles.
     private let handleCores = CAShapeLayer()
+    /// The area gel and the handles' white squares, under one mask.
+    private let areas = CALayer()
+    /// Hides the areas' outlines and handles under each selected teardrop's ring, its gap included, so the
+    /// gap stays clear all round and an outline ends at the ring.
+    private let underRings = CAShapeLayer()
     private var scale: CGFloat = 2
     private var shown: Shown?
     /// Each shape's tint when last shown. A shape in the same colours keeps its edge until the other one
@@ -81,11 +87,15 @@ final class EditorPins {
     init() {
         handleCores.shadowColor = CGColor(gray: 0, alpha: 1)
         handleCores.shadowOffset = .zero
+        underRings.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        areas.anchorPoint = .zero
+        areas.sublayers = [areaGel, handleCores]
     }
 
     func setScale(_ scale: CGFloat) {
         self.scale = scale
         handleCores.contentsScale = scale
+        underRings.contentsScale = scale
         for face in Array(drops.values) + Array(clusters.values) { face.setScale(scale) }
         areaGel.setScale(scale)
         gel.setScale(scale)
@@ -178,9 +188,15 @@ final class EditorPins {
                 : whole
             return (drop, drawn, whole.square)
         }
+        var rings: CGPath?
         for (drop, teardrop, whole) in teardrops where what.selected.contains(drop.id) && grown(drop.id) > 0 {
             let ringOut = (style.gelRingGap + style.gelRing / 2) * grown(drop.id)
             let body = PinGel.Shape.body(of: teardrop, dome: 0, tint: PinGel.Tint(color: style.gelRingColor, deepness: 0))
+            // The ring's outer edge: a rod's edge is its half width out from its box, round even past the square tip.
+            let half = style.gelRing * grown(drop.id) / 2, outer = body.rect.insetBy(dx: -ringOut - half, dy: -ringOut - half)
+            let ring = body.sharp.map { PinHoverCard.outline(of: outer, radius: body.radius + ringOut + half, corner: $0, cornerRadius: half) }
+                ?? CGPath(roundedRect: outer, cornerWidth: body.radius + ringOut + half, cornerHeight: body.radius + ringOut + half, transform: nil)
+            rings = rings.map { $0.union(ring) } ?? ring
             shapes.append(PinGel.Shape(rect: body.rect.insetBy(dx: -ringOut, dy: -ringOut), radius: body.radius + ringOut, sharp: body.sharp,
                                        rod: style.gelRing * grown(drop.id), tint: judged(.ring(drop.id)) {
                                            ringTint(of: drop, over: whole, toImage: toImage, markStyle: what.markStyle, wasDeep: $0)
@@ -263,9 +279,23 @@ final class EditorPins {
         shownTints = tints
         let drifting = !what.drifting.isEmpty
         areaGel.show(areaShapes, drifting: drifting, within: host?.bounds, moving: moving)
+        hideUnderRings(rings, of: areaShapes)
         gel.show(shapes, drifting: drifting, within: host?.bounds, moving: moving)
-        let layers = [areaGel, handleCores, gel] + faces
+        let layers = [areas, gel] + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
+    }
+
+    /// Masks the areas' gel and handles by `rings`, in this layer's coordinates, over the light of `areaShapes`,
+    /// or lifts the mask when no ring is over them, so they draw without one.
+    private func hideUnderRings(_ rings: CGPath?, of areaShapes: [PinGel.Shape]) {
+        guard let rings, let reach = PinGel.reach(of: areaShapes), rings.boundingBoxOfPath.intersects(reach) else {
+            areas.mask = nil
+            return
+        }
+        underRings.frame = reach
+        var toMask = CGAffineTransform(translationX: -reach.minX, y: -reach.minY)
+        underRings.path = rings.copy(using: &toMask).map { CGPath(rect: CGRect(origin: .zero, size: reach.size), transform: nil).subtracting($0) }
+        if areas.mask !== underRings { areas.mask = underRings }
     }
 
     /// Pin `id`'s teardrop as the editor last placed it, in the view's coordinates, and its gel's tint,

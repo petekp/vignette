@@ -133,8 +133,8 @@ The popover's comments and the hover card are in `pin-popover.md`.
 - In the editor a pin is live ink's gel in its colour, the person's blue or the agent's brand
   (`PinGel`, `InkGel.metal`). Two gel layers hold every pin, outline and cluster of the editor,
   each shape carrying its own colour, so many pins cost two drawings a frame. The lower holds the areas'
-  outlines and handles, the upper every teardrop, cluster, ring and the comment offer, so a rod along a
-  teardrop's edge passes under it and its ring. What it wears is drawn over it (`PinLayer` without its body) and casts
+  outlines and handles, the upper every teardrop, cluster, ring and the comment offer. A rod passes
+  under a teardrop and ends at the outer edge of any ring (`EditorPins.hideUnderRings`). What it wears is drawn over it (`PinLayer` without its body) and casts
   `ui.pinGelFaceShadow`. Its top has a `ui.pinGelBevel` bevel, and the pointer's light glints only there, so a
   glint never crosses the number. `ui.pinGelDome` above 0 raises the top from the bevel into a dome
   that share of half the pin's side across. At 0, as it ships, the top is flat inside the bevel.
@@ -173,8 +173,8 @@ The popover's comments and the hover card are in `pin-popover.md`.
   selected, being placed or open (`EditorCore.outlinedPins`), or its card shows.
   A lone selected area pin's corner handles are squares of its gel, `ui.pinGelHandle` wide and
   joined to the rod, with a square of `ui.pinGelHandleCoreColor`, white as it ships, `ui.pinGelHandleCore` wide in the middle, so they still read
-  as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The corner at the tip
-  has no square: the tip marks it, and a press there resizes the area (`target(at:)`). A selected pin has a ring of
+  as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The tip's corner has no
+  square, and a press there resizes the area (`target(at:)`). A selected pin has a ring of
   neutral gel `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop, white over dark content
   over light content live ink's ice, `ui.inkGelLight`, round an open pin the person made, and graphite round an agent's or a resolved pin (`ui.pinGelRingColor`,
   `ui.pinGelRingDeepColor`, `PinShading.ringDeepColor`), so it stands apart from every pin's colour on both. Graphite would blend with the person's deep blue (1.18:1), and the ice stands out from it (3.7:1).
