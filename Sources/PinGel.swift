@@ -101,8 +101,10 @@ final class PinGel: CALayer, GelLayer {
     private(set) var needsGel = false
     private var clocked = false
 
-    init(scale: CGFloat) {
+    /// `name` is the layer's name in the log.
+    init(scale: CGFloat, name: String) {
         super.init()
+        self.name = name
         anchorPoint = .zero
         gel.anchorPoint = .zero
         gel.actions = ["position": NSNull(), "bounds": NSNull()]
@@ -199,10 +201,24 @@ final class PinGel: CALayer, GelLayer {
     private static let clockHold: CFTimeInterval = 0.3
 
     private func drawNow() {
-        guard let frame = draw(time: InkClock.shared.time) else { return }
+        guard let frame = draw(time: InkClock.shared.time, from: "show") else { return }
         frame.commands.commit()
         frame.commands.waitUntilScheduled()
         frame.drawable.present()
+    }
+
+    /// When a draw last logged what it missed, and how many misses it left out since, so a stall
+    /// writes one line a second.
+    private static var lastMiss: (at: CFTimeInterval, unlogged: Int) = (-.infinity, 0)
+
+    private func logMissedDraw(_ missing: String, from caller: String) {
+        let now = CACurrentMediaTime()
+        guard now - Self.lastMiss.at >= 1 else {
+            Self.lastMiss.unlogged += 1
+            return
+        }
+        Log.write("[gel] \(name ?? "pin gel") \(caller) draw got \(missing), frame \(gel.frame), \(Self.lastMiss.unlogged) more unlogged")
+        Self.lastMiss = (now, 0)
     }
 
     // MARK: GelLayer
@@ -236,10 +252,10 @@ final class PinGel: CALayer, GelLayer {
             needsGel = true
             return nil
         }
-        return draw(time: time)
+        return draw(time: time, from: "clock")
     }
 
-    private func draw(time: CFTimeInterval) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
+    private func draw(time: CFTimeInterval, from caller: String) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
         guard let metal = InkGel.metal, let shown, !gel.isHidden, gel.bounds.width > 0, gel.bounds.height > 0 else { return nil }
         needsGel = false
         let ui = Settings.shared.data.ui
@@ -251,7 +267,16 @@ final class PinGel: CALayer, GelLayer {
         if targets.map({ $0.field.width != width || $0.field.height != height }) ?? true {
             targets = InkGel.targets(width: width, height: height, device: metal.device)
         }
-        guard let vertices, let targets, let drawable = gel.nextDrawable(), let commands = metal.queue.makeCommandBuffer() else { return nil }
+        guard let vertices, let targets else { return nil }
+        let asked = CACurrentMediaTime()
+        guard let drawable = gel.nextDrawable() else {
+            logMissedDraw("no drawable after \(Int((CACurrentMediaTime() - asked) * 1000)) ms", from: caller)
+            return nil
+        }
+        guard let commands = metal.queue.makeCommandBuffer() else {
+            logMissedDraw("no command buffer", from: caller)
+            return nil
+        }
         var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, deepness: 0)
         uniforms.headMore = SIMD4(0, Float(max(ui.pinGelBevel, 0.1) * scale), Float(min(max(ui.pinGelShade, 0), 1)),
                                   Float(min(max(ui.pinGelEdge, 0), 1)))

@@ -5,7 +5,7 @@ import AppKit
 /// pin's teardrop and stretches this body with it as it grows.
 @MainActor
 final class PinGelBody: NSView {
-    private let gel = PinGel(scale: 2)
+    private let gel = PinGel(scale: 2, name: "hover card body")
     private var wearing: (tint: PinGel.Tint, dome: CGFloat, radius: CGFloat, sharp: PinGel.Corner?)?
     private let cut = CAShapeLayer()
 

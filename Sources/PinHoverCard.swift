@@ -47,7 +47,7 @@ final class PinHoverCard: NSView {
     /// The card's corner at the teardrop's tip: on its right, at its bottom. It is drawn square unless
     /// the card turned away from an edge of the view.
     private(set) var tipCorner = (right: false, bottom: true), sharp = true
-    private lazy var growth = Tween(initial: 0) { [weak self] progress in
+    private lazy var growth = Tween(initial: 0, ticks: .inkClock) { [weak self] progress in
         self?.grow(to: progress)
         self?.cover()
     }

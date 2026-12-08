@@ -7,7 +7,11 @@ step, a doubled shadow, or a mismatch between a frame and its picture is proven 
 Compare before and after on the same driven sequence. `scripts/measure/frames.sh` reads a recording
 back: `extract` writes its frames as PNGs, `sheet` lays out crops of the frames at given times on
 one labelled image, and `track` prints a rect's mean colour in every frame. A rect is in points from
-the recording's top-left, at the main display's scale; `FRAMES_SCALE` sets another.
+the recording's top-left, at the main display's scale; `FRAMES_SCALE` sets another. A fault
+that shows for a frame on some repeats only is counted over many: a scenario that repeats the
+motion in one recording, both builds run twice in one boot, and a script that finds the fault in
+every frame (`docs/pin-gel-clock-order-2026-12-08.md`). A `[gel]` line in the log says a pin gel's
+draw got no drawable or no command buffer.
 
 Measuring a stutter: launch the app under Instruments and drive it as `docs/rules/driving-the-app.md` says.
 `xcrun xctrace record --template 'Time Profiler' --instrument 'Core Animation Commits' --env

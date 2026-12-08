@@ -27,8 +27,8 @@ final class EditorPins {
     }
     /// The areas' outlines and handles, a surface of their own under the teardrops, so a rod running
     /// along a teardrop's edge passes under it rather than joining it.
-    private let areaGel = PinGel(scale: 2)
-    private let gel = PinGel(scale: 2)
+    private let areaGel = PinGel(scale: 2, name: "areas")
+    private let gel = PinGel(scale: 2, name: "teardrops")
     private var drops: [Pin.ID: PinLayer] = [:]
     private var clusters: [[Pin.ID]: PinLayer] = [:]
     /// The white squares in the middle of an area pin's corner handles.
@@ -128,7 +128,7 @@ final class EditorPins {
             return
         }
         offerGrowth?.share.stop()
-        let share = Tween(initial: toward * CGFloat(min(max(ui.pinBloomFrom, 0), 1))) { [weak self] _ in self?.bloomed() }
+        let share = Tween(initial: toward * CGFloat(min(max(ui.pinBloomFrom, 0), 1)), ticks: .inkClock) { [weak self] _ in self?.bloomed() }
         offerGrowth = (offer.box, share, toward)
         share.animate(to: toward, duration: ui.pinBloomDuration)
     }
@@ -139,7 +139,7 @@ final class EditorPins {
         let ui = Settings.shared.motionUI
         let from = CGFloat(min(max(ui.pinBloomFrom, 0), 1))
         for id in new.subtracting(newPins) where ui.pinBloomDuration > 0 && from < 1 {
-            let bloom = Tween(initial: from) { [weak self] _ in self?.bloomed() }
+            let bloom = Tween(initial: from, ticks: .inkClock) { [weak self] _ in self?.bloomed() }
             blooms[id] = bloom
             bloom.animate(to: 1, duration: ui.pinBloomDuration)
         }
