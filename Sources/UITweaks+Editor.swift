@@ -22,6 +22,8 @@ extension UITweaks {
         var noteSettleDuration = 0.25    // seconds a note takes to move to its balanced lines when typing ends
         // Comments (`PinStyle`): drawing pt, or shares of a pin's size, or multiples of the list's text size
         var pinSize = 34.0               // the square a teardrop fits in
+        var pinBloomDuration = 0.3       // seconds a new pin in the editor takes to bloom out of its tip
+        var pinBloomFrom = 0.0           // the share of its size it blooms from
         var pinNumberSize = 0.48
         var pinNumberWidth = 0.64        // the widest a number is set
         var pinNumberWeight = 600.0      // 100 Ultralight to 900 Black, as the nearest of the system font's weights

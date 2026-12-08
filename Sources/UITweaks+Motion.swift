@@ -15,6 +15,7 @@ extension UITweaks {
         u.checkSpinDuration *= scale; u.checkSpinDelay *= scale
         u.sendBadgeDelay *= scale
         u.noteSettleDuration *= scale; u.pinHoverDuration *= scale; u.pinPopoverDuration *= scale
+        u.pinBloomDuration *= scale
         u.agentTitleFade *= scale
         u.liveInkFieldFade *= scale; u.liveInkDrawOn *= scale
         u.liveInkFieldFollow *= scale
