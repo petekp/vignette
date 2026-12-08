@@ -22,11 +22,14 @@ How the drawing editor's undo and redo behave. It is section 7 of [the drawing e
 | Cutting | Cut |
 | One typing session; a new text and its first session are one step | Typing |
 | Agents' marks added to the open drawing | The agent's name, as in "Claude's Marks"; "Agent's Marks" when the marks name none or several |
+| A box made a comment, with its first comment | Convert to Comment |
 | Typing in the message field, until the field loses the keys, the bar is pressed, or another step comes | Typing |
 | A paste or a cut in the message field | Paste, Cut |
 
 - Selecting is never a step. Undo and redo put back the selection that belonged to the step.
 - Cmd+Z during a drag cancels the drag and undoes nothing more.
+- Cmd+Z after a box is made a comment, before its first comment, closes the popover and gives the
+  box back. It undoes nothing more.
 - A step that changes the drawing holds its marks and its pins together, so a step that moves or
   deletes both undoes as one. Undoing a deleted pin brings it back with its own number.
 - The message field's steps are in the one history, in order with the marks. While the field has

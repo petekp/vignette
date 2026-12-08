@@ -30,7 +30,7 @@ extension EditorCore {
         case .handle(_, let position)?: return .resize(position)
         case .dot?: return .openHand
         case .mark(let id)?: return clickTypes(in: id) ? .iBeam : .arrow
-        case .pin?, .cluster?: return .arrow
+        case .pin?, .cluster?, .commentOffer?: return .arrow
         case nil:
             switch tool {
             case .select: return .arrow

@@ -24,6 +24,8 @@ extension UITweaks {
         var pinSize = 34.0               // the square a teardrop fits in
         var pinBloomDuration = 0.3       // seconds a new pin in the editor takes to bloom out of its tip
         var pinBloomFrom = 0.0           // the share of its size it blooms from
+        var pinOfferSize = 0.47          // the teardrop a new box offers to become a comment with, a share of the pin's size
+        var pinOfferGap = 4.0            // screen pt between it and the box's corner square
         var pinNumberSize = 0.48
         var pinNumberWidth = 0.64        // the widest a number is set
         var pinNumberWeight = 600.0      // 100 Ultralight to 900 Black, as the nearest of the system font's weights

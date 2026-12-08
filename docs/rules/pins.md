@@ -71,6 +71,14 @@ The popover's comments and the hover card are in `pin-popover.md`.
   press's as the press ends. Its selection ring and its area's outline grow with it, and its gel's edge is
   chosen from the picture under its whole size, so the edge does not change as it grows. A drag that ends
   during the bloom lands as it would without it, and the pin goes on growing where it landed.
+- A box just drawn with the Rectangle tool offers to become an area pin (`EditorCore.commentOffer`,
+  `docs/editor.md` section 3). The offer lives on the box's note wait (`noteMark.corner`). `reduce`
+  takes a press on it, Shift or Option+Return, or `makeComment` before it clears that wait.
+  `target(at:)` tests the offer after the handles, so a corner square wins where they meet.
+  `makeComment` swaps the box for a pin numbered 0 in one edit. `Composer.box` keeps the box until
+  the first comment commits the edit as `convertToComment`. Until then `closeComposer` and Cmd+Z put
+  the box back, and `drawingForHost` hands it over. `EditorPins` draws the offer hollow at
+  `ui.pinOfferSize` of a pin and blooms it on the pin bloom's spring.
 - A cluster and the toolbar's Pins button open one list, an `NSMenu` a turn later, under the
   capsule or the button (`EditorView.showPinList`, `pinListItem`). A pick, a turn later again, goes through `openFromList`: `EditorPinUI.onReveal` pans to its teardrop and area, or `onZoom(.fit)`
   when they are larger than `EditorCore.visible`, then the composer opens. The controller closes the

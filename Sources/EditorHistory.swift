@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// A mark and its place in the drawing's order.
-struct PlacedMark {
+struct PlacedMark: Equatable {
     var mark: Mark
     var index: Int
 }
@@ -91,7 +91,8 @@ struct EditStep {
 /// What one undo step did, in the words Undo and Redo give it: "Undo Arrow", "Redo Typing". The raw
 /// value is the step's name in a drawing file's history.
 enum StepName: String, CaseIterable {
-    case rectangle, ellipse, arrow, typing, move, resize, bend, arrowEnd, duplicate, delete, paste, cut, agentMarks, comment, resolve, reopen
+    case rectangle, ellipse, arrow, typing, move, resize, bend, arrowEnd, duplicate, delete, paste, cut, agentMarks, comment, resolve, reopen,
+         convertToComment
 
     /// The words after Undo or Redo.
     var title: String {
@@ -112,6 +113,7 @@ enum StepName: String, CaseIterable {
         case .comment: return "Comment"
         case .resolve: return "Resolve"
         case .reopen: return "Reopen"
+        case .convertToComment: return "Convert to Comment"
         }
     }
 }

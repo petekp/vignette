@@ -148,6 +148,7 @@ final class AnnotationController {
         toolbar.onDone = { [weak self] in self?.editor.done() }
         toolbar.onMessageEnd = { [weak self] in self?.window?.makeKey() }
         toolbar.onMessageTypingEnded = { [weak self] in self?.editor.message(.messageTypingEnded) }
+        toolbar.onPress = { [weak self] in self?.editor.toolbarPressed() }
         editor.onMessageRestored = { [weak self] words in self?.toolbar.model.message = words }
         toolbar.panel.onUndo = { [weak self] redo in if redo { self?.editor.redo(nil) } else { self?.editor.undo(nil) } }
         toolbar.panel.undoTitle = { [weak self] redo in self?.editor.undoTitle(redo: redo) ?? (redo ? "Redo" : "Undo", false) }

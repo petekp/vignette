@@ -109,6 +109,10 @@ struct PinStyle: Equatable, Sendable {
     var gelRingDeepColor: SRGB
     var gelFaceShadow: CGFloat
     var gelFaceShadowRadius: CGFloat
+    /// The teardrop a box just drawn offers to become a comment with (`EditorCore.commentOffer`): its
+    /// size at rest as a share of `side`, and its gap from the box's corner square, in screen pt.
+    var offerSize: CGFloat
+    var offerGap: CGFloat
 }
 
 /// A colour in sRGB, from settings.json's `#rrggbb`.

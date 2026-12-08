@@ -14,6 +14,9 @@ extension EditorCore {
         /// The popover takes the keys as it opens. False for the one the editor opens on its own, which
         /// leaves them with the editor until the person clicks into it.
         var takesKeys = true
+        /// The box the pin was made from (`makeComment`), until its first comment is posted. Closing the
+        /// popover before then puts the box back.
+        var box: PlacedMark?
     }
 
     enum ComposerInput: Equatable {
@@ -53,6 +56,7 @@ extension EditorCore {
         case .handle(let id, _), .dot(let id, _), .mark(let id): return mark(id) != nil || pin(id) != nil
         case .pin(let id): return pin(id) != nil
         case .cluster(let ids): return ids.allSatisfy { pin($0) != nil }
+        case .commentOffer(let id): return commentOffer?.box == id
         }
     }
 
@@ -158,7 +162,7 @@ extension EditorCore {
         if composer == nil { edit = newEdit }
         selection = [id]
         let index = editing.flatMap { pin.comments.indices.contains($0) ? $0 : nil }
-        composer = Composer(pin: id, editing: index, draft: index.map { pin.comments[$0].text } ?? "")
+        composer = Composer(pin: id, editing: index, draft: index.map { pin.comments[$0].text } ?? "", box: composer?.box)
     }
 
     /// Posts what the composer holds: a new comment on its pin, or the comment it edits, which goes
@@ -189,7 +193,7 @@ extension EditorCore {
             name = .resolve
         }
         guard pin != drawing.pins[index] else {
-            composer = Composer(pin: pin.id, draft: "")
+            composer = Composer(pin: pin.id, draft: "", box: open.box)
             return
         }
         let numbered = pin.number == 0 && !pin.comments.isEmpty
@@ -203,7 +207,7 @@ extension EditorCore {
         } else {
             drawing.pins[index] = pin
         }
-        commitEdit(named: numbered ? .comment : name)
+        commitEdit(named: numbered ? (open.box == nil ? .comment : .convertToComment) : name)
         if numbered { emit(.announce("Pin \(pin.number) added")) }
         if resolving { emit(.announce("Pin \(pin.number) resolved")) }
         guard self.pin(pin.id) != nil else {
@@ -245,9 +249,11 @@ extension EditorCore {
     /// the drawing as it is now. A new pin is left out of it, as no step holds a pin before its first
     /// comment, so closing it with nothing posted still takes it away.
     mutating func resumeComposerEdit() {
-        guard composer != nil else { return }
-        edit = MarkEdit(marks: drawing.marks, pins: drawing.pins.filter { $0.number > 0 },
-                        selectionBefore: composerSelectionBefore ?? selection)
+        guard let open = composer else { return }
+        var marks = drawing.marks
+        if let box = open.box { marks.insert(box.mark, at: min(box.index, marks.count)) }
+        edit = MarkEdit(marks: marks, pins: drawing.pins.filter { $0.number > 0 }, selectionBefore: composerSelectionBefore ?? selection)
+        if let box = open.box { edit?.note(box.mark.id) }
         composerSelectionBefore = nil
     }
 
@@ -281,6 +287,7 @@ extension EditorCore {
         if let pin = pin(open.pin), pin.number == 0 {
             revertEdit()
             selection.remove(open.pin)
+            if let box = open.box, mark(box.mark.id) != nil { selection = [box.mark.id] }
         } else {
             edit = nil
         }
