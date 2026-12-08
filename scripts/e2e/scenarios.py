@@ -181,8 +181,8 @@ def launch(app):
 def agent_push(app):
     """An agent's push shows a card with its marks, drawn in the agent's colour.
 
-    A colour the agent names is ignored and logged, and Copy Drawing renders the marks with the
-    white edge over the screenshot's own pixels."""
+    A colour the agent names is ignored and logged, and Copy (`copy-annotated`) renders the marks
+    with the white edge over the screenshot's own pixels."""
     start(app)
     offset = app.log_size()
     marks = [{'type': 'rectangle', 'x': 0.1, 'y': 0.1, 'w': 0.3, 'h': 0.3, 'color': 'red'},
@@ -215,7 +215,7 @@ def agent_push(app):
     types = subprocess.run([PROBE, 'pasteboard', 'types'], capture_output=True, text=True).stdout
     if 'public.file-url' not in types:
         raise Failed(f'the pasteboard does not hold the rendering: {types}')
-    app.report.step('Copy Drawing put the rendering on the pasteboard')
+    app.report.step('Copy put the rendering on the pasteboard')
     # A rendering is an immutable result (docs/adr/0018): copying the drawing again after it changed
     # writes a second file and leaves the first, which another app may still be reading, as it was.
     with open(rendering, 'rb') as f:
@@ -228,14 +228,14 @@ def agent_push(app):
         raise Failed(f'add did not join 1 mark to the drawing: {detail}')
     second = rendering_path(app.command('copy-annotated', app.file_query(copy), timeout=30))
     if second == rendering or not os.path.exists(second):
-        raise Failed(f'the second Copy Drawing wrote {second}, not a new file beside {rendering}')
+        raise Failed(f'the second Copy wrote {second}, not a new file beside {rendering}')
     with open(rendering, 'rb') as f:
         if f.read() != first:
-            raise Failed(f'the second Copy Drawing changed {os.path.basename(rendering)}')
+            raise Failed(f'the second Copy changed {os.path.basename(rendering)}')
     with open(second, 'rb') as f:
         if f.read() == first:
             raise Failed('the second rendering is the first one again, without the joined mark')
-    app.report.step('a second Copy Drawing writes a new file and leaves the first as it was',
+    app.report.step('a second Copy writes a new file and leaves the first as it was',
                     detail=os.path.basename(second))
     app.command('dismiss')
 

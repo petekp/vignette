@@ -74,6 +74,32 @@ final class RenderingPromiseTests: XCTestCase {
     }
 
     @MainActor
+    func testACopyOfSeveralCardsPutsEveryPathOnAtOnceAndAFailedRenderingTakesItBack() throws {
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.petepetrash.vignette.tests.\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        let plain = try writeTestImage(width: 120, height: 80, space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)), in: dir) { _, _ in (255, 255, 255) }
+        let file = dir.appendingPathComponent("Drawn-annotated.png")
+        let drawn = PendingRendering(file: file)
+
+        Clipboard.copy([.rendering(drawn, words: "#1 too tight"), .file(plain)], to: pasteboard)
+        XCTAssertEqual(pasteboard.string(forType: .string), "\(file.path) #1 too tight\n'\(plain.path)'")
+        let items = try XCTUnwrap(pasteboard.pasteboardItems)
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items[1].string(forType: .fileURL), plain.absoluteString)
+        drawn.finish(png: Data("png".utf8), failure: nil)
+        XCTAssertEqual(items[0].string(forType: .fileURL), file.absoluteString)
+
+        let failing = PendingRendering(file: file)
+        Clipboard.copy([.file(plain), .rendering(failing, words: nil)], to: pasteboard)
+        XCTAssertEqual(pasteboard.string(forType: .string), "'\(plain.path)'\n\(file.path)")
+        failing.finish(png: nil, failure: .unreadableImage("the file is gone"))
+        let drained = expectation(description: "the main queue ran the rendering's answer")
+        DispatchQueue.main.async { drained.fulfill() }
+        wait(for: [drained], timeout: 1)
+        XCTAssertNil(pasteboard.string(forType: .string), "no paths to a file that never appears")
+    }
+
+    @MainActor
     func testAFileWriteFailureProvidesNoPromisedImageOrFile() throws {
         guard geteuid() != 0 else { throw XCTSkip("root can write a read-only directory") }
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.petepetrash.vignette.tests.\(UUID().uuidString)"))

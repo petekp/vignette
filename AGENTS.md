@@ -104,8 +104,8 @@ These files hold code for several areas. Read the file for the part you change:
   `moveFrame` and the zoom, `zoom.md`; `offerTyping`, `annotator-toolbar.md`; the title
   (`AnnotationController+Title.swift`), `agent-push.md`; `applyTweaks`, `settings.md`.
 - `AppDelegate*.swift`: `main` and the reply command, `replies.md`; `connections` and Send,
-  `send.md`; the plugin's install, `agent-plugin.md`; setup, `setup-and-updates.md`; Copy
-  Drawing, `editor-and-drawings.md`.
+  `send.md`; the plugin's install, `agent-plugin.md`; setup, `setup-and-updates.md`; Copy on
+  a card (`copyAnnotated`), `editor-and-drawings.md`.
 - `EditorView*.swift`: `editor-and-drawings.md`; `setSize`, `restDelay` and the zoom steps,
   `zoom.md`; `takesKey` and `enterCanvas`, `annotator-toolbar.md`; `take`, `flights-and-presses.md`.
 - `Thumbnailer.swift`: `memory.md`; `lookUp`, `cardImage`, `download` and `posterFrame`,
@@ -161,7 +161,7 @@ Before you drive the app:
 - Stop a test copy by its PID before you launch another copy of the same bundle id: `open -a <copy> <url>`
   can start a second instance without `VIGNETTE_SETTINGS`, on the user's real settings file.
 - A launch through LaunchServices with no environment is not a test launch. macOS's Quit & Reopen
-  after a permission grant, Sparkle's relaunch and a bare `open` are all such launches.
+  after a permission grant, Sparkle's relaunch and a bare `open` are such launches.
   `Launch.isTest` then reads false. The copy reads `~/.config/<its URL scheme>/settings.json`,
   writes Apple's own screenshot settings, can register a login item, runs the updater and reaches
   the person's `~/.claude` and `~/.codex`. The end-to-end copies name a scratch home and settings
@@ -169,7 +169,7 @@ Before you drive the app:
   so one launched that way is still a test launch.
   For a test by hand, launch the copy on that home.
 
-`docs/rules/driving-the-app.md` has the steps and their details.
+`docs/rules/driving-the-app.md` has the details.
 
 ## Words and motion
 

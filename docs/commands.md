@@ -68,6 +68,8 @@ and 140 characters. Longer text is cut at a word with an ellipsis, and `[add]` s
 with a warning naming the part that was cut. The card, a copy, a stitch and a send leave them out.
 
 `copy-annotated` answers with `files=["<absolute path>", ...]`, followed by how many had drawings.
+It answers once every rendering is written, so each path exists by then. The clipboard holds them
+from the moment it was asked, each rendering promised until it is written.
 The JSON array keeps selection order. A card without a drawing returns its original path. Each
 rendering is a new `<name>-<result-id>-annotated.png` beside its source, kept until the person
 deletes it. Parse the array as JSON, since each `/` in it is written as `\/`. A long source name

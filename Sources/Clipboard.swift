@@ -3,52 +3,77 @@ import ImageIO
 
 @MainActor
 enum Clipboard {
-    /// One pasteboard that works everywhere: a file URL per file (chat apps attach them all),
-    /// the paths as text (terminals paste them), and the first file's image when it is one
-    /// (single-image targets). A recording goes on as its file only; reading one whole to offer its
-    /// bytes would hold the video in memory for a paste target that wants the file anyway. `words`
-    /// follow a file's path in the text (`pathsText`).
-    static func copyFiles(_ urls: [URL], words: [URL: String] = [:]) {
-        guard !urls.isEmpty else { return }
-        let pb = NSPasteboard.general
-        pb.clearContents()
-        var items: [NSPasteboardItem] = []
-        for (i, url) in urls.enumerated() {
-            let item: NSPasteboardItem
-            if i == 0, Screenshot.Kind(of: url) == .image, let data = try? Data(contentsOf: url), let image = imageItem(data) {
-                item = image
-            } else {
-                item = NSPasteboardItem()
-            }
-            if i == 0 { item.setString(pathsText(urls, words: words), forType: .string) }
-            item.setString(url.absoluteString, forType: .fileURL)
-            items.append(item)
-        }
-        pb.writeObjects(items)
+    /// One card's part of a copy: its file as it is, or the rendering of its drawing, whose path the
+    /// pins' `words` follow in the text.
+    enum Part {
+        case file(URL)
+        case rendering(PendingRendering, words: String?)
     }
 
-    /// Done's clipboard, before its rendering exists: `renderingItem`. A rendering that fails takes
-    /// the whole clipboard back, unless something else was copied since: its path names a file that
-    /// never appears.
+    static func copyFiles(_ urls: [URL]) {
+        copy(urls.map(Part.file))
+    }
+
+    /// Done's clipboard, before its rendering exists.
     static func copyRendering(_ rendering: PendingRendering, words: String? = nil, to pasteboard: NSPasteboard = .general) {
+        copy([.rendering(rendering, words: words)], to: pasteboard)
+    }
+
+    /// One pasteboard that works everywhere, written at once: an item per part with its file's URL
+    /// (chat apps attach them all), every path as text on the first item (terminals paste them), and
+    /// the first part's image (single-image targets). A file's URL and image go on now; a rendering's
+    /// PNG, TIFF and URL are promised (`RenderingProvider`), so a paste that comes before the rendering
+    /// finishes waits for it. A recording goes on as its file only; reading one whole to offer its
+    /// bytes would hold the video in memory for a paste target that wants the file anyway. A rendering
+    /// that fails takes the whole clipboard back, unless something else was copied since: its path
+    /// names a file that never appears.
+    static func copy(_ parts: [Part], to pasteboard: NSPasteboard = .general) {
+        guard !parts.isEmpty else { return }
+        var urls: [URL] = [], words: [URL: String] = [:], renderings: [PendingRendering] = []
+        var items: [NSPasteboardItem] = []
+        for (i, part) in parts.enumerated() {
+            switch part {
+            case .file(let url):
+                urls.append(url)
+                let isFirstImage = i == 0 && Screenshot.Kind(of: url) == .image
+                let item = (isFirstImage ? (try? Data(contentsOf: url)).flatMap(imageItem) : nil) ?? NSPasteboardItem()
+                item.setString(url.absoluteString, forType: .fileURL)
+                items.append(item)
+            case .rendering(let rendering, let pinWords):
+                renderings.append(rendering)
+                if let file = rendering.file {
+                    urls.append(file)
+                    words[file] = pinWords
+                }
+                items.append(promisedItem(rendering, loggedAs: "clipboard"))
+            }
+        }
+        if !urls.isEmpty { items[0].setString(pathsText(urls, words: words), forType: .string) }
         pasteboard.clearContents()
-        pasteboard.writeObjects([renderingItem(rendering, loggedAs: "clipboard", words: words)])
+        pasteboard.writeObjects(items)
         let written = pasteboard.changeCount
-        rendering.whenDone { output in
-            guard output.failure != nil, pasteboard.changeCount == written else { return }
-            pasteboard.clearContents()
+        for rendering in renderings {
+            rendering.whenDone { output in
+                guard output.failure != nil, pasteboard.changeCount == written else { return }
+                pasteboard.clearContents()
+            }
         }
     }
 
-    /// A rendering as one pasteboard item, before it exists, for Done's clipboard and for a card with
-    /// a drawing dragged out of the stack: the same kinds of data `copyFiles` puts on for the rendered
-    /// file. The path goes on as text at once; the PNG, the TIFF and the file's URL are promised, so a
-    /// paste or a drop that comes before the rendering finishes waits for it, and one after a
-    /// rendering that failed gets none of the three. Each answer logs one `[<tag>] gave` line.
-    /// `words`, the drawing's pins' words, follow the path in the text.
+    /// A rendering as one pasteboard item, before it exists, for a card with a drawing dragged out of
+    /// the stack: the same kinds of data `copy` puts on for the rendered file. The path goes on as
+    /// text at once, with `words`, the drawing's pins' words, after it; the rest is `promisedItem`.
     static func renderingItem(_ rendering: PendingRendering, loggedAs tag: String, words: String? = nil) -> NSPasteboardItem {
-        let item = NSPasteboardItem()
+        let item = promisedItem(rendering, loggedAs: tag)
         if let file = rendering.file { item.setString(pathsText([file], words: words.map { [file: $0] } ?? [:]), forType: .string) }
+        return item
+    }
+
+    /// An item whose PNG, TIFF and file URL are promised, so a paste or a drop that comes before the
+    /// rendering finishes waits for it, and one after a rendering that failed gets none of the three.
+    /// Each answer logs one `[<tag>] gave` line.
+    private static func promisedItem(_ rendering: PendingRendering, loggedAs tag: String) -> NSPasteboardItem {
+        let item = NSPasteboardItem()
         item.setDataProvider(RenderingProvider(rendering: rendering, tag: tag), forTypes: [.png, .tiff, .fileURL])
         return item
     }
