@@ -16,7 +16,8 @@ final class PinFaceTests: XCTestCase {
         XCTAssertEqual(style.painting(other.maker).agentColor, style.agentColor)
         let person = pin([Pin.Comment(text: "Too narrow")])
         XCTAssertEqual(PinFace(person.maker), .number)
-        XCTAssertEqual(style.painting(person.maker), style)
+        XCTAssertEqual(style.painting(person.maker).personColor, style.pin.personColor)
+        XCTAssertEqual(style.painting(person.maker, resolved: true).personColor, style.pin.resolvedColor)
     }
 
     func testAPersonsPinAnAgentAnsweredWearsThatAgentsDotAndItsCardCountsTheReplies() {

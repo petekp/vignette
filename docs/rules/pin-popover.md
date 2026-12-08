@@ -88,10 +88,12 @@ the pins' rules are in `pins.md`.
   `PinHoverCard.handOver`. The two windows can reach the screen a frame apart, so either way both
   draw the teardrop for that frame, rather than neither. As it grows, the fill gives way to the glass
   and the gel rim over the first third, the number goes over the first fifth, and the rows come in
-  from the top, the writer's line first. The panel stays opaque throughout. It is laid out as a popover comment: the first writer's
+  from the top, the writer's line first. The panel stays opaque throughout. The glass is cut by its
+  layer's rounded corners (`PinHoverCard.cut`), set in the transaction that sizes the card. With a
+  new mask image at each step instead, a recorded leave showed the glass square for a frame. It is laid out as a popover comment: the first writer's
   avatar, name and how long ago, muted, then under the name the first comment's first line and
-  replies. A selected pin's ring is left off while its card shows, since the card covers the teardrop
-  the ring goes round. A press on the card is a press on its pin's teardrop, which the card
+  replies. A selected pin's ring is left off while its card covers the teardrop, leaving included,
+  since the ring goes round that teardrop. A press on the card is a press on its pin's teardrop, which the card
   covers: a click opens the popover with any tool and a drag moves the pin. The card's panel takes
   the presses on the pixels it draws and hands them to the editor through `EditorView.take`
   (`PinCardRoom`, `EditorView.relay`), and a press on the card's shadow lands where it is. The second

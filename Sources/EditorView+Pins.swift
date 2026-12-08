@@ -74,11 +74,13 @@ extension EditorView {
         let cardedPins: Set<Pin.ID> = carded.map { [$0] } ?? []
         // The card's panel takes the pointer from the editor, so the core no longer sees its pin hovered.
         let outlined = core.outlinedPins.union(cardedPins)
-        // The card covers its teardrop, so the teardrop's selection ring would show at its corner.
-        let ringed = core.selection.subtracting(cardedPins)
+        // A card covers its teardrop until it has shrunk back into it, after the pointer left, so the teardrop's
+        // selection ring would show at the card's corner.
+        let covered = Set(pinUI.coveringCards.values)
+        let ringed = core.selection.subtracting(cardedPins).subtracting(covered)
         pinUI.pins.show(EditorPins.Shown(placement: placement, outlined: core.drawing.pins.filter { outlined.contains($0.id) },
                                          drifting: core.activePins, selected: ringed, handles: core.areaPinCorners, markStyle: core.markStyle,
-                                         transform: toView, covered: Set(pinUI.coveringCards.values), offer: core.commentOffer))
+                                         transform: toView, covered: covered, offer: core.commentOffer))
         showOfferToolTip(core.commentOffer)
         pinUI.composer?.follow(anchor(of: pinUI.composer?.pin, in: placement), area: area(of: pinUI.composer?.pin))
         let resizing = core.composer != nil && core.gesture != nil
@@ -94,14 +96,16 @@ extension EditorView {
         }
     }
 
-    /// "Make it a comment" over the whole teardrop the offer grows to, so the tooltip stays put as it grows.
     func toolbarPressed() { handle(.toolbarPressed) }
 
+    /// "Make it a comment" over the whole teardrop the offer grows to, so the tooltip stays put as it grows.
+    /// The view gives the words (`view(_:stringForToolTip:point:userData:)`), since AppKit keeps the owner
+    /// of a tooltip rect without retaining it.
     private func showOfferToolTip(_ offer: EditorCore.CommentOffer?) {
         let rect = offer.map { $0.whole.applying(toView) }
         guard rect != pinUI.offerToolTip?.rect else { return }
         if let shown = pinUI.offerToolTip { removeToolTip(shown.tag) }
-        pinUI.offerToolTip = rect.map { ($0, addToolTip($0, owner: Self.makeCommentLabel as NSString, userData: nil)) }
+        pinUI.offerToolTip = rect.map { ($0, addToolTip($0, owner: self, userData: nil)) }
     }
 
     static let makeCommentLabel = "Make it a comment"
@@ -333,5 +337,12 @@ final class PinListActions: NSObject {
 
     @objc func picked(_ item: NSMenuItem) {
         if let id = item.representedObject as? Pin.ID { pick?(id) }
+    }
+}
+
+extension EditorView: NSViewToolTipOwner {
+    /// The words of the comment offer's tooltip, the one rect `showOfferToolTip` adds.
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
+        Self.makeCommentLabel
     }
 }

@@ -168,7 +168,7 @@ extension Pin {
         ctx.saveGState()
         defer { ctx.restoreGState() }
         ctx.setLineJoin(.round)
-        drop.shape.drawLifted(in: ctx, color: markStyle.painting(maker).color(color), pointScale: pointScale, markStyle: markStyle)
+        drop.shape.drawLifted(in: ctx, color: markStyle.painting(maker, resolved: isResolved).color(color), pointScale: pointScale, markStyle: markStyle)
         ctx.setFillColor(markStyle.wordColor.cgColor)
         ctx.addPath(drop.number)
         ctx.fillPath()
