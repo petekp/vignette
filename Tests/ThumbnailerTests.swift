@@ -18,12 +18,13 @@ final class ThumbnailerTests: XCTestCase {
     }
 
     /// A PNG of `w`x`h` pixels; `dpi` sets the resolution metadata a Retina capture carries.
-    private func png(_ name: String, w: Int, h: Int, dpi: Double = 72) throws -> URL {
+    private func png(_ name: String, w: Int, h: Int, dpi: Double = 72, dpiY: Double? = nil, orientation: Int = 1) throws -> URL {
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4,
                                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         let url = dir.appendingPathComponent(name)
         let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil)!
-        CGImageDestinationAddImage(dest, rep.cgImage!, [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi] as CFDictionary)
+        CGImageDestinationAddImage(dest, rep.cgImage!, [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpiY ?? dpi,
+                                                 kCGImagePropertyOrientation: orientation] as CFDictionary)
         XCTAssertTrue(CGImageDestinationFinalize(dest))
         return url
     }
@@ -35,6 +36,14 @@ final class ThumbnailerTests: XCTestCase {
         XCTAssertEqual(Thumbnailer.pointSize(of: retina), NSSize(width: 150, height: 100))
         XCTAssertEqual(Thumbnailer.pointSize(of: retina), NSImage(contentsOf: retina)?.size, "must agree with what AppKit reports")
         XCTAssertNil(Thumbnailer.pointSize(of: dir.appendingPathComponent("missing.png")))
+    }
+
+    func testAPortraitPhotosSizeIsTurnedByItsOrientationFlag() throws {
+        let photo = try png("photo.png", w: 300, h: 200, dpi: 144, dpiY: 72, orientation: 6)
+        XCTAssertEqual(Thumbnailer.pointSize(of: photo), NSSize(width: 200, height: 150))
+        guard case .read(let header) = Thumbnailer.lookUp(photo) else { return XCTFail("the photo's header was not read") }
+        XCTAssertEqual(header.pixels, NSSize(width: 200, height: 300))
+        XCTAssertEqual(PixelSize(imageAt: photo), PixelSize(width: 200, height: 300))
     }
 
     func testCacheEvictsLeastRecentlyUsedWithinTheBudget() throws {

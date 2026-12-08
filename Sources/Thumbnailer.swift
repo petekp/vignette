@@ -23,10 +23,10 @@ enum Thumbnailer: @unchecked Sendable {
     /// What a file's header says, by path, valid while the file's date matches; reading a header is a
     /// file open per card, and a recording's is an AVFoundation load.
     nonisolated(unsafe) private static var headers: [String: (modified: Date, header: Header)] = [:]
-    /// A file's size in points and, for a recording, its length. `exact` is false for a shape taken
-    /// from iCloud's thumbnail of a file that is not downloaded: right in proportion only.
-    /// `pixels` is an image's own size, which a file with no DPI gives as its size in points too;
-    /// nil for a recording and for a shape taken from iCloud's thumbnail.
+    /// A file's size in points as displayed and, for a recording, its length. `exact` is false for a
+    /// shape taken from iCloud's thumbnail of a file that is not downloaded: right in proportion only.
+    /// `pixels` is an image's size in px as displayed (`PixelSize`), which a file with no DPI gives as
+    /// its size in points too; nil for a recording and for a shape taken from iCloud's thumbnail.
     struct Header { let size: NSSize; let duration: TimeInterval?; var exact = true; var pixels: NSSize? = nil }
     /// Decoded pixels the cache may hold, as RGBA bytes. About 30 cards at Retina card size plus a few
     /// screen-size flight decodes fit; beyond that the oldest go.
@@ -41,8 +41,9 @@ enum Thumbnailer: @unchecked Sendable {
     /// Decoded bytes held right now.
     static var cacheBytes: Int { lock.lock(); defer { lock.unlock() }; return bytes }
 
-    /// The screenshot's size in points, from the file header only: pixels scaled by the file's DPI,
-    /// which is what `NSImage.size` reports for a Retina capture. A recording carries no DPI, so its
+    /// The screenshot's size in points, from the file header only: its pixels as displayed, turned by
+    /// its orientation flag, scaled by the file's DPI, which is what `NSImage.size` reports for a
+    /// Retina capture. A recording carries no DPI, so its
     /// size is in pixels; only its shape is used, since a recording never reaches the annotator.
     /// Reads the file, so a file that is not downloaded is downloaded first: the main thread asks
     /// `lookUp` instead.
@@ -129,10 +130,11 @@ enum Thumbnailer: @unchecked Sendable {
     private static func readImageHeader(of url: URL) -> Header? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let w = props[kCGImagePropertyPixelWidth] as? Double, let h = props[kCGImagePropertyPixelHeight] as? Double,
-              w > 0, h > 0 else { return nil }
-        let dpiX = props[kCGImagePropertyDPIWidth] as? Double ?? 72
-        let dpiY = props[kCGImagePropertyDPIHeight] as? Double ?? 72
+              let pixels = PixelSize(imageProperties: props) else { return nil }
+        let w = Double(pixels.width), h = Double(pixels.height)
+        var dpiX = props[kCGImagePropertyDPIWidth] as? Double ?? 72
+        var dpiY = props[kCGImagePropertyDPIHeight] as? Double ?? 72
+        if PixelSize.turns(props) { swap(&dpiX, &dpiY) }
         return Header(size: NSSize(width: w * 72 / (dpiX > 0 ? dpiX : 72), height: h * 72 / (dpiY > 0 ? dpiY : 72)),
                       duration: nil, pixels: NSSize(width: w, height: h))
     }
