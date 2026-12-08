@@ -51,7 +51,8 @@ The popover's comments and the hover card are in `pin-popover.md`.
 - The editor draws pins itself, above the marks, in view coordinates (`EditorPins`), so a teardrop
   is `ui.pinSize` screen pt across at every zoom and on a screenshot of any size, as easy to see
   and to hit on a 5K capture as on a small crop (`EditorCore.pinSide`). Copy, Send and Stitch keep
-  the drawing's size, `ui.pinSize` drawing pt. The editor's `MarkLayers` keeps them in its drawing
+  the drawing's size, `ui.pinSize` drawing pt. The editor's selection, handles and dots
+  (`EditorOverlayLayers`) draw above the pins, since its handles and dots take a press first (`target(at:)`). The editor's `MarkLayers` keeps them in its drawing
   but draws none (`drawsPins`), so a flight made from the editor's marks carries them. The core places them (`EditorCore.pinPlacement`, `PinPlacement`): pins whose
   bodies overlap past `ui.clusterOverlap` of their width draw as one cluster, except the selected,
   the open and a new one. The core needs the visible rect for Shift+Return, and the view sends it
@@ -130,8 +131,10 @@ The popover's comments and the hover card are in `pin-popover.md`.
   Copy, Send and Stitch draw a number on every pin and no dot, so the picture matches the "Pin 3:"
   in the words beside it. A pin's row in a menu shows no dot either. A cluster keeps its numbers, in its pins' one maker's colour.
 - In the editor a pin is live ink's gel in its colour, the person's blue or the agent's brand
-  (`PinGel`, `InkGel.metal`). One gel layer holds every pin, outline and cluster of the editor,
-  each shape carrying its own colour, so many pins cost one drawing a frame. What it wears is drawn over it (`PinLayer` without its body) and casts
+  (`PinGel`, `InkGel.metal`). Two gel layers hold every pin, outline and cluster of the editor,
+  each shape carrying its own colour, so many pins cost two drawings a frame. The lower holds the areas'
+  outlines and handles, the upper every teardrop, cluster, ring and the comment offer, so a rod along a
+  teardrop's edge passes under it and its ring. What it wears is drawn over it (`PinLayer` without its body) and casts
   `ui.pinGelFaceShadow`. Its top has a `ui.pinGelBevel` bevel, and the pointer's light glints only there, so a
   glint never crosses the number. `ui.pinGelDome` above 0 raises the top from the bevel into a dome
   that share of half the pin's side across. At 0, as it ships, the top is flat inside the bevel.
@@ -165,13 +168,13 @@ The popover's comments and the hover card are in `pin-popover.md`.
   With both drawing during a zoom, the outline often showed another step than the picture's, up to
   61 px off (`docs/pin-zoom-jitter-2026-12-06.md`). `scripts/check-gel-presenters.py`, run by
   `build.sh --test`, fails a drawable presented outside `InkClock` except in the files its
-  `ALLOWED` list names, so a new presenter is a decision made in review. An area's outline is a gel rod `ui.pinGelRod` wide in its pin's colour, one shape
-  with its pin, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
+  `ALLOWED` list names, so a new presenter is a decision made in review. An area's outline is a gel rod `ui.pinGelRod` wide in its pin's colour, under its
+  pin's teardrop, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
   selected, being placed or open (`EditorCore.outlinedPins`), or its card shows.
   A lone selected area pin's corner handles are squares of its gel, `ui.pinGelHandle` wide and
   joined to the rod, with a square of `ui.pinGelHandleCoreColor`, white as it ships, `ui.pinGelHandleCore` wide in the middle, so they still read
-  as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The corner under the
-  teardrop has no white square, since the tip takes the press there. A selected pin has a ring of
+  as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The corner at the tip
+  has no square: the tip marks it, and a press there resizes the area (`target(at:)`). A selected pin has a ring of
   neutral gel `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop, white over dark content
   over light content live ink's ice, `ui.inkGelLight`, round an open pin the person made, and graphite round an agent's or a resolved pin (`ui.pinGelRingColor`,
   `ui.pinGelRingDeepColor`, `PinShading.ringDeepColor`), so it stands apart from every pin's colour on both. Graphite would blend with the person's deep blue (1.18:1), and the ice stands out from it (3.7:1).
