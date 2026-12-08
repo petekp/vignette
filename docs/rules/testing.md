@@ -75,7 +75,8 @@ The unit tests run the app's code inside xctest, whose main bundle holds no shad
 loads from the bundle that holds its code (`makeDefaultLibrary(bundle: Bundle(for: PinGel.self))`),
 never `makeDefaultLibrary()`: that is the app in the app and the test bundle in a test, which
 compiles the shaders too. So the gel and the pointer field draw in a test as they do in the app, and
-a pixel check can see them.
+a pixel check can see them. `scripts/check-metal-libraries.py`, run by `build.sh --test`, fails a
+`makeDefaultLibrary()` with no bundle in `Sources/`.
 
 A unit test that places a window, or a frame inside the editor's window, sizes it from the screen it
 runs on (`NSScreen.main.visibleFrame`), never from fixed points. CI's runner has a smaller screen than

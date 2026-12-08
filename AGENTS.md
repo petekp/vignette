@@ -212,12 +212,13 @@ Before you drive the app:
   it forward by hand: integrating it overshoots by hundreds of points after one late tick.
 - A display link comes from `ScreenLink`, which moves it to the main screen when the screens change.
   A link made on one display stops when that display is unplugged, and what it drives freezes.
-  `scripts/check-display-links.py`, run by `build.sh --test`, fails any other `displayLink(target:)`.
-  Its `ALLOWED` list names the links tied to one screen on purpose, each with why.
-- A type keeps a display's number, never an `NSScreen` (`docs/rules/stack.md`).
-  `scripts/check-screen-stores.py`, run by `build.sh --test`, fails a stored one.
-- `scripts/check-app-activation.py`, run by `build.sh --test`, fails a call that brings an app
-  forward outside its list (`docs/rules/send.md`).
+  `scripts/check-display-links.py` fails any other `displayLink(target:)`.
+- A type keeps a display's number, never an `NSScreen` (`docs/rules/stack.md`);
+  `scripts/check-screen-stores.py` fails a stored one.
+- `scripts/check-app-activation.py` fails an app brought forward outside its list
+  (`docs/rules/send.md`).
+- `scripts/check-metal-libraries.py` fails `makeDefaultLibrary()` with no bundle; `scripts/check-gel-presenters.py`
+  a drawable presented outside `InkClock` or `ALLOWED`.
 - `docs/glossary.md` is Vignette's vocabulary: screenshots and the corner, drawing, and the agent
   loop. It says what each word means and what not to call it. Use its words in code, docs and
   labels. The distinction it guards most is that an agent session is a conversation and a pane is
