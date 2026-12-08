@@ -8,8 +8,14 @@ extension PixelSize {
     init?(imageProperties properties: [CFString: Any]) {
         guard let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
               width > 0, height > 0 else { return nil }
-        let turned = (5...8).contains(properties[kCGImagePropertyOrientation] as? Int ?? 1)
+        let turned = Self.turns(properties)
         self.init(width: turned ? height : width, height: turned ? width : height)
+    }
+
+    /// Whether the file's orientation flag (5 to 8) turns it a quarter turn, so its width and height,
+    /// and its DPI each way, swap as displayed.
+    static func turns(_ properties: [CFString: Any]) -> Bool {
+        (5...8).contains(properties[kCGImagePropertyOrientation] as? Int ?? 1)
     }
 
     /// The size as displayed of the image file at `url`, from its header alone.
@@ -106,7 +112,7 @@ enum Rendering {
         }
         // The screenshot's own DPI, so the rendering pastes at the size the screenshot does.
         var dpi = [kCGImagePropertyDPIWidth: properties[kCGImagePropertyDPIWidth], kCGImagePropertyDPIHeight: properties[kCGImagePropertyDPIHeight]]
-        if (5...8).contains(orientation) {
+        if PixelSize.turns(properties) {
             (dpi[kCGImagePropertyDPIWidth], dpi[kCGImagePropertyDPIHeight]) = (dpi[kCGImagePropertyDPIHeight], dpi[kCGImagePropertyDPIWidth])
         }
         CGImageDestinationAddImage(destination, rendered, dpi.compactMapValues { $0 } as CFDictionary)
