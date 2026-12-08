@@ -170,7 +170,6 @@ Waits on two things, either way:
 - Agent pushes piling up in the screenshots folder. Two answers: a name rule for pushed files,
   such as `Agent <what> <state>.png`, so a card reads at a glance, or a second watched folder. Only
   if the push loop proves itself in use.
-- Folding Copy Drawing into Copy, so one Copy gives the image as the card shows it.
 
 ## Known costs, left alone
 

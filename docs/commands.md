@@ -10,9 +10,9 @@ path. A path must be inside the screenshots folder, unless `debug` is on. `add` 
 copies an image in from anywhere.
 
 ```
-open -g vignette://copy                       # copy to clipboard
+open -g vignette://copy                       # copy the file as it is, without its drawing
 open -g vignette://annotate                   # open the annotator
-open -g vignette://copy-annotated             # copy with the drawing rendered in, if there is one
+open -g vignette://copy-annotated             # copy with the drawing rendered in, if there is one; this is what Copy on a card and in the strip, and Cmd+C, run
 open -g vignette://paths                      # copy the path as text
 open -g vignette://open                       # open the newest recording in the app that plays movies
 open -g "vignette://trash?file=~/Dropbox/Screenshots/x.png"
@@ -104,7 +104,7 @@ the numbers.
 
 Every agent's mark is drawn in the agent colour, indigo, so the person can tell it from their own. A
 `color` field is accepted and ignored, with one `[marks] color ignored for <name>` line. Pushed
-marks join the image's drawing before the card appears, so the card and Copy Drawing show them, and
+marks join the image's drawing before the card appears, so the card and its Copy show them, and
 the editor can move, retype, or delete them. A push to the image open in the editor joins its
 drawing as one undo step.
 

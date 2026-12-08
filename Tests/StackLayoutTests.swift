@@ -192,12 +192,12 @@ final class StackLayoutTests: XCTestCase {
     }
 
     private let stripRows = [StackLayout.StripRow(label: "Copy", shortcut: "⌘C"),
-                             StackLayout.StripRow(label: "Copy Drawing", shortcut: "⇧⌘C")]
+                             StackLayout.StripRow(label: "Draw", shortcut: "↩")]
 
     func testTheStripGrowsToTheLeftWhenItsLabelsComeOut() {
         let layout = stripLayout
         let reveal = layout.stripReveal(rows: stripRows)
-        XCTAssertGreaterThan(reveal, ButtonLabel.width("Copy Drawing", size: StackLayout.stripLabelSize),
+        XCTAssertGreaterThan(reveal, ButtonLabel.width("Draw", size: StackLayout.stripLabelSize),
                              "the widest label, and room beside it")
         XCTAssertEqual(layout.stripReveal(rows: []), 0, "no labels, no growth")
         // The shortcut is drawn after the label, so the room the panel holds covers both.

@@ -16,16 +16,21 @@ enum Config {
     /// to its `placement` and `key`. Actions always receive a list: the cards in the order they were
     /// selected when the stack runs them, and the files in the order a URL names them.
     static let actions: [ShotAction] = [
-        ShotAction(id: "copy", symbol: "doc.on.doc", label: "Copy", key: .init("c", [.command]),
-                   placement: .everywhere, kinds: [.image, .recording]) { shots, app in app.copyToClipboard(shots) },
+        // What a card shows is what Copy copies: its drawing rendered in, else the screenshot. The ids
+        // keep their meaning for scripts, so `copy` is still the file as it is and `copy-annotated` is
+        // the card's Copy button.
+        ShotAction(id: "copy-annotated", symbol: "doc.on.doc", label: "Copy", key: .init("c", [.command]),
+                   placement: .everywhere, kinds: [.image, .recording],
+                   help: "copies the drawing rendered in, or the file when there is none") { shots, app in app.copyAnnotated(shots) },
         ShotAction(id: "annotate", symbol: "pencil.line", label: "Draw",
                    key: .init("\r", []), placement: .strip, isDefault: true) { shots, app in app.annotate(shots) },
         ShotAction(id: "open", symbol: "arrow.up.forward.app", label: "Open", key: .init("\r", []),
                    placement: .strip, isDefault: true, kinds: [.recording]) { shots, app in app.open(shots) },
         ShotAction(id: "paths", label: "Copy Paths", key: .init("c", [.command, .option]),
                    placement: .shortcut, kinds: [.image, .recording]) { shots, app in app.copyPaths(shots) },
-        ShotAction(id: "copy-annotated", label: "Copy Drawing", key: .init("c", [.command, .shift]),
-                   placement: .shortcut) { shots, app in app.copyAnnotated(shots) },
+        ShotAction(id: "copy", label: "Copy Without Drawing", key: .init("c", [.command, .shift]),
+                   placement: .shortcut, kinds: [.image, .recording],
+                   help: "copies the file as it is, without its drawing") { shots, app in app.copyToClipboard(shots) },
         ShotAction(id: "stitch", symbol: "rectangle.stack", label: "Stitch", key: .init("s", [.command]),
                    placement: .strip, minimumCount: 2, kinds: [.image, .recording]) { shots, app in app.stitch(shots) },
         ShotAction(id: "trash", symbol: "trash", label: "Delete", key: .init("\u{7f}", [.command]),
@@ -134,12 +139,13 @@ struct ShotAction: Sendable {
 /// What an action can do. Implemented by AppDelegate.
 @MainActor
 protocol Actions: AnyObject {
+    /// Copies each file as it is, whether or not its card has a drawing.
     func copyToClipboard(_ shots: [Screenshot])
     func copyPaths(_ shots: [Screenshot])
     /// Opens the first of `shots` and queues the rest, since the annotator holds one image:
     /// finishing one opens the next until the list is done.
     func annotate(_ shots: [Screenshot])
-    /// Renders each screenshot's drawing (or uses the file as is when it has none) and copies the set.
+    /// What the card's Copy does: renders each screenshot's drawing (or uses the file as is when it has none) and copies the set.
     func copyAnnotated(_ shots: [Screenshot])
     func stitch(_ shots: [Screenshot])
     func moveToTrash(_ shots: [Screenshot])

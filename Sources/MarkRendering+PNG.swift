@@ -20,7 +20,7 @@ extension PixelSize {
     }
 }
 
-/// A screenshot with its drawing's marks and pins, as PNG: what Done, Send and Copy Drawing hand on. It
+/// A screenshot with its drawing's marks and pins, as PNG: what Done, Send and Copy on a card hand on. It
 /// is the screenshot as displayed, at its exact pixel size and in its own colour space, so every pixel
 /// the marks leave alone is the screenshot's own, with the pins' comments beside it in a `withComments`
 /// layout. Safe off the main thread.

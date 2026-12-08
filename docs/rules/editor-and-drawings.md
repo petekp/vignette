@@ -70,7 +70,7 @@
   `ScreenshotKey` path (`key.path`). The editor hands its drawing over 0.3 s after each change,
   never while a button is held (`[drawing] saved`), and once more when it parks (`parked`). Until
   then the open drawing is ahead of its file, so whatever needs a screenshot's drawing as it is now
-  (Copy Drawing, Stitch, a drag) asks `Drawings.current(of:)`, which answers the open drawing over
+  (Copy on a card, Stitch, a drag) asks `Drawings.current(of:)`, which answers the open drawing over
   the stored one. `Drawings` reaches the editor only through `OpenDrawing`, which `EditorView` is.
   Agents' marks arrive through `Drawings.add` (`built`, or `saved` when they join the open drawing:
   the editor's `join` answers the joined drawing and `add` writes it). An empty drawing, with no marks and no pins (`Drawing.isEmpty`), removes its file, unless the file holds a message or a stitch's `pieceNumbers`. The file also keeps
@@ -112,7 +112,7 @@
   removes what earlier builds left (`Leftovers`): the web editor's drafts, which
   are not carried over, WebKit's data and the shadow log, `send-context.jsonl`. Each logs one
   `[app] removed <what> <path>` line.
-- Done, Send, Copy Drawing and a drag of a card with a drawing render on `RenderingQueue.shared`, one
+- Done, Send, Copy on a card (`copyAnnotated`) and a drag of a card with a drawing render on `RenderingQueue.shared`, one
   at a time, off the main thread: one rendering of the largest capture holds two bitmaps of about
   85 MB. Done's rendering, and Cmd+C with nothing selected, go `.first`, ahead of any rendering that
   has not started, because Done's clipboard is a promise. `Clipboard.copyRendering` puts the path on as text at once and promises

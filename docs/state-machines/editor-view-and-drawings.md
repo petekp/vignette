@@ -129,7 +129,7 @@ Owner: `Drawings.swift`; files in `DrawingStore.swift`. Tests: `DrawingStoreTest
 
 Owner: `RenderingQueue.swift`, `PendingRendering`, `Clipboard.swift`, `RenderingProvider` (`Clipboard.swift`), `DragItems.swift`. Tests: `RenderingPromiseTests`, for the promised item and a drag's file made from kept bytes; none for the queue's ordering.
 
-Done, Cmd+C, Copy Drawing and a card drag render a drawing to a PNG on one serial queue, with its pins' comments listed beside the picture (`Rendering.Layout.withComments`). The clipboard holds a promise of the PNG until the rendering finishes. A card drag renders its PNG before the drag, from the hover or the press, and writes only the file when the drag begins.
+Done, Cmd+C, Copy on a card and a card drag render a drawing to a PNG on one serial queue, with its pins' comments listed beside the picture (`Rendering.Layout.withComments`). The clipboard holds a promise of the PNG until the rendering finishes. A card drag renders its PNG before the drag, from the hover or the press, and writes only the file when the drag begins.
 
 **States**
 
@@ -143,7 +143,7 @@ Done, Cmd+C, Copy Drawing and a card drag render a drawing to a PNG on one seria
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `render(.first)` | queued ahead | Overtakes jobs not yet started. Senders: Done (`finishAnnotation`, AppDelegate), Cmd+C with nothing selected (`copyDrawing`). |
-| any | `render(.inTurn)` | queued behind | Jobs of one order run in request order. Senders: Copy Drawing (`copyAnnotated`, completing through `finishCopyAnnotated`), drag (`DragItems.rendering(for:)` `DragItems.swift`, as bytes). |
+| any | `render(.inTurn)` | queued behind | Jobs of one order run in request order. Senders: Copy on a card (`copyAnnotated`, completing through `finishCopyAnnotated`), drag (`DragItems.rendering(for:)` `DragItems.swift`, as bytes). |
 | any | `resultURL` fails | finished (failed) | Finishes at once without queuing (`RenderingQueue.swift`). |
 | no `ahead`, or `ahead` finished | `prepare(cards)` (hover or press on a card) | `ahead` = the first wanted key not kept | Renders that key's PNG in turn and keeps it. Nothing when every wanted key is kept. |
 | `ahead` pending | `prepare(cards)` | `ahead` unchanged | Only `wanted` changes. When `ahead` finishes, `trim` runs and the next wanted key starts. |
@@ -153,19 +153,19 @@ Done, Cmd+C, Copy Drawing and a card drag render a drawing to a PNG on one seria
 | clipboard promised | paste before finish | waits | `RenderingProvider` waits up to 5 s on the main thread (`Clipboard.swift`); gives nothing if the rendering failed. |
 | clipboard promised | rendering fails | clipboard cleared, or kept | Cleared only if `changeCount` is unchanged (`Clipboard.swift`). |
 | dragged item | rendering fails | path text stays | Only logged ("the drop gets no image for it", `DragItems.swift`). The string set at `Clipboard.swift` stays on the item. ([editor-6](plausible-findings-run-to-toolbar.md#editor-6)) |
-| Copy Drawing | last rendering done | files on clipboard | `finishCopyAnnotated` calls `Clipboard.copyFiles(urls)` with no `changeCount` check. ([editor-7](plausible-findings-run-to-toolbar.md#editor-7)) |
+| Copy on a card | last rendering done | files on clipboard | `finishCopyAnnotated` calls `Clipboard.copyFiles(urls)` with no `changeCount` check. ([editor-7](plausible-findings-run-to-toolbar.md#editor-7)) |
 
 **Invariants**
 
 - The later of Done's and Cmd+C's clipboards wins; the earlier one's failure does not clear the later (guard `Clipboard.swift`). Checked by: nothing.
-- When the last `.inTurn` rendering of a Copy Drawing is done, all of them are (serial queue, FIFO within an order; `finishCopyAnnotated` uses `wait(timeout: 0)` on each). Checked by: nothing; no test mixes orders.
+- When the last `.inTurn` rendering of a Copy on a card is done, all of them are (serial queue, FIFO within an order; `finishCopyAnnotated` uses `wait(timeout: 0)` on each). Checked by: nothing; no test mixes orders.
 
 **Late and concurrent answers**
 
 - A late failure against a newer clipboard: guard at `Clipboard.swift`.
 - A paste before the rendering finishes: waits, `Clipboard.swift`. Each answer logs `[clipboard] gave` or `[drag] gave` with how long the main thread waited.
 - A drop target that asks during the drag: answers from the kept PNG when it was ready (`[drag] cards=… ready=…`), else waits as a paste does.
-- Copy Drawing finishing after the person copied something else: overwrites it. ([editor-7](plausible-findings-run-to-toolbar.md#editor-7))
+- Copy on a card finishing after the person copied something else: overwrites it. ([editor-7](plausible-findings-run-to-toolbar.md#editor-7))
 
 ### DragSourceView press (implicit)
 

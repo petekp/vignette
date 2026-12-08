@@ -110,9 +110,10 @@ button names itself and shows its shortcut for as long as anything is selected. 
 while you are drawing. The cards stay selected and it comes back when you are done.
 
 - Cmd+C copies the selection as files, as paths in text, and as the first image's pixels. Chat apps
-  attach all of them, and terminals paste the paths.
+  attach all of them, and terminals paste the paths. A card you drew on copies its drawing drawn in,
+  and any other card copies its screenshot.
 - Option+Cmd+C copies only the paths.
-- Cmd+Shift+C copies with the drawing rendered in.
+- Cmd+Shift+C copies the screenshots as they are, without their drawings.
 - Cmd+Delete trashes the selection.
 - Return opens the card to draw on.
 
@@ -173,7 +174,7 @@ empty space with the selection tool, zooms in to twice the size on the point you
 the same gesture returns to the fitted size. A double-click on a text edits it instead.
 
 A card you drew on shows its drawing, however you left the editor. Reopen the card and the drawing
-is back. Cmd+Shift+C copies it without opening the editor.
+is back. Copy on the card, or Cmd+C, copies it without opening the editor.
 
 ## The shortcut
 
@@ -265,8 +266,8 @@ corner. Click it, or press Return, to open it in QuickTime Player, or in whichev
 opens movies with.
 
 Copy, Copy Paths, and Delete work on recordings. Stitch takes a recording's first frame, the
-picture its card shows. Draw and Copy Drawing work only on screenshots. With a recording in the
-selection, Draw is greyed in the strip, and hovering it says why. Their shortcuts beep. When every
+picture its card shows. Draw works only on screenshots. With a recording in the
+selection, Draw is greyed in the strip, and hovering it says why. Its shortcut beeps. When every
 selected card is a recording, Draw becomes Open.
 
 Cmd+C copies a recording as a file, which chat apps attach and terminals paste as its path. Draw on

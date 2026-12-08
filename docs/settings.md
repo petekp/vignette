@@ -176,7 +176,7 @@ the table says otherwise, so they look the same at any zoom.
 
 These set how every mark is drawn. The panel has them in its Marks and Notes sections. A change
 reaches every place marks are drawn at once: the editor, the cards, a card in flight, a stitch, a
-dragged card, and what Copy, Send and Copy Drawing render. Widths are in points of the drawing.
+dragged card, and what Copy, Send and a drag render. Widths are in points of the drawing.
 
 | Key | Default | What it sets |
 |---|---|---|

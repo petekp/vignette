@@ -1,6 +1,6 @@
 import AppKit
 
-// MARK: Copy Drawing, Done and Cmd+C
+// MARK: Copy, Done and Cmd+C
 
 extension AppDelegate {
     func copyPaths(_ shots: [Screenshot]) {
@@ -14,7 +14,7 @@ extension AppDelegate {
     /// note's text size.
     var copiedLayout: Rendering.Layout { .withComments(textSize: settings.data.ui.newTextSize) }
 
-    /// Copy Drawing: each card's drawing as it is now, without its resolved pins, rendered and written
+    /// Copy on a card and in the strip (`copy-annotated`): each card's drawing as it is now, without its resolved pins, rendered and written
     /// beside its screenshot, and the original file for a card without one. The queue renders these in the order asked, so
     /// once the last rendering is done every one is.
     func copyAnnotated(_ shots: [Screenshot]) {

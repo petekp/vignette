@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-/// Where Done, Send and Copy Drawing render: one at a time, off the main thread, straight at the
+/// Where Done, Send and Copy on a card render: one at a time, off the main thread, straight at the
 /// output size. One rendering of the largest capture holds two bitmaps of about 85 MB, so two never
 /// run at once.
 final class RenderingQueue: @unchecked Sendable {

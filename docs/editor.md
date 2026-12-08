@@ -568,7 +568,7 @@ The host sets what Return and Cmd+Return do from what its toolbar offers (`Edito
 
 ### The toolbar
 
-- The native toolbar shows the four tools, then one of three offers: Copy alone when there is no
+- The native toolbar shows the five tools, then one of three offers: Copy alone when there is no
   session to send to; Copy, the target session, a message field and Send; or a message field and
   Reply on a card that names the session it came from. Copy copies the drawing and closes the
   editor.
@@ -614,9 +614,9 @@ The host sets what Return and Cmd+Return do from what its toolbar offers (`Edito
 | Rectangle | R | `rectangle` |
 | Arrow | A | `arrow.up.right` |
 | Text | T | `textformat` |
+| Comment | C | none |
 
-- The editor reports the active tool.
-- The host can set the tool.
+- The editor reports the active tool, and the host can set it.
 
 ### Handing the drawing to the host
 
@@ -635,10 +635,10 @@ The host sets what Return and Cmd+Return do from what its toolbar offers (`Edito
 |---|---|
 | Copy | The screenshot with its marks, at the screenshot's exact pixel size, in its colour profile and with its DPI. With no drawing, the host copies the original file and writes nothing. |
 | Send | The same rendering, even with no marks, so the image keeps its orientation and DPI. No file is written. The editor stays open while it renders. Once the request is stored, the card goes home without a Copied notice, and a queue opens its next card. A failed rendering sends nothing, and the drawing stays as it is. |
-| Copy Drawing | The same rendering for each selected card, without opening them. A card without a drawing copies its own file. |
+| Copy on a card | The same rendering for each selected card, unopened. Without a drawing it copies the file. |
 | A card with a drawing, dragged out of the stack | The same rendering, started when the drag begins. A card without a drawing drops its own file. |
 
-- Renderings run off the main thread, one at a time, drawing straight at the output size. The
+- Renderings run off the main thread, one at a time, straight at the output size. The
   largest capture on this Mac is 3102 by 6780 px, about 85 MB as a bitmap.
 - Copy puts its rendering file's path on the clipboard at once as text, promises the PNG, a TIFF and
   the file, and sends the card home. The rendering fills the promise, and a paste that comes before
@@ -648,7 +648,7 @@ The host sets what Return and Cmd+Return do from what its toolbar offers (`Edito
   person deletes it. Copying again, deleting the source, or restarting Vignette leaves the completed
   result unchanged. The completion log gives its absolute path in a JSON `files=` array. Long source
   names are shortened.
-- A rendering that fails answers `unreadable-image` or `write-failed`. After Copy or Cmd+C, it also
+- A rendering that fails answers `unreadable-image` or `write-failed`. After Copy or Cmd+C it
   takes the clipboard and the card's Copied notice back, and the card says "Not copied" and why. A
   card that is not on screen comes up as the lone thumbnail to say it.
 
