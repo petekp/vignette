@@ -162,6 +162,16 @@ final class PendingRendering: @unchecked Sendable {
         whenDone(on: .main) { output in MainActor.assumeIsolated { handler(output) } }
     }
 
+    /// Calls `handler` on the main thread once every one of `renderings` is done, whatever order
+    /// they finish in.
+    static func whenAllDone(_ renderings: [PendingRendering], _ handler: @escaping @MainActor @Sendable () -> Void) {
+        guard let first = renderings.first else {
+            DispatchQueue.main.async { MainActor.assumeIsolated { handler() } }
+            return
+        }
+        first.whenDone { _ in whenAllDone(Array(renderings.dropFirst()), handler) }
+    }
+
     /// Calls `handler` on `queue` once the rendering is done.
     func whenDone(on queue: DispatchQueue, _ handler: @escaping @Sendable (Output) -> Void) {
         done.notify(queue: queue) { [self] in

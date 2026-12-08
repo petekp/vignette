@@ -15,42 +15,40 @@ extension AppDelegate {
     var copiedLayout: Rendering.Layout { .withComments(textSize: settings.data.ui.newTextSize) }
 
     /// Copy on a card and in the strip (`copy-annotated`): each card's drawing as it is now, without its resolved pins, rendered and written
-    /// beside its screenshot, and the original file for a card without one. The queue renders these in the order asked, so
-    /// once the last rendering is done every one is.
+    /// beside its screenshot, and the original file for a card without one. The clipboard takes them at once, with each rendering
+    /// promised as Done's is, and the renderings go ahead of any that has not started. The command answers, and the cards say
+    /// Copied, once every rendering is written; a card whose rendering failed says Not copied instead.
     func copyAnnotated(_ shots: [Screenshot]) {
         let ui = settings.data.ui, style = ui.textStyle, layout = copiedLayout
-        let renderings = shots.map { shot -> (shot: Screenshot, rendering: PendingRendering?, words: String?) in
+        let parts = shots.map { shot -> (shot: Screenshot, rendering: PendingRendering?, words: String?) in
             let drawing = drawings.current(of: shot.key, style: style)?.handedOver
             guard let drawing, !drawing.isEmpty else { return (shot, nil, nil) }
             return (shot, RenderingQueue.shared.render(drawing, imageAt: shot.url, output: .file,
-                                                       style: style, markStyle: ui.markStyle, layout: layout),
+                                                       style: style, markStyle: ui.markStyle, layout: layout, order: .first),
                     Pin.clipboardWords(of: drawing))
         }
-        if let last = renderings.compactMap(\.rendering).last {
-            last.whenDone { [weak self] _ in self?.finishCopyAnnotated(renderings) }
-        } else {
-            finishCopyAnnotated(renderings)
-        }
+        Clipboard.copy(parts.map { part -> Clipboard.Part in
+            guard let rendering = part.rendering else { return .file(part.shot.url) }
+            return .rendering(rendering, words: part.words)
+        })
+        PendingRendering.whenAllDone(parts.compactMap(\.rendering)) { [weak self] in self?.finishCopyAnnotated(parts) }
     }
 
-    private func finishCopyAnnotated(_ renderings: [(shot: Screenshot, rendering: PendingRendering?, words: String?)]) {
-        var urls: [URL] = [], words: [URL: String] = [:]
-        for (shot, rendering, pinWords) in renderings {
+    private func finishCopyAnnotated(_ parts: [(shot: Screenshot, rendering: PendingRendering?, words: String?)]) {
+        var urls: [URL] = [], failed = false
+        for (shot, rendering, _) in parts {
             guard let rendering else { urls.append(shot.url); continue }
             let output = rendering.wait(timeout: 0)
-            guard let file = output?.file else {
-                let failure = output?.failure ?? .writeFailed("no rendering")
-                Commands.error("copy-annotated", failure.code, "\(shot.url.lastPathComponent): \(failure)")
-                thumbnail.showNotCopied(shot, reason: failure.reason)
-                return
-            }
-            urls.append(file)
-            words[file] = pinWords
+            if let file = output?.file { urls.append(file); continue }
+            let failure = output?.failure ?? .writeFailed("no rendering")
+            Commands.error("copy-annotated", failure.code, "\(shot.url.lastPathComponent): \(failure)")
+            thumbnail.showNotCopied(shot, reason: failure.reason)
+            failed = true
         }
-        Clipboard.copyFiles(urls, words: words)
-        let drawn = renderings.filter { $0.rendering != nil }.count
+        guard !failed else { return }
+        let drawn = parts.filter { $0.rendering != nil }.count
         Commands.ok("copy-annotated", "files=\(RenderingQueue.paths(urls)); \(drawn) with annotations")
-        thumbnail.showCopied(renderings.map(\.shot))
+        thumbnail.showCopied(parts.map(\.shot))
     }
 
     /// Done: the rendering goes on the clipboard at once as a promise and the card goes home; the

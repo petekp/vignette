@@ -114,9 +114,9 @@
   `[app] removed <what> <path>` line.
 - Done, Send, Copy on a card (`copyAnnotated`) and a drag of a card with a drawing render on `RenderingQueue.shared`, one
   at a time, off the main thread: one rendering of the largest capture holds two bitmaps of about
-  85 MB. Done's rendering, and Cmd+C with nothing selected, go `.first`, ahead of any rendering that
-  has not started, because Done's clipboard is a promise. `Clipboard.copyRendering` puts the path on as text at once and promises
-  the PNG, the TIFF and the file URL; a paste that comes first waits for the rendering on the main
+  85 MB. Done's rendering, Cmd+C with nothing selected and Copy on a card go `.first`, ahead of any
+  rendering that has not started, because their clipboard is a promise. `Clipboard.copy` puts the paths on as text at once and
+  promises each rendering's PNG, TIFF and file URL, beside the file of each card without a drawing; a paste that comes first waits for the rendering on the main
   thread for up to 5 s, then gets nothing and logs `[clipboard] error`. The card goes home at once.
   A dragged card with a drawing carries the same item, its PNG rendered from the hover or press
   (`DragItems`). In a selection, the hovered or pressed card is rendered first, and at most two more
@@ -127,8 +127,8 @@
   A rendering that fails clears the clipboard, unless something else was copied since, and the card
   says "Not copied" and why in place of its Copied notice (`ThumbnailController.showNotCopied`,
   `Rendering.Failure.reason`). `[annotate] done files=["<absolute path>"] <n> bytes, copied` is
-  logged when the file is written. `copy-annotated` and drag completion report the same JSON
-  `files=` array. `RenderingQueue` allocates each result path and `PendingRendering` owns it;
+  logged when the file is written. `copy-annotated`, once every rendering is written, and drag
+  completion report the same JSON `files=` array. `RenderingQueue` allocates each result path and `PendingRendering` owns it;
   clipboard callers supply only the pending result. Completed files stay until the person deletes
   them. The source-name prefix respects filename and full-path limits, including the physical
   path behind directory symlinks, while keeping the full result id and `-annotated.png` suffix

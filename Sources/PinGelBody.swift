@@ -27,7 +27,6 @@ final class PinGelBody: NSView {
         didSet { if !isHidden, oldValue { place() } }
     }
 
-    /// Draws the body over `frame`, in the superview's coordinates, once for a change of look and frame together.
     /// Cuts the body to `outline`, in this view's coordinates, or shows all of it for nil.
     func cut(to outline: CGPath?) {
         CATransaction.begin()
@@ -38,6 +37,7 @@ final class PinGelBody: NSView {
         CATransaction.commit()
     }
 
+    /// Draws the body over `frame`, in the superview's coordinates, once for a change of look and frame together.
     func wear(_ tint: PinGel.Tint, dome: CGFloat, radius: CGFloat, sharp: PinGel.Corner?, frame: CGRect) {
         let changed = wearing.map({ $0.tint != tint || $0.dome != dome || $0.radius != radius || $0.sharp != sharp }) ?? true
         wearing = (tint, dome, radius, sharp)
