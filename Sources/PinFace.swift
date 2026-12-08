@@ -57,12 +57,12 @@ extension Pin {
 }
 
 extension MarkStyle {
-    /// This style with the agents' colour taken by `maker`'s brand when it has one (`Agent.brandColors`),
-    /// so a pin, its area and its line are drawn in it.
-    func painting(_ maker: PinMaker) -> MarkStyle {
-        guard case .agent(let name) = maker, let brand = Agent.brandColors[name] else { return self }
+    /// This style with `maker`'s side of the marks' colours taken by the pin's colour (`PinShading.color(of:)`),
+    /// so a pin, its area and its line are drawn in it: live ink's blue for the person, an agent's brand.
+    func painting(_ maker: PinMaker, resolved: Bool = false) -> MarkStyle {
         var style = self
-        style.agentColor = brand
+        let color = PinShading.color(of: maker, resolved: resolved, markStyle: self)
+        if maker.isAgent { style.agentColor = color } else { style.personColor = color }
         return style
     }
 }

@@ -82,6 +82,7 @@ final class PinHoverCard: NSView {
         glass.blendingMode = .behindWindow
         glass.state = .active
         glass.autoresizingMask = [.width, .height]
+        glass.wantsLayer = true
         clip.addSubview(glass)
         clip.addSubview(fill)
         clip.addSubview(content)
@@ -333,8 +334,8 @@ final class PinHoverCard: NSView {
         face.root.position = CGPoint(x: -(shown.room.minX + frame.minX), y: -(shown.room.minY + frame.minY))
         layer?.shadowOpacity = shadowOpacity * Float(ramp(0, 0.35))
         layer?.shadowPath = Self.outline(of: CGRect(origin: .zero, size: bounds.size), radius: radius, sharp: corner)
+        Self.cut(glass, to: bounds.size, radius: radius, sharp: corner)
         CATransaction.commit()
-        glass.maskImage = Self.mask(radius: radius, sharp: corner)
         glass.alphaValue = ramp(0, 0.35)
         fill.alphaValue = 1 - ramp(0.03, 0.35)
         fill.isHidden = fill.alphaValue == 0

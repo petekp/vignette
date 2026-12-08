@@ -123,8 +123,8 @@ The popover's comments and the hover card are in `pin-popover.md`.
   brand's colour (`Agent.brandColors`): Claude's is the fill of `claude.svg`, `#d97757`, and
   Codex's is black, as its one-colour logo is. Antigravity's is `#3b8bfd`, the blue that covers
   most of its arch. Another agent's pin is in `ui.agentColor`.
-  `MarkStyle.painting` swaps the brand in for the agents' colour, so every drawer keeps taking
-  `.agent`. On screen (`PinFace`), a person's pin wears its number. An agent's pin wears its logo
+  `MarkStyle.painting` puts the pin's colour in for its maker's, so every drawer keeps taking
+  `.person` or `.agent`. On screen (`PinFace`), a person's pin wears its number. An agent's pin wears its logo
   in the words' colour, or the first letter of its name when the bundle has no logo for it, or
   `Agent.fallbackSymbol` when it gave no name. A person's pin an agent answered also wears a dot
   that is that agent's avatar, its logo on its colour or Codex's black on white (`ui.pinOneColourLogoSize` of the dot across), on the rim across from the tip (`Pin.answeringAgent`).

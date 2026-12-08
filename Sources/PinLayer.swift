@@ -26,7 +26,8 @@ struct PinShading {
     /// The colour of a pin `maker` made: the person's live ink ice, or the agent's brand, and grey once resolved.
     static func color(of maker: PinMaker, resolved: Bool = false, markStyle: MarkStyle) -> SRGB {
         if resolved { return markStyle.pin.resolvedColor }
-        return maker.isAgent ? markStyle.painting(maker).agentColor : markStyle.pin.personColor
+        guard case .agent(let name) = maker else { return markStyle.pin.personColor }
+        return Agent.brandColors[name] ?? markStyle.agentColor
     }
 
     /// The colour a pin's gel wears over light content when it is not `ui.pinGelDeep` of `color(of:)`:

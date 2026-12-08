@@ -30,29 +30,28 @@ final class PinDrawingTests: XCTestCase {
         Pin(id: UUID(), number: number, place: place, comments: [Pin.Comment(text: text)])
     }
 
-    private func isBlue(_ image: NSBitmapImageRep, at point: CGPoint) -> Bool {
+    private func colour(_ image: NSBitmapImageRep, at point: CGPoint, is test: (CGFloat, CGFloat, CGFloat) -> Bool) -> Bool {
         guard let color = image.colorAt(x: Int(point.x), y: Int(point.y))?.usingColorSpace(.sRGB) else { return false }
-        return color.blueComponent > 0.8 && color.redComponent < 0.2
+        return test(color.redComponent, color.greenComponent, color.blueComponent)
     }
 
-    private func isWhite(_ image: NSBitmapImageRep, at point: CGPoint) -> Bool {
-        guard let color = image.colorAt(x: Int(point.x), y: Int(point.y))?.usingColorSpace(.sRGB) else { return false }
-        return min(color.redComponent, color.greenComponent, color.blueComponent) > 0.97
-    }
+    private func isBlue(_ image: NSBitmapImageRep, at point: CGPoint) -> Bool { colour(image, at: point) { $2 > 0.8 && max($0, $1) < 0.2 } }
+
+    private func isWhite(_ image: NSBitmapImageRep, at point: CGPoint) -> Bool { colour(image, at: point) { min($0, $1, $2) > 0.97 } }
 
     private func hasInk(_ image: NSBitmapImageRep, in rect: CGRect) -> Bool {
         stride(from: Int(rect.minX), to: Int(rect.maxX), by: 1).contains { x in
             stride(from: Int(rect.minY), to: Int(rect.maxY), by: 1).contains { y in
-                guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
-                return max(color.redComponent, color.greenComponent, color.blueComponent) < 0.3
+                colour(image, at: CGPoint(x: x, y: y)) { max($0, $1, $2) < 0.3 }
             }
         }
     }
 
-    private func isRed(_ image: NSBitmapImageRep, at point: CGPoint) -> Bool {
-        guard let color = image.colorAt(x: Int(point.x), y: Int(point.y))?.usingColorSpace(.sRGB) else { return false }
-        return color.redComponent > 0.6 && color.blueComponent < 0.4
+    private func isPinBlue(_ image: NSBitmapImageRep, at point: CGPoint) -> Bool {
+        colour(image, at: point) { $0 < 0.2 && abs($1 - 0.52) < 0.12 && $2 > 0.85 }
     }
+
+    private func isRed(_ image: NSBitmapImageRep, at point: CGPoint) -> Bool { colour(image, at: point) { $0 > 0.6 && $2 < 0.4 } }
 
     private func bodyPoint(of drawing: Drawing, at scale: CGFloat = 1) throws -> CGPoint {
         let pin = try XCTUnwrap(drawing.pins.first)
@@ -63,8 +62,8 @@ final class PinDrawingTests: XCTestCase {
     func testARenderingDrawsThePinsTeardropOverThePicture() throws {
         let (shot, drawing) = try pinned()
         let image = try XCTUnwrap(NSBitmapImageRep(data: Rendering.png(of: drawing, imageAt: shot, style: .standard, markStyle: .standard)))
-        XCTAssertTrue(isRed(image, at: try bodyPoint(of: drawing)))
-        XCTAssertFalse(isRed(image, at: CGPoint(x: 250, y: 50)))
+        XCTAssertTrue(isPinBlue(image, at: try bodyPoint(of: drawing)))
+        XCTAssertFalse(isPinBlue(image, at: CGPoint(x: 250, y: 50)))
     }
 
     func testAtZoomOneOnADrawingOfPointScaleOneTheEditorDrawsAPinsNumberOnThePixelsTheRenderingDraws() throws {
@@ -155,7 +154,7 @@ final class PinDrawingTests: XCTestCase {
         XCTAssertEqual(composed.badges[1].minY, plan.frames[1].minY * scale + composed.badges[1].height / 4, accuracy: 0.01)
         let image = try XCTUnwrap(NSBitmapImageRep(data: composed.png))
         let body = try bodyPoint(of: Drawing(key: "", pixels: drawing.pixels, pointScale: 1, marks: [], pins: [drawing.pins[1]]))
-        XCTAssertFalse(isRed(image, at: CGPoint(x: (plan.frames[0].minX + body.x) * scale, y: (plan.frames[0].minY + body.y) * scale)))
+        XCTAssertFalse(isPinBlue(image, at: CGPoint(x: (plan.frames[0].minX + body.x) * scale, y: (plan.frames[0].minY + body.y) * scale)))
     }
 
     func testAStitchIsRefusedWhenAPieceHoldingPinsCannotBeRead() throws {
@@ -184,8 +183,8 @@ final class PinDrawingTests: XCTestCase {
         XCTAssertEqual(image.pixelsWide, 300)
         XCTAssertGreaterThan(image.pixelsHigh, 200)
         XCTAssertTrue(isBlue(image, at: CGPoint(x: 250, y: 50)))
-        XCTAssertTrue(isRed(image, at: try bodyPoint(of: drawing)))
-        XCTAssertTrue(isRed(image, at: CGPoint(x: 17 + 24 * 0.2, y: 200 + 17 + 17 * 0.6 + 12)), "the row starts with the pin's teardrop")
+        XCTAssertTrue(isPinBlue(image, at: try bodyPoint(of: drawing)))
+        XCTAssertTrue(isPinBlue(image, at: CGPoint(x: 17 + 24 * 0.2, y: 200 + 17 + 17 * 0.6 + 12)), "the row starts with the pin's teardrop")
         XCTAssertTrue(hasInk(image, in: CGRect(x: 60, y: 200, width: 240, height: image.pixelsHigh - 200)), "the comment is written")
         XCTAssertTrue(isWhite(image, at: CGPoint(x: 290, y: image.pixelsHigh - 3)))
 
@@ -241,7 +240,7 @@ final class PinDrawingTests: XCTestCase {
         let drop = try XCTUnwrap(drawing.renderedTeardrops(markStyle: .standard).first)
         XCTAssertEqual(drop.drop.tip, CGPoint(x: 150, y: 66))
         let image = try XCTUnwrap(NSBitmapImageRep(data: Rendering.png(of: drawing, imageAt: shot, style: .standard, markStyle: .standard)))
-        XCTAssertTrue(isRed(image, at: CGPoint(x: 150, y: 78)))
+        XCTAssertTrue(isPinBlue(image, at: CGPoint(x: 150, y: 78)))
         XCTAssertTrue(isBlue(image, at: CGPoint(x: 150, y: 95)))
     }
 
@@ -249,8 +248,8 @@ final class PinDrawingTests: XCTestCase {
         let (shot, drawing) = try pinned(pins: [pin(1, .area(CGRect(x: 50, y: 50, width: 150, height: 100), tip: .topLeft))])
         let image = try XCTUnwrap(NSBitmapImageRep(data: Rendering.png(of: drawing, imageAt: shot, style: .standard, markStyle: .standard)))
         XCTAssertEqual(image.pixelsHigh, 200, "Send's picture is the screenshot's size")
-        XCTAssertTrue(isRed(image, at: CGPoint(x: 125, y: 150)))
-        XCTAssertTrue(isRed(image, at: CGPoint(x: 200, y: 100)))
+        XCTAssertTrue(isPinBlue(image, at: CGPoint(x: 125, y: 150)))
+        XCTAssertTrue(isPinBlue(image, at: CGPoint(x: 200, y: 100)))
         XCTAssertTrue(isBlue(image, at: CGPoint(x: 125, y: 100)))
     }
 
