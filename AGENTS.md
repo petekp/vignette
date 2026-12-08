@@ -1,12 +1,12 @@
 # Working on Vignette
 
 Vignette is meant to be modified. This file is the onboarding for a person or an agent: the
-guardrails, and a map to the rules and contracts in `docs/rules/`. The dated notes in `docs/`
+guardrails, and a map to `docs/rules/`. The dated notes in `docs/`
 hold the measurements and the reasoning; a rule points at its note. `docs/adr/` records the
 decisions that are hard to reverse, one file each, with what was weighed. Add one when a change
-makes such a decision, and mark the old one superseded when a change reverses it. A dated note or
+makes such a decision, and mark the old one superseded when one reverses it. A dated note or
 a superseded ADR says what was true when it was written: where one disagrees with `docs/rules/`
-or the code, the rule and the code are current.
+or the code, the rule and code are current.
 
 ## Before you change an area
 
@@ -128,10 +128,10 @@ These files hold code for several areas. Read the file for the part you change:
   of the app with its own bundle id, sets up a desktop with the game in Chrome and the trailer's own
   Claude Code in Ghostty, with the stage copy's plugin, drives every beat while it records the
   screen, and cuts the result from `beats.toml`. `trailer.py claude` signs that Claude Code in once.
-  A take takes over the screen for 5 to 8 minutes. `docs/trailer-pipeline-2026-09-26.md` says how.
+  A take holds the screen for 5 to 8 minutes. `docs/trailer-pipeline-2026-09-26.md` says how.
 - `Sources/Identity.swift` reads the bundle id, name, and URL scheme from the bundle and derives
   the log name, the status item's autosave name, the Application Support folder, and the Carbon
-  hotkey signature from them, so a fork renames things in project.yml only. A second launch of
+  hotkey signature from them, so a fork renames in project.yml only. A second launch of
   the same bundle id quits the older instance (`[app] replacing older instance`).
 
 ## The loop
@@ -139,7 +139,7 @@ These files hold code for several areas. Read the file for the part you change:
 Before you drive the app:
 
 - Launch a test copy with a scratch settings file: `open -g --env VIGNETTE_SETTINGS=<scratch> <app>`.
-  Never test against `~/.config/vignette/settings.json`, which is the user's real config.
+  Never test against `~/.config/vignette/settings.json`, the user's real config.
 - Read `[state]` before every key, click or command, and stop unless `app.bundle` is your build and
   `app.settingsFile` is your scratch file.
 - Every checkout builds the same bundle id, so with more than one build on the Mac LaunchServices
@@ -200,7 +200,7 @@ Before you drive the app:
   the scale says. `"ui": {"motion": 0}` makes the stack appear and leave at once, which is what a
   script wants. Every SwiftUI animation is a spring made by `Anim.spring` (`slideInCurve` "spring"
   included), and the AppKit tweens use `Tween`'s spring curve: an interrupted motion keeps its
-  velocity and blends into the new target instead of jumping. These ease instead: live ink's Core
+  velocity and blends into the new target. These ease instead: live ink's Core
   Animation layers and its popovers' fades (ADR 0027 says why for a closing popover), the fade-in of
   the panel that holds an answer's buttons (`LiveAnswerActions`), the note's target and return key
   moving to their row (`LiveNoteContent.layOut`), the toolbar's words giving way
@@ -216,13 +216,12 @@ Before you drive the app:
 - A type keeps a display's number, never an `NSScreen` (`docs/rules/stack.md`);
   `scripts/check-screen-stores.py` fails a stored one.
 - `scripts/check-app-activation.py` fails an app brought forward outside its list
-  (`docs/rules/send.md`).
+  (`docs/rules/send.md`); `scripts/check-image-decodes.py` a decode that skips the orientation flag
+  (`docs/rules/memory.md`).
 - `scripts/check-metal-libraries.py` fails `makeDefaultLibrary()` with no bundle; `scripts/check-gel-presenters.py`
   a drawable presented outside `InkClock` or `ALLOWED`.
 - `docs/glossary.md` is Vignette's vocabulary: screenshots and the corner, drawing, and the agent
-  loop. It says what each word means and what not to call it. Use its words in code, docs and
-  labels. The distinction it guards most is that an agent session is a conversation and a pane is
-  a place.
+  loop. It says what each word means and what not to call it; use its words in code, docs and labels. It guards most that an agent session is a conversation and a pane is a place.
 
 ## Build and signing
 
