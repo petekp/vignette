@@ -71,6 +71,7 @@ extension UITweaks {
         var pinHoverNameTextStyle = "subheadline" // the writer's name on the hover card
         var pinHoverWidth = 272.0        // the card a pin grows into under the pointer
         var pinHoverDuration = 0.2       // seconds it takes to grow
+        var pinHoverWait = 0.15          // seconds the pointer rests on a pin before its card grows
         var pinHoverRowGap = 1.5         // between its first line and its replies
         var pinHoverPastRim = 1.0        // how far the card reaches past the teardrop's rim, so the rim's soft edge stays under it
         var pinHoverShadowOpacity = 0.21

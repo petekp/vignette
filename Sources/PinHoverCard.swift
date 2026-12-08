@@ -1,5 +1,4 @@
 import AppKit
-import Collaboration
 
 /// The card a pin grows into in the editor while the pointer rests on it: the teardrop, rim and all,
 /// widened into a card whose tip stays its square corner unless the card turned away from an edge. Its
@@ -22,16 +21,36 @@ final class PinHoverCard: NSView {
     private let glass = NSVisualEffectView()
     private let content = FlippedView()
     private let rim = PinGelRim()
+    /// The teardrop's body, which the card starts as and which fades into the glass as it grows.
+    private let fill = PinGelBody()
+    /// The pin's number or logo, as its teardrop in the editor wears it, which fades as the card grows.
+    private let face = PinLayer(scale: 2, body: false)
+    private let faceHolder = FlippedView()
     private let avatar = NSImageView()
     private let name = NSTextField(labelWithString: ""), time = NSTextField(labelWithString: "")
     private let firstLine = NSTextField(labelWithString: ""), replies = NSTextField(labelWithString: "")
-    /// `start` is the teardrop's square widened by its rim, which the card grows from, and `room` the
-    /// panel's rect. All three are in the editor's coordinates.
-    private var shown: (words: Words, maker: PinMaker, start: CGRect, card: CGRect, room: CGRect)?
+    /// `start` is the teardrop's square, which the card grows from, `body` that square widened by its rim,
+    /// whose radius the card's corners take, and `room` the panel's rect. All are in the editor's coordinates.
+    private var shown: (words: Words, maker: PinMaker, start: CGRect, body: CGRect, card: CGRect, room: CGRect)?
+    private var rimColors: (color: SRGB, deep: SRGB?)?
+    private var fillLook: (tint: PinGel.Tint, dome: CGFloat, sharp: PinGel.Corner)?
+    private var shadowOpacity: Float = 0
+    /// Whether the card is growing, or grown, rather than going back into its teardrop.
+    private var growing = false
+    /// Whether the card draws its pin's teardrop, which the editor leaves out meanwhile.
+    private(set) var coversTeardrop = false
+    /// Called when the card starts or stops drawing its pin's teardrop.
+    var onCovering: (() -> Void)?
+    private var pendingClose: DispatchWorkItem?
+    /// When the panel last came on screen.
+    private var orderedInAt: CFTimeInterval = 0
     /// The card's corner at the teardrop's tip: on its right, at its bottom. It is drawn square unless
     /// the card turned away from an edge of the view.
     private var tipCorner = (right: false, bottom: true), sharp = true
-    private lazy var growth = Tween(initial: 0) { [weak self] progress in self?.grow(to: progress) }
+    private lazy var growth = Tween(initial: 0) { [weak self] progress in
+        self?.grow(to: progress)
+        self?.cover()
+    }
     /// Called with each move of the pointer while the card is on screen, over this app's windows or any
     /// other app's.
     var onPointerMoved: ((NSEvent) -> Void)?
@@ -59,13 +78,17 @@ final class PinHoverCard: NSView {
         layer?.shadowColor = NSColor.black.cgColor
         clip.clipsToBounds = true
         clip.autoresizingMask = [.width, .height]
-        addSubview(clip)
         glass.material = .popover
         glass.blendingMode = .behindWindow
         glass.state = .active
         glass.autoresizingMask = [.width, .height]
         clip.addSubview(glass)
+        clip.addSubview(fill)
         clip.addSubview(content)
+        addSubview(clip)
+        faceHolder.wantsLayer = true
+        faceHolder.layer?.addSublayer(face.root)
+        addSubview(faceHolder)
         addSubview(rim)
         content.addSubview(avatar)
         avatar.imageScaling = .scaleProportionallyUpOrDown
@@ -87,19 +110,32 @@ final class PinHoverCard: NSView {
     override func isAccessibilityElement() -> Bool { false }
     override func accessibilityChildren() -> [Any]? { [] }
 
-    /// Shows `pin` growing out of its teardrop, whose square is `body` in `editor`'s coordinates, facing
-    /// `orientation`. The card covers the teardrop and its rim and reaches the way the body faces from the
-    /// tip, past the editor's frame if need be, or the other way on an axis where that would leave the
-    /// screen's visible frame and the other way would not.
-    func show(_ pin: Pin, body square: CGRect, orientation: PinTeardrop.Orientation, in editor: NSView) {
+    /// Shows `pin` growing out of `teardrop`, as the editor places it in `editor`'s coordinates, its gel
+    /// tinted `tint`. The card starts as the teardrop, covers it and its rim, and reaches the way the body
+    /// faces from the tip, past the editor's frame if need be, or the other way on an axis where that would
+    /// leave the screen's visible frame and the other way would not.
+    func show(_ pin: Pin, teardrop: PinTeardrop, tint: PinGel.Tint, in editor: NSView) {
         guard let window = editor.window else { return }
+        let square = teardrop.square, orientation = teardrop.orientation
         closesAfterPress = false
+        pendingClose?.cancel()
+        pendingClose = nil
+        growing = true
+        panel.alphaValue = 1
         watchPointer()
         let onScreen = window.convertToScreen(editor.convert(square, to: nil))
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: onScreen.midX, y: onScreen.midY)) }) ?? window.screen else { return }
         let bounds = editor.convert(window.convertFromScreen(screen.visibleFrame), from: nil)
         let words = Words(pin, now: Date()), ui = Settings.shared.data.ui, style = ui.markStyle.pin
         wearLook(ui)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        face.setScale(window.backingScaleFactor)
+        face.show(teardrop, maker: pin.maker, resolved: pin.isResolved, face: PinFace(pin.maker), answeringAgent: pin.answeringAgent,
+                  pointScale: 1, markStyle: ui.markStyle)
+        CATransaction.commit()
+        let teardropTip = PinGel.Corner(right: teardrop.tip.x > square.midX, bottom: teardrop.tip.y > square.midY)
+        fillLook = (tint, square.height / 2 * style.gelDome, teardropTip)
         let rim = style.side > 0 ? square.height * style.rimWidth / style.side : 0
         let body = square.insetBy(dx: -(rim + ui.pinHoverPastRim), dy: -(rim + ui.pinHoverPastRim))
         let size = measure(words, maker: pin.maker, width: max(ui.pinHoverWidth, body.width), least: body.height)
@@ -115,20 +151,21 @@ final class PinHoverCard: NSView {
         let room = body.union(card).insetBy(dx: -shadowRoom, dy: -shadowRoom)
         let panelFrame = window.convertToScreen(editor.convert(room, to: nil))
         if panel.frame != panelFrame { panel.setFrame(panelFrame, display: false) }
-        if panel.parent !== window { window.addChildWindow(panel, ordered: .above) }
-        guard shown.map({ $0.words != words || $0.maker != pin.maker || $0.start != body || $0.card != card }) ?? true else {
+        if panel.parent !== window {
+            window.addChildWindow(panel, ordered: .above)
+            orderedInAt = CACurrentMediaTime()
+        }
+        rimColors = (PinShading.color(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle),
+                     PinShading.deepColor(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle))
+        guard shown.map({ $0.words != words || $0.maker != pin.maker || $0.start != square || $0.body != body || $0.card != card }) ?? true else {
+            grow(to: growth.value)
             growth.animate(to: 1, duration: Settings.shared.motionUI.pinHoverDuration)
             return
         }
         tipCorner = (right: !right, bottom: up)
         sharp = right == facesRight && up == facesUp
-        shown = (words, pin.maker, body, card, room)
+        shown = (words, pin.maker, square, body, card, room)
         content.frame.size = card.size
-        glass.maskImage = Self.mask(radius: body.height / 2, sharp: sharp ? tipCorner : nil)
-        let tip = PinGel.Corner(right: tipCorner.right, bottom: tipCorner.bottom)
-        self.rim.wear(PinShading.color(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle),
-                      deep: PinShading.deepColor(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle),
-                      radius: body.height / 2, sharp: sharp ? tip : nil)
         grow(to: growth.value)
         growth.animate(to: 1, duration: Settings.shared.motionUI.pinHoverDuration)
     }
@@ -139,7 +176,7 @@ final class PinHoverCard: NSView {
         set { room.onPress = newValue }
     }
 
-    /// The teardrop's square widened by its rim, in the editor's coordinates.
+    /// The teardrop's square, in the editor's coordinates.
     var teardrop: CGRect? { shown?.start }
 
     /// Whether `point`, in the editor's coordinates, is on the card as it is drawn now, growing or going.
@@ -148,23 +185,69 @@ final class PinHoverCard: NSView {
         return frame.offsetBy(dx: shown.room.minX, dy: shown.room.minY).contains(point)
     }
 
-    /// Goes back into the teardrop, then off the screen.
+    /// Whether the card is on screen, growing, grown or going back into its teardrop.
+    var isOnScreen: Bool { panel.isVisible && panel.alphaValue > 0 && superview != nil }
+
+    /// Goes back into the teardrop, hands the teardrop back to the editor, then goes off the screen.
     func leave() {
-        growth.animate(to: 0, duration: Settings.shared.motionUI.pinHoverDuration) { [weak self] in self?.close() }
+        growing = false
+        growth.animate(to: 0, duration: Settings.shared.motionUI.pinHoverDuration) { [weak self] in self?.handBack() }
     }
 
     /// Goes off the screen at once.
     func close() {
+        pendingClose?.cancel()
+        pendingClose = nil
+        growing = false
         growth.stop()
         stopWatchingPointer()
         if room.pressing {
             panel.alphaValue = 0
             closesAfterPress = true
+        } else {
+            panel.parent?.removeChildWindow(panel)
+            panel.orderOut(nil)
+            removeFromSuperview()
+        }
+        uncover()
+    }
+
+    /// How long the card stays on screen as the teardrop after the editor draws the teardrop again. The
+    /// card and the editor draw in two windows, which can reach the screen a frame apart, so for that time
+    /// both draw the same teardrop instead of neither drawing it.
+    private static let handOver: TimeInterval = 0.05
+
+    private func handBack() {
+        let close = DispatchWorkItem { [weak self] in
+            guard let self, !self.growing else { return }
+            self.close()
+        }
+        pendingClose = close
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.handOver, execute: close)
+        uncover()
+    }
+
+    /// How long after its panel comes on screen the card waits before taking the teardrop from the editor,
+    /// so the panel's first frame, which draws the teardrop, is not the frame the editor leaves it out.
+    private static let firstFrame: TimeInterval = 1.0 / 60
+
+    /// Takes the teardrop from the editor once the card has drawn it on screen. The card covers the
+    /// teardrop from then on, so a frame where the editor still draws it does not show.
+    private func cover() {
+        guard growing, !coversTeardrop, isOnScreen else { return }
+        let early = orderedInAt + Self.firstFrame - CACurrentMediaTime()
+        guard early <= 0 else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + early) { [weak self] in self?.cover() }
             return
         }
-        panel.parent?.removeChildWindow(panel)
-        panel.orderOut(nil)
-        removeFromSuperview()
+        coversTeardrop = true
+        onCovering?()
+    }
+
+    private func uncover() {
+        guard coversTeardrop else { return }
+        coversTeardrop = false
+        onCovering?()
     }
 
     func pressEnded() {
@@ -222,7 +305,7 @@ final class PinHoverCard: NSView {
         time.font = ui.pinDetailFont
         firstLine.font = ui.pinWordsFont
         replies.font = ui.pinDetailFont
-        layer?.shadowOpacity = Float(min(max(ui.pinHoverShadowOpacity, 0), 1))
+        shadowOpacity = Float(min(max(ui.pinHoverShadowOpacity, 0), 1))
         layer?.shadowRadius = ui.pinHoverShadowRadius
         layer?.shadowOffset = CGSize(width: 0, height: -ui.pinHoverShadowOffset)
     }
@@ -232,107 +315,45 @@ final class PinHoverCard: NSView {
         max(24, 2 * (ui.pinHoverShadowRadius + abs(ui.pinHoverShadowOffset)))
     }
 
-    /// A writer's avatar. The person's is their macOS account picture, or their initial on their pins'
-    /// colour when the account has none. An agent's is what its pin wears (`PinFace`) on its pins'
-    /// colour: its logo, or the first letter of its name, in the words' colour. `avatar` is layer-backed
-    /// and round. An agent with a one-colour logo has its own avatar (`Agent.oneColourAvatar`). The
-    /// pin's popover shows the same beside each comment.
-    static func paint(_ avatar: NSImageView, as maker: PinMaker) {
-        let style = Settings.shared.data.ui.markStyle.painting(maker)
-        avatar.layer?.masksToBounds = true
-        switch (maker, PinFace(maker)) {
-        case (.person, _):
-            avatar.image = accountPicture ?? letter(accountInitial, on: style.pin.personColor, in: style.wordColor)
-        case (.agent, .letter(let first)):
-            avatar.image = letter(first, on: style.agentColor, in: style.wordColor)
-        case (.agent(let agent), _):
-            let look = Agent.oneColourAvatar(maker, style: style.pin) ?? (fill: style.agentColor, ink: style.wordColor, logoSize: style.pin.logoSize)
-            avatar.image = logo(agent, on: look.fill, in: look.ink, filling: look.logoSize)
-        }
-    }
-
-    /// The picture of the macOS account the app runs in, as Users & Groups shows it.
-    private static let accountPicture = CBIdentity(name: NSUserName(), authority: .default())?.image
-
-    private static let accountInitial: String = {
-        let name = NSFullUserName().isEmpty ? NSUserName() : NSFullUserName()
-        return name.first.map { String($0).uppercased() } ?? "?"
-    }()
-
-    /// `letter` centred on a square of `fill`, which the avatar's round layer clips to a coin.
-    private static func letter(_ letter: String, on fill: SRGB, in color: SRGB) -> NSImage {
-        NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
-            NSColor(srgbRed: fill.red, green: fill.green, blue: fill.blue, alpha: 1).setFill()
-            rect.fill()
-            let words = NSAttributedString(string: letter, attributes: [
-                .font: NSFont.systemFont(ofSize: rect.height * Settings.shared.data.ui.pinAvatarLetterSize, weight: .semibold),
-                .foregroundColor: NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1),
-            ])
-            let size = words.size()
-            words.draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
-            return true
-        }
-    }
-
-    /// The logo of the agent named `name` (`AgentLogos`, the fallback symbol for one without a name) in
-    /// `color`, `fraction` of the side across as on its pin, centred on a square of `fill`, which the
-    /// avatar's round layer clips to a coin.
-    private static func logo(_ name: String, on fill: SRGB, in color: SRGB, filling fraction: CGFloat) -> NSImage {
-        NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
-            NSColor(srgbRed: fill.red, green: fill.green, blue: fill.blue, alpha: 1).setFill()
-            rect.fill()
-            guard let shape = AgentLogos.shared.image(for: name), let ctx = NSGraphicsContext.current?.cgContext else { return true }
-            let side = rect.width * fraction
-            let box = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
-            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-            ctx.draw(shape, in: box)
-            ctx.setBlendMode(.sourceIn)
-            ctx.setFillColor(NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1).cgColor)
-            ctx.fill(box)
-            ctx.endTransparencyLayer()
-            return true
-        }
-    }
-
-    /// The card `progress` of the way from the teardrop to its whole size, the avatar and words fading in.
+    /// The card `progress` of the way from the teardrop to its whole size. It starts as the teardrop, its
+    /// fill and number on, and as it grows the fill gives way to the glass, the rim comes in, the number
+    /// goes, and the card's rows come in from the top, the writer first.
     private func grow(to progress: CGFloat) {
         guard let shown else { return }
         let p = min(max(progress, 0), 1)
         func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
+        func ramp(_ from: CGFloat, _ to: CGFloat) -> CGFloat { min(max((p - from) / (to - from), 0), 1) }
         frame = CGRect(x: mix(shown.start.minX, shown.card.minX) - shown.room.minX, y: mix(shown.start.minY, shown.card.minY) - shown.room.minY,
                        width: mix(shown.start.width, shown.card.width), height: mix(shown.start.height, shown.card.height))
-        clip.frame = bounds
-        rim.frame = bounds
-        content.frame.origin = CGPoint(x: tipCorner.right ? bounds.width - shown.card.width : 0,
-                                       y: tipCorner.bottom ? bounds.height - shown.card.height : 0)
-        panel.alphaValue = min(1, p * 2)
-        content.alphaValue = p
-        layer?.shadowPath = Self.outline(of: CGRect(origin: .zero, size: bounds.size), radius: shown.start.height / 2, sharp: nil)
-    }
-
-    /// The card's outline: a rounded rect whose corner `sharp`, at the tip, is square, as the teardrop's
-    /// is, in a space whose y runs down, so `bottom` is the greatest y.
-    private static func outline(of rect: CGRect, radius: CGFloat, sharp: (right: Bool, bottom: Bool)?) -> CGPath {
-        let r = min(radius, rect.width / 2, rect.height / 2)
-        let path = CGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil)
-        guard let sharp else { return path }
-        let corner = CGRect(x: sharp.right ? rect.maxX - r : rect.minX, y: sharp.bottom ? rect.maxY - r : rect.minY, width: r, height: r)
-        return path.union(CGPath(rect: corner, transform: nil))
-    }
-
-    /// The glass's mask, `outline` drawn in an image whose y runs down, as the card's does, stretched
-    /// between its corners.
-    private static func mask(radius: CGFloat, sharp: (right: Bool, bottom: Bool)?) -> NSImage {
-        let side = 2 * radius + 1
-        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { rect in
-            NSGraphicsContext.current?.cgContext.addPath(outline(of: rect, radius: radius, sharp: sharp))
-            NSColor.black.setFill()
-            NSGraphicsContext.current?.cgContext.fillPath()
-            return true
+        let radius = mix(shown.start.height / 2, shown.body.height / 2), corner = sharp ? tipCorner : nil
+        for view in [clip, faceHolder] as [NSView] { view.frame = bounds }
+        content.frame.origin = CGPoint(x: tipCorner.right ? bounds.width - shown.card.width : 0, y: 0)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        face.root.position = CGPoint(x: -(shown.room.minX + frame.minX), y: -(shown.room.minY + frame.minY))
+        layer?.shadowOpacity = shadowOpacity * Float(ramp(0, 0.35))
+        layer?.shadowPath = Self.outline(of: CGRect(origin: .zero, size: bounds.size), radius: radius, sharp: corner)
+        CATransaction.commit()
+        glass.maskImage = Self.mask(radius: radius, sharp: corner)
+        glass.alphaValue = ramp(0, 0.35)
+        fill.alphaValue = 1 - ramp(0.03, 0.35)
+        fill.isHidden = fill.alphaValue == 0
+        if let fillLook {
+            fill.wear(fillLook.tint, dome: fillLook.dome, radius: radius, sharp: fillLook.sharp, frame: bounds)
+            // A card turned away from an edge grows away from the teardrop's tip, and its glass has no square
+            // corner, so the body's square corner rounds as the body fades.
+            fill.cut(to: sharp ? nil : Self.outline(of: CGRect(origin: .zero, size: bounds.size), radius: radius, corner: fillLook.sharp,
+                                                    cornerRadius: radius * ramp(0, 0.35)))
         }
-        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        image.resizingMode = .stretch
-        return image
+        if let rimColors {
+            rim.wear(rimColors.color, deep: rimColors.deep, radius: radius, sharp: corner.map { PinGel.Corner(right: $0.right, bottom: $0.bottom) },
+                     frame: bounds)
+        }
+        rim.alphaValue = ramp(0, 0.3)
+        faceHolder.alphaValue = 1 - ramp(0, 0.2)
+        for label in [avatar, name, time] as [NSView] { label.alphaValue = ramp(0.2, 0.7) }
+        firstLine.alphaValue = ramp(0.3, 0.8)
+        replies.alphaValue = ramp(0.4, 0.9)
     }
 }
 

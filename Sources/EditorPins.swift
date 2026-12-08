@@ -32,6 +32,7 @@ final class EditorPins {
     /// stands out more by `PinStyle.gelDeepMargin`, so a zoom, which changes the picture under a
     /// teardrop, cannot flip it back and forth. A new picture or new colours judge it afresh.
     private var shownTints: [TintedShape: PinGel.Tint] = [:]
+    private var shownTeardrops: [Pin.ID: (shape: PinTeardrop, tint: PinGel.Tint)] = [:]
 
     private enum TintedShape: Hashable {
         case outline(Pin.ID), teardrop(Pin.ID), cluster([Pin.ID]), ring(Pin.ID), corners(Pin.ID)
@@ -46,6 +47,8 @@ final class EditorPins {
         let handles: EditorCore.PinCorners?
         let markStyle: MarkStyle
         let transform: CGAffineTransform
+        /// The pins whose hover card covers their teardrop and draws it itself, which the editor leaves out.
+        var covered: Set<Pin.ID> = []
 
         /// Whether the picture moved since `earlier`, as in a zoom's step, or a pin both show is in another
         /// place, as in a drag or a nudge.
@@ -113,19 +116,21 @@ final class EditorPins {
         var faces: [CALayer] = []
         let kept = Set(teardrops.map(\.0.id))
         drops = drops.filter { kept.contains($0.key) }
+        shownTeardrops = [:]
         for (drop, teardrop) in teardrops {
+            let tint = judged(.teardrop(drop.id)) {
+                .pin(drop.maker, resolved: drop.resolved, over: teardrop.square.applying(toImage), backdrop: backdrop, markStyle: what.markStyle,
+                     wasDeep: $0)
+            }
+            shownTeardrops[drop.id] = (teardrop, tint)
+            guard !what.covered.contains(drop.id) else { continue }
             let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
-            shapes.append(.body(of: teardrop, dome: teardrop.square.height / 2 * style.gelDome,
-                                tint: judged(.teardrop(drop.id)) {
-                                    .pin(drop.maker, resolved: drop.resolved, over: teardrop.square.applying(toImage), backdrop: backdrop,
-                                         markStyle: what.markStyle, wasDeep: $0)
-                                }))
+            shapes.append(.body(of: teardrop, dome: teardrop.square.height / 2 * style.gelDome, tint: tint))
             face.show(teardrop, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
                       pointScale: 1, markStyle: what.markStyle)
             drops[drop.id] = face
             faces.append(face.root)
         }
-
         let grouped = Set(what.placement.clusters.map(\.pins))
         clusters = clusters.filter { grouped.contains($0.key) }
         for cluster in what.placement.clusters {
@@ -170,6 +175,10 @@ final class EditorPins {
         let layers = [gel, handleCores] + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
     }
+
+    /// Pin `id`'s teardrop as the editor last placed it, in the view's coordinates, and its gel's tint,
+    /// drawn or covered by its card.
+    func teardrop(of id: Pin.ID) -> (shape: PinTeardrop, tint: PinGel.Tint)? { shownTeardrops[id] }
 
     /// A selected pin's ring over `rect` of the editor: its deep colour (`PinShading.ringDeepColor`) where that
     /// stands out more from the picture there, and its own, white, elsewhere, so it stands apart from every

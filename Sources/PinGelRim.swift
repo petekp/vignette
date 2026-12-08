@@ -13,7 +13,6 @@ final class PinGelRim: NSView {
     init() {
         super.init(frame: .zero)
         wantsLayer = true
-        autoresizingMask = [.width, .height]
         gel.host = self
         layer?.addSublayer(gel)
         setAccessibilityElement(false)
@@ -23,10 +22,13 @@ final class PinGelRim: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func wear(_ color: SRGB, deep: SRGB?, radius: CGFloat, sharp: PinGel.Corner?) {
-        guard wearing.map({ $0.color != color || $0.deep != deep || $0.radius != radius || $0.sharp != sharp }) ?? true else { return }
+    /// Draws the rim over `frame`, in the superview's coordinates, once for a change of look and frame together.
+    func wear(_ color: SRGB, deep: SRGB?, radius: CGFloat, sharp: PinGel.Corner?, frame: CGRect) {
+        let changed = wearing.map({ $0.color != color || $0.deep != deep || $0.radius != radius || $0.sharp != sharp }) ?? true
         wearing = (color, deep, radius, sharp)
-        place()
+        let resized = frame.size != self.frame.size
+        self.frame = frame
+        if changed, !resized { place() }
     }
 
     override func setFrameSize(_ newSize: NSSize) {
