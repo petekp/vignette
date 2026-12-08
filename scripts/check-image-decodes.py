@@ -40,7 +40,7 @@ ALLOWED = {
         "(`orientation` below the decode), so the output is upright"),
     ("ScreenshotWatcher+Files.swift", "isCompleteImage"): (1,
         "decodes once to see that the file is whole and hands on no pixels"),
-    ("Thumbnailer.swift", "png"): (2,
+    ("Thumbnailer+PNG.swift", "png"): (2,
         "the two `png(from:)` overloads decode as stored only when `turned` found no flag to apply and the "
         "file is already upright"),
     ("MarkRendering.swift", "bitmap"): (1,
