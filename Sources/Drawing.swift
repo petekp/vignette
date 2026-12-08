@@ -75,8 +75,8 @@ struct Drawing: Equatable {
         pins.contains { Pin.Resolution.isWritten(($0 as? [String: Any])?["resolved"] ?? nil) }
     }
 
-    /// The drawing as Copy, Done, a drag, Copy Drawing's rendering and Send carry it: without its resolved
-    /// pins, whose asks are done. A stitch and Copy Drawing's paste inside Vignette keep them.
+    /// The drawing as Copy, Done, a drag, Copy's rendering and Send carry it: without its resolved
+    /// pins, whose asks are done. A stitch and Copy's paste inside Vignette keep them.
     var handedOver: Drawing {
         var drawing = self
         drawing.pins.removeAll(where: \.isResolved)

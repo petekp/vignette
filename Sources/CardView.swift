@@ -124,7 +124,7 @@ struct CardView: View, Equatable {
         // Copy in the bottom-left corner, delete in the bottom-right, both as icons; Copy says its
         // name while the cursor is on it. A click anywhere else on the card draws.
         .overlay(alignment: .bottomLeading) {
-            if showsButtons, let copy = Config.action(id: "copy"), let symbol = copy.symbol {
+            if showsButtons, let copy = Config.action(id: "copy-annotated"), let symbol = copy.symbol {
                 RevealButton(symbol: symbol, label: copy.label, ui: ui, hitSlop: CardView.hitSlop(.bottomLeading)) { model.onAction(copy, [card]) }
                     .onHover { model.overControl = $0 }
                     .padding(CardView.buttonPad)

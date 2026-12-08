@@ -10,7 +10,7 @@
   with the file. A send still in its grace when the file went stays cancelled, and an agent reply's
   record stays marked removed. Undoing Stitch moves the stitched file to the Trash and brings back
   the cards it took out of the column; redoing it puts the file back and takes them out again.
-- Copy, Copy Paths, Copy Drawing, Draw, Open, a selection, a scroll, a dismissal and a drag out
+- Copy, Copy Without Drawing, Copy Paths, Draw, Open, a selection, a scroll, a dismissal and a drag out
   change no file the stack owns, so they make no step, and Don't send is already the undo of a
   send. No stack action renames a file. A rename in Finder is Finder's to undo, and the steps follow
   it to the new name.

@@ -28,7 +28,7 @@ The popover's comments and the hover card are in `pin-popover.md`.
 - A PNG rendering draws pins as `Drawing.renderedTeardrops` places them, since its reader cannot
   hover. It outlines every area in its pin's colour. A body that would overlap an earlier pin's
   body or a piece number tries its other orientations, then moves clear, and a line in the pin's
-  colour joins it to its place. Copy (Done, Cmd+C), Copy Drawing, a drag and a stitch's first copy
+  colour joins it to its place. Copy (Done, Cmd+C), Copy on a card, a drag and a stitch's first copy
   render `Rendering.Layout.withComments`. A drawing with pins then gets its comments listed below
   a wide screenshot or right of a tall one (`CommentList`), and the clipboard's text is each path
   followed by its pins' words (`Pin.clipboardWords`). The list's area is capped, so a rendering's
@@ -171,7 +171,7 @@ The popover's comments and the hover card are in `pin-popover.md`.
   the pin in its own step, since it asks again. The hover card adds "Resolved by …" after the
   replies. VoiceOver says "resolved" after a resolved pin's name, and offers Resolve or Reopen as an
   action on the pin. The canvas has no contextual menu, so neither is in one.
-- Copy (Done, Cmd+C), Copy Drawing, a drag, a stitch's first copy and Send leave resolved pins out
+- Copy (Done, Cmd+C), Copy on a card, a drag, a stitch's first copy and Send leave resolved pins out
   (`Drawing.handedOver`). A rendering, the clipboard's words, Send's line and `pins.json` then hold
   only open pins, and a drawing with no marks whose pins are all resolved copies the screenshot
   itself. Copied items pasted inside Vignette (`CopiedItems`) and a stitch's drawing keep resolved
