@@ -124,7 +124,9 @@
   (`NSDesktopFolderUsageDescription` and the Documents and Downloads keys).
   `docs/install-2026-09-24.md` has the measurements. Copying puts the image's own bytes on the
   pasteboard under its own type, `public.jpeg` for a JPEG, and promises the TIFF, and the PNG when
-  the image is not one. Both are made only when a paste target asks.
+  the image is not one. Both are made only when a paste target asks, with any orientation flag
+  applied to their pixels (`Thumbnailer.png(from:)`, `NSImage(data:)`), since a paste target may
+  ignore the flag. An agent's reply image is converted the same way.
 - The main thread never reads a file that iCloud Drive has taken off the Mac. With Optimize Mac
   Storage on, an old file in an iCloud Desktop or Documents folder is a placeholder
   (`SF_DATALESS`), and any read of it, ImageIO's header or AVFoundation's asset, downloads all of
