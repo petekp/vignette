@@ -2,7 +2,7 @@
 # Regenerates the Xcode project and builds the app.
 # `--test` first runs scripts/check-agent-folders.py, scripts/check-app-data-paths.py and
 # scripts/check-display-links.py, scripts/check-metal-libraries.py, scripts/check-gel-presenters.py,
-# scripts/check-screen-stores.py, scripts/check-app-activation.py,
+# scripts/check-screen-stores.py, scripts/check-app-activation.py, scripts/check-image-decodes.py,
 # scripts/check-animations.py, scripts/check-agents-map.py, scripts/check-map-line-numbers.py,
 # scripts/check-site-js.py (needs deno) and scripts/check-python-unused.py (needs pyflakes or uvx),
 # then the VignetteTests unit tests
@@ -25,7 +25,7 @@ while (( $# )); do
   shift
 done
 cd "$(dirname "$0")/.."
-if $run_tests; then python3 scripts/check-agent-folders.py; python3 scripts/check-app-data-paths.py; python3 scripts/check-display-links.py; python3 scripts/check-metal-libraries.py; python3 scripts/check-gel-presenters.py; python3 scripts/check-screen-stores.py; python3 scripts/check-app-activation.py; python3 scripts/check-animations.py; python3 scripts/check-agents-map.py; python3 scripts/check-map-line-numbers.py; python3 scripts/check-site-js.py; python3 scripts/check-python-unused.py; fi
+if $run_tests; then python3 scripts/check-agent-folders.py; python3 scripts/check-app-data-paths.py; python3 scripts/check-display-links.py; python3 scripts/check-metal-libraries.py; python3 scripts/check-gel-presenters.py; python3 scripts/check-screen-stores.py; python3 scripts/check-app-activation.py; python3 scripts/check-image-decodes.py; python3 scripts/check-animations.py; python3 scripts/check-agents-map.py; python3 scripts/check-map-line-numbers.py; python3 scripts/check-site-js.py; python3 scripts/check-python-unused.py; fi
 scheme=$(sed -n 's/^name: *//p' project.yml)
 xcodegen generate >/dev/null   # also writes Info.plist
 # The git stamp (CFBundleVersion, VignetteBuild) is a build phase in project.yml.

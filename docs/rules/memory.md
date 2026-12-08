@@ -28,3 +28,10 @@
   or focused. Text bitmaps are capped by their
   owner's plan (the `MarkLayers` rule in `docs/rules/editor-and-drawings.md`), and renderings run one at a time (`RenderingQueue`). A
   stitch decodes one piece at a time and draws at the capped output size.
+- Every image decode honours the file's EXIF orientation flag, or the picture shows sideways: the
+  editor's frame and `Thumbnailer.png(from:)` each shipped that bug. Decode with
+  `CGImageSourceCreateThumbnailAtIndex` and `kCGImageSourceCreateThumbnailWithTransform: true`.
+  `scripts/check-image-decodes.py`, run by `build.sh --test`, fails `CGImageSourceCreateImageAtIndex`,
+  `NSImage(data:`, `NSImage(contentsOf:` and `NSBitmapImageRep(data:` in `Sources/` outside its
+  `ALLOWED` functions, and a thumbnail whose options do not set the key to `true`. An `ALLOWED`
+  entry says why that decode is safe, and fails when its function no longer decodes.
