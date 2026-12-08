@@ -128,7 +128,7 @@ final class PinGel: CALayer, GelLayer {
         contentsScale = scale
         gel.contentsScale = scale
         if let shown {
-            show(shown.shapes.map { $0.offsetBy(dx: gel.frame.minX, dy: gel.frame.minY) }, drifting: shown.drifting, within: clip, redraw: true)
+            show(shown.shapes.map { $0.offsetBy(dx: gel.frame.minX, dy: gel.frame.minY) }, drifting: shown.drifting, within: clip, redraw: true, moving: false)
         }
     }
 
@@ -137,12 +137,13 @@ final class PinGel: CALayer, GelLayer {
 
     /// Draws `shapes`, in this layer's coordinates, unless they are drawn already, cut to `within` when
     /// it is given. Shapes that only moved together move the drawing, which then waits for the clock to
-    /// light it from the pointer's new place.
-    func show(_ shapes: [Shape], drifting: Bool, within: CGRect? = nil) {
-        show(shapes, drifting: drifting, within: within, redraw: false)
+    /// light it from the pointer's new place. `moving` says the shapes changed with something else on
+    /// screen, as an outline does with a zoom's step or a drag, so a draw holds the clock off (`clockHold`).
+    func show(_ shapes: [Shape], drifting: Bool, within: CGRect? = nil, moving: Bool) {
+        show(shapes, drifting: drifting, within: within, redraw: false, moving: moving)
     }
 
-    private func show(_ shapes: [Shape], drifting: Bool, within: CGRect?, redraw: Bool) {
+    private func show(_ shapes: [Shape], drifting: Bool, within: CGRect?, redraw: Bool, moving: Bool) {
         let ui = Settings.shared.data.ui
         clip = within
         let margin = ui.inkGelGlowRadius + 2
@@ -179,20 +180,22 @@ final class PinGel: CALayer, GelLayer {
         shown = (local, drifting)
         vertices = nil
         // The new shape and its frame reach the screen in the same transaction, as live ink's do.
+        if moving { movedAt = CACurrentMediaTime() }
         drawNow()
     }
 
     private static let frameStep: CGFloat = 32
 
-    /// When `show` last drew the gel itself.
-    private var drawnAt: CFTimeInterval = -.infinity
-    /// How long the clock leaves the gel alone after `show` drew it. With both drawing during a zoom,
-    /// the outline often showed another step than the picture's (`docs/pin-zoom-jitter-2026-12-06.md`).
-    /// A redraw the clock asks for meanwhile, such as for a pointer move, waits for the hold to end.
+    /// When `show` last drew shapes that changed with something else on screen.
+    private var movedAt: CFTimeInterval = -.infinity
+    /// How long the clock leaves the gel alone after `show` drew shapes that changed with something else
+    /// on screen. With both drawing during a zoom, the outline often showed another step than the picture's
+    /// (`docs/pin-zoom-jitter-2026-12-06.md`). A redraw the clock asks for meanwhile, such as for a
+    /// pointer move, waits for the hold to end. Other draws leave the clock lighting the gel each frame,
+    /// so the light follows a pointer that moves on as an outline comes or goes.
     private static let clockHold: CFTimeInterval = 0.3
 
     private func drawNow() {
-        drawnAt = CACurrentMediaTime()
         guard let frame = draw(time: InkClock.shared.time) else { return }
         frame.commands.commit()
         frame.commands.waitUntilScheduled()
@@ -225,7 +228,7 @@ final class PinGel: CALayer, GelLayer {
     func backdropChanged() {}
 
     func encode(at now: CFTimeInterval, time: CFTimeInterval) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
-        guard now - drawnAt >= Self.clockHold else {
+        guard now - movedAt >= Self.clockHold else {
             // At motion 0 the clock rests once no layer needs the gel, and nothing else draws it again.
             needsGel = true
             return nil

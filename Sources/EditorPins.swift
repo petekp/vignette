@@ -46,6 +46,18 @@ final class EditorPins {
         let handles: EditorCore.PinCorners?
         let markStyle: MarkStyle
         let transform: CGAffineTransform
+
+        /// Whether the picture moved since `earlier`, as in a zoom's step, or a pin both show is in another
+        /// place, as in a drag or a nudge.
+        func moved(since earlier: Shown) -> Bool {
+            guard transform == earlier.transform else { return true }
+            let tips = Dictionary(earlier.placement.drops.map { ($0.id, $0.tip) }) { first, _ in first }
+            var places = Dictionary(earlier.outlined.map { ($0.id, $0.place) }) { first, _ in first }
+            if let pin = earlier.handles?.pin { places[pin.id] = pin.place }
+            let areas = outlined + (handles.map { [$0.pin] } ?? [])
+            return placement.drops.contains { drop in tips[drop.id].map { $0 != drop.tip } ?? false }
+                || areas.contains { pin in places[pin.id].map { $0 != pin.place } ?? false }
+        }
     }
 
     init() {
@@ -63,6 +75,7 @@ final class EditorPins {
     /// Shows `what`, unless it is shown already.
     func show(_ what: Shown) {
         guard what != shown else { return }
+        let moving = shown.map(what.moved(since:)) ?? false
         shown = what
         let transform = what.transform, zoom = transform.a, style = what.markStyle.pin
         let toImage = transform.inverted()
@@ -153,7 +166,7 @@ final class EditorPins {
 
         shownTints = tints
         let drifting = !what.drifting.isEmpty
-        gel.show(shapes, drifting: drifting, within: host?.bounds)
+        gel.show(shapes, drifting: drifting, within: host?.bounds, moving: moving)
         let layers = [gel, handleCores] + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
     }
