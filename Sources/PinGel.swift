@@ -7,8 +7,8 @@ import QuartzCore
 /// pointer. Each shape is a rounded box: a teardrop is its square with every corner but the tip's
 /// rounded to half its side, bevelled on top, and domed where `dome` is above 0, and an outline or a
 /// rim is a rod along a box's edge. The shapes of one layer are one surface, as live ink's line and
-/// its head are, so an area and its pin join. One layer holds every pin of the editor, so a redraw costs two passes
-/// however many pins there are. `show` draws new shapes in the transaction that places them, and live
+/// its head are, and a redraw costs two passes however many shapes it holds. The editor keeps its areas'
+/// outlines in a layer under its teardrops' (`EditorPins`), so a rod passes under a teardrop rather than joining it. `show` draws new shapes in the transaction that places them, and live
 /// ink's clock (`InkClock`) redraws them as the pointer moves and while the material drifts.
 @MainActor
 final class PinGel: CALayer, GelLayer {
