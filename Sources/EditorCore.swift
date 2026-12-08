@@ -45,6 +45,10 @@ struct EditorCore {
         case composer(ComposerInput)
         /// VoiceOver's Add Pin: a new pin at the middle of the picture in view.
         case addPin
+        /// VoiceOver's Make it a comment: the box just drawn becomes an area pin, as a press on its offer does.
+        case makeComment
+        /// A press anywhere on the toolbar, its message field included.
+        case toolbarPressed
         /// The text style, sizes and arrowhead the host uses now, in place of the ones `open` gave. The
         /// drawing, the selection, the history, a gesture and a typing session stay; a text keeps its
         /// origin, and its lines break where the new style breaks them.
@@ -224,7 +228,7 @@ struct EditorCore {
     /// The top undo step is the nudge the arrow keys held now are making.
     private var nudging = false
     /// The box or arrow just drawn, which a typed character gives a note.
-    private var noteMark: NoteMark?
+    var noteMark: NoteMark?
     /// The drawing changed since it last went to the host.
     private var unsaved = false
     private var reportedTool: Tool?
@@ -235,6 +239,9 @@ struct EditorCore {
     struct NoteMark {
         let id: Mark.ID
         var toolLetter = HeldToolLetter()
+        /// The corner a Rectangle tool drag ended at, where the box offers to become a comment
+        /// (`commentOffer`). Nil for an arrow.
+        var corner: Pin.Corner?
     }
 
     /// A tool key is waiting to learn whether it began a note (`holdKey`).
@@ -262,10 +269,10 @@ struct EditorCore {
                        markStyle: markStyle, typing: typing?.id)
     }
 
-    var canUndo: Bool { !undoSteps.isEmpty }
+    var canUndo: Bool { !undoSteps.isEmpty || convertsUnposted }
     var canRedo: Bool { !redoSteps.isEmpty }
     /// What the Edit menu says for Undo: "Undo Arrow", or "Undo" with nothing to undo.
-    var undoTitle: String { HistoryStep.menuTitle(undoSteps.last, redo: false) }
+    var undoTitle: String { convertsUnposted ? Self.convertUndoTitle : HistoryStep.menuTitle(undoSteps.last, redo: false) }
     var redoTitle: String { HistoryStep.menuTitle(redoSteps.last, redo: true) }
     var history: EditorHistory { EditorHistory(undo: undoSteps, redo: redoSteps) }
 
@@ -281,8 +288,9 @@ struct EditorCore {
             }
         } else if isOpen {
             if !input.keepsNudge { nudging = false }
+            let offer = commentOfferTaken(by: input)
             if !input.keepsNoteMark { noteMark = nil }
-            handle(input)
+            if let offer { makeComment(of: offer) } else { handle(input) }
         }
         if isOpen { settle() }
         let result = effects
@@ -326,6 +334,7 @@ struct EditorCore {
             self.visible = visible
         case .composer(let input): composerInput(input)
         case .addPin: placePinInView()
+        case .makeComment, .toolbarPressed: break
         case .tweaksChanged(let style, let metrics, let markStyle):
             self.style = style
             self.metrics = metrics
@@ -457,6 +466,9 @@ struct EditorCore {
             result.pins = edit.startPins
         }
         result.pins.removeAll { $0.number == 0 }
+        if let box = composer?.box, !result.marks.contains(where: { $0.id == box.mark.id }) {
+            result.marks.insert(box.mark, at: min(box.index, result.marks.count))
+        }
         if let typing, let mark = result.marks.first(where: { $0.id == typing.id }), Self.isBlank(mark) {
             result.marks.removeAll { $0.id == typing.id }
         }
@@ -473,7 +485,7 @@ struct EditorCore {
 
     func mark(_ id: Mark.ID) -> Mark? { drawing.marks.first { $0.id == id } }
 
-    private func index(of id: Mark.ID) -> Int? { drawing.marks.firstIndex { $0.id == id } }
+    func index(of id: Mark.ID) -> Int? { drawing.marks.firstIndex { $0.id == id } }
 
     /// Replaces the mark with the same id, kept inside the image, noting it in the open edit.
     private mutating func replace(_ mark: Mark) {
@@ -489,7 +501,7 @@ struct EditorCore {
         drawing.marks.append(placed)
     }
 
-    private mutating func remove(_ id: Mark.ID) {
+    mutating func remove(_ id: Mark.ID) {
         guard let index = index(of: id) else { return }
         edit?.note(id)
         drawing.marks.remove(at: index)
@@ -535,6 +547,11 @@ struct EditorCore {
 
     /// Undo and redo say what they did, "Undo Arrow", in place of the selection they leave.
     private mutating func undo() {
+        // A box made a comment with nothing posted has no step yet: closing the popover gives the box back.
+        if convertsUnposted {
+            closeComposer()
+            return emit(.announce(Self.convertUndoTitle))
+        }
         if composer != nil { closeComposer() }
         guard let step = undoSteps.popLast() else { return }
         restore(step, forward: false)
@@ -634,6 +651,9 @@ struct EditorCore {
             press(.pin(id, click: click))
         case .cluster(let ids)?:
             press(.cluster(ids))
+        case .commentOffer?:
+            // `reduce` takes a press on the offer before it reaches here.
+            return
         case .mark(let id)?:
             guard let mark = mark(id) else { return }
             if mark.kind == .text, clickCount >= 2 {
@@ -890,7 +910,10 @@ struct EditorCore {
             if big {
                 selection = [id]
                 commitEdit(named: Self.drawingStep(mark.kind))
-                if event != nil { noteMark = NoteMark(id: id) }
+                if event != nil {
+                    let offersComment = tool == .rectangle && mark.kind == .rectangle
+                    noteMark = NoteMark(id: id, corner: offersComment ? Pin.Corner(from: press.location, to: gesture.pointer) : nil)
+                }
             } else {
                 revertEdit()
                 selection = []
@@ -925,95 +948,6 @@ struct EditorCore {
         self.gesture = nil
         selection = gesture.press.selectionBefore
         revertGestureEdit(gesture.phase)
-    }
-
-    // MARK: Hit testing
-
-    /// The selection's handles and dots, the hover, and the brush, as the view draws them and as
-    /// `target(at:)` tests them.
-    var overlay: Overlay {
-        let chosen = drawing.marks.filter { selection.contains($0.id) }
-        var overlay = Overlay(selected: chosen.map(\.id))
-        if case .mark(let id)? = hover, id != typing?.id { overlay.hovered = id }
-        if chosen.count > 1 {
-            overlay.frame = geometry.selectionFrame(of: chosen)
-        } else if let only = chosen.first {
-            // The handles sit on the frame's corners, outside the mark's ink with the outline.
-            switch only.geometry {
-            case .rectangle(let frame), .ellipse(let frame):
-                let outline = geometry.selectionFrame(of: [only]) ?? frame
-                overlay.frame = outline
-                overlay.handles = geometry.handles(around: outline, of: only.id, markSize: frame.size)
-            case .text(let text):
-                let box = geometry.layout(text, of: only).box
-                let outline = geometry.selectionFrame(of: [only]) ?? box
-                overlay.frame = outline
-                if typing?.id != only.id { overlay.handles = geometry.handles(around: outline, of: only.id, markSize: box.size) }
-            case .arrow:
-                break
-            }
-        }
-        overlay.handles += areaPinHandles
-        if chosen.count == 1, let mark = chosen.first, case .arrow(let arrow) = mark.geometry {
-            for (kind, center) in geometry.dotCenters(of: arrow) {
-                overlay.dots.append(Dot(mark: mark.id, kind: kind, center: center, radius: geometry.screen(metrics.dotRadius),
-                                        hitRadius: geometry.screen(metrics.dotHitRadius), hovered: hover == .dot(mark.id, kind)))
-            }
-        }
-        if let gesture, gesture.phase == .brushing {
-            let a = gesture.press.location, b = gesture.pointer
-            overlay.brush = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
-        }
-        if let gesture, gesture.phase == .wrapping {
-            let span = wrapSpan(gesture), size = metrics.newTextSize
-            let top = geometry.textOrigin(at: geometry.inside(gesture.press.location), size: size).y
-            overlay.wrap = CGRect(x: span.minX, y: top, width: span.width, height: geometry.tagHeight(size: size))
-        }
-        return overlay
-    }
-
-    /// The part of the image a Text tool drag spans across, from the press to the pointer.
-    private func wrapSpan(_ gesture: Gesture) -> (minX: CGFloat, width: CGFloat) {
-        let width = geometry.image.width
-        let left = min(max(min(gesture.press.location.x, gesture.pointer.x), 0), width)
-        let right = min(max(max(gesture.press.location.x, gesture.pointer.x), 0), width)
-        return (left, right - left)
-    }
-
-    /// What a press at `point` acts on: a handle or dot of the selection first, with end dots before
-    /// middle ones, then a mark by the hit rules, or nil for empty space.
-    func target(at point: CGPoint) -> Target? {
-        let overlay = self.overlay
-        let dots = overlay.dots.filter { $0.kind != .middle } + overlay.dots.filter { $0.kind == .middle }
-        if let dot = dots.first(where: { hypot(point.x - $0.center.x, point.y - $0.center.y) <= $0.hitRadius }) {
-            return .dot(dot.mark, dot.kind)
-        }
-        if let handle = overlay.handles.first(where: { $0.hitArea.encloses(point) }) {
-            return .handle(handle.mark, handle.position)
-        }
-        if let pin = pinTarget(at: point) { return pin }
-        return markHit(at: point).map(Target.mark)
-    }
-
-    /// The mark a point hits. The closest stroke wins; a text's box beats every stroke under it and
-    /// loses to a stroke over it; the inside of a selected rectangle or ellipse counts in Select,
-    /// after any stroke.
-    private func markHit(at point: CGPoint) -> Mark.ID? {
-        var closest: (id: Mark.ID, distance: CGFloat)?
-        var inside: Mark.ID?
-        for mark in drawing.marks.reversed() {
-            switch geometry.hit(mark, at: point, insideCounts: tool == .select && selection.contains(mark.id)) {
-            case .stroke(let distance)?:
-                if closest.map({ distance < $0.distance }) ?? true { closest = (mark.id, distance) }
-            case .box?:
-                return closest?.id ?? mark.id
-            case .inside?:
-                if inside == nil { inside = mark.id }
-            case nil:
-                break
-            }
-        }
-        return closest?.id ?? inside
     }
 
     // MARK: Typing
@@ -1221,7 +1155,9 @@ struct EditorCore {
         let held = letter.toolBefore != nil
         switch letter.key(HeldToolLetter.character(key, modifiers), isRepeat: isRepeat, canHold: true, tool: tool) {
         case .hold(let picked):
-            noteMark = NoteMark(id: note.id, toolLetter: letter)
+            var held = note
+            held.toolLetter = letter
+            noteMark = held
             tool = picked
             emit(.holdKey)
             return true

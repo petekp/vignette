@@ -141,6 +141,7 @@ and "Redo" when there is nothing to take.
 | A comment posted on a pin; an edited one is Typing, an emptied one Delete | Comment |
 | A pin resolved with its ✓, its draft posted with it | Resolve |
 | A resolved pin reopened | Reopen |
+| A box made a comment, with its first comment; also Cmd+Z before that comment | Convert to Comment |
 
 ### Undo and Redo in the stack and the annotator (`UndoTimeline.Name`)
 

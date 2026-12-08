@@ -41,6 +41,8 @@ final class EditorPinUI: NSObject {
     var onReveal: ((CGRect) -> Void)?
     /// What the open pin's popover says about its comments reaching a session.
     var live: ((Pin) -> PinLiveComments)?
+    /// The tooltip over the comment offer's teardrop, and the rect in the view it covers.
+    var offerToolTip: (rect: CGRect, tag: NSView.ToolTipTag)?
     weak var view: EditorView?
 }
 
@@ -76,7 +78,8 @@ extension EditorView {
         let ringed = core.selection.subtracting(cardedPins)
         pinUI.pins.show(EditorPins.Shown(placement: placement, outlined: core.drawing.pins.filter { outlined.contains($0.id) },
                                          drifting: core.activePins, selected: ringed, handles: core.areaPinCorners, markStyle: core.markStyle,
-                                         transform: toView, covered: Set(pinUI.coveringCards.values)))
+                                         transform: toView, covered: Set(pinUI.coveringCards.values), offer: core.commentOffer))
+        showOfferToolTip(core.commentOffer)
         pinUI.composer?.follow(anchor(of: pinUI.composer?.pin, in: placement), area: area(of: pinUI.composer?.pin))
         let resizing = core.composer != nil && core.gesture != nil
         if pinUI.resizingOpenPin, !resizing { pinUI.composer?.takeKeys() }
@@ -90,6 +93,18 @@ extension EditorView {
             pinUI.onCount?(count)
         }
     }
+
+    /// "Make it a comment" over the whole teardrop the offer grows to, so the tooltip stays put as it grows.
+    func toolbarPressed() { handle(.toolbarPressed) }
+
+    private func showOfferToolTip(_ offer: EditorCore.CommentOffer?) {
+        let rect = offer.map { $0.whole.applying(toView) }
+        guard rect != pinUI.offerToolTip?.rect else { return }
+        if let shown = pinUI.offerToolTip { removeToolTip(shown.tag) }
+        pinUI.offerToolTip = rect.map { ($0, addToolTip($0, owner: Self.makeCommentLabel as NSString, userData: nil)) }
+    }
+
+    static let makeCommentLabel = "Make it a comment"
 
     /// The rect in the view a popover on pin `id` hangs from: its teardrop, or its cluster's capsule.
     private func anchor(of id: Pin.ID?, in placement: PinPlacement) -> CGRect? {
@@ -264,10 +279,16 @@ extension EditorView {
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         guard core.isOpen else { return nil }
-        return [NSAccessibilityCustomAction(name: "Add Pin") { [weak self] in
+        let addPin = NSAccessibilityCustomAction(name: "Add Pin") { [weak self] in
             self?.handle(.addPin)
             return true
-        }]
+        }
+        guard core.commentOffer != nil else { return [addPin] }
+        let makeComment = NSAccessibilityCustomAction(name: Self.makeCommentLabel) { [weak self] in
+            self?.handle(.makeComment)
+            return true
+        }
+        return [makeComment, addPin]
     }
 }
 

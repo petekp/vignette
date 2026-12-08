@@ -37,9 +37,12 @@ final class EditorPins {
     /// share of its size it has grown to.
     private var newPins: Set<Pin.ID> = []
     private var blooms: [Pin.ID: Tween] = [:]
+    /// The comment offer's teardrop, by the box it is on: the share of a pin's size it has grown to, and
+    /// the share it is growing toward.
+    private var offerGrowth: (box: Mark.ID, share: Tween, toward: CGFloat)?
 
     private enum TintedShape: Hashable {
-        case outline(Pin.ID), teardrop(Pin.ID), cluster([Pin.ID]), ring(Pin.ID), corners(Pin.ID)
+        case outline(Pin.ID), teardrop(Pin.ID), cluster([Pin.ID]), ring(Pin.ID), corners(Pin.ID), offer
     }
 
     struct Shown: Equatable {
@@ -53,6 +56,8 @@ final class EditorPins {
         let transform: CGAffineTransform
         /// The pins whose hover card covers their teardrop and draws it itself, which the editor leaves out.
         var covered: Set<Pin.ID> = []
+        /// The teardrop a box just drawn offers to become a comment with.
+        var offer: EditorCore.CommentOffer?
 
         /// Whether the picture moved since `earlier`, as in a zoom's step, or a pin both show is in another
         /// place, as in a drag or a nudge.
@@ -85,7 +90,30 @@ final class EditorPins {
         guard what != shown else { return }
         let moving = shown.map(what.moved(since:)) ?? false
         bloomNewPins(in: what.placement)
+        growOffer(what.offer, style: what.markStyle.pin)
         draw(what, moving: moving)
+    }
+
+    /// The offer blooms in as a new pin does, to `PinStyle.offerSize` of a pin's size, grows to a whole
+    /// pin under the pointer and back when it leaves, on the bloom's spring.
+    private func growOffer(_ offer: EditorCore.CommentOffer?, style: PinStyle) {
+        guard let offer else {
+            offerGrowth?.share.stop()
+            offerGrowth = nil
+            return
+        }
+        let ui = Settings.shared.motionUI
+        let toward = offer.hovered ? 1 : min(max(style.offerSize, 0), 1)
+        if let growth = offerGrowth, growth.box == offer.box {
+            guard growth.toward != toward else { return }
+            offerGrowth?.toward = toward
+            growth.share.animate(to: toward, duration: ui.pinBloomDuration)
+            return
+        }
+        offerGrowth?.share.stop()
+        let share = Tween(initial: toward * CGFloat(min(max(ui.pinBloomFrom, 0), 1))) { [weak self] _ in self?.bloomed() }
+        offerGrowth = (offer.box, share, toward)
+        share.animate(to: toward, duration: ui.pinBloomDuration)
     }
 
     private func bloomNewPins(in placement: PinPlacement) {
@@ -150,6 +178,23 @@ final class EditorPins {
                                        rod: style.gelRing * grown(drop.id), tint: judged(.ring(drop.id)) {
                                            ringTint(of: drop, over: whole, toImage: toImage, markStyle: what.markStyle, wasDeep: $0)
                                        }))
+        }
+
+        // Hollow at rest, and the gel of a whole pin under the pointer.
+        if let offer = what.offer, let share = offerGrowth.map({ min(max($0.share.value, 0), 1) }), share > 0 {
+            let tip = offer.tip.applying(transform), side = what.placement.side * zoom * share
+            let teardrop = PinTeardrop(number: 0, agent: false, tip: tip, orientation: offer.orientation, side: side, style: style)
+            let tint = judged(.offer) {
+                .pin(.person, resolved: false, over: offer.whole, backdrop: backdrop, markStyle: what.markStyle, wasDeep: $0)
+            }
+            let body = PinGel.Shape.body(of: teardrop, dome: teardrop.square.height / 2 * style.gelDome, tint: tint)
+            if offer.hovered {
+                shapes.append(body)
+            } else {
+                let rod = min(style.gelRod, side / 4)
+                shapes.append(PinGel.Shape(rect: body.rect.insetBy(dx: rod / 2, dy: rod / 2), radius: body.radius - rod / 2, sharp: body.sharp,
+                                           rod: rod, tint: tint))
+            }
         }
 
         var faces: [CALayer] = []

@@ -18,6 +18,8 @@ final class AnnotatorToolbar {
     /// A press on the bar, or the field losing the keys: typing in the message field next is a new
     /// undo step.
     var onMessageTypingEnded: (() -> Void)?
+    /// A press anywhere on the bar, its message field included.
+    var onPress: (() -> Void)?
     /// Esc in a message field that took the keys on its own and is still empty: the editor closes.
     var onClose: (() -> Void)?
     /// Left or Right in that same field: the screenshot beside this one, as on the image.
@@ -101,6 +103,7 @@ final class AnnotatorToolbar {
         }
         panel.onPress = { [weak self] onField in
             guard let self else { return }
+            onPress?()
             onMessageTypingEnded?()
             model.pressed()
             keepHeldTool()

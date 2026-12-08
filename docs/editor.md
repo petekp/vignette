@@ -234,6 +234,26 @@ everywhere else. The cursor and the hover outline show which will happen before 
 | A tool key during the drag | The rectangle is removed, and the new tool is active |
 | Cmd+Z during the drag | The rectangle is removed. Nothing else is undone. |
 
+### A new box as a comment
+
+A person may draw a box where a numbered comment belongs. So a box just drawn with the Rectangle
+tool offers to become an area pin.
+
+- A small hollow teardrop blooms in 4 screen pt past the corner square where the drag ended. It is
+  under half a pin's size (`ui.pinOfferSize`, `ui.pinOfferGap`).
+- Under the pointer it grows to a pin's full size and gel, and its tooltip says "Make it a comment".
+  Where it meets the corner square, the square takes the press.
+- A press on it, Shift+Return or Option+Return, or VoiceOver's "Make it a comment" makes the box an
+  area pin. The pin keeps the box's frame, and its teardrop sits on the corner where the drag ended.
+  Its popover opens with the caret in the field. The tool stays Rectangle.
+- The offer lasts as long as the wait for the box's note (section 5). The next press, a key, or a
+  press anywhere on the toolbar ends it, the message field included. Moving the pointer and zooming
+  do not. While a tool letter is held, the offer hides, and a typed character starts the note.
+- Arrows and boxes drawn earlier get no offer, and neither does a box once the drawing has 99 pins.
+- The first comment posted makes the change one "Convert to Comment" undo step, and Cmd+Z gives the
+  box back. Closing the popover with nothing posted puts the box back, selected. So does Cmd+Z
+  before the first comment.
+
 ### Arrow
 
 | Trigger | Result |
@@ -387,6 +407,7 @@ The double-click interval is the system's setting, for editing and for zoom.
 | Double-click a text or its handle | Typing starts, all text selected |
 | Text tool click on a text | Typing starts, caret at the click |
 | Shift+Return or Option+Return with one text selected | Typing starts, all text selected |
+| Shift+Return or Option+Return right after drawing a box | The box becomes an area pin, its popover open (section 3) |
 | While typing, click another text | Typing moves there, caret at the click. A drag moves it. |
 | While typing, click anywhere else | Typing ends, and the click acts as usual |
 | Return | Typing ends. The text stays selected. |
@@ -423,8 +444,8 @@ Most boxes and arrows get a short note, so typing right after drawing one starts
 switch to the Text tool and no click to place it.
 
 - The note starts on the first character typed after the Rectangle tool draws a box, or the Arrow
-  tool an arrow. The mark must still be the selection. A press, a toolbar button or any other key
-  ends the wait. Moving the pointer and zooming do not.
+  tool an arrow. The mark must still be the selection. A press, a press anywhere on the toolbar or
+  any other key ends the wait. Moving the pointer and zooming do not.
 - The tool stays as it was, so the next mark and its note work the same way.
 - V, R, A and T still pick their tools, and the next key decides. A press keeps the new tool, so A
   and a drag draws an arrow. A character makes the tool letter the note's first letter, and the tool
@@ -500,50 +521,8 @@ history kept with each screenshot.
 
 ## 8. Clipboard, paste and drop
 
-Per Decision 10, Cmd+C copies what is selected, and the whole drawing when nothing is:
-
-| Action | Result |
-|---|---|
-| Cmd+C with nothing selected | The drawing as a PNG, the same as Copy's, and a new rendering file beside the screenshot. The editor stays open. With no drawing, the original file. |
-| Cmd+C with marks or pins selected | The marks, and the pins with their comments. Their words also go as plain text. |
-| Cmd+X with marks or pins selected | Copies as Cmd+C does, then deletes them. One undo step. |
-| Cmd+X with nothing selected | Nothing |
-| Cmd+V with copied marks or pins | Pastes them, selected, as one undo step. Where they land is below. |
-| Cmd+V with text | A text mark at the pointer, or at the image's centre when the pointer is outside it, selected, as one undo step. It follows the growth rules in section 5. |
-| Cmd+V with an image, a file or anything else | Nothing is added, and the Mac beeps. |
-| A file dropped on the editor | The same as Cmd+V with an image |
-| A URL on the clipboard | Pasted as text. Nothing is fetched. |
-| Cmd+C, Cmd+X or Cmd+V while typing | The text clipboard, per section 5 |
-
-When the clipboard holds several kinds, Cmd+V reads them in this order: copied marks, a file, text,
-a URL, an image. A file comes before text because Finder puts a copied file's name beside it as
-text, and that name must not become a text mark.
-
-Copied marks and pins:
-
-- They go on the clipboard in a type of Vignette's own. It holds them as the drawing file does, with
-  the source drawing's point scale and mark scale.
-- Any app can write that type, so a paste checks the marks with the same validator as a file.
-- Pasted into the same screenshot while the originals are still there, they land 10 pt right and
-  down, like Cmd+D. Each further paste steps another 10 pt.
-- Anywhere else, including another screenshot or after a cut, they land where the originals were.
-- Positions, and the sizes of boxes, ellipses, arrows and area pins, carry over in screen pt, so a
-  box around a button fits it on a capture of another scale.
-- Strokes and text take the size of the marks already on the screenshot, per section 1's Size. A
-  note keeps its lines.
-- Either way they are kept inside the image.
-- A pasted mark keeps the original's fields, so an agent's mark stays the agent's.
-- Pasted pins take the next numbers, in their old numbers' order, and new ids. Past 99, the rest
-  are left out with a beep.
-
-A mark is selected right after it is drawn, and on reopen the newest mark is selected. So Cmd+C at
-those moments copies that mark, not the drawing. With any tool but Text, a click on empty space
-clears the selection. So copying the whole drawing is one click and Cmd+C away. A copy shows
-nothing, as in other Mac apps.
-
-Return copies the drawing and closes the editor. It is the main way to share. On a card that names
-the session it came from, Return replies instead. Return never sends to a session the host picked.
-The host sets what Return and Cmd+Return do from what its toolbar offers (`EditorCore.finishes`).
+[Clipboard, paste and drop](editor-clipboard.md) has what Cmd+C, Cmd+X and Cmd+V do, where pasted
+marks land, and what Return copies.
 
 ## 9. Around the editor
 
@@ -722,6 +701,7 @@ The host sets what Return and Cmd+Return do from what its toolbar offers (`Edito
 ### VoiceOver
 
 - The canvas is named for the screenshot it shows. Tool changes and the selected mark are announced.
+- Its actions are Add Pin, and Make it a comment while a box just drawn offers to become a comment.
 
 ## 10. Later
 

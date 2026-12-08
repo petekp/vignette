@@ -76,5 +76,7 @@ extension EditorCore {
         case pin(Pin.ID)
         /// Pins drawn as one capsule, in number order.
         case cluster([Pin.ID])
+        /// The offer a box just drawn makes to become a comment (`commentOffer`).
+        case commentOffer(Mark.ID)
     }
 }

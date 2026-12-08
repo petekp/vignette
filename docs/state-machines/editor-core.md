@@ -15,16 +15,17 @@ The editor's whole logic: gestures, typing, selection, undo, the 0.3 s save time
 - `typing: Typing?` (type): the text mark being typed.
 - `edit: MarkEdit?`: the open undo step. Set while a gesture has changed marks, or while typing.
 - `undoSteps`, `redoSteps` (`[HistoryStep]`, each a drawing step, its marks by index and its pins by `id`, or a message step, with a `StepName`), `message`, `typingMessage` (the top step is the message typing that runs on), `nudging`, `heldArrows`.
-- `noteMark: NoteMark?` (type): see HeldKey below. `holdsKey` is `noteMark?.toolBefore != nil`.
+- `noteMark: NoteMark?` (type): see HeldKey below. `holdsKey` is `noteMark?.toolBefore != nil`. Its `corner`, set for a box the Rectangle tool drew, makes the box offer to become a comment.
+- `commentOffer` (derived, `EditorCore+CommentOffer.swift`): stands while `noteMark` has a corner, no letter is held, the box is the lone selection, and nothing else is open.
 - `unsaved`: the drawing changed since the last hand-over.
 - `drawing.pins` and `drawing.nextPin`: the Comment tool adds a pin with number 0; its first comment numbers it from `nextPin`, which never goes down. A pin with number 0 is in no hand-over and no undo step.
-- `composer: Composer?` (`EditorCore+Pins.swift`): the pin whose popover is open, the comment it edits or nil for a new one, and the draft. While it is open, `edit` is open on that pin. `reportedComposer` is what `settle()` last told the view.
+- `composer: Composer?` (`EditorCore+Pins.swift`): the pin whose popover is open, the comment it edits or nil for a new one, and the draft. While it is open, `edit` is open on that pin. `box`: the box a pin was made from, until its first comment (`convertsUnposted`). `reportedComposer` is what `settle()` last told the view.
 - `visible`: from `viewChanged`, for Shift+Return's place.
 - `selection`, `hover`, `tool`, `zoom`, `style`, `metrics`, `markStyle`.
 - `finishes`: what Return and Cmd+Return do. The host sets it from the toolbar's offer.
 - `reportedTool`, `reportedCursor`, `announcedSelection`: what `settle()` last told the view.
 
-**Inputs** (`Input`) and who sends them (`EditorView` unless noted): `open` (`EditorView.swift`); `pointerMoved`, `pointerExited`, `pointerPressed`, `pointerDragged`, `pointerReleased` (mouse handlers `EditorView.swift`, `take`; `EditorView.zoomChanged` on `open` and on each zoom step while open, through `pointerOverMovedPicture`, sends `pointerMoved`, or `pointerExited` once the pointer is off the view or over another window, never during a gesture or with a button down; `EditorView.pointerMovedWhileCarded` sends `pointerMoved` and `pointerExited` while a hover card is up, never during a gesture); `modifiersChanged` (`flagsChanged`); `keyDown`, `keyUp` (`performKeyEquivalent`, `typingKey`, `releaseHeldArrows`); `setTool` (toolbar, `AnnotationController.swift`); `enterCanvas`; `zoomChanged` (`pictureMoved`, `open`); `tweaksChanged`, `rescaled` (`applyTweaks`); `typingChanged`, `typingEnded` (`TypingField.onChange` and `onResign`); `timerFired` (`scheduleHandOver`); `paste` (`.readClipboard` effect, drop); `agentMarks` (`EditorView.join`, from `Drawings.add`); `done`, `send` (toolbar); `park` (`EditorView.park`).
+**Inputs** (`Input`) and who sends them (`EditorView` unless noted): `open` (`EditorView.swift`); `pointerMoved`, `pointerExited`, `pointerPressed`, `pointerDragged`, `pointerReleased` (mouse handlers `EditorView.swift`, `take`; `EditorView.zoomChanged` on `open` and on each zoom step while open, through `pointerOverMovedPicture`, sends `pointerMoved`, or `pointerExited` once the pointer is off the view or over another window, never during a gesture or with a button down; `EditorView.pointerMovedWhileCarded` sends `pointerMoved` and `pointerExited` while a hover card is up, never during a gesture); `modifiersChanged` (`flagsChanged`); `keyDown`, `keyUp` (`performKeyEquivalent`, `typingKey`, `releaseHeldArrows`); `setTool` (toolbar, `AnnotationController.swift`); `enterCanvas`; `zoomChanged` (`pictureMoved`, `open`); `tweaksChanged`, `rescaled` (`applyTweaks`); `typingChanged`, `typingEnded` (`TypingField.onChange` and `onResign`); `timerFired` (`scheduleHandOver`); `paste` (`.readClipboard` effect, drop); `agentMarks` (`EditorView.join`, from `Drawings.add`); `done`, `send` (toolbar); `park` (`EditorView.park`); `makeComment` (VoiceOver's action, `accessibilityCustomActions`); `toolbarPressed` (`AnnotatorToolbar.onPress` through `AnnotationController`).
 
 **Transitions**
 
@@ -63,6 +64,9 @@ The editor's whole logic: gestures, typing, selection, undo, the 0.3 s save time
 | composer open | `composer(.post)` | composer open, empty, or closed | A new comment is a `Comment` step, an edited one `Typing`, an emptied one `Delete`; the last comment's removal deletes the pin and closes. Return with nothing typed closes. Nothing changed, nothing is committed. |
 | composer open | `composer(.close)`, a press, a tool, Cmd+Z, `done`, `send`, `park` | composer closed | `closeComposer` posts the draft, then reverts a pin still at number 0. |
 | composer open | `composer(.finish)` | composer closed | `closeComposer`, then `finish(finishes.commandReturn)`. |
+| `commentOffer` standing | a press on it, Shift or Option+Return, `makeComment` | composer open on a new area pin, box gone | `reduce` takes it before clearing `noteMark`. `makeComment`: one edit removes the box and adds the pin. |
+| `convertsUnposted` | first post | composer open | One `convertToComment` step. |
+| `convertsUnposted` | close, a press, a tool, Cmd+Z, `done`, `send`, `park` | composer closed, box back and selected | `closeComposer` reverts the edit. Cmd+Z pops no step and announces "Undo Convert to Comment". |
 | open, idle | `keyDown` Esc | open | `.close`. The host decides. |
 | open, idle | `keyDown` Return | open | `finish(returnKey or commandReturn)`. |
 | open, idle | `keyDown` character right after a box or arrow | see HeldKey | `startsNote`. |
@@ -77,6 +81,7 @@ The editor's whole logic: gestures, typing, selection, undo, the 0.3 s save time
 - `gesture` and `typing` are never both non-nil. Every writer of `typing` runs after the gesture is cancelled or cleared. Checked by: nothing.
 - `edit != nil` exactly while a changing gesture or a typing session is open. Checked by: nothing.
 - `unsaved` implies a `.scheduleTimer` was emitted since the last `.handOver` or `.cancelTimer`: only `changed()` sets `unsaved`, and it emits `.scheduleTimer` in the same call. Checked by: nothing; the sequence test never compares hand-over payloads with `drawingForHost`.
+- While `convertsUnposted` the marks lack the box with no step, as during typing, and `drawingForHost` puts it back. Checked by: `EditorCorePinsTests`; `checkUndo` counts it as unsettled.
 - `finishes` is the host's, and opening an image leaves it alone (a code comment says so). Checked by: `EditorCoreOpeningTests.testTheNextImageFinishesWithWhatTheBarStillOffers` ([editor-1](findings.md#editor-1))
 - A held arrow key is cleared by `park` and by the stale-key guard. Checked by: nothing.
 - Any new undo step clears the redo stack, an agent push and a message step included (`push`), so agent marks arriving after Cmd+Z drop the redo history. Checked by: `EditorCoreTests.testTheMessageFieldsTypingIsOneStepInOrderWithTheMarksAndUndoPutsItsWordsBack` for a message step.
@@ -102,7 +107,7 @@ A tool key pressed right after a box or arrow is drawn may be the first letter o
 **States**: `noteMark` and `noteMark.toolLetter.toolBefore` in the core; `heldKeys: [NSEvent]` in the view.
 
 - None: `noteMark == nil`.
-- Armed: `noteMark != nil`, `toolBefore == nil`. Set in `released` when a drawn box or arrow commits by a real release.
+- Armed: `noteMark != nil`, `toolBefore == nil`. Set in `released` when a drawn box or arrow commits by a real release. A Rectangle tool box offers to become a comment (`commentOffer`); Held hides it.
 - Held: `toolBefore != nil`. The tool is already the pressed key's tool, and the view holds that key's event.
 
 **Transitions**
@@ -117,7 +122,7 @@ A tool key pressed right after a box or arrow is drawn may be the first letter o
 | Held | a character with no modifier but Shift | None | `tool = toolBefore`, `newNote`, `.passKeysToText` replays `heldKeys` plus the event into the text view (`EditorView.swift`). |
 | Held | any other key: Option, Command or Control held, or a key that types no character | None | `HeldToolLetter` answers `pass`: the tool stays as picked and no note starts, as in the message field. |
 | Held | pointer move, key up, modifiers, zoom, tweaks, rescale, timer | Held | — (`keepsNoteMark`). |
-| Armed or Held | any other input (press, `setTool`, typing, `paste`, `agentMarks`, `done`, `park`, undo key) | None | `tool` stays as picked. `EditorView.handle` clears `heldKeys` when `!core.holdsKey`. |
+| Armed or Held | any other input (press, `setTool`, `toolbarPressed`, typing, `paste`, `agentMarks`, `done`, `park`, undo key) | None | `tool` stays as picked. `EditorView.handle` clears `heldKeys` when `!core.holdsKey`. |
 | Held | `park` | Held | `park` does not clear `noteMark`; `heldKeys` stay until the next `open`. Harmless. |
 
 **Invariants**

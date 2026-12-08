@@ -18,6 +18,7 @@ for a comment that goes to an agent session as it is posted are in
 | A pin, to VoiceOver | Pin 3, area, 2 comments; Pin 1, point, 1 comment; New pin |
 | A selection with pins, to VoiceOver | 2 pins; 1 mark and 2 pins |
 | The rotor and the action | Pins; Add Pin |
+| The offer on a box just drawn, its tooltip and its VoiceOver action (`EditorView.makeCommentLabel`) | Make it a comment |
 | A pin's row in a cluster's or the toolbar's menu, to VoiceOver (`EditorView.pinListItem`) | Pin 3, area, 2 comments: *first comment* |
 | The toolbar's button, its tooltip, and to VoiceOver (`ToolbarView.pinsButton`) | Pins, beside a badge with the count; Pins; Pins, *n* |
 | The card a pin grows into under the pointer, its writer (`PinHoverCard.Words`) | You; Claude, the agent's name capitalized; An agent |

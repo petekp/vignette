@@ -315,8 +315,7 @@ struct SequenceRun {
 
     mutating func checkUndo(_ input: Core.Input, before: Core) -> String? {
         let d0 = before.undoSteps.count, d1 = core.undoSteps.count
-        let settledBefore = before.gesture == nil && before.typing == nil
-        let settled = core.gesture == nil && core.typing == nil
+        let settledBefore = before.isSettled, settled = core.isSettled
         let marks = core.drawing.marks
         var undo = false, redo = false, nudge = false, paste = false
         if case .keyDown(let key, let modifiers, _) = input {

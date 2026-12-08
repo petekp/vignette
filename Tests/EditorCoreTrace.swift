@@ -21,6 +21,8 @@ enum EditorCoreTrace {
         case .viewChanged(let visible): return "view visible=\(visible)"
         case .composer(let input): return "composer \(input)"
         case .addPin: return "addPin"
+        case .makeComment: return "makeComment"
+        case .toolbarPressed: return "toolbarPressed"
         case .tweaksChanged: return "tweaks"
         case .rescaled(let pointScale, let markScale): return "rescaled \(pointScale) \(markScale)"
         case .typingChanged(let text): return "type \(text.count) characters"
@@ -56,4 +58,8 @@ enum EditorCoreTrace {
             }
         }.joined(separator: ", ")
     }
+}
+
+extension EditorCore {
+    var isSettled: Bool { gesture == nil && typing == nil && !convertsUnposted }
 }

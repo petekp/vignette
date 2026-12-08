@@ -69,7 +69,8 @@ extension UITweaks {
                  gelHandleCoreShadowRadius: self.pinGelHandleCoreShadowRadius, gelHandleCoreColor: color(\.pinGelHandleCoreColor),
                  gelRing: self.pinGelRing, gelRingGap: self.pinGelRingGap,
                  gelRingColor: color(\.pinGelRingColor), gelRingDeepColor: color(\.pinGelRingDeepColor),
-                 gelFaceShadow: self.pinGelFaceShadow, gelFaceShadowRadius: self.pinGelFaceShadowRadius)
+                 gelFaceShadow: self.pinGelFaceShadow, gelFaceShadowRadius: self.pinGelFaceShadowRadius,
+                 offerSize: self.pinOfferSize, offerGap: self.pinOfferGap)
     }
 
     /// The names a text style tweak takes: macOS's text styles, which follow the system's text size.
