@@ -65,9 +65,10 @@ struct FieldOutline: Shape, Equatable {
     }
 }
 
-/// Cuts the message field's words to its box, and `inset` above the box's bottom
-/// edge, so a line that comes into view as the box springs taller shows above the same padding the
-/// words have at the top. A line at rest has room for descenders under its letters, so while the box
+/// Cuts the message field's words to its box, `inset` below the box's top edge, and `inset` above the
+/// box's bottom edge. Past `messageLines` the field scrolls, and the top cut keeps the line scrolled
+/// out of view from showing in the padding above the first line. A line that comes into view as the
+/// box springs taller shows above the same padding the words have at the top. A line at rest has room for descenders under its letters, so while the box
 /// is still shorter than the words (`textHeight`) the cut also rises by the font's descent, and the
 /// letters coming in stop where a resting line's do. The cut fades over its first `fade`, so a line
 /// comes in softly rather than sliced.
@@ -87,6 +88,8 @@ struct FieldTextMask: ViewModifier {
                 GeometryReader { box in
                     let short = min(-Self.font.descender, max(0, textHeight - box.size.height))
                     VStack(spacing: 0) {
+                        Color.clear.frame(height: Self.inset - Self.fade)
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
                         Color.black
                         LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
                         Color.clear.frame(height: Self.inset - Self.fade + short)
