@@ -2,7 +2,7 @@
 
 - A pin comment reaches a session without Send, through the same connections, with its own line and
   store (`docs/rules/live-comments.md`).
-- `Sources/AgentAddress.swift`, `Sources/AgentConnection.swift`, `Sources/ScreenshotRequests.swift`, `Sources/ReplyProtocol.swift`,
+- `Sources/AgentAddress.swift`, `Sources/AgentConnection*.swift`, `Sources/ScreenshotRequests.swift`, `Sources/ReplyProtocol.swift`,
   `Sources/ReplyCommand.swift` and `skills/vignette/scripts/reply` are the closed loop: a drawing
   sent to an agent session and that agent's drawing sent back. `Sources/SessionListing.swift` lists
   the sessions Send can go to, `Sources/SendGrace.swift` decides what a send does while its line waits, and `Sources/HerdrFocus.swift` reads the Herdr app's focus. See the rules below, `docs/rules/replies.md` and

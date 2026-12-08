@@ -1,0 +1,80 @@
+# Live ink: surfaces and the event tap
+
+The overlays that hold the ink on each screen and Space, the marks on windows, the event tap that takes the pointer while inking, and inking over menus. The rest of live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
+
+- Live ink is an option (`liveInk`), turned on as `docs/live-ink-setup.md` says. `LiveInk` owns it: the chord, and a surface per screen per
+  Space, each a `LiveInkOverlay` and the marks on it. A mark drawn on a window belongs to that window
+  (`LiveWindows`) and keeps its offset from the window's top-left, whatever the window's content
+  does: a scroll, a page's own change or a resize leaves it where it is. It moves with the window,
+  windows above it cover it, it fades out as the window minimises and back 0.2 s after the window
+  lands again, and it goes when the window closes. When the
+  window shrinks past a mark's point (`LiveWindows.point(of:)`), the mark fades out until the window
+  grows over that point again (`LiveWindows.fits`); a reply, a popover that may hang past the edge,
+  stays (ADR 0024). A mark drawn on no window stays at its place on the screen.
+  When a smaller resolution leaves it on no screen, it moves the least way back onto its screen, as
+  macOS moves a window (`[live-ink] moved <n> onto the screen`).
+  The note's URL and the page an answer keeps to come from the app's Accessibility tree. Only an
+  Electron app is asked to build its page's tree (`AXManualAccessibility`,
+  `WindowAccessibility.requestTree`), and only when a mark lands where it has none, since it keeps
+  the tree until it quits (`[live-ink] accessibility tree requested`). A Chromium browser such as
+  Chrome or Dia is not asked, so its page gives the note no URL, unless it runs with
+  `--force-renderer-accessibility`, as the demo's Chrome does.
+- An overlay joins no other Space, so macOS keeps it where it was put up; it is closed, never
+  ordered out, since ordered in again it would come up on the active Space. A surface exists while
+  it has marks, and the active Space's while the chord is held, so an idle live ink puts no
+  full-screen window over every app. Captures show every live ink window as the person sees it. An
+  ask's own pictures leave Vignette's windows out, since the packet draws the ink in itself
+  (`LivePacket.shownInArea`). macOS's window picker (Space during ⌘⇧4, or ⌘⇧5's window
+  capture) takes the window whose pixels are under the pointer, at any level (measured on macOS 15),
+  so on a mark it takes the overlay and off one the app's window. At rest it sits at level 1, above normal windows and below
+  the dim (2) and Vignette's floating windows, so the stack and the annotator cover the marks, and
+  so do menus, the Dock and other apps' floating windows. It passes every press then
+  (`ignoresMouseEvents`). While the chord is held it is inking: it rises to `.screenSaver` with the
+  flag off. The pointer's events then come from an event tap (the next rule). The overlay takes
+  presses itself, over clear pixels too, as the matte rule says, only when macOS
+  refuses the tap.
+- While inking, an active event tap takes the pointer's presses, drags, releases and moves before
+  any app hears them (`LiveInkTap`). It drops each one, and hands the left button's events and the
+  moves to the inking (`LiveInk.tapped`). An open menu hears every press on the screen, whatever
+  window is under the pointer, so a press the overlay takes closes a menu being drawn on. With the
+  tap, the menu stays open and highlights nothing as the pen crosses its items. The same holds for
+  anything else that closes when a press lands elsewhere, so the tap needs no list of element kinds.
+  Measured 2026-10-26 in a VM, on Finder's File menu, a desktop right-click menu and Control
+  Center's panel.
+  While the tap is on, no app on the Mac hears a click. So it exists only while inking:
+  `startInking` makes it, and `stopInking` stops it, whatever ended the inking. A process that exits
+  takes its taps with it (checked with `kill -9` mid-press). The callback runs on a thread of its
+  own and only hands each event to the main thread. macOS turns off a tap whose callback is slow to
+  answer. With the callback on the main thread, a 4.8 s stall as inking started turned the tap off
+  in the VM, and the menu under the ink then highlighted an item. A tap turned off that way goes on
+  again while inking lasts. Without Accessibility, macOS refuses the tap and the overlay takes the
+  presses. Each change logs one line: `[live-ink] tap on ms=<n>`, the time since inking started,
+  `tap off`, `tap turned off by macOS: …` or `error tap refused by macOS; the overlay takes the
+  presses`. A press that reaches an overlay while the tap is on is one the tap missed, and it logs
+  `[live-ink] error a press reached the overlay while the tap is on`.
+  The session's button state, which `NSEvent.pressedMouseButtons` reads, never counts a press the
+  tap dropped. So the missed release (`watchRelease`) and the pointer field read the hardware's
+  state instead (`LiveInkTap.isButtonDown`).
+- A window over every app's windows is one above the status bar's level that does not cover its
+  screen (`LiveMenus.open`, `LivePacket.menuBarLevel`). Menus, context menus and Control Center's
+  panel are at level 101. A window's marks are drawn just above that window, so they would sit under
+  a menu. Ink drawn over a menu while inking therefore stays on the screen's surface
+  (`LiveInk.place`, `overMenus`), and the surface stays at the inking level until the menu has
+  closed. Then each of those marks moves onto the window under it, in place, and no frame shows two
+  copies (`pinOverMenus`, `LiveMarksLayer.handOff`). A mark with no window under it stays on the
+  surface.
+  An open menu would take the note's keys, so letting go of the chord closes the menus before the
+  note opens. They close once the note's capture has the screen, menu included, or after
+  `revealLimit` (0.8 s). `LiveMenus.close` performs Accessibility's cancel action on the outermost
+  `AXMenu` under each, then waits up to 0.5 s for their windows to leave. Escape is never posted:
+  once the menu is gone, it would reach the frontmost app. Control Center's panel has no `AXMenu`.
+  It closes on its own when the note takes the keys. When a cancel is refused, or a menu is still
+  open after the wait, the note opens without the keys
+  (`[live-ink] note open without the keys: a menu is still open`). The log says
+  `[live-ink] menus closing count=<n> refused=<n>`, then `menus closed` or
+  `menus still open after 0.5 s`, and `pinned <n> of <m> marks drawn over a menu` once the marks
+  have moved.
+- Inking never covers the stack or the annotator. The chord does nothing while
+  `ThumbnailController.holdsScreen`, and either coming up while it is held ends the inking
+  (`onTakesScreen`). A chord let go mid-stroke keeps the overlays raised until the button is up,
+  read from the button's state as well as the release.

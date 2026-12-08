@@ -75,7 +75,7 @@ extension AnnotationController {
         }
         let screen = zoomScreen ?? NSScreen.main ?? NSScreen.screens[0]
         let ui = Settings.shared.data.ui
-        // A new drawing is sized for the screen the annotator opens on: Decision 8 in docs/editor.md.
+        // A new drawing is sized for the screen the annotator opens on: Decision 8 in docs/editor/decisions.md.
         markScaleRule = ui.markScaleRule
         let drawing = storedDrawing?(shot.key, pixels)
             ?? Drawing(key: key, pixels: pixels, sizedFor: DrawingScreen(screen), rule: markScaleRule).numbered(storedNumbering?(shot.key, pixels))

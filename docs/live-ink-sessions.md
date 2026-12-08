@@ -1,0 +1,67 @@
+# Live ink: notes sent to a session
+
+A note sent to an agent session: its card, its turn, the session's answer and the result card. The rest of live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
+
+- A note sent to a session leaves the window as a card (`docs/live-ink-note-cards-2026-10-08.md`,
+  ADR 0023). Send gets one line that names the app, the window and its URL, with the picture the
+  responder would get: the window with the ink drawn in and its strokes numbered. The card is the
+  window without the ink, written to the watch folder as `Live ink note <date> at <time>.png`
+  (`LiveNoteCards.send`), with the person's ink and words as its drawing
+  (`LivePacket.drawingMarks`), so it opens, copies and sends again like any drawn-on screenshot.
+  Copy on capture and Draw on capture leave it alone, as they leave an `add`, and the card shows the
+  send as a send from the editor does. Once the request is stored, the card slides into the corner
+  as a new screenshot's card does, with the drawing on it from its first frame
+  (`ThumbnailController.show(_:drawing:)`), and the ink on the window undraws. It does not fly from
+  the window: a flight from a whole window moves most of the screen at once, which disorients
+  (Pete, 2026-10-10). A send refused before the request is stored
+  takes the file back, and the ink stays, with the reason beside it.
+- Each note's turn is read twice a second, once per session per tick (`LiveNoteCards`), off the main
+  thread. A Claude Code session's comes from the `turn` file the plugin's hooks write in the inbox it
+  was listed from (`ClaudeCodeConnection.turn(of:)`, `AgentDestination.inbox`), only while that inbox
+  is live and holds that session. A Codex thread's comes from its rollout, the file its engine
+  appends each turn's start and end to (`CodexTurns`), read from its size just before the send,
+  until the line shows as a user message and its turn ends. `thread/read` names the file again when
+  it stops growing for 30 s. A rollout shape `RolloutTurns` does not know reads as no turn
+  (`[live-ink] codex rollout … unreadable`). A tick due while the last one's reads run is skipped,
+  and each tick's readings reach the waits as one input. Clearing the ink or drawing a new note
+  leaves it running. Vignette stops waiting 3 minutes after the session takes the request when it
+  sees no turn start, 30 minutes into a turn it saw start, or 30 minutes after the ask while the
+  request is still queued (`TurnWatch`). `[state] liveInk.watching` counts the notes watched. One
+  pure value, `NoteCardGroups`, holds every wait and groups the notes that end in one reading on one
+  window. `NoteCardWait` decides each note, in any order of its reply, its turn's end and its
+  delivery.
+- A session's answer with `scripts/reply --answer`, words and up to four marks that each name words
+  on the window (`LiveAnswer`, in the reply's bundle), becomes the note's result card
+  (`LiveNoteCards.answer`): the window captured afresh, since the session has usually changed what it
+  shows, with each mark at the words it names in that capture (`ResultCard.marks`). It finds them by
+  the rule the screen uses for an answer's marks (`AnswerMark.target`). A ring keeps room round the
+  words, and an arrow is the one the screen would draw (`LiveAnswerLayout.arrows`), ending at the
+  words themselves and covering as little of the capture's text as it can. In a
+  browser the labels and words keep to the page (`LiveAnswer.Canvas.page`), off the toolbar and
+  tabs. An arrow may cross the toolbar, as on the screen, since above a word in the page's first
+  line is often the one way to it that crosses no other text. The labels
+  go beside their marks and the words beside the first mark, or beside the ink when no mark was
+  found, each measured as the card sets it and placed where it covers the least of the rest and of the
+  text Vision read in the capture (`AgentMark.note`). How many marks there are
+  never depends on that measuring, since a reply's stored drawing is checked against the count after
+  a relaunch. The card is from the session: `LiveNoteCards` records the
+  agent and the session on it as an `add` does, so it wears the agent's tab and Reply on it goes
+  back there (`Agent.origin`). A Codex thread goes in the thread attribute, as a Codex push's does
+  (`Agent.record(origin:)`). The reply's stage is then `shown`, with no file of its own. A window off the screen,
+  or a relaunch since the note went, makes the reply a card on the picture the session was sent,
+  with a ring or an arrow for each mark that gave a box (`Reply.cardMarks`), laid out the same way
+  on that picture (`ScreenshotRequests.Callbacks.cardCanvas`).
+- A card live ink makes draws its marks at full size, however small the window
+  (`UITweaks.liveInkMarkScaleRule`). A screenshot's marks shrink when it is smaller than the screen
+  (`docs/mark-scale-2026-10-27.md`). A live ink card shows the window as live ink drew on it, at
+  the screen's own size. Its marks are laid out in the capture's points at the capture's scale
+  (`ResultCard`, `cardCanvas`), so the layout and the drawing must use the same point scale. A note
+  card's drawing is made at mark scale 1 (`LiveNoteCards.send`). A result card's and a reply card's
+  are made by the rule. An agent's note on any card keeps the floor every agent's note has: a model
+  that resizes the card reads its text at no less than `ui.smallestNoteText` px.
+- When a session's turn ends with no reply, Vignette looks at the window again and may make a
+  result card: `docs/live-ink-result-cards.md` has the rule.
+- A session picked in the note's target gets the picture through `ScreenshotRequests.send`, as Send
+  sends a drawing, with the words and where the ink is in the line, or with no ink the pointer
+  in percent of the picture when on it (`LivePacket.sessionLine`). The client's answer goes to the
+  note's card, as a send's does.

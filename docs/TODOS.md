@@ -6,7 +6,7 @@ Things decided or raised but not built. Each entry says what, why, and what it w
 
 ### Marks on images larger than the screen (raised 2026-10-27)
 
-A drawing's mark scale stops at 1 (`docs/editor.md`, section 1's Size), so a stitch, or a capture
+A drawing's mark scale stops at 1 (`docs/editor/drawing.md`, Size), so a stitch, or a capture
 from a display larger than the annotator's, gets a full capture's marks. A model that resizes it
 then sees a note's text under the 16 px floor: on a 5K display a full capture's note reaches it at
 about 10 px. Letting the floor raise the scale above 1 would fix that, and would change how big a

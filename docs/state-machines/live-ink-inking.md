@@ -194,7 +194,7 @@ A CGEvent tap, created at the start of inking, that swallows mouse down, drag, u
 **Invariants**
 
 - Exists only while inking. Checked by: `LiveInk.stopInking` → `stopTap`.
-- Process exit removes the tap. Checked by: nothing (measured, `docs/live-ink.md`).
+- Process exit removes the tap. Checked by: nothing (measured, `docs/live-ink-surfaces.md`).
 
 **Late and concurrent answers**
 
