@@ -144,12 +144,8 @@ final class PinGel: CALayer, GelLayer {
     }
 
     private func show(_ shapes: [Shape], drifting: Bool, within: CGRect?, redraw: Bool, moving: Bool) {
-        let ui = Settings.shared.data.ui
         clip = within
-        let margin = ui.inkGelGlowRadius + 2
-        let reach = shapes.map { $0.rect.insetBy(dx: -($0.rod ?? 0) - margin, dy: -($0.rod ?? 0) - margin) }
-            .reduce(nil) { $0?.union($1) ?? $1 }
-            .map { within.map($0.intersection) ?? $0 }
+        let reach = Self.reach(of: shapes).map { within.map($0.intersection) ?? $0 }
         guard let reach, !reach.isEmpty else {
             shown = nil
             gel.isHidden = true
@@ -185,6 +181,13 @@ final class PinGel: CALayer, GelLayer {
     }
 
     private static let frameStep: CGFloat = 32
+
+    /// The box `shapes` and their light fill, in the coordinates they are given in, or nil for no shapes.
+    static func reach(of shapes: [Shape]) -> CGRect? {
+        let margin = Settings.shared.data.ui.inkGelGlowRadius + 2
+        return shapes.map { $0.rect.insetBy(dx: -($0.rod ?? 0) - margin, dy: -($0.rod ?? 0) - margin) }
+            .reduce(nil) { $0?.union($1) ?? $1 }
+    }
 
     /// When `show` last drew shapes that changed with something else on screen.
     private var movedAt: CFTimeInterval = -.infinity
