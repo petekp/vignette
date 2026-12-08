@@ -2,7 +2,7 @@
 
 How the drawing editor copies, cuts, pastes and takes a drop. It is section 8 of [the drawing editor](editor.md).
 
-Per [Decision 10](editor.md#decisions), Cmd+C copies what is selected, and the whole drawing when nothing is:
+Per [Decision 10](editor/decisions.md), Cmd+C copies what is selected, and the whole drawing when nothing is:
 
 | Action | Result |
 |---|---|
@@ -11,11 +11,11 @@ Per [Decision 10](editor.md#decisions), Cmd+C copies what is selected, and the w
 | Cmd+X with marks or pins selected | Copies as Cmd+C does, then deletes them. One undo step. |
 | Cmd+X with nothing selected | Nothing |
 | Cmd+V with copied marks or pins | Pastes them, selected, as one undo step. Where they land is below. |
-| Cmd+V with text | A text mark at the pointer, or at the image's centre when the pointer is outside it, selected, as one undo step. It follows the growth rules in [section 5](editor.md#5-typing-text). |
+| Cmd+V with text | A text mark at the pointer, or at the image's centre when the pointer is outside it, selected, as one undo step. It follows the growth rules in [section 5](editor/typing.md). |
 | Cmd+V with an image, a file or anything else | Nothing is added, and the Mac beeps. |
 | A file dropped on the editor | The same as Cmd+V with an image |
 | A URL on the clipboard | Pasted as text. Nothing is fetched. |
-| Cmd+C, Cmd+X or Cmd+V while typing | The text clipboard, per [section 5](editor.md#5-typing-text) |
+| Cmd+C, Cmd+X or Cmd+V while typing | The text clipboard, per [section 5](editor/typing.md) |
 
 When the clipboard holds several kinds, Cmd+V reads them in this order: copied marks, a file, text,
 a URL, an image. A file comes before text because Finder puts a copied file's name beside it as
@@ -31,7 +31,7 @@ Copied marks and pins:
 - Anywhere else, including another screenshot or after a cut, they land where the originals were.
 - Positions, and the sizes of boxes, ellipses, arrows and area pins, carry over in screen pt, so a
   box around a button fits it on a capture of another scale.
-- Strokes and text take the size of the marks already on the screenshot, per [Size](editor.md#size) in section 1. A
+- Strokes and text take the size of the marks already on the screenshot, per [Size](editor/drawing.md#size) in section 1. A
   note keeps its lines.
 - Either way they are kept inside the image.
 - A pasted mark keeps the original's fields, so an agent's mark stays the agent's.

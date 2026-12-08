@@ -1,10 +1,45 @@
 # Driving the app
 
+## Before you drive the app
+
+- Launch a test copy with a scratch settings file: `open -g --env VIGNETTE_SETTINGS=<scratch> <app>`.
+  Never test against `~/.config/vignette/settings.json`, the user's real config.
+- Read `[state]` before every key, click or command, and stop unless `app.bundle` is your build and
+  `app.settingsFile` is your scratch file.
+- Every checkout builds the same bundle id, so with more than one build on the Mac LaunchServices
+  sends `vignette://` to whichever copy it registered last, and that copy's launch replaces the
+  instance you started: `open -g -a <your build>/Vignette.app "vignette://…"` aims at yours.
+- Launch one copy at a time, behind the lock when agents share the Mac, and put the user's own build
+  back after every round.
+- A build the user runs from a worktree's build folder is copied to a path no build touches
+  before that worktree is rebuilt; a rebuild rewrites the bundle under the running process.
+- Never send a synthetic Esc to close the stack or the annotator outside a gated end-to-end
+  scenario. Use `vignette://dismiss` and `vignette://cancel`.
+- Delete test files from the watch folder afterwards. It is the user's real screenshot folder.
+- A test copy never touches the person's own `~/.claude`, `~/.codex`, `~/.gemini` and `~/.agents`, or the
+  folders under `~/Library` their own app stores data in. It neither registers nor removes a login
+  item, runs no updater unless `VIGNETTE_FEED` names a feed, and runs no codex, claude, herdr-app,
+  hc or agentapi unless a `VIGNETTE_*` variable names one. Each gate reads `Launch.isTest`;
+  What a test launch keeps away from the person's data, below, says how each works and what it logs. To test the plugin, also
+  launch with `CFFIXED_USER_HOME=<scratch home>`.
+- Stop a test copy by its PID before you launch another copy of the same bundle id: `open -a <copy> <url>`
+  can start a second instance without `VIGNETTE_SETTINGS`, on the user's real settings file.
+- A launch through LaunchServices with no environment is not a test launch. macOS's Quit & Reopen
+  after a permission grant, Sparkle's relaunch and a bare `open` are such launches.
+  `Launch.isTest` then reads false. The copy reads `~/.config/<its URL scheme>/settings.json`,
+  writes Apple's own screenshot settings, can register a login item, runs the updater and reaches
+  the person's `~/.claude` and `~/.codex`. The end-to-end copies name a scratch home and settings
+  file under `LSEnvironment` in their Info.plist, `/tmp/<bundle id>/home` (`scripts/e2e/build.sh`),
+  so one launched that way is still a test launch.
+  For a test by hand, launch the copy on that home.
+
+## The steps
+
 1. Change code.
 2. `./scripts/run.sh`
 3. Drive the app: `open -g vignette://annotate` (or `copy`, `trash`, `last`, `recent`, `state`;
    `open -g vignette://help` logs every command). Plain `open` activates Vignette; `-g` does not.
-   Aim each command at your own build with `open -g -a`, as `AGENTS.md` says.
+   Aim each command at your own build with `open -g -a`, as Before you drive the app says.
    A relaunch from `open` carries no `VIGNETTE_SETTINGS`, so it runs on the user's real settings
    and folder, and when another copy of the bundle id is running `open -a <path>` can launch that
    copy instead of the path given. Launch a test copy only with an explicit
@@ -53,7 +88,7 @@
    Accessibility. Its coordinates are global Core Graphics points: top-left of the primary
    display, y down, so a display above it has negative y. Every frame in the `[state]` line uses
    the same convention, so a card or annotator frame from there can be clicked as is.
-   Never send Escape that way (the rules in `AGENTS.md`): if the stack is not key, the frontmost app
+   Never send Escape that way (Before you drive the app, above): if the stack is not key, the frontmost app
    gets it, and a terminal running an agent takes it as the interrupt key.
    Before any key or click, read `[state]` and confirm the stack or annotator is up and key: a
    synthetic key reaches whatever is frontmost otherwise, and a click lands in whatever window is
@@ -80,7 +115,7 @@
    with each mark's `type`, `frame` and `agent`, `selection` as indexes into `marks`, `typing`,
    `undo`, `redo`, `undoTitle` and `redoTitle` (the Edit menu's words, "Undo Arrow"), `pointScale`,
    `markScale`; never a text's words), `drawings` (keys), `requests`,
-   `memory` (rss and thumbnail cache in bytes), `backdrop`, `dim`, and `liveInk` (`docs/live-ink.md`).
+   `memory` (rss and thumbnail cache in bytes), `backdrop`, `dim`, and `liveInk` (`docs/live-ink-asks.md`).
    Frames are `[x, y, w, h]` in global top-left points, except a drawing's mark's, which is in the
    image's pixels.
    `[app] ready pid=… build=… watching=…` marks the end of launch: after it every command

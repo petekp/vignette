@@ -158,5 +158,5 @@
   at the backing scale it was made at (`AnnotationController.rescale`, `EditorCore.Input.rescaled`),
   which hands it over and is no undo step. `ui.newTextSize` alone rescales nothing. An agent's note keeps
   `ui.agentTextSize` of the image's width, with the same floor (`AgentMarks`). Live ink's cards keep
-  full-size marks (`UITweaks.liveInkMarkScaleRule`, `docs/live-ink.md`).
+  full-size marks (`UITweaks.liveInkMarkScaleRule`, `docs/live-ink-sessions.md`).
   `docs/mark-scale-2026-10-27.md` has the reasons and the measurements.

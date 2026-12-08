@@ -2,7 +2,7 @@
 debug commands a script reaches the note with (`live-ink-chord-down`, `live-ink-stroke`,
 `live-ink-chord-up`, `live-ink-ask`), and posts no keys or clicks. Claude is `fake_claude.py`, which
 `VIGNETTE_CLAUDE` names. They read `state?section=liveInk`, since the whole report runs to tens of KB
-and polled it rotates the log the waits read (docs/live-ink.md)."""
+and polled it rotates the log the waits read (docs/live-ink-asks.md)."""
 import json
 import math
 import os

@@ -48,7 +48,7 @@ Events: `begin(replyTo:carryingTarget:)` (sent by `beginDestinations` with `carr
 **Late and concurrent answers**
 
 - A list answer for an ended opening: dropped, guard at `AppDelegate+Send.swift` (`annotator.opening == opening`), and again after the off-main read. `Opening` ids are never reused, so closing and reopening the same file is another opening. `annotator.opening` is nil when `current == nil` (`AnnotationController.swift`).
-- A carried target whose session is gone: Send still shows. A send to it fails at the preflight (`AgentConnection.swift`, "closed" or "cleared") and never lands on another session.
+- A carried target whose session is gone: Send still shows. A send to it fails at the preflight (`AgentConnection+ClaudeCode.swift`, "closed" or "cleared") and never lands on another session.
 - A menu pick whose image is no longer open, because a `begin` ran while the menu was open or after the pick, or the bar hid: dropped ([target menu pick](target-menu.md)).
 
 ### Kept pick: AnnotationController.keptPick (implicit)

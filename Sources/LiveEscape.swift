@@ -1,7 +1,7 @@
 import Foundation
 
 /// What Esc does next while live ink is up: one step back out of it per press, the first that applies
-/// (docs/live-ink.md, "Esc"). `LiveInk` holds Esc as a hotkey only while `next` has a step, so with
+/// (docs/live-ink-esc.md). `LiveInk` holds Esc as a hotkey only while `next` has a step, so with
 /// nothing to back out of the key is the frontmost app's. While the chord is held Esc cancels the hold.
 /// Right after the chord is let go, Esc is live ink's wherever the pointer is: the person has not gone
 /// anywhere else. Later, past the note and Reply's field, which have the keys, a step applies only

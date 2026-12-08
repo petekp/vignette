@@ -59,7 +59,7 @@ Caps the open requests. `send` drives it.
 
 ### FolderWrites pending adds (implicit)
 
-Owner: `FolderWrites.swift` (`pendingAdds`). Tests: `FolderWritesTests.testAReportBeforeTheMarksJoinPresentsOnceAfterThem`, `testMarksJoiningBeforeTheReportWaitForIt`, `testALiveCardWaitsForItsReportAndItsMarks`.
+Owner: `FolderWrites.swift` (`pendingAdds`), and `FolderWrites+Cards.swift` for a card's write. Tests: `FolderWritesTests.testAReportBeforeTheMarksJoinPresentsOnceAfterThem`, `testMarksJoiningBeforeTheReportWaitForIt`, `testALiveCardWaitsForItsReportAndItsMarks`.
 
 Holds a card Vignette just wrote into the watch folder until both the watcher has reported it and any agent marks have joined. `FolderWrites.swift` owns the class.
 
@@ -87,7 +87,7 @@ Holds a card Vignette just wrote into the watch folder until both the watcher ha
 
 ### FolderWrites held-back reports (implicit)
 
-Owner: `FolderWrites.swift` (`writtenAt`) (`deferredRemovals`) (`deferredRenames`). Tests: `FolderWritesTests.testARemovalFromAnOlderListingWaitsForANewerOne`, `testAnUnconfirmedRemovalWaitsForALaterListing`, `testARenameFromAnOlderListingWaitsForANewerOneAndComesBeforeTheSweep`, `testAnAddHoldsBackRemovalsFromAnOlderListing`.
+Owner: `FolderWrites.swift` (`writtenAt`) (`deferredRemovals`) (`deferredRenames`), and `FolderWrites+Removals.swift`, which holds them back. Tests: `FolderWritesTests.testARemovalFromAnOlderListingWaitsForANewerOne`, `testAnUnconfirmedRemovalWaitsForALaterListing`, `testARenameFromAnOlderListingWaitsForANewerOneAndComesBeforeTheSweep`, `testAnAddHoldsBackRemovalsFromAnOlderListing`.
 
 Holds back a removal or rename reported by a listing older than the app's own last write, until a newer listing confirms it.
 

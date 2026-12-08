@@ -52,24 +52,6 @@ enum Thumbnailer: @unchecked Sendable {
     /// A recording's length in seconds; nil for an image. Reads the file, as `pointSize` does.
     static func duration(of url: URL) -> TimeInterval? { header(of: url)?.duration }
 
-    /// True when iCloud Drive has taken the file's bytes off this Mac (Optimize Mac Storage) and left
-    /// a placeholder. Any read of such a file, ImageIO's header read and AVFoundation's included,
-    /// downloads all of it and waits: two such files held launch for 1.5 s, and a 333 MB recording
-    /// held the stack's opening for 14 s (measured 2026-09-25). `lstat` reads the flag without that.
-    static func isDataless(_ url: URL) -> Bool {
-        var info = stat()
-        return lstat(url.path, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) != 0
-    }
-
-    /// A file as the main thread may know it, which never reads a file that is not downloaded.
-    enum Lookup {
-        case read(Header)
-        /// The file's bytes are in iCloud only. The header kept from an earlier read, or the shape of
-        /// iCloud's thumbnail once `cardImage` has fetched it; nil before either.
-        case notDownloaded(Header?)
-        case unreadable
-    }
-
     static func lookUp(_ url: URL) -> Lookup {
         if isDataless(url) { return .notDownloaded(kept(url)) }
         return header(of: url).map { .read($0) } ?? .unreadable
@@ -105,40 +87,6 @@ enum Thumbnailer: @unchecked Sendable {
         return header
     }
 
-    /// The first video track's size, turned the way it plays, and the length. The async loads are
-    /// waited on here because every caller of `pointSize` expects an answer in the same turn; the
-    /// loads finish on AVFoundation's own queues, so waiting on the main thread cannot deadlock.
-    /// About 1.4 ms per file, once, since the result is kept (measured on 12 recordings, 2026-09-22).
-    private static func readRecording(_ url: URL) -> Header? {
-        let asset = AVURLAsset(url: url)
-        let done = DispatchSemaphore(value: 0)
-        nonisolated(unsafe) var header: Header?
-        Task.detached {
-            defer { done.signal() }
-            guard let track = try? await asset.loadTracks(withMediaType: .video).first,
-                  let (natural, transform) = try? await track.load(.naturalSize, .preferredTransform),
-                  let length = try? await asset.load(.duration) else { return }
-            let turned = CGRect(origin: .zero, size: natural).applying(transform)
-            guard turned.width != 0, turned.height != 0 else { return }
-            header = Header(size: NSSize(width: abs(turned.width), height: abs(turned.height)),
-                            duration: length.seconds.isFinite ? length.seconds : nil)
-        }
-        done.wait()
-        return header
-    }
-
-    private static func readImageHeader(of url: URL) -> Header? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let pixels = PixelSize(imageProperties: props) else { return nil }
-        let w = Double(pixels.width), h = Double(pixels.height)
-        var dpiX = props[kCGImagePropertyDPIWidth] as? Double ?? 72
-        var dpiY = props[kCGImagePropertyDPIHeight] as? Double ?? 72
-        if PixelSize.turns(props) { swap(&dpiX, &dpiY) }
-        return Header(size: NSSize(width: w * 72 / (dpiX > 0 ? dpiX : 72), height: h * 72 / (dpiY > 0 ? dpiY : 72)),
-                      duration: nil, pixels: NSSize(width: w, height: h))
-    }
-
     /// A cached decode of at least `maxPixel` on the longest side in `space`, if the file has not changed.
     static func cached(at url: URL, maxPixel: Int, space: CGColorSpace?) -> NSImage? {
         lock.lock(); defer { lock.unlock() }
@@ -146,46 +94,6 @@ enum Thumbnailer: @unchecked Sendable {
               entry.modified == modified(url) else { return nil }
         touch(url.path)
         return entry.image
-    }
-
-    /// The file's pixels as displayed, as PNG, whatever format it is stored in: a paste target may
-    /// ignore an orientation flag, so it is applied to the pixels. Returns the bytes unchanged when
-    /// the file is a PNG with no flag to apply, so the common case costs one read.
-    static func png(from url: URL) -> Data? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        let upright = turned(source)
-        if upright == nil, CGImageSourceGetType(source) == "public.png" as CFString { return try? Data(contentsOf: url) }
-        return png(of: upright ?? CGImageSourceCreateImageAtIndex(source, 0, nil))
-    }
-
-    /// The same for an image already read.
-    static func png(from data: Data) -> Data? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        let upright = turned(source)
-        if upright == nil, CGImageSourceGetType(source) == "public.png" as CFString { return data }
-        return png(of: upright ?? CGImageSourceCreateImageAtIndex(source, 0, nil))
-    }
-
-    /// The image at full size as displayed, as `Stitch.decode` draws a piece, or nil when it has no
-    /// orientation flag to apply.
-    private static func turned(_ source: CGImageSource) -> CGImage? {
-        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              properties[kCGImagePropertyOrientation] as? Int ?? 1 != 1,
-              let pixels = PixelSize(imageProperties: properties) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(pixels.width, pixels.height),
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-    }
-
-    private static func png(of image: CGImage?) -> Data? {
-        guard let cg = image else { return nil }
-        let out = NSMutableData()
-        guard let dest = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(dest, cg, nil)
-        return CGImageDestinationFinalize(dest) ? out as Data : nil
     }
 
     /// The `maxPixel` for an image drawn at screen size: a card in flight and the screenshot in the

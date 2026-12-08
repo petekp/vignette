@@ -27,12 +27,12 @@ PRESENT = re.compile(r"\bdrawable\s*\.\s*present\s*\(|\.\s*present\s*\(\s*(?:\w+
 ALLOWED = {
     "PinGel.swift":
         "drawNow presents the pin gel's drawing itself, so a shape the editor adds reaches the screen "
-        "in the transaction that moves the picture (docs/rules/pins.md); the clock leaves the gel "
+        "in the transaction that moves the picture (docs/rules/pin-gel.md); the clock leaves the gel "
         "alone for PinGel.clockHold afterwards, so the two do not both draw it during a zoom",
     "LiveInkHand.swift":
         "InkMarkLayer.changingGel draws and presents a gel layer's drawing itself when the layer is "
         "resized or a change draws at once, so the new frame and its drawing share one transaction "
-        "(docs/live-ink.md). Whether the clock can draw the same layer in the same moment, the "
+        "(docs/live-ink-inking.md). Whether the clock can draw the same layer in the same moment, the "
         "two-presenter problem of the pin gel, is unchecked",
     "PointerField.swift":
         "draw presents the pointer field's ring itself, placed in the same transaction, so the ring "

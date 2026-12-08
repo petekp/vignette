@@ -65,7 +65,7 @@ Owner: `DestinationChoice.swift`. Tests: `DestinationChoiceTests`; Send's rules 
 
 ### ClaudeCodeConnection: submit, preflight, start (implicit)
 
-Owner: `AgentConnection.swift`; inbox reads `ClaudeInbox.swift`. Tests: `ClaudeSessionStartTests.testASendToASessionThatIsNotRunningStartsItThenWritesTheLineIntoItsInbox`, `ClaudeSessionStartTests.testAStartThatFailsOrNeverComesUpSendsNothing`, `AgentConnectionTests+Started`.
+Owner: `AgentConnection+ClaudeCode.swift`; inbox reads `ClaudeInbox.swift`. Tests: `ClaudeSessionStartTests.testASendToASessionThatIsNotRunningStartsItThenWritesTheLineIntoItsInbox`, `ClaudeSessionStartTests.testAStartThatFailsOrNeverComesUpSendsNothing`, `AgentConnectionTests+Started`.
 
 Takes a line for a Claude Code session. A running session is listed, checked by a preflight, then written. A startable row is started in a new Herdr tab, polled for its inbox, then written. A Claude Code process has an inbox folder; its monitor touches an `alive` file, and `isLive` means touched within 10 s.
 

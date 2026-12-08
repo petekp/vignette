@@ -1,7 +1,7 @@
 # Live ink's voice in the note
 
 With `liveInkSpeech` on, the note shows what the person says while they say it, after a waveform
-that stands where the caret will be. `docs/live-ink.md` has the rest of listening: when it starts
+that stands where the caret will be. `docs/live-ink-note.md` has the rest of listening: when it starts
 and ends, typing over it, and what the agent gets.
 
 | Part | Where |
@@ -31,7 +31,7 @@ has been heard yet. A later stroke moves it to the newest ink, as the release do
 release gives the note the keys. A menu still open waits for the release, which closes it first.
 While it listens the words show at full strength, keys or not, and the empty note shows no prompt.
 Esc while the chord is held cancels the hold: the microphone stops, the words heard go, and a note
-opened in this hold closes with the ink drawn in it (`docs/live-ink.md`, the Esc rule).
+opened in this hold closes with the ink drawn in it (`docs/live-ink-esc.md`).
 
 Let go with words and no ink, and the note stays by the pointer with the keys and the words. It
 sends nothing on its own: `liveInkSendWhenQuiet` waits for ink. Return asks about the window under

@@ -214,7 +214,7 @@ A stitch request composes off the main thread, then `finishStitch` runs on main:
 
 **Invariants**
 
-- Each stitch gets its own file. Checked by: nothing (`writeCard` asks `Commands.destination` for a free name at `FolderWrites.swift`; stitch does not) ([setup-8](plausible-findings-requests-to-live-ink.md#setup-8)).
+- Each stitch gets its own file. Checked by: nothing (`writeCard` asks `Commands.destination` for a free name at `FolderWrites+Cards.swift`; stitch does not) ([setup-8](plausible-findings-requests-to-live-ink.md#setup-8)).
 
 ### Setup Lab and Intro Lab (debug)
 

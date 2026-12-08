@@ -10,7 +10,7 @@
   code around it, or when it is a fraction of something rather than a size: the toolbar's rows and
   buttons (`AnnotatorToolbar.swift`), the strip's icon and label sizes
   (`StackView.swift`, `StackLayout.swift`), the fly-back timing and the annotator's own shadow
-  (`TransitionLayer.swift`), the zoom's springs and limits (`AnnotatorZoom.swift`), the
+  (`TransitionLayer.swift`), the zoom's springs and limits (`AnnotatorZoom+Levels.swift`), the
   stitch's gap, padding, and badge (`Stitch.swift`), the editor's steps (`EditorCore`: the nudges,
   the copy offset, the snap angle, the 0.3 s hand-over), the editor's own colours (`EditorStyle`),
   the badge's own proportions (`NoteBadge`) and the tag's shadows (`NoteTag`). The editor's sizes

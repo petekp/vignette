@@ -4,7 +4,7 @@ import Foundation
 /// A box just drawn with the Rectangle tool offers to become a comment: a small hollow teardrop just past
 /// the corner square where its drag ended. A press on it, Shift or Option+Return, or VoiceOver's
 /// "Make it a comment" turns the box into an area pin with the box's frame and that corner, with its
-/// popover open (docs/editor.md). The offer ends with the box's note wait (`noteMark`), at the next
+/// popover open (docs/editor/tools.md). The offer ends with the box's note wait (`noteMark`), at the next
 /// press, key or toolbar press.
 extension EditorCore {
     struct CommentOffer: Equatable {
