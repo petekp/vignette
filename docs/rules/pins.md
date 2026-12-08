@@ -142,7 +142,10 @@ The popover's comments and the hover card are in `pin-popover.md`.
   Between those, it draws on live ink's clock (`InkClock`), so it is lit from the pointer, and drifts
   and comes to rest as live ink does. The clock leaves the gel alone for `PinGel.clockHold` after the
   editor drew it because the picture moved, as in a zoom's step, or a pin moved, as in a drag or a
-  nudge with the arrow keys. A redraw the clock asks for meanwhile, such as for a pointer move, waits for the hold
+  nudge with the arrow keys. The zoom's springs (`zoomTween`, `refitTween`) tick on that clock, at the start
+  of each of its refreshes (`Tween.Ticks.inkClock`), so a step always draws the gel before the clock looks at
+  it. With display links of their own, the outline was off in the first 200 ms of a zoom in about a quarter
+  of the recorded takes (`docs/zoom-start-gap-2026-12-07.md`). A redraw the clock asks for meanwhile, such as for a pointer move, waits for the hold
   to end, since at motion 0 nothing else would move the light to where the pointer stopped. A draw
   for anything else, such as an outline coming or going or a card going back into its teardrop,
   holds nothing back, so the light keeps following a pointer that moves on.
