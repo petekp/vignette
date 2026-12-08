@@ -46,6 +46,49 @@ final class ThumbnailerTests: XCTestCase {
         XCTAssertEqual(PixelSize(imageAt: photo), PixelSize(width: 200, height: 300))
     }
 
+    func testAPhotosPNGIsTurnedUprightByItsOrientationFlag() throws {
+        let jpeg = try photo(type: "public.jpeg", orientation: 6)
+        let fromData = try XCTUnwrap(Thumbnailer.png(from: jpeg))
+        let png = try photo(type: "public.png", orientation: 6)
+        let file = dir.appendingPathComponent("photo.png")
+        try png.write(to: file)
+        let fromFile = try XCTUnwrap(Thumbnailer.png(from: file))
+        for converted in [fromData, fromFile] {
+            let source = try XCTUnwrap(CGImageSourceCreateWithData(converted as CFData, nil))
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+            XCTAssertEqual(properties?[kCGImagePropertyOrientation] as? Int ?? 1, 1)
+            let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            XCTAssertEqual([image.width, image.height], [20, 30])
+            let bytes = try pixels(of: image)
+            func isRed(row: Int) -> Bool {
+                let i = (row * image.width + image.width / 2) * 4
+                return bytes[i] > 200 && bytes[i + 2] < 60
+            }
+            XCTAssertTrue(isRed(row: 2))
+            XCTAssertFalse(isRed(row: 27))
+        }
+        let upright = try photo(type: "public.png", orientation: 1)
+        XCTAssertEqual(Thumbnailer.png(from: upright), upright)
+    }
+
+    /// A 30x20 image whose left third is red and the rest blue, encoded as `type` with `orientation`.
+    private func photo(type: String, orientation: Int) throws -> Data {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 30, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 30, height: 20))
+        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 10, height: 20))
+        let image = try XCTUnwrap(context.makeImage())
+        let data = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, type as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, [kCGImagePropertyOrientation: orientation,
+                                                        kCGImageDestinationLossyCompressionQuality: 1] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
     func testCacheEvictsLeastRecentlyUsedWithinTheBudget() throws {
         // Each decode is 100x100 RGBA = 40 000 bytes; room for two.
         Thumbnailer.budgetBytes = 90_000
