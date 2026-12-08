@@ -2,7 +2,7 @@ import Foundation
 
 extension UITweaks {
     /// The same tweaks with every animation scaled: the durations, and how far a flight bows and
-    /// swells. Dwell times (`thumbnailSeconds`, `markSeconds`, `sendGraceSeconds`) are not motion and
+    /// swells. Dwell times (`thumbnailSeconds`, `markSeconds`, `sendGraceSeconds`, `pinHoverWait`) are not motion and
     /// stay as they are, and `flightArcMax` is a limit on the bow rather than an amount of it.
     func scaledForMotion(_ scale: Double) -> UITweaks {
         var u = self

@@ -76,10 +76,19 @@ the pins' rules are in `pins.md`.
   Reopen, or the pin opened again with a click, Return or a list (`PinPopover.update`). That holds for
   a click while the popover is still coming up, before `popoverDidShow`. Esc closes an open popover before it closes
   the editor.
-- In the editor, the pointer resting on a pin with a number grows it into a card (`PinHoverCard`),
-  while no popover, menu or drag is under way. The card is the teardrop widened, its rim included,
-  in the popover's glass: the tip stays its square corner and the other corners keep the teardrop's
-  radius. It is laid out as a popover comment: the first writer's
+- In the editor, the pointer resting on a pin with a number for `ui.pinHoverWait` grows it into a card
+  (`PinHoverCard`), while no popover, menu or drag is under way, so a pointer that only crosses a pin
+  grows none. The wait is a dwell time, which the motion setting leaves alone. A pointer back on a pin
+  whose card is going turns that card round at once. The card is the teardrop itself stretched, in the
+  popover's glass: the tip stays its square corner and the other corners go from the teardrop's radius
+  to its rim's. It starts as the teardrop, its gel body (`PinGelBody`) and number drawn as the editor
+  draws them, and the editor leaves that teardrop out while the card draws it
+  (`EditorPins.Shown.covered`). The card takes the teardrop from its first step of growth, once its
+  panel has drawn it, and hands it back when it is a teardrop again, staying on screen as one for
+  `PinHoverCard.handOver`. The two windows can reach the screen a frame apart, so either way both
+  draw the teardrop for that frame, rather than neither. As it grows, the fill gives way to the glass
+  and the gel rim over the first third, the number goes over the first fifth, and the rows come in
+  from the top, the writer's line first. The panel stays opaque throughout. It is laid out as a popover comment: the first writer's
   avatar, name and how long ago, muted, then under the name the first comment's first line and
   replies. A selected pin's ring is left off while its card shows, since the card covers the teardrop
   the ring goes round. A press on the card is a press on its pin's teardrop, which the card

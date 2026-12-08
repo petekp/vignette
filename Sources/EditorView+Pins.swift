@@ -8,8 +8,15 @@ final class EditorPinUI: NSObject {
     var composer: PinPopover?
     /// The card the pin under the pointer grows into.
     var hoverCard: PinHoverCard?
-    /// The last card shown, while it is still on screen going back into its teardrop.
-    weak var lastCard: PinHoverCard?
+    /// The cards on screen: the one growing or grown, and any still going back into their teardrops.
+    let cards = NSHashTable<PinHoverCard>.weakObjects()
+    /// The cards drawing their pin's teardrop, which the editor leaves out meanwhile.
+    var coveringCards: [ObjectIdentifier: Pin.ID] = [:]
+    /// The pin the pointer rests on before its card grows, the timer that ends the wait, and whether it has.
+    var cardWait: (pin: Pin.ID, timer: Timer, rested: Bool)? {
+        didSet { if oldValue?.timer !== cardWait?.timer { oldValue?.timer.invalidate() } }
+    }
+    var showingPins = false, showPinsAgain = false
     /// The pin a press landed on, which grows no card until the pointer has left it.
     var pressedPin: Pin.ID?
     /// A press on a card's panel, held to its release: the card, where the press began on screen, and the
@@ -47,6 +54,19 @@ extension EditorView {
     }
 
     func showPins() {
+        // A card that starts or stops drawing its pin's teardrop asks for the pins again, from inside this.
+        guard !pinUI.showingPins else { pinUI.showPinsAgain = true; return }
+        pinUI.showingPins = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer {
+            CATransaction.commit()
+            pinUI.showingPins = false
+            if pinUI.showPinsAgain {
+                pinUI.showPinsAgain = false
+                showPins()
+            }
+        }
         let placement = core.pinPlacement
         let carded = hoverCardPin(placement)
         let cardedPins: Set<Pin.ID> = carded.map { [$0] } ?? []
@@ -56,107 +76,19 @@ extension EditorView {
         let ringed = core.selection.subtracting(cardedPins)
         pinUI.pins.show(EditorPins.Shown(placement: placement, outlined: core.drawing.pins.filter { outlined.contains($0.id) },
                                          drifting: core.activePins, selected: ringed, handles: core.areaPinCorners, markStyle: core.markStyle,
-                                         transform: toView))
+                                         transform: toView, covered: Set(pinUI.coveringCards.values)))
         pinUI.composer?.follow(anchor(of: pinUI.composer?.pin, in: placement), area: area(of: pinUI.composer?.pin))
         let resizing = core.composer != nil && core.gesture != nil
         if pinUI.resizingOpenPin, !resizing { pinUI.composer?.takeKeys() }
         pinUI.resizingOpenPin = resizing
         showPinElements(placement)
-        showHoverCard(carded, placement)
+        showHoverCard(carded)
         let numbered = core.drawing.pins.filter { $0.number > 0 }
         let count = PinCount(all: numbered.count, open: numbered.filter { !$0.isResolved }.count)
         if count != pinUI.count {
             pinUI.count = count
             pinUI.onCount?(count)
         }
-    }
-
-    /// The hovered pin with a number, drawn on its own, while no popover, menu or drag is under way:
-    /// the one that grows into its card.
-    private func hoverCardPin(_ placement: PinPlacement) -> Pin.ID? {
-        let hovered: Pin.ID? = if let card = pinUI.hoverCard, pointerIsOn(card) { card.pin }
-            else if case .pin(let id)? = core.hover { id } else { nil }
-        if pinUI.pressedPin != hovered { pinUI.pressedPin = nil }
-        let quiet = core.composer == nil && core.gesture == nil && pinUI.list == nil
-        guard quiet, let id = hovered, id != pinUI.pressedPin, let pin = core.pin(id), pin.number > 0,
-              placement.drops.contains(where: { $0.id == id }) else { return nil }
-        return id
-    }
-
-    private func showHoverCard(_ carded: Pin.ID?, _ placement: PinPlacement) {
-        guard let id = carded, let pin = core.pin(id), let drop = placement.drops.first(where: { $0.id == id }) else {
-            // The card goes back into its teardrop when the pointer leaves the pin. A press, an open popover
-            // or a parked editor takes it away at once, so it never lingers over the popover or the flight.
-            if core.isOpen, core.composer == nil, core.gesture == nil { pinUI.hoverCard?.leave() } else { pinUI.lastCard?.close() }
-            pinUI.hoverCard = nil
-            return
-        }
-        if pinUI.hoverCard?.pin != id {
-            pinUI.hoverCard?.leave()
-            let card = PinHoverCard(pin: id)
-            card.onPress = { [weak self, weak card] event, onCard in
-                guard let self, let card else { return }
-                self.relay(event, onCard: onCard, from: card)
-            }
-            card.onPointerMoved = { [weak self] event in self?.pointerMovedWhileCarded(event) }
-            pinUI.hoverCard = card
-            pinUI.lastCard = card
-        }
-        pinUI.hoverCard?.show(pin, body: drop.square.applying(toView), orientation: drop.orientation, in: self)
-    }
-
-    /// A press on the editor. A pressed pin grows no card until the pointer has left it.
-    func press(_ event: NSEvent) {
-        let doubleClickOnCard = event.clickCount > 1 && pinUI.cardClick?.contains(event.locationInWindow) == true
-        pinUI.cardClick = nil
-        if doubleClickOnCard { return }
-        handle(.pointerPressed(pointer(event), clickCount: event.clickCount), event: event)
-        if case .pin(let id)? = core.hover { pinUI.pressedPin = id }
-    }
-
-    /// A press on a pin's card is a press on its teardrop, which the card covers: a click opens the pin's
-    /// popover with any tool, and a drag moves the pin. A press on the card's shadow lands where it is.
-    private func relay(_ event: FlightPress.Event, onCard: Bool, from card: PinHoverCard) {
-        if case .pressed = event.phase {
-            let teardrop = onCard ? card.teardrop.map { convert(CGPoint(x: $0.midX, y: $0.midY), to: nil) } : nil
-            pinUI.cardPress = (card, event.screen, teardrop.flatMap { window?.convertPoint(toScreen: $0) })
-        }
-        guard let press = pinUI.cardPress else { return }
-        var relayed = event
-        if let pin = press.pin {
-            relayed.screen = CGPoint(x: pin.x + event.screen.x - press.origin.x, y: pin.y + event.screen.y - press.origin.y)
-        }
-        take(relayed)
-        switch event.phase {
-        case .pressed:
-            if press.pin != nil {
-                pinUI.pressedPin = card.pin
-                pinUI.cardClick = window.map { NSRect(origin: $0.convertPoint(fromScreen: event.screen), size: .zero).insetBy(dx: -4, dy: -4) }
-            }
-        case .dragged:
-            pinUI.cardClick = nil
-        case .released:
-            pinUI.cardPress = nil
-        }
-    }
-
-    /// Tells the core where the pointer is after a move the editor's window did not hear itself, made while a
-    /// card is on screen. Anywhere but over the editor's window is away from the editor, the card included.
-    private func pointerMovedWhileCarded(_ event: NSEvent) {
-        guard let window, event.window !== window, core.isOpen, core.gesture == nil else { return }
-        let onScreen = NSEvent.mouseLocation
-        let point = convert(window.convertPoint(fromScreen: onScreen), from: nil)
-        let overEditor = bounds.contains(point) && NSWindow.windowNumber(at: onScreen, belowWindowWithWindowNumber: 0) == window.windowNumber
-        if overEditor {
-            handle(.pointerMoved(EditorCore.Pointer(location: imagePoint(forViewPoint: point), modifiers: Self.modifiers(event), time: event.timestamp)))
-        } else {
-            handle(.pointerExited)
-        }
-    }
-
-    private func pointerIsOn(_ card: PinHoverCard) -> Bool {
-        guard let window else { return false }
-        return card.covers(convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 
     /// The rect in the view a popover on pin `id` hangs from: its teardrop, or its cluster's capsule.

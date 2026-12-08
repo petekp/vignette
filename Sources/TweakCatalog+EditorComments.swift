@@ -53,13 +53,14 @@ extension TweakCatalog {
         TweakGroup("Hover card", [
             .number("pinHoverWidth", "Width", \.pinHoverWidth, 160...400, step: 4, unit: "pt", safe: 80...2000),
             .number("pinHoverDuration", "Grows", \.pinHoverDuration, 0...1, step: 0.05, unit: "s", safe: 0...60),
+            .number("pinHoverWait", "Waits", \.pinHoverWait, 0...1, step: 0.05, unit: "s", safe: 0...60),
             .choice("pinHoverNameTextStyle", "Name text", \.pinHoverNameTextStyle, UITweaks.textStyleNames),
             .number("pinHoverRowGap", "Replies gap", \.pinHoverRowGap, 0...12, step: 0.5, unit: "pt", safe: 0...100),
             .number("pinHoverPastRim", "Past the rim", \.pinHoverPastRim, 0...4, step: 0.25, unit: "pt", safe: 0...20),
             .number("pinHoverShadowOpacity", "Shadow darkness", \.pinHoverShadowOpacity, 0...1, step: 0.01, safe: 0...1),
             .number("pinHoverShadowRadius", "Shadow radius", \.pinHoverShadowRadius, 0...30, step: 0.5, unit: "pt", safe: 0...100),
             .number("pinHoverShadowOffset", "Shadow offset", \.pinHoverShadowOffset, 0...12, step: 0.5, unit: "pt", safe: -100...100),
-        ], caption: { _ in "In screen points. The card a pin grows into under the pointer has its width and takes the grow time, with the popover's inset, avatar and gaps. Its name has its own text style, and its replies line sits the replies gap under the first line. It reaches past the teardrop's rim so the rim's soft edge stays under it, and casts a shadow down by the offset." }),
+        ], caption: { _ in "In screen points. The card a pin grows into under the pointer has its width, grows once the pointer has rested on the pin for the wait, and takes the grow time, with the popover's inset, avatar and gaps. Its name has its own text style, and its replies line sits the replies gap under the first line. It reaches past the teardrop's rim so the rim's soft edge stays under it, and casts a shadow down by the offset." }),
         TweakGroup("Lists", [
             .number("pinListImageSize", "Pin size", \.pinListImageSize, 10...32, step: 1, unit: "pt", safe: 4...200),
             .number("pinListTitleWidth", "Text width", \.pinListTitleWidth, 120...600, step: 10, unit: "pt", safe: 40...2000),
