@@ -63,7 +63,7 @@ extension MarkLayers {
             shape.dome = shape.rect.height / 2 * style.gelDome
             return shape
         }
-        gel.show(shapes, drifting: false, within: pixels.bounds.applying(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)))
+        gel.show(shapes, drifting: false, within: pixels.bounds.applying(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)), moving: true)
     }
 
     private static func scaling(about point: CGPoint, by scale: CGFloat) -> CGAffineTransform {
