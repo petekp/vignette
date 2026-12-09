@@ -160,7 +160,7 @@ final class PinHoverCard: NSView {
         }
         rimColors = (PinShading.color(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle),
                      PinShading.deepColor(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle))
-        guard shown.map({ $0.words != words || $0.maker != pin.maker || $0.start != square || $0.body != body || $0.card != card }) ?? true else {
+        guard shown.map({ $0.words != words || $0.maker != pin.maker || $0.start != square || $0.body != body || $0.card != card || $0.room != room }) ?? true else {
             grow(to: growth.value)
             growth.animate(to: 1, duration: Settings.shared.motionUI.pinHoverDuration)
             return
