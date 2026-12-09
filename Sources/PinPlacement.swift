@@ -20,6 +20,8 @@ struct PinPlacement: Equatable {
         let orientation: PinTeardrop.Orientation
         /// The square the teardrop fits in, in px.
         let square: CGRect
+        /// The pin's area, in px, or nil for a point pin.
+        let area: CGRect?
 
         var agent: Bool { maker.isAgent }
     }
@@ -56,7 +58,7 @@ struct PinPlacement: Equatable {
                                                  area: pin.area, leftward: pin.leansLeft)
             return Drop(id: pin.id, number: pin.number, maker: pin.maker, resolved: pin.isResolved, answeringAgent: pin.answeringAgent, tip: pin.tip,
                         orientation: orientation,
-                        square: PinTeardrop.square(tip: pin.tip, orientation: orientation, side: side))
+                        square: PinTeardrop.square(tip: pin.tip, orientation: orientation, side: side), area: pin.area)
         }
         let reach = side * (1 - min(max(style.clusterOverlap, 0), 1))
         var group = Array(drops.indices)

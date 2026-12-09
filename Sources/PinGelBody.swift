@@ -1,13 +1,12 @@
 import AppKit
 
 /// A pin's teardrop body in gel, as the editor draws it, over the whole of this view: a box with every corner
-/// `radius` round but the one `sharp` names, domed `dome` pt and tinted `tint`. A hover card starts as its
-/// pin's teardrop and stretches this body with it as it grows.
+/// `radius` round but the one `sharp` names, domed `dome` pt and tinted `tint`. A hover card draws its pin's
+/// teardrop with it while the editor leaves its own out.
 @MainActor
 final class PinGelBody: NSView {
     private let gel = PinGel(scale: 2, name: "hover card body")
     private var wearing: (tint: PinGel.Tint, dome: CGFloat, radius: CGFloat, sharp: PinGel.Corner?)?
-    private let cut = CAShapeLayer()
 
     override var isFlipped: Bool { true }
 
@@ -25,16 +24,6 @@ final class PinGelBody: NSView {
 
     override var isHidden: Bool {
         didSet { if !isHidden, oldValue { place() } }
-    }
-
-    /// Cuts the body to `outline`, in this view's coordinates, or shows all of it for nil.
-    func cut(to outline: CGPath?) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        cut.path = outline
-        cut.frame = CGRect(origin: .zero, size: bounds.size)
-        gel.mask = outline == nil ? nil : cut
-        CATransaction.commit()
     }
 
     /// Draws the body over `frame`, in the superview's coordinates, once for a change of look and frame together.
