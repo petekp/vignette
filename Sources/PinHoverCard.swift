@@ -149,8 +149,10 @@ final class PinHoverCard: NSView {
         let card = CGRect(x: right ? body.minX : body.maxX - size.width, y: up ? body.maxY - size.height : body.minY,
                           width: size.width, height: size.height)
         let shadowRoom = Self.shadowRoom(ui)
-        let room = body.union(card).insetBy(dx: -shadowRoom, dy: -shadowRoom)
-        let panelFrame = window.convertToScreen(editor.convert(room, to: nil))
+        // AppKit puts a window on whole points. Laid out from the rounded frame, the card's teardrop lands on the
+        // pixels the editor's teardrop is on.
+        let panelFrame = window.convertToScreen(editor.convert(body.union(card).insetBy(dx: -shadowRoom, dy: -shadowRoom), to: nil)).integral
+        let room = editor.convert(window.convertFromScreen(panelFrame), from: nil)
         if panel.frame != panelFrame { panel.setFrame(panelFrame, display: false) }
         if panel.parent !== window {
             window.addChildWindow(panel, ordered: .above)
