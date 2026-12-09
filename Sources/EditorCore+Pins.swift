@@ -88,7 +88,7 @@ extension EditorCore {
     mutating func placeArea(_ id: Pin.ID, from start: CGPoint, to pointer: CGPoint) {
         let frame = geometry.newRectangle(from: geometry.inside(start), to: pointer, square: modifiers.contains(.shift),
                                           centred: modifiers.contains(.option))
-        let held: Pin.Corner = if case .area(_, let tip) = pin(id)?.place { tip } else { .bottomRight }
+        let held: Pin.Corner = if case .area(_, let tip) = pin(id)?.place { tip } else { Pin.Corner(from: start, to: pointer) }
         let tip = Pin.Corner(from: start, to: pointer, holding: held, within: metrics.dragDistance / zoom)
         let pin = Pin(id: id, number: 0, place: .area(frame, tip: tip), comments: [])
         if let index = drawing.pins.firstIndex(where: { $0.id == id }) { drawing.pins[index] = pin } else { drawing.pins.append(pin) }
