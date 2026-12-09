@@ -32,7 +32,7 @@
 
 ## Checks the build runs
 
-`scripts/build.sh --test` runs every `scripts/check-*.py` before the build. The animation and display
+`scripts/build.sh --test` runs the checks it names before the build, so a new `scripts/check-*.py` needs a line there. The animation and display
 link checks are in `motion.md`.
 
 - A type keeps a display's number, never an `NSScreen` (`docs/rules/stack.md`);
