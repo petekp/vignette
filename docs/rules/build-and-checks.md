@@ -42,3 +42,6 @@ link checks are in `motion.md`.
   (`docs/rules/memory.md`).
 - `scripts/check-metal-libraries.py` fails `makeDefaultLibrary()` with no bundle; `scripts/check-gel-presenters.py`
   a drawable presented outside `InkClock` or `ALLOWED`.
+- `scripts/check-gel-clock.py` fails a `Tween` that does not pass `ticks: .inkClock`, and a
+  `ScreenLink` or repeating `Timer` outside its `ALLOWED` list, in a file that names a pin gel or moves
+  the picture under one (`AnnotationController*.swift`, `EditorView*.swift`) (`docs/rules/pin-gel.md`).
