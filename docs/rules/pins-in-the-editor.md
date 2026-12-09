@@ -25,7 +25,10 @@ How the editor draws, places, selects and opens a pin. The rest of the pins' rul
   (`EditorPins`). A drag's pin blooms as the drag starts, its tip following the pointer as it grows, and a
   press's as the press ends. Its selection ring and its area's outline grow with it, and its gel's edge is
   chosen from the picture under its whole size, so the edge does not change as it grows. A drag that ends
-  during the bloom lands as it would without it, and the pin goes on growing where it landed.
+  during the bloom lands as it would without it, and the pin goes on growing where it landed. The tip
+  takes the pointer's corner of the area, but keeps its side on an axis until the drag has gone
+  `metrics.dragDistance` along it (`Pin.Corner(from:to:holding:within:)`). Without that, a hand's
+  tremor across the press flipped the teardrop from side to side at the start of a near-vertical drag.
 - A box just drawn with the Rectangle tool offers to become an area pin (`EditorCore.commentOffer`,
   `docs/editor/tools.md`). The offer lives on the box's note wait (`noteMark.corner`). `reduce`
   takes a press on it, Shift or Option+Return, or `makeComment` before it clears that wait.

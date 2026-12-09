@@ -65,6 +65,13 @@ struct Pin: Equatable, Identifiable {
             self.init(right: end.x >= start.x, bottom: end.y >= start.y)
         }
 
+        /// The same, keeping `held`'s side on each axis the drag has gone less than `margin` along, so a
+        /// hand's tremor across the press does not flip the corner back and forth.
+        init(from start: CGPoint, to end: CGPoint, holding held: Corner, within margin: CGFloat) {
+            let dx = end.x - start.x, dy = end.y - start.y
+            self.init(right: abs(dx) < margin ? held.isRight : dx >= 0, bottom: abs(dy) < margin ? held.isBottom : dy >= 0)
+        }
+
         var isRight: Bool { self == .topRight || self == .bottomRight }
         var isBottom: Bool { self == .bottomLeft || self == .bottomRight }
 
