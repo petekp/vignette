@@ -233,7 +233,7 @@ final class MarkLayers {
         for pin in shownPins.pins where alone.contains(pin.id) {
             pinBodies.append(PinBody(teardrop: PinTeardrop(pin, in: drawing.pixels, pointScale: pointScale, markStyle: markStyle,
                                                            pieceNumbers: drawing.pieceNumbers),
-                                     maker: pin.maker, resolved: pin.isResolved))
+                                     maker: pin.maker, resolved: pin.isResolved, area: pin.area))
             let record = pins[pin.id] ?? PinLayer(scale: contentsScale)
             record.show(pin, on: drawing, markStyle: markStyle)
             pins[pin.id] = record

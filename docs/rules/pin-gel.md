@@ -17,6 +17,10 @@ In the editor a pin is live ink's gel. The rest of the pins' rules are in `pins.
   `ui.pinGelDeep`, chosen from the picture's brightness under it (`EditorPins.backdrop`). A person's
   pin turns from live ink's ice to live ink's deep blue, `ui.inkGelDeep`, instead, chosen the way live
   ink chooses (`InkContrast`), and so does its hover card's rim in light mode (`PinShading.deepColor`).
+  A pin's teardrop, its area's outline and their handles take one edge, so they read as one colour. It
+  is the deep edge only where that wins both under the teardrop and along the strips the outline
+  covers, whether or not the outline shows (`PinGel.Tint.pin`). Where the two differ, the ice still
+  stands out from both light and dark content, and the person's deep blue all but vanishes on dark.
   The editor remembers which edge each gel shape took. The other edge takes over only once it stands
   out more by `ui.pinGelDeepMargin`, a share of contrast ratio (`InkContrast.deepWins(behind:wasDeep:margin:)`,
   `EditorPins.shownTints`). A zoom changes the picture under a teardrop, which keeps one size on

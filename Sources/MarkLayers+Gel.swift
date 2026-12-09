@@ -12,6 +12,8 @@ extension MarkLayers {
         let teardrop: PinTeardrop
         let maker: PinMaker
         let resolved: Bool
+        /// The pin's area, in px, or nil for a point pin or a cluster.
+        var area: CGRect? = nil
     }
 
     /// Puts the gel under the pins once the flight has an editor's end.
@@ -56,6 +58,7 @@ extension MarkLayers {
         let shapes = pinBodies.map { body in
             let tip = body.teardrop.tip
             let tint = PinGel.Tint.pin(body.maker, resolved: body.resolved, over: body.teardrop.square.applying(Self.scaling(about: tip, by: atEditor)),
+                                       along: body.area.map { PinGel.Tint.strips(along: $0, width: style.gelRod / editor.zoom) } ?? [],
                                        backdrop: backdrop, markStyle: markStyle)
             var shape = PinGel.Shape.body(of: body.teardrop, dome: 0, tint: tint)
             shape.rect = shape.rect.applying(Self.scaling(about: tip, by: growth).concatenating(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)))

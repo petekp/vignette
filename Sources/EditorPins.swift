@@ -53,8 +53,9 @@ final class EditorPins {
     /// the share it is growing toward.
     private var offerGrowth: (box: Mark.ID, share: Tween, toward: CGFloat)?
 
+    /// What takes one tint: a pin's teardrop, outline and handles together, a cluster, a ring, the offer.
     private enum TintedShape: Hashable {
-        case outline(Pin.ID), teardrop(Pin.ID), cluster([Pin.ID]), ring(Pin.ID), corners(Pin.ID), offer
+        case pin(Pin.ID), cluster([Pin.ID]), ring(Pin.ID), offer
     }
 
     struct Shown: Equatable {
@@ -163,20 +164,12 @@ final class EditorPins {
         let toImage = transform.inverted()
         var tints: [TintedShape: PinGel.Tint] = [:]
         func judged(_ shape: TintedShape, _ make: (Bool?) -> PinGel.Tint) -> PinGel.Tint {
+            if let done = tints[shape] { return done }
             let held = shownTints[shape]
             var tint = make(held?.isDeep)
             if let held, held.color != tint.color || held.deep != tint.deep { tint = make(nil) }
             tints[shape] = tint
             return tint
-        }
-
-        var areaShapes: [PinGel.Shape] = [], shapes: [PinGel.Shape] = []
-        for pin in what.outlined {
-            guard case .area(let frame, _) = pin.place, grown(pin.id) > 0 else { continue }
-            let rect = frame.applying(transform)
-            areaShapes.append(.outline(rect, width: style.gelRod * grown(pin.id), tint: judged(.outline(pin.id)) {
-                .pin(pin.maker, resolved: pin.isResolved, over: frame, backdrop: backdrop, markStyle: what.markStyle, wasDeep: $0)
-            }))
         }
 
         // A blooming teardrop takes the tint of the picture under its whole size, so its edge does not flip as it grows.
@@ -187,6 +180,22 @@ final class EditorPins {
                 ? PinTeardrop(number: drop.number, agent: drop.agent, tip: tip, orientation: drop.orientation, side: side * grown(drop.id), style: style)
                 : whole
             return (drop, drawn, whole.square)
+        }
+        // A pin's tint, judged under its teardrop's square, or its cluster's capsule, and along its area's outline, whether or not the outline shows.
+        let squares = Dictionary(teardrops.map { ($0.0.id, $0.2.applying(toImage)) }) { first, _ in first }
+            .merging(what.placement.clusters.flatMap { cluster in cluster.pins.map { ($0, cluster.frame) } }) { drop, _ in drop }
+        func pinTint(_ id: Pin.ID, maker: PinMaker, resolved: Bool, area: CGRect?) -> PinGel.Tint {
+            judged(.pin(id)) {
+                .pin(maker, resolved: resolved, over: squares[id] ?? area ?? .null, along: area.map { PinGel.Tint.strips(along: $0, width: style.gelRod / zoom) } ?? [],
+                     backdrop: backdrop, markStyle: what.markStyle, wasDeep: $0)
+            }
+        }
+
+        var areaShapes: [PinGel.Shape] = [], shapes: [PinGel.Shape] = []
+        for pin in what.outlined {
+            guard case .area(let frame, _) = pin.place, grown(pin.id) > 0 else { continue }
+            areaShapes.append(.outline(frame.applying(transform), width: style.gelRod * grown(pin.id),
+                                       tint: pinTint(pin.id, maker: pin.maker, resolved: pin.isResolved, area: frame)))
         }
         var rings: CGPath?
         for (drop, teardrop, whole) in teardrops where what.selected.contains(drop.id) && grown(drop.id) > 0 {
@@ -225,10 +234,7 @@ final class EditorPins {
         drops = drops.filter { kept.contains($0.key) }
         shownTeardrops = [:]
         for (drop, teardrop, whole) in teardrops {
-            let tint = judged(.teardrop(drop.id)) {
-                .pin(drop.maker, resolved: drop.resolved, over: whole.applying(toImage), backdrop: backdrop, markStyle: what.markStyle,
-                     wasDeep: $0)
-            }
+            let tint = pinTint(drop.id, maker: drop.maker, resolved: drop.resolved, area: drop.area)
             shownTeardrops[drop.id] = (teardrop, tint)
             guard !what.covered.contains(drop.id), grown(drop.id) > 0 else { continue }
             let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
@@ -256,9 +262,7 @@ final class EditorPins {
 
         let cores = CGMutablePath()
         if let handles = what.handles, case .area(let frame, _) = handles.pin.place {
-            let tint = judged(.corners(handles.pin.id)) {
-                .pin(handles.pin.maker, resolved: handles.pin.isResolved, over: frame, backdrop: backdrop, markStyle: what.markStyle, wasDeep: $0)
-            }
+            let tint = pinTint(handles.pin.id, maker: handles.pin.maker, resolved: handles.pin.isResolved, area: frame)
             let side = style.gelHandle, core = style.gelHandleCore, rounding = min(max(style.gelHandleRounding, 0), 0.5)
             // The tip marks its own corner, where a press still resizes the area (`areaPinHandles`), so that corner has no square.
             for corner in handles.corners where corner != handles.pin.tip {
