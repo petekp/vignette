@@ -1,6 +1,6 @@
 # The pin popover and the hover card
 
-How a pin's popover shows its comments, and the card a pin grows into under the pointer. The rest of
+How a pin's popover shows its comments, and the card a pin opens under the pointer. The rest of
 the pins' rules are in `pins.md`.
 
 - The popover's comments are in the system's face, an agent's as a person's. Each starts with a line
@@ -76,21 +76,22 @@ the pins' rules are in `pins.md`.
   Reopen, or the pin opened again with a click, Return or a list (`PinPopover.update`). That holds for
   a click while the popover is still coming up, before `popoverDidShow`. Esc closes an open popover before it closes
   the editor.
-- In the editor, the pointer resting on a pin with a number for `ui.pinHoverWait` grows it into a card
+- In the editor, the pointer resting on a pin with a number for `ui.pinHoverWait` opens its card
   (`PinHoverCard`), while no popover, menu or drag is under way, so a pointer that only crosses a pin
-  grows none. The wait is a dwell time, which the motion setting leaves alone. A pointer back on a pin
-  whose card is going turns that card round at once. The card is the teardrop itself stretched, in the
-  popover's glass: the tip stays its square corner and the other corners go from the teardrop's radius
-  to its rim's. It starts as the teardrop, its gel body (`PinGelBody`) and number drawn as the editor
-  draws them, and the editor leaves that teardrop out while the card draws it
-  (`EditorPins.Shown.covered`). The card takes the teardrop from its first step of growth, once its
-  panel has drawn it, and hands it back when it is a teardrop again, staying on screen as one for
-  `PinHoverCard.handOver`. The two windows can reach the screen a frame apart, so either way both
-  draw the teardrop for that frame, rather than neither. As it grows, the fill gives way to the glass
-  and the gel rim over the first third, the number goes over the first fifth, and the rows come in
-  from the top, the writer's line first. The panel stays opaque throughout. The glass is cut by its
-  layer's rounded corners (`PinHoverCard.cut`), set in the transaction that sizes the card. With a
-  new mask image at each step instead, a recorded leave showed the glass square for a frame. It is laid out as a popover comment: the first writer's
+  opens none. The wait is a dwell time, which the motion setting leaves alone. A pointer back on a pin
+  whose card is closing turns that card round at once. The card opens over the teardrop as a popover
+  does. It is laid out and drawn once at its whole size, then grows from `ui.pinHoverFrom` of that size
+  about the teardrop's tip as it fades in, and closes the same way back. A step changes only the card
+  layer's transform and its views' opacity, so it draws no gel. The card is in the popover's glass with
+  the teardrop's gel rim (`PinGelRim`). Its corner at the tip is square unless the card turned away from
+  an edge, and its other corners take the rim's radius. The panel draws the pin's teardrop under the
+  card, its gel body (`PinGelBody`) and number as the editor draws them, and the editor leaves its own
+  teardrop out meanwhile (`EditorPins.Shown.covered`). The card takes the teardrop once its panel has
+  drawn it, and hands it back when it has closed, staying on screen for `PinHoverCard.handOver`. The
+  two windows can reach the screen a frame apart, so either way both draw the teardrop for that frame,
+  rather than neither. The glass lets what is under it show through, so the panel's teardrop fades out
+  over the second half of the opening, once the card is there to take its place. The glass is cut by
+  its layer's rounded corners (`PinHoverCard.cut`). It is laid out as a popover comment: the first writer's
   avatar, name and how long ago, muted, then under the name the first comment's first line and
   replies. A selected pin's ring is left off while its card covers the teardrop, leaving included,
   since the ring goes round that teardrop. A press on the card is a press on its pin's teardrop, which the card
@@ -107,7 +108,7 @@ the pins' rules are in `pins.md`.
   where the pointer went (`EditorView.pointerMovedWhileCarded`). A pin that was clicked grows no card again
   until the pointer has left it (`EditorPinUI.pressedPin`), so closing its popover does not bring the
   card straight back. VoiceOver reads the pin instead of the card. The card's width is `ui.pinHoverWidth`
-  and it grows over `ui.pinHoverDuration`, which the motion setting scales. Its name is in
+  and it opens over `ui.pinHoverDuration`, which the motion setting scales. Its name is in
   `ui.pinHoverNameTextStyle`, its first line in the words' style and its time and replies in the
   small text's, and its shadow is `ui.pinHoverShadowOpacity`, `ui.pinHoverShadowRadius` and
   `ui.pinHoverShadowOffset`, read each time it shows. The card draws in a

@@ -35,44 +35,44 @@ extension PinHoverCard {
         max(24, 2 * (ui.pinHoverShadowRadius + abs(ui.pinHoverShadowOffset)))
     }
 
-    /// The card `progress` of the way from the teardrop to its whole size. It starts as the teardrop, its
-    /// fill and number on, and as it grows the fill gives way to the glass, the rim comes in, the number
-    /// goes, and the card's rows come in from the top, the writer first.
-    func grow(to progress: CGFloat) {
+    /// Lays the card out at its whole size and draws its glass, rim and shadow, and the teardrop under it,
+    /// once a show.
+    func layOut() {
         guard let shown else { return }
-        let p = min(max(progress, 0), 1)
-        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
-        func ramp(_ from: CGFloat, _ to: CGFloat) -> CGFloat { min(max((p - from) / (to - from), 0), 1) }
-        frame = CGRect(x: mix(shown.start.minX, shown.card.minX) - shown.room.minX, y: mix(shown.start.minY, shown.card.minY) - shown.room.minY,
-                       width: mix(shown.start.width, shown.card.width), height: mix(shown.start.height, shown.card.height))
-        let radius = mix(shown.start.height / 2, shown.body.height / 2), corner = sharp ? tipCorner : nil
-        for view in [clip, faceHolder] as [NSView] { view.frame = bounds }
-        content.frame.origin = CGPoint(x: tipCorner.right ? bounds.width - shown.card.width : 0, y: 0)
+        let radius = shown.body.height / 2, corner = sharp ? tipCorner : nil
+        frame = shown.card.offsetBy(dx: -shown.room.minX, dy: -shown.room.minY)
+        clip.frame = bounds
+        content.frame.origin = .zero
+        teardropView.frame = shown.start.offsetBy(dx: -shown.room.minX, dy: -shown.room.minY)
+        faceHolder.frame = teardropView.bounds
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        face.root.position = CGPoint(x: -(shown.room.minX + frame.minX), y: -(shown.room.minY + frame.minY))
-        layer?.shadowOpacity = shadowOpacity * Float(ramp(0, 0.35))
+        face.root.position = CGPoint(x: -shown.start.minX, y: -shown.start.minY)
         layer?.shadowPath = Self.outline(of: CGRect(origin: .zero, size: bounds.size), radius: radius, sharp: corner)
         Self.cut(glass, to: bounds.size, radius: radius, sharp: corner)
         CATransaction.commit()
-        glass.alphaValue = ramp(0, 0.35)
-        fill.alphaValue = 1 - ramp(0.03, 0.35)
-        fill.isHidden = fill.alphaValue == 0
         if let fillLook {
-            fill.wear(fillLook.tint, dome: fillLook.dome, radius: radius, sharp: fillLook.sharp, frame: bounds)
-            // A card turned away from an edge grows away from the teardrop's tip, and its glass has no square
-            // corner, so the body's square corner rounds as the body fades.
-            fill.cut(to: sharp ? nil : Self.outline(of: CGRect(origin: .zero, size: bounds.size), radius: radius, corner: fillLook.sharp,
-                                                    cornerRadius: radius * ramp(0, 0.35)))
+            fill.wear(fillLook.tint, dome: fillLook.dome, radius: shown.start.height / 2, sharp: fillLook.sharp, frame: teardropView.bounds)
         }
         if let rimColors {
             rim.wear(rimColors.color, deep: rimColors.deep, radius: radius, sharp: corner.map { PinGel.Corner(right: $0.right, bottom: $0.bottom) },
                      frame: bounds)
         }
-        rim.alphaValue = ramp(0, 0.3)
-        faceHolder.alphaValue = 1 - ramp(0, 0.2)
-        for label in [avatar, name, time] as [NSView] { label.alphaValue = ramp(0.2, 0.7) }
-        firstLine.alphaValue = ramp(0.3, 0.8)
-        replies.alphaValue = ramp(0.4, 0.9)
+    }
+
+    /// The card `progress` of the way open: from `ui.pinHoverFrom` of its size about the teardrop's tip and
+    /// clear, to its whole size and opaque. The glass lets the teardrop under it show through, so the teardrop
+    /// fades out over the second half, once the card is there to take its place. Only the layer's transform
+    /// and the views' opacity change, so a step draws nothing again.
+    func reveal(_ progress: CGFloat) {
+        let p = min(max(progress, 0), 1), from = min(max(Settings.shared.data.ui.pinHoverFrom, 0), 1)
+        let scale = from + (1 - from) * p
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.setAffineTransform(CGAffineTransform(translationX: tip.x, y: tip.y).scaledBy(x: scale, y: scale).translatedBy(x: -tip.x, y: -tip.y))
+        layer?.shadowOpacity = shadowOpacity * Float(p)
+        CATransaction.commit()
+        for view in [glass, rim, content] as [NSView] { view.alphaValue = p }
+        teardropView.alphaValue = 1 - min(max((p - 0.5) * 2, 0), 1)
     }
 }
