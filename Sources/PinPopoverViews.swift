@@ -1,45 +1,5 @@
 import AppKit
 
-/// The composer's field, which keeps where its caret was when its editing ended.
-final class ComposerField: NSTextField {
-    var endedSelection: NSRange?
-
-    override func textDidEndEditing(_ notification: Notification) {
-        endedSelection = (notification.object as? NSTextView)?.selectedRange()
-        super.textDidEndEditing(notification)
-    }
-}
-
-/// The field's capsule round the field and its post button, filled so it reads as a place to type. A
-/// press on it outside the field puts the caret in the field.
-final class ComposerCapsule: NSView {
-    var press: (() -> Void)?
-
-    /// Its corners are `radius` round, a one-line capsule's, however many lines it grows to.
-    init(radius: CGFloat) {
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = radius
-        layer?.cornerCurve = .continuous
-    }
-
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    override var wantsUpdateLayer: Bool { true }
-
-    /// The system's fill for an input field, resolved in plain Aqua or Dark Aqua. The popover's content
-    /// has a vibrant appearance, in which the system fills resolve opaque, for drawing with vibrancy.
-    /// A layer's colour draws without it, so it would show as a solid grey or near-black bar.
-    override func updateLayer() {
-        let plain = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]).flatMap(NSAppearance.init(named:)) ?? effectiveAppearance
-        plain.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NSColor.tertiarySystemFill.cgColor
-        }
-    }
-
-    override func mouseDown(with event: NSEvent) { press?() }
-}
-
 /// The popover's view, which takes its Command keys as key equivalents: Cmd+Return, which may never
 /// reach the field as a new line, and the editor's zoom keys, which the field has no use for.
 class CommandKeyView: NSView {
