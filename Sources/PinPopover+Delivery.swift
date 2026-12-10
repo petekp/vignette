@@ -58,7 +58,7 @@ extension PinPopover {
         if Settings.shared.motionScale > 0 { spinner.startAnimation(nil) }
         let words = NSTextField(labelWithString: "\(PinLiveComments.name(of: client)) is working")
         words.font = Settings.shared.data.ui.pinDetailFont
-        words.textColor = .secondaryLabelColor
+        words.textColor = Settings.shared.data.ui.pinDetailColor
         let row = NSStackView(views: [avatar, words, spinner])
         row.orientation = .horizontal
         row.alignment = .centerY

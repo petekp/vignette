@@ -4,7 +4,7 @@ extension PinHoverCard {
     /// Sets the words and the avatar, lays them out across a card `width` wide, and answers the card's
     /// size, at least `least` tall. The words start under the name, as a comment's do in the popover.
     func measure(_ words: Words, maker: PinMaker, width: CGFloat, least: CGFloat) -> CGSize {
-        let ui = Settings.shared.data.ui, inset = ui.pinPopoverInset, gap = ui.pinNameGap, side = ui.pinAvatarSize
+        let ui = Settings.shared.data.ui, inset = ui.pinPopoverInset, side = ui.pinAvatarSize
         name.stringValue = words.name
         time.stringValue = words.time ?? ""
         firstLine.stringValue = words.firstLine
@@ -15,19 +15,37 @@ extension PinHoverCard {
         Self.paint(avatar, as: maker)
         let column = max(width - 2 * inset, 0), afterAvatar = inset + PinPopover.wordsIndent
         let wordsWidth = max(column - PinPopover.wordsIndent, 0)
-        let nameSize = name.fittingSize, nameWidth = min(nameSize.width, wordsWidth)
-        name.frame = CGRect(x: afterAvatar, y: avatar.frame.midY - nameSize.height / 2, width: nameWidth, height: nameSize.height)
-        let timeSize = time.fittingSize
-        let timeTop = name.frame.minY + name.firstBaselineOffsetFromTop - time.firstBaselineOffsetFromTop
-        time.frame = CGRect(x: name.frame.maxX + gap, y: timeTop, width: max(inset + column - name.frame.maxX - gap, 0), height: timeSize.height)
-        let topLine = max(avatar.frame.maxY, name.frame.maxY)
-        firstLine.frame = CGRect(x: afterAvatar, y: topLine + ui.pinWordsGap, width: wordsWidth, height: firstLine.fittingSize.height)
-        var bottom = firstLine.frame.maxY
-        if words.footnote != nil {
-            replies.frame = CGRect(x: afterAvatar, y: bottom + ui.pinHoverRowGap, width: wordsWidth, height: replies.fittingSize.height)
-            bottom = replies.frame.maxY
+        let nameWidth = min(Self.textWidth(of: name), wordsWidth)
+        Self.place(name, x: afterAvatar, y: avatar.frame.midY - name.fittingSize.height / 2, width: nameWidth)
+        let timeX = afterAvatar + nameWidth + ui.pinTimeGap
+        let timeWidth = inset + column - timeX
+        if timeWidth > 0 {
+            Self.place(time, x: timeX, y: name.frame.minY + name.firstBaselineOffsetFromTop - time.firstBaselineOffsetFromTop, width: timeWidth)
+        } else {
+            time.frame = .zero
         }
-        return CGSize(width: width, height: max(least, bottom + inset))
+        Self.place(firstLine, x: afterAvatar, y: name.frame.maxY + ui.pinWordsGap, width: wordsWidth)
+        var last = firstLine
+        if words.footnote != nil {
+            Self.place(replies, x: afterAvatar, y: firstLine.frame.maxY + ui.pinHoverRowGap, width: wordsWidth)
+            last = replies
+        }
+        let lastBaseline = last.frame.minY + last.firstBaselineOffsetFromTop
+        return CGSize(width: width, height: max(least, lastBaseline + inset, avatar.frame.maxY + inset))
+    }
+
+    /// Puts `label`'s text `width` wide at `x`, outside the padding a label keeps round its text, as Auto
+    /// Layout places the popover's labels by their alignment rects. So the card's words line up with a
+    /// popover comment's.
+    private static func place(_ label: NSTextField, x: CGFloat, y: CGFloat, width: CGFloat) {
+        let pad = label.alignmentRectInsets
+        label.frame = CGRect(x: x - pad.left, y: y, width: width + pad.left + pad.right, height: label.fittingSize.height)
+    }
+
+    /// How wide `label`'s text is, without its padding.
+    private static func textWidth(of label: NSTextField) -> CGFloat {
+        let pad = label.alignmentRectInsets
+        return max(label.fittingSize.width - pad.left - pad.right, 0)
     }
 
     /// How far the panel reaches past the card on every side, so the card's shadow is not cut off.

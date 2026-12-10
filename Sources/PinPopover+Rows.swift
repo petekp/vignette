@@ -73,7 +73,7 @@ extension PinPopover {
         name.lineBreakMode = .byTruncatingTail
         let time = NSTextField(labelWithString: PinHoverCard.Words.ago(comment, now: opened) ?? "")
         time.font = ui.pinDetailFont
-        time.textColor = .secondaryLabelColor
+        time.textColor = ui.pinDetailColor
         time.lineBreakMode = .byTruncatingTail
         let words = NSTextField(wrappingLabelWithString: "")
         words.font = ui.pinWordsFont
@@ -81,6 +81,6 @@ extension PinPopover {
         words.preferredMaxLayoutWidth = Self.rowWidth - Self.wordsIndent
         return CommentRow(author: author, avatar: avatar, name: name, time: time, words: words, width: Self.rowWidth,
                           avatarSize: ui.pinAvatarSize, deleteSize: ui.pinDeleteSize,
-                          gaps: (name: ui.pinNameGap, words: ui.pinWordsGap, trash: ui.pinPopoverSpacing))
+                          gaps: (name: ui.pinNameGap, time: ui.pinTimeGap, words: ui.pinWordsGap, trash: ui.pinPopoverSpacing))
     }
 }

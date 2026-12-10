@@ -5,8 +5,9 @@ the pins' rules are in `pins.md`.
 
 - The popover's comments are in the system's face, an agent's as a person's. Each starts with a line
   holding its writer's avatar, the one the hover card shows (`PinHoverCard.paint`, `Pin.Comment.writer`),
-  their name in the label colour, "You" or the agent's capitalized, and how long ago they wrote in the
-  secondary label colour. The time is said as of when the popover opened and holds still while it is
+  their name in the label colour, "You" or the agent's capitalized, and, `ui.pinTimeGap` after the name,
+  how long ago they wrote, in the small words' colour. The comment's words start `ui.pinWordsGap` under the
+  name, so the avatar's size does not move them. The time is said as of when the popover opened and holds still while it is
   open; a comment with no time (`Pin.Comment.at`) shows none. The words, separators, working row
   and a resolved pin's "Resolved by …" line start at the name's left edge. So do the field's words and its placeholder while any
   of those rows is shown. The capsule then starts left of that edge by as much as its words are inset inside it, though
@@ -24,7 +25,10 @@ the pins' rules are in `pins.md`.
   the tweaks name, so they follow the system's text size: the name in `ui.pinNameTextStyle` at
   `ui.pinNameWeight`, the words and the field in `ui.pinWordsTextStyle`, and the time, a delivery's
   status and note and the "Resolved by …" line in `ui.pinDetailTextStyle` (`UITweaks.pinNameFont`,
-  `pinWordsFont`, `pinDetailFont`). The popover is
+  `pinWordsFont`, `pinDetailFont`). Those small words, the agent at work and the hover card's time and replies are the
+  small words' colour: the secondary label colour at `ui.pinDetailOpacity` of its opacity, resolved in plain
+  Aqua or Dark Aqua (`UITweaks.pinDetailColor`). In the popover content's vibrant appearance that colour
+  resolves to an opaque grey, which an opacity cannot dim, so the card and the popover draw the same translucent colour. The popover is
   macOS's own, with nothing behind its content: a view of our own under the content is not clipped
   to the popover's shape, so its arrow and body part ways. The popover has no rim of its own: only
   the pin's teardrop and its hover card wear the pin's colour. The field is a capsule with no edge,
@@ -95,7 +99,9 @@ the pins' rules are in `pins.md`.
   over the second half of the card's fade, once the card is there to take its place. The glass is cut by
   its layer's rounded corners (`PinHoverCard.cut`). It is laid out as a popover comment: the first writer's
   avatar, name and how long ago, muted, then under the name the first comment's first line and
-  replies. A selected pin's ring is left off while its card covers the teardrop, leaving included,
+  replies. Its labels are placed by their alignment rects, as the popover's constraints place its own, so
+  their words line up. The replies are `ui.pinHoverRowGap` under the first line, and the card ends its inset
+  under its last baseline, or under the avatar when that is lower. A selected pin's ring is left off while its card covers the teardrop, leaving included,
   since the ring goes round that teardrop. A press on the card is a press on its pin's teardrop, which the card
   covers: a click opens the popover with any tool and a drag moves the pin. The card's panel takes
   the presses on the pixels it draws and hands them to the editor through `EditorView.take`
@@ -111,7 +117,7 @@ the pins' rules are in `pins.md`.
   until the pointer has left it (`EditorPinUI.pressedPin`), so closing its popover does not bring the
   card straight back. VoiceOver reads the pin instead of the card. The card's width is `ui.pinHoverWidth`
   and it opens over `ui.pinHoverDuration`, which the motion setting scales. Its name is in
-  `ui.pinHoverNameTextStyle`, its first line in the words' style and its time and replies in the
+  `ui.pinHoverNameTextStyle` at `ui.pinNameWeight`, its first line in the words' style and its time and replies in the
   small text's, and its shadow is `ui.pinHoverShadowOpacity`, `ui.pinHoverShadowRadius` and
   `ui.pinHoverShadowOffset`, read each time it shows. The card draws in a
   borderless panel of its own, a child of the editor's window at the

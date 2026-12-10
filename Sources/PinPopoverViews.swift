@@ -104,7 +104,7 @@ final class CommentRow: NSView {
     /// The avatar, the name, the time, the status and the buttons share the top line, and the words,
     /// then any note, start under the name's left edge, so the avatar's column holds only avatars.
     init(author: String, avatar: NSImageView, name: NSTextField, time: NSTextField, words: NSTextField, width: CGFloat,
-         avatarSize: CGFloat, deleteSize: CGFloat, gaps: (name: CGFloat, words: CGFloat, trash: CGFloat)) {
+         avatarSize: CGFloat, deleteSize: CGFloat, gaps: (name: CGFloat, time: CGFloat, words: CGFloat, trash: CGFloat)) {
         self.author = author
         self.words = words
         self.deleteSize = deleteSize
@@ -124,17 +124,17 @@ final class CommentRow: NSView {
         }
         check.isHidden = true
         status.font = time.font
-        status.textColor = .secondaryLabelColor
+        status.textColor = Settings.shared.data.ui.pinDetailColor
         status.lineBreakMode = .byTruncatingTail
-        let detailFont = Settings.shared.data.ui.pinDetailFont
+        let detailFont = Settings.shared.data.ui.pinDetailFont, detailColor = Settings.shared.data.ui.pinDetailColor
         note.font = detailFont
-        note.textColor = .secondaryLabelColor
+        note.textColor = detailColor
         note.isSelectable = false
         note.preferredMaxLayoutWidth = words.preferredMaxLayoutWidth
         note.isHidden = true
         noteClock.image = NSImage(systemSymbolName: "clock", accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: detailFont.pointSize, weight: .regular))
-        noteClock.contentTintColor = .secondaryLabelColor
+        noteClock.contentTintColor = detailColor
         noteClock.setAccessibilityElement(false)
         noteClock.isHidden = true
         let noteLineHeight = NSLayoutManager().defaultLineHeight(for: detailFont)
@@ -151,13 +151,13 @@ final class CommentRow: NSView {
                            avatar.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
                            name.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: gaps.name),
                            name.centerYAnchor.constraint(equalTo: avatar.centerYAnchor),
-                           time.leadingAnchor.constraint(equalTo: name.trailingAnchor, constant: gaps.name),
+                           time.leadingAnchor.constraint(equalTo: name.trailingAnchor, constant: gaps.time),
                            time.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
                            status.leadingAnchor.constraint(equalTo: time.trailingAnchor),
                            status.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
                            status.trailingAnchor.constraint(lessThanOrEqualTo: check.leadingAnchor, constant: -gaps.trash),
                            words.leadingAnchor.constraint(equalTo: name.leadingAnchor),
-                           words.topAnchor.constraint(equalTo: avatar.bottomAnchor, constant: gaps.words),
+                           words.topAnchor.constraint(equalTo: name.bottomAnchor, constant: gaps.words),
                            words.trailingAnchor.constraint(equalTo: trailingAnchor),
                            noteClock.leadingAnchor.constraint(equalTo: name.leadingAnchor),
                            noteClock.centerYAnchor.constraint(equalTo: note.topAnchor, constant: noteLineHeight / 2),
