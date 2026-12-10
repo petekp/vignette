@@ -77,7 +77,7 @@ extension UITweaks {
         var pinDetailOpacity = 0.9       // the small text's opacity, a share of macOS's secondary label colour's
         var pinHoverWidth = 272.0        // the card a pin opens under the pointer
         var pinHoverDuration = 0.2       // seconds it takes to open
-        var pinHoverFrom = 0.92          // the share of its size the card opens from, about the teardrop's tip
+        var pinHoverFrom = 0.96          // the share of its size the card opens from, about the teardrop's tip
         var pinHoverWait = 0.15          // seconds the pointer rests on a pin before its card opens
         var pinHoverRowGap = 8.0         // between its first line and its replies
         var pinHoverPastRim = 1.0        // how far the card reaches past the teardrop's rim, so the rim's soft edge stays under it
