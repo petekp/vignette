@@ -105,8 +105,6 @@ final class PinHoverCard: NSView {
         content.addSubview(avatar)
         avatar.imageScaling = .scaleProportionallyUpOrDown
         avatar.wantsLayer = true
-        time.textColor = .secondaryLabelColor
-        replies.textColor = .secondaryLabelColor
         for label in [name, time, firstLine, replies] {
             label.lineBreakMode = .byTruncatingTail
             label.maximumNumberOfLines = 1
@@ -295,12 +293,14 @@ final class PinHoverCard: NSView {
         pointerWatch = []
     }
 
-    /// The card's fonts and its shadow, as the tweaks say now.
+    /// The card's fonts, its small words' colour and its shadow, as the tweaks say now.
     private func wearLook(_ ui: UITweaks) {
         name.font = ui.pinHoverNameFont
         time.font = ui.pinDetailFont
+        time.textColor = ui.pinDetailColor
         firstLine.font = ui.pinWordsFont
         replies.font = ui.pinDetailFont
+        replies.textColor = ui.pinDetailColor
         shadowOpacity = Float(min(max(ui.pinHoverShadowOpacity, 0), 1))
         layer?.shadowRadius = ui.pinHoverShadowRadius
         layer?.shadowOffset = CGSize(width: 0, height: -ui.pinHoverShadowOffset)

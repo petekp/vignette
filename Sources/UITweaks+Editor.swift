@@ -63,8 +63,9 @@ extension UITweaks {
         var pinPostSymbolSize = 1.0      // the post button's symbol, a share of the button
         var pinFieldTextInset = 0.85     // where the field's words start, a share of the capsule's round end
         var pinAvatarSize = 17.0         // the writer's avatar on a comment's top line, in the popover and the hover card
-        var pinNameGap = 8.0             // after the avatar and after the name on that line
-        var pinWordsGap = 2.0            // between that line and the comment's words
+        var pinNameGap = 8.0             // after the avatar on that line
+        var pinTimeGap = 4.0             // after the name, before the time
+        var pinWordsGap = 4.0            // between the name and the comment's words
         var pinNoteGap = 6.0             // between a comment's words and its delivery's note
         var pinAvatarLetterSize = 0.52   // an initial or a letter on an avatar, a share of the avatar
         // The text styles of the popover and the hover card: the names of macOS's text styles, which follow the system's text size
@@ -72,12 +73,13 @@ extension UITweaks {
         var pinNameWeight = 600.0                // and its weight, 100 to 900
         var pinWordsTextStyle = "body"           // a comment's words, the field, and the hover card's first line
         var pinDetailTextStyle = "subheadline"   // the time, a delivery's status and note, "Resolved by …", "Claude is working", the hover card's replies
-        var pinHoverNameTextStyle = "subheadline" // the writer's name on the hover card
+        var pinHoverNameTextStyle = "subheadline" // the writer's name on the hover card, at the name's weight
+        var pinDetailOpacity = 0.9       // the small text's opacity, a share of macOS's secondary label colour's
         var pinHoverWidth = 272.0        // the card a pin opens under the pointer
         var pinHoverDuration = 0.2       // seconds it takes to open
         var pinHoverFrom = 0.92          // the share of its size the card opens from, about the teardrop's tip
         var pinHoverWait = 0.15          // seconds the pointer rests on a pin before its card opens
-        var pinHoverRowGap = 1.5         // between its first line and its replies
+        var pinHoverRowGap = 8.0         // between its first line and its replies
         var pinHoverPastRim = 1.0        // how far the card reaches past the teardrop's rim, so the rim's soft edge stays under it
         var pinHoverShadowOpacity = 0.21
         var pinHoverShadowRadius = 8.0

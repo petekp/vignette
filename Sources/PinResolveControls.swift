@@ -1,6 +1,6 @@
 import AppKit
 
-/// The line over a resolved pin's comments: who resolved it and when, in the secondary label colour,
+/// The line over a resolved pin's comments: who resolved it and when, in the small words' colour,
 /// from the writers' names' left edge (`PinPopover.wordsIndent`). The ✓ that resolves and reopens the
 /// pin ends its first comment's top line (`CommentRow`, `ResolveAction`).
 @MainActor
@@ -12,7 +12,7 @@ final class PinResolveControls {
     /// The line is `width` wide.
     init(width: CGFloat) {
         resolvedWords.font = Settings.shared.data.ui.pinDetailFont
-        resolvedWords.textColor = .secondaryLabelColor
+        resolvedWords.textColor = Settings.shared.data.ui.pinDetailColor
         resolvedWords.lineBreakMode = .byTruncatingTail
         resolvedWords.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         resolvedWords.translatesAutoresizingMaskIntoConstraints = false

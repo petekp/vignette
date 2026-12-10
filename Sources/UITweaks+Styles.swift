@@ -99,6 +99,25 @@ extension UITweaks {
     /// the agent at work, and the hover card's time and replies.
     var pinDetailFont: NSFont { Self.font(textStyle: self.pinDetailTextStyle, fallback: .subheadline) }
 
-    /// The writer's name on the hover card.
-    var pinHoverNameFont: NSFont { Self.font(textStyle: self.pinHoverNameTextStyle, fallback: .headline) }
+    /// The small words' colour: macOS's secondary label colour at `pinDetailOpacity` of its opacity, resolved in
+    /// plain Aqua or Dark Aqua. In the popover content's vibrant appearance that colour resolves to an opaque
+    /// grey, which an opacity cannot dim. Resolved plain, it is translucent there as on the card, so the card's
+    /// and the popover's small words are the same colour.
+    var pinDetailColor: NSColor {
+        let share = min(max(self.pinDetailOpacity, 0), 1)
+        return NSColor(name: nil) { appearance in
+            let plain = appearance.bestMatch(from: [.aqua, .darkAqua]).flatMap(NSAppearance.init(named:)) ?? appearance
+            var color = NSColor.secondaryLabelColor
+            plain.performAsCurrentDrawingAppearance {
+                color = NSColor.secondaryLabelColor.usingColorSpace(.sRGB) ?? color
+            }
+            return color.withAlphaComponent(color.alphaComponent * share)
+        }
+    }
+
+    /// The writer's name on the hover card, at its text style's size and the popover's name weight.
+    var pinHoverNameFont: NSFont {
+        let size = Self.font(textStyle: self.pinHoverNameTextStyle, fallback: .headline).pointSize
+        return .systemFont(ofSize: size, weight: Self.weight(self.pinNameWeight, fallback: UITweaks().pinNameWeight))
+    }
 }
