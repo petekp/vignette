@@ -88,11 +88,19 @@ extension PinPopover {
         tween.animate(to: target, duration: duration) { [weak self] in self?.fit(over: duration) }
     }
 
+    private var composerLines: CGFloat { max(1, Settings.shared.data.ui.pinComposerLines.rounded()) }
+
+    /// The field's height at `ui.pinComposerLines` lines, the tallest it grows.
+    var tallestField: CGFloat {
+        guard let font = field.font else { return lineHeight }
+        return lineHeight + (composerLines - 1) * NSLayoutManager().defaultLineHeight(for: font)
+    }
+
     /// The field's words as they wrap at its width, up to `ui.pinComposerLines` lines, past which the
     /// field scrolls. While the field is edited its words are the field editor's, which the field's
     /// own size does not follow.
     var wrappedHeight: CGFloat {
-        let lines = max(1, Settings.shared.data.ui.pinComposerLines.rounded())
+        let lines = composerLines
         guard let font = field.font else { return lineHeight }
         let line = NSLayoutManager().defaultLineHeight(for: font)
         let wrapped: CGFloat
@@ -155,13 +163,52 @@ extension PinPopover {
     }
 }
 
-/// The composer's field, which keeps where its caret was when its editing ended.
+/// The composer's field, which keeps where its caret was when its editing ended. Its words are
+/// edited in a field editor of its own (`ComposerEditor`).
 final class ComposerField: NSTextField {
     var endedSelection: NSRange?
+    let editor = ComposerEditor()
+
+    override class var cellClass: AnyClass? {
+        get { ComposerFieldCell.self }
+        set {}
+    }
 
     override func textDidEndEditing(_ notification: Notification) {
         endedSelection = (notification.object as? NSTextView)?.selectedRange()
         super.textDidEndEditing(notification)
+    }
+}
+
+private final class ComposerFieldCell: NSTextFieldCell {
+    override func fieldEditor(for controlView: NSView) -> NSTextView? {
+        (controlView as? ComposerField)?.editor ?? super.fieldEditor(for: controlView)
+    }
+}
+
+/// The composer's field editor. The field grows on the popover's springs after its words wrap, so
+/// for those frames its words are taller than the field. AppKit's field editor scrolls to the caret's
+/// line then, and its clip view scrolls back as the field grows, so the words jump up a line and fall
+/// back. This one leaves the words still while the field grows to show them all, and scrolls to the
+/// caret once they are taller than the field grows.
+final class ComposerEditor: NSTextView {
+    /// The tallest the field grows to show its words, past which they scroll.
+    var tallest: CGFloat = 0
+
+    init() {
+        super.init(frame: .zero)
+        isFieldEditor = true
+    }
+
+    override init(frame: NSRect, textContainer: NSTextContainer?) {
+        super.init(frame: frame, textContainer: textContainer)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func scrollRangeToVisible(_ range: NSRange) {
+        let fieldGrowsToShowAll = frame.height <= tallest
+        if !fieldGrowsToShowAll { super.scrollRangeToVisible(range) }
     }
 }
 

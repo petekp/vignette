@@ -236,6 +236,7 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     /// width, which lags the width `showComposerIndent` gave it until the next layout pass.
     func fit(over duration: Double) {
         composer.layoutSubtreeIfNeeded()
+        field.editor.tallest = tallestField
         fieldHeight?.constant = wrappedHeight
         column.show(rows, foot: composer, over: duration)
     }
