@@ -518,9 +518,8 @@ final class InkMarkLayer: CALayer, GelLayer {
         var counted = 0
         var generation = -1
     }
-    /// The line's colour, 0 the ice and 1 the deep blue (`InkContrast.state`): where it is going, and
-    /// where it eases from and since when.
-    private var deepness: (target: CGFloat, from: CGFloat, start: CFTimeInterval)?
+    /// The line's colour as it shows, fading to the one the content behind it gives.
+    private var colour: InkColourFade?
 
     init(scale: CGFloat) {
         super.init()
@@ -582,7 +581,7 @@ final class InkMarkLayer: CALayer, GelLayer {
             settle = nil
             // A new stroke starts the layer afresh; one under way only grows it.
             let growing = stroke.points.count > 3 && pen.map { $0.stroke.points.first == stroke.points.first && settled >= $0.settled } ?? false
-            if !growing { settledLine = nil }
+            if !growing { (settledLine, colour) = (nil, nil) }
             let covered = growing ? max(0, (pen?.settled ?? 0) - 8) : 0
             let kept = InkHand.trailingStart(of: stroke.points, length: longest)
             // A longer line, from the tweaks, brings back points the layer may have shrunk away from.
@@ -624,6 +623,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     func twin(in markStyle: MarkStyle) -> InkMarkLayer {
         let twin = InkMarkLayer(scale: contentsScale)
         twin.override = markStyle.color(.person)
+        twin.colour = colour
         if let shown { twin.show(shown.mark, hand: shown.hand, markStyle: markStyle) }
         return twin
     }
@@ -632,6 +632,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     /// head coming in as its end arrives.
     func ease(from drawn: InkHand.Stroke) {
         let ui = Settings.shared.motionUI
+        if colour == nil { colour = Self.lifted }
         guard let shape, ui.inkSettle > 0, drawn.points.count == shape.stroke.points.count else { return }
         let settle = InkSettle(from: drawn, onto: shape.stroke, width: shape.width, at: CACurrentMediaTime(),
                                duration: ui.inkSettle, bounce: ui.inkSettleBounce, stagger: ui.inkSettleStagger)
@@ -716,11 +717,9 @@ final class InkMarkLayer: CALayer, GelLayer {
     /// the ones before already.
     private func lay(_ stroke: InkHand.Stroke, head: [CGPoint], width: CGFloat, growOnly: Bool, from: Int = 0) {
         shape = InkGel.Shape(stroke: stroke, width: width, head: head)
-        // The pen's settled points stay where they were counted; anything else is counted again.
-        if !growOnly {
-            behind = Behind()
-            deepness = nil
-        }
+        // The pen's settled points stay where they were counted; anything else is counted again, and
+        // its colour fades to what that gives.
+        if !growOnly { behind = Behind() }
         let new = InkHand.Stroke(points: Array(stroke.points[min(from, stroke.points.count)...]),
                                  widths: Array(stroke.widths[min(from, stroke.widths.count)...]))
         widest = max(growOnly ? widest : 0, (new.widths.max() ?? 1) * width)
@@ -780,7 +779,7 @@ final class InkMarkLayer: CALayer, GelLayer {
 
     /// Whether it eases at `now`, and so must draw every frame.
     func isEasing(at now: CFTimeInterval) -> Bool {
-        if let deepness, now - deepness.start < Self.colourEase { return true }
+        if colour?.isFading == true { return true }
         guard settle != nil else { return false }
         if settle?.moves(at: now) == true { return true }
         // One more drawing, exactly on its shape.
@@ -912,9 +911,6 @@ final class InkMarkLayer: CALayer, GelLayer {
         return inView.offsetBy(dx: window.frame.minX, dy: StateReport.primaryHeight - window.frame.maxY)
     }
 
-    /// How long the line takes to ease to a new colour, in seconds at full motion.
-    private static let colourEase: CFTimeInterval = 0.2
-
     /// The line's colour at `now`, 0 the ice and 1 the deep blue, from the content behind `stroke`
     /// sampled every map cell along it. `shift` takes a point of this layer to global top-left
     /// points; without it, or without a map, the line is the ice. The pen's settled points are
@@ -940,15 +936,10 @@ final class InkMarkLayer: CALayer, GelLayer {
         }
         let share = behind.read > 0 ? min(behind.deep / behind.read, 1) : 0
         let target = InkContrast.state(deepShare: share, mixed: InkGel.mixedDeepness(sheathDepth: ui.inkGelSheathDepth))
-        let duration = Self.colourEase * Settings.shared.motionScale
-        // The first colour a line takes shows at once; a change eases.
-        guard let current = deepness else {
-            deepness = (target, target, now - duration)
-            return target
-        }
-        let t = duration > 0 ? min(max((now - current.start) / duration, 0), 1) : 1
-        let shown = current.from + (current.target - current.from) * Self.curve(t)
-        if abs(target - current.target) > 0.001 { deepness = (target, shown, now) }
+        // The first colour a line takes shows at once; a change fades.
+        var fade = colour ?? InkColourFade(at: target, now: now)
+        let shown = fade.step(to: now, toward: target, settling: Settings.shared.motionUI.inkGelColourFade)
+        colour = fade
         return shown
     }
 
@@ -976,14 +967,14 @@ final class InkMarkLayer: CALayer, GelLayer {
     /// The pen's layer grows in steps of this many points.
     private static let growStep: CGFloat = 64
 
-    /// The colour's ease, `CAMediaTimingFunction(controlPoints: 0.3, 0, 0.2, 1)`, at time fraction `x`.
-    private static func curve(_ x: CGFloat) -> CGFloat {
-        var lo: CGFloat = 0, hi: CGFloat = 1, t = x
-        for _ in 0..<24 {
-            t = (lo + hi) / 2
-            let bx = 3 * (1 - t) * (1 - t) * t * 0.3 + 3 * (1 - t) * t * t * 0.2 + t * t * t
-            if bx < x { lo = t } else { hi = t }
-        }
-        return 3 * (1 - t) * t * t + t * t * t
+    /// The colour of the pen whose stroke is being made into a mark, while `lifting` runs: the mark
+    /// eases from where the hand drew it in that colour, so its colour carries on from the pen's.
+    private static var lifted: InkColourFade?
+
+    /// Runs `make`, which makes `pen`'s stroke into a mark.
+    static func lifting(_ pen: InkMarkLayer, _ make: () -> Void) {
+        lifted = pen.colour
+        defer { lifted = nil }
+        make()
     }
 }

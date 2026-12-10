@@ -61,6 +61,13 @@ The chord, the pointer field, and how the person's ink and an agent's shapes are
   where each point sits on the shape, for as long as the mark is on the screen. A mark no hand drew,
   such as an answer's mark the person picked, gets an even hand that starts at its upper left
   (`InkHand.even`) and draws itself on.
+- A stroke has one colour along its whole length, chosen from what is behind it (`InkContrast`,
+  `InkBackdrop`). Its first colour shows at once. A change, when the screen is read again or the pen
+  crosses onto other content, fades over `ui.inkGelColourFade` (0.5 s) on a critically damped spring
+  (`InkColourFade`). Each drawing of the stroke steps it, so a change that comes mid-fade turns it
+  round from where it is. The motion scale shortens the fade, and Reduce Motion makes it
+  instant. The mark a stroke becomes starts at the pen's colour (`InkMarkLayer.lifting`), and a mark
+  laid out again, by a tweak or a new shape, fades to its new colour.
 - An agent's rectangle, ellipse or arrow is drawn as light, not ink (`LightMarkLayer`): a core that
   is lighter along its middle, a bloom cast by two shadows, and while it draws itself on, a glint
   at its head. The bloom settles over `LiveMarksLayer.lightSettle` once it has drawn on. The overlay
