@@ -32,7 +32,7 @@ extension TweakCatalog {
             .number("pinPopoverInset", "Inset", \.pinPopoverInset, 0...32, step: 1, unit: "pt", safe: 0...200),
             .number("pinPopoverSpacing", "Spacing", \.pinPopoverSpacing, 0...32, step: 1, unit: "pt", safe: 0...200),
             .number("pinPopoverDuration", "Changes settle", \.pinPopoverDuration, 0...1, step: 0.05, unit: "s", safe: 0...60),
-        ], caption: { _ in "In screen points. The popover by a pin has its width, its inset from its edge, and the spacing between its rows, which is also the room before a comment's ✓. A change inside it, a comment coming or going, the field growing a line or words fading into new ones, settles over the settle time." }),
+        ], caption: { _ in "In screen points. The popover by a pin has its width, its inset from its edge, and the spacing between its rows, which is also the room before a comment's ✓. A change inside it, a comment coming or going or words fading into new ones, settles over the settle time." }),
         TweakGroup("Comments in the popover", [
             .number("pinAvatarSize", "Avatar", \.pinAvatarSize, 12...32, step: 1, unit: "pt", safe: 6...200),
             .number("pinAvatarLetterSize", "Letter on an avatar", \.pinAvatarLetterSize, 0.2...0.9, step: 0.01, safe: 0.05...2),
@@ -55,7 +55,9 @@ extension TweakCatalog {
             .number("pinFieldPadding", "Padding", \.pinFieldPadding, 0...12, step: 0.5, unit: "pt", safe: 0...100),
             .number("pinFieldTextInset", "Words inset", \.pinFieldTextInset, 0...1.5, step: 0.05, safe: 0...5),
             .number("pinComposerLines", "Lines", \.pinComposerLines, 1...12, step: 1, safe: 1...100),
-        ], caption: { _ in "The field is a capsule with the post button inside its end, the padding round the button, so the button and the padding set the capsule's height. The post symbol is a share of the button. The words start the words inset into the capsule's round end, a share of its radius. The field grows a line at a time up to its lines, then scrolls." }),
+            .number("pinFieldGrowDuration", "Grows", \.pinFieldGrowDuration, 0...1, step: 0.05, unit: "s", safe: 0...60),
+            .number("pinFieldGrowEase", "Growth easing", \.pinFieldGrowEase, 1...8, step: 0.5, safe: 1...20),
+        ], caption: { _ in "The field is a capsule with the post button inside its end, the padding round the button, so the button and the padding set the capsule's height. The post symbol is a share of the button. The words start the words inset into the capsule's round end, a share of its radius. The field grows a line at a time up to its lines, then scrolls. It grows or loses a line over the grow time, and the popover with it. At an easing of 1 it moves evenly; above 1 it starts faster and slows more as it arrives." }),
         TweakGroup("Hover card", [
             .number("pinHoverWidth", "Width", \.pinHoverWidth, 160...400, step: 4, unit: "pt", safe: 80...2000),
             .number("pinHoverDuration", "Opens", \.pinHoverDuration, 0...1, step: 0.05, unit: "s", safe: 0...60),

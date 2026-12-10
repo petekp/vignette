@@ -7,10 +7,10 @@ import AppKit
 /// popover's height is the slots' (`onHeight`). The foot, the last row, stretches with its slot
 /// instead, so it grows and shrinks with the popover. A row that goes takes no presses and is gone from
 /// VoiceOver. Each fade and each slot but the foot's is a spring of its own, so a change that comes
-/// during another keeps its velocity. The foot's slot moves linearly on whole points, so the field
-/// growing or losing a line stops without a spring's slow settle, and the popover's edge, which AppKit
-/// puts on whole points, moves with the field's. A row is the same row from one change to the next
-/// while it is the same view.
+/// during another keeps its velocity. The foot's slot eases out on whole points (`Growth`), so the
+/// field growing or losing a line starts at once and stops without a spring's slow settle, and the
+/// popover's edge, which AppKit puts on whole points, moves with the field's. A row is the same row
+/// from one change to the next while it is the same view.
 @MainActor
 final class PinPopoverColumn: CommandKeyView {
     /// The popover's height, at every step of its slots.
@@ -28,7 +28,18 @@ final class PinPopoverColumn: CommandKeyView {
     /// change that started them delays their motion instead of skipping it.
     private var lastTick: CFTimeInterval?
     private var duration: Double = 0
+    private var growth = Growth(duration: 0, power: 1)
     private var givenHeight: CGFloat?
+
+    /// How the foot's slot eases out: over `duration`, covering `1 - (1 - t)^power` of the way at
+    /// `t` of the duration. A power of 1 is linear, and each one above it starts faster and slows more
+    /// toward the end.
+    struct Growth {
+        var duration: Double
+        var power: Double
+
+        func share(at progress: Double) -> Double { 1 - pow(1 - progress, max(1, power)) }
+    }
 
     /// A row in its slot, which clips it while the row is taller than the slot. The slot holds the
     /// row's height and the spacing under it.
@@ -46,10 +57,10 @@ final class PinPopoverColumn: CommandKeyView {
     }
 
     /// A value moving to its target: on a critically damped spring, stepped in closed form
-    /// (`Tween.spring`), or linearly on whole points, from where it is when its target changes to the
-    /// nearest whole point.
+    /// (`Tween.spring`), or easing out on whole points (`Growth`), from where it is when its target
+    /// changes to the nearest whole point, never passing it.
     private struct Motion {
-        enum Curve { case spring, linear }
+        enum Curve { case spring, easeOut }
 
         let curve: Curve
         private(set) var value: CGFloat
@@ -58,7 +69,7 @@ final class PinPopoverColumn: CommandKeyView {
         private var progress: Double = 1
         var target: CGFloat {
             didSet {
-                guard curve == .linear else { return }
+                guard curve == .easeOut else { return }
                 target = target.rounded()
                 guard target != oldValue else { return }
                 start = value
@@ -67,7 +78,7 @@ final class PinPopoverColumn: CommandKeyView {
         }
 
         init(_ value: CGFloat, _ curve: Curve = .spring) {
-            let value = curve == .linear ? value.rounded() : value
+            let value = curve == .easeOut ? value.rounded() : value
             self.curve = curve
             self.value = value
             start = value
@@ -76,7 +87,7 @@ final class PinPopoverColumn: CommandKeyView {
 
         var settled: Bool { value == target && velocity == 0 }
 
-        mutating func step(_ dt: Double, settling duration: Double) {
+        mutating func step(_ dt: Double, settling duration: Double, growth: Growth) {
             guard !settled else { return }
             switch curve {
             case .spring:
@@ -85,9 +96,9 @@ final class PinPopoverColumn: CommandKeyView {
                     value = target
                     velocity = 0
                 }
-            case .linear:
-                progress = duration > 0 ? min(1, progress + dt / duration) : 1
-                value = progress < 1 ? (start + (target - start) * progress).rounded() : target
+            case .easeOut:
+                progress = growth.duration > 0 ? min(1, progress + dt / growth.duration) : 1
+                value = progress < 1 ? (start + (target - start) * growth.share(at: progress)).rounded() : target
             }
         }
     }
@@ -102,17 +113,20 @@ final class PinPopoverColumn: CommandKeyView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Shows `rows`, top to bottom, then `foot`, moving to them over `duration`,
-    /// or at once when it is 0 or the column is not on screen yet.
-    func show(_ rows: [NSView], foot: NSView, over duration: Double) {
-        let moves = duration > 0 && window != nil && !NSScreen.screens.isEmpty
+    /// Shows `rows`, top to bottom, then `foot`, the rows moving to them over `duration` and the foot's
+    /// height on `growth`, each at once when it takes no time or the column is not on screen yet.
+    func show(_ rows: [NSView], foot: NSView, over duration: Double, growth: Growth) {
+        let onScreen = window != nil && !NSScreen.screens.isEmpty
+        let rowsMove = onScreen && duration > 0
+        let footGrows = onScreen && growth.duration > 0
         self.duration = duration
+        self.growth = growth
         let rows = rows + [foot]
         let ids = rows.map(ObjectIdentifier.init)
         let kept = Set(ids)
         var merged = ids
         for (index, id) in order.enumerated() where !kept.contains(id) {
-            guard moves, var place = places[id] else {
+            guard rowsMove, var place = places[id] else {
                 places[id]?.slot.removeFromSuperview()
                 places[id] = nil
                 continue
@@ -128,19 +142,18 @@ final class PinPopoverColumn: CommandKeyView {
         for row in rows {
             let id = ObjectIdentifier(row)
             let rowHeight = row.fittingSize.height
-            var place = places[id] ?? add(row, opening: moves, stretching: row === foot)
+            var place = places[id] ?? add(row, opening: rowsMove, stretching: row === foot)
             place.leaving = false
             place.rowHeight = rowHeight
             place.extent.target = rowHeight + spacing
             place.alpha.target = 1
-            if !moves {
-                place.extent = Motion(rowHeight + spacing, place.extent.curve)
-                place.alpha = Motion(1)
-            }
+            let heightAtOnce = row === foot ? !footGrows : !rowsMove
+            if heightAtOnce { place.extent = Motion(rowHeight + spacing, place.extent.curve) }
+            if !rowsMove { place.alpha = Motion(1) }
             places[id] = place
         }
         apply()
-        if moves, !places.values.allSatisfy(\.settled) {
+        if rowsMove || footGrows, !places.values.allSatisfy(\.settled) {
             if link == nil {
                 lastTick = nil
                 link = ScreenLink(self, #selector(tick))
@@ -184,7 +197,7 @@ final class PinPopoverColumn: CommandKeyView {
          view.widthAnchor.constraint(equalTo: slot.widthAnchor)].forEach { $0.isActive = true }
         if stretching { view.bottomAnchor.constraint(equalTo: slot.bottomAnchor, constant: -spacing).isActive = true }
         return Place(view: view, slot: slot, top: top, slotHeight: slotHeight, rowHeight: 0,
-                     extent: Motion(0, stretching ? .linear : .spring), alpha: Motion(opening ? 0 : 1), leaving: false)
+                     extent: Motion(0, stretching ? .easeOut : .spring), alpha: Motion(opening ? 0 : 1), leaving: false)
     }
 
     @objc private func tick(_ link: CADisplayLink) {
@@ -192,8 +205,8 @@ final class PinPopoverColumn: CommandKeyView {
         let dt = lastTick.map { now - $0 } ?? 0
         lastTick = now
         for id in order {
-            places[id]?.extent.step(dt, settling: duration)
-            places[id]?.alpha.step(dt, settling: duration)
+            places[id]?.extent.step(dt, settling: duration, growth: growth)
+            places[id]?.alpha.step(dt, settling: duration, growth: growth)
         }
         apply()
         if places.values.allSatisfy(\.settled) { stopTicking() }

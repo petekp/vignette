@@ -186,7 +186,7 @@ private final class ComposerFieldCell: NSTextFieldCell {
     }
 }
 
-/// The composer's field editor. The field grows on the popover's springs after its words wrap, so
+/// The composer's field editor. The field grows over `ui.pinFieldGrowDuration` after its words wrap, so
 /// for those frames its words are taller than the field. AppKit's field editor scrolls to the caret's
 /// line then, and its clip view scrolls back as the field grows, so the words jump up a line and fall
 /// back. This one leaves the words still while the field grows to show them all, and scrolls to the
