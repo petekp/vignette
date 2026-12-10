@@ -1,7 +1,7 @@
 import QuartzCore
 
-/// A line's colour as it shows, 0 the ice and 1 the deep blue, on a critically damped spring toward
-/// the colour the content behind it gives (`InkContrast.state`). A new colour fades in over the
+/// A line's or a pin's edge's colour as it shows, from 0 the ice to 1 the deep blue, on a critically damped
+/// spring toward the colour the content behind it gives (`InkContrast`). A new colour fades in over the
 /// spring's settling time, and one that comes mid-fade turns it round from where it is, at the speed
 /// it had.
 struct InkColourFade: Equatable {

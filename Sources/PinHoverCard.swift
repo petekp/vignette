@@ -185,6 +185,13 @@ final class PinHoverCard: NSView {
         growth.animate(to: 1, duration: Settings.shared.motionUI.pinHoverDuration)
     }
 
+    /// Tints the card's teardrop `tint`, as the edge of the editor's teardrop under it fades.
+    func wear(_ tint: PinGel.Tint) {
+        guard let look = fillLook, look.tint != tint, let shown else { return }
+        fillLook = (tint, look.dome, look.sharp)
+        fill.wear(tint, dome: look.dome, radius: shown.start.height / 2, sharp: look.sharp, frame: teardropView.bounds)
+    }
+
     /// A press on the panel, on screen, and whether it began on the card.
     var onPress: ((FlightPress.Event, _ onCard: Bool) -> Void)? {
         get { room.onPress }

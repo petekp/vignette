@@ -12,6 +12,18 @@ final class EditorPinUI: NSObject {
     let cards = NSHashTable<PinHoverCard>.weakObjects()
     /// The cards drawing their pin's teardrop, which the editor leaves out meanwhile.
     var coveringCards: [ObjectIdentifier: Pin.ID] = [:]
+
+    override init() {
+        super.init()
+        pins.edgesStepped = { [weak self] in self?.tintCards() }
+    }
+
+    /// Gives each card on screen its pin's edge as it shows, so a card fades with the teardrop it covers.
+    private func tintCards() {
+        for card in cards.allObjects {
+            if let teardrop = pins.teardrop(of: card.pin) { card.wear(teardrop.tint) }
+        }
+    }
     /// The pin the pointer rests on before its card grows, the timer that ends the wait, and whether it has.
     var cardWait: (pin: Pin.ID, timer: Timer, rested: Bool)? {
         didSet { if oldValue?.timer !== cardWait?.timer { oldValue?.timer.invalidate() } }

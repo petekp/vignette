@@ -518,7 +518,7 @@ final class InkMarkLayer: CALayer, GelLayer {
         var counted = 0
         var generation = -1
     }
-    /// The line's colour as it shows, fading to the one the content behind it gives.
+    /// The line's colour as it shows, fading to the one the content behind it gives (`InkGel.fade`).
     private var colour: InkColourFade?
 
     init(scale: CGFloat) {
@@ -936,11 +936,7 @@ final class InkMarkLayer: CALayer, GelLayer {
         }
         let share = behind.read > 0 ? min(behind.deep / behind.read, 1) : 0
         let target = InkContrast.state(deepShare: share, mixed: InkGel.mixedDeepness(sheathDepth: ui.inkGelSheathDepth))
-        // The first colour a line takes shows at once; a change fades.
-        var fade = colour ?? InkColourFade(at: target, now: now)
-        let shown = fade.step(to: now, toward: target, settling: Settings.shared.motionUI.inkGelColourFade)
-        colour = fade
-        return shown
+        return InkGel.fade(&colour, toward: target, at: now, sheathDepth: ui.inkGelSheathDepth)
     }
 
     /// The style its line is laid out in: the mark's, at the gel's width.

@@ -139,6 +139,8 @@ final class InkClock: NSObject {
             guard easing || idle || layer.needsGel else { continue }
             if let frame = layer.encode(at: now, time: time) { drawn.append(frame) }
         }
+        // A drawing can start an ease, as a new colour does, so the link must not rest after it.
+        let easing = shown.contains { $0.isEasing(at: now) }
         drawn.forEach { $0.commands.commit() }
         // A layer that presents with its transaction shows a drawable only once it is scheduled.
         drawn.forEach { $0.commands.waitUntilScheduled(); $0.drawable.present() }
@@ -147,7 +149,7 @@ final class InkClock: NSObject {
         if layers.isEmpty { stopWatchingPointer() }
         if !tickers.isEmpty {
             return
-        } else if layers.isEmpty || (!moving && rate <= 0 && !shown.contains(where: \.needsGel)) {
+        } else if layers.isEmpty || (!moving && !easing && rate <= 0 && !shown.contains(where: \.needsGel)) {
             self.link?.isPaused = true
         } else if shown.isEmpty {
             self.link?.isPaused = true

@@ -23,8 +23,12 @@ final class EditorPins {
         didSet {
             shown = nil
             shownTints = [:]
+            // An edge chosen with no picture was never seen against content, so the first picture's edges show at once.
+            if oldValue == nil { edges.forget() }
         }
     }
+    /// Called after each step of an edge's fade, once the editor's gel has drawn it.
+    var edgesStepped: (() -> Void)?
     /// The areas' outlines and handles, a surface of their own under the teardrops, so a rod running
     /// along a teardrop's edge passes under it rather than joining it.
     private let areaGel = PinGel(scale: 2, name: "areas")
@@ -44,6 +48,8 @@ final class EditorPins {
     /// stands out more by `PinStyle.gelDeepMargin`, so a zoom, which changes the picture under a
     /// teardrop, cannot flip it back and forth. A new picture or new colours judge it afresh.
     private var shownTints: [TintedShape: PinGel.Tint] = [:]
+    /// Each shape's edge as it shows, on its way to the one `shownTints` gives.
+    private let edges = PinEdgeFades<TintedShape>()
     private var shownTeardrops: [Pin.ID: (shape: PinTeardrop, tint: PinGel.Tint)] = [:]
     /// The new pins, numbered 0, last shown, and those still blooming out of their tips, each with the
     /// share of its size it has grown to.
@@ -91,6 +97,10 @@ final class EditorPins {
         underRings.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
         areas.anchorPoint = .zero
         areas.sublayers = [areaGel, handleCores]
+        edges.onStep = { [weak self] in
+            self?.bloomed()
+            self?.edgesStepped?()
+        }
     }
 
     func setScale(_ scale: CGFloat) {
@@ -147,10 +157,13 @@ final class EditorPins {
         newPins = new
     }
 
-    /// A bloom's step, drawn in one transaction with the teardrop's face. It leaves the clock lighting the
-    /// gel, since nothing else on screen moves with it, and the clock draws the same shapes.
+    /// A bloom's or an edge's fade's step, drawn in one transaction with the teardrop's face. It leaves the clock
+    /// lighting the gel, since nothing else on screen moves with it, and the clock draws the same shapes.
     private func bloomed() {
-        guard let shown else { return }
+        guard let shown else {
+            edges.pause()
+            return
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         draw(shown, moving: false)
@@ -162,14 +175,17 @@ final class EditorPins {
         func grown(_ id: Pin.ID) -> CGFloat { blooms[id].map { min(max($0.value, 0), 1) } ?? 1 }
         let transform = what.transform, zoom = transform.a, style = what.markStyle.pin
         let toImage = transform.inverted()
-        var tints: [TintedShape: PinGel.Tint] = [:]
+        var tints: [TintedShape: PinGel.Tint] = [:], drawn: [TintedShape: PinGel.Tint] = [:]
+        let now = CACurrentMediaTime()
         func judged(_ shape: TintedShape, _ make: (Bool?) -> PinGel.Tint) -> PinGel.Tint {
-            if let done = tints[shape] { return done }
+            if let done = drawn[shape] { return done }
             let held = shownTints[shape]
             var tint = make(held?.isDeep)
             if let held, held.color != tint.color || held.deep != tint.deep { tint = make(nil) }
             tints[shape] = tint
-            return tint
+            let shown = edges.shown(tint, on: shape, at: now)
+            drawn[shape] = shown
+            return shown
         }
 
         // A blooming teardrop takes the tint of the picture under its whole size, so its edge does not flip as it grows.
@@ -281,6 +297,7 @@ final class EditorPins {
         handleCores.shadowOpacity = Float(min(max(style.gelHandleCoreShadow, 0), 1))
 
         shownTints = tints
+        edges.drawn()
         let drifting = !what.drifting.isEmpty
         areaGel.show(areaShapes, drifting: drifting, within: host?.bounds, moving: moving)
         hideUnderRings(rings, of: areaShapes)

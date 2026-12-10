@@ -154,6 +154,13 @@ fragment FieldOut gelField(FieldVaryings in [[stage_in]], constant GelUniforms &
     return out;
 }
 
+/// How much of the deep sheath covers a place `across` a line, 0 at its middle and 1 at its edge, at the
+/// colour `behind` (0 the ice, 1 the deep blue): it grows in from the edge as the colour deepens, and
+/// reaches the middle sooner the greater `depth`. `InkGel.lookShare` reads these numbers.
+static float sheathOver(float behind, float depth, float across) {
+    return smoothstep(1.12 - depth * behind, 1.28 - depth * behind, across);
+}
+
 /// How the distance grows at `at`, from the field `span` px either side: a unit vector where one part
 /// of the mark is nearest, and shorter across a line where two are equally near, so it blends between
 /// their directions rather than pointing between them. A pixel past the field's reach reads as far
@@ -233,7 +240,9 @@ fragment float4 gelLight(FieldVaryings in [[stage_in]], texture2d<float, access:
     float3 deep = mix(deepHue * uni.material.z, deepHue, core) + spec * 1.5;
     // Between the two, the deep sheath grows in from the edge rather than the colours mixing: a mid
     // colour stands out from nothing, and a light middle in a dark sheath stands out from anything.
-    float sheath = smoothstep(1.12 - uni.behind.w * lightBehind, 1.28 - uni.behind.w * lightBehind, across);
+    // A pin's tint rests at 0 or 1 and blends the two looks between them, so a fade changes its look evenly.
+    float sheath = tinted ? mix(sheathOver(0, uni.behind.w, across), sheathOver(1, uni.behind.w, across), lightBehind)
+                          : sheathOver(lightBehind, uni.behind.w, across);
     float3 colour = mix(ice, deep, sheath);
     // A pin's face is shaded by how it faces the light, so its bevel, and a dome where there is one,
     // is darker away from it. Its slope is read wider, so the crease toward the square tip stays soft.
