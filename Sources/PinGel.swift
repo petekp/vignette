@@ -9,7 +9,9 @@ import QuartzCore
 /// rim is a rod along a box's edge. The shapes of one layer are one surface, as live ink's line and
 /// its head are, and a redraw costs two passes however many shapes it holds. The editor keeps its areas'
 /// outlines in a layer under its teardrops' (`EditorPins`), so a rod passes under a teardrop rather than joining it. `show` draws new shapes in the transaction that places them, and live
-/// ink's clock (`InkClock`) redraws them as the pointer moves and while the material drifts.
+/// ink's clock (`InkClock`) redraws them as the pointer moves and while the material drifts. A
+/// `bordered` layer, as the editor's pins and a flight's are, draws a white border outside its shapes
+/// (`ui.pinGelBorder`), so a pin stands out from any picture.
 @MainActor
 final class PinGel: CALayer, GelLayer {
     /// A corner of a box, with y down.
@@ -31,6 +33,9 @@ final class PinGel: CALayer, GelLayer {
         /// The radius of the dome on the box's top, in pt; a rod has none.
         var dome: CGFloat = 0
         var tint: Tint
+        /// Whether a `bordered` layer's border runs round it. A selected pin's ring and teardrop have
+        /// none, since theirs would fill the gap between them.
+        var bordered = true
 
         /// The body of `teardrop`, domed `dome` pt.
         static func body(of teardrop: PinTeardrop, dome: CGFloat, tint: Tint) -> Shape {
@@ -56,6 +61,7 @@ final class PinGel: CALayer, GelLayer {
 
     /// The view whose window the gel is shown in, for the pointer's place over it.
     weak var host: NSView?
+    let bordered: Bool
     private let gel = CAMetalLayer()
     /// The shapes, from the corner of the gel's frame, and whether the material keeps drifting, as it
     /// does on an open pin's outline.
@@ -68,7 +74,8 @@ final class PinGel: CALayer, GelLayer {
     private var clocked = false
 
     /// `name` is the layer's name in the log.
-    init(scale: CGFloat, name: String) {
+    init(scale: CGFloat, name: String, bordered: Bool) {
+        self.bordered = bordered
         super.init()
         self.name = name
         anchorPoint = .zero
@@ -86,6 +93,7 @@ final class PinGel: CALayer, GelLayer {
     }
 
     override init(layer: Any) {
+        bordered = (layer as? PinGel)?.bordered ?? false
         super.init(layer: layer)
     }
 
@@ -152,9 +160,15 @@ final class PinGel: CALayer, GelLayer {
 
     /// The box `shapes` and their light fill, in the coordinates they are given in, or nil for no shapes.
     static func reach(of shapes: [Shape]) -> CGRect? {
-        let margin = Settings.shared.data.ui.inkGelGlowRadius + 2
+        let margin = lightMargin
         return shapes.map { $0.rect.insetBy(dx: -($0.rod ?? 0) - margin, dy: -($0.rod ?? 0) - margin) }
             .reduce(nil) { $0?.union($1) ?? $1 }
+    }
+
+    /// How far past a shape its glow or its border reaches, pt.
+    private static var lightMargin: CGFloat {
+        let ui = Settings.shared.data.ui
+        return max(ui.inkGelGlowRadius, ui.pinGelBorder) + 2
     }
 
     /// When `show` last drew shapes that changed with something else on screen.
@@ -228,7 +242,7 @@ final class PinGel: CALayer, GelLayer {
         let scale = contentsScale
         let size = CGSize(width: (gel.bounds.width * scale).rounded(), height: (gel.bounds.height * scale).rounded())
         if gel.drawableSize != size { gel.drawableSize = size }
-        if vertices == nil { build(shown.shapes, margin: ui.inkGelGlowRadius + 2, device: metal.device) }
+        if vertices == nil { build(shown.shapes, margin: Self.lightMargin, device: metal.device) }
         let width = Int(size.width), height = Int(size.height)
         if targets.map({ $0.field.width != width || $0.field.height != height }) ?? true {
             targets = InkGel.targets(width: width, height: height, device: metal.device)
@@ -246,6 +260,9 @@ final class PinGel: CALayer, GelLayer {
         var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, deepness: 0)
         uniforms.headMore = SIMD4(0, Float(max(ui.pinGelBevel, 0.1) * scale), Float(min(max(ui.pinGelShade, 0), 1)),
                                   Float(min(max(ui.pinGelEdge, 0), 1)))
+        if bordered, ui.pinGelBorder > 0 {
+            uniforms.border = SIMD4(Float(ui.pinGelBorder * scale), Float(min(max(ui.pinGelBorderOpacity, 0), 1)), 0, 0)
+        }
         if let place = onScreen() {
             let mouse = LiveInkTap.pointer
             uniforms.pointer = SIMD4(Float((mouse.x - place.minX) * scale), Float((StateReport.primaryHeight - mouse.y - place.minY) * scale),
@@ -282,7 +299,7 @@ final class PinGel: CALayer, GelLayer {
                 return colours.count - 1
             }()
             let depth = Int((min(max(shape.tint.deepness, 0), 1) * 63).rounded())
-            let tint = (shape.sharp.map { $0.rawValue + 1 } ?? 0) + colour * 8 + depth * 64
+            let tint = (shape.sharp.map { $0.rawValue + 1 } ?? 0) + colour * 8 + depth * 64 + (shape.bordered ? 0 : 4096)
             let rect = shape.rect
             let centre = CGPoint(x: rect.midX * scale, y: rect.midY * scale)
             let half = CGSize(width: rect.width / 2 * scale, height: rect.height / 2 * scale)

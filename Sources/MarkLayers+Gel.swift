@@ -27,7 +27,7 @@ extension MarkLayers {
     /// one already or wants none.
     func makeGel() -> PinGel? {
         guard drawsPins, pinGrowth != nil, gel == nil, !pinBodies.isEmpty else { return nil }
-        let gel = PinGel(scale: contentsScale, name: "flight")
+        let gel = PinGel(scale: contentsScale, name: "flight", bordered: true)
         gel.host = host
         gel.opacity = 0
         self.gel = gel

@@ -41,6 +41,7 @@ struct GelUniforms {
     float4 headMore;   // x: the line's half width where it meets the head, px; y: a rounded box's bevel, px; z: how much a
                        // box's face is shaded by how it faces the light; w: a box's edge opacity
     float4 pointer;    // the pointer's place in px of the layer, its light's height over the screen in px, and how much of the light it gives
+    float4 border;     // x: the white border outside a pin's edge, px, 0 for none; y: its opacity
 };
 
 struct FieldVaryings {
@@ -63,18 +64,20 @@ struct FieldOut {
 };
 
 // A rounded box's tint in its vertices' rb, a whole number: its square corner plus 1 (0 for none) in
-// bits 0-2, its colour's place in the light pass's palette in bits 3-5, and how deep its edge is, 0
-// to 63, from bit 6. The field keeps it for the light pass as 1, plus 1 for a box rather than a rod,
-// plus the palette place times 2, plus the depth times 16: whole numbers a half float holds exactly.
+// bits 0-2, its colour's place in the light pass's palette in bits 3-5, how deep its edge is, 0 to 63,
+// in bits 6-11, and bit 12 set when it has no border. The field keeps it for the light pass as 1, plus
+// 1 for a box rather than a rod, plus the palette place times 2, plus the depth times 16, plus 1024
+// for no border: whole numbers up to 2048, which a half float holds exactly.
 struct BoxTint {
     int sharp;
     int colour;
     int depth;
+    bool borderless;
 };
 
 static BoxTint boxTint(float rb) {
     int code = int(rb + 0.5);
-    return BoxTint{(code & 7) - 1, (code >> 3) & 7, code >> 6};
+    return BoxTint{(code & 7) - 1, (code >> 3) & 7, (code >> 6) & 63, (code >> 12) != 0};
 }
 
 vertex FieldVaryings gelFieldVertex(uint id [[vertex_id]], const device GelVertex *vertices [[buffer(0)]],
@@ -143,7 +146,7 @@ fragment FieldOut gelField(FieldVaryings in [[stage_in]], constant GelUniforms &
         bool rod = in.s > 0;
         sd = rod ? abs(box) - in.s : box;
         r = rod ? in.s : -in.s;
-        fieldTint = 1 + (rod ? 0 : 1) + tint.colour * 2 + tint.depth * 16;
+        fieldTint = 1 + (rod ? 0 : 1) + tint.colour * 2 + tint.depth * 16 + (tint.borderless ? 1024 : 0);
         s = in.pixel.x + in.pixel.y + uni.offset.z + uni.offset.w;
     }
     // The shimmer only needs the phase, and a half float keeps a phase where it could not keep a length.
@@ -183,7 +186,7 @@ fragment float4 gelLight(FieldVaryings in [[stage_in]], texture2d<float, access:
     float4 here = field.read(at);
     float sd = here.x;
     float reach = max(uni.glow.z, 1.0);
-    if (sd > reach * 3) return float4(0);
+    if (sd > max(reach * 3, uni.border.x + 1)) return float4(0);
     // The slope of the distance, read `span` px either side: a few pixels wide, so a turn as tight as
     // a rectangle's corner bends the light smoothly, and the glow's direction blends across the line
     // where two parts are equally near instead of flipping there.
@@ -197,7 +200,8 @@ fragment float4 gelLight(FieldVaryings in [[stage_in]], texture2d<float, access:
     float r = max(domed ? uni.headMore.y : here.y, 0.5);
     float3 hue = tinted ? palette[((tint >> 1) & 7) * 2].rgb : uni.light.rgb;
     float3 deepHue = tinted ? palette[((tint >> 1) & 7) * 2 + 1].rgb : uni.deep.rgb;
-    float lightBehind = tinted ? float(tint >> 4) / 63.0 : uni.behind.x;
+    float lightBehind = tinted ? float((tint >> 4) & 63) / 63.0 : uni.behind.x;
+    bool bordered = tinted && (tint & 1024) == 0;
 
     // The light: from the light angle, drifting, and from a lamp over the pointer, so each pixel is
     // lit from where the pointer is.
@@ -255,5 +259,10 @@ fragment float4 gelLight(FieldVaryings in [[stage_in]], texture2d<float, access:
     float edgeOpacity = domed ? uni.headMore.w : uni.material.w;
     float alpha = mix(edgeOpacity + (1 - edgeOpacity) * core, 0.95, sheath) * edge;
     float4 body = float4(clamp(colour, 0.0, 1.0) * alpha, alpha);
-    return body + halo * (1 - body.a);
+    // A pin's white border starts under its soft edge and lies over its glow and shadow, so a pin
+    // stands out from any picture: a white rim where the gel alone would match what is behind it.
+    float borderAlpha = bordered && uni.border.x > 0
+        ? uni.border.y * clamp(sd + 1, 0.0, 1.0) * (1 - smoothstep(uni.border.x - 0.5, uni.border.x + 0.5, sd)) : 0;
+    float4 under = float4(borderAlpha) + halo * (1 - borderAlpha);
+    return body + under * (1 - body.a);
 }

@@ -5,7 +5,7 @@ import AppKit
 /// teardrop with it while the editor leaves its own out.
 @MainActor
 final class PinGelBody: NSView {
-    private let gel = PinGel(scale: 2, name: "hover card body")
+    private let gel = PinGel(scale: 2, name: "hover card body", bordered: false)
     private var wearing: (tint: PinGel.Tint, dome: CGFloat, radius: CGFloat, sharp: PinGel.Corner?)?
 
     override var isFlipped: Bool { true }
