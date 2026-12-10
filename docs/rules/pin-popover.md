@@ -50,7 +50,10 @@ the pins' rules are in `pins.md`.
   the rows are laid out from those heights, so they never overlap. A row that comes, a comment, the
   working row or the "Resolved by …" line, opens its slot and fades in as it is uncovered. A row that
   goes folds its slot away as it fades out. The rows after them follow, and the popover's height is
-  its slots', so it grows and shrinks round its arrow. The field growing a line moves the same way. Words that change in place, a delivery's
+  its slots', so it grows and shrinks round its arrow. The field growing or losing a line moves linearly
+  instead, over the same `ui.pinPopoverDuration`, so it stops without a spring's slow settle, and the
+  popover's height follows it. It moves on whole points, since AppKit puts the popover's window on whole
+  points: on half points, the popover's edge and the capsule's would part by half a point at every other step. Words that change in place, a delivery's
   status or note, a comment's colour on Resolve and Reopen, the "Resolved by …" words and the
   placeholder, fade out over what replaces them (`PopoverFade`), and so does the ✓'s symbol. A row stays the same view while it shows the same thing, a comment's row while its
   comment is there (`PinPopover.showComments`), so a change moves only what changed. A row fading out

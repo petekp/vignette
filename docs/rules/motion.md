@@ -14,7 +14,8 @@ How every animation moves, and where a display link comes from.
   Animation layers and its popovers' fades (ADR 0027 says why for a closing popover), the fade-in of
   the panel that holds an answer's buttons (`LiveAnswerActions`), the note's target and return key
   moving to their row (`LiveNoteContent.layOut`), the toolbar's words giving way
-  (`AnnotatorToolbar.words`, `nameSwap`), a mark's draw-on (`MarkLayers.drawOn`), the menu bar
+  (`AnnotatorToolbar.words`, `nameSwap`), a mark's draw-on (`MarkLayers.drawOn`), the pin popover's field growing or losing a line, which
+  moves linearly (`PinPopoverColumn`, `docs/rules/pin-popover.md`), the menu bar
   intro, the menu bar icon's crossfade (`setIcon`), and the card slide-in's eased choices for
   `ui.slideInCurve` (`Anim.swiftUI`). `scripts/check-animations.py`,
   run by `build.sh --test`, fails any other eased curve (`docs/rules/flights-and-presses.md`). `Tween.spring` is the closed form of

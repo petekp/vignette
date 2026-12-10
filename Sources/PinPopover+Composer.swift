@@ -19,7 +19,7 @@ extension PinPopover {
         lineHeight = field.intrinsicContentSize.height
         let lift = max(0, (Self.capsuleHeight - lineHeight) / 2)
         let height = field.heightAnchor.constraint(equalToConstant: lineHeight)
-        // Below required, so the capsule follows its slot as the popover springs to a new line (`PinPopoverColumn`).
+        // Below required, so the capsule follows its slot as the popover grows to a new line (`PinPopoverColumn`).
         height.priority = .init(999)
         fieldHeight = height
         let leading = capsule.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: composerIndent)

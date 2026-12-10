@@ -67,6 +67,9 @@ ALLOWED = {
     "HangingPopover.swift": (2, "live ink's popovers' fades: a popover fading with its mark, and back in"),
     "LiveNotePopover.swift": (1, "live ink's popovers' fades: `fadeAway`, a closing popover (ADR 0027)"),
     "LiveReplyPopover.swift": (1, "live ink's popovers' fades: `close`, a closing popover (ADR 0027)"),
+    "PinPopoverColumn.swift": (4,
+        "the comment field growing or losing a line moves the popover's last row linearly on whole "
+        "points, so it stops without a spring's slow settle and the popover's edge stays with the field's"),
     "LiveNoteContent.swift": (1,
         "`layOut`: the note's target and its return key move to their row on an ease-out, inside "
         "the note's popover, while `fit` springs the popover's height"),

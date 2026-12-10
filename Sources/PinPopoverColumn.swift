@@ -1,16 +1,19 @@
 import AppKit
 
 /// The pin popover's content: its rows, top to bottom, and the Command keys (`CommandKeyView`). Every
-/// change moves. Each row sits in a slot whose height is a spring, and the rows are laid out from
-/// those heights at every step, so a row that comes opens its slot, fading in as it is uncovered, a
-/// row that goes folds its slot away, fading out, and the rows after them follow, never overlapping.
-/// The popover's height is the slots' (`onHeight`). The foot, the last row, stretches with its slot
+/// change moves. Each row sits in a slot whose height moves, and the rows are laid out from those
+/// heights at every step, so a row that comes opens its slot, fading in as it is uncovered, a row that
+/// goes folds its slot away, fading out, and the rows after them follow, never overlapping. The
+/// popover's height is the slots' (`onHeight`). The foot, the last row, stretches with its slot
 /// instead, so it grows and shrinks with the popover. A row that goes takes no presses and is gone from
-/// VoiceOver. Each slot and each fade is a spring of its own, so a change that comes during another
-/// keeps its velocity. A row is the same row from one change to the next while it is the same view.
+/// VoiceOver. Each fade and each slot but the foot's is a spring of its own, so a change that comes
+/// during another keeps its velocity. The foot's slot moves linearly on whole points, so the field
+/// growing or losing a line stops without a spring's slow settle, and the popover's edge, which AppKit
+/// puts on whole points, moves with the field's. A row is the same row from one change to the next
+/// while it is the same view.
 @MainActor
 final class PinPopoverColumn: CommandKeyView {
-    /// The popover's height, at every step of its springs.
+    /// The popover's height, at every step of its slots.
     var onHeight: ((CGFloat) -> Void)?
     /// Every row has come to rest, so a row that moved under a still pointer can say whether it is under it.
     var onSettle: (() -> Void)?
@@ -35,21 +38,39 @@ final class PinPopoverColumn: CommandKeyView {
         let top: NSLayoutConstraint
         let slotHeight: NSLayoutConstraint
         var rowHeight: CGFloat
-        var extent: Spring
-        var alpha: Spring
+        var extent: Motion
+        var alpha: Motion
         var leaving: Bool
 
         var settled: Bool { extent.settled && alpha.settled }
     }
 
-    /// A critically damped spring, stepped in closed form (`Tween.spring`).
-    private struct Spring {
-        var value: CGFloat
-        var velocity: CGFloat = 0
-        var target: CGFloat
+    /// A value moving to its target: on a critically damped spring, stepped in closed form
+    /// (`Tween.spring`), or linearly on whole points, from where it is when its target changes to the
+    /// nearest whole point.
+    private struct Motion {
+        enum Curve { case spring, linear }
 
-        init(_ value: CGFloat) {
+        let curve: Curve
+        private(set) var value: CGFloat
+        private var velocity: CGFloat = 0
+        private var start: CGFloat
+        private var progress: Double = 1
+        var target: CGFloat {
+            didSet {
+                guard curve == .linear else { return }
+                target = target.rounded()
+                guard target != oldValue else { return }
+                start = value
+                progress = 0
+            }
+        }
+
+        init(_ value: CGFloat, _ curve: Curve = .spring) {
+            let value = curve == .linear ? value.rounded() : value
+            self.curve = curve
             self.value = value
+            start = value
             target = value
         }
 
@@ -57,10 +78,16 @@ final class PinPopoverColumn: CommandKeyView {
 
         mutating func step(_ dt: Double, settling duration: Double) {
             guard !settled else { return }
-            (value, velocity) = Tween.spring(value: value, velocity: velocity, target: target, settling: duration, dt: dt)
-            if Tween.settled(value: value, velocity: velocity, target: target) {
-                value = target
-                velocity = 0
+            switch curve {
+            case .spring:
+                (value, velocity) = Tween.spring(value: value, velocity: velocity, target: target, settling: duration, dt: dt)
+                if Tween.settled(value: value, velocity: velocity, target: target) {
+                    value = target
+                    velocity = 0
+                }
+            case .linear:
+                progress = duration > 0 ? min(1, progress + dt / duration) : 1
+                value = progress < 1 ? (start + (target - start) * progress).rounded() : target
             }
         }
     }
@@ -75,7 +102,7 @@ final class PinPopoverColumn: CommandKeyView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Shows `rows`, top to bottom, then `foot`, moving to them on springs that settle in `duration`,
+    /// Shows `rows`, top to bottom, then `foot`, moving to them over `duration`,
     /// or at once when it is 0 or the column is not on screen yet.
     func show(_ rows: [NSView], foot: NSView, over duration: Double) {
         let moves = duration > 0 && window != nil && !NSScreen.screens.isEmpty
@@ -107,8 +134,8 @@ final class PinPopoverColumn: CommandKeyView {
             place.extent.target = rowHeight + spacing
             place.alpha.target = 1
             if !moves {
-                place.extent = Spring(rowHeight + spacing)
-                place.alpha = Spring(1)
+                place.extent = Motion(rowHeight + spacing, place.extent.curve)
+                place.alpha = Motion(1)
             }
             places[id] = place
         }
@@ -156,8 +183,8 @@ final class PinPopoverColumn: CommandKeyView {
          view.topAnchor.constraint(equalTo: slot.topAnchor), view.leadingAnchor.constraint(equalTo: slot.leadingAnchor),
          view.widthAnchor.constraint(equalTo: slot.widthAnchor)].forEach { $0.isActive = true }
         if stretching { view.bottomAnchor.constraint(equalTo: slot.bottomAnchor, constant: -spacing).isActive = true }
-        return Place(view: view, slot: slot, top: top, slotHeight: slotHeight, rowHeight: 0, extent: Spring(0),
-                     alpha: Spring(opening ? 0 : 1), leaving: false)
+        return Place(view: view, slot: slot, top: top, slotHeight: slotHeight, rowHeight: 0,
+                     extent: Motion(0, stretching ? .linear : .spring), alpha: Motion(opening ? 0 : 1), leaving: false)
     }
 
     @objc private func tick(_ link: CADisplayLink) {
@@ -172,7 +199,7 @@ final class PinPopoverColumn: CommandKeyView {
         if places.values.allSatisfy(\.settled) { stopTicking() }
     }
 
-    /// Lays the slots out from their springs' heights, drops the rows that have folded away, and gives
+    /// Lays the slots out from their heights, drops the rows that have folded away, and gives
     /// the popover its height.
     private func apply() {
         order.removeAll { id in
