@@ -29,9 +29,12 @@ final class AnnotatorToolbar {
     var onLeave: ((_ backward: Bool) -> Bool)?
     /// The target's frame in the hosting view, where its menu drops down from.
     private(set) var targetFrame: CGRect?
-    /// A press on the Pins button, with the button's rect in `barView`: the editor lists every pin from it.
+    /// The pins are asked for, with the Comment tool's rect in `barView`: the editor lists every pin under it.
     var onPins: ((CGRect, NSView) -> Void)?
-    private var pinsFrame: CGRect?
+    /// The Comment tool's frame in the hosting view.
+    private(set) var commentFrame: CGRect?
+    /// Lists the pins once a press on the Comment tool has been held for `pinListHold`.
+    var pinHold: DispatchWorkItem?
     let targetMenuActions = TargetMenuActions()
     private var hosting: NSHostingView<ToolbarView>!
     /// The view the bar is drawn in, where the target's frame is measured and its menu drops from.
@@ -74,14 +77,14 @@ final class AnnotatorToolbar {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.animationBehavior = .none
         panel.isMovable = false
-        hosting = NSHostingView(rootView: ToolbarView(model: model, onTool: { [weak self] in self?.onTool?($0) },
+        hosting = NSHostingView(rootView: ToolbarView(model: model, onTool: { [weak self] in self?.clicked($0) },
                                                       onDone: { [weak self] in self?.onDone?() },
                                                       onSend: { [weak self] in self?.onSend?($0) },
                                                       onTargetMenu: { [weak self] in self?.showTargetMenu() },
                                                       onFocusMessage: { [weak self] in self?.focusMessage() },
                                                       onTargetFrame: { [weak self] in self?.targetFrame = $0 },
                                                       onPins: { [weak self] in self?.showPins() },
-                                                      onPinsFrame: { [weak self] in self?.pinsFrame = $0 },
+                                                      onCommentFrame: { [weak self] in self?.commentFrame = $0 },
                                                       onWidth: { [weak self] in self?.refit() },
                                                       onMessageEnd: { [weak self] in self?.onMessageEnd?() },
                                                       onClose: { [weak self] in self?.onClose?() }))
@@ -95,7 +98,11 @@ final class AnnotatorToolbar {
         takeTargetMenuPicks()
         panel.onTab = { [weak self] backward in self?.move(backward: backward) }
         panel.onKey = { [weak self] event in self?.keyDown(event) ?? false }
-        panel.onPressMenu = { [weak self] event in self?.pressTarget(event) ?? false }
+        panel.onPressMenu = { [weak self] event in
+            guard let self else { return false }
+            holdForPins(event)
+            return pressTarget(event)
+        }
         panel.onMenuKey = { [weak self] in
             guard let self, model.offer.offersTarget, targetFrame != nil else { return false }
             openTargetMenuFromKeys()
@@ -196,10 +203,63 @@ final class AnnotatorToolbar {
 }
 
 extension AnnotatorToolbar {
-    /// The Pins button was pressed, or Space was on it.
+    /// How long a press rests on the Comment tool before it lists the pins: longer than a slow click.
+    static let pinListHold: TimeInterval = 0.4
+
+    /// A click on a tool's button. After a hold has listed the pins, the release picks nothing.
+    func clicked(_ tool: EditorCore.Tool) {
+        if model.pinListHeld {
+            model.pinListHeld = false
+            return
+        }
+        press(tool)
+    }
+
+    /// A press on a tool, or Space on it: the tool, or the pins when the Comment tool is already in use.
+    func press(_ tool: EditorCore.Tool) {
+        if model.listsPins(onPressOf: tool) { showPins() } else { onTool?(tool) }
+    }
+
+    /// The pins, listed under the Comment tool.
     func showPins() {
-        guard model.pinCount > 0, let frame = pinsFrame else { return }
+        guard model.pinCount > 0, let frame = commentFrame else { return }
         let rect = barView.isFlipped ? frame : CGRect(x: frame.minX, y: barView.bounds.height - frame.maxY, width: frame.width, height: frame.height)
         onPins?(rect, barView)
+    }
+
+    /// A press went down on the bar. On the Comment tool, while there are pins, it lists them once it
+    /// has been held there for `pinListHold`.
+    func holdForPins(_ event: NSEvent) {
+        pinHold?.cancel()
+        pinHold = nil
+        guard model.pinCount > 0, onCommentTool(event.locationInWindow) else { return }
+        let hold = DispatchWorkItem { [weak self] in
+            guard let self, model.shown, model.pinCount > 0, NSEvent.pressedMouseButtons & 1 != 0,
+                  onCommentTool(panel.mouseLocationOutsideOfEventStream) else { return }
+            model.pinListHeld = true
+            endToolPress()
+            showPins()
+        }
+        pinHold = hold
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pinListHold, execute: hold)
+    }
+
+    /// `point`, in the panel's coordinates, is where a press reaches the Comment tool.
+    private func onCommentTool(_ point: NSPoint) -> Bool {
+        guard let frame = commentFrame else { return false }
+        let local = barView.convert(point, from: nil)
+        let pressed = CGPoint(x: local.x, y: barView.isFlipped ? local.y : barView.bounds.height - local.y)
+        let slop = ToolbarView.toolSlop
+        return CGRect(x: frame.minX - slop.leading, y: frame.minY - slop.top,
+                      width: frame.width + slop.leading + slop.trailing, height: frame.height + slop.top + slop.bottom).contains(pressed)
+    }
+
+    /// The pin list's menu takes the held press's release, which the tool's button then never sees.
+    /// A release far outside the bar ends the button's press without a click.
+    private func endToolPress() {
+        guard let release = NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: -10_000, y: -10_000), modifierFlags: [],
+                                               timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                                               context: nil, eventNumber: 0, clickCount: 1, pressure: 0) else { return }
+        panel.sendEvent(release)
     }
 }

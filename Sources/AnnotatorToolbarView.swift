@@ -10,7 +10,7 @@ struct ToolbarView: View {
     let onFocusMessage: () -> Void
     let onTargetFrame: (CGRect) -> Void
     let onPins: () -> Void
-    let onPinsFrame: (CGRect) -> Void
+    let onCommentFrame: (CGRect) -> Void
     /// The bar's width changed. A control coming or going opens or closes in the row, so the
     /// width moves on every frame of the spring, and the panel grows with it.
     let onWidth: () -> Void
@@ -36,7 +36,7 @@ struct ToolbarView: View {
     static let slop = EdgeInsets(top: 7, leading: 2, bottom: 7, trailing: 2)
     static let spacing: CGFloat = 2
     /// The tools sit 2 pt apart, so each takes half the gap.
-    private static let toolSlop = EdgeInsets(top: 7, leading: 1, bottom: 7, trailing: 1)
+    static let toolSlop = EdgeInsets(top: 7, leading: 1, bottom: 7, trailing: 1)
 
     /// The widest the target's project name is drawn. Past it the name is cut, so a long folder name
     /// cannot stretch the bar.
@@ -71,30 +71,7 @@ struct ToolbarView: View {
 
     var body: some View {
         HStack(spacing: Self.spacing) {
-            ForEach(EditorCore.Tool.allCases, id: \.self) { tool in
-                Button { onTool(tool) } label: {
-                    Group {
-                        if let symbol = tool.symbol { Image(systemName: symbol) } else { Image(nsImage: Self.commentIcon).renderingMode(.template) }
-                    }
-                        .font(.system(size: 14, weight: .medium))
-                        .frame(width: 32, height: 30)
-                        // Grey, not the accent: blue belongs to the one action at the end of the bar.
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(model.tool == tool ? Color.primary.opacity(0.16) : .clear))
-                        // In the label, since a button acts only on presses on its label.
-                        .padding(Self.toolSlop)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(TactileButtonStyle(shape: .rounded, hitSlop: Self.toolSlop))
-                .padding(Self.toolSlop.negated)
-                .modifier(FocusRing(on: model.focus == .tool(tool)))
-                .modifier(TipSpot(control: .tool(tool), text: "\(tool.label) (\(String(tool.key).uppercased()))", hover: tip))
-            }
-            if model.pinCount > 0 {
-                pinsButton
-                    .modifier(FocusRing(on: model.focus == .pins))
-                    .modifier(TipSpot(control: .pins, text: "Pins", hover: tip))
-                    .transition(Self.slot)
-            }
+            ForEach(EditorCore.Tool.allCases, id: \.self) { toolButton($0) }
             Divider().frame(height: 20).padding(.horizontal, 6)
             // One slot per control rather than one branch per offer, so a control two offers share
             // (Copy, the message field, the filled button) moves and restyles when the offer changes,
@@ -174,37 +151,46 @@ struct ToolbarView: View {
         .onChange(of: model.shown) { hideTip() }
     }
 
-    /// What VoiceOver says of the Pins button: "3", or "2 open, 1 resolved".
-    private var pinsValue: String {
-        let resolved = model.pinCount - model.openPinCount
-        return resolved == 0 ? "\(model.pinCount)" : "\(model.openPinCount) open, \(resolved) resolved"
-    }
-
-    /// How many pins are open, or a checkmark once every one is resolved. A press lists them all
-    /// (`EditorView.showPinList`).
-    private var pinsButton: some View {
-        Button { onPins() } label: {
-            HStack(spacing: 6) {
-                Group {
-                    if model.openPinCount > 0 { Text("\(model.openPinCount)") } else { Image(systemName: "checkmark") }
-                }
-                    .monospacedDigit()
-                    .padding(.horizontal, 6)
-                    .frame(minWidth: 20, minHeight: 20)
-                    .background(Capsule().fill(Color.primary.opacity(0.12)))
-                Text("Pins")
+    /// A tool's button. The Comment tool wears the pins' badge while there are pins.
+    private func toolButton(_ tool: EditorCore.Tool) -> some View {
+        Button { onTool(tool) } label: {
+            Group {
+                if let symbol = tool.symbol { Image(systemName: symbol) } else { Image(nsImage: Self.commentIcon).renderingMode(.template) }
             }
-            .font(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 6)
-            .frame(height: 30)
-            .padding(Self.toolSlop)
-            .contentShape(Rectangle())
+                .font(.system(size: 14, weight: .medium))
+                .frame(width: 32, height: 30)
+                // Grey, not the accent: blue belongs to the one action at the end of the bar.
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(model.tool == tool ? Color.primary.opacity(0.16) : .clear))
+                // In the label, since a button acts only on presses on its label.
+                .padding(Self.toolSlop)
+                .contentShape(Rectangle())
         }
         .buttonStyle(TactileButtonStyle(shape: .rounded, hitSlop: Self.toolSlop))
+        .accessibilityValue(tool == .comment ? pinsValue : "")
+        .accessibilityActions {
+            if tool == .comment && model.pinCount > 0 { Button("Show pins", action: onPins) }
+        }
         .padding(Self.toolSlop.negated)
-        .accessibilityLabel("Pins")
-        .accessibilityValue(pinsValue)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onPinsFrame($0) }
+        .modifier(FocusRing(on: model.focus == .tool(tool)))
+        .modifier(PinBadge(open: tool == .comment && model.pinCount > 0 ? model.openPinCount : nil))
+        .modifier(TipSpot(control: .tool(tool), text: toolTip(tool), hover: tip))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+            if tool == .comment { onCommentFrame(frame) }
+        }
+    }
+
+    /// What VoiceOver says of the Comment tool while there are pins: "3 pins", or "3 pins, 1 resolved".
+    private var pinsValue: String {
+        guard model.pinCount > 0 else { return "" }
+        let pins = model.pinCount == 1 ? "1 pin" : "\(model.pinCount) pins"
+        let resolved = model.pinCount - model.openPinCount
+        return resolved == 0 ? pins : "\(pins), \(resolved) resolved"
+    }
+
+    /// A tool's tooltip: its name and key, and on the Comment tool with pins, how to list them.
+    private func toolTip(_ tool: EditorCore.Tool) -> String {
+        let name = "\(tool.label) (\(String(tool.key).uppercased()))"
+        return tool == .comment && model.pinCount > 0 ? "\(name). Press again or hold for the pin list" : name
     }
 
     /// The pointer came onto a control or left it. Like AppKit's, a tooltip comes up after the pointer

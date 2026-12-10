@@ -68,11 +68,17 @@ final class ToolbarOfferTests: XCTestCase {
         XCTAssertEqual(model.fieldReturn, .send, "Return replies: the image names where it came from")
     }
 
-    func testThePinsButtonComesAfterTheToolsOnlyWhileThereArePins() {
+    func testAPressOnTheCommentToolInUseListsThePinsOnlyWhileThereArePins() {
         let model = AnnotatorToolbar.Model()
-        XCTAssertFalse(model.controls.contains(.pins))
+        model.tool = .comment
+        XCTAssertFalse(model.listsPins(onPressOf: .comment), "with no pins a press picks the tool")
         model.pinCount = 2
-        XCTAssertEqual(Array(model.controls.prefix(EditorCore.Tool.allCases.count + 1)), EditorCore.Tool.allCases.map { .tool($0) } + [.pins])
+        XCTAssertTrue(model.listsPins(onPressOf: .comment))
+        XCTAssertFalse(model.listsPins(onPressOf: .arrow))
+        model.tool = .arrow
+        XCTAssertFalse(model.listsPins(onPressOf: .comment), "the first press picks the tool")
+        XCTAssertEqual(Array(model.controls.prefix(EditorCore.Tool.allCases.count + 1)), EditorCore.Tool.allCases.map { .tool($0) } + [.copy],
+                       "the pins have no Tab stop of their own")
     }
 
     func testReplyIsUnavailableOnlyWhileTheAgentsImageHasNothingNew() {

@@ -4,10 +4,18 @@ import SwiftUI
 extension AnnotatorToolbar {
     final class Model: ObservableObject {
         @Published var tool: EditorCore.Tool? = nil
-        /// The open image's pins that have a number. Past 0 the bar shows the Pins button.
+        /// The open image's pins that have a number. Past 0 the Comment tool wears a badge, and a
+        /// press on it while it is the active tool lists them (`listsPins`).
         @Published var pinCount = 0
-        /// Those of them that are not resolved, which the Pins button counts.
+        /// Those of them that are not resolved, which the badge counts.
         @Published var openPinCount = 0
+        /// A press held on the Comment tool listed the pins, so its release picks nothing.
+        var pinListHeld = false
+
+        /// A press on `tool`, or Space on it, lists the pins rather than picking it.
+        func listsPins(onPressOf tool: EditorCore.Tool) -> Bool {
+            tool == .comment && self.tool == .comment && pinCount > 0
+        }
         @Published var shown = false     // drives the entrance and exit
         /// The answer whose sessions the target's menu lists (`DestinationChoice.replacesList`). Whether
         /// a reply's Claude Code session has closed is read from its `complete`, so the bar shows no
@@ -87,7 +95,7 @@ extension AnnotatorToolbar {
 
         /// A control Tab reaches, in the bar's order.
         enum Control: Hashable {
-            case tool(EditorCore.Tool), pins, copy, target, message, action
+            case tool(EditorCore.Tool), copy, target, message, action
 
             /// For `[state]`: `copy`, or `tool.arrow`.
             var name: String {
@@ -103,7 +111,10 @@ extension AnnotatorToolbar {
         func askForMessage() { messageAsks += 1 }
         /// Counts presses on the bar. A press puts a tooltip away, as AppKit's does.
         @Published private(set) var presses = 0
-        func pressed() { presses += 1 }
+        func pressed() {
+            presses += 1
+            pinListHeld = false
+        }
         /// Points from the bar's bottom edge down to the bottom of the visible screen, the Dock's top
         /// when it is there. The message field grows down into it, and up out of the bar past it.
         @Published var roomBelow: CGFloat = .greatestFiniteMagnitude
@@ -112,7 +123,6 @@ extension AnnotatorToolbar {
         var controls: [Control] {
             let offer = self.offer
             var controls = EditorCore.Tool.allCases.map(Control.tool)
-            if pinCount > 0 { controls.append(.pins) }
             if offer.destination == nil || offer.isSend { controls.append(.copy) }
             if offer.offersTarget { controls.append(.target) }
             if offer.destination != nil { controls += nothingToReply ? [.message] : [.message, .action] }

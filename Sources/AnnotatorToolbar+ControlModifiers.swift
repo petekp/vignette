@@ -75,3 +75,64 @@ struct FocusRing: ViewModifier {
             .animation(Anim.spring(0.2 * Settings.shared.motionScale), value: on)
     }
 }
+
+/// The open pins' count on the Comment tool, or a checkmark once every pin is resolved. It sits over
+/// the tool's top right corner, and a gap round it is cut out of the tool under it, the tool's fills
+/// and its focus ring included, so the ring and the badge never cross. It grows in and shrinks away
+/// as the first pin is numbered and the last one goes.
+struct PinBadge: ViewModifier {
+    /// The open pins, 0 once every pin is resolved, or nil while there are no pins.
+    let open: Int?
+    /// The count shown last, which the badge keeps while it shrinks away.
+    @State private var shown = 0
+    @Environment(\.colorScheme) private var colorScheme
+    private static let gap: CGFloat = 2
+    private static let offset = CGSize(width: 6, height: -5)
+    /// Past the tool on every side, so the cut leaves the focus ring and the hover's scale whole.
+    private static let room: CGFloat = 12
+
+    func body(content: Content) -> some View {
+        let count = open ?? shown
+        let present = open != nil
+        let dark = colorScheme == .dark
+        return content
+            .mask {
+                ZStack(alignment: .topTrailing) {
+                    Rectangle().padding(-Self.room)
+                    face(count).hidden()
+                        .background(Capsule().padding(-Self.gap))
+                        .animation(spring) { $0.scaleEffect(present ? 1 : 0.01) }
+                        .offset(Self.offset)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+            }
+            .overlay(alignment: .topTrailing) {
+                face(count)
+                    .foregroundStyle(Color(white: dark ? 0.1 : 1))
+                    .background(Capsule().fill(Color(white: dark ? 0.86 : 0.22)))
+                    .animation(spring) { $0.scaleEffect(present ? 1 : 0.01).opacity(present ? 1 : 0) }
+                    .offset(Self.offset)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .onChange(of: open, initial: true) { if let open { shown = open } }
+    }
+
+    private var spring: Animation { Anim.spring(0.3 * Settings.shared.motionScale, bounce: 0.25) }
+
+    private func face(_ count: Int) -> some View {
+        Group {
+            if count > 0 {
+                Text("\(count)").contentTransition(.numericText(value: Double(count)))
+            } else {
+                Image(systemName: "checkmark").font(.system(size: 8, weight: .heavy))
+            }
+        }
+        .font(.system(size: 10, weight: .bold))
+        .monospacedDigit()
+        .padding(.horizontal, 4)
+        .frame(minWidth: 15, minHeight: 15)
+        .animation(spring, value: count)
+    }
+}

@@ -11,8 +11,7 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   and the bar calls `setTool`, `send` and `done` on the editor, `send` through `onSend` and
   `EditorView.send(to:)`. The destination Send was pressed for travels in the editor's send effect (`EditorCore.Effect.send(_:to:)`), so a press the editor
   ignores, as while it closes, leaves nothing for the next image. A key's send carries no
-  destination and goes where the bar's filled button sends. The bar is tools, the Pins button while
-  a pin has a number, one divider, then what `ToolbarOffer` says the image offers: Copy alone when there is no session to send to; Copy,
+  destination and goes where the bar's filled button sends. The bar is tools, one divider, then what `ToolbarOffer` says the image offers: Copy alone when there is no session to send to; Copy,
   the target, a message field and Send; or the message field and Reply on a card that names the
   session it came from (an agent's reply, or a push with `session=`). Reply is unavailable while
   there is no message and the drawing is exactly what the agent sent (`Model.nothingToReply`,
@@ -78,12 +77,21 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   the focused control, and `annotator.toolbarKey` says whether the bar's panel has the keys. The
   bar draws its own tooltips (`TipSpot`, `TipLabel`): AppKit shows a window's tooltips only while
   it is key or was the last one clicked; `allowsToolTipsWhenApplicationIsInactive` did not help.
-- The Pins button shows how many pins have a number, in a badge beside the word, and VoiceOver
-  reads it as its value (`ToolbarView.pinsButton`). The editor reports the count through
-  `EditorPinUI.onCount`, which sets `Model.pinCount`, and the button comes and goes with the
-  count, as a control the offer adds does. Tab reaches it after the tools (`Control.pins`). A press,
-  or Space, opens the menu of every pin under the button a turn later, as the target's menu opens
-  from Space (`AnnotatorToolbar.showPins`, `onPins`, `EditorView.showPinList`). The controller closes the list
+- While a pin has a number, the Comment tool wears a badge on its top right corner (`PinBadge`)
+  that counts the open pins (`Model.openPinCount`), or shows a checkmark once every pin is
+  resolved. The editor reports the counts through `EditorPinUI.onCount`, which sets
+  `Model.pinCount`. The badge grows in and shrinks away on a spring as the count leaves and
+  reaches 0. A gap round it is cut out of the tool under it, its selected and hover fills and its focus ring
+  included, so the ring and the badge never cross: a badge over a shape is drawn that way in SF
+  Symbols' badged symbols, and a focus ring keeps its control's outline. A press on the Comment
+  tool while it is the active tool, or Space on it then, lists every pin under it a turn later
+  (`Model.listsPins`, `AnnotatorToolbar.press`, `showPins`, `onPins`, `EditorView.showPinList`),
+  as the target's menu opens from Space. A press held on it for `AnnotatorToolbar.pinListHold`
+  lists them too, whichever tool is active (`holdForPins`). The held press first gets a release
+  far outside the bar, since the menu takes the real one, and `Model.pinListHeld` keeps a click
+  that still arrives from picking the tool. The pins have no Tab stop of their own. VoiceOver
+  reads the count as the Comment tool's value ("3 pins, 1 resolved") and offers a Show pins
+  action on it. Its tooltip says to press again or hold for the pin list. The controller closes the list
   when another image opens or the editor leaves. `docs/rules/editor-and-drawings.md` says what a
   pick does.
   `docs/annotator-toolbar-2026-09-19.md` has the numbers.
