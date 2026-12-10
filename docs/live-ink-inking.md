@@ -64,8 +64,10 @@ The chord, the pointer field, and how the person's ink and an agent's shapes are
 - A stroke has one colour along its whole length, chosen from what is behind it (`InkContrast`,
   `InkBackdrop`). Its first colour shows at once. A change, when the screen is read again or the pen
   crosses onto other content, fades over `ui.inkGelColourFade` (0.5 s) on a critically damped spring
-  (`InkColourFade`). Each drawing of the stroke steps it, so a change that comes mid-fade turns it
-  round from where it is. The motion scale shortens the fade, and Reduce Motion makes it
+  (`InkColourFade`). The spring moves through the looks between the two colours evenly
+  (`InkGel.lookShare`), so the look changes at the spring's pace. Each
+  drawing of the stroke steps it, so a change that comes mid-fade turns it round from where it is. The
+  drawing that starts a fade keeps the clock running, even with the pointer at rest (`InkClock`). The motion scale shortens the fade, and Reduce Motion makes it
   instant. The mark a stroke becomes starts at the pen's colour (`InkMarkLayer.lifting`), and a mark
   laid out again, by a tweak or a new shape, fades to its new colour.
 - An agent's rectangle, ellipse or arrow is drawn as light, not ink (`LightMarkLayer`): a core that

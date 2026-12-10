@@ -42,7 +42,7 @@ extension UITweaks {
         // material under a thin film whose pale colours follow the line, with a glow under it.
         var inkGelLight = "#0085ff"      // the ice's hue, over dark content
         var inkGelDeep = "#051a91"       // the deep blue, over light content
-        var inkGelColourFade = 0.5       // seconds a stroke takes to fade to a new colour when what is behind it changes
+        var inkGelColourFade = 0.5       // seconds a stroke or a pin's edge takes to fade to a new colour when what is behind it changes
         var inkGelWidth = 8.0            // the line's width, in points of the screen
         var inkGelCore = 0.0             // 0 to 1: how white the ice is along its middle
         var inkGelSheen = 2.0            // 0 to 2: the highlight

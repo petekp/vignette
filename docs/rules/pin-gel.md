@@ -25,7 +25,13 @@ In the editor a pin is live ink's gel. The rest of the pins' rules are in `pins.
   out more by `ui.pinGelDeepMargin`, a share of contrast ratio (`InkContrast.deepWins(behind:wasDeep:margin:)`,
   `EditorPins.shownTints`). A zoom changes the picture under a teardrop, which keeps one size on
   screen, and over content near the line between the two edges a choice made afresh each step would
-  flip it back and forth. A new picture judges every shape afresh, as a flight's gel does. Live ink's own
+  flip it back and forth. A new picture judges every shape afresh, as a flight's gel does.
+  When a shape's edge changes, as a drag, a resize, a zoom or a new picture can make it, it fades from
+  the edge it showed over `ui.inkGelColourFade` on live ink's spring (`InkColourFade`,
+  `PinEdgeFades`), and the clock draws each step. A new shape, or one whose colours change, shows
+  its edge at once. The shader blends a pin's two edges evenly (`sheathOver` in `InkGel.metal`), so the
+  fade changes the look evenly. A hover card's teardrop fades with the editor's teardrop it covers (`EditorPinUI.tintCards`). A
+  picture that arrives after the editor opened without one shows each edge at once. Live ink's own
   choices keep `InkContrast.deepWins(behind:)`: its lamp eases between the two colours, and a line's
   colour follows the share of it over each. The gel's shimmer is measured from the screen, not from
   the gel's layer (`InkGel.Uniforms.offset`), so it stays put while the layer's frame steps on its
