@@ -59,20 +59,47 @@ struct PartWidth: Layout {
 /// The ring around the control the keyboard's focus is on, in the system's focus colour. It comes in
 /// from a little larger, as AppKit's does.
 struct FocusRing: ViewModifier {
-    static let radius: CGFloat = 9.5
+    /// Where the ring sits against the control's edge.
+    enum Placement {
+        /// Around the control, as AppKit draws a button's ring.
+        case outside
+        /// Inside the control's own bounds, on its selected fill's outline. The tools sit
+        /// `ToolbarView.spacing` apart, too close for a ring outside one to clear the next one's fill.
+        case inside
+    }
+
+    static let width: CGFloat = 3
     let on: Bool
+    var placement = Placement.outside
+
     func body(content: Content) -> some View {
         content
             .overlay {
                 if on {
-                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                        .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
-                        .padding(-3)
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: Self.width)
+                        .padding(placement == .outside ? -Self.width : 0)
                         .allowsHitTesting(false)
-                        .transition(.scale(scale: 1.25).combined(with: .opacity))
+                        .transition(.scale(scale: startScale).combined(with: .opacity))
                 }
             }
             .animation(Anim.spring(0.2 * Settings.shared.motionScale), value: on)
+    }
+
+    private var radius: CGFloat {
+        switch placement {
+        case .outside: 9.5
+        case .inside: ToolbarView.toolRadius
+        }
+    }
+
+    /// Inside, the ring starts no wider than the tool plus half the gap beside it, so it never
+    /// reaches the next tool's fill as it comes in.
+    private var startScale: CGFloat {
+        switch placement {
+        case .outside: 1.25
+        case .inside: (ToolbarView.toolSize.width + ToolbarView.spacing) / ToolbarView.toolSize.width
+        }
     }
 }
 

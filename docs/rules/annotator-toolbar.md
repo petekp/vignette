@@ -71,7 +71,10 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   gesture is behind the box.
   `[state] annotator.toolbar` is the panel's frame without that room, or null when it is off screen.
   Tab goes from the last mark to the bar's controls and back (`AnnotatorToolbar.enter`, `move`,
-  `EditorView.enterCanvas`). While a control has the focus the editor keeps the keys and hands Tab
+  `EditorView.enterCanvas`). A tool's focus ring is drawn inside its own bounds, on its selected
+  fill's outline (`FocusRing.Placement.inside`): the tools sit 2 pt apart, and a ring outside one
+  ran over the next one's fill. It comes in from no wider than the tool and half that gap. The other
+  controls' rings sit outside them, as AppKit draws a button's, with room beside them for it. While a control has the focus the editor keeps the keys and hands Tab
   and Space to the bar (`EditorView.takesKey`), except in the message field, where the bar's panel
   has them and takes Tab first (`ToolbarPanel.sendEvent`). `[state] annotator.toolbarFocus` names
   the focused control, and `annotator.toolbarKey` says whether the bar's panel has the keys. The
