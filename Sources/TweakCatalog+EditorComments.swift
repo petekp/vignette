@@ -73,7 +73,7 @@ extension TweakCatalog {
         TweakGroup("Lists", [
             .number("pinListImageSize", "Pin size", \.pinListImageSize, 10...32, step: 1, unit: "pt", safe: 4...200),
             .number("pinListTitleWidth", "Text width", \.pinListTitleWidth, 120...600, step: 10, unit: "pt", safe: 40...2000),
-        ], caption: { _ in "The menus a cluster and the toolbar's Pins button open show each pin at this size, and cut its first comment at the text width." }),
+        ], caption: { _ in "The menus a cluster and the Comment tool open show each pin at this size, and cut its first comment at the text width." }),
         TweakGroup("Gel in the editor", [
             .number("pinGelBevel", "Bevel", \.pinGelBevel, 0.5...12, step: 0.25, unit: "pt", safe: 0.1...100),
             .number("pinGelDome", "Dome", \.pinGelDome, 0...2, step: 0.05, safe: 0...10),

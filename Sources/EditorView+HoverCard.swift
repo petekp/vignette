@@ -2,7 +2,7 @@ import AppKit
 
 extension EditorView {
     /// The hovered pin with a number, drawn on its own, while no popover, menu or drag is under way:
-    /// the one that grows into its card.
+    /// the one that opens its card.
     /// A new card waits until the pointer has rested on its pin for `ui.pinHoverWait`, so a pointer that
     /// only crosses a pin grows no card. A pointer back on a pin whose card is going turns it round at once.
     func hoverCardPin(_ placement: PinPlacement) -> Pin.ID? {

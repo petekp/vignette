@@ -6,7 +6,7 @@ import AppKit
 final class EditorPinUI: NSObject {
     let pins = EditorPins()
     var composer: PinPopover?
-    /// The card the pin under the pointer grows into.
+    /// The card the pin under the pointer opens.
     var hoverCard: PinHoverCard?
     /// The cards on screen: the one growing or grown, and any still going back into their teardrops.
     let cards = NSHashTable<PinHoverCard>.weakObjects()
@@ -39,14 +39,14 @@ final class EditorPinUI: NSObject {
     var cardClick: CGRect?
     /// A drag runs with the popover open: a resize of its pin's area, which took the keys from its field.
     var resizingOpenPin = false
-    /// The menu of pins a cluster or the toolbar's Pins button opened, from its asking until it closes.
+    /// The menu of pins a cluster or the Comment tool opened, from its asking until it closes.
     var list: NSMenu?
     let listActions = PinListActions()
     var elements: [Pin.ID: PinElement] = [:]
     /// The order VoiceOver's Pins rotor goes through, by number.
     var rotorOrder: [Pin.ID] = []
     /// Called with how many pins have a number, and how many of those are open, when that changes: the
-    /// toolbar's Pins button shows them.
+    /// Comment tool's badge shows them.
     var onCount: ((PinCount) -> Void)?
     var count = PinCount()
     /// Show this rect of a pin, in image px, panning a magnified picture just far enough.
@@ -172,7 +172,7 @@ extension EditorView {
         showPinList(ids.compactMap(core.pin), under: frame.applying(toView), of: self)
     }
 
-    /// Every pin with a number, in a menu under `rect` in `view`: the toolbar's Pins button. The open
+    /// Every pin with a number, in a menu under `rect` in `view`: the Comment tool's list. The open
     /// pins come first, then the resolved ones under a Resolved heading, each in number order.
     func showPinList(from rect: CGRect, of view: NSView) {
         let pins = core.drawing.pins.filter { $0.number > 0 }.sorted { $0.number < $1.number }

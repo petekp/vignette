@@ -2,7 +2,8 @@
 
 A pin's gel could match what is under it. Over mid-grey text, a blue band or a photo, its outline
 fell to about 1.3:1 against the picture. Each pin shape in the editor now has a thin white border
-outside it, `ui.pinGelBorder` wide, 1.25 pt as it ships. The rule is in `docs/rules/pin-gel.md`.
+outside it, `ui.pinGelBorder` wide. It first shipped at 1.25 pt and was thinned to 1 pt on 2026-12-10,
+chosen by eye; the 1 pt column below is that width. The rule is in `docs/rules/pin-gel.md`.
 
 ## How it was measured
 
