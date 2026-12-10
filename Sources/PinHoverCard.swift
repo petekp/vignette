@@ -52,9 +52,15 @@ final class PinHoverCard: NSView {
     /// The teardrop's tip, in the card's coordinates, which the card opens from.
     private(set) var tip = CGPoint.zero
     private lazy var growth = Tween(initial: 0, ticks: .inkClock) { [weak self] progress in
-        self?.reveal(progress)
-        self?.cover()
+        guard let self else { return }
+        stepFade()
+        reveal(progress, opacity: fade.value)
+        cover()
     }
+    /// How far the card has faded in, and when that last moved. It moves evenly over `pinHoverDuration`,
+    /// while `growth`'s spring covers half its travel in the first quarter of that time, so the card turns
+    /// opaque as it grows instead of before.
+    private var fade: (value: CGFloat, at: CFTimeInterval) = (0, 0)
     /// Called with each move of the pointer while the card is on screen, over this app's windows or any
     /// other app's.
     var onPointerMoved: ((NSEvent) -> Void)?
@@ -126,6 +132,7 @@ final class PinHoverCard: NSView {
         closesAfterPress = false
         pendingClose?.cancel()
         pendingClose = nil
+        if !growing { fade.at = CACurrentMediaTime() }
         growing = true
         panel.alphaValue = 1
         watchPointer()
@@ -166,7 +173,7 @@ final class PinHoverCard: NSView {
         rimColors = (PinShading.color(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle),
                      PinShading.deepColor(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle))
         guard shown.map({ $0.words != words || $0.maker != pin.maker || $0.start != square || $0.body != body || $0.card != card || $0.room != room }) ?? true else {
-            reveal(growth.value)
+            reveal(growth.value, opacity: fade.value)
             growth.animate(to: 1, duration: Settings.shared.motionUI.pinHoverDuration)
             return
         }
@@ -176,7 +183,7 @@ final class PinHoverCard: NSView {
         shown = (words, pin.maker, square, body, card, room)
         content.frame.size = card.size
         layOut()
-        reveal(growth.value)
+        reveal(growth.value, opacity: fade.value)
         growth.animate(to: 1, duration: Settings.shared.motionUI.pinHoverDuration)
     }
 
@@ -200,6 +207,7 @@ final class PinHoverCard: NSView {
 
     /// Closes the way it opened, hands the teardrop back to the editor, then goes off the screen.
     func leave() {
+        if growing { fade.at = CACurrentMediaTime() }
         growing = false
         growth.animate(to: 0, duration: Settings.shared.motionUI.pinHoverDuration) { [weak self] in self?.handBack() }
     }
@@ -252,6 +260,13 @@ final class PinHoverCard: NSView {
         }
         coversTeardrop = true
         onCovering?()
+    }
+
+    /// Moves `fade` toward open or closed by the time since it last moved.
+    private func stepFade() {
+        let now = CACurrentMediaTime(), duration = Settings.shared.motionUI.pinHoverDuration
+        let step = duration > 0 ? CGFloat((now - fade.at) / duration) : 1
+        fade = (growing ? min(fade.value + step, 1) : max(fade.value - step, 0), now)
     }
 
     private func uncover() {

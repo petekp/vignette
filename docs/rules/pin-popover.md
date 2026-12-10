@@ -81,7 +81,9 @@ the pins' rules are in `pins.md`.
   opens none. The wait is a dwell time, which the motion setting leaves alone. A pointer back on a pin
   whose card is closing turns that card round at once. The card opens over the teardrop as a popover
   does. It is laid out and drawn once at its whole size, then grows from `ui.pinHoverFrom` of that size
-  about the teardrop's tip as it fades in, and closes the same way back. A step changes only the card
+  about the teardrop's tip as it fades in, and closes the same way back. The opacity moves evenly over
+  `pinHoverDuration`, while the size follows a spring that covers half its travel in the first quarter of
+  that time, so the card turns opaque as it grows rather than before. A step changes only the card
   layer's transform and its views' opacity, so it draws no gel. The card is in the popover's glass with
   the teardrop's gel rim (`PinGelRim`). Its corner at the tip is square unless the card turned away from
   an edge, and its other corners take the rim's radius. The panel draws the pin's teardrop under the
@@ -90,7 +92,7 @@ the pins' rules are in `pins.md`.
   drawn it, and hands it back when it has closed, staying on screen for `PinHoverCard.handOver`. The
   two windows can reach the screen a frame apart, so either way both draw the teardrop for that frame,
   rather than neither. The glass lets what is under it show through, so the panel's teardrop fades out
-  over the second half of the opening, once the card is there to take its place. The glass is cut by
+  over the second half of the card's fade, once the card is there to take its place. The glass is cut by
   its layer's rounded corners (`PinHoverCard.cut`). It is laid out as a popover comment: the first writer's
   avatar, name and how long ago, muted, then under the name the first comment's first line and
   replies. A selected pin's ring is left off while its card covers the teardrop, leaving included,

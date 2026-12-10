@@ -60,19 +60,19 @@ extension PinHoverCard {
         }
     }
 
-    /// The card `progress` of the way open: from `ui.pinHoverFrom` of its size about the teardrop's tip and
-    /// clear, to its whole size and opaque. The glass lets the teardrop under it show through, so the teardrop
-    /// fades out over the second half, once the card is there to take its place. Only the layer's transform
-    /// and the views' opacity change, so a step draws nothing again.
-    func reveal(_ progress: CGFloat) {
-        let p = min(max(progress, 0), 1), from = min(max(Settings.shared.data.ui.pinHoverFrom, 0), 1)
+    /// The card `progress` of the way from `ui.pinHoverFrom` of its size about the teardrop's tip to its whole
+    /// size, and `opacity` of the way from clear to opaque. The glass lets the teardrop under it show through, so
+    /// the teardrop fades out over the second half of the fade, once the card is there to take its place. Only
+    /// the layer's transform and the views' opacity change, so a step draws nothing again.
+    func reveal(_ progress: CGFloat, opacity: CGFloat) {
+        let p = min(max(progress, 0), 1), o = min(max(opacity, 0), 1), from = min(max(Settings.shared.data.ui.pinHoverFrom, 0), 1)
         let scale = from + (1 - from) * p
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.setAffineTransform(CGAffineTransform(translationX: tip.x, y: tip.y).scaledBy(x: scale, y: scale).translatedBy(x: -tip.x, y: -tip.y))
-        layer?.shadowOpacity = shadowOpacity * Float(p)
+        layer?.shadowOpacity = shadowOpacity * Float(o)
         CATransaction.commit()
-        for view in [glass, rim, content] as [NSView] { view.alphaValue = p }
-        teardropView.alphaValue = 1 - min(max((p - 0.5) * 2, 0), 1)
+        for view in [glass, rim, content] as [NSView] { view.alphaValue = o }
+        teardropView.alphaValue = 1 - min(max((o - 0.5) * 2, 0), 1)
     }
 }
