@@ -50,9 +50,13 @@ the pins' rules are in `pins.md`.
   the rows are laid out from those heights, so they never overlap. A row that comes, a comment, the
   working row or the "Resolved by …" line, opens its slot and fades in as it is uncovered. A row that
   goes folds its slot away as it fades out. The rows after them follow, and the popover's height is
-  its slots', so it grows and shrinks round its arrow. The field growing or losing a line moves linearly
-  instead, over the same `ui.pinPopoverDuration`, so it stops without a spring's slow settle, and the
-  popover's height follows it. It moves on whole points, since AppKit puts the popover's window on whole
+  its slots', so it grows and shrinks round its arrow. The field growing or losing a line eases out
+  instead, over `ui.pinFieldGrowDuration`, which the motion setting scales, so it starts at once,
+  covers most of the line early and stops without a spring's slow settle, and the popover's height
+  follows it. `ui.pinFieldGrowEase` is the power of the ease-out, `1 - (1 - t)^power`: 1 is linear
+  (`PinPopoverColumn.Growth`). It never passes its target, so nothing bounces. On whole points the
+  ease-out's tail is under half a point, so at the default power a 16 pt line lands its last point at
+  about 0.6 of the duration. It moves on whole points, since AppKit puts the popover's window on whole
   points: on half points, the popover's edge and the capsule's would part by half a point at every other step. Words that change in place, a delivery's
   status or note, a comment's colour on Resolve and Reopen, the "Resolved by …" words and the
   placeholder, fade out over what replaces them (`PopoverFade`), and so does the ✓'s symbol. A row stays the same view while it shows the same thing, a comment's row while its

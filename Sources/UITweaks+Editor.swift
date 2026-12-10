@@ -57,6 +57,8 @@ extension UITweaks {
         var pinFieldPadding = 3.0        // round the post button inside the popover's field
         var pinPopoverDuration = 0.3     // seconds a change inside the popover takes to settle
         var pinComposerLines = 6.0       // the lines a comment's field grows to before it scrolls
+        var pinFieldGrowDuration = 0.4   // seconds the field's growth eases out over; on whole points a line's last point lands at about 0.6 of it
+        var pinFieldGrowEase = 4.0       // how the field's growth eases out: 1 is linear, higher starts faster and slows more
         var pinDeleteSize = 16.0         // a comment's trash button in the popover, and its ✓
         var pinButtonSymbolSize = 1.0    // the trash's and the ✓'s symbol, a share of that button
         var pinButtonRestOpacity = 0.0   // the trash and an open pin's ✓ while the pointer and the focus are elsewhere

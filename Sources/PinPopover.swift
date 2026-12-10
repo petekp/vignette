@@ -238,7 +238,8 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         composer.layoutSubtreeIfNeeded()
         field.editor.tallest = tallestField
         fieldHeight?.constant = wrappedHeight
-        column.show(rows, foot: composer, over: duration)
+        let ui = Settings.shared.motionUI
+        column.show(rows, foot: composer, over: duration, growth: .init(duration: ui.pinFieldGrowDuration, power: ui.pinFieldGrowEase))
     }
 
     func popoverDidClose(_ notification: Notification) {
