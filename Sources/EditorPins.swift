@@ -31,8 +31,8 @@ final class EditorPins {
     var edgesStepped: (() -> Void)?
     /// The areas' outlines and handles, a surface of their own under the teardrops, so a rod running
     /// along a teardrop's edge passes under it rather than joining it.
-    private let areaGel = PinGel(scale: 2, name: "areas")
-    private let gel = PinGel(scale: 2, name: "teardrops")
+    private let areaGel = PinGel(scale: 2, name: "areas", bordered: true)
+    private let gel = PinGel(scale: 2, name: "teardrops", bordered: true)
     private var drops: [Pin.ID: PinLayer] = [:]
     private var clusters: [[Pin.ID]: PinLayer] = [:]
     /// The white squares in the middle of an area pin's corner handles.
@@ -225,7 +225,7 @@ final class EditorPins {
             shapes.append(PinGel.Shape(rect: body.rect.insetBy(dx: -ringOut, dy: -ringOut), radius: body.radius + ringOut, sharp: body.sharp,
                                        rod: style.gelRing * grown(drop.id), tint: judged(.ring(drop.id)) {
                                            ringTint(of: drop, over: whole, toImage: toImage, markStyle: what.markStyle, wasDeep: $0)
-                                       }))
+                                       }, bordered: false))
         }
 
         // Hollow at rest, and the gel of a whole pin under the pointer.
@@ -254,7 +254,9 @@ final class EditorPins {
             shownTeardrops[drop.id] = (teardrop, tint)
             guard !what.covered.contains(drop.id), grown(drop.id) > 0 else { continue }
             let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
-            shapes.append(.body(of: teardrop, dome: teardrop.square.height / 2 * style.gelDome, tint: tint))
+            var body = PinGel.Shape.body(of: teardrop, dome: teardrop.square.height / 2 * style.gelDome, tint: tint)
+            body.bordered = !what.selected.contains(drop.id)
+            shapes.append(body)
             face.show(teardrop, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
                       pointScale: 1, markStyle: what.markStyle)
             drops[drop.id] = face

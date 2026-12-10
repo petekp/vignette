@@ -5,7 +5,7 @@ import AppKit
 /// one `sharp` names.
 @MainActor
 final class PinGelRim: NSView {
-    private let gel = PinGel(scale: 2, name: "hover card rim")
+    private let gel = PinGel(scale: 2, name: "hover card rim", bordered: false)
     private var wearing: (color: SRGB, deep: SRGB?, radius: CGFloat, sharp: PinGel.Corner?)?
 
     override var isFlipped: Bool { true }

@@ -66,6 +66,8 @@ enum InkGel {
         /// The pointer's place in px of the layer, its light's height over the screen in px, and how
         /// much of the light it gives: 0 where the layer's place on the screen is not known.
         var pointer: SIMD4<Float> = .zero
+        /// x: the white border outside a pin's edge, px; y: its opacity. 0 for live ink.
+        var border: SIMD4<Float> = .zero
     }
 
     /// What a layer draws: its line in points of the layer, and its head's corners.

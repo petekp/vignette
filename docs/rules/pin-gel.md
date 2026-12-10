@@ -68,3 +68,12 @@ In the editor a pin is live ink's gel. The rest of the pins' rules are in `pins.
   at the motion setting, so Reduce Motion stills it. The hover card has a gel rim `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover
   has none. Cards, Copy, Send and Stitch keep the flat pin. A
   rendering draws the area as a solid rectangle mark.
+
+- A white border runs outside every pin shape in the editor and in a flight: an area's outline and
+  handles, a teardrop and a cluster. It is `ui.pinGelBorder` wide, 1.25 pt as it ships, at
+  `ui.pinGelBorderOpacity`, and 0 turns it off. It is always white. The gel's edge and the white
+  line are two tones, so one of them stands out from any picture, where the gel alone matched
+  mid-grey text and a blue band (`docs/pin-contrast-2026-12-09.md`). The shader draws it from under
+  the gel's soft edge and over its glow (`gelLight` in `InkGel.metal`). A selected pin's ring and
+  its teardrop have none (`PinGel.Shape.bordered`): theirs would fill the gap between them and merge
+  the ring into the teardrop. The hover card's rim and body have none (`PinGel(bordered:)`).
