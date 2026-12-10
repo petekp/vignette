@@ -21,8 +21,7 @@ extension AnnotatorToolbar {
     /// Space on the focused control presses it, as a click would.
     func activate() {
         switch model.focus {
-        case .tool(let tool)?: onTool?(tool)
-        case .pins?: showPins()
+        case .tool(let tool)?: press(tool)
         case .copy?: onDone?()
         case .target?: openTargetMenuFromKeys()
         case .action?:

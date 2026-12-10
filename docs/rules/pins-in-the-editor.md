@@ -37,13 +37,13 @@ How the editor draws, places, selects and opens a pin. The rest of the pins' rul
   the first comment commits the edit as `convertToComment`. Until then `closeComposer` and Cmd+Z put
   the box back, and `drawingForHost` hands it over. `EditorPins` draws the offer hollow at
   `ui.pinOfferSize` of a pin and blooms it on the pin bloom's spring.
-- A cluster and the toolbar's Pins button open one list, an `NSMenu` a turn later, under the
-  capsule or the button (`EditorView.showPinList`, `pinListItem`). A pick, a turn later again, goes through `openFromList`: `EditorPinUI.onReveal` pans to its teardrop and area, or `onZoom(.fit)`
+- A cluster and the toolbar's Comment tool open one list, an `NSMenu` a turn later, under the
+  capsule or the tool (`EditorView.showPinList`, `pinListItem`). A pick, a turn later again, goes through `openFromList`: `EditorPinUI.onReveal` pans to its teardrop and area, or `onZoom(.fit)`
   when they are larger than `EditorCore.visible`, then the composer opens. The controller closes the
-  list when another image opens or the editor leaves (`closePinList`). The bar shows the button while
-  `Model.pinCount`, which `EditorPinUI.onCount` sets, is above 0, and Tab reaches it after the tools.
-  Its badge counts the open pins (`Model.openPinCount`), and is a checkmark when every pin is
-  resolved. The list puts the resolved pins after the open ones, under a Resolved heading, their
+  list when another image opens or the editor leaves (`closePinList`). While `Model.pinCount`, which
+  `EditorPinUI.onCount` sets, is above 0, the tool wears a badge that counts the open pins
+  (`Model.openPinCount`), or a checkmark when every pin is resolved, and a press on it while it is
+  the active tool, or a press held on it, opens the list (`docs/rules/annotator-toolbar.md`). The list puts the resolved pins after the open ones, under a Resolved heading, their
   titles in the secondary label colour.
 - A new pin has number 0 and is left out of every hand-over (`drawingForHost`) until its first
   comment gives it `nextPin`. The editor opens with the file's `nextPin` and `pieceNumbers` even
