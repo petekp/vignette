@@ -106,7 +106,7 @@ extension LiveInkOverlay {
             guard isTracking else { return }
             let finished = stroke
             cancelStroke()
-            onStroke?(finished)
+            InkMarkLayer.lifting(pen) { onStroke?(finished) }
         }
 
         /// When the last stroke faded by `fadePen` has gone, in `CACurrentMediaTime`.

@@ -18,7 +18,7 @@ The names in brackets are `// MARK:` sections.
 | The chord, inking, the overlays per screen and Space | `LiveInk.swift` (Inking, Surfaces), `LiveInkOverlay.swift`, `ModifierChord.swift` |
 | Inking over an open menu: the event tap, closing the menu before the note | `LiveInkTap.swift`, `LiveMenus.swift`, `LiveInk.swift` (Inking) |
 | What a stroke becomes, and erasing | `InkStroke.swift`, `LiveInk.swift` (Strokes) |
-| How the person's ink looks | `LiveInkHand.swift` |
+| How the person's ink looks, and its colour fading as what is behind it changes | `LiveInkHand.swift`, `InkColourFade.swift` |
 | How an agent's shapes look | `LiveInkLight.swift` |
 | The note: opening, placing, sending, handing over to the conversation | `LiveInk.swift` (Asking), `LiveNotePopover.swift`, `LiveAnswerLayout.noteHang`, `WindowRemoval.swift` |
 | The asks: each one's phase, their turns at the responder, which late callbacks they drop, the answer put back after a failure, and each mark's role and the answer it belongs to, which erasing takes away | `LiveAsks.swift`, `LiveInk.swift` (Asking, Answering) |

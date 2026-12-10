@@ -20,7 +20,7 @@ extension UITweaks {
         u.liveInkFieldFade *= scale; u.liveInkDrawOn *= scale
         u.liveInkFieldFollow *= scale
         u.liveInkHideFade *= scale; u.liveInkShowFade *= scale
-        u.inkSettle *= scale; u.inkSettleStagger *= scale; u.lightGlintFade *= scale
+        u.inkSettle *= scale; u.inkSettleStagger *= scale; u.lightGlintFade *= scale; u.inkGelColourFade *= scale
         // The lamp's breath and drift are motion, so they go with it.
         u.liveInkLampBreath *= scale; u.liveInkLampDrift *= scale
         u.backdropFadeIn *= scale; u.backdropFadeOut *= scale; u.dimFade *= scale
