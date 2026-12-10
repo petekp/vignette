@@ -55,7 +55,7 @@ extension TweakCatalog {
             .number("pinFieldPadding", "Padding", \.pinFieldPadding, 0...12, step: 0.5, unit: "pt", safe: 0...100),
             .number("pinFieldTextInset", "Words inset", \.pinFieldTextInset, 0...1.5, step: 0.05, safe: 0...5),
             .number("pinComposerLines", "Lines", \.pinComposerLines, 1...12, step: 1, safe: 1...100),
-            .number("pinFieldGrowDuration", "Grows", \.pinFieldGrowDuration, 0...1, step: 0.05, unit: "s", safe: 0...60),
+            .number("pinFieldGrowDuration", "Grows", \.pinFieldGrowDuration, 0...1, step: 0.01, unit: "s", safe: 0...60),
             .number("pinFieldGrowEase", "Growth easing", \.pinFieldGrowEase, 1...8, step: 0.5, safe: 1...20),
         ], caption: { _ in "The field is a capsule with the post button inside its end, the padding round the button, so the button and the padding set the capsule's height. The post symbol is a share of the button. The words start the words inset into the capsule's round end, a share of its radius. The field grows a line at a time up to its lines, then scrolls. It grows or loses a line over the grow time, and the popover with it. At an easing of 1 it moves evenly; above 1 it starts faster and slows more as it arrives." }),
         TweakGroup("Hover card", [
