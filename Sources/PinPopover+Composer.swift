@@ -88,11 +88,19 @@ extension PinPopover {
         tween.animate(to: target, duration: duration) { [weak self] in self?.fit(over: duration) }
     }
 
+    private var composerLines: CGFloat { max(1, Settings.shared.data.ui.pinComposerLines.rounded()) }
+
+    /// The field's height at `ui.pinComposerLines` lines, the tallest it grows.
+    var tallestField: CGFloat {
+        guard let font = field.font else { return lineHeight }
+        return lineHeight + (composerLines - 1) * NSLayoutManager().defaultLineHeight(for: font)
+    }
+
     /// The field's words as they wrap at its width, up to `ui.pinComposerLines` lines, past which the
     /// field scrolls. While the field is edited its words are the field editor's, which the field's
     /// own size does not follow.
     var wrappedHeight: CGFloat {
-        let lines = max(1, Settings.shared.data.ui.pinComposerLines.rounded())
+        let lines = composerLines
         guard let font = field.font else { return lineHeight }
         let line = NSLayoutManager().defaultLineHeight(for: font)
         let wrapped: CGFloat
@@ -153,4 +161,83 @@ extension PinPopover {
         showPostable(over: duration)
         fit(over: duration)
     }
+}
+
+/// The composer's field, which keeps where its caret was when its editing ended. Its words are
+/// edited in a field editor of its own (`ComposerEditor`).
+final class ComposerField: NSTextField {
+    var endedSelection: NSRange?
+    let editor = ComposerEditor()
+
+    override class var cellClass: AnyClass? {
+        get { ComposerFieldCell.self }
+        set {}
+    }
+
+    override func textDidEndEditing(_ notification: Notification) {
+        endedSelection = (notification.object as? NSTextView)?.selectedRange()
+        super.textDidEndEditing(notification)
+    }
+}
+
+private final class ComposerFieldCell: NSTextFieldCell {
+    override func fieldEditor(for controlView: NSView) -> NSTextView? {
+        (controlView as? ComposerField)?.editor ?? super.fieldEditor(for: controlView)
+    }
+}
+
+/// The composer's field editor. The field grows on the popover's springs after its words wrap, so
+/// for those frames its words are taller than the field. AppKit's field editor scrolls to the caret's
+/// line then, and its clip view scrolls back as the field grows, so the words jump up a line and fall
+/// back. This one leaves the words still while the field grows to show them all, and scrolls to the
+/// caret once they are taller than the field grows.
+final class ComposerEditor: NSTextView {
+    /// The tallest the field grows to show its words, past which they scroll.
+    var tallest: CGFloat = 0
+
+    init() {
+        super.init(frame: .zero)
+        isFieldEditor = true
+    }
+
+    override init(frame: NSRect, textContainer: NSTextContainer?) {
+        super.init(frame: frame, textContainer: textContainer)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func scrollRangeToVisible(_ range: NSRange) {
+        let fieldGrowsToShowAll = frame.height <= tallest
+        if !fieldGrowsToShowAll { super.scrollRangeToVisible(range) }
+    }
+}
+
+/// The field's capsule round the field and its post button, filled so it reads as a place to type. A
+/// press on it outside the field puts the caret in the field.
+final class ComposerCapsule: NSView {
+    var press: (() -> Void)?
+
+    /// Its corners are `radius` round, a one-line capsule's, however many lines it grows to.
+    init(radius: CGFloat) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = radius
+        layer?.cornerCurve = .continuous
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    /// The system's fill for an input field, resolved in plain Aqua or Dark Aqua. The popover's content
+    /// has a vibrant appearance, in which the system fills resolve opaque, for drawing with vibrancy.
+    /// A layer's colour draws without it, so it would show as a solid grey or near-black bar.
+    override func updateLayer() {
+        let plain = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]).flatMap(NSAppearance.init(named:)) ?? effectiveAppearance
+        plain.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.tertiarySystemFill.cgColor
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) { press?() }
 }

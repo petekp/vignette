@@ -42,7 +42,9 @@ the pins' rules are in `pins.md`.
   (`PinPopover.composerRow`), so one line of words, the placeholder and the caret sit on the
   capsule's centre line with the button. The field grows a line at a time as its words wrap, measured
   from the field editor's layout while it is edited, up to `ui.pinComposerLines` lines, past which
-  it scrolls (`PinPopover.wrappedHeight`).
+  it scrolls (`PinPopover.wrappedHeight`). Its words hold still while it grows: the field is edited in
+  a field editor of its own, which does not scroll to the caret while the field grows to show all the
+  words (`ComposerEditor`). AppKit's would scroll the words up a line and back down as the field grew.
 - Every change inside the popover moves, on springs that settle in `ui.pinPopoverDuration`, which
   the motion setting scales (`PinPopoverColumn`). Each row sits in a slot whose height springs, and
   the rows are laid out from those heights, so they never overlap. A row that comes, a comment, the
