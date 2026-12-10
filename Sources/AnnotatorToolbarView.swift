@@ -37,6 +37,9 @@ struct ToolbarView: View {
     static let spacing: CGFloat = 2
     /// The tools sit 2 pt apart, so each takes half the gap.
     static let toolSlop = EdgeInsets(top: 7, leading: 1, bottom: 7, trailing: 1)
+    static let toolSize = CGSize(width: 32, height: 30)
+    /// The corner radius of a tool's selected fill, which its focus ring follows.
+    static let toolRadius: CGFloat = 7
 
     /// The widest the target's project name is drawn. Past it the name is cut, so a long folder name
     /// cannot stretch the bar.
@@ -158,9 +161,9 @@ struct ToolbarView: View {
                 if let symbol = tool.symbol { Image(systemName: symbol) } else { Image(nsImage: Self.commentIcon).renderingMode(.template) }
             }
                 .font(.system(size: 14, weight: .medium))
-                .frame(width: 32, height: 30)
+                .frame(width: Self.toolSize.width, height: Self.toolSize.height)
                 // Grey, not the accent: blue belongs to the one action at the end of the bar.
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(model.tool == tool ? Color.primary.opacity(0.16) : .clear))
+                .background(RoundedRectangle(cornerRadius: Self.toolRadius, style: .continuous).fill(model.tool == tool ? Color.primary.opacity(0.16) : .clear))
                 // In the label, since a button acts only on presses on its label.
                 .padding(Self.toolSlop)
                 .contentShape(Rectangle())
@@ -171,7 +174,7 @@ struct ToolbarView: View {
             if tool == .comment && model.pinCount > 0 { Button("Show pins", action: onPins) }
         }
         .padding(Self.toolSlop.negated)
-        .modifier(FocusRing(on: model.focus == .tool(tool)))
+        .modifier(FocusRing(on: model.focus == .tool(tool), placement: .inside))
         .modifier(PinBadge(open: tool == .comment && model.pinCount > 0 ? model.openPinCount : nil))
         .modifier(TipSpot(control: .tool(tool), text: toolTip(tool), hover: tip))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
