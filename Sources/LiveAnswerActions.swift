@@ -5,10 +5,9 @@ import AppKit
 /// A click on an action sends its words back to whoever answered (`onPick`); Reply gives the row's
 /// place to a field and Cancel, and Return there sends what was typed (`onReply`), while Cancel, Esc
 /// or a click elsewhere puts the buttons back and reports what was typed (`onDraft`), which the next
-/// Reply opens with. Either way
-/// the buttons then stay, all disabled, with a checkmark on the one used (`pick`). A panel of its own, so a click on it never reaches the window under the answer. It
-/// takes the keys only while the field is up, as the note does, so the app the person was in stays
-/// in front. It is a child of the reply's window, so a window raised over the answer covers it too.
+/// Reply opens with. A panel of its own, so a click on it never reaches the window under the answer.
+/// It takes the keys only while the field is up, as the note does, so the app the person was in
+/// stays in front. It is a child of the reply's window, so a window raised over the answer covers it too.
 /// Pointing at an action's button reports its action (`onPoint`), and leaving the buttons reports nil.
 ///
 /// macOS draws them as it draws any control in an app that is not frontmost, which Vignette never is
@@ -204,20 +203,6 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
                              width: width - Self.margin * 2 - cancel.width - Self.spacing, height: fieldHeight)
         let rect = CGRect(x: frame.minX, y: frame.maxY - size.height, width: width, height: size.height)
         if rect != frame { setFrame(rect, display: true) }
-    }
-
-    /// The person used `pick`: every button is disabled and that one gains a checkmark, which
-    /// widens it, so the row cross-fades to its new layout and the panel grows to the right.
-    func pick(_ pick: Pick) {
-        let fade = 0.15 * Settings.shared.motionScale
-        if fade > 0 {
-            let transition = CATransition()
-            transition.type = .fade
-            transition.duration = fade
-            row.layer?.add(transition, forKey: "pick")
-        }
-        check(pick)
-        fit()
     }
 
     private func check(_ pick: Pick) {
