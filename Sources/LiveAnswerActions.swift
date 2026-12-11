@@ -61,9 +61,9 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
     }
 
     /// Opens with its first button's top-left corner at `corner`, in global top-left points, over
-    /// `reply`, whose words are `width` wide, with the button `picked` already checked. `answerer`
-    /// names who answered, for the field's placeholder, and `draft` is what the field opens with.
-    init(_ actions: [LiveAnswer.Action], answerer: String, at corner: CGPoint, width: CGFloat, over reply: ReplyPopover, picked: Pick?,
+    /// `reply`, whose words are `width` wide. `answerer` names who answered, for the field's
+    /// placeholder, and `draft` is what the field opens with.
+    init(_ actions: [LiveAnswer.Action], answerer: String, at corner: CGPoint, width: CGFloat, over reply: ReplyPopover,
          draft: String) {
         row = NSStackView()
         self.width = width
@@ -108,7 +108,6 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
         content.addSubview(row)
         content.addSubview(fieldRow)
         contentView = content
-        if let picked { check(picked) }
         fit()
         place(at: corner, width: width)
         NotificationCenter.default.addObserver(self, selector: #selector(resigned), name: NSWindow.didResignKeyNotification, object: self)
@@ -144,12 +143,12 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
         StateReport.flipped(frame).insetBy(dx: Self.margin, dy: Self.margin)
     }
 
-    /// Each button's words, its frame as drawn, in global top-left points, and whether it was picked,
+    /// Each button's words, its frame as drawn, in global top-left points, and whether it is enabled,
     /// for `[state]`.
-    var buttons: [(title: String, frame: CGRect, enabled: Bool, picked: Bool)] {
+    var buttons: [(title: String, frame: CGRect, enabled: Bool)] {
         buttonViews.map { button in
             let rect = convertToScreen(button.convert(button.alignmentRect(forFrame: button.bounds), to: nil))
-            return (button.title, StateReport.flipped(rect), button.isEnabled, button.image != nil)
+            return (button.title, StateReport.flipped(rect), button.isEnabled)
         }
     }
 
@@ -203,20 +202,6 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
                              width: width - Self.margin * 2 - cancel.width - Self.spacing, height: fieldHeight)
         let rect = CGRect(x: frame.minX, y: frame.maxY - size.height, width: width, height: size.height)
         if rect != frame { setFrame(rect, display: true) }
-    }
-
-    private func check(_ pick: Pick) {
-        for button in buttonViews {
-            button.isEnabled = false
-            let picked = switch pick {
-            case .action(let title): button !== replyButton && button.title == title
-            case .reply: button === replyButton
-            }
-            if picked {
-                button.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)
-                button.imagePosition = .imageLeading
-            }
-        }
     }
 
     @objc private func clicked(_ sender: ActionButton) { onPick?(sender.title) }
