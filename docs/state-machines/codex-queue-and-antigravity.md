@@ -61,14 +61,14 @@ Runs one `QueueWatch` per Send request whose line Codex holds, and redraws the c
 | withdrawing | `looked`, any state | withdrawing | the state is not read; `lookAgain` |
 | withdrawing | `withdrew`: `.removed` | not watched; request cleared | `[send] withdrawn`; `forgetSent`; `clear(id, takenBack: true)`; `queueChanged` |
 | withdrawing | `withdrew`: `.alreadyTaken` | not watched | `laterAnswer(.sent, alreadyTakenReason)`; `queueChanged` |
-| withdrawing | `withdrew`: `.failed` | watching | `withdrawing = false`; `laterAnswer(.queued, refusedReason)`; `lookAgain`, a second look chain ([toolbar-7](plausible-findings-run-to-toolbar.md#toolbar-7)); `queueChanged` |
+| withdrawing | `withdrew`: `.failed` | watching | `withdrawing = false`; `laterAnswer(.queued, refusedReason)`; no new look, since the chain kept running ([toolbar-7](plausible-findings-run-to-toolbar.md#toolbar-7), fixed); `queueChanged` |
 | watching or withdrawing | `clear` (`requests?clear=` or the admission limit) | not watched | the line stays in Codex's queue; `queueChanged` |
 
 **Invariants**
 
 - An answer applies only to its own watch: every hop compares `queueWatches[id]?.line` with the line it carried. Checked by: the guards in `look`, `looked` and `withdrew`; `testAClearEndsTheWatch`.
 - While a withdrawal runs, a look's answer is not read, so the person's own delete never reads as removed in Codex. Checked by: the `withdrawing` guard in `looked`. No test answers a look during a withdrawal.
-- One look is scheduled or running per watch. Checked by: nothing. A failed withdrawal breaks it ([toolbar-7](plausible-findings-run-to-toolbar.md#toolbar-7)).
+- One look is scheduled or running per watch. Checked by: `testDontSendOnALineTheSessionAlreadyTookOrCouldNotRemoveKeepsTheRequest`, after a refused Don't send.
 - A clear leaves the line in Codex's queue, and only Don't send takes it out. Checked by: `clear`, which has no withdrawal. No test asserts that a clear withdraws nothing; `testDontSendTakesAQueuedLineOutAndClearsItsRequest` shows a withdrawal on Don't send.
 - Don't send takes out only the line of the send the tab names. Checked by: `testDontSendTakesOutOnlyTheLineOfTheSendTheCardShows`, `testDontSendTakesOutTheLineOfTheSessionTheTabNamesWhenAnswersCameBackOutOfOrder`, `testDontSendOnASendInItsGraceLeavesAnEarlierQueuedLineAndDeletingTheFileLeavesItToo`.
 

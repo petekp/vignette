@@ -203,7 +203,7 @@ final class ScreenshotRequestsQueueTests: XCTestCase {
         try await events.wait(for: "later queued Vignette couldn't remove it. You can delete it in Codex.")
         XCTAssertEqual(try stored(second.record).status, .submitted)
         XCTAssertEqual(requests.queued(second.record.id), "r", "the line is still watched")
-        XCTAssertFalse(second.clock.timers.isEmpty)
+        XCTAssertEqual(second.clock.timers.count, 1, "one look still watches the line")
     }
 
     func testALineRemovedInTheSessionsAppClearsTheRequest() async throws {
