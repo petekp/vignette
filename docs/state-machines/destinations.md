@@ -1,6 +1,6 @@
 # The toolbar and destinations: destinations and connections
 
-This file continues [The toolbar and destinations: the toolbar](toolbar.md), which has the area's introduction and terms.
+This file continues [The toolbar and destinations: the toolbar](toolbar.md), which has the area's introduction and terms. The Codex queue watch and the Antigravity connection are in [The toolbar and destinations: the Codex queue and Antigravity](codex-queue-and-antigravity.md).
 
 ### SessionListing (implicit)
 

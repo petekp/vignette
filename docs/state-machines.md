@@ -110,6 +110,10 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | AppServer.converse | `AppServer` | [destinations](state-machines/destinations.md) |
 | AppServerSession | `AppServerSession` | [destinations](state-machines/destinations.md) |
 | SendOverlay notice animation | `SendOverlay` | [destinations](state-machines/destinations.md) |
+| QueueWatch | `QueueWatch`, `QueuedLine`, `RolloutEnd` | [codex-queue-and-antigravity](state-machines/codex-queue-and-antigravity.md) |
+| Send's queue watch: queueWatches and Don't send | `ScreenshotRequests` | [codex-queue-and-antigravity](state-machines/codex-queue-and-antigravity.md) |
+| AntigravityConnection listing and LastRead | `AntigravityConnection`, `AntigravityServer` | [codex-queue-and-antigravity](state-machines/codex-queue-and-antigravity.md) |
+| AntigravityConnection: submit and turn | `AntigravityConnection`, `AntigravityServer` | [codex-queue-and-antigravity](state-machines/codex-queue-and-antigravity.md) |
 | Record.Status | `ScreenshotRequests`, `Record` | [requests-and-replies](state-machines/requests-and-replies.md) |
 | SendGrace | `SendGrace` | [requests-and-replies](state-machines/requests-and-replies.md) |
 | Send bookkeeping | `ScreenshotRequests`, `AppDelegate` | [requests-and-replies](state-machines/requests-and-replies.md) |
