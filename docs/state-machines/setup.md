@@ -132,7 +132,7 @@ A value type that picks the line the shortcut page's picture says as the person 
 | later holds | `hold(rowReady:)` | moves on only while `rowReady && line != nil` | — |
 | any | `reveal()` (editor closed, or one turn after a hold with no editor open) | `shown` = `counted` | at the bye line, a 1.2 s timer calls `moveOn` if `saysBye` and `rowReady()` still hold |
 | any | `leftPage()` | "Bye." turns back into the greeting | — |
-| any | `shortcutChanged()` (`SetupWindow.swift`) | reset | — |
+| any | `shortcutChanged()` (`SetupWindow.swift`) | `proven` cleared in `counted` and `shown`; `step` and `holds` stay | — |
 
 **Invariants**
 

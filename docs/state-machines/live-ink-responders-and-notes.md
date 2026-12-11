@@ -142,7 +142,7 @@ Glue between `ScreenshotRequests` and `NoteCardGroups`. After a person sends a l
 
 ### NoteCardWait (explicit)
 
-Owner: `LiveNoteCardWait.swift`, with `Phase`. Tests: `NoteCardWaitTests.testAnyOrderOfEventsEndsTheWaitOnce`, `testAHeldNoteWatchesNoTurnUntilItsLineIsReleased`, `testACancelledHeldNoteIsNeverWaitedFor`, `testANoteIsForgottenOnlyOnceDeliveredAndOver`, `testAFailedDeliveryEndsTheWaitSilently`, `testAWindowInFrontSaysDoneAndALateAnswerGoesOnAFreshCapture`, and the `NoteCardGroups` tests.
+Owner: `LiveNoteCardWait.swift`, with `Phase`. Tests: `NoteCardWaitTests.testAnyOrderOfEventsEndsTheWaitOnce`, `NoteCardGroupsTests.testAHeldNoteWatchesNoTurnUntilItsLineIsReleased`, `NoteCardGroupsTests.testACancelledHeldNoteIsNeverWaitedFor`, `NoteCardWaitTests.testANoteIsForgottenOnlyOnceDeliveredAndOver`, `testAFailedDeliveryEndsTheWaitSilently`, `testAWindowInFrontSaysDoneAndALateAnswerGoesOnAFreshCapture`, and the `NoteCardGroups` tests.
 
 The wait of one sent note. It decides when the note's turn is over and what to draw.
 

@@ -30,7 +30,7 @@ One line of comment changes for one screenshot and one session, from its first c
 | queued | `removed` | failed | `CommentDeliveries.removedReason` |
 | queued | `threadGone` | failed | `ScreenshotRequests.threadGoneReason` |
 | sent | the turn reads busy | sent and working | `[comments] working`; the popover shows the working row |
-| sent | idle or nil after 10 s with no busy turn | sent | the watch ends |
+| sent | idle after 10 s with no busy turn, or no turn read (nil) at any time | sent | the watch ends |
 | sent and working | idle or nil, or 30 min | sent | `[comments] turn ended`; the row goes |
 | any stored | a rename | the same | the delivery's file follows (`renamed`) |
 | any stored | the file leaves the folder | none | dropped (`fileRemoved`) |

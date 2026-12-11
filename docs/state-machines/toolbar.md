@@ -17,7 +17,7 @@ Holds which session Send goes to for the open image. `AnnotationController.begin
 - `picked`: the person chose the target. `isHandPick(_:)` reads it, and a Send to a hand pick sets the kept pick (the next machine). `carried`: the target is the image before's and waits for this image's first deciding answer.
 - `offer` is derived (next machine) from `listing`. `reportOffer` calls `onOfferChanged` only when the offer changed.
 
-A `decided` answer is one `DestinationChoice` marks as settled: complete, or any session marked by herdr.
+A `decided` answer is one `DestinationChoice` marks as settled: complete, or any session with a `focus` (`.showedIt`, `.last`, `.kept`, `.app`, `.pane` or `.tab`).
 
 **Transitions**
 

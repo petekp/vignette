@@ -105,7 +105,7 @@ Three tables that must agree about one send: which card it was sent from, which 
 
 **Invariants**
 
-- `delivered` finds its `sentShots` entry because the client answer always hops through `DispatchQueue.main.async` (`ScreenshotRequests.swift`). Checked by: the hop. A missing client would run `finishSubmission` inside `send` before the entry is set; the app registers both clients (`AppDelegate.swift`), so only a test with a missing client reaches it.
+- `delivered` finds its `sentShots` entry because the client answer always hops through `DispatchQueue.main.async` (`ScreenshotRequests.swift`). Checked by: the hop. A missing client would run `finishSubmission` inside `send` before the entry is set; the app registers all three clients (`AppDelegate+Connections.swift`), so only a test with a missing client reaches it.
 
 **Late and concurrent answers**
 
@@ -130,7 +130,7 @@ The durable record of one reply, from the app accepting its bytes to its card ex
 | `reserved` | `commit`, only if `stillReserved` | `published` | agent attributes written, card presented |
 | `accepted` | live ink answer drawn (`publish`) | `shown` | — |
 | `accepted`, `reserved` | `fail` | `failed` or `cancelled` | — |
-| any but `published` | `cleanup` | `cancelled` | `needsOutputCleanup` set; output at `destination` removed (`reserved`) |
+| any but `published` or `shown` | `cleanup` | `cancelled` | `needsOutputCleanup` set; output at `destination` removed (`reserved`) |
 | `shown` | `cleanup` | stays `shown`, as `published` does (**fixed**, [requests-2](findings.md#requests-2)) | — |
 | `cancelled` | live answer's capture fails after a clear | `reserved` | stale copy overwrites the record ([requests-4](plausible-findings-requests-to-live-ink.md#requests-4)) |
 | `cancelled` | `cleanup` | — (skipped) | — |

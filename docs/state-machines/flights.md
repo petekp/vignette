@@ -57,8 +57,8 @@ Events and senders:
 - The panel is up whenever a flight, a swallow rect, `staysUp` or a held press exists (comments). Checked by: nothing.
 - `ignoresMouseEvents` is never set on the panel (a code comment says so). Checked by: nothing.
 - A flight's `dropped` runs only if the flight did not arrive, and at most once. Checked by: the filter and `dropped = nil`; no test.
-- `arrived` runs once the bouncing spring is within 0.5 pt of its target (`arrivalTolerance`; `Anim.settle`), and for the other timings 50 ms after `covered` (`FlightTiming.settles`, `TransitionLayer+Timing.swift`). Checked by: `MotionTests.testAFlightHandsOverOnlyOnceItIsThere` (timing helper only).
-- `covered` runs before `arrived`, at least 50 ms before for every timing but motion 0 (a code comment says so); `FlightTiming.covers` is `min(settle, passesTarget)` for the bouncing spring, `Anim.settle` for the spring with no bounce, and 50 ms past the duration for a curve (`TransitionLayer+Timing.swift`). Checked by: `MotionTests.testAFlightCoversItsTargetFromTheMomentItReachesIt` (timing helpers only).
+- `arrived` runs once the spring is within 0.5 pt of its target (`arrivalTolerance`; `Anim.settle`), and never sooner than 50 ms after `covered`, for every timing but motion 0 (`FlightTiming.settles`, `TransitionLayer+Timing.swift`). Checked by: `MotionTests.testAFlightHandsOverOnlyOnceItIsThere` (timing helper only).
+- `covered` runs before `arrived`, at least 50 ms before for every timing but motion 0 (`landingAfterCover`); `FlightTiming.covers` is `min(settle, passesTarget)` for a bouncing spring (`quickSpring`, `spring`) and `Anim.settle` for the spring with no bounce (`slideOut`) (`TransitionLayer+Timing.swift`). Checked by: `MotionTests.testAFlightCoversItsTargetFromTheMomentItReachesIt` (timing helpers only).
 - No two live flights share a generation. Checked by: `nextGeneration`; no test.
 
 **Late and concurrent answers**
@@ -152,7 +152,7 @@ Events and senders: `press(_:into:ready:)` (`ThumbnailController.swift`), `move(
 
 Owner: `Tween.swift`. Tests: `MotionTests.testSpringStepNeverPassesItsTargetHoweverLateTheTickIs`, `MotionTests.testSpringTweenSettlesWithoutOvershootAndReversesFromWhereItIs`. Nothing runs a `Tween` against a run loop.
 
-A critically damped spring on one number. Users in this area: `zoomTween` (`AnnotationController.swift`) and `BackdropPanel.alpha`/`slide` (`BackdropPanel.swift`). Other users: the toolbar's `slideX`/`slideY`, `HangingPopover`, `fade` (`AnnotationController.swift`), `EditorView.swift`, `LiveNoteContent.swift`.
+A critically damped spring on one number. Users in this area: `zoomTween` and `refitTween` (`AnnotationController.swift`, ticked by live ink's clock) and `BackdropPanel.alpha`/`slide` (`BackdropPanel.swift`). Other users: the toolbar's `slideX`/`slideY`, `HangingPopover`, `fade` (`AgentTitleView.swift`), `EditorView.swift`, `LiveNoteContent.swift`.
 
 **States**: `spring: (target, omega, lastTick)?`, `link`/`timer`, `velocity`, `completion`, `value`. Idle: `spring == nil` and no link. Ticking: `spring != nil` with a link or timer.
 
@@ -161,7 +161,7 @@ A critically damped spring on one number. Users in this area: `zoomTween` (`Anno
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `animate(to:duration:completion:)` with `duration <= 0` or `target == value` | idle | `completion` stored; `set(target)` stops ticking and applies; the new completion is called directly. The stored copy is not cleared |
-| idle | `animate`, positive duration, new target | ticking | spring started; display link on `NSScreen.main`, or a 1/60 timer |
+| idle | `animate`, positive duration, new target | ticking | spring started; ticks from a display link on `NSScreen.main` (`ScreenLink`), or from live ink's clock with `Ticks.inkClock`, or a 1/60 timer when no screen exists |
 | ticking | `animate` | ticking | `completion` replaced; the old one is dropped without being called ([flights-3](plausible-findings-run-to-toolbar.md#flights-3)); link and `lastTick` kept |
 | ticking | tick settles (`abs(value - target) < 0.001 && abs(velocity) < 0.01`) | idle | value snapped, `apply`, `completion` taken and called once |
 | ticking | `set(x)` | idle | no completion call; `completion` not cleared ([flights-3](plausible-findings-run-to-toolbar.md#flights-3)) |

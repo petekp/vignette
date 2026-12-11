@@ -19,7 +19,7 @@ The editor's whole logic: gestures, typing, selection, undo, the 0.3 s save time
 - `commentOffer` (derived, `EditorCore+CommentOffer.swift`): stands while `noteMark` has a corner, no letter is held, the box is the lone selection, and nothing else is open.
 - `unsaved`: the drawing changed since the last hand-over.
 - `drawing.pins` and `drawing.nextPin`: the Comment tool adds a pin with number 0; its first comment numbers it from `nextPin`, which never goes down. A pin with number 0 is in no hand-over and no undo step.
-- `composer: Composer?` (`EditorCore+Pins.swift`): the pin whose popover is open, the comment it edits or nil for a new one, and the draft. While it is open, `edit` is open on that pin. `box`: the box a pin was made from, until its first comment (`convertsUnposted`). `reportedComposer` is what `settle()` last told the view.
+- `composer: Composer?` (`EditorCore+Pins.swift`): the pin whose popover is open, the comment it edits or nil for a new one, and the draft. While it is open, `edit` is open on that pin. `box`: the box a pin was made from, until its first comment (`convertsUnposted`). `reportedPopover` is what `settle()` last told the view.
 - `visible`: from `viewChanged`, for Shift+Return's place.
 - `selection`, `hover`, `tool`, `zoom`, `style`, `metrics`, `markStyle`.
 - `finishes`: what Return and Cmd+Return do. The host sets it from the toolbar's offer.
@@ -32,13 +32,13 @@ The editor's whole logic: gestures, typing, selection, undo, the 0.3 s save time
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | not open | any but `open` | — | Ignored. |
-| any | `open(d, message:, history:)` | open, idle (every other property reset, `zoom` and `finishes` kept) | If `typing != nil`: `.endTyping`. Unsaved edits, `gesture`, `noteMark`, `heldArrows` are dropped; `undoSteps`, `redoSteps` and `message` are the ones given, which the host read from the file. `.cancelTimer`, `.tool`. Refused, `isOpen` stays false, when the pixels are 0 or `pointScale` is invalid. **(fixed)** `finishes` is kept ([editor-1](findings.md#editor-1)). |
+| any | `open(d, message:, history:)` | open, idle (every other property reset, `zoom`, `visible` and `finishes` kept) | If `typing != nil`: `.endTyping`. If `composer != nil`: `.composer(nil)`. Unsaved edits, `gesture`, `noteMark`, `heldArrows` are dropped; `undoSteps`, `redoSteps` and `message` are the ones given, which the host read from the file. `.cancelTimer`, `.tool`. Refused, `isOpen` stays false, when the pixels are 0 or `pointScale` is invalid. **(fixed)** `finishes` is kept ([editor-1](findings.md#editor-1)). |
 | open, idle | `pointerPressed` | `gesture = pressed`, or typing begins, or a zoom request | `pressed` ends typing first if any; the press target decides. |
 | `pressed` | drag past the drag distance | `drawing`, `moving`, `resizing`, `draggingEnd`, `bending`, `wrapping` or `brushing` | `dragPhase` picks the phase; `startDrag` opens `edit` for the phases that change marks. |
 | any gesture | `pointerDragged`, `modifiersChanged` | same gesture, redrawn | `update` redraws from the press to the pointer. |
 | any gesture | `pointerReleased` | `gesture = nil` | `released`: a big-enough `drawing` commits, otherwise reverts; moves, resizes, end drags and bends commit. A commit calls `changed()`. A click marked `.type` begins typing. |
-| any gesture | `pointerMoved` | `gesture = nil` | `cancelGesture`: the release was lost. Reverts the edit, restores `selectionBefore`. |
-| any gesture | `pointerPressed` | new press | `cancelGesture` first. |
+| any gesture | `pointerMoved` | `gesture = nil` | `endWithoutRelease`: the release was lost, so the gesture ends as a release where its last drag left the pointer (`released`). The shape it drew or moved stays. |
+| any gesture | `pointerPressed` | new press | `endWithoutRelease` first. |
 | any gesture | `keyDown` | `gesture = nil` unless the key is a zoom key | A zoom key is forwarded. Any other key calls `cancelGesture` and may pick a tool. Cmd+Z here cancels and undoes nothing more. |
 | any gesture | `setTool`, `enterCanvas`, `paste` | `gesture = nil` | `cancelGesture` first. |
 | any gesture | `done`, `send`, `park` | `gesture = nil` | `finishForHost` releases it as if let go (`released(nil)`). A `pressed` or `wrapping` gesture draws nothing. |
@@ -53,7 +53,7 @@ The editor's whole logic: gestures, typing, selection, undo, the 0.3 s save time
 | open | `rescaled(p, m)` | open | No change if equal. Sets `drawing.pointScale` and `markScale`; `changed()` when marks exist. Gesture and typing continue. |
 | open | `tweaksChanged` | open | Replaces `style`, `metrics`, `markStyle` only. |
 | open | `done`, `send` | open | `finishForHost`, then `.done(drawingForHost)` or `.send(drawingForHost)`. Does not cancel the timer, clear `unsaved`, or close: the host parks later. |
-| open | `park` | not open | `finishForHost`, `.cancelTimer`, `.handOver(drawingForHost)`, `unsaved = false`, `isOpen = false`; hover, pointer and `heldArrows` cleared. `noteMark`, `undoSteps`, `selection`, `finishes` stay. |
+| open | `park` | not open | `finishForHost`, `.cancelTimer`, `.handOver(drawingForHost)`, `unsaved = false`, `isOpen = false`; hover, pointer and `heldArrows` cleared. `undoSteps`, `selection`, `finishes` stay. `noteMark` is cleared before `park` is handled (`keepsNoteMark` is false for it). |
 | open, idle | `keyDown` Cmd+Z, Shift+Cmd+Z | open | `undo` or `redo`; `.announce("Undo <name>")` in place of the selection's. A drawing step sets the marks and the pins it touched, pins in number order, and calls `changed()`; a message step sets `message` and emits `.message(words)`. |
 | open | `messageChanged(words, name)` | open | Nothing when `words == message`. Typing while `typingMessage` replaces the top step's `after`; anything else pushes a message step, which clears redo. No hand-over: the host stores the message. |
 | open | `messageTypingEnded` | open | `typingMessage = false`, so the next typing in the field is a new step. |
@@ -62,7 +62,8 @@ The editor's whole logic: gestures, typing, selection, undo, the 0.3 s save time
 | `pressed` on a cluster | release | open | `.showCluster(ids, at:)`; a row sends `composer(.open(id))`. |
 | open | a Comment tool click on a pin whose popover is not open, double-click a pin, `composer(.open)`, Shift or Option+Return on a lone selected pin | composer open | `openComposer` closes another open one first. |
 | composer open | `composer(.post)` | composer open, empty, or closed | A new comment is a `Comment` step, an edited one `Typing`, an emptied one `Delete`; the last comment's removal deletes the pin and closes. Return with nothing typed closes. Nothing changed, nothing is committed. |
-| composer open | `composer(.close)`, a press, a tool, Cmd+Z, `done`, `send`, `park` | composer closed | `closeComposer` posts the draft, then reverts a pin still at number 0. |
+| composer open | `composer(.close)`, a press, a tool, Cmd+Z, `done`, `send`, `park` | composer closed | `closeComposer` posts the draft, then reverts a pin still at number 0. A press on a handle of the open pin's area, or a double-click's second press on the open pin, keeps the composer open (`keepsComposer`). |
+| open | `composer(.openFirst)`, `.resolve`, `.reopen`, `.edit(i)`, `.delete(i)` | composer open | `openFirst` opens the lowest-numbered unresolved pin without taking the keys. `resolve` and `reopen` post the draft and change the pin as one undo step. `edit` makes a comment's words the draft. `delete` removes the comment. |
 | composer open | `composer(.finish)` | composer closed | `closeComposer`, then `finish(finishes.commandReturn)`. |
 | `commentOffer` standing | a press on it, Shift or Option+Return, `makeComment` | composer open on a new area pin, box gone | `reduce` takes it before clearing `noteMark`. `makeComment`: one edit removes the box and adds the pin. |
 | `convertsUnposted` | first post | composer open | One `convertToComment` step. |
@@ -79,7 +80,7 @@ The editor's whole logic: gestures, typing, selection, undo, the 0.3 s save time
 - Every handed-over drawing re-reads through the file validator. Checked by: `apply` (`Self.invalid`).
 - `park` hands over and closes. Checked by: `apply` (`.park` branch).
 - `gesture` and `typing` are never both non-nil. Every writer of `typing` runs after the gesture is cancelled or cleared. Checked by: nothing.
-- `edit != nil` exactly while a changing gesture or a typing session is open. Checked by: nothing.
+- `edit != nil` exactly while a changing gesture, a typing session or the composer is open. Checked by: nothing.
 - `unsaved` implies a `.scheduleTimer` was emitted since the last `.handOver` or `.cancelTimer`: only `changed()` sets `unsaved`, and it emits `.scheduleTimer` in the same call. Checked by: nothing; the sequence test never compares hand-over payloads with `drawingForHost`.
 - While `convertsUnposted` the marks lack the box with no step, as during typing, and `drawingForHost` puts it back. Checked by: `EditorCorePinsTests`; `checkUndo` counts it as unsettled.
 - `finishes` is the host's, and opening an image leaves it alone (a code comment says so). Checked by: `EditorCoreOpeningTests.testTheNextImageFinishesWithWhatTheBarStillOffers` ([editor-1](findings.md#editor-1))
@@ -123,7 +124,7 @@ A tool key pressed right after a box or arrow is drawn may be the first letter o
 | Held | any other key: Option, Command or Control held, or a key that types no character | None | `HeldToolLetter` answers `pass`: the tool stays as picked and no note starts, as in the message field. |
 | Held | pointer move, key up, modifiers, zoom, tweaks, rescale, timer | Held | — (`keepsNoteMark`). |
 | Armed or Held | any other input (press, `setTool`, `toolbarPressed`, typing, `paste`, `agentMarks`, `done`, `park`, undo key) | None | `tool` stays as picked. `EditorView.handle` clears `heldKeys` when `!core.holdsKey`. |
-| Held | `park` | Held | `park` does not clear `noteMark`; `heldKeys` stay until the next `open`. Harmless. |
+| Held | `park` | None | `reduce` clears `noteMark` first, as for any input outside `keepsNoteMark`. |
 
 **Invariants**
 

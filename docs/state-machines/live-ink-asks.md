@@ -117,7 +117,7 @@ Runs the effects `LiveAsks` returns and keeps per-ask tables that must agree wit
 
 ### LiveResponder (implicit)
 
-Owner: `LiveResponder.swift`, one per agent. Tests: none.
+Owner: `LiveResponder.swift`, one per agent. Tests: `LiveResponderTests` (an ask under way when the sign-in goes).
 
 Runs one agent process and sends it one ask at a time. `LiveResponders` owns one per agent; `LiveInk` reaches it through `sendHeld`.
 
@@ -128,7 +128,7 @@ Runs one agent process and sends it one ask at a time. `LiveResponders` owns one
 Valid combinations: `asking` implies `current != nil` or `interrupting`; `current != nil` implies `asking`; `pending != nil` implies not `stopped` once `ask` returns; `interrupting` implies the process is running.
 
 **Events** and senders:
-- `ask(Ask)`: `LiveResponders.ask` from `LiveInk.sendHeld`. `prepare()`: `LiveResponders.prepare` at note open (`LiveInk.swift`).
+- `ask(Ask)`: `LiveResponders.ask` from `LiveInk.sendHeld`. `prepare()`: `LiveResponders.prepare`, from `LiveInk.prepareResponderForStroke` on each move of a stroke whose last point is more than 4 points from its first, so the process starts before the note opens (`LiveInk.swift`).
 - `cancel()`: `LiveResponders.cancel` from `LiveAsks.Effect.interrupt`.
 - `stop()`: `LiveResponders.stop` from `endConversation`, app quit (`LiveResponders.swift`), and for Codex `ResponderStatus.onCodexSigningOut` (`LiveResponders.swift`).
 - `restart(whenIdle:)`: `ResponderStatus.changed(signedIn:)` through `onCodexSignIn` (`LiveResponders.swift`).

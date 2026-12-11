@@ -91,7 +91,7 @@ Owns the list of files to annotate and how a hand ended the run. It wraps the tr
 - `parked(o)`: `perform(.park)`.
 - `loaded(o)`: `editorLoaded`. `takesPresses(o)`: `annotatorTakesEvents`.
 - `cancel(RunEnding)`: `annotationEnded` (Esc, Cmd+W, bar close, a click outside over lone thumbnails, decode failure) and `CornerPresentation` `.closeEditor` as `.shortcut`.
-- `undo`: `ThumbnailController+History.draw(nil)`, an Undo or a Redo closing the annotator over the stack.
+- `undo`: `ThumbnailController+Timeline.draw(nil)`, an Undo or a Redo closing the annotator over the stack.
 - `sent`: `annotationSent`. `finish`: `annotationFinished(quick: false)`. From `slideOut`, `dismiss(reason.runEnding)`: `dismiss(.finished)` for quick Done, `dismiss(.clickedAway)` for a click outside while the stack shows, `dismiss(nil)` otherwise.
 - `remove([key])`. `renamed`. `selectionChanged`. `failed(o)`: `showFailed`, from `showNotCopied(in:)` and `showNotSaved` (`ThumbnailController+Notices.swift`). `newShot`: `show`.
 

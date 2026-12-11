@@ -44,7 +44,7 @@ Owner: `ModifierChord.swift`. Tests: none.
 
 Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it) and a poll that detects a key pressed during the chord. `LiveInk.makeChord` creates it and `LiveInk.takeChord()` replaces it.
 
-**States**: `chord`, `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event). The states: not held (no `keyWatch`), held (`keyWatch` running).
+**States**: `chord`, `flagsTap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll). The states: not held (no `keyWatch`), held (`keyWatch` running).
 
 **Transitions**
 
@@ -52,7 +52,9 @@ Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it
 |---|---|---|---|
 | not held | tap or monitor `flagsChanged` giving `.began` | held | `keyWatch` created (`apply`), `beganAt` set |
 | held | tap or monitor `flagsChanged` giving `.ended` or `.interrupted` | not held | `keyWatch` invalidated first |
-| held | 50 ms `checkKeys` reads flags or a key | not held or held | `HeldChord.flagsChanged` or `keyDown()`; changes go to `apply` |
+| held | 50 ms `checkKeys` reads a key down, first time | held | `keyRead` set; the chord ends one poll later, so a hotkey on the chord's own modifiers has had its press |
+| held | `checkKeys` reads a key down with `keyRead` set or with other modifiers, or a `flagsChanged` event with `keyRead` set, or with other modifiers after a key went down | not held | `HeldChord.keyDown()` ends the chord as cut short; changes go to `apply` |
+| held | 50 ms `checkKeys` reads only flags | not held or held | `HeldChord.flagsChanged`; changes go to `apply` |
 | not held | `checkKeys` | — | the poll does not run |
 
 **Invariants**
@@ -142,13 +144,13 @@ Derived states:
 
 ### LiveInk stroke (implicit)
 
-Owner: `LiveInk.swift` (`strokeMoved`) (`strokeEnded`); overlay side `LiveInkOverlay.Canvas` (`LiveInkOverlay.swift`). Tests: `LiveInkTests` covers `InkStroke` classification and `markToErase` only.
+Owner: `LiveInk.swift` (`strokeMoved`) (`strokeEnded`); overlay side `LiveInkOverlay.Canvas` (`LiveInkOverlay+Canvas.swift`). Tests: `LiveInkTests` covers `InkStroke` classification and `markToErase` only.
 
 One press-drag-release on an inking overlay. The canvas collects points; `LiveInk` classifies the stroke (`take`) as an ellipse, an arrow, a tap (pick, erase or miss) or nothing. A short press is a tap and erases the mark under it.
 
-**States**: per overlay `stroke: [CGPoint]` (`LiveInkOverlay.swift`) and `isTracking = !stroke.isEmpty`. In `LiveInk`: `strokeBegan`, `strokeScreenDiagonal`, `pressedSurface`, `strokeTimes`, `drawingOn`. States: not tracking, tracking.
+**States**: per overlay `stroke: [CGPoint]` (`LiveInkOverlay+Canvas.swift`) and `isTracking = !stroke.isEmpty`. In `LiveInk`: `strokeBegan`, `strokeScreenDiagonal`, `pressedSurface`, `strokeTimes`, `drawingOn`. States: not tracking, tracking.
 
-**Transitions** (`Canvas.take`, `LiveInkOverlay.swift`)
+**Transitions** (`Canvas.take`, `LiveInkOverlay+Canvas.swift`)
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
@@ -165,7 +167,7 @@ One press-drag-release on an inking overlay. The canvas collects points; `LiveIn
 
 **Invariants**
 
-- A stroke is dropped, never taken, when inking is cut short. Checked by: `cancelStroke` (`LiveInkOverlay.swift`).
+- A stroke is dropped, never taken, when inking is cut short. Checked by: `cancelStroke` (`LiveInkOverlay+Canvas.swift`).
 - `strokeTimes` records `strokeBegan ?? Date()` (`LiveInk.swift`). Checked by: nothing; a stale `strokeBegan` breaks it ([hand-1](plausible-findings-requests-to-live-ink.md#hand-1)).
 
 **Late and concurrent answers**

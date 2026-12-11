@@ -8,12 +8,12 @@ Owner: `AnnotatorZoom.swift`, held as `zoom` in `AnnotationController` and run b
 
 A pure reducer for the annotator's zoom. It decides what each zoom input does and which spring to run; the controller turns events into inputs and runs the spring on a `Tween`.
 
-**States** (`Phase`, in `AnnotatorZoom+Types.swift`): `closed` (initial only), `flying`, `landed`, `closing`. Other fields: `level`, `target`, `aim`, `pan`, `camera`, `center`, `frame`, `fitted`, `room`, and for a re-fit `placed` (what the last effect drew), `waitingFit`, `flightLifted`, `refitFrom` and `refitProgress`.
+**States** (`Phase`, in `AnnotatorZoom+Types.swift`): `closed` (initial only), `flying`, `landed`, `closing`. Other fields: `level`, `target`, `aim`, `pan`, `camera`, `center`, `frame`, `fitted`, `room`, and for a re-fit `placed` (what the last effect drew), `waitingFit`, `flightLifted`, `refitFrom` and `refitProgress`. Also `bar: ZoomBar`, the bar under the frame, which the frame carries down as it grows.
 
 Events (`Input`, in `AnnotatorZoom+Types.swift`) and senders:
 
-- `prepare(fitted:room:)`: `AnnotationController.swift`.
-- `landed`: `AnnotationController.swift`, called from `ThumbnailController.swift` (flight `dropped`) and (`.landed` effect) through `AppDelegate.swift`.
+- `prepare(fitted:room:bar:)`: `AnnotationController+Opening.swift`.
+- `landed`: `AnnotationController+ShowingAndHiding.swift`, called from `ThumbnailController.swift` (flight `dropped`) and (`.landed` effect) through `AppDelegate+Annotator.swift`.
 - `zoomIn`, `zoomOut`, `fit`, `smart`: `zoomRequested` (`AnnotationController+Zoom.swift`) from `editor.onZoom` (`AnnotationController.swift`).
 - `pinch`, `smart`, `wheel`, `lift`, `pan`: `zoomGesture` (`AnnotationController+Zoom.swift`) from `editor.onZoomGesture`.
 - `reveal`: `AnnotationController.swift`.
@@ -29,7 +29,7 @@ Events (`Input`, in `AnnotatorZoom+Types.swift`) and senders:
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `prepare` | `flying` | reset except `edge` and `pixelScale`; `level = 1`, `frame = fitted` |
-| any | `tick(level)` | same | `place(frame, picture)`; no phase check |
+| any | `tick(level)` | same | `place(frame:picture:barTop:)`; no phase check |
 | any | `close` | `closing` | `spring(to: 1)` if `level` or `target` is off 1, else nil. `closed` becomes `closing` too. Nothing ever sets `closed` again ([flights-4](plausible-findings-run-to-toolbar.md#flights-4)) |
 | `flying` | `landed` | `landed` | |
 | `landed`, `closing`, `closed` | `landed` | — | acts only in `flying` |
@@ -70,7 +70,7 @@ Events (`Input`, in `AnnotatorZoom+Types.swift`) and senders:
 
 ### Zoom glue: `fitBeforeHide` and `hideWindows` (implicit)
 
-Owner: `AnnotationController.swift` (`fitBeforeHide`) and (`hideWindows`); also `hide(then:)`, `abandon()`, `prepare`. Tests: none.
+Owner: `AnnotationController+ShowingAndHiding.swift` (`fitBeforeHide`) and (`hideWindows`); also `hide(then:)`, `abandon()`, and `prepare` in `AnnotationController+Opening.swift`. Tests: none.
 
 Brings the zoom back to the fitted size before the annotator's window comes down, so the card flies home from the fitted frame. The run's `.park` drives it.
 
