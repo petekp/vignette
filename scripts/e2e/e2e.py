@@ -13,8 +13,8 @@ launches it on a fresh scratch home (`CFFIXED_USER_HOME`), settings file (`VIGNE
 watch folder, so it never reads or writes the person's own. Preferences ignore that home, so the
 copy's two domains are cleared before each scenario. A launch with no environment, such as
 macOS's Quit & Reopen, takes the home the copy's Info.plist names (build.sh), which the runner links
-to the scenario's. A test launch uses no codex, Herdr app or hc unless `VIGNETTE_CODEX`,
-`VIGNETTE_HERDR_APP` or `VIGNETTE_HC` names one, and every agent session is a fake.
+to the scenario's. A test launch starts no codex, Herdr app, hc, agy or agentapi unless its
+`VIGNETTE_` variable names one, and every agent session is a fake.
 A Claude Code session is an inbox folder held by a `sleep` process, which is all Send looks for. A
 Codex thread is listed by a fake codex (`fake_codex.py`) that `VIGNETTE_CODEX` names.
 A scenario whose `copy` is 'fresh' runs on a second copy, `build.sh fresh`, granted nothing and

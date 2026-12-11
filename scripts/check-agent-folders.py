@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Fails when agent-folder code can fall back to the person's own home or environment.
 
-A function in `Sources/AgentPlugin*.swift` takes its home folder and environment as arguments.
-A default that reads the process's home or environment lets a test that leaves the argument out
-reach the person's real `~/.claude`, `~/.codex` or `~/.agents`. That covers a parameter's default
-and a non-static `var` or `let` initializer, which is also the default of a struct's memberwise
-init. The app reads its own through `AgentPlugin.appHome`, `appEnvironment` and the `app...` entry
-points in `AgentPluginFolders.swift`, so those names count as the process's too. A test names every
-folder: it never builds `AgentPlugins()` or reads `AgentPlugin.app...` or the static `claudeRoot`.
+A function in `Sources/AgentPlugin*.swift` takes its home folder and environment as arguments. A
+default that reads the process's home or environment lets a test that leaves the argument out reach
+the person's real `~/.claude`, `~/.codex`, `~/.gemini` or `~/.agents`. That covers a parameter's
+default and a non-static `var` or `let` initializer, which is also the default of a struct's
+memberwise init. The app reads its own through `AgentPlugin.appHome`, `appEnvironment` and the
+`app...` entry points in `AgentPluginFolders.swift`, so those names count as the process's too. A
+test names every folder: it never builds `AgentPlugins()` or reads `AgentPlugin.app...` or the
+static `claudeRoot`.
 
 `scripts/build.sh --test` runs this before the build. Pass a repository folder to check another
 checkout. Exit status 1 lists each problem as `file:line: ...`.

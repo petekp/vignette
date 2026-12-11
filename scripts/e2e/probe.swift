@@ -152,7 +152,7 @@ func window(_ frame: [Double], _ lines: [String]) -> Never {
     exit(0)
 }
 
-guard args.count >= 2 else { fail("usage: probe pasteboard save|restore|types … | pixels <png> x,y … | image <png> w h") }
+guard args.count >= 2 else { fail("usage: probe pasteboard save|restore|types|data <type> <out> … | pixels <png> x,y … | image <png> w h | window <x> <y> <w> <h> <line> …") }
 switch (args[1], args.count) {
 case ("pasteboard", 4) where args[2] == "save": do { try savePasteboard(to: URL(fileURLWithPath: args[3])) } catch { fail("\(error)") }
 case ("pasteboard", 4) where args[2] == "restore": do { try restorePasteboard(from: URL(fileURLWithPath: args[3])) } catch { fail("\(error)") }
@@ -166,5 +166,5 @@ case ("pasteboard", 5) where args[2] == "data":
 case ("pixels", _) where args.count >= 4: pixels(args[2], Array(args[3...]))
 case ("image", 5): image(args[2], Int(args[3]) ?? 0, Int(args[4]) ?? 0)
 case ("window", _) where args.count >= 7: window(args[2...5].compactMap(Double.init), Array(args[6...]))
-default: fail("usage: probe pasteboard save|restore|types … | pixels <png> x,y … | image <png> w h")
+default: fail("usage: probe pasteboard save|restore|types|data <type> <out> … | pixels <png> x,y … | image <png> w h | window <x> <y> <w> <h> <line> …")
 }
