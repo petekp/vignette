@@ -66,8 +66,8 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   answer, with its own ×. It is not ink: the next ask is not about it.
 - `live-ink-ask?message=` (debug) asks as Return does, and `&session=<id>` sends to that session.
   `[state] liveInk` adds `new` (ink not yet asked about), `note`, `reply` (the newest ask's reply
-  popover's frame while it is up), `actions` (each button's words,
-  frame, and whether it is enabled, for the newest answer with buttons), `replyField` and `replyCancel` (that
+  popover's frame while it is up), `actions` (each button's words
+  and frame, for the newest answer with buttons), `replyField` and `replyCancel` (that
   answer's field's and Cancel's frames while they are up),
   `noteTarget` and `responders` (`docs/live-ink-responders.md`), `asks` (each ask, oldest first: its id, phase, how many marks it is about, whether
   it sent a picture, whether it went to a session, why it failed, and the reply's length), `ask`

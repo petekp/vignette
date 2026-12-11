@@ -143,12 +143,11 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
         StateReport.flipped(frame).insetBy(dx: Self.margin, dy: Self.margin)
     }
 
-    /// Each button's words, its frame as drawn, in global top-left points, and whether it is enabled,
-    /// for `[state]`.
-    var buttons: [(title: String, frame: CGRect, enabled: Bool)] {
+    /// Each button's words and its frame as drawn, in global top-left points, for `[state]`.
+    var buttons: [(title: String, frame: CGRect)] {
         buttonViews.map { button in
             let rect = convertToScreen(button.convert(button.alignmentRect(forFrame: button.bounds), to: nil))
-            return (button.title, StateReport.flipped(rect), button.isEnabled)
+            return (button.title, StateReport.flipped(rect))
         }
     }
 
@@ -294,7 +293,7 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
         }
     }
 
-    /// A push button that takes a click without activating the app, and reports the pointer while enabled.
+    /// A push button that takes a click without activating the app, and reports the pointer.
     private final class ActionButton: NSButton {
         var onHover: ((Bool) -> Void)?
         private var hoverArea: NSTrackingArea?
@@ -319,12 +318,12 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
 
         override func mouseEntered(with event: NSEvent) {
             super.mouseEntered(with: event)
-            if isEnabled { onHover?(true) }
+            onHover?(true)
         }
 
         override func mouseExited(with event: NSEvent) {
             super.mouseExited(with: event)
-            if isEnabled { onHover?(false) }
+            onHover?(false)
         }
     }
 }
