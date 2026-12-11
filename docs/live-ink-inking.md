@@ -25,7 +25,7 @@ The chord, the pointer field, and how the person's ink and an agent's shapes are
   It is centred a little below and right of the arrow's tip, round the arrow's middle, and macOS
   draws the real arrow above it. It grows in as it shows, tightens and brightens while the button
   is down, and stretches along the way it moves. Each refresh the field reads the pointer and the
-  button from its display link (`NSEvent.mouseLocation`, `LiveInkTap.isButtonDown`), so the
+  button from its display link (`LiveInkTap.pointer`, `LiveInkTap.isButtonDown`), so the
   ring is sprung towards where the pointer is then, not where the last event put it. Its motion is
   a pure value, `PointerFieldMotion`.
 - The field fades in from its first frame. It draws only from its display link: drawing on each
@@ -51,16 +51,17 @@ The chord, the pointer field, and how the person's ink and an agent's shapes are
   The pen's layer then draws only that part of its settled line and shrinks to it. A gel layer's
   resize goes in the same transaction as the drawing for its new size (`InkMarkLayer.changingGel`):
   a resize committed on its own put the old drawing over the new frame for one refresh, a flash of
-  the whole line each time a pen's layer grew a step (measured 2026-10-25). Its edge is
-  darker than its middle, it casts a soft shadow, and while it is wet a lighter streak trails the pen. On release the stroke settles onto the
-  shape it became on a spring (`InkSettle`), each point keeping its width, so the ellipse or arrow
-  still looks drawn by hand. `ui.inkSettle` is the spring's length and `ui.inkSettleBounce` how far
-  it swings past the shape. The line's end lets go first, and its start `ui.inkSettleStagger` later.
-  A shape that changes while the line settles, as a tweak can change it, adds its own offset, so the
-  line carries on from where it is. `LiveInk.hands` keeps each mark's `InkHand`, its widths and
-  where each point sits on the shape, for as long as the mark is on the screen. A mark no hand drew,
-  such as an answer's mark the person picked, gets an even hand that starts at its upper left
-  (`InkHand.even`) and draws itself on.
+  the whole line each time a pen's layer grew a step (measured 2026-10-25). It is opal gel
+  (`InkGel`): its colour follows what is behind it, ice over dark content and deep blue over light,
+  and a shimmer of light runs along it. On release the stroke settles onto the shape it became on a
+  spring (`InkSettle`), each point keeping its width, so the ellipse or arrow still looks drawn by
+  hand. `ui.inkSettle` is the spring's length and `ui.inkSettleBounce` how far it swings past the
+  shape. The line's end lets go first, and its start `ui.inkSettleStagger` later. A shape that
+  changes while the line settles, as a tweak can change it, adds its own offset, so the line carries
+  on from where it is. `LiveInk.hands` keeps each mark's `InkHand`, its widths and where each point
+  sits on the shape, for as long as the mark is on the screen. A mark no hand drew, such as an
+  answer's mark the person picked, gets an even hand that starts at its upper left (`InkHand.even`)
+  and draws itself on.
 - A stroke has one colour along its whole length, chosen from what is behind it (`InkContrast`,
   `InkBackdrop`). Its first colour shows at once. A change, when the screen is read again or the pen
   crosses onto other content, fades over `ui.inkGelColourFade` (0.5 s) on a critically damped spring

@@ -9,10 +9,10 @@ The menu bar menu names the switch as the Live Ink tab does.
 | --- | --- |
 | The menu's switch, with a badge | Live Ink, badge "Hold *pair*" |
 | The Live Ink tab, under the switch while Accessibility is missing and the double tap is not asking for it (`liveInkAccessibilityReason`) | Needs Accessibility permission. Lets Vignette notice *pair* held down in any app. |
-| The menu's first item while Accessibility is missing | Allow Accessibility for Live Ink…, or for the Shortcut and Live Ink… when the double tap needs it too |
+| The menu's warning item while Accessibility is missing | Allow Accessibility for Live Ink…, or for the Shortcut and Live Ink… when the double tap needs it too |
 | The menu bar intro's popover, while Accessibility is missing | Live ink needs Accessibility. Click the icon to allow it. (The shortcut and live ink need Accessibility, when both do.) |
 | The Live Ink tab, under the switch while Screen Recording is missing (`liveInkScreenRecordingReason`) | Needs Screen Recording permission. Lets Vignette see the window under your ink when you ask about it. macOS may ask you to reopen Vignette after you allow it. |
-| The menu's first item while Screen Recording is missing | Allow Screen Recording for Live Ink… |
+| The menu's warning item while Screen Recording is missing | Allow Screen Recording for Live Ink… |
 | The menu bar intro's popover, while Screen Recording is missing | Live ink needs Screen Recording. Click the icon to allow it. |
 | The note's placeholder, with Claude or Codex as its target (`NoteContent.askPlaceholder`) | Ask about this |
 | The same, until the first ask to that agent (`NoteContent.firstAskPlaceholder`) | Ask about this. *agent* sees each window you drew on, with its title and URL. |
@@ -24,7 +24,7 @@ The menu bar menu names the switch as the Live Ink tab does.
 | The same, when Codex's process could not start | Vignette couldn't start Codex. |
 | The same, when the isolation check found tools | This version of Codex starts with tools, so live ink can't use it. |
 | The same, when Codex rejected a switch that turns its tools off (`CodexDriver.reason(forError:)`) | This version of Codex can't turn its tools off, so live ink can't use it. |
-| Added after any of the reasons above, when the other agent can answer (`Target.problem(of:among:)`) | *other* can answer instead. For example: This version of Codex starts with tools, so live ink can't use it. Claude can answer instead. |
+| Added after any of the reasons above, when the other agent can answer (`LiveNotePopover.problem(of:among:)`) | *other* can answer instead. For example: This version of Codex starts with tools, so live ink can't use it. Claude can answer instead. |
 | The note's placeholder, with speech on and its permission missing (`LiveInk.speechNotice`) | Speaking needs the microphone and speech recognition. You can allow them in System Settings. |
 | The note's placeholder, when speech could not start | The reason it gives: This Mac can't turn speech into words on its own yet. / Speech recognition isn't available right now. / Vignette couldn't find a microphone. / Vignette couldn't start the microphone. / Vignette couldn't start listening. |
 | Beside the pointer, as the pointer field comes up without Screen Recording (`LiveInk.screenRecordingNotice`) | Live ink needs Screen Recording to see the window under your ink. You can allow it in System Settings. |
@@ -40,12 +40,12 @@ The menu bar menu names the switch as the Live Ink tab does.
 | The search field, the first row of both target menus | Search sessions |
 | The row when what was typed matches no session | No session matches |
 | Below the five rows, in both target menus, once more than five sessions are running: one submenu per project, after a separator | The project's header text, with the number of its running sessions at its right, before the chevron |
-| A session's row in the target menus | The herdr tab's label without a leading "*repository*:", else the session's name. Under it: the worktree, the branch when it is not the default, and the session's goal from the inbox mod, or its name when that adds to the title. A folder with no repository shows its path from home. A row with no herdr tab and no goal shows the session's name, then its worktree, subfolder and branch. Each line stays on one line: past the widths the menu measures as one line, it ends in "…", and the tooltip has it whole |
+| A session's row in the target menus | The herdr tab's label without a leading "*repository*:", else the session's name. The row is one line. Its tooltip, under the title, has the worktree, the branch when it is not the default, and the session's goal from the inbox mod, or its name when that adds to the title. A folder with no repository shows its path from home. A row with no herdr tab and no goal shows the session's name, then its worktree, subfolder and branch. Past the width the menu measures as one line, the title ends in "…", and the tooltip has it whole |
 | The words at a row's right | working, in lower case after a green dot that glows gently, while a turn is running, else when the session was last active: now, 5 min ago, 2 hr ago, 1 day ago, 3 days ago. Continue last session shows its session's time, and New session none, since a time there would be another session's |
 | Two rows in one group with the same title | The title and, in parentheses, the first of the herdr tab, the worktree, the subfolder, the place (both, or a folder's path) and the branch that tells them apart. The tab counts only when every row has one. One row may lack any other and keeps the plain title, as the main checkout's top folder does. Else #1 and #2 by when they started |
 | The destination control in the bar | The row's title; its tooltip is the title, the second line whole, with the time the row shows at its right when the row has no herdr tab or goal or continues a session, and the repository |
 | The destination control when no session runs and some can be started (`ToolbarView.chooseSession`) | Choose a session; its tooltip: No session is running. You can continue a past one or start a new one. |
-| A project's rows when it has no running session (`SessionMenu.continueLast`, `newSession`), found by search, or in the top rows when no session runs | Continue last session, under it the worktree, branch, the session's name and how long ago it was used / New session, under it the worktree and branch |
+| A project's rows when it has no running session (`SessionMenu.continueLast`, `newSession`), found by search, or in the top rows when no session runs | Continue last session / New session. The tooltip has the worktree and branch, and for Continue last session the session's name and how long ago it was used |
 | The destination control, and the note's target, once a row of a project with no running session is picked (`SessionMenu.lastSession(in:)`, `newSession(in:)`) | Last session in *project* / New session in *project*; both add the menu row's suffix in parentheses when another such row reads the same; the tooltip keeps the menu row's words |
 
 *agent* is the note's target, Claude or Codex, and *other* is the agent that is not.

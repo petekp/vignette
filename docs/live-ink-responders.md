@@ -34,8 +34,8 @@ why Codex answers too. `docs/live-ink.md` has the rest of live ink's rules, and
   starts on, with the sessions taken to be none (`LiveInk.noteAgent`).
 - Codex is offered unless its check found no `codex`. A responder that is not installed or not
   signed in cannot be picked. Its row says why in its tooltip, and under its name on macOS 14.4 and
-  later. One whose process stopped can be picked, and starts again at the next ask, unless Codex's
-  isolation check refused that same `codex`.
+  later. One whose process stopped can be picked, and starts again at the next ask, unless the
+  isolation check refused that same binary, `claude` or `codex`.
 - A note aimed at a responder that cannot answer says why. When the other can answer, the note then
   names it: "Codex can answer instead."
 - The responder the note is aimed at starts as the first stroke moves

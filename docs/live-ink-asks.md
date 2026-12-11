@@ -36,7 +36,7 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   window's own capture leaves the menu out. The picture then covers the menu as well. The note's ink
   is planned and captured as its last stroke ends, while the menu is still open. An ask about that
   same ink uses that plan and capture. `LivePacket.Plan` decides which picture an ask gets, and
-  `Tests/LiveInkTests.swift` tests it. The screen's picture is the
+  `Tests/LiveAskPictureTests.swift` tests it. The screen's picture is the
   part of the newest ink's display that those windows' frames cover. It shows only what the ink is
   on: its windows, a menu it is over and the desktop. Other windows, Vignette's too, are left out,
   and every stroke is drawn in and numbered. Marks take their brightness from a capture as the person
@@ -56,7 +56,7 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   (`docs/live-ink-step2-spike-2026-10-04.md`). A follow-up to the same window showing the same text,
   in the same conversation, sends no picture, only the nearby lines not sent yet. Capturing needs Screen Recording, which the switch asks
   for when turned on (`ScreenRecording.request`, macOS's alert, once); a row under the switch and
-  the menu's first item open its pane. A macOS prompt is never the window
+  the menu's warning item for it open its pane. A macOS prompt is never the window
   drawn on; the note takes its keys back after it (`SystemPrompts`).
 - Vignette's own words about an ask (a failure and why) go in the conversation's row, after the
   name (`Mark.notice`, `LiveAsks.Effect.notice`), and wrap there. A reason whose subject is the
