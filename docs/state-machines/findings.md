@@ -1,6 +1,7 @@
 # Findings
 
-The area maps raised 84 invalid states and transitions, and the reviewer found one more. A
+The area maps raised 84 invalid states and transitions, and the reviewer found one more. The maps of
+the Codex queue and Antigravity, added later, raised three more, [toolbar-7](plausible-findings-run-to-toolbar.md#toolbar-7) to [toolbar-9](plausible-findings-run-to-toolbar.md#toolbar-9). A
 **confirmed** finding has a traced sequence and a unit test that failed before its fix, and belongs
 to one of the [issues](issues.md#issues). Fourteen are confirmed. A **plausible** finding is traced,
 but no unit test reaches it yet or one step of it was not checked. It is open unless its Status line

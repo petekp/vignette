@@ -97,8 +97,8 @@ extension ScreenshotRequests {
         case .failed(let detail):
             queueWatches[id]?.withdrawing = false
             Log.write("[send] error \(CommandError.sendFailed.rawValue) withdraw \(id) line=\(line.id): \(detail)")
+            // The line's look chain kept running while Don't send waited, so it watches the line still.
             callbacks.laterAnswer(record, .queued, QueuedLine.Withdrawal.refusedReason)
-            lookAgain(id)
         }
         callbacks.queueChanged(requests[id] ?? record)
     }
