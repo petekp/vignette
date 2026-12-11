@@ -25,7 +25,7 @@ Asks each agent connection for its sessions and delivers lists to the toolbar. `
 
 - A kept list answers at once and every client is asked afresh; startable rows never hold back; a second ask joins; an ask with an id runs alone and is not kept; herdr decides with Claude's first answer. Checked by: the `AgentConnectionTests` listing tests.
 - A failed job does not replace a good kept list. Checked by: nothing ([toolbar-2](plausible-findings-run-to-toolbar.md#toolbar-2)).
-- A job always returns, so `asking[source]` clears. Checked by: nothing. A child that ignored SIGTERM would leave later asks for that source waiting.
+- A job always returns, so `asking[source]` clears: `Subprocess.run` sends SIGKILL to a child still running `killGrace` after SIGTERM (`Subprocess.swift`). Checked by: nothing.
 
 **Late and concurrent answers**
 
@@ -164,7 +164,7 @@ Lists Codex threads and queues a line to one. Both are linear.
 
 **Late and concurrent answers**
 
-- `Subprocess.run` sends SIGTERM once (`Subprocess.swift`) then waits for exit. A child that ignores it holds the pool thread and the completion. `codex` as shipped does not.
+- `Subprocess.run` sends SIGTERM at its timeout, then SIGKILL after `killGrace` (`Subprocess.swift`), so a child that ignores SIGTERM does not hold the pool thread or the completion.
 
 ### AppServer.converse (implicit)
 
