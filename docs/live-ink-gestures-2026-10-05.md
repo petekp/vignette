@@ -1,7 +1,7 @@
 # Live ink: Claude gestures while it talks (2026-10-05)
 
 Status: exploring. A lab tries the open questions; nothing in Vignette has changed. The principles
-these follow are in `docs/vision.md`.
+these follow are in `docs/vision-2026-10-06.md`.
 
 ## The idea
 

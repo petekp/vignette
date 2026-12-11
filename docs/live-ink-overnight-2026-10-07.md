@@ -406,5 +406,5 @@ was in Chrome:
 - It is built on parts that exist: the turn watch (`LiveInk.watchWorking`), the window capture
   (`LivePacket.capture(window:)`), marks pinned to windows (`LiveWindows`), and the done animation.
 - It helps question 2: ink that landed plays its change back and clears itself.
-- It is the first step to the vision's "ink that resolves itself" (`docs/LIVE_INK_VISION.md`).
+- It is the first step to "ink that resolves itself" (`live-ink-vision-2026-10-04.md`).
 - The VM can test it end to end, with a fake session and a hand-written `turn` file.

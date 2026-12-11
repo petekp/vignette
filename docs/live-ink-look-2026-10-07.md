@@ -28,7 +28,7 @@ The reasons:
 
 - The material says who drew a mark, as well as the colour does. Ink reads as drawn by hand. Light
   reads as pointed out by a machine. That works for someone who cannot tell red from indigo.
-- It matches `docs/LIVE_INK_VISION.md`: "Ink behaves like ink on paper", and you can see where the
+- It matches `live-ink-vision-2026-10-04.md`: "Ink behaves like ink on paper", and shows where the
   agent is looking.
 - macOS has no ink for drawing over other apps, so the marks need custom drawing. The containers
   do have system versions, and the system adjusts those for Reduce Transparency (not tested here).

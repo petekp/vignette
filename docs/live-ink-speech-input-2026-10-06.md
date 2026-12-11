@@ -7,7 +7,7 @@ worked well; step 3 passes its unit tests and has not been tried by voice.
 
 You talk while you draw. Your words appear in the note beside your ink as you say them, and
 "this" and "that" are tied to what you were drawing when you said them. Speech is turned into words
-on the Mac and never leaves it. This is the first step on speech in `docs/vision.md`.
+on the Mac and never leaves it. This is the first step on speech in `docs/vision-2026-10-06.md`.
 
 ## Decided
 
