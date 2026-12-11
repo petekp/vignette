@@ -2,10 +2,10 @@
 
 `~/.config/vignette/settings.json` is the source of truth. The Settings window edits it, and so can
 you or your agent. Open it from the menu bar under Settings…, or with `open -g vignette://settings`.
-It has three tabs, General, Screenshots and Agents, plus Developer when `debug` is on. The app
-reloads the file within a second of a save. `VIGNETTE_SETTINGS=<path>` in the environment points a
-launch at another file, which is how tests and agents keep away from the real one. That launch also
-keeps Apple's screenshot settings in `<bundle id>.screencapture` instead of
+It has four tabs, General, Screenshots, Live Ink and Agents, plus Developer when `debug` is on. The
+app reloads the file within a second of a save. `VIGNETTE_SETTINGS=<path>` in the environment points
+a launch at another file, which is how tests and agents keep away from the real one. That launch
+also keeps Apple's screenshot settings in `<bundle id>.screencapture` instead of
 `com.apple.screencapture`, so it never moves where your screenshots are saved.
 
 ```json
@@ -84,19 +84,20 @@ keeps Apple's screenshot settings in `<bundle id>.screencapture` instead of
   screenshot taken while it was off names none. Off by default.
 - **`liveInk`** is Live ink in Settings → Live Ink and in the menu bar menu. While it is on, hold
   Control and Option, or the pair `liveInkChord` names, and draw over any app: a loop becomes an
-  ellipse and any other stroke an arrow. Click a mark with the keys held to erase it, or use Clear
-  Live Ink in the menu. Letting go opens a note where you can ask Claude or Codex about what you
-  drew, and the answer is drawn on the screen. It needs Accessibility, like the double tap, and
-  Screen Recording to ask. An ask to Claude runs Claude Code on your own Claude account and costs
-  about one to four cents. An ask to Codex runs on a ChatGPT sign-in of its own and counts toward
-  your plan's usage limit. Off by default.
+  ellipse and any other stroke an arrow. Click a mark with the keys held to erase it, or erase every
+  mark with `open -g vignette://live-ink-clear`. Letting go opens a note where you can ask Claude or
+  Codex about what you drew, and the answer is drawn on the screen. It needs Accessibility, like the
+  double tap, and Screen Recording to ask. An ask to Claude runs Claude Code on your own Claude
+  account and costs about one to four cents. An ask to Codex runs on a ChatGPT sign-in of its own
+  and counts toward your plan's usage limit. Off by default.
 - **`liveInkChord`** is Hold to draw in Settings → Live Ink: the pair of modifiers you hold to draw.
   It is `control+option` by default. The others are `control+shift`, `option+shift`,
   `control+command` and `option+command`.
 - **`liveInkSpeech`** is Speak while you draw: what you say while drawing goes into the note. It
   needs the microphone and speech recognition, and the words are made on this Mac. Off by default.
 - **`liveInkSendWhenQuiet`**: with speech on, the ask goes as you let go of the keys, without
-  Return. Turned off, the note waits for Return. On by default, with no switch in Settings.
+  Return. Turned off, the note waits for Return. On by default. Settings → Live Ink has it as Ask
+  when you let go, shown while Speak while you draw is on.
 - **`liveInkOffered`** records that live ink's one-time offer was made, to an install that finished
   setup before setup had a live ink page. This Mac keeps its own record too, so a file synced from
   another Mac doesn't skip the offer here.
@@ -142,11 +143,13 @@ to 15 seconds.
 
 With `debug` on, a floating panel of sliders edits these live. Open it with Tweak UI… in the
 Settings window's Developer tab or the menu, or with `open -g vignette://tweaks`. Its sections are
-Cards, Hover buttons, Timings, Flights, Backdrop, Annotator, Editor, Marks, Notes and Stitch. Its
-Preview buttons bring up the thumbnail, the stack and the annotator while you tweak. Intro opens
-the Intro Lab, which tunes the setup window's flight into the menu bar. Check opens the Check Lab
-(`vignette://check-lab`), which tunes the check on copied and sent cards. Reset UI to defaults clears
-every `ui` value.
+Cards, Hover buttons, Swipe away, Timings, Flights, Backdrop, Annotator, Editor, Comments, Marks,
+Notes, Stitch, Live ink gel, Live ink hand, Answer light, Live ink, Pointer, Menu bar intro, Setup
+and Check, under a Changed list of the values that differ from the defaults. Its Preview menu brings
+up the thumbnail, the stack and the annotator while you tweak, and opens the Menu Bar Intro Lab,
+which tunes the setup window's flight into the menu bar, the Check Lab (`vignette://check-lab`),
+which tunes the check on copied and sent cards, the Setup Lab and the Comments Lab. Reset All…
+clears every `ui` value, and each section has its own Reset button.
 
 ### The drawing editor's numbers
 

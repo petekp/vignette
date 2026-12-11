@@ -168,7 +168,7 @@ The order of `applicationDidFinishLaunching`. Order that matters:
 2. `AppLocation.ejectDiskImageIfAsked`, `AgentTools.start`, `updateStatusItem`, `startUpdater`.
 3. `reconcileApple`, before the watcher.
 4. `Leftovers`, `startDrawings`, `startRequests`.
-5. `watcherWaitsForSetup`, decided from `isUnasked`; `startWatching` unless waiting.
+5. `watcherWaitsForSetup`, decided from `setupWindow.asksForFolder` (`isUnasked` and not `reopensOnLiveInk`) and a protected watch folder; `startWatching` unless waiting.
 6. `registerHotKey`, `liveInk.setOn`.
 7. `settings.onChange` is assigned, so changes made earlier, including `followAppleLocation` at launch, never reach `settingsChanged`.
 8. Either `setupWindow.show`, or the login item plus `startAgentPlugin` and `offerLiveInk`.
@@ -179,7 +179,7 @@ The order of `applicationDidFinishLaunching`. Order that matters:
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | `watcherWaitsForSetup` | first launch, protected folder | — | no watcher until setup's Allow…, Continue or close; `askForFolder` is the only place that clears it |
-| `watcherWaitsForSetup` false | `settingsChanged` with a folder in the Desktop, Documents or Downloads | watcher started | macOS's prompt appears with no row in setup to explain it ([setup-14](plausible-findings-requests-to-live-ink.md#setup-14)) |
+| `watcherWaitsForSetup` false | `settingsChanged` with a folder in a protected area (`ScreenshotWatcher.protectedArea`) | watcher started | macOS's prompt appears with no row in setup to explain it ([setup-14](plausible-findings-requests-to-live-ink.md#setup-14)) |
 | gate closed | `application(_:open:)` | command held | logs `[url]` |
 | gate closed | `launchGate.open()`, after `[app] ready` | gate open | held commands run in arrival order, each logging `[url] waited for setup`; one arriving meanwhile goes behind them |
 | gate open | `application(_:open:)` | — | command runs at once |
@@ -201,20 +201,20 @@ Owner: `AppDelegate.swift`. Tests: none.
 
 ### Stitch action (implicit)
 
-Owner: `AppDelegate.swift`. Tests: none.
+Owner: `AppDelegate+Stitch.swift`, `FolderWrites.writeStitch`. Tests: `FolderWritesStitchTests`.
 
-A stitch request composes off the main thread, then `finishStitch` runs on main: it names the file from the clock to the second, writes it, fills the clipboard, and calls `thumbnail.stitched` or `showCopied`.
+A stitch request composes off the main thread, then `finishStitch` runs on main: it names the file from the clock to the second, writes it under a free name, fills the clipboard, and calls `thumbnail.stitched` or `showCopied`.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | composing | pieces gone | — | `ThumbnailController.stitched` returns false (`ThumbnailController.swift`); `showCopied` is used |
-| composing | two stitches finish in the same second | one file | the second write overwrites the first, with no name check (`AppDelegate.swift`, `FolderWrites.swift`) ([setup-8](plausible-findings-requests-to-live-ink.md#setup-8)) |
+| composing | two stitches finish in the same second | two files | **(fixed)** `writeStitch` asks `Commands.destination` for a free name, so the second gets a counter, and writes with `.withoutOverwriting` ([setup-8](plausible-findings-requests-to-live-ink.md#setup-8)) |
 
 **Invariants**
 
-- Each stitch gets its own file. Checked by: nothing (`writeCard` asks `Commands.destination` for a free name at `FolderWrites+Cards.swift`; stitch does not) ([setup-8](plausible-findings-requests-to-live-ink.md#setup-8)).
+- Each stitch gets its own file. Checked by: `FolderWritesStitchTests.testAStitchWhoseNameIsTakenGetsACounterAndLeavesTheFirstAlone` ([setup-8](plausible-findings-requests-to-live-ink.md#setup-8)).
 
 ### Setup Lab and Intro Lab (debug)
 

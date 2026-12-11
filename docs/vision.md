@@ -86,8 +86,8 @@ These are the cases that need the most care. Each answer follows from the princi
 
 1. **Now.** Stills both ways. Live ink with a typed note, answered with marks that follow their
    windows.
-2. **Next.** Speech input: the person talks while drawing, and what they say about "this" and
-   "that" is tied to what they pointed at. Then speech output: the agent talks while it points.
+2. **Next.** Speech output: the agent talks while it points. Speech input has shipped: the person
+   talks while drawing, and what they say about "this" and "that" is tied to what they pointed at.
 3. **After that.** The agent knows the thing behind the pixels, such as the line of source or the
    data row. It shows fixes in place and checks its own result.
 4. **Later.** Marks stay with their things across days, and other people can see them.

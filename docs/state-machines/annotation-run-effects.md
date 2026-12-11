@@ -48,7 +48,7 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 
 ### AnnotationController session (implicit)
 
-Owner: `AnnotationController.swift`. Tests: none (needs AppKit).
+Owner: `AnnotationController.swift` and its extensions `+Opening`, `+ShowingAndHiding` and `+Title`. Tests: none (needs AppKit).
 
 The annotator window and editor for the image the run opened. It is reused; the run's effects drive it.
 
@@ -80,7 +80,7 @@ Phases, derived:
 | `current != nil` | `abandon` | Removing | `zoom.reduce(.close)`, `current = nil`, `park()`, `hideWindows()` |
 | `current != nil` and `opened == opening` | `renamed` | — | re-keys `current` |
 | Hiding | `renamed` | — (ignored; `opened` keeps the old key, so the flight home loses the title, `takeTitle(of:)`) ([run-8](plausible-findings-run-to-toolbar.md#run-8)) | — |
-| any | `landed` | — | sets the shadow, `revealTitle(.landed)`; not guarded by opening or `current` |
+| any | `landed` | — | `run(.landed)` on the zoom, `editor.openFirstPin()`, sets the shadow, `revealTitle(.landed)`; not guarded by opening or `current` |
 
 **Invariants**
 
@@ -127,7 +127,7 @@ Decides when an image's title fades in: after the flight lands and its ink is kn
 
 **Late and concurrent answers**
 
-- The wait timer compares the opening id: `AnnotationController.swift`.
+- The wait timer compares the opening id: `AnnotationController+Title.swift` (`revealTitle`).
 - `inkKnown` for the previous image after `closed`: ignored.
 
 ### WindowRemoval (implicit)
@@ -157,7 +157,7 @@ Takes the annotator window down after the flight home covers the frame. State: `
 
 Owner: `OutsideClick.swift`. Tests: none.
 
-Reports a click outside the annotator. State: `monitor: Any?`. The annotator starts it in `show` (`AnnotationController+ShowingAndHiding.swift`) unless the corner is the stack, whose own watch then decides a click outside (`show(watchesClickOutside:)`, passed `!keys.isStack` by the run's `.show` effect), and stops it in `hide` and `abandon`; `start` replaces an earlier monitor. The handler ignores clicks before `watching` (`settling` 0.15 s, `OutsideClick.swift`) and checks the window under the cursor first.
+Reports a click outside the annotator. State: `monitor: Any?`. The annotator starts it in `show` (`AnnotationController+ShowingAndHiding.swift`) unless the corner is the stack, whose own watch then decides a click outside (`show(watchesClickOutside:)`, passed `!keys.isStack` by the run's `.show` effect), and stops it in `hide` and `abandon`; `start` replaces an earlier monitor. The handler ignores clicks before `watching` (`settling`, which defaults to 0 in `OutsideClick.start`; the annotator passes 0.15 s as `outsideClickSettling`) and checks the window under the cursor first.
 
 ### FocusReturn (implicit)
 

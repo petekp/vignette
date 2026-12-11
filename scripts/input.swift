@@ -26,7 +26,7 @@ struct InputTool {
       glide X Y [seconds]                        move the mouse there like a hand: eased, on a slight arc (0.6 s)
       glidedrag X1 Y1 X2 Y2 [seconds]            glide to X1 Y1, then drag to X2 Y2 like a hand (0.5 s)
       type TEXT [chars per second]               type TEXT at about that rate, unevenly, like a person (9)
-      scroll DY [steps]                          scroll; negative DY reveals what is above
+      scroll DY [steps]                          scroll; positive DY reveals the older cards above
       pasteboard                                 print the general pasteboard's item count and types
     """
 

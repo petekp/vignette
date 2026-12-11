@@ -48,15 +48,15 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   Reply opens with them; a send clears them. The words belong to the answer (`LiveAsks.Ask.draft`),
   not the panel, since the panel goes whenever the reply is out of sight, as when its window is
   minimized, and comes back with it. An action's click and a typed reply are one follow-up (`LiveInk.respond`):
-  every button is disabled, the one used gains a checkmark (`LiveAnswerActions.pick`), and the reply
+  the buttons go (`LiveInk.hideActions`), and the reply
   quotes the person's words and carries the thinking light with the answer's marks. The responder
   takes them as a follow-up ask. The next answer takes the reply's place where it hangs, with
   buttons of its own. While the next reply streams, the earlier answer's other marks are set aside
   (`LiveAsks.Effect.setAside`, `LiveWindows.setAside`): they are hidden where they are. They go once the next answer is drawn, and the × finishes them
   with the rest. A follow-up that fails or is stopped before then puts the answer back as it was
   (`Effect.restore`, `LiveInk.restoreAnswer`): the set-aside marks show again,
-  the buttons come back, typed words wait in Reply again, and the reply's header gives the reason
-  where it quoted them (`Mark.notice`), wrapped so all of it shows. A failure after the next answer
+  the buttons come back, typed words wait in Reply again, and the reply's row gives the reason
+  (`Mark.notice`), wrapped so all of it shows. A failure after the next answer
   is drawn says why in the reply's row, as for any ask. Closing the field gives the keys back through
   `FocusReturn`, as the note does. A popover's window can be key, and macOS makes the reply's key when a panel that
   held Vignette's keys closes, even after Vignette let go; the keys would stay with Vignette and the
@@ -66,7 +66,7 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   the page (a browser's web area, from Accessibility, else the window), clear of the person's ink,
   the window's text and each other, and no note covers what the answer points at: a circle round a
   long line is a box, and a circle on a loop of the person's is an arrow. A label touches its mark
-  where a hand writes one (`LiveAnswerLayout.handSpots`, which places the person's note too): at an
+  where a hand writes one (`LiveAnswerLayout.handSpots`): at an
   arrow's tail, on the side away from its head, or against a circle's edge, with the arrow's side
   chosen for where its label fits. Later arrows come from the first one's side, with their tails
   level with its tail, so the labels stand in a column. Labels are `Mark.isLabel`, drawn without
@@ -93,7 +93,7 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   Each holds for the reply's sentence about it, read at 0.3 s a word, at least 2 s; the last holds
   at least 2.5 s and then lets go. The reply moves to hang from each stop, with that stop's label
   put back beside it (`LiveAnswerLayout.placed`'s `tour`). It keeps its side when it can and
-  slides there on a spring over 0.45 s (`ReplyPopover.slide`), since AppKit moves a popover in one
+  slides there on a spring over 0.45 s (`HangingPopover.slide`), since AppKit moves a popover in one
   frame when its positioning rect changes; it stays at the last stop when the tour ends. While a
   stop shows, the window's other marks fade to 20% over 0.18 s (`LiveInk.lightStop`): all but the
   stop, the reply, and the person's ink centred on the stop's target or round it; ink that only

@@ -6,7 +6,8 @@ it), or when yours is the screenshot's last session: you showed it, the user sen
 you pushed it. Vignette sends it only while your session runs, and never starts one for it.
 
 It arrives between your turns, as one line. In Claude Code the plugin delivers it as a
-"Drawing from Vignette" event; in Codex it is a queued message. It reads like this:
+"Drawing from Vignette" event; in Codex it is a queued message, and in Antigravity a message from
+System titled "From the user, through Vignette". It reads like this:
 
 ```text
 From the user: Pin 3: Yes, that one. Pin 5's comment now reads: Make it 12 pt. [From Vignette: comments on "/Users/me/Screenshots/shot.png". Pin 3 (id 6F…, comment 1A…) at 42% across and 18% down; Pin 5 (id 9C…, comment 4D…) at 10% across and 55% down. Answer on each pin with show and pins= as you handle it: a question at once, and before work that takes more than a moment, one line saying what you will do, unresolved. Resolve it when the work is done (the vignette skill's references/live-comments.md).]

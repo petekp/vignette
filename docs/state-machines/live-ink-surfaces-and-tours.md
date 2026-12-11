@@ -71,6 +71,7 @@ Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure:
 | `!isOn`, or the stack holds the screen, or the note's menu is open | any | no step | Esc goes to the app |
 | inking (chord held, or a stroke outliving it) | Esc with the chord's modifiers, or plain Esc after it | step `cancelHold` | inking stops; the hold's ink fades; listening stops; a note opened in the hold closes; nothing sent |
 | note has keys, or note without keys and `justLetGo` | Esc | step `discardNote` | note discarded |
+| no note, and listening continues after the release (`listeningAfterRelease`) | Esc | step `discardNote` | the listening note is discarded |
 | note without keys, not `justLetGo` | any | no step | Esc goes to the app |
 | Reply field open | Esc | step `closeReplyField` | field closed |
 | the pointer is on ink or `justLetGo`, and an ask is out | Esc | step `cancelAsk`, or `discardAsk` when that ask was sent on release | ask stopped; `discardAsk` takes its new ink away and opens no note, as stopping an ask with no ink does |
@@ -192,7 +193,7 @@ Captures speech while the chord is held and a short time after, and turns it int
 
 ### LiveWindows Tracked (implicit)
 
-Owner: `LiveWindows.swift`; per window `Tracked`; `update`. Tests: `LiveInkTests` covers only `fits` (`testAMarkPastAShrunkWindowsEdgeNoLongerFits`, `testAnArrowFitsByItsHeadNotItsTail`, `testAReplyHangingPastTheWindowStillFits`).
+Owner: `LiveWindows.swift`; per window `Tracked`; `update`. Tests: `LiveInkTests` covers `fits` (`testAMarkPastAShrunkWindowsEdgeNoLongerFits`, `testAnArrowFitsByItsHeadNotItsTail`, `testAReplyHangingPastTheWindowStillFits`); `LiveWindowsLiftTests` covers when an overlay is lifted as the keys go back or its app comes forward.
 
 Pins marks to the windows they were drawn on, so marks move, fade and leave with the window. A display link drives it: 10 Hz when idle, display rate while a window is moving.
 
@@ -216,7 +217,7 @@ Pins marks to the windows they were drawn on, so marks move, fade and leave with
 
 **Invariants**
 
-- Marks move with the window, fade as it minimises, go when it closes, and hide when the window shrinks past the point. Checked by: `fits` tests only; tracking itself has no test.
+- Marks move with the window, fade as it minimises, go when it closes, and hide when the window shrinks past the point. Checked by: `fits` tests only; tracking itself has no test (`LiveWindowsLiftTests` covers the lift only).
 
 **Late and concurrent answers**
 

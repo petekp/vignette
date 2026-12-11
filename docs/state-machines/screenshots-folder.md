@@ -91,7 +91,7 @@ Owner: `FolderWrites.swift` (`writtenAt`) (`deferredRemovals`) (`deferredRenames
 
 Holds back a removal or rename reported by a listing older than the app's own last write, until a newer listing confirms it.
 
-**States**: `writtenAt` (set by `add`, `writeCard`, `published`; not by `writeStitch` or `trash`), `deferredRemovals`, `deferredRenames`. Per report: current (`writtenAt <= observedAt`) or older (`writtenAt > observedAt`).
+**States**: `writtenAt` (set by `add`, `writeCard`, `published` and `putBack`; not by `writeStitch` or `trash`), `deferredRemovals`, `deferredRenames`. Per report: current (`writtenAt <= observedAt`) or older (`writtenAt > observedAt`).
 
 **Transitions**
 
@@ -124,7 +124,7 @@ Owner: `ScreenshotWatcher.swift`. Tests: `ScreenshotWatcherTests.testAHeldRename
 
 Watches the screenshots folder and reports arrivals, removals, renames and inventories to the app. Confined state (`source`, `directoryID`, `generation`, `openError`, `retryDue`) lives on `queue`; the rest is in `State` under `state`.
 
-**States**: `Availability`: `available`, `missing`, `refused`, `unavailable`. Each `scan` sets it from `read(folder)`; `start()` also sets denied from the open errno. Beside it: `scans` (scan number), `pending[name]` (an `Arrival{id, generation}`), `present`, `held` (`HeldRenames`), `missingSince`, `unreadableSince` (first failure, cleared by a listing that works).
+**States**: `Availability`: `available`, `missing`, `refused`, `unavailable`. Each `scan` sets it from `read(folder)`, and a failed read goes through `failed(_:at:)`; both set `denied` (true only for `refused`). `start()` clears `denied` when it opens the folder. Beside it: `scans` (scan number), `pending[name]` (an `Arrival{id, generation}`), `present`, `held` (`HeldRenames`), `missingSince`, `unreadableSince` (first failure, cleared by a listing that works).
 
 **Transitions**: one scan, in order.
 
@@ -156,7 +156,7 @@ Watches the screenshots folder and reports arrivals, removals, renames and inven
 
 ### Thumbnailer (implicit)
 
-Owner: `Thumbnailer.swift`; all state under `lock`. Tests: none.
+Owner: `Thumbnailer.swift`; all state under `lock`. Tests: `ThumbnailerTests` (point size, orientation, the budget and eviction, colour space).
 
 A decoded-image cache with a byte budget, plus the lookups the main thread is allowed to make. `ThumbnailController` drives it.
 
@@ -174,7 +174,7 @@ A decoded-image cache with a byte budget, plus the lookups the main thread is al
 
 **Invariants**
 
-- Bytes stay at or under `budget`, except for the newest entry. Checked by: `evict`.
+- Bytes stay at or under `budget`, except for the newest entry. Checked by: `evict`; `ThumbnailerTests.testCacheEvictsLeastRecentlyUsedWithinTheBudget`, `testAnEntryLargerThanTheBudgetStillServesOnce`.
 - A cached entry's pixels are the file's pixels at `entry.modified`. Checked by: nothing. `image(at:)` decodes before it reads the date, so a file replaced in between is cached under the new date with the old pixels ([requests-6](plausible-findings-requests-to-live-ink.md#requests-6)).
 - A renamed placeholder is downloaded. Checked by: nothing ([requests-7](plausible-findings-requests-to-live-ink.md#requests-7)).
 

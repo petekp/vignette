@@ -156,7 +156,7 @@ A value that holds the one notice each card shows, such as "Copied" or a send's 
 
 **States**: `shown: [ScreenshotKey: (id, Notice)]`, `awaitingAnswer: [ScreenshotKey: SendNotice]`, `lastID`. `Notice` is `.copied`, `.notCopied`, `.notSaved`, `.shown(Shown)` or `.send(SendNotice)`. `SendNotice.State` is `inGrace`, `sending`, `sent`, `queued`, `uncertain`, `failed`, `replyFailed`, `done`. A notice "explains" when it carries a reason; it holds three times as long.
 
-Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending`, `released`, `cancelled`, `answered`, `replyFailed`, `finished`. Also `expire(id, on:)` and `rename(from:to:)`. The controller's senders are `showCopied` (`showCopied(_:after:)` posts it once a rendering succeeds) and `showFailed` (`ThumbnailController.swift`), and `showNotCopied`, `showNotSaved`, `showSending`, `released`, `cancelled`, `delivered`, `finished` and `replyFailed` in `ThumbnailController+Notices.swift`, called from `AppDelegate`.
+Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending`, `released`, `cancelled`, `answered`, `withdrawing`, `later`, `replyFailed`, `finished`. Also `expire(_ id: Int)`, `rename(from:to:)` and `name(_:of:)` (a session list's answer names the sender in the shown notices that lack one). The controller's senders are `showCopied` (`showCopied(_:after:)` posts it once a rendering succeeds) and `showFailed` (`ThumbnailController.swift`), and `showNotCopied`, `showNotSaved`, `showSending`, `released`, `cancelled`, `delivered`, `withdrawing`, `later`, `finished` and `replyFailed` in `ThumbnailController+Notices.swift`, called from `AppDelegate`.
 
 **Transitions**
 
@@ -174,8 +174,11 @@ Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending
 | waiting request is not `r` | `answered(r)` | — | — (dropped) |
 | waiting request is `r`, card unseen, state does not explain | `answered(r)` | waiting cleared; matching `shown` cleared | — |
 | waiting request is `r`, otherwise | `answered(r)` | waiting cleared; new state shown | hold |
-| `shown[file].id != id` | `expire(id, file)` | — | — (ignored) |
-| `shown[file].id == id` | `expire(id, file)` | cleared; a waiting send `inGrace` is shown again | no timer |
+| `shown[file]` is the send `r` | `withdrawing(r)` | cleared | — |
+| another request is waiting | `later(r, ...)` | — | — (dropped) |
+| no request, or `r`, is waiting | `later(r, ...)` | new state shown, for more to say after an answer | hold, 3x if it explains |
+| `shown[file].id != id` | `expire(id)` | — | — (ignored) |
+| `shown[file].id == id` | `expire(id)` | cleared; a waiting send `inGrace` is shown again | no timer |
 | any | `rename(old, new)` | `shown` and `awaitingAnswer` keys move | — |
 
 **Invariants**

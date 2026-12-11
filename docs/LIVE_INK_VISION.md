@@ -84,7 +84,7 @@ the screen itself: by showing, by making the change, or by asking you back.
 
 ## Where it is now
 
-Live ink on branch `live-ink` does a small part of this. It takes loops, arrows and taps with a
+Live ink, shipped in 0.2.0, does a small part of this. It takes loops, arrows and taps with a
 typed or spoken note. It understands them through Accessibility and the window's text, and it draws
 the agent's marks back on the window they point at, where they move with it.
 

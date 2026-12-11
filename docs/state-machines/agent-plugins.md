@@ -6,9 +6,9 @@ This file continues [Setup, settings and launch: setup](setup.md), which has the
 
 Owner: `AgentPlugins.swift` (class), `AppDelegate.swift` (callers). Tests: `AgentPluginTests`, `AgentPluginLaunchTests.swift`.
 
-Installs, updates and removes the Vignette plugin in Claude Code and Codex, one run at a time on a serial `DispatchQueue("vignette.agent-plugin")`.
+Installs, updates and removes the Vignette plugin in Claude Code, Codex and Antigravity, one run at a time on a serial `DispatchQueue("vignette.agent-plugin")`.
 
-**States**: per root, the truth is on disk (Claude's `settings.json` `enabledPlugins`; Codex's `config.toml`), read by `AgentPlugin.isInstalled`. UI state: `SettingsView.agentWorking[root]` (disables the switch while a run is out, `SettingsWindow.swift`), `agentFailures`, `agentsJustInstalled`, and `AppDelegate.pluginFailures` (`AppDelegate.swift`).
+**States**: per root, the truth is on disk (Claude's `settings.json` `enabledPlugins`; Codex's `config.toml`; Antigravity's `plugins/<name>/plugin.json` and `config.json`), read by `AgentPlugin.isInstalled`. UI state: `SettingsView.agentWorking[root]` (disables the switch while a run is out, `SettingsWindow.swift`), `agentFailures`, `agentsJustInstalled`, and `AppDelegate.pluginFailures` (`AppDelegate.swift`).
 
 **Transitions**
 
@@ -27,7 +27,7 @@ Installs, updates and removes the Vignette plugin in Claude Code and Codex, one 
 **Invariants**
 
 - A launch never removes the plugin, and installs only where the skill from before the plugin is. Checked by: `testLaunchInstallsNothingWhereNothingWas`, `testLaunchMigratesTheOldSkillAndUpdatesOlderPlugins`. A link counts as that skill.
-- A test launch never reads or changes the person's `.claude`, `.codex` or `.agents`, and the `.agents` skill goes only with the Codex folder the environment names. Checked by: `testATestLaunch…` and `testAnInstall…`.
+- A test launch never reads or changes the person's `.claude`, `.codex`, `.gemini` or `.agents`, and the `.agents` skill goes only with the Codex folder the environment names. Checked by: `testATestLaunch…` and `testAnInstall…`.
 - A test launch stages its marketplace and lists inboxes only under its own data folder (`Launch.dataHome`), never the person's own app's Application Support, whatever its bundle id. Checked by: `IdentityTests.testATestLaunch…`.
 - A launch installs for the old skill at most once per agent folder, so the switch's off holds. Checked by: `testALaunchLeavesThePluginOffAfterTheSwitchTurnedItOffWhereTheOldSkillIsALink`, `testALaunchThatFindsThePluginBesideALinkedSkillLeavesItOffOnceTheSwitchTurnsItOff` ([setup-1](findings.md#setup-1)).
 - An install started by setup finishes before the app quits. Checked by: nothing; `applicationWillTerminate` (`AppDelegate.swift`) waits for `requests.releaseHeld()` and not for this queue ([setup-4](plausible-findings-requests-to-live-ink.md#setup-4)).
@@ -62,7 +62,7 @@ A test launch stays in "not started", so `path(...)` never waits.
 
 **Invariants**
 
-- A tool the login shell finds late is not reported missing. Checked by: nothing; a timeout signals the baton with `fromShell` empty, so a waiter returns nothing and `PluginHost.steps` returns `.noTool` (`AgentPlugin.swift`) ([setup-12](plausible-findings-requests-to-live-ink.md#setup-12)).
+- A tool the login shell finds late is not reported missing. Checked by: nothing; a timeout signals the baton with `fromShell` empty, so a waiter returns nothing and `PluginHost.steps` returns `.noTool` (`AgentPluginHost.swift`) ([setup-12](plausible-findings-requests-to-live-ink.md#setup-12)).
 
 **Late and concurrent answers**
 

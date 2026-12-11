@@ -40,7 +40,7 @@ extension AppDelegate {
         if message.cut { Log.write("[show] warning \(name): its message is longer than \(Shown.messageLimit) characters and was cut") }
         let session = Agent.pushOrigin(agent: request.agent, session: request.session)
         if session == nil, !(request.session ?? "").isEmpty {
-            Log.write("[show] warning \(name): session= names a session only with agent=claude or agent=codex and a session id; Send on its card starts where it would")
+            Log.write("[show] warning \(name): session= names a session only with agent=claude, agent=codex or agent=antigravity and a session id; Send on its card starts where it would")
         }
         let from = Agent.cleanSender(request.from)
         if from.cut { Log.write("[show] warning \(name): its from= is longer than \(Agent.maxSenderLength) characters and was cut") }

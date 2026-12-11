@@ -37,7 +37,7 @@ Asks each agent connection for its sessions and delivers lists to the toolbar. `
 
 Owner: `AppDelegate+Send.swift`. Tests: none.
 
-Starts one listing for the open image, gated by the opening. It reads the `annotator.opening`, takes the capture's window owners once (`CaptureOrigin.windows(of:)`), calls `beginDestinations`, which answers the kept pick's session while it holds, and, if `FocusReturn.shared.previousApp` is the Codex app and the capture does not show another app more (`DestinationChoice.appRuleApplies`), reads the shown thread off the main thread (`AgentApp.shownThread`). When the capture sets the app aside, it lists with no `cameFrom`. It then calls `sessions.list`, asking Codex for the kept Codex thread and the shown thread by id, both in one listing. Both now live in `AppDelegate+Send.swift`.
+Starts one listing for the open image, gated by the opening. It reads the `annotator.opening`, takes the capture's window owners once (`CaptureOrigin.windows(of:)`), calls `beginDestinations`, which answers the kept pick's session while it holds, and, if `FocusReturn.shared.previousApp` is the Codex app and the capture does not show another app more (`DestinationChoice.appRuleApplies`), reads the shown thread off the main thread (`AgentApp.shownThread`). When the capture sets the app aside, it lists with no `cameFrom`. It then calls `sessions.list`, asking Codex and Antigravity for the kept session, the image's last session and the shown thread by id, all in one listing. Both now live in `AppDelegate+Send.swift`.
 
 **States**: the captured `opening`.
 
@@ -154,8 +154,8 @@ Lists Codex threads and queues a line to one. Both are linear.
 | submit | `codex queue` not run | `sendFailed` | `Subprocess.run` with a 25 s watchdog |
 | submit | `codex queue` `timedOut` | `.uncertain` | the watchdog has sent SIGTERM, so no late answer arrives |
 | submit | status != 0 | `failure(...)` | — |
-| submit | status 0, no writer lock | `.queued` | — |
-| submit | status 0, writer lock held | `.accepted` | — |
+| submit | status 0, `watchingTurn` or the CLI printed no line id | `.accepted` when the thread is loaded, else `.queued` | no queue look |
+| submit | status 0, line id | `.accepted` when `look(at:)` finds the line `taken` or `removed`; `.accepted(line:)` for `held(.nothing)`; `.queued(line:)` for any other hold (turn running, question, stopped, not open, archived) | `look(at:)` asks `AppServer.queueRequests` (`thread/queue/list`) and reads the thread's rollout. A look that finds the thread gone or unread gives `.accepted` when loaded, else `.queued`. |
 
 **Invariants**
 

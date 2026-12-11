@@ -144,8 +144,8 @@ def check_marks_drawn(app, png, rect, rgb, who):
 def launch(app):
     """A test launch comes up on its scratch files and reaches nothing of the person's.
 
-    It uses no codex, Herdr app or hc, registers no login item, runs no updater, answers every command
-    it lists, and answers a bad file with an error line."""
+    It starts no outside tool, registers no login item, runs no updater, answers every command it
+    lists, and answers a bad file with an error line."""
     start(app)
     app.wait_log('[tools] test launch: codex=none claude=none herdr-app=none hc=none', 0)
     app.report.step('no codex, claude, Herdr app or hc in a test launch')

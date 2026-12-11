@@ -47,10 +47,10 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   a relaunch. The card is from the session: `LiveNoteCards` records the
   agent and the session on it as an `add` does, so it wears the agent's tab and Reply on it goes
   back there (`Agent.origin`). A Codex thread goes in the thread attribute, as a Codex push's does
-  (`Agent.record(origin:)`). The reply's stage is then `shown`, with no file of its own. A window off the screen,
-  or a relaunch since the note went, makes the reply a card on the picture the session was sent,
-  with a ring or an arrow for each mark that gave a box (`Reply.cardMarks`), laid out the same way
-  on that picture (`ScreenshotRequests.Callbacks.cardCanvas`).
+  (`Agent.record(agent:origin:on:)`). The reply's stage is then `shown`, with no file of its own. A
+  window off the screen, or a relaunch since the note went, makes the reply a card on the picture
+  the session was sent, with a ring or an arrow for each mark that gave a box (`Reply.cardMarks`),
+  laid out the same way on that picture (`ScreenshotRequests.Callbacks.cardCanvas`).
 - A card live ink makes draws its marks at full size, however small the window
   (`UITweaks.liveInkMarkScaleRule`). A screenshot's marks shrink when it is smaller than the screen
   (`docs/mark-scale-2026-10-27.md`). A live ink card shows the window as live ink drew on it, at

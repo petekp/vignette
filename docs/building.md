@@ -11,7 +11,7 @@
 Requires Xcode 27 or later and `xcodegen` (`brew install xcodegen`). `scripts/build.sh --test`
 also needs `deno` (`brew install deno`) for the site's JavaScript and `uv` (`brew install uv`) for
 pyflakes, and fails without them. The build also needs Xcode's
-Metal toolchain, for `Sources/IntroFunnel.metal`. Xcode downloads it separately:
+Metal toolchain, for the `Sources/*.metal` files. Xcode downloads it separately:
 
 ```
 xcodebuild -downloadComponent MetalToolchain
@@ -181,7 +181,8 @@ The README and the site link to `/releases/latest`, so both always point at the 
    bundle id at runtime (`Sources/Identity.swift`): the Application Support folder, which holds the
    drawings, the status item's saved position, and the hotkey registration. The log,
    `~/Library/Logs/<name>.log`, follows `name`. The agent plugin installs as
-   `vignette@<URL scheme>`, and the settings file is `~/.config/<URL scheme>/settings.json`.
+   `vignette@<URL scheme>` in Claude Code and Codex and as `<URL scheme>` in Antigravity, and the
+   settings file is `~/.config/<URL scheme>/settings.json`.
 2. Add `scripts/signing.env` with your certificate. Or accept ad-hoc and re-grant Accessibility
    after each rebuild if you use the double-tap shortcut.
 3. Run `./scripts/build.sh --test`. A clone builds with no manual step.

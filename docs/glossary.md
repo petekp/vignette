@@ -219,8 +219,9 @@ not a destination.
 _Avoid_: Default target
 
 **Kept pick**:
-A session the person picked in Send's menu and then sent to. Send starts on it before any other
-rule for 10 minutes after each send to it. It is a destination choice, kept in memory only.
+A session the person picked in Send's menu and then sent to. Send starts on it before every other
+rule except the image's last session, for 10 minutes after each send to it. It is a destination
+choice, kept in memory only.
 _Avoid_: Sticky target, last sent
 
 **Delivery route**:
@@ -236,8 +237,9 @@ send in it is in its grace period and can still be cancelled with Don't send. On
 period ends the line is released to the session, and a cancel no longer takes it back.
 
 **Don't send**:
-The button on a card, and `vignette://unsend`, that cancel a send still in its grace period. The
-request is cleared and nothing reaches the session. In code and logs the same act is `cancelled`
+The button on a card, and `vignette://unsend`, that take back a send. A send still in its grace
+period is cancelled: the request is cleared and nothing reaches the session. A line already in a
+Codex thread's queue is taken out of it. In code and logs the same act is `cancelled`
 (`SendGrace.Event.cancelled`, `[send] cancelled`); `unsend` is only the URL and action id.
 _Avoid_: Cancel or undo send in anything a person reads
 
@@ -249,8 +251,8 @@ _Avoid_: Respond, answer
 One sent rendering and its message, addressed to one destination.
 
 **Screenshot reply**:
-An image, with optional agent marks, that answers one screenshot request. One request may have
-several replies.
+What answers one screenshot request: an image, agent marks, comments on pins, or a live ink
+answer, with at least one of them. One request may have several replies.
 
 **Reply ticket**:
 Permission to submit replies to one screenshot request. Holding it does not show which agent

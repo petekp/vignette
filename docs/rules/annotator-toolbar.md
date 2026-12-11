@@ -11,17 +11,19 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   and the bar calls `setTool`, `send` and `done` on the editor, `send` through `onSend` and
   `EditorView.send(to:)`. The destination Send was pressed for travels in the editor's send effect (`EditorCore.Effect.send(_:to:)`), so a press the editor
   ignores, as while it closes, leaves nothing for the next image. A key's send carries no
-  destination and goes where the bar's filled button sends. The bar is tools, one divider, then what `ToolbarOffer` says the image offers: Copy alone when there is no session to send to; Copy,
-  the target, a message field and Send; or the message field and Reply on a card that names the
-  session it came from (an agent's reply, or a push with `session=`). Reply is unavailable while
-  there is no message and the drawing is exactly what the agent sent (`Model.nothingToReply`,
-  `Model.drawingAsSent`, which the editor's `onChange` updates on every change). It rests as a
-  control beside a send does (`Resting`), Tab skips it, and its tooltip says why. Return and
-  Cmd+Return then copy and close as Done does (`AppDelegate.sendDrawing`). Copy is Done under a label
-  that says what it does. The bar's panel takes the keys only for a press on the message field
-  (`ToolbarPanel.sendEvent`), since SwiftUI's buttons ask for them as a field does; a press on a
-  button leaves them with the editor. The panel also takes them once the image's window is up, when
-  the bar has a message field and no key or press has reached the editor yet
+  destination and goes where the bar's filled button sends. The bar is tools, one divider, then what
+  `ToolbarOffer` says the image offers: Copy alone when there is no session to send to and none can
+  be started; Copy and the target with nothing chosen, whose menu lists the sessions that can be
+  started, when none runs; Copy, the target, a message field and Send; or the message field and
+  Reply on a card that names the session it came from (an agent's reply, or a push with `session=`).
+  Reply is unavailable while there is no message and the drawing is exactly what the agent sent
+  (`Model.nothingToReply`, `Model.drawingAsSent`, which the editor's `onChange` updates on every
+  change). It rests as a control beside a send does (`Resting`), Tab skips it, and its tooltip says
+  why. Return and Cmd+Return then copy and close as Done does (`AppDelegate.sendDrawing`). Copy is
+  Done under a label that says what it does. The bar's panel takes the keys only for a press on the
+  message field (`ToolbarPanel.sendEvent`), since SwiftUI's buttons ask for them as a field does; a
+  press on a button leaves them with the editor. The panel also takes them once the image's window
+  is up, when the bar has a message field and no key or press has reached the editor yet
   (`AnnotationController.offerTyping`), so typing goes to the agent at once. When the panel does not
   become key then, the field lets the focus go and logs `[annotate] message field did not get the
   keys`, so the image keeps Tab, Space and the arrows, and a later offer tries again. A pick in the
@@ -95,6 +97,6 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   that still arrives from picking the tool. The pins have no Tab stop of their own. VoiceOver
   reads the count as the Comment tool's value ("3 pins, 1 resolved") and offers a Show pins
   action on it. Its tooltip says to press again or hold for the pin list. The controller closes the list
-  when another image opens or the editor leaves. `docs/rules/editor-and-drawings.md` says what a
+  when another image opens or the editor leaves. `docs/rules/pins-in-the-editor.md` says what a
   pick does.
   `docs/annotator-toolbar-2026-09-19.md` has the numbers.

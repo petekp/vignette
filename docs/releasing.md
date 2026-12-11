@@ -7,7 +7,7 @@ update key.
 ## Before a release
 
 - **Unit tests pass.** Run `scripts/build.sh --test`. When someone is running a build from
-  `build/`, run `xcodebuild … test` with another `-derivedDataPath` instead, since `build.sh`
+  `build/`, run `scripts/build.sh --test --derived-data <path>` instead, since a plain `build.sh`
   rewrites that app under the running process.
 - **Every end-to-end scenario passes, with input.** Run `scripts/e2e/e2e.py run --input`. It takes
   about 7 minutes. It moves the mouse and types, so nobody may use the Mac meanwhile.

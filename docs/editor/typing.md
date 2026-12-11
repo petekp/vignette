@@ -28,7 +28,7 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 
 | Key | Result |
 |---|---|
-| Letters, digits, punctuation, Space | Typed. V, R, A and T do not switch tools. |
+| Letters, digits, punctuation, Space | Typed. V, R, A, T and C do not switch tools. |
 | Shift+Return, Option+Return | A new line |
 | Return during an input-method composition, such as Japanese | Confirms the composition, and typing continues |
 | Tab | A tab at the caret |
@@ -53,9 +53,9 @@ switch to the Text tool and no click to place it.
   tool an arrow. The mark must still be the selection. A press, a press anywhere on the toolbar or
   any other key ends the wait. Moving the pointer and zooming do not.
 - The tool stays as it was, so the next mark and its note work the same way.
-- V, R, A and T still pick their tools, and the next key decides. A press keeps the new tool, so A
-  and a drag draws an arrow. A character makes the tool letter the note's first letter, and the tool
-  goes back to what it was. So a note can start with "the" or "add". With Option, Command or
+- V, R, A, T and C still pick their tools, and the next key decides. A press keeps the new tool, so
+  A and a drag draws an arrow. A character makes the tool letter the note's first letter, and the
+  tool goes back to what it was. So a note can start with "the" or "add". With Option, Command or
   Control, the next key keeps the new tool.
 - A space as the first key starts nothing. A key held with Command or Control keeps its meaning.
 - A box's note goes 8 pt past its stroke. The first side with room wins:

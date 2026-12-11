@@ -27,7 +27,7 @@ enum CommandError: String, CaseIterable {
     case liveInkNotAsked = "live-ink-not-asked"
     /// `section=` names no section of the `[state]` report.
     case unknownSection = "unknown-section"
-    /// `unsend` found no send of that screenshot still waiting out its grace.
+    /// `unsend` found no send of that screenshot in its grace and no queued line to take out.
     case nothingToUnsend = "nothing-to-unsend"
     /// `show` named more files than the corner's column keeps (`recentCount`).
     case tooManyFiles = "too-many-files"
@@ -110,7 +110,7 @@ enum Commands {
         Fixed(name: "help", summary: "list every command and action in the log"),
         Fixed(name: "state", summary: "dump app state to the log; &section=<name> reports only that section and app"),
         Fixed(name: "last", summary: "show the thumbnail for the newest screenshot"),
-        Fixed(name: "add", summary: "copy an image from anywhere into the watch folder and show its thumbnail; &annotate opens it in the annotator instead; &agent=<name> marks the card as an agent's; &session=<id> names the Claude Code session it came from, which Reply on the card goes back to; &marks=<json file> draws on it, as marks the user can edit; &pins=<json file> leaves comments on it, as pins the user can edit, or answers on its pins; &title=<text> and &description=<text> say what it shows, above the image in the annotator (at most \(AgentTitle.maxTitle) and \(AgentTitle.maxDescription) characters); &from=<name> is the name of the session pushing it, which the card's tab says (at most \(Agent.maxSenderLength) characters; without it, Vignette looks up the name of the session that session= names); ignores copyOnCapture and annotateOnCapture"),
+        Fixed(name: "add", summary: "copy an image from anywhere into the watch folder and show its thumbnail; &annotate opens it in the annotator instead; &agent=<name> marks the card as an agent's; &session=<id> names the session it came from, with agent=claude, codex or antigravity, and Reply on the card goes back to it; &marks=<json file> draws on it, as marks the user can edit; &pins=<json file> leaves comments on it, as pins the user can edit, or answers on its pins; &title=<text> and &description=<text> say what it shows, above the image in the annotator (at most \(AgentTitle.maxTitle) and \(AgentTitle.maxDescription) characters); &from=<name> is the name of the session pushing it, which the card's tab says (at most \(Agent.maxSenderLength) characters; without it, Vignette looks up the name of the session that session= names); ignores copyOnCapture and annotateOnCapture"),
         Fixed(name: "show", summary: "point the user at screenshots already in the watch folder: brings each file=<path> to the corner, in the order named, and marks its card as shown by &agent=<name>; &session=<id> is the session showing them, where Send on the card starts; &from=<name> is that session's name, which the notice says (at most \(Agent.maxSenderLength) characters; without it, Vignette looks up the name of the session that session= names); &message=<text> is one line under the notice (at most \(Shown.messageLimit) characters); &marks=<json file> draws on the first file and &pins=<json file> leaves comments on it or answers on its pins, joining its drawing as one undo step as add's do; at most recentCount files"),
         Fixed(name: "recent", summary: "toggle the recent stack"),
         Fixed(name: "dismiss", summary: "close the thumbnail or the stack"),

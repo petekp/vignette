@@ -80,7 +80,7 @@ Inserts a card into the open stack without animating the layout change; the new 
 
 **Invariants**
 
-- `removeOverflow`, now `StackModel.removeOverflow(over:)`, drops the oldest card that is not in `outCards` or `forming` (**fixed**, [corner-4](findings.md#corner-4)), and none once older cards were loaded (`OlderShots.columnLimit`).
+- `removeOverflow`, now `StackModel.removeOverflow(over:)`, drops the oldest card that is not in `outCards`, `forming` or `shown` (a card an agent pointed the person at with `vignette://show`, until it leaves the column, opens or is shown again) (**fixed**, [corner-4](findings.md#corner-4)), and none once older cards were loaded (`OlderShots.columnLimit`).
 - A dismissal in the same turn as `shiftUp` gets undone by `first`, which un-parks the new card. ([corner-13](plausible-findings-run-to-toolbar.md#corner-13))
 
 **Late and concurrent answers**
@@ -136,7 +136,7 @@ Owner: `StackSweep.swift`. Tests: none.
 
 The drag-select gesture over the selection circles, with auto-scroll while the pointer is near an edge.
 
-**States**: `anchor: Int?` (an index into `model.cards`), `selecting`, `before`, `fromTop`, `autoScrollLink`.
+**States**: `anchor: UUID?` (a card's id), `selecting`, `before`, `fromTop`, `autoScrollLink`.
 
 **Transitions**
 

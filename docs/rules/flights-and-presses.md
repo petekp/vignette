@@ -73,11 +73,12 @@
 
   The way home is the same handover the other way round. The flight starts at the editor's frame,
   the editor's frame is hidden in the commit that starts the flight moving, and its window is ordered
-  out three display refreshes later (`AnnotationController`'s `Removal`). The window server takes a
-  window down at once, so ordered out in the turn the flight was added, the window left the frame
-  empty for 4 to 9 frames before the flight showed. The flight starts from the editor's own decode,
-  from Thumbnailer's cache: a lone thumbnail's flight images are dropped when its stack hides, and
-  its card's picture showed for one blurred frame. `docs/e2e-2026-09-26.md` has the frames.
+  out three display refreshes later (`AnnotationController.removal`, a `WindowRemoval`). The window
+  server takes a window down at once, so ordered out in the turn the flight was added, the window
+  left the frame empty for 4 to 9 frames before the flight showed. The flight starts from the
+  editor's own decode, from Thumbnailer's cache: a lone thumbnail's flight images are dropped when
+  its stack hides, and its card's picture showed for one blurred frame. `docs/e2e-2026-09-26.md` has
+  the frames.
 - The flight layer takes the presses on a flying card or a swallow rect, and nothing else; the matte
   rule below says why nothing else reaches it. Its content view, `PressCatcher`, takes each press
   with its drags and its release, and `FlightPress` decides where they go. Its comment and
@@ -127,7 +128,7 @@
   new window under the cursor for a few milliseconds, and a press inside the frame then reads as
   outside. That is a race, not motion, so the scale does not touch it.
 - A screenshot's transparent pixels are never see-through. The annotator's frame, a card
-  (`StackView`) and a flight (`TransitionLayer`) paint `Config.matte`, `#1a1a1a`, behind the image,
+  (`CardView`) and a flight (`TransitionLayer`) paint `Config.matte`, `#1a1a1a`, behind the image,
   so nothing changes when one takes over from another. The matte is also what routes the annotator's
   clicks. Its window spans at least the screen's visible frame (more after a re-fit, `zoom.md`) and is clear outside the frame, and the window
   server gives a press to a window only where its pixel is not clear. So every press on the frame
@@ -141,12 +142,13 @@
 - Every animation springs, except those that ease on purpose: live ink's Core Animation layers and
   its popovers' fades (ADR 0027 says why for a closing popover), the fade-in of the panel that holds
   an answer's buttons (`LiveAnswerActions`), the note's target and return key moving to their row
-  (`LiveNoteContent.layOut`), the toolbar's words giving way (`AnnotatorToolbar.words`,
-  `nameSwap`), a mark's draw-on (`MarkLayers.drawOn`), the menu bar intro, the menu bar icon's
-  crossfade when the update dot comes or goes (`setIcon`), and the card slide-in's eased choices
-  for `ui.slideInCurve` (`Anim.swiftUI`). `scripts/check-animations.py`, run by
-  `build.sh --test`, counts each `CAMediaTimingFunction(` and each eased or linear SwiftUI curve in
-  `Sources/`, and fails a file whose count differs from its entry in `ALLOWED`. Each entry says why
-  that file eases. `.linear(duration: 0)` is a change made at once, and is not counted. An
-  animation that names no curve is not seen: a `CABasicAnimation` without a `timingFunction` is
-  linear, and an `NSAnimationContext` group without one takes AppKit's default.
+  (`NoteContent.layOut`), the toolbar's words giving way (`ToolbarView.words`,
+  `nameSwap`), a mark's draw-on (`ShapeMarkLayer.drawOn`), the pin popover's field growing or losing
+  a line (`PinPopoverColumn`), the menu bar intro, the menu bar icon's crossfade when the update dot
+  comes or goes (`setIcon`), and the card slide-in's eased choices for `ui.slideInCurve`
+  (`Anim.swiftUI`). `scripts/check-animations.py`, run by `build.sh --test`, counts each
+  `CAMediaTimingFunction(` and each eased or linear SwiftUI curve in `Sources/`, and fails a file
+  whose count differs from its entry in `ALLOWED`. Each entry says why that file eases.
+  `.linear(duration: 0)` is a change made at once, and is not counted. An animation that names no
+  curve is not seen: a `CABasicAnimation` without a `timingFunction` is linear, and an
+  `NSAnimationContext` group without one takes AppKit's default.

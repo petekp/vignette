@@ -39,9 +39,9 @@ Hover, press and release use one rule:
 | Drag from empty space | A brush. Marks whose outline it crosses, or that lie wholly inside it, are selected as it moves. A brush wholly inside a hollow rectangle does not select the rectangle. A brush inside a note's tag selects the note. |
 | Shift held during a brush | The brush adds to the selection from before it started |
 | Esc during a brush | The selection from before the brush comes back, and the editor stays open |
-| Cmd+A | Every mark |
-| Esc with a selection and no gesture | The editor closes |
-| Tab, Shift+Tab | The next or previous mark, in reading order. Past the last mark, or before the first, the toolbar's controls come next ([section 9](around-the-editor.md), The toolbar). |
+| Cmd+A | Every mark and pin |
+| Esc with a selection and no gesture | The editor closes, or a pin's popover when one is open |
+| Tab, Shift+Tab | The next or previous mark or pin, in reading order. Past the last mark, or before the first, the toolbar's controls come next ([section 9](around-the-editor.md), The toolbar). |
 
 ### Moving
 

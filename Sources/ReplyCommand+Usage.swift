@@ -42,20 +42,22 @@ extension ReplyCommand {
     At most \(AgentTitle.maxTitle) and \(AgentTitle.maxDescription) characters, on one line each; longer text is cut at a
     word, and the JSON line names what was cut under "cut". Neither goes with --answer.
 
-    A request drawn with live ink says so, and is answered on the window itself with --answer:
-    your words take the place of the person's note, and each mark circles, points at or pulls
-    focus to the words it names, found on the window as it looks when your reply arrives, so name
-    words that are on screen after your change. At most \(LiveAnswer.maxMarks) marks, each label one to four words.
+    A request drawn with live ink says so, and --answer turns your answer into a card from you.
+    The card is a picture of the window taken after your change, with your words in its corner.
+    Each mark circles or points at the words it names in that picture, so name words that are on
+    screen after your change. At most \(LiveAnswer.maxMarks) marks, each label one to four words.
     A mark's "box", [x, y, w, h] in fractions of the picture you were sent, is used when its words
-    are not found, so give one with a number or a price, which the capture can misread.
+    are not found, so give one with a number or a price, which the capture can misread. When
+    Vignette cannot capture the window, the card is the picture you were sent, with your words and
+    the marks that have a box.
 
         {"say": "Moved the dates under the title and made them smaller.",
          "marks": [{"kind": "circle", "words": "October 12 to 18", "label": "moved"},
                    {"kind": "arrow", "words": "A week in Tuscany"}]}
 
-    With --answer it waits until the answer is drawn, about a second. "notDrawn" then lists each
-    mark whose words were not found, which the person does not see: say that finding in your own
-    words instead.
+    With --answer it waits until the card is made, about a second. "notDrawn" then lists each mark
+    whose words were not found. The card leaves those marks out, so say those findings in your own
+    words in your session.
 
     Prints one JSON line and exits 0 accepted, 1 not sent, 2 refused, or 3 unconfirmed. Not sent
     means an argument, a file or a mark is wrong, and "error" says which. Unconfirmed means

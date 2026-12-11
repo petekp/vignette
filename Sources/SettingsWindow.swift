@@ -326,7 +326,7 @@ struct SettingsView: View {
     @ViewBuilder private var agents: some View {
         Section {
             if agentRows.isEmpty {
-                Text("No coding agent found on this Mac. Vignette looks for Claude Code and Codex.")
+                Text("No Claude Code, Codex or Antigravity found on this Mac.")
             } else {
                 ForEach(agentRows) { row in
                     Toggle(isOn: installed(row)) {

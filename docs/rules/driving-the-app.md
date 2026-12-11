@@ -19,7 +19,7 @@
 - A test copy never touches the person's own `~/.claude`, `~/.codex`, `~/.gemini` and `~/.agents`, or the
   folders under `~/Library` their own app stores data in. It neither registers nor removes a login
   item, runs no updater unless `VIGNETTE_FEED` names a feed, and runs no codex, claude, herdr-app,
-  hc or agentapi unless a `VIGNETTE_*` variable names one. Each gate reads `Launch.isTest`;
+  hc, agy or agentapi unless a `VIGNETTE_*` variable names one. Each gate reads `Launch.isTest`;
   What a test launch keeps away from the person's data, below, says how each works and what it logs. To test the plugin, also
   launch with `CFFIXED_USER_HOME=<scratch home>`.
 - Stop a test copy by its PID before you launch another copy of the same bundle id: `open -a <copy> <url>`
@@ -28,10 +28,10 @@
   after a permission grant, Sparkle's relaunch and a bare `open` are such launches.
   `Launch.isTest` then reads false. The copy reads `~/.config/<its URL scheme>/settings.json`,
   writes Apple's own screenshot settings, can register a login item, runs the updater and reaches
-  the person's `~/.claude` and `~/.codex`. The end-to-end copies name a scratch home and settings
-  file under `LSEnvironment` in their Info.plist, `/tmp/<bundle id>/home` (`scripts/e2e/build.sh`),
-  so one launched that way is still a test launch.
-  For a test by hand, launch the copy on that home.
+  the person's `~/.claude`, `~/.codex` and `~/.gemini`. The end-to-end copies name a scratch home
+  and settings file under `LSEnvironment` in their Info.plist, `/tmp/<bundle id>/home`
+  (`scripts/e2e/build.sh`), so one launched that way is still a test launch. For a test by hand,
+  launch the copy on that home.
 
 ## The steps
 
@@ -66,7 +66,8 @@
    Every command ends with one `[<cmd>] ok <detail>` or `[<cmd>] error <code> <detail>` line; the
    codes are the `CommandError` cases in `Commands.swift`. `file=` must point inside the watch
    folder, and `install-skill?root=` and the commands `help` marks as needing `debug` (the labs,
-   `tweaks` and the `live-ink-*` commands) are refused, unless settings.json has `"debug": true`. A `file=` inside the folder becomes a `ScreenshotKey` through
+   `tweaks` and the `live-ink-*` commands except `live-ink-clear`) are refused, unless settings.json
+   has `"debug": true`. A `file=` inside the folder becomes a `ScreenshotKey` through
    `ScreenshotKey(resolving:in:)`, which resolves links on both sides and answers the folder's own
    spelling, so `/tmp/x.png` and `/private/tmp/x.png` reach one drawing.
    `add` takes images from outside the folder, as `docs/rules/agent-push.md` says.
@@ -126,14 +127,15 @@
    Log grammar (`Log.swift`): one event per line, `HH:mm:ss.SSS [tag] …`, details as
    `key=value` pairs, never an embedded newline (the logger flattens them); the launch line ends
    with `date=YYYY-MM-DD`; at 5 MB the file rotates to `Vignette.log.1`, replacing the previous
-   one. Drawing events: `[drawing] saved|parked|built|removed|swept|dropped <file>`, and
-   `[drawings] <n>` after every change to the set.
-   `[stack] shown cards=… files=… listed=…ms shown=…ms decoding=…` counts the watch folder from
-   the watcher's index, and times the listing and then the cards' presentation.
-   `[undo] undid|redid <step>: …` follows each Cmd+Z and Shift+Cmd+Z that runs a step of the timeline
-   ("undid Open Drawing: closed <file>"), and `[undo] can't undo|redo <step>: <why>` one whose file has
-   moved since; `[annotate] closed <file> reason=undo` follows the annotator closing for one; `[stack] put back cards=<n>`
-   follows the cards coming back (`docs/rules/undo-timeline.md`).
+   one. Drawing events: `[drawing] saved|parked|built|named|put back|removed|swept|dropped <file>`,
+   `[drawing] renamed <old> to <new>`, `[drawing] message saved|removed <file>` and `[drawings] <n>`
+   after every change to the set. `[stack] shown cards=… files=… listed=…ms shown=…ms decoding=…`
+   counts the watch folder from the watcher's index, and times the listing and then the cards'
+   presentation. `[undo] undid|redid <step>: …` follows each Cmd+Z and Shift+Cmd+Z that runs a step
+   of the timeline ("undid Open Drawing: closed <file>"), and `[undo] can't undo|redo <step>: <why>`
+   one whose file has moved since; `[annotate] closed <file> reason=undo` follows the annotator
+   closing for one; `[stack] put back cards=<n>` follows the cards coming back
+   (`docs/rules/undo-timeline.md`).
 
 A fake screenshot for testing: `screencapture -x -R 200,200,900,560 "<watch folder>/Screenshot test.png"`.
 Delete it afterwards. Never retype a
@@ -146,29 +148,29 @@ and screen recordings share it, so `Screenshot ….mov` is a recording and only 
 
 ## What a test launch keeps away from the person's data
 
-A test copy never touches the person's own `~/.claude`, `~/.codex` and `~/.agents`, or the
-folders under `~/Library` their own app stores data in: with
-`VIGNETTE_SETTINGS` set, `AgentPlugin.roots` leaves out the first two, `AgentPlugins` leaves out
-the third, refuses an install into the person's own folders and runs no agent tool on the
-person's own home, and the launch logs a `[plugin] test launch:` line for each. On the person's
-own home it keeps its Application Support, Caches and WebKit folders under its settings file's
-folder, or the temporary folder when that one would reach theirs (`Launch.dataHome`), and logs
-`[app] test launch: … stores its data under <folder>/Library`. It keeps the app's own defaults in
-`<bundle id>.test-launch` there (`Identity.defaults`); only AppKit's record of the status item's place
-stays in the app's own domain, under a key of the test launch's own. `scripts/check-app-data-paths.py` fails a
-path into `Library` with the bundle id built outside `Identity.swift`. It neither registers nor removes a login item. It runs no updater, and logs
-`[update] test launch: no updater`, unless `VIGNETTE_FEED` names a feed. With one, it checks that
-feed in place of the release feed. Each of these gates reads `Launch.isTest`. To test the plugin, also launch with
-`CFFIXED_USER_HOME=<scratch home>` (`docs/test-isolation-2026-09-29.md`). It runs no codex,
-claude, herdr-app, hc or agy (Antigravity's command line tool) unless `VIGNETTE_CODEX`,
-`VIGNETTE_CLAUDE`, `VIGNETTE_HERDR_APP`, `VIGNETTE_HC` or `VIGNETTE_AGY` names one
-(`AgentTools.forSessions`), since any other found on the Mac reaches the person's own sessions or
-account. This covers the plugin too: setup, the Agents tab, the launch's update and `install-skill`
-run only the named `claude`, `codex` or `agy` (`PluginHost.binary`), so a test of the plugin
-names the tool as well as the scratch home. A session Send starts runs the named `claude` too
-(`HerdrLauncher.claudeToRun`). With none named it starts nothing, and the failed send's line ends
-`no claude: a test launch runs only the one VIGNETTE_CLAUDE names`. A tool is named by its absolute
-path. A started session runs the named `claude` through `/usr/bin/env` with no login shell
+A test copy never touches the person's own `~/.claude`, `~/.codex`, `~/.gemini` and `~/.agents`, or
+the folders under `~/Library` their own app stores data in: with `VIGNETTE_SETTINGS` set,
+`AgentPlugin.roots` leaves out the first three, `AgentPlugins` leaves out the fourth, refuses an
+install into the person's own folders and runs no agent tool on the person's own home, and the
+launch logs a `[plugin] test launch:` line for each. On the person's own home it keeps its
+Application Support, Caches and WebKit folders under its settings file's folder, or the temporary
+folder when that one would reach theirs (`Launch.dataHome`), and logs `[app] test launch: … stores
+its data under <folder>/Library`. It keeps the app's own defaults in `<bundle id>.test-launch` there
+(`Identity.defaults`); only AppKit's record of the status item's place stays in the app's own
+domain, under a key of the test launch's own. `scripts/check-app-data-paths.py` fails a path into
+`Library` with the bundle id built outside `Identity.swift`. It neither registers nor removes a
+login item. It runs no updater, and logs `[update] test launch: no updater`, unless `VIGNETTE_FEED`
+names a feed. With one, it checks that feed in place of the release feed. Each of these gates reads
+`Launch.isTest`. To test the plugin, also launch with `CFFIXED_USER_HOME=<scratch home>`
+(`docs/test-isolation-2026-09-29.md`). It runs no codex, claude, herdr-app, hc or agy (Antigravity's
+command line tool) unless `VIGNETTE_CODEX`, `VIGNETTE_CLAUDE`, `VIGNETTE_HERDR_APP`, `VIGNETTE_HC`
+or `VIGNETTE_AGY` names one (`AgentTools.forSessions`), since any other found on the Mac reaches the
+person's own sessions or account. This covers the plugin too: setup, the Agents tab, the launch's
+update and `install-skill` run only the named `claude`, `codex` or `agy` (`PluginHost.binary`), so a
+test of the plugin names the tool as well as the scratch home. A session Send starts runs the named
+`claude` too (`HerdrLauncher.claudeToRun`). With none named it starts nothing, and the failed send's
+line ends `no claude: a test launch runs only the one VIGNETTE_CLAUDE names`. A tool is named by its
+absolute path. A started session runs the named `claude` through `/usr/bin/env` with no login shell
 (`HerdrLauncher.direct`), so the start itself runs none of the person's startup files. Its `PATH`
 is the one the test copy gives its other tools (`AgentTools.searchPath`). A real `hc` named in
 `VIGNETTE_HC` still gives the session herdr-core's other variables, such as `HOME`; the end-to-end

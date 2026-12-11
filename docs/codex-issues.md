@@ -171,8 +171,8 @@ opening the editor for the first time, not because of this read.
 named one file and reached two drawings.
 
 **Fix.** A `file=` inside the watch folder is taken by the folder's own spelling
-(`Commands.inWatchFolder`), which is how every capture arrives. A file outside the folder is left as
-given. `CommandsTests` covers a link to the folder.
+(`ScreenshotKey(resolving:in:)`), which is how every capture arrives. A file outside the folder is
+left as given. `ScreenshotKeyTests` covers a link to the folder.
 
 ### C7: "Sent" while Codex still holds the line, and a stopped turn holds it until the person's next message
 
@@ -236,8 +236,8 @@ newest send to the session the tab names (`queuedRequest(of:)`), which is not al
 send, since answers can come back out of order. Once that line is out, the tab names the newest
 other send of the file that reached its client, so an earlier queued line keeps its tab and its
 Don't send. A live ink note takes back its own request
-(`unsend(request:)`). Deleting the file still takes every queued line of it out.
-`ScreenshotRequestsQueueTests` covers both sends.
+(`unsend(request:)`). Deleting the file cancels the sends of it still in their grace and leaves the
+lines a queue holds. `ScreenshotRequestsQueueTests` covers both sends.
 
 ### C10: A line Codex just took may read as removed in Codex
 

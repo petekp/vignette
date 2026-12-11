@@ -1,6 +1,11 @@
 # Findings
 
-The area maps raised 84 invalid states and transitions, and the reviewer found one more. A **confirmed** finding has a traced sequence and a unit test that failed before its fix, and belongs to one of the [issues](issues.md#issues). Fourteen are confirmed. A **plausible** finding is traced, but no unit test reaches it yet or one step of it was not checked, and it is not fixed. Each plausible entry ends with how sure its mapper was and what was left unchecked, and with the review's verdict where it gave one.
+The area maps raised 84 invalid states and transitions, and the reviewer found one more. A
+**confirmed** finding has a traced sequence and a unit test that failed before its fix, and belongs
+to one of the [issues](issues.md#issues). Fourteen are confirmed. A **plausible** finding is traced,
+but no unit test reaches it yet or one step of it was not checked. It is open unless its Status line
+says it was fixed. Each plausible entry ends with how sure its mapper was and what was left
+unchecked, and with the review's verdict where it gave one.
 
 Line references are to commit 358d988 unless a finding says otherwise. Those in the confirmed findings were checked; the rest are the mappers', partly corrected, and drift as the code changes. Search for the symbol a reference names.
 
@@ -226,7 +231,7 @@ Line references are to commit 358d988 unless a finding says otherwise. Those in 
 - **Test**: `StackModelTests.testTheOverflowKeepsTheCardsInTheEditorAndInAStitch`. The overflow moved
   into `StackModel` unchanged so a test could reach it, and the test failed against it.
 - **Fix**: the overflow drops the oldest card that is not in the annotator or in a stitch.
-- **Status**: fixed, [issue 10](issues.md#issue-10), in `72f89df`0.
+- **Status**: fixed, [issue 10](issues.md#issue-10), in `d92626b`.
 
 <a id="requests-2"></a>
 #### requests-2: A cleared request whose answer live ink drew is never pruned
@@ -244,7 +249,7 @@ Line references are to commit 358d988 unless a finding says otherwise. Those in 
 - **Test**: `ScreenshotRequestsClearingTests.testAClearedRequestWhoseAnswerLiveInkDrewStaysDrawnAndIsPrunedAfterAWeek`,
   in a new file because `ScreenshotRequestsTests.swift` is over the size limit.
 - **Fix**: clearing leaves a shown reply as it leaves a published one (`Reply.isPresented`).
-- **Status**: fixed, [issue 11](issues.md#issue-11), in `72f89df`1.
+- **Status**: fixed, [issue 11](issues.md#issue-11), in `0b266f3`.
 
 <a id="setup-1"></a>
 #### setup-1: A plugin switched off comes back at the next launch when the old skill is a link

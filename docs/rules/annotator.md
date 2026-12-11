@@ -9,11 +9,11 @@
   (`AnnotationController.opening`).
 - Which image is in the annotator, where it came from, what is in flight and what opens next have
   one owner: `AnnotationRun`, a pure reducer held by `ThumbnailController`. The controller sends
-  what happened (annotate a list, shown, parked, cancel, sent, finish, dismiss, remove, newShot,
-  selectionChanged, failed, loaded, takesPresses, arrived) and runs the effects it returns
-  (prepare, show, park, abandon, returnCard, hideAnnotator, join, next, queued, endRun, landed,
-  handOverPresses, liftFlight). Each image the run sends to the annotator is an `Opening`: the
-  file's path and an id the run mints and never reuses, so the same file opened again is another
+  what happened (annotate a list, page, shown, parked, cancel, undo, sent, finish, dismiss, remove,
+  newShot, renamed, selectionChanged, failed, loaded, takesPresses, arrived) and runs the effects it
+  returns (prepare, show, park, abandon, returnCard, hideAnnotator, join, next, queued, endRun,
+  landed, handOverPresses, liftFlight). Each image the run sends to the annotator is an `Opening`:
+  the file's path and an id the run mints and never reuses, so the same file opened again is another
   opening. Every answer names its opening, and one that names any other than the current one
   changes nothing. The annotator holds the same value (`AnnotationController.opening`), which is
   what Send and the session listing compare. The moves into and out of the annotator
@@ -25,7 +25,7 @@
   without the Copied notice. A lone thumbnail that comes home with nothing to show, no
   send or failure notice and no other card in the corner, does not land: it flies into the corner and
   off the screen's edge (`ThumbnailController.leavesAtOnce`, `flyAway`). Quick draw sends
-  `dismiss(byHand: true)`. A `prepare` is never emitted while a
+  `dismiss(.finished)`. A `prepare` is never emitted while a
   park is in flight, which is what serializes rapid swaps; a new screenshot during a lone annotation
   joins the panel instead of closing the editor. Every event logs one
   `[transition] <event> -> <phase> [queued=<n>] effects=…` line, where an opening prints as

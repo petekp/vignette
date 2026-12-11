@@ -7,14 +7,16 @@ instead, it offers to move itself to Applications, reopens from there, and eject
 If Applications already holds a newer Vignette, that copy opens instead.
 
 The first launch opens a setup window, one step per page: a welcome, [the shortcut](#the-shortcut),
-[live ink](#live-ink), and your coding agents when Claude Code or Codex is installed. Open at login
-starts on, so Vignette is running after a restart. The window adds the login item when you close it.
+[live ink](#live-ink), and your coding agents when Claude Code, Codex or Antigravity is installed.
+Open at login starts on, so Vignette is running after a restart. The window adds the login item when
+you close it.
 
 While Vignette runs, it replaces macOS's floating thumbnail with its own. Quitting Vignette turns
 macOS's thumbnail back on.
 
-If your screenshots save to the Desktop, Documents or Downloads, macOS asks once whether Vignette
-may read that folder. The welcome page asks for it, with Allow…, and says why. If you answered
+If your screenshots save to the Desktop, Documents, Downloads, iCloud Drive, a cloud storage folder
+under `~/Library/CloudStorage` or another disk, macOS asks once whether Vignette may read that
+folder. The welcome page asks for it, with Allow…, and says why. If you answered
 Don't Allow, the row says so, and its Allow… opens Privacy & Security → Files and Folders. Switch
 Vignette on there, and it starts watching the folder without a relaunch. Settings → Screenshots
 says so too, under Save to, and the menu bar menu offers Allow Access to Your Screenshots….
@@ -139,12 +141,12 @@ rest of the queue.
 A card on its way to the annotator can be turned around. Press Esc, or click another card in the
 stack, and it goes straight home from wherever it is. Anything drawn on it is kept.
 
-The editor has four tools: V selects, R draws rectangles, A arrows, and T text. A fresh image opens
-on the rectangle tool. Reopening a card you have already drawn on opens on the selection tool with
-the mark you drew last already selected, so a drag, an arrow key or Delete acts on it without a
-click first. Return copies the drawing and sends the card home. Esc cancels a drag in progress, and
-at rest closes the editor without copying. A card opened from the stack goes back to its place
-there. A lone thumbnail leaves the screen, since there is nothing left to do with it; the
+The editor has five tools: V selects, R draws rectangles, A arrows, T text, and C comments. A fresh
+image opens on the rectangle tool. Reopening a card you have already drawn on opens on the selection
+tool with the mark you drew last already selected, so a drag, an arrow key or Delete acts on it
+without a click first. Return copies the drawing and sends the card home. Esc cancels a drag in
+progress, and at rest closes the editor without copying. A card opened from the stack goes back to
+its place there. A lone thumbnail leaves the screen, since there is nothing left to do with it; the
 screenshot and its drawing are still in the recent stack. With Close after copying a drawing on, in
 Settings → General, Return also closes the stack. [The drawing editor](editor.md) lists every key
 and gesture.
@@ -159,7 +161,8 @@ card says where the drawing went and whether it arrived. With the Herdr app, the
 lists projects whose Claude Code sessions have all ended, with Continue last session and New
 session. Either one starts a session in a new Herdr tab and sends it the drawing. A Claude Code
 session takes a drawing through the Vignette plugin, in any terminal. A Codex thread needs the Codex
-app or its `codex` command-line tool. [For agents](agents.md) covers installing the plugin.
+app or its `codex` command-line tool. An Antigravity conversation needs the Antigravity app running.
+[For agents](agents.md) covers installing the plugin.
 
 Cmd+C with nothing selected copies the drawing, the same image Return copies, and leaves the editor
 open. With marks selected it copies the marks, which paste into this image or another one.
@@ -204,9 +207,10 @@ or off in Settings → Live Ink, or with Live Ink in the menu bar menu.
 
 Hold Control and Option and draw. To use another pair, pick it under Hold to draw in Settings →
 Live Ink. A glowing ring follows the pointer while you hold the keys. A loop becomes an ellipse
-round what you circled, and any other stroke becomes an arrow, in your red. To erase a mark, click
-on it or inside its circle with the keys held. With no note, ask or answer open, Esc with the
-pointer on a mark erases them all, and so does turning live ink off.
+round what you circled, and any other stroke becomes an arrow. The line is ice blue over dark
+windows and deep blue over light ones. To erase a mark, click on it or inside its circle with the
+keys held. With no note, ask or answer open, Esc with the pointer on a mark erases them all, and so
+does turning live ink off.
 
 Marks you draw on a window move with it, hide behind windows in front of it, and go when it closes.
 Ink on no window stays where it is on the screen, on the Space you drew it on. All your marks are
@@ -230,9 +234,10 @@ offers Allow Screen Recording for Live Ink….
 When you let go of the keys after drawing, a note opens beside your ink. Type a question, or
 nothing, and press Return: Claude or Codex looks at the windows your ink is on and answers on the
 screen. Its reply appears beside your ink as it's written, and its own marks draw themselves on, in
-its colour, pointing at what it means. A click anywhere else closes the note and keeps your ink. Esc
-closes it and erases the ink you have not asked about. Each Esc after that goes back one step. It
-cancels the ask under way, then closes the answer and the ink it was about, then erases every mark.
+its colour, pointing at what it means. A click anywhere else leaves the note where it hangs, with
+your ink, until you click back in. Esc closes it and erases the ink you have not asked about. Each
+Esc after that goes back one step. It cancels the ask under way, then closes the answer and the ink
+it was about, then erases every mark.
 
 Ask again with no new ink and it's a follow-up about the same thing. A new question replaces the
 last answer. Esc with the pointer on the ink goes back a step at a time, and its last step erases every

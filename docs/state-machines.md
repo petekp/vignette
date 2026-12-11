@@ -32,7 +32,8 @@ drifts with every edit. The findings and issues cite lines at the commit they na
   concrete sequence of events that gets there in the shipped code.
 - **Confirmed**: a reachable invalid state with a traced sequence (file and line), and a unit
   test that fails before the fix. **Plausible**: a traced sequence that no unit test can reach yet,
-  or one with a step that could not be checked. Only confirmed findings are fixed.
+  or one with a step that could not be checked. Confirmed findings are fixed under an issue. A
+  plausible finding is fixed only when its Status line says so.
 
 ## How to read a transition table
 

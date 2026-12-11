@@ -1,7 +1,8 @@
 # Files the token-limit pre-commit hook allows over 5,000 tokens: "path ceiling", the ceiling in
 # tokens (bytes / 4). A listed file is blocked only when it grows past its ceiling.
 #
-# ThumbnailController.swift stays one file because its sections share private state by design:
-# the annotation run, the column's presentation and the notices on cards all read the same model,
-# flights, run and open card. Moving a section out would make that state visible to the whole module.
+# ThumbnailController.swift keeps the sections that read its private state (the panel, the
+# flights, the annotation run's effects and the column's presentation). Moving one out would make
+# that state visible to the whole module. The sections that use only its internal state are in the
+# ThumbnailController+*.swift extensions.
 Sources/ThumbnailController.swift 21666
