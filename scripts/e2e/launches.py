@@ -15,8 +15,9 @@ def launch(app):
     It starts no outside tool, registers no login item, runs no updater, answers every command it
     lists, and answers a bad file with an error line."""
     start(app)
-    app.wait_log('[tools] test launch: codex=none claude=none herdr-app=none hc=none', 0)
-    app.report.step('no codex, claude, Herdr app or hc in a test launch')
+    app.wait_log('[tools] test launch: codex=none claude=none herdr-app=none hc=none agy=none agentapi=none '
+                 'antigravity-home=none', 0)
+    app.report.step('no outside tool in a test launch: codex, claude, herdr-app, hc, agy, agentapi and antigravity-home are none')
     s = app.state()
     if s['app']['launchAtLogin'] or s['app']['loginItem'] == 'enabled':
         raise Failed(f"login item: launchAtLogin={s['app']['launchAtLogin']} loginItem={s['app']['loginItem']}")
