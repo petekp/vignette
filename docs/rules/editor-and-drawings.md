@@ -115,7 +115,8 @@
 - Done, Send, Copy on a card (`copyAnnotated`) and a drag of a card with a drawing render on `RenderingQueue.shared`, one
   at a time, off the main thread: one rendering of the largest capture holds two bitmaps of about
   85 MB. Done's rendering, Cmd+C with nothing selected and Copy on a card go `.first`, ahead of any
-  rendering that has not started, because their clipboard is a promise. `Clipboard.copy` puts the paths on as text at once and
+  rendering that has not started, an earlier copy's `.first` ones too, because their clipboard is a promise and the
+  clipboard holds only the newest copy. A Copy on a card's renderings run in card order (`WaitingRenderings`). `Clipboard.copy` puts the paths on as text at once and
   promises each rendering's PNG, TIFF and file URL, beside the file of each card without a drawing; a paste that comes first waits for the rendering on the main
   thread for up to 5 s, then gets nothing and logs `[clipboard] error`. The card goes home at once.
   A dragged card with a drawing carries the same item, its PNG rendered from the hover or press

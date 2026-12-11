@@ -16,16 +16,21 @@ extension AppDelegate {
 
     /// Copy on a card and in the strip (`copy-annotated`): each card's drawing as it is now, without its resolved pins, rendered and written
     /// beside its screenshot, and the original file for a card without one. The clipboard takes them at once, with each rendering
-    /// promised as Done's is, and the renderings go ahead of any that has not started. The command answers, and the cards say
-    /// Copied, once every rendering is written; a card whose rendering failed says Not copied instead.
+    /// promised as Done's is. The renderings run in card order, ahead of any that has not started, an earlier copy's too. The
+    /// command answers, and the cards say Copied, once every rendering is written; a card whose rendering failed says Not copied
+    /// instead.
     func copyAnnotated(_ shots: [Screenshot]) {
         let ui = settings.data.ui, style = ui.textStyle, layout = copiedLayout
-        let parts = shots.map { shot -> (shot: Screenshot, rendering: PendingRendering?, words: String?) in
-            let drawing = drawings.current(of: shot.key, style: style)?.handedOver
-            guard let drawing, !drawing.isEmpty else { return (shot, nil, nil) }
-            return (shot, RenderingQueue.shared.render(drawing, imageAt: shot.url, output: .file,
-                                                       style: style, markStyle: ui.markStyle, layout: layout, order: .first),
-                    Pin.clipboardWords(of: drawing))
+        let drawn = zip(shots, shots.map { shot -> Drawing? in
+            guard let drawing = drawings.current(of: shot.key, style: style)?.handedOver, !drawing.isEmpty else { return nil }
+            return drawing
+        })
+        var renderings = RenderingQueue.shared.render(drawn.compactMap { shot, drawing in drawing.map { ($0, shot.url) } },
+                                                      output: .file, style: style, markStyle: ui.markStyle, layout: layout,
+                                                      order: .first).makeIterator()
+        let parts = drawn.map { shot, drawing -> (shot: Screenshot, rendering: PendingRendering?, words: String?) in
+            guard let drawing, let rendering = renderings.next() else { return (shot, nil, nil) }
+            return (shot, rendering, Pin.clipboardWords(of: drawing))
         }
         Clipboard.copy(parts.map { part -> Clipboard.Part in
             guard let rendering = part.rendering else { return .file(part.shot.url) }
@@ -68,8 +73,9 @@ extension AppDelegate {
     /// The annotated file on the clipboard as a file, an image, and its path as text, so a terminal
     /// pastes the path and a chat app pastes the image. The text carries the pins' words after the
     /// path. The file is promised, so nothing waits for the rendering but a paste that comes before
-    /// it, and the rendering goes ahead of any that has not started. `verb` names the moment in the
-    /// log line. Resolved pins are left out. The rendering, or nil when the original file was copied.
+    /// it, and the rendering goes ahead of any that has not started, a Copy on a card's too. `verb`
+    /// names the moment in the log line. Resolved pins are left out. The rendering, or nil when the
+    /// original file was copied.
     @discardableResult
     func copyRendering(of drawing: Drawing, shot: Screenshot, verb: String, in opening: Opening?) -> PendingRendering? {
         let name = shot.url.lastPathComponent, drawing = drawing.handedOver
