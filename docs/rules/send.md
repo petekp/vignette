@@ -6,9 +6,10 @@
   `Sources/ReplyCommand.swift` and `skills/vignette/scripts/reply` are the closed loop: a drawing
   sent to an agent session and that agent's drawing sent back. `Sources/SessionListing.swift` lists
   the sessions Send can go to, `Sources/SendGrace.swift` decides what a send does while its line waits, and `Sources/HerdrFocus.swift` reads the Herdr app's focus. See the rules below, `docs/rules/replies.md` and
-  `docs/closed-agent-loop-implementation-2026-09-20.md`. `agent-plugin/` is the plugin Claude Code
-  and Codex install, which carries the skill and, for Claude Code, delivers what Send sends, and
-  `Sources/AgentPlugin.swift` installs it (`docs/claude-code-without-herdr-2026-09-27.md`).
+  `docs/closed-agent-loop-implementation-2026-09-20.md`. `agent-plugin/` is the plugin Claude Code,
+  Codex and Antigravity install, which carries the skill and, for Claude Code, delivers what Send
+  sends, and `Sources/AgentPlugin.swift` installs it
+  (`docs/claude-code-without-herdr-2026-09-27.md`).
 - A listing answers in parts: a kept list at once, then each client's fresh list
   (`SessionListing.list`). Every menu that lists sessions, the editor's target menu and live ink's
   note, passes each answer through one rule (`DestinationChoice.replacesList`): an answer that is
@@ -32,36 +33,39 @@
   holds while it has the thread (`CodexConnection.isLoaded`), and a send to a thread nobody has
   open is reported as queued. The codex Vignette runs is the one inside the Codex app when the app
   is installed (`AgentApp.codexCLI`), since the app keeps it in step with its own engine, and
-  otherwise the first `AgentTools` finds. `AppServer.swift` is the only thing that
-  speaks the app-server protocol, and it only reads: it carries a `thread/list` to a `codex
-  app-server` of its own, asking for the threads used last (`sortKey: recency_at`), and a
-  `thread/read` of each thread asked for by its id, the kept pick's and the one the Codex app
-  shows, each under its own request id, and turns the answers into menu rows, each
-  with the thread's own `cwd` and `recencyAt`. An ephemeral thread and a sub-agent's thread (one with
-  a `parentThreadId`) are left out. A thread with no name is named by its first message. The thread store is on disk,
-  so a server started for the length of that one listing answers for every session, whoever owns
-  it; the listing's `status` is that server's own memory and says nothing about a session, so it is
-  not kept. No `codex` on the machine means no Codex destinations, which is not an error.
-  `docs/codex-discovery-2026-09-21.md` has the protocol, the timings behind `listLimit`, and what
-  was verified against a live desktop session. An Antigravity conversation is addressed by its id
-  (`AntigravityConnection`); `docs/rules/send-antigravity.md` has its rules. Claude Code is addressed by
-  its session id, through the plugin's inboxes (`ClaudeCodeConnection`): one folder per Claude Code
-  process, `claude-sessions/<pid>/` under Application Support, holding the session it runs now, its
-  folder and a file its monitor touches every 3 s. Only a session whose process and monitor are both
-  alive is listed, since only those can receive, in any terminal. The inbox's folder is the
-  session's project. Its row comes from its transcript, `~/.claude/projects/<folder>/<id>.jsonl`,
-  read from the last 256 KB: the last `ai-title` names it, and the last user or assistant entry's
-  `timestamp` is when it was last used. That entry's `cwd` follows the session's shell, so it is the
-  project only when the inbox gives none. The file's modification time is
-  not the last use: Claude Code writes entries with no message in them to transcripts it is not
-  using (measured 2026-09-24). The Herdr app, when it runs, only says which session has the focus (`HerdrFocus`). `/clear`
-  and `/resume` give the same process another session, so Vignette checks that the inbox still
-  holds that exact session immediately before writing the line (`AddressGuard.preflight`). A
-  session in no inbox is an error, "closed" or "cleared", and never another session. The line is
-  accepted once it is in the inbox; the session reads it when its turn ends. The image travels as a
-  path the session opens itself, so a Claude Code session that may not read it stops on a permission
-  prompt, which Vignette cannot see. So turning Claude Code on, in setup or the Agents tab, also
-  adds `ClaudeReadRule`, one `Read(…/requests/*/image.png)` rule in `~/.claude/settings.json`'s
+  otherwise the first `AgentTools` finds. `AppServer.swift` speaks the app-server protocol in
+  one-shot calls, each to a `codex app-server` started for it. It only reads, except that it takes a
+  line Vignette queued out of a Codex queue when the person asks (`withdrawRequests`).
+  `AppServerSession.swift` holds the one that lives as long as the app (live ink's responder and
+  sign-in). For the list, `AppServer.swift` carries a `thread/list` asking for the threads used last
+  (`sortKey: recency_at`), and a `thread/read` of each thread asked for by its id, the kept pick's,
+  the image's last one and the one the Codex app shows, each under its own request id, and turns the
+  answers into menu rows, each with the thread's own `cwd` and `recencyAt`. An ephemeral thread and
+  a sub-agent's thread (one with a `parentThreadId`) are left out. A thread with no name is named by
+  its first message. The thread store is on disk, so a server started for the length of that one
+  listing answers for every session, whoever owns it; the listing's `status` is that server's own
+  memory and says nothing about a session, so it is not kept. No `codex` on the machine means no
+  Codex destinations, which is not an error. `docs/codex-discovery-2026-09-21.md` has the protocol,
+  the timings behind `listLimit`, and what was verified against a live desktop session. An
+  Antigravity conversation is addressed by its id (`AntigravityConnection`);
+  `docs/rules/send-antigravity.md` has its rules. Claude Code is addressed by its session id,
+  through the plugin's inboxes (`ClaudeCodeConnection`): one folder per Claude Code process,
+  `claude-sessions/<pid>/` under Application Support, holding the session it runs now, its folder
+  and a file its monitor touches every 3 s. Only a session whose process and monitor are both alive
+  is listed, since only those can receive, in any terminal. The inbox's folder is the session's
+  project. Its row comes from its transcript, `~/.claude/projects/<folder>/<id>.jsonl`, read from
+  the last 256 KB: the last `ai-title` names it, and the last user or assistant entry's `timestamp`
+  is when it was last used. That entry's `cwd` follows the session's shell, so it is the project
+  only when the inbox gives none. The file's modification time is not the last use: Claude Code
+  writes entries with no message in them to transcripts it is not using (measured 2026-09-24). The
+  Herdr app, when it runs, only says which session has the focus (`HerdrFocus`). `/clear` and
+  `/resume` give the same process another session, so Vignette checks that the inbox still holds
+  that exact session immediately before writing the line (`AddressGuard.preflight`). A session in no
+  inbox is an error, "closed" or "cleared", and never another session. The line is accepted once it
+  is in the inbox; the session reads it when its turn ends. The image travels as a path the session
+  opens itself, so a Claude Code session that may not read it stops on a permission prompt, which
+  Vignette cannot see. So turning Claude Code on, in setup or the Agents tab, also adds
+  `ClaudeReadRule`, one `Read(…/requests/*/image.png)` rule in `~/.claude/settings.json`'s
   `permissions.allow`, which lets Claude Code open the sent images without asking, and turning it
   off there removes the rule. While the plugin is in, the Agents tab has a switch for the rule
   alone. A launch never adds it, so an install from before this keeps what it had. It writes through a link to that file, since people keep it in a dotfiles
@@ -111,15 +115,16 @@
   before the client gets it (`SendGrace`, run by `ScreenshotRequests`). The wait is time, not
   motion: the scale and Reduce Motion never shorten it. When it ends the line goes through the
   same `submit` as before, so nothing written changes. Quitting hands every waiting line over at
-  once and waits up to 2 s for the clients (`releaseHeld`). Every hand-over records its request
-  uncertain before the line leaves, so `prepared` means the line never went. When that record
-  can't be written, the line does not go and the card says "Not sent". And a clear of the request, by
-  `requests?clear=` or by the 50-request limit, stops its waiting send. So does a file leaving
-  the watch folder, which is how deleting a card during the wait cancels its send
-  (`ScreenshotRequests.fileRemoved`). A rename inside the folder carries its waiting sends to the
-  new name, so Don't send on the renamed card still stops them. A crash during the wait loses the send, and the next launch
-  clears the request it left prepared, unless that launch replaced a running copy, which may
-  still be handing its lines over (`load(clearingUnsent:)`); a later launch clears it then.
+  once and waits up to 2 s for the clients (`releaseHeld`, 0.5 s for comment deliveries and 1.5 s
+  for requests). Every hand-over records its request uncertain before the line leaves, so `prepared`
+  means the line never went. When that record can't be written, the line does not go and the card
+  says "Not sent". And a clear of the request, by `requests?clear=` or by the 50-request limit,
+  stops its waiting send. So does a file leaving the watch folder, which is how deleting a card
+  during the wait cancels its send (`ScreenshotRequests.fileRemoved`). A rename inside the folder
+  carries its waiting sends to the new name, so Don't send on the renamed card still stops them. A
+  crash during the wait loses the send, and the next launch clears the request it left prepared,
+  unless that launch replaced a running copy, which may still be handing its lines over
+  (`load(clearingUnsent:)`); a later launch clears it then.
 - A send reports on the card it was sent from. Once the request is stored the card
   carries a `SendNotice` (`ThumbnailController.showSending`), keyed by the file's path because a lone
   thumbnail's card leaves the panel while it is in the editor. It shows the destination's logo and

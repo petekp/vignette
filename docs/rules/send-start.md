@@ -13,8 +13,8 @@ This file says which session the toolbar's target starts on. The bar is in `anno
   pushed it, and Send's choice marks it `last`. Either comes before the kept pick: the kept pick says
   where the person has been sending lately, and this session asked about this very image (Pete,
   2026-11-25). Until an answer lists it, nothing settles, as for the kept pick. Once every client
-  has answered afresh without it, the rules below decide. A Codex thread is asked for by its id
-  (`SessionListing.readByID`).
+  has answered afresh without it, the rules below decide. A Codex thread or an Antigravity
+  conversation is asked for by its id (`SessionListing.readByID`).
 - Otherwise Send starts on the kept pick when there is one: the
   session the person picked in the target's menu and then sent to (`DestinationChoice.KeptPick`,
   `AnnotationController.keptPick`). It holds for 10 minutes after the send that set it, and each
@@ -28,10 +28,10 @@ This file says which session the toolbar's target starts on. The bar is in `anno
   same one replaces it, since no send in two weeks of Pete's log was refused as cleared. A pick that
   is never sent keeps nothing, so a first send is never surprised. A Reply neither sets, refreshes
   nor ends it, and a card that offers Reply still offers Reply. It is kept in memory only. Codex
-  lists only the threads used last, so a kept Codex thread is asked for by its id
-  (`SessionListing.list(including:)`). When the Codex app shows another thread, the same listing
-  reads that one by its id too, so the menu lists both. Otherwise Send starts on
-  the session you came from (`DestinationChoice`). When the app before Vignette
+  and Antigravity list only the sessions used last, so a kept Codex or Antigravity session is asked
+  for by its id (`SessionListing.list(including:)`). When the Codex app shows another thread, the
+  same listing reads that one by its id too, so the menu lists both. Otherwise Send starts on the
+  session you came from (`DestinationChoice`). When the app before Vignette
   (`FocusReturn.previousApp`) was the Codex app, that is the thread it shows, or else the Codex
   thread used last; herdr's focus is ignored then, because herdr keeps a focused pane while its
   terminal is behind. A capture that shows another app's windows more than the Codex app's, such

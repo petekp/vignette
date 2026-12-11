@@ -59,7 +59,7 @@ sh "<this skill's folder>/scripts/push" add --agent claude --file "/abs/path/Che
   only. For a screenshot already in the folder, use `show` (below).
 - Wait for `[add] ok <name>` in the log. The name gains a counter (`x 2.png`) when one is taken.
   Errors end with `missing-file`, `unreadable-image`, `unsupported-type` (png, jpg, jpeg, or heic
-  only, and never a `-annotated` name), `write-failed`, or `invalid-marks`.
+  only, and never a `-annotated` name), `write-failed`, `invalid-marks`, or `invalid-pins`.
 - Push what the user should see, not every image you make. Name the file for them: what it shows,
   at what size or state.
 - An agent other than these three, or one pushing without a session, opens the URL itself, each

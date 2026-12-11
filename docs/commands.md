@@ -16,7 +16,7 @@ open -g vignette://copy-annotated             # copy with the drawing rendered i
 open -g vignette://paths                      # copy the path as text
 open -g vignette://open                       # open the newest recording in the app that plays movies
 open -g "vignette://trash?file=~/Dropbox/Screenshots/x.png"
-open -g "vignette://unsend?file=~/Dropbox/Screenshots/x.png"  # cancel a send still in its grace period, as Don't send on its card does: [unsend] ok request=<ids> <name>, or error nothing-to-unsend. Without file= it acts on the newest screenshot
+open -g "vignette://unsend?file=~/Dropbox/Screenshots/x.png"  # take back a send, as Don't send on its card does: a send still in its grace period is cancelled, and a line in a Codex thread's queue is taken out: [unsend] ok request=<ids> <name>, or error nothing-to-unsend. Without file= it acts on the newest screenshot
 open -g "vignette://stitch?file=~/Dropbox/Screenshots/a.png&file=~/Dropbox/Screenshots/b.png"
 open -g vignette://last                       # show the newest screenshot or recording as a lone thumbnail
 open -g "vignette://show?file=~/Dropbox/Screenshots/a.png&file=~/Dropbox/Screenshots/b.png&agent=claude&session=$CLAUDE_CODE_SESSION_ID&message=Is%20this%20the%20bug%3F"  # point the user at screenshots already in the folder: the cards come up, or are marked in place, with "From Claude" and the message; &marks=<json> and &pins=<json> join the first one's drawing as one undo step, as add's do
@@ -33,7 +33,7 @@ open -g "vignette://state?tag=t1"             # one [state] {json} line in the l
 open -g "vignette://state?tag=t1&section=liveInk"   # only app and that section
 open -g vignette://help                       # list every command in the log
 open -g vignette://settings                   # open the Settings window
-open -g vignette://install-skill              # install the Vignette plugin for Claude Code and Codex; &root=<dir> installs into one .claude or .codex folder (needs "debug": true)
+open -g vignette://install-skill              # install the Vignette plugin for Claude Code, Codex and Antigravity; &root=<dir> installs into one .claude, .codex or .gemini/config folder (needs "debug": true)
 open -g vignette://requests                   # list the open screenshot requests; &clear=<id or all> clears them
 open -g "vignette://comments?file=~/Dropbox/Screenshots/x.png"  # write the card's pins and comments to a JSON file: [comments] ok <name> pins=<n> comments=<n> file=<path>
 open -g "vignette://reply?file=<envelope>"    # an agent's reply to a screenshot request; only the skill's reply helper sends it
@@ -50,11 +50,13 @@ open -g vignette://check-lab                  # the Check Lab, for the check on 
 ```
 
 `add` refuses a file that is not a png, jpg, jpeg or heic, a name ending in `-annotated`, and the
-name of an agent reply, with `unsupported-type`. A file already in the screenshots folder is shown
-where it is. A push with `agent=` replaces the agent and session an earlier push recorded on it,
-so one without `session=` removes the earlier session. Reply on the card needs `agent=claude` or `agent=codex` and a `session=` that is a UUID: a Claude
-Code session id or a Codex thread id. Any other `session=` is not recorded, and `[add]` still
-answers `ok` with a warning.
+name of an agent reply, with `unsupported-type`. An agent's own image already in the screenshots
+folder is shown where it is. The person's own screenshot there is refused with `unsupported-type`,
+which names `show`. A push with `agent=` replaces the agent and session an earlier push recorded on
+it, so one without `session=` removes the earlier session. Reply on the card needs `agent=claude`,
+`agent=codex` or `agent=antigravity` and a `session=` that is a UUID: a Claude Code session id, a
+Codex thread id or an Antigravity conversation id. Any other `session=` is not recorded, and `[add]`
+still answers `ok` with a warning.
 
 `from=` is the name of the agent session pushing the image, which the card's tab says ("From
 vignette"), one line of up to 40 characters, cut at a word with a warning. Without it, a push with
@@ -149,14 +151,15 @@ of the line. The caller does not choose the path, since a URL has no authenticat
 hold. The file holds `file`, the card's path, and `pins`, in number order. Each pin has its `id`,
 `number`, and `x`, `y`, and for an area `w`, `h` and `corner`, in the fractions `pins=` takes.
 Each pin's `comments`, oldest first, have `id`, `text`, `writer` (`person` or `agent`),
-`agentName`, `session` and `sessionName` for an agent's, `at`, and `sentIn`, the ids of the sends
-that carried that comment. A resolved pin has `resolved`, with `resolver` (`person` or `agent`),
-`agentName` for an agent's, and `at`. An edit keeps a comment's `id`, and makes its words the person's.
-`sends` lists the card's sends whose line reached the client, or may have (`status` `uncertain`),
-oldest first, each with its `id`, `at`, `status`, `to` (the session's title on the card), `agent`,
-`session` and `message`. `message` is the newest send's message, left out when it had none. A
-send is forgotten when its request's folder is removed, 7 days after the request is cleared. With
-the card open in the editor, it reads the editor's drawing.
+`agentName`, `session` and `sessionName` for an agent's, `at`, `sentIn`, the ids of the sends
+that carried that comment, and `delivered`, the lines that took it to a session (empty when none
+did). A resolved pin has `resolved`, with `resolver` (`person` or `agent`), `agentName` for an
+agent's, and `at`. An edit keeps a comment's `id`, and makes its words the person's. `sends` lists
+the card's sends whose line reached the client, or may have (`status` `uncertain`), oldest first,
+each with its `id`, `at`, `status`, `to` (the session's title on the card), `agent`, `session` and
+`message`. `message` is the newest send's message, left out when it had none. A send is forgotten
+when its request's folder is removed, 7 days after the request is cleared. With the card open in the
+editor, it reads the editor's drawing.
 
 ## The log
 
@@ -218,8 +221,9 @@ after that process exited, as its inbox was removed, or one still there after an
 sending it, before the `[transition]` line of the event. `reason` is `esc`, `window` (Cmd+W, or an
 Esc no view took), `bar` (Esc in the message field), `click-outside`, `shortcut` (the shortcut that
 opens the stack), `url` (`vignette://cancel`), `unreadable-image`, `done`, `page` (Left or Right),
-`another-image` (a card clicked, or Draw on others), `file-removed` and `stack-closed`. Send writes
-none, and the editor closing after a send is not a close.
+`undo` (Cmd+Z undid the opening), `another-image` (a card clicked, or Draw on others),
+`file-removed` and `stack-closed`. Send writes none, and the editor closing after a send is not a
+close.
 
 `[send] kept <address> project=<detail>` is a send that set or refreshed the kept pick
 (`docs/glossary.md`), and `[send] kept ended <address> reason=time|gone` is its end.

@@ -25,7 +25,7 @@
   plugin, so nothing is migrated there. A root is `~/.claude`, `~/.codex` or `~/.gemini/config`, or
   where `CLAUDE_CONFIG_DIR` and `CODEX_HOME` point, and only one that exists. `.gemini` is one of
   the person's own folders (`AgentPlugin.isPersons`). A launch with `VIGNETTE_SETTINGS` never gets the
-  person's own two, whatever the environment names (`AgentPlugin.guarded`, found from the user
+  person's own three, whatever the environment names (`AgentPlugin.guarded`, found from the user
   database, which `CFFIXED_USER_HOME` does not move). Vignette never reads or removes the person's
   `~/.agents` either, and `install(into:)` and `remove(from:)` refuse the person's own folders, which
   `install-skill?root=` can name. A folder inside one, one reached through a link, or one spelled in
