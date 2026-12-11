@@ -75,7 +75,7 @@ consistent sizing rule across shapes, notes, cards and exported images. Compare 
 a button crop, a window and a full-screen capture, at the editor's fitted size and in the PNG.
 
 Evidence: `Sources/AnnotationController.swift:152`, `Sources/MarkRendering.swift:369`,
-`Sources/AgentMarks.swift:59`; [text sizing](editor.md#how-a-text-grows).
+`Sources/AgentMarks.swift:59`; [text sizing](editor/typing.md#how-a-text-grows).
 
 **Copy consolidation has a clear behavior gap.** Ordinary Copy uses the original files, while
 Copy Drawing renders stored marks. Dragging already exports the drawing people see. This makes
