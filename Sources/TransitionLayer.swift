@@ -180,8 +180,8 @@ final class TransitionLayer {
         let coverTime = timing.covers(duration, distance: travel, within: Self.arrivalTolerance)
         let aspect = lookTo.aspect(of: image, in: to)
         // The starting state has to be committed before the animated change, or it starts at `to`.
-        // The annotator's `Removal` hides its frame and the title on this same turn, so the flight
-        // home takes over from it in one commit, caption and all.
+        // `AnnotationController.removal` hides the annotator's frame and title on this turn, so the
+        // flight home takes over in one commit, caption and all.
         DispatchQueue.main.async { [weak self] in
             guard let self, let i = self.model.flights.firstIndex(where: { $0.id == id }), self.model.flights[i].generation == gen else { return }
             if self.model.flights[i].leavingAnnotator { self.annotatorStoppedDrawing() }

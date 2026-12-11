@@ -27,7 +27,7 @@ enum CommandError: String, CaseIterable {
     case liveInkNotAsked = "live-ink-not-asked"
     /// `section=` names no section of the `[state]` report.
     case unknownSection = "unknown-section"
-    /// `unsend` found no send of that screenshot still waiting out its grace.
+    /// `unsend` found no send of that screenshot in its grace and no queued line to take out.
     case nothingToUnsend = "nothing-to-unsend"
     /// `show` named more files than the corner's column keeps (`recentCount`).
     case tooManyFiles = "too-many-files"

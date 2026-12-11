@@ -207,11 +207,8 @@ enum Agent {
         read(attribute, of: url)
     }
 
-    /// The agent session a file came from, as `record(origin:)` wrote it: the Claude Code session or
-    /// Codex thread its push named, or the one whose live ink result it is. A push's session is the
-    /// pusher's claim, since `add` has no authenticated sender. Sending to it still goes through the
-    /// check that the session is running with the plugin's inbox (`ClaudeCodeConnection.submit`), and
-    /// a thread through `codex queue`, which finds the thread in Codex's store or fails.
+    /// The session `record(agent:origin:on:)` wrote. A push names it with no authenticated sender, so
+    /// it is the pusher's claim, and each agent's connection checks the session before it sends to it.
     static func origin(of url: URL) -> AgentDestination? {
         guard let client = of(url).flatMap({ AgentClient(rawValue: $0.lowercased()) }),
               let id = cleanSession(read(attribute(for: client), of: url)) else { return nil }

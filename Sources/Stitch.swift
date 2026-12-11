@@ -254,9 +254,6 @@ enum Stitch {
         min(max(value, range.lowerBound), range.upperBound)
     }
 
-    /// The piece's number, in its top-left corner, inset by a quarter of the badge: white on a dark
-    /// rounded square, so it reads as the piece's label and never as one of the pins' red teardrops,
-    /// inside a white hairline, as a pin has, so the square holds its shape on a dark screenshot.
     private static func drawBadge(number: Int, on piece: CGRect, side: CGFloat, in ctx: CGContext) {
         let inset = side / 4
         let square = CGRect(x: piece.minX + inset, y: piece.maxY - inset - side, width: side, height: side)
