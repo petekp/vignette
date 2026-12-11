@@ -2,15 +2,15 @@
 
 - The first launch opens the setup window (`SetupWindow.swift`), and it has that launch to itself.
   It is pages, one step each: welcome, with the folder permission when macOS protects the watch
-  folder, and Open at login; the shortcut; live ink; and the agent skill, only when `~/.claude` or
-  `~/.codex` exists. Its main job is the shortcut, whose default, `double-rshift`, needs
-  Accessibility. Nothing else may raise that dialog: `ModifierTap` is constructed with
-  `prompt: false`, so the only
-  `trusted(prompt: true)` in the app is `Accessibility.request()`, which runs from a button the user
-  pressed: this window's shortcut and live ink pages, the Settings window's shortcut row (General) and live ink
-  rows (Live Ink), and the status menu's Allow Accessibility for the Shortcut, Live Ink or both. A dialog raised
-  during launch, on a question nobody asked, is the one people dismiss. For the same reason, macOS 15's window
-  picker question comes from the Screen Recording row's Allow… after the reopen, not from the
+  folder, and Open at login; the shortcut; live ink; and the agent skill, only when `~/.claude`,
+  `~/.codex` or `~/.gemini/config` exists. Its main job is the shortcut, whose default,
+  `double-rshift`, needs Accessibility. Nothing else may raise that dialog: `KeyMonitors` checks
+  `ModifierTap.trusted(prompt: false)`, so the only `trusted(prompt: true)` in the app is
+  `Accessibility.request()`, which runs from a button the user pressed: this window's shortcut and
+  live ink pages, the Settings window's shortcut row (General) and live ink rows (Live Ink), and the
+  status menu's Allow Accessibility for the Shortcut, Live Ink or both. A dialog raised during
+  launch, on a question nobody asked, is the one people dismiss. For the same reason, macOS 15's
+  window picker question comes from the Screen Recording row's Allow… after the reopen, not from the
   reopen itself (`PickerQuestion`, `docs/live-ink-setup.md`). `request()` raises macOS's
   own alert and nothing else, and opens the pane itself only when no `universalAccessAuthWarn`
   window is up 1.5 s later (measured: the alert came up within half a second). Opening both at
@@ -48,18 +48,18 @@
   removed under Open at Login reads `.notFound` (measured), and a launch then turns
   `launchAtLogin` off instead of registering it again; a copy that moved is told apart by the path
   it registered from (`LoginItem.removedByPerson`). The folder row is a
-  permission, not a choice of folder: it appears only for a folder inside the Desktop, Documents or
-  Downloads, its Allow… starts the watcher, whose first read raises macOS's prompt, and a refusal
-  turns it into a warning whose Allow… opens Privacy & Security > Files and Folders. The window's one
-  default button is the next step still to take: a missing permission's Allow…, then Continue or
-  Done. The page dots are laid over the buttons, so they sit on the window's centre line whatever
-  the buttons are. The skill page's switches start on, and closing the window installs the ones
-  still on, but only for someone who reached that page: closed earlier, `agentSkill` stays
-  `unasked`, and the next launch offers the skill in the Settings window instead. The Setup Lab
-  (`SetupLab.swift`, `vignette://setup-lab`, needs `debug`) runs setup as a new person sees it, all
-  of it or live ink's pages alone, from any page. It simulates the permissions, the window picker
-  question, the watch folder,
-  Save to, the agents and the menu bar icon, which setup reads through
+  permission, not a choice of folder: it appears only for a folder `ScreenshotWatcher.protectedArea`
+  names (the Desktop, Documents, Downloads, iCloud Drive, `~/Library/CloudStorage` or `/Volumes`),
+  its Allow… starts the watcher, whose first read raises macOS's prompt, and a refusal turns it into
+  a warning whose Allow… opens Privacy & Security > Files and Folders. The window's one default
+  button is the next step still to take: a missing permission's Allow…, then Continue or Done. The
+  page dots are laid over the buttons, so they sit on the window's centre line whatever the buttons
+  are. The skill page's switches start on, and closing the window installs the ones still on, but
+  only for someone who reached that page: closed earlier, `agentSkill` stays `unasked`, and the next
+  launch offers the skill in the Settings window instead. The Setup Lab (`SetupLab.swift`,
+  `vignette://setup-lab`, needs `debug`) runs setup as a new person sees it, all of it or live ink's
+  pages alone, from any page. It simulates the permissions, the window picker question, the watch
+  folder, Save to, the agents and the menu bar icon, which setup reads through
   `SetupWindowController.Callbacks`. A run records nothing. Allow… on a simulated permission flips
   the lab's value a second later instead of asking macOS, and closing plays the intro but writes no
   setting, login item or plugin.

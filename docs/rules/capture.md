@@ -114,12 +114,14 @@
   missing folder is indexed as empty, and when it appears, as a volume mounts, the files dated
   before it was found missing are indexed silently and only newer ones are reported. `isDenied` (macOS refused
   the app the folder, at its open or at its listing) and `isReadable` (a listing worked) are what
-  setup and the Screenshots tab read. A first launch whose folder is inside the Desktop, Documents
-  or Downloads (`ScreenshotWatcher.protectedArea`) makes no watcher until setup's Allow…, its
-  Continue or its closing (`watcherWaitsForSetup`), so macOS's prompt comes up under a row that says
-  why. Setup reopened on live ink's permissions after Screen Recording's Quit & Reopen
-  (`SetupWindowController.reopensOnLiveInk`) comes after the welcome page, which has already asked,
-  so that launch starts the watcher at once, and a capture taken on that page gets its card. `recentShots` answers empty with no watcher, so nothing reads the folder before then.
+  setup and the Screenshots tab read. A first launch whose folder is inside the Desktop, Documents,
+  Downloads, iCloud Drive (`~/Library/Mobile Documents`), a provider's folder under
+  `~/Library/CloudStorage` or `/Volumes` (`ScreenshotWatcher.protectedArea`) makes no watcher until
+  setup's Allow…, its Continue or its closing (`watcherWaitsForSetup`), so macOS's prompt comes up
+  under a row that says why. Setup reopened on live ink's permissions after Screen Recording's Quit
+  & Reopen (`SetupWindowController.reopensOnLiveInk`) comes after the welcome page, which has
+  already asked, so that launch starts the watcher at once, and a capture taken on that page gets
+  its card. `recentShots` answers empty with no watcher, so nothing reads the folder before then.
   project.yml gives macOS's folder prompt its explanation
   (`NSDesktopFolderUsageDescription` and the Documents and Downloads keys).
   `docs/install-2026-09-24.md` has the measurements. Copying puts the image's own bytes on the

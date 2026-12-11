@@ -7,16 +7,17 @@
   build reaches every install. Version 2 of the file brought that in; a build from before it opens
   a version 2 file read-only. `open -g vignette://tweaks`
   edits them live (needs `debug`). A number stays in code when changing it would mean changing the
-  code around it, or when it is a fraction of something rather than a size: the toolbar's rows and
-  buttons (`AnnotatorToolbar.swift`), the strip's icon and label sizes
-  (`StackView.swift`, `StackLayout.swift`), the fly-back timing and the annotator's own shadow
-  (`TransitionLayer.swift`), the zoom's springs and limits (`AnnotatorZoom+Levels.swift`), the
-  stitch's gap, padding, and badge (`Stitch.swift`), the editor's steps (`EditorCore`: the nudges,
-  the copy offset, the snap angle, the 0.3 s hand-over), the editor's own colours (`EditorStyle`),
-  the badge's own proportions (`NoteBadge`) and the tag's shadows (`NoteTag`). The editor's sizes
-  and how every mark looks are `UITweaks`, the Editor, Comments, Marks and Notes sections of the panel: the
-  colours, the stroke and edge widths, the shadows' strength, the arrowhead and every pin number
-  (`PinStyle`) reach the drawing as `MarkStyle`, and the fonts, weights, sizes, padding, width cap and the badge's place as
+  code around it, or when it is a fraction of something rather than a size: the toolbar's height and
+  buttons (`AnnotatorToolbar.swift`, `AnnotatorToolbarView.swift`), the strip's icon and label sizes
+  (`SelectionStrip.swift`, `StackLayout.swift`), the flights' spring shapes
+  (`TransitionLayer+Timing.swift`) and the annotator's own shadow (`FlightLook.swift`), the zoom's
+  springs and limits (`AnnotatorZoom+Levels.swift`), the stitch's gap, padding, and badge
+  (`Stitch.swift`), the editor's steps (`EditorCore`: the nudges, the copy offset, the snap angle,
+  the 0.3 s hand-over), the editor's own colours (`EditorStyle`), the badge's own proportions
+  (`NoteBadge`) and the tag's shadows (`NoteTag`). The editor's sizes and how every mark looks are
+  `UITweaks`, the Editor, Comments, Marks and Notes sections of the panel: the colours, the stroke
+  and edge widths, the shadows' strength, the arrowhead and every pin number (`PinStyle`) reach the
+  drawing as `MarkStyle`, and the fonts, weights, sizes, padding, width cap and the badge's place as
   `TextStyle` (`docs/mark-style-settings-2026-09-29.md`). A change
   reaches every place that draws marks at once: the open editor (`AnnotationController.applyTweaks`),
   the cards and flights (`ThumbnailController.applyTweaks`), live ink (`LiveInk.applyTweaks`), and
@@ -42,11 +43,12 @@
   with, so copy the real file over the scratch copy before a test round and, before relaunching the
   real build, merge back any `ui` keys that changed (`[settings] wrote ui.…` in the log lists them).
   A file that cannot be created (a `~/.config` another tool owns) leaves the launch read-only, with
-  `[settings] error cannot create` and a notice in the General tab, and never reads as a first launch.
-  A write that fails later logs `[settings] error write-failed` and is tried again with the next
-  change, and at quit when the app changed a setting during the run. Two writes at launch, the
-  fill-in of missing keys and the defaults written after a bad file is set aside, log the same line
-  and start the run with `lastWriteFailed` set. From the failure until a write
+  `[settings] error cannot create` and a notice in the General tab. Setup still runs on the first
+  launch, and `setupDoneOnThisMac` in `Identity.defaults` then keeps later launches from reading as
+  a first launch. A write that fails later logs `[settings] error write-failed` and is tried again
+  with the next change, and at quit when the app changed a setting during the run. Two writes at
+  launch, the fill-in of missing keys and the defaults written after a bad file is set aside, log
+  the same line and start the run with `lastWriteFailed` set. From the failure until a write
   succeeds (`SettingsSync.lastWriteFailed`), the General tab says Settings not saved, above the
   launch's notice when there is one, since each says something the other does not. It comes and
   goes with the window's notice spring.
