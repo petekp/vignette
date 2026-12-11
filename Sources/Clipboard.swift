@@ -153,10 +153,10 @@ private final class RenderingProvider: NSObject, NSPasteboardItemDataProvider, @
     private let rendering: PendingRendering
     private let tag: String
     private let made = CACurrentMediaTime()
-    /// How long a paste waits before it gives up and gets nothing. Done's rendering goes ahead of
-    /// any that has not started, so it waits for at most two: one of a 3102 by 6780 image took
-    /// 0.6 s, and 1.2 s behind one already running (measured 2026-09-23). This leaves room for a
-    /// Mac about four times slower.
+    /// How long a paste waits before it gives up and gets nothing. The newest copy's renderings go
+    /// ahead of any that has not started, a Copy on a card's too, so Done's or Cmd+C's waits for at
+    /// most two: one of a 3102 by 6780 image took 0.6 s, and 1.2 s behind one already running
+    /// (measured 2026-09-23). This leaves room for a Mac about four times slower.
     private static let patience: TimeInterval = 5
 
     init(rendering: PendingRendering, tag: String) {

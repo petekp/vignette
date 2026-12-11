@@ -100,7 +100,7 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 - Copy puts its rendering file's path on the clipboard at once as text, promises the PNG, a TIFF and
   the file, and sends the card home. The rendering fills the promise, and a paste that comes before
   it finishes waits for it, for up to 5 seconds. The `<name>-<result-id>-annotated.png` file is
-  written when the rendering finishes. Copy's rendering goes ahead of any that has not started.
+  written when the rendering finishes. Copy's rendering goes ahead of any that has not started, a Copy on a card's too.
 - Every rendering but Send's is written as its own file beside its screenshot, and kept until the
   person deletes it. Copying again, deleting the source, or restarting Vignette leaves the completed
   result unchanged. The completion log gives its absolute path in a JSON `files=` array. Long source

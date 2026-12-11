@@ -127,14 +127,14 @@ Owner: `Drawings.swift`; files in `DrawingStore.swift`. Tests: `DrawingStoreTest
 
 ### Rendering and clipboard promise (implicit)
 
-Owner: `RenderingQueue.swift`, `PendingRendering`, `Clipboard.swift`, `RenderingProvider` (`Clipboard.swift`), `DragItems.swift`. Tests: `RenderingPromiseTests`, for the promised item, a copy of several cards and a drag's file made from kept bytes; none for the queue's ordering.
+Owner: `RenderingQueue.swift`, `PendingRendering`, `Clipboard.swift`, `RenderingProvider` (`Clipboard.swift`), `DragItems.swift`. Tests: `RenderingPromiseTests`, for the promised item, a copy of several cards, a drag's file made from kept bytes and the order of the renderings waiting (`WaitingRenderings`).
 
 Done, Cmd+C, Copy on a card and a card drag render a drawing to a PNG on one serial queue, with its pins' comments listed beside the picture (`Rendering.Layout.withComments`). The clipboard holds a promise of the PNG until the rendering finishes. A card drag renders its PNG before the drag, from the hover or the press, and writes only the file when the drag begins.
 
 **States**
 
 - `PendingRendering`: pending, then finished(output) once. `finish` is idempotent (`RenderingQueue.swift`). `wait(timeout:)`, `isDone` and `whenDone` read it.
-- Queue: each `render` adds one job to `firstJobs` or `jobs` under `lock` and enqueues one block. A block runs whichever job is next, `firstJobs` first. The block count always equals the job count.
+- Queue: each `render` adds its jobs to `waiting` (`WaitingRenderings`) under `lock` and enqueues one block per job. A block runs whichever job is next: the `first` jobs, the newest call's ahead of earlier ones, then the `inTurn` jobs in request order. One call's jobs stay in the order given. The block count always equals the job count.
 - Clipboard: `copy` clears the pasteboard, writes one item per card (every path and its pins' words as text on the first now; a card without a drawing's file URL, and the first card's image when it has no drawing, now; each rendering's PNG, TIFF and file URL promised), and records `changeCount`.
 - `DragItems`: `kept`, the PNGs rendered for drags, newest last, finished or not, each under its key (screenshot, drawing, text style, mark style); `ahead`, the one rendering `prepare` started that has not finished; `wanted`, the first 3 cards with drawings that `prepare` named last (`preparedAhead`). `StackModel.prepareDrag` names the hovered or pressed card first, then the rest of the selection a drag from it carries.
 
@@ -142,8 +142,8 @@ Done, Cmd+C, Copy on a card and a card drag render a drawing to a PNG on one ser
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `render(.first)` | queued ahead | Overtakes jobs not yet started. Senders: Done (`finishAnnotation`, AppDelegate), Cmd+C with nothing selected (`copyDrawing`), Copy on a card (`copyAnnotated`, completing through `finishCopyAnnotated`). |
-| any | `render(.inTurn)` | queued behind | Jobs of one order run in request order. Senders: drag (`DragItems.rendering(for:)` `DragItems.swift`, as bytes). |
+| any | `render(.first)` | queued ahead | Overtakes jobs not yet started, earlier `first` ones too, since the clipboard holds only the newest copy. Senders: Done (`finishAnnotation`, AppDelegate), Cmd+C with nothing selected (`copyDrawing`), Copy on a card (`copyAnnotated`, completing through `finishCopyAnnotated`). |
+| any | `render(.inTurn)` | queued behind | `inTurn` jobs run in request order. Senders: drag (`DragItems.rendering(for:)` `DragItems.swift`, as bytes). |
 | any | `resultURL` fails | finished (failed) | Finishes at once without queuing (`RenderingQueue.swift`). |
 | no `ahead`, or `ahead` finished | `prepare(cards)` (hover or press on a card) | `ahead` = the first wanted key not kept | Renders that key's PNG in turn and keeps it. Nothing when every wanted key is kept. |
 | `ahead` pending | `prepare(cards)` | `ahead` unchanged | Only `wanted` changes. When `ahead` finishes, `trim` runs and the next wanted key starts. |

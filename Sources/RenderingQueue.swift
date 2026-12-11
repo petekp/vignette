@@ -7,19 +7,19 @@ import Darwin
 final class RenderingQueue: @unchecked Sendable {
     static let shared = RenderingQueue()
 
-    /// When a rendering runs. `first` goes ahead of every rendering that has not started: Done's
-    /// clipboard is promised, and a paste in another app waits for it on this app's main thread.
+    /// When a rendering runs. `first` goes ahead of every rendering that has not started, earlier
+    /// `first` ones too: a copy's clipboard is promised, the clipboard holds only the newest copy, and
+    /// a paste in another app waits for that copy's renderings on this app's main thread.
     enum Order { case inTurn, first }
     enum Output: Equatable { case bytes, file }
 
     private let queue = DispatchQueue(label: "vignette.rendering", qos: .userInitiated)
     /// Writes a PNG already rendered, so a write never waits behind a rendering.
     private let writes = DispatchQueue(label: "vignette.rendering.writes", qos: .userInitiated)
-    // Guarded by `lock`. Every `render` adds one job and one block on `queue`, and a block runs
-    // whichever job is next when it starts, so a `first` job overtakes the ones already waiting.
+    // Guarded by `lock`. Every rendering adds one job and one block on `queue`, and a block runs
+    // whichever job is next when it starts, so `first` jobs overtake the ones already waiting.
     private let lock = NSLock()
-    private var firstJobs: [@Sendable () -> Void] = []
-    private var jobs: [@Sendable () -> Void] = []
+    private var waiting = WaitingRenderings<@Sendable () -> Void>()
 
     /// Rendered files' paths as a JSON array, for the log lines that name them.
     static func paths(_ urls: [URL]) -> String {
@@ -28,22 +28,35 @@ final class RenderingQueue: @unchecked Sendable {
     }
 
     /// File results have distinct paths beside their source and remain until the person deletes them.
-    /// `style` must have been made on the main thread. Results of the same order run in request order.
+    /// `style` must have been made on the main thread.
     func render(_ drawing: Drawing, imageAt url: URL, output: Output, style: TextStyle, markStyle: MarkStyle,
                 layout: Rendering.Layout = .picture, order: Order = .inTurn) -> PendingRendering {
-        let file = output == .file ? Self.resultURL(beside: url) : nil
-        let pending = PendingRendering(file: file)
-        if output == .file, file == nil {
-            pending.finish(png: nil, failure: .writeFailed("could not name a rendering beside \(url.lastPathComponent)"))
+        render([(drawing, url)], output: output, style: style, markStyle: markStyle, layout: layout, order: order)[0]
+    }
+
+    /// One copy's renderings, which run in the order given (`WaitingRenderings`). One result per
+    /// drawing, in the same order; a rendering whose file cannot be named is already finished, failed.
+    func render(_ drawings: [(drawing: Drawing, imageAt: URL)], output: Output, style: TextStyle, markStyle: MarkStyle,
+                layout: Rendering.Layout = .picture, order: Order = .inTurn) -> [PendingRendering] {
+        var jobs: [@Sendable () -> Void] = []
+        let renderings = drawings.map { drawing, url in
+            let file = output == .file ? Self.resultURL(beside: url) : nil
+            let pending = PendingRendering(file: file)
+            if output == .file, file == nil {
+                pending.finish(png: nil, failure: .writeFailed("could not name a rendering beside \(url.lastPathComponent)"))
+                return pending
+            }
+            jobs.append { Self.run(drawing, imageAt: url, style: style, markStyle: markStyle, layout: layout, into: pending) }
             return pending
         }
-        let job: @Sendable () -> Void = { Self.run(drawing, imageAt: url, style: style, markStyle: markStyle, layout: layout, into: pending) }
-        lock.withLock { if order == .first { firstJobs.append(job) } else { jobs.append(job) } }
-        queue.async { [self] in
-            let next = lock.withLock { firstJobs.isEmpty ? jobs.removeFirst() : firstJobs.removeFirst() }
-            next()
+        lock.withLock { waiting.add(jobs, order: order) }
+        for _ in jobs {
+            queue.async { [self] in
+                let next = lock.withLock { waiting.next() }
+                next?()
+            }
         }
-        return pending
+        return renderings
     }
 
     /// The PNG `bytes` gives, written to a new result beside `url` once it exists, off the main
@@ -114,6 +127,26 @@ final class RenderingQueue: @unchecked Sendable {
         } catch {
             pending.finish(png: nil, failure: .writeFailed("\(error)"))
         }
+    }
+}
+
+/// The renderings that have not started, in the order they start: `first` ones ahead of `inTurn`
+/// ones, the newest call's `first` ones ahead of earlier calls' `first` ones, and otherwise in the
+/// order asked. A call's own renderings stay in the order given.
+struct WaitingRenderings<Job> {
+    private var first: [Job] = []
+    private var inTurn: [Job] = []
+
+    mutating func add(_ jobs: [Job], order: RenderingQueue.Order) {
+        switch order {
+        case .first: first.insert(contentsOf: jobs, at: 0)
+        case .inTurn: inTurn.append(contentsOf: jobs)
+        }
+    }
+
+    mutating func next() -> Job? {
+        if !first.isEmpty { return first.removeFirst() }
+        return inTurn.isEmpty ? nil : inTurn.removeFirst()
     }
 }
 

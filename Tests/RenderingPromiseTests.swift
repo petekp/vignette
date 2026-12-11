@@ -120,6 +120,21 @@ final class RenderingPromiseTests: XCTestCase {
         XCTAssertNil(pasteboard.string(forType: .fileURL))
     }
 
+    // MARK: The queue's order
+
+    func testTheNewestCopysRenderingsStartFirstAndInTheOrderGiven() {
+        var waiting = WaitingRenderings<String>()
+        waiting.add(["drag"], order: .inTurn)
+        waiting.add(["copy 1", "copy 2", "copy 3"], order: .first)
+        waiting.add(["done"], order: .first)
+        waiting.add(["send"], order: .inTurn)
+        XCTAssertEqual(waiting.next(), "done")
+        waiting.add(["second copy 1", "second copy 2"], order: .first)
+        var started: [String] = []
+        while let job = waiting.next() { started.append(job) }
+        XCTAssertEqual(started, ["second copy 1", "second copy 2", "copy 1", "copy 2", "copy 3", "drag", "send"])
+    }
+
     // MARK: A drag
 
     @MainActor
