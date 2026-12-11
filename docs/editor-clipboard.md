@@ -6,8 +6,8 @@ Per [Decision 10](editor/decisions.md), Cmd+C copies what is selected, and the w
 
 | Action | Result |
 |---|---|
-| Cmd+C with nothing selected | The drawing as a PNG, the same as Copy's, and a new rendering file beside the screenshot. The editor stays open. With no drawing, the original file. |
-| Cmd+C with marks or pins selected | The marks, and the pins with their comments. Their words also go as plain text. |
+| Cmd+C with nothing selected | The drawing as a PNG, the same as Copy's, without its resolved pins, and a new rendering file beside the screenshot. The editor stays open. With no drawing, or only resolved pins, the original file. |
+| Cmd+C with marks or pins selected | The marks, and the pins with their comments. The words of the pins that are not resolved also go as plain text. |
 | Cmd+X with marks or pins selected | Copies as Cmd+C does, then deletes them. One undo step. |
 | Cmd+X with nothing selected | Nothing |
 | Cmd+V with copied marks or pins | Pastes them, selected, as one undo step. Where they land is below. |
@@ -44,5 +44,7 @@ clears the selection. So copying the whole drawing is one click and Cmd+C away. 
 nothing, as in other Mac apps.
 
 Return copies the drawing and closes the editor. It is the main way to share. On a card that names
-the session it came from, Return replies instead. Return never sends to a session the host picked.
-The host sets what Return and Cmd+Return do from what its toolbar offers (`EditorCore.finishes`).
+the session it came from, Return replies instead, unless there is no message and the drawing is as
+the agent sent it. Then there is nothing to reply with, and Return copies and closes. Return never
+sends to a session the host picked. The host sets what Return and Cmd+Return do from what its
+toolbar offers (`EditorCore.finishes`).

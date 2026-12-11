@@ -23,6 +23,9 @@ How the drawing editor's undo and redo behave. It is section 7 of [the drawing e
 | One typing session; a new text and its first session are one step | Typing |
 | Agents' marks added to the open drawing | The agent's name, as in "Claude's Marks"; "Agent's Marks" when the marks name none or several |
 | A box made a comment, with its first comment | Convert to Comment |
+| A new pin's first comment, or adding, editing or deleting a comment on a pin | Comment |
+| Resolving a pin, with or without a reply | Resolve |
+| Reopening a resolved pin | Reopen |
 | Typing in the message field, until the field loses the keys, the bar is pressed, or another step comes | Typing |
 | A paste or a cut in the message field | Paste, Cut |
 
@@ -49,5 +52,5 @@ How the drawing editor's undo and redo behave. It is section 7 of [the drawing e
   it is open. A drawing changed any other way outside the editor, such as by a reply's drawing
   installed, opens with no history. An image replaced by one of another size
   opens without its drawing, and so without its history. A rename keeps both. A drawing with no
-  marks, no pins and no message keeps no file, and so no history.
+  marks, no pins, no stitch piece numbers and no message keeps no file, and so no history.
 - A file keeps the newest 100 steps, in about 256 KB.

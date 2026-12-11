@@ -8,9 +8,9 @@ Keys that act on a selection are in [section 4](select.md). The rest:
 
 | Key | Result |
 |---|---|
-| Esc | During a drag, brush, move or resize, cancels it. Otherwise closes the editor. |
-| Return | Copy: copies the drawing and closes the editor. On a card that names the session it came from, Send back to that session, which the toolbar calls Reply. |
-| Cmd+Return | Send to the toolbar's session, or back to the card's. Copy when there is no session to send to. |
+| Esc | During a drag, brush, move or resize, cancels it. With a pin's popover open, closes the popover. Otherwise closes the editor. |
+| Return | Copy: copies the drawing and closes the editor. On a card that names the session it came from, Send back to that session, which the toolbar calls Reply. With no message and the drawing as the agent sent it, there is nothing to reply with, and Return copies and closes as Done does. |
+| Cmd+Return | Send to the toolbar's session, or back to the card's. Copy when there is no session to send to, and on a reply with nothing to reply with, as Return does. |
 | Left, Right, with nothing selected | Opens the next older screenshot, or the next newer one, the way a click on its card does. The order is the corner's cards, without recordings. A lone thumbnail that was alone in the corner, or a screenshot opened with no stack showing, has none beside it. At either end, the Mac beeps. A held key moves on once the image before it has landed, and its repeats never beep. With Shift, Option, Cmd or Ctrl, nothing. |
 | Cmd+Z | Undoes one step |
 | Shift+Cmd+Z | Redoes one step |

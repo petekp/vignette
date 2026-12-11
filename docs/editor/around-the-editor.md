@@ -25,9 +25,10 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 
 ### The toolbar
 
-- The native toolbar shows the five tools, then one of three offers: Copy alone when there is no
-  session to send to; Copy, the target session, a message field and Send; or a message field and
-  Reply on a card that names the session it came from. Copy copies the drawing and closes the
+- The native toolbar shows the five tools, then one of four offers: Copy alone when there is no
+  session to send to and none can be started; Copy and the target with nothing chosen when none runs
+  but some can be started; Copy, the target session, a message field and Send; or a message field
+  and Reply on a card that names the session it came from. Copy copies the drawing and closes the
   editor.
   `docs/send-and-reply-2026-09-24.md` has the rules.
 - The message field is one line in the bar. While it is typed in, it grows down past the bar's
@@ -37,8 +38,10 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 - When the bar has a message field, the field takes the keys as the image opens, unless a key or a
   press reached the image first. Typing goes to the agent at once, and a press on the image
   gives the tool keys back. Until something is typed in a field that took the keys this way, Return
-  copies, or replies on a card that names its session, Esc closes the editor, Left and Right open
-  the screenshot beside it. Cmd+C in any empty field copies the whole drawing.
+  copies, or replies on a card that names its session (with no message and the drawing as the agent
+  sent it, there is nothing to reply with, and Return copies and closes as Done does), Esc closes
+  the editor, or a pin's popover when one is open, Left and Right open the screenshot beside it.
+  Cmd+C in any empty field copies the whole drawing.
 - A tool's letter typed first into that field picks the tool and waits, as after a box is drawn
   ([section 5](typing.md)), except that a letter next puts both in the field rather than in a note.
 - M or P in the editor puts the keys in the message field. Return and Cmd+Return in it send, or
@@ -46,15 +49,15 @@ Part of [the drawing editor](../editor.md), which lists its parts.
   click on the image, hands the keys back to the editor, and the field shrinks back to one line.
 - The line Send puts in the session holds the message (`docs/request-line-2026-09-25.md`). It is
   stored with the drawing, so the image reopens with it.
-- Tab goes through the marks in reading order, then the bar's controls in order (the tools, Copy,
-  the target, the message field, the filled button), then back to the first mark. Shift+Tab goes
-  the other way. With no marks, it goes round the controls. While a control has the focus, the
-  editor keeps the keys, so the tool keys, Return, Cmd+Return, Esc and undo work as always. Tab and
-  Space are the bar's, Left and Right do nothing, and a ring in the system's focus colour shows which
-  control has it. Space
-  presses the control, as a click does. The target opens its menu, which is AppKit's, so arrows and
-  Return work in it. Tab onto the message field types in it, and Tab or Shift+Tab in the field goes
-  on to the next control. A press on the image or on the bar takes the focus away.
+- Tab goes through the marks and pins in reading order, then the bar's controls in order (the tools,
+  Copy, the target, the message field, the filled button), then back to the first mark. Shift+Tab
+  goes the other way. With no marks or pins, it goes round the controls. While a control has the
+  focus, the editor keeps the keys, so the tool keys, Return, Cmd+Return, Esc and undo work as
+  always. Tab and Space are the bar's, Left and Right do nothing, and a ring in the system's focus
+  colour shows which control has it. Space presses the control, as a click does. The target opens
+  its menu, which is AppKit's, so arrows and Return work in it. Tab onto the message field types in
+  it, and Tab or Shift+Tab in the field goes on to the next control. A press on the image or on the
+  bar takes the focus away.
 - Each tool's tooltip gives its name and key, such as "Rectangle (R)". The bar draws its tooltips
   itself, under the control, or over it when the Dock is close below. One comes up after the
   pointer rests a second, and while one is up the next comes at once. The bar cannot use AppKit's
@@ -82,7 +85,8 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 - **Park.** The host parks the drawing for Esc, a swap, or a click outside. The editor hands it back
   at once, per [Decision 14](decisions.md). Typing ends first, per [section 5](typing.md). A drag in progress ends as if the
   button were released, so what is drawn is kept.
-- An empty drawing removes its file.
+- A drawing with no marks, no pins and no message removes its file, unless it holds a stitch's piece
+  numbers.
 - The editor never hides itself. It asks the host to close, and the host's transition reducer
   decides.
 
@@ -90,10 +94,10 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 
 | Output | What it is |
 |---|---|
-| Copy | The screenshot with its marks, at the screenshot's exact pixel size, in its colour profile and with its DPI. With no drawing, the host copies the original file and writes nothing. |
-| Send | The same rendering, even with no marks, so the image keeps its orientation and DPI. No file is written. The editor stays open while it renders. Once the request is stored, the card goes home without a Copied notice, and a queue opens its next card. A failed rendering sends nothing, and the drawing stays as it is. |
+| Copy | The screenshot with its marks, at the screenshot's exact pixel size, in its colour profile and with its DPI. Resolved pins are left out, and the comments of the other pins are listed below or beside the picture. With no drawing, the host copies the original file and writes nothing. |
+| Send | The same marks at the screenshot's size, even with no marks, so the image keeps its orientation and DPI. Resolved pins are left out and no comments are listed beside the picture, since the request's line carries their words. A drawing with pins also sends the picture without them. A Reply that has words and no change to the agent's own PNG renders nothing and sends that file. No file is written. The editor stays open while it renders. Once the request is stored, the card goes home without a Copied notice, and a queue opens its next card. A failed rendering sends nothing, and the drawing stays as it is. |
 | Copy on a card | The same rendering for each selected card, unopened. Without a drawing it copies the file. |
-| A card with a drawing, dragged out of the stack | The same rendering, started when the drag begins. A card without a drawing drops its own file. |
+| A card with a drawing, dragged out of the stack | The same rendering as Copy's. It starts when a card is hovered or pressed, one card at a time, and the PNGs of the first three cards with drawings are kept ready. The file is written when the drag begins. A card without a drawing drops its own file. |
 
 - Renderings run off the main thread, one at a time, straight at the output size. The
   largest capture on this Mac is 3102 by 6780 px, about 85 MB as a bitmap.

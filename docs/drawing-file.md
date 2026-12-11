@@ -41,16 +41,17 @@ One file per screenshot, at `~/Library/Application Support/<bundle id>/drawings/
   a person's. It also has `at`, when it was written, in ISO 8601 in UTC to the second, such as
   `2026-11-25T18:04:05Z`. An edit gives it a new `at`. A comment without `at`, as every one written
   before times were kept, or with one that does not read, has no time and is kept. An agent's
-  comment also has `session`, the id of the agent session that wrote it: a Claude Code session id
-  or a Codex thread id, a UUID in lower case. Its client is the one `agentName` names, `claude` or
-  `codex` in any case, and a `session` beside any other `agentName` is not read. `sessionName` is
-  that session's name as the person knows it, its Herdr tab's label or its own name, one line of
-  at most 40 characters. Both are left out when unknown. A comment without them, as every one
-  written before they were kept, or with a `session` that is not a UUID, reads without them and is
-  kept. Neither raises the version. A pin whose ask is done has `resolved`, saying who resolved it
-  and when: `agent` and `agentName` as a comment has them, left out for the person, and `at` as a
-  comment has it. A pin without `resolved` is open. Any value but null reads as resolved, and a field
-  in it that does not read is left out. A file holds at most 99 pins.
+  comment also has `session`, the id of the agent session that wrote it: a Claude Code session id,
+  a Codex thread id or an Antigravity conversation id, a UUID in lower case. Its client is the one
+  `agentName` names, `claude`, `codex` or `antigravity` in any case, and a `session` beside any
+  other `agentName` is not read. `sessionName` is that session's name as the person knows it, its
+  Herdr tab's label or its own name, one line of at most 40 characters. Both are left out when
+  unknown. A comment without them, as every one written before they were kept, or with a `session`
+  that is not a UUID, reads without them and is kept. Neither raises the version. A pin whose ask is
+  done has `resolved`, saying who resolved it and when: `agent` and `agentName` as a comment has
+  them, left out for the person, and `at` as a comment has it. A pin without `resolved` is open. Any
+  value but null reads as resolved, and a field in it that does not read is left out. A file holds
+  at most 99 pins.
 - `pieceNumbers` is a stitch's: where each piece wears its number, as `[x, y, w, h]` in px, so a
   teardrop turns away from it. It is left out when there are none, and does not raise the version.
 - `nextPin` is the number the next pin gets, and is left out at 1. It never goes down while the
@@ -83,8 +84,8 @@ One file per screenshot, at `~/Library/Application Support/<bundle id>/drawings/
   reads every file without them, and a build from before resolved pins every file without one. Such
   a build leaves a newer file alone, as below, rather than writing over what it cannot keep. Copied
   items (`CopiedItems`) take their version the same way.
-- A file with no marks, no pins and no message is removed, with its history, whatever its
-  `nextPin`.
+- A file with no marks, no pins, no stitch piece numbers (`pieceNumbers`) and no message is removed,
+  with its history, whatever its `nextPin`.
 - Builds from different worktrees share this folder. A file whose `version` is newer than the build
   knows is left alone: the image opens without it, and the build never writes over it.
 - Everything read from a file is checked with the same validator as agents' marks. Numbers must be

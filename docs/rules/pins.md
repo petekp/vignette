@@ -28,7 +28,7 @@ stitch's pins. The rest of the pins' rules are one file per topic:
   number turns away from it (`Drawing.pieceNumbers`). `MarkLayers` shows pins with `PinLayer`
   and `MarkRendering` draws them with `Pin.draw`, from the same paths. On a card a pin has its
   own look (`PinShading`): a gradient, a white hairline and a soft shadow. In the editor it is gel
-  (below). A rendering keeps the marks' white edge. `MarkLayers` clusters them as
+  (`pin-gel.md`). A rendering keeps the marks' white edge. `MarkLayers` clusters them as
   `PinPlacement` does at the drawing's own size. A card's teardrops scale with its picture, as a
   rendering's do, and a flight shows the card's clusters. A flight between a card and the editor
   scales each pin about its tip on every frame (`MarkLayers.PinGrowth`), so its size on screen

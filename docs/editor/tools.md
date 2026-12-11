@@ -96,7 +96,7 @@ tool offers to become an area pin.
 | Click | A text mark starts at the click, and typing begins at once. The click is the left end of the first line and its vertical centre. |
 | Press, wait 150 ms, then drag more than 24 screen pt sideways | A text mark whose wrap width is the drag's width, at least 1 em. Vertical movement is ignored. A drag brought back under 24 screen pt before the release is a click. |
 | Typing ends with no text | The text mark is removed. Spaces and empty lines count as no text. |
-| Esc with the Text tool active and nothing being typed | The editor closes |
+| Esc with the Text tool active and nothing being typed | The editor closes, or a pin's popover when one is open |
 
 Typing itself is in [section 5](typing.md).
 

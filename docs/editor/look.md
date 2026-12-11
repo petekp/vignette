@@ -25,7 +25,7 @@ Most numbers below are defaults. The tweaks panel's Editor, Marks and Notes sect
 | Brush | A rectangle with a 1 screen pt stroke, grey at 25% opacity, over a grey fill at 10%. The same rectangle shows the width a Text tool drag sets. |
 | Caret while typing | The colour of the words on the tag |
 | Selected text while typing | Blue background, white letters |
-| Cursors | The system's: a crosshair while drawing, the arrow in Select, the I-beam where a click types, resize cursors on handles, an open hand on arrow dots, a closed hand while moving. On macOS 14, which has no diagonal resize cursor, a corner handle shows the crosshair. |
+| Cursors | The system's, except the Comment tool's, which is the crosshair with a small pin in the person's colour up and to its right: a crosshair while drawing, the arrow in Select, the I-beam where a click types, resize cursors on handles, an open hand on arrow dots, a closed hand while moving. On macOS 14, which has no diagonal resize cursor, a corner handle shows the crosshair. |
 | Behind the image | `#1a1a1a`, so a screenshot's transparent pixels are never see-through: in the editor, on a card and in flight |
 
 Marks and text scale with the zoom. Handles, selection and hover outlines, dots, the brush and hit

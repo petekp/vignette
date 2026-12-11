@@ -13,16 +13,16 @@ for a comment that goes to an agent session as it is posted are in
 | A comment's contextual menu | Delete Comment |
 | A comment, to VoiceOver, as a hint | Edit this comment |
 | Who wrote a comment, beside their avatar and above their words (`PinHoverCard.Words.writer`) | You; Claude, the agent's name capitalized; An agent |
-| A comment's row, to VoiceOver | You: *words*, then Edit this comment |
+| A comment's row, to VoiceOver | The writer, then the time, then a delivery status and its note when it has them, joined by commas, then a colon and the words: You, 1 min. ago: *words*; then Edit this comment |
 | A pin's first comment posted, to VoiceOver | Pin *n* added |
 | A pin, to VoiceOver | Pin 3, area, 2 comments; Pin 1, point, 1 comment; New pin |
 | A selection with pins, to VoiceOver | 2 pins; 1 mark and 2 pins |
 | The rotor and the action | Pins; Add Pin |
 | The offer on a box just drawn, its tooltip and its VoiceOver action (`EditorView.makeCommentLabel`) | Make it a comment |
 | A pin's row in a cluster's or the Comment tool's menu, to VoiceOver (`EditorView.pinListItem`) | Pin 3, area, 2 comments: *first comment* |
-| The Comment tool with pins: its tooltip, its value and action to VoiceOver (`AnnotatorToolbarView.toolTip`, `pinsValue`) | Comment (C). Press again or hold for the pin list; 3 pins; 3 pins, 1 resolved; Show pins |
+| The Comment tool with pins: its tooltip, its value and action to VoiceOver (`ToolbarView.toolTip`, `pinsValue`) | Comment (C). Press again or hold for the pin list; 3 pins; 3 pins, 1 resolved; Show pins |
 | The card a pin opens under the pointer, its writer (`PinHoverCard.Words`) | You; Claude, the agent's name capitalized; An agent |
-| Beside the writer | Pin 3 · 1 min. ago, in `RelativeDateTimeFormatter`'s abbreviated style; Pin 3 for a comment that kept no time |
+| Beside the writer | 1 min. ago, in `RelativeDateTimeFormatter`'s abbreviated style; nothing for a comment that kept no time |
 | Under the first comment's first line, on a pin with replies | 1 reply from Claude; 2 replies from you; 3 replies, from more than one writer |
 | After the replies, on a resolved pin | Resolved by Claude; Resolved by you |
 | The ✓ on an open pin's first comment, its tooltip (`ResolveAction`) | Resolve pin. It turns grey and is left out of copies and Send.; Post your reply and resolve the pin, while the field holds words |

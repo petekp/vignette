@@ -19,7 +19,7 @@ How the editor draws, places, selects and opens a pin. The rest of the pins' rul
   the Comment tool's pointer is the crosshair with a small pin in the person's colour up and to its
   right (`Cursor.comment`), so it is not taken for a shape tool's. The toolbar's Comment tool shows
   the teardrop's outline, a template image as wide and heavy as the symbols beside it
-  (`AnnotatorToolbarView.commentIcon`). A drag that sizes an area keeps
+  (`ToolbarView.commentIcon`). A drag that sizes an area keeps
   the plain crosshair. A new pin blooms out of its tip the first time it shows, from `ui.pinBloomFrom`
   of its size, on a spring that settles in `ui.pinBloomDuration`, which the motion setting scales
   (`EditorPins`). A drag's pin blooms as the drag starts, its tip following the pointer as it grows, and a

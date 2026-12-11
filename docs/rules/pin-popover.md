@@ -8,8 +8,8 @@ the pins' rules are in `pins.md`.
   their name in the label colour, "You" or the agent's capitalized, and, `ui.pinTimeGap` after the name,
   how long ago they wrote, in the small words' colour. The comment's words start `ui.pinWordsGap` under the
   name, so the avatar's size does not move them. The time is said as of when the popover opened and holds still while it is
-  open; a comment with no time (`Pin.Comment.at`) shows none. The words, separators, working row
-  and a resolved pin's "Resolved by …" line start at the name's left edge. So do the field's words and its placeholder while any
+  open; a comment with no time (`Pin.Comment.at`) shows none. The words, separators, the working row's words
+  (its avatar sits in the avatar column) and a resolved pin's "Resolved by …" line start at the name's left edge. So do the field's words and its placeholder while any
   of those rows is shown. The capsule then starts left of that edge by as much as its words are inset inside it, though
   never left of the popover content's edge (`PinPopover.capsuleIndent`). While none is, on a new pin, the capsule starts at the popover content's left edge, so its left
   margin matches its right, since the avatars' column is empty (`PinPopover.showComposerIndent`, called from
