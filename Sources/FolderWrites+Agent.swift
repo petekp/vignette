@@ -17,7 +17,7 @@ extension FolderWrites {
         if origin == nil {
             // Not quoted: the value is the caller's, and the log is not a place for it.
             if Agent.cleanSession(request.session) != nil {
-                Log.write("[add] warning \(name): session= names a session only with agent=claude or agent=codex; Reply on its card will ask where to send")
+                Log.write("[add] warning \(name): session= names a session only with agent=claude, agent=codex or agent=antigravity; Reply on its card will ask where to send")
             } else if !(request.session ?? "").isEmpty {
                 Log.write("[add] warning \(name): session= is not a session id; Reply on its card will ask where to send")
             }

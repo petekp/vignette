@@ -17,7 +17,7 @@ enum SetupInkCopy {
     /// Setup's live ink page, after the line about drawing, when an agent can answer: the one that
     /// will (`ResponderStatus.askLine`).
     static func askLine(agent: AgentClient) -> String {
-        "Then ask \(name(agent)) about it, or send it to a Claude Code or Codex session."
+        "Then ask \(name(agent)) about it, or send it to a Claude Code, Codex or Antigravity session."
     }
 
     /// Why setup asks for Screen Recording, naming the agent that will answer (`ResponderStatus.namedAgent`).

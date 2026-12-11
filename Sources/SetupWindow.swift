@@ -13,7 +13,7 @@ extension Notification.Name {
 
 /// The window a first launch opens: a page per step. Welcome, with the folder permission when macOS
 /// protects the folder; the shortcut, with the Accessibility permission the double tap needs; and
-/// the agent skill, when Claude Code or Codex is on this Mac.
+/// the plugin, for each coding agent on this Mac.
 ///
 /// It exists because of what the permissions cost. macOS gives an app few chances at each dialog,
 /// and one raised during launch, before the user has seen the app, spends the chance on a question

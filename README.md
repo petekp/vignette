@@ -71,7 +71,7 @@ window move with it.
 
 Let go and a note opens beside your ink. Ask a question and Claude or Codex answers on the screen,
 with marks of its own pointing at what it means. It sees only the windows you drew on. Or send your
-ink to a Claude Code or Codex session, as Send sends a drawing.
+ink to a Claude Code, Codex or Antigravity session, as Send sends a drawing.
 
 Live ink is off until you turn it on. Setup offers it, and so does Settings once if you set up an
 earlier version. It needs Accessibility and Screen Recording. An ask to Claude goes through your own
