@@ -88,8 +88,8 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   map the app's state machines and the invalid states found in them. Each is under 5,000 tokens.
 - `Sources/Live*.swift`, `ModifierChord.swift` and `InkStroke.swift` are live ink, drawing on the
   live screen. `docs/live-ink.md` says which file owns which part and links its rules, and
-  `docs/live-ink-checks.md` how to check a change: read them before changing those files, the `vignette` skill's live ink answers, or
-  `media/live-ink-demo/`. `KeyMonitors.swift` waits until the app is trusted for Accessibility, then
+  `docs/live-ink-checks.md` how to check a change: read them before changing those files or the `vignette` skill's live ink answers.
+  `KeyMonitors.swift` waits until the app is trusted for Accessibility, then
   installs the double tap's key monitors and live ink's chord tap, or the chord's monitors when
   the app may not listen to keys or macOS refuses the tap.
 - Before changing live ink's other files (`Ink*`, `SetupInk*.swift`, `Note*.swift`,
