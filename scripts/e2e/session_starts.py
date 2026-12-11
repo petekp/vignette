@@ -6,7 +6,7 @@ import time
 
 import fake_herdr
 from e2e import Failed
-from scenarios import KEY_RETURN, KEY_SPACE, KEY_TAB, click_to_open, close_editor, needs_input, open_editor, push, start
+from steps import KEY_RETURN, KEY_SPACE, KEY_TAB, click_to_open, close_editor, needs_input, open_editor, push, start
 
 
 def send_offers_start(app):

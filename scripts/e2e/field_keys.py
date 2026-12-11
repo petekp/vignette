@@ -7,7 +7,7 @@ import subprocess
 import time
 
 from e2e import PROBE, Failed
-from scenarios import KEY_A, KEY_EQUALS, KEY_RETURN, KEY_ZERO, click_to_open, close_editor, field_has_keys, needs_input, start
+from steps import KEY_A, KEY_EQUALS, KEY_RETURN, KEY_ZERO, click_to_open, close_editor, field_has_keys, needs_input, start
 
 KEY_C, KEY_V, KEY_W, KEY_ESC, KEY_DOWN = 8, 9, 13, 53, 125
 

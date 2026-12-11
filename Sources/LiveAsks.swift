@@ -48,8 +48,8 @@ struct LiveAsks: Equatable {
         var leader: Mark.ID?
         /// The answer's actions, shown as buttons under its reply.
         var actions: [LiveAnswer.Action] = []
-        /// The button the person answered the reply with, which stays checked under it, with the
-        /// rest, all disabled, until the next answer.
+        /// The button of the answer this ask follows that the person used to ask it, until this ask
+        /// is answered. `offersDismiss` reads it.
         var picked: LiveAnswerActions.Pick?
         /// Words typed in Reply's field and not sent, which the field opens with again, even after
         /// its panel was rebuilt while the reply was out of sight.

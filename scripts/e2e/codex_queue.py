@@ -4,7 +4,7 @@ import os
 import time
 
 from e2e import Failed
-from scenarios import KEY_RETURN, capture_sent_card, click_to_open, draw_box, field_has_keys, needs_input, start
+from steps import KEY_RETURN, capture_sent_card, click_to_open, draw_box, field_has_keys, needs_input, start
 
 
 @needs_input
