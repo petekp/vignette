@@ -112,8 +112,8 @@ enum ReplyProtocol {
     /// A frozen reply: the drawing the agent means to send back, with a new reply id, written
     /// once. A retry submits this same bundle again rather than reading the agent's files a second
     /// time. A reply carries no words beyond its marks and its title: an agent answers in its own
-    /// session, where the person is looking. An answer to live ink is the exception, since the
-    /// person is looking at the window.
+    /// session, where the person is looking. An answer to live ink is the exception: its words go on
+    /// the result card (ADR 0023).
     struct Bundle: Equatable {
         let requestID: String
         let replyID: String
@@ -121,8 +121,8 @@ enum ReplyProtocol {
         /// False means the marks go on the request's own fixed image.
         let hasImage: Bool
         let marks: [AgentMark]
-        /// Words and marks drawn on the window live ink was drawn on, its marks found by the words
-        /// they name as the window looks when the reply arrives. Comes without marks or an image.
+        /// Words and marks for the result card of a live ink note, each mark found by the words it
+        /// names in a fresh picture of the note's window. Comes without marks or an image.
         var answer: LiveAnswer? = nil
         /// What the agent says the reply shows, which the editor shows above it. Never with an answer.
         var title: AgentTitle? = nil
@@ -322,8 +322,8 @@ enum ReplyProtocol {
         let acceptance: Acceptance
         var publication: Publication?
         var errorCode: String?
-        /// For an answer to live ink, once it is drawn: the indexes of its marks that were not, on
-        /// the window or on the card it became. The receipt is written again then.
+        /// For an answer to live ink, once its card is made: the indexes of its marks that are not on
+        /// it. The receipt is written again then.
         var notDrawn: [Int]?
 
         enum CodingKeys: String, CodingKey {
