@@ -14,7 +14,7 @@ import time
 import urllib.parse
 
 from e2e import PROBE, Failed
-from scenarios import start
+from steps import start
 
 # x, y, w and h in global top-left points, inside the VM's 1024 by 768 screen.
 PAGE = [150, 140, 660, 360]
