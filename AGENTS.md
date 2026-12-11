@@ -107,7 +107,7 @@ These files hold code for several areas. Read the file for the part you change:
   `editor-and-drawings.md`; `showSending` and the send notices in
   `ThumbnailController+Notices.swift`, `send.md`; `applyTweaks`, `settings.md`.
 - `AnnotationController*.swift`: `open`, `abandon` and `opening`, `annotator.md`; `show`,
-  `landed`, `probeEvents`, `take`, `Removal` and `fitBeforeHide`, `flights-and-presses.md`;
+  `landed`, `probeEvents`, `take`, `removal` and `fitBeforeHide`, `flights-and-presses.md`;
   `moveFrame` and the zoom, `zoom.md`; `offerTyping`, `annotator-toolbar.md`; the title
   (`AnnotationController+Title.swift`), `agent-push.md`; `applyTweaks`, `settings.md`.
 - `AppDelegate*.swift`: `main` and the reply command, `replies.md`; `connections` and Send,
@@ -132,7 +132,7 @@ These files hold code for several areas. Read the file for the part you change:
   leaves `build/`, and an instance running from it, untouched.
   `scripts/build.sh --test` fails when a file in `Sources/` has no filename or glob in this map.
 - `media/trailer/trailer.py all` records the trailer from the current source: it builds a stage copy
-  of the app with its own bundle id, sets up a desktop with the game in Chrome and the trailer's own
+  of the app with its own bundle id, sets up a desktop with Postcard in Chrome and the trailer's own
   Claude Code in Ghostty, with the stage copy's plugin, drives every beat while it records the
   screen, and cuts the result from `beats.toml`. `trailer.py claude` signs that Claude Code in once.
   A take holds the screen for 5 to 8 minutes. `docs/trailer-pipeline-2026-09-26.md` says how.

@@ -7,7 +7,7 @@
 <h1 align="center">Show, don’t prompt.</h1>
 
 Vignette works like the Mac’s screenshot tool, with quicker drawing and a Send button for Claude
-Code and Codex. Your agent can draw on a screenshot and send it back, too.
+Code, Codex and Antigravity. Your agent can draw on a screenshot and send it back, too.
 
 **[Download Vignette](https://github.com/petekp/vignette/releases/latest)**. It’s free and open
 source, for macOS 14 or later. You can try it in your browser at
@@ -33,9 +33,10 @@ shortcut and the newest screenshot opens in the editor.
 
 ### Drawing
 
-Click a card to draw on it. There’s a box, an arrow and a text note, and that’s it. Draw a box or an
-arrow and start typing, and the note goes right next to it. Arrows follow your hand, so they can
-curve around what’s in the way. A stroke that’s nearly straight comes out straight.
+Click a card to draw on it. There’s a box, an arrow, a text note and a pin for comments, and that’s
+it. Draw a box or an arrow and start typing, and the note goes right next to it. Arrows follow your
+hand, so they can curve around what’s in the way. A stroke that’s nearly straight comes out
+straight.
 
 There’s no colour picker. Your marks are red and your agent’s are indigo, so you can tell who drew
 what. A thin white edge keeps every mark readable on dark and light screenshots.
@@ -46,10 +47,10 @@ back later to move, change or delete any mark.
 To draw on several screenshots in a row, select their cards and press Return. Copy or send one and
 the next one opens.
 
-### Sending to Claude Code and Codex
+### Sending to Claude Code, Codex and Antigravity
 
-Draw on a screenshot, type a message if you want, and press Send. It goes to the Claude Code or
-Codex session you were just in. Click the session’s name in the toolbar to pick another.
+Draw on a screenshot, type a message if you want, and press Send. It goes to the Claude Code, Codex
+or Antigravity session you were just in. Click the session’s name in the toolbar to pick another.
 
 Your agent can send you screenshots too, with its own marks on them. You can change its marks like
 your own, and Reply sends your drawing straight back to that session.
@@ -60,6 +61,7 @@ the Agents tab in Settings adds or removes it.
 - Claude Code gets your drawings through the plugin, in any terminal. A session that was already
   open when you installed the plugin needs `/reload-plugins` first.
 - Codex needs the Codex app or its command-line tool.
+- Antigravity needs the Antigravity app.
 
 ### Live ink
 
@@ -97,11 +99,11 @@ Open the disk image and drag Vignette to Applications. Apple has notarized the a
 
 The first launch opens a short setup:
 
-- If macOS saves your screenshots to the Desktop, Documents or Downloads, allow Vignette to read
-  that folder. macOS asks once.
+- If macOS saves your screenshots to the Desktop, Documents, Downloads, iCloud Drive, a cloud
+  storage folder or another disk, allow Vignette to read that folder. macOS asks once.
 - Pick the shortcut. The double tap needs Accessibility permission. A key combination needs none.
 - Choose whether to use live ink. It needs Accessibility and Screen Recording.
-- If Claude Code or Codex is installed, choose whether to add the Vignette plugin.
+- If Claude Code, Codex or Antigravity is installed, choose whether to add the Vignette plugin.
 
 While Vignette runs, it turns off macOS’s floating thumbnail and shows its own. Quitting Vignette
 turns macOS’s thumbnail back on.

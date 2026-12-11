@@ -30,8 +30,8 @@ new message matches the ones already there. Change a message here and in the cod
 ## Release notes
 
 Release notes are for people who use Vignette. Give the gist of what they will notice, in a few
-short bullets: a bold name and one sentence. Leave out wording changes, internal rework, and how
-anything works inside.
+short bullets of one sentence each, as `docs/releasing.md` says. Leave out wording changes, internal
+rework, and how anything works inside.
 
 ## Messages
 
@@ -235,9 +235,10 @@ a launch that set a bad file aside, and then both warnings show, Settings not sa
 
 ### The menu bar menu's warnings, when the screenshots folder can't be read
 
-The menu lists these first, with a warning sign, among the things it can fix. A folder that fails to
-read for a reason other than a refusal shows after `ui.unreadableFolderSeconds`. It is greyed,
-since there is nothing to click. The line under the title shows on macOS 14.4 and later.
+The menu lists these under its switches, after a separator, with a warning sign, among the things it
+can fix. A folder that fails to read for a reason other than a refusal shows after
+`ui.unreadableFolderSeconds`. It is greyed, since there is nothing to click. The line under the
+title shows on macOS 14.4 and later.
 
 | When | Menu item | Line under it | The intro's popover, alone |
 | --- | --- | --- | --- |

@@ -29,9 +29,10 @@ while it is on.
 
 Pete wants Send to be first-class and Done to stop being ambiguous, and proposed comments pinned to
 the image, as in Figma, that agents leave and answer too. Part of it is built: Copy in place of
-Done on Return, a message field, Send on Cmd+Return with a target beside it, and Reply on an
-agent's card (`docs/send-and-reply-2026-09-24.md`). What is left: the comments, listed to the right
-of the image, the tools in a rail on the left, and session tabs in place of the single target.
+Done on Return, a message field, Send on Cmd+Return with a target beside it, Reply on an
+agent's card (`docs/send-and-reply-2026-09-24.md`), and comments pinned to the image as pins
+(`docs/rules/pins.md`), which open in a popover. What is left: the tools in a rail on the left, and
+session tabs in place of the single target.
 `docs/annotator-redesign-2026-09-24.md` has what is decided, what is open and a mockup. It is
 paused until Pete picks it up again, and it would change the site's pitch and the recordings.
 
@@ -150,19 +151,13 @@ the source of truth and delete `project.yml`. Not decided. What it would cost:
 - `scripts/build.sh` and `scripts/run.sh` read the scheme name out of `project.yml`.
 - AGENTS.md documents the generate step in several places.
 
-Waits on two things, either way:
-
-- Xcode 27. This Mac has 26.3 and no other Xcode, and Xcode 26 cannot open a `.xcproj`.
-- XcodeGen emitting the format, if `project.yml` stays. Tuist's XcodeProj has an experimental
-  pull request for it (tuist/XcodeProj#1177). XcodeGen itself has nothing yet. Until then there is
-  no path from `project.yml` to a `.xcproj` at all.
+Xcode 27 is the repo's minimum already (`docs/building.md`), so the format is readable here. What
+still waits is XcodeGen emitting the format, if `project.yml` stays. Tuist's XcodeProj has an
+experimental pull request for it (tuist/XcodeProj#1177). XcodeGen itself has nothing yet. Until
+then there is no path from `project.yml` to a `.xcproj` at all.
 
 ## Discussed, not decided
 
-- Drawing on the live screen, both directions: an agent pointing at a window, an element, or a
-  phrase on the real screen (demoed 2026-09-18, source in docs/live-screen-demo/), and a person
-  drawing on the live screen so the agent gets a crop plus what the mark is on.
-  docs/live-screen-2026-09-18.md has the demos, the three anchors, the limits, and the tradeoffs.
 - A drawing's marks as text for an agent: one line per mark with its kind and its position as a
   fraction of the image, from a command or on the clipboard beside the PNG. That is enough to crop
   the marked region from the original; a crop per mark would follow. Pete: keep using the app and
@@ -173,11 +168,9 @@ Waits on two things, either way:
 
 ## Known costs, left alone
 
-- Opening the stack reads one extended attribute per card on the main thread (`Agent.of`), about
-  4 µs each on APFS. The card already reads each file's pixel size on the same path. If
-  online-only Dropbox placeholders at a large `recentCount` ever make it show, read the attribute
-  where the thumbnail decodes, off the main thread, and let the badge appear with the image.
+- Opening the stack reads extended attributes per card on the main thread (`Agent.of`,
+  `Agent.sender`, `Agent.sent` and the origin). Reading `Agent.of` alone took about 4 µs on APFS.
+  The card already reads each file's pixel size on the same path. If online-only Dropbox
+  placeholders at a large `recentCount` ever make it show, read the attributes where the thumbnail
+  decodes, off the main thread, and let the badge appear with the image.
   Measure on the real folder first.
-- A stitch draws a piece with an orientation flag unturned, and skips that piece's marks, because
-  the drawing's size is the turned one. `Rendering` applies the flag; `Stitch` does not. Only an
-  image pushed through `add` can carry one: screenshots never do. Pete, 2026-09-23: left for now.
