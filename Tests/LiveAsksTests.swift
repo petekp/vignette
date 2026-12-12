@@ -1268,7 +1268,7 @@ final class LiveAsksTests: XCTestCase {
                 XCTAssertTrue(toResponder.dropFirst().allSatisfy { $0.phase != .asking }, fail("only the oldest is with the responder"))
                 XCTAssertEqual(Set(after.asks.map(\.id)).count, after.asks.count, fail("each ask once"))
                 for ask in after.asks { XCTAssertTrue(after.noteInk.isDisjoint(with: ask.about), fail("no ask's ink is the note's")) }
-                for ask in after.asks where ask.phase == .answered { XCTAssertNil(ask.picked, fail("an answer's buttons are enabled")) }
+                for ask in after.asks where ask.phase == .answered { XCTAssertNil(ask.picked, fail("an answered ask holds no pick")) }
                 let underWay = after.asks.filter(\.isUnderWay)
                 XCTAssertEqual(after.pulsing, underWay.reduce(into: Set<Mark.ID>()) { $0.formUnion($1.about); if let say = $1.say { $0.insert(say.id) } },
                                fail("what pulses is what the asks under way are about, and their replies"))
