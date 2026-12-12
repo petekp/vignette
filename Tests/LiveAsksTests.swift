@@ -396,7 +396,7 @@ final class LiveAsksTests: XCTestCase {
         _ = reduce(&a, .answered(reply: next, actions: [LiveAnswer.Action("Undo")], findings: [[loop.id]], shown: [next.id, loop.id], for: follow))
         XCTAssertEqual(a.ask(follow)?.phase, .answered)
         XCTAssertEqual(a.ask(follow)?.say, next)
-        XCTAssertNil(a.ask(follow)?.picked, "the next answer's buttons are enabled")
+        XCTAssertNil(a.ask(follow)?.picked, "the answered ask offers its × again")
         XCTAssertEqual(a.ask(follow)?.actions, [LiveAnswer.Action("Undo")])
         XCTAssertEqual(a.ask(follow)?.findings, [[loop.id]])
         XCTAssertTrue(a.isAnswer(next.id) && a.isAnswer(loop.id))
