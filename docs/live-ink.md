@@ -40,7 +40,7 @@ The names in brackets are `// MARK:` sections.
 
 ## Checking a change
 
-`docs/live-ink-checks.md` has the unit tests, the script that opens the note and the demo takes.
+`docs/live-ink-checks.md` has the unit tests and the script that opens the note.
 
 ## Rules
 

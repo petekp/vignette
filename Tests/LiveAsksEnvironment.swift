@@ -267,8 +267,7 @@ final class LiveAsksEnvironment {
         run(send(.arrived(.sentToSession(ink: ink), for: id)))
     }
 
-    /// A press on an answer's panel. Its buttons are enabled only on an answer, and the panel shows
-    /// only while the reply does (`shownReply`).
+    /// A press on an answer's panel, which shows only while the reply does (`shownReply`).
     func respond() {
         let answers = asks.asks.filter { ask in
             guard ask.phase == .answered, let said = ask.say else { return false }

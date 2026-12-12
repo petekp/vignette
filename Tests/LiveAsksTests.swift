@@ -396,7 +396,7 @@ final class LiveAsksTests: XCTestCase {
         _ = reduce(&a, .answered(reply: next, actions: [LiveAnswer.Action("Undo")], findings: [[loop.id]], shown: [next.id, loop.id], for: follow))
         XCTAssertEqual(a.ask(follow)?.phase, .answered)
         XCTAssertEqual(a.ask(follow)?.say, next)
-        XCTAssertNil(a.ask(follow)?.picked, "the next answer's buttons are enabled")
+        XCTAssertNil(a.ask(follow)?.picked, "the answered ask offers its × again")
         XCTAssertEqual(a.ask(follow)?.actions, [LiveAnswer.Action("Undo")])
         XCTAssertEqual(a.ask(follow)?.findings, [[loop.id]])
         XCTAssertTrue(a.isAnswer(next.id) && a.isAnswer(loop.id))
@@ -1268,7 +1268,7 @@ final class LiveAsksTests: XCTestCase {
                 XCTAssertTrue(toResponder.dropFirst().allSatisfy { $0.phase != .asking }, fail("only the oldest is with the responder"))
                 XCTAssertEqual(Set(after.asks.map(\.id)).count, after.asks.count, fail("each ask once"))
                 for ask in after.asks { XCTAssertTrue(after.noteInk.isDisjoint(with: ask.about), fail("no ask's ink is the note's")) }
-                for ask in after.asks where ask.phase == .answered { XCTAssertNil(ask.picked, fail("an answer's buttons are enabled")) }
+                for ask in after.asks where ask.phase == .answered { XCTAssertNil(ask.picked, fail("an answered ask holds no pick")) }
                 let underWay = after.asks.filter(\.isUnderWay)
                 XCTAssertEqual(after.pulsing, underWay.reduce(into: Set<Mark.ID>()) { $0.formUnion($1.about); if let say = $1.say { $0.insert(say.id) } },
                                fail("what pulses is what the asks under way are about, and their replies"))
