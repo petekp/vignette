@@ -101,7 +101,7 @@ final class LiveInk {
     /// The conversation that takes a note's place, once the note has settled into its look.
     private var handingTo: [LiveAsks.Ask.ID: Mark.ID] = [:]
     /// Who each ask goes to: the agent, and how the conversation's row names it.
-    private var answerers: [LiveAsks.Ask.ID: (agent: AgentClient, name: String?)] = [:]
+    private(set) var answerers: [LiveAsks.Ask.ID: (agent: AgentClient, name: String?)] = [:]
     /// What each ask to the responder sends, from when its packet came until the asks before it end
     /// (`LiveAsks.Effect.send`).
     private var held: [LiveAsks.Ask.ID: LiveResponder.Ask] = [:]
@@ -848,7 +848,7 @@ final class LiveInk {
     typealias ShownReply = (popover: ReplyPopover, note: CGRect)
 
     /// `ask`'s reply, while it is up.
-    private func shownReply(of ask: LiveAsks.Ask) -> ShownReply? {
+    func shownReply(of ask: LiveAsks.Ask) -> ShownReply? {
         guard let say = ask.say, asks.answer(of: say.id) == ask.id, !asks.isFinishing(say.id),
               let popover = windows.popover(of: say.id) ?? surfaces.lazy.compactMap({ $0.overlay.popover(of: say.id) }).first,
               let note = popover.globalFrame
@@ -916,7 +916,7 @@ final class LiveInk {
         }
     }
 
-    private func hideDismissButton() {
+    func hideDismissButton() {
         dismissButton?.hide()
         dismissButton = nil
         dismissing = nil
@@ -950,39 +950,10 @@ final class LiveInk {
         }
     }
 
-    private func hideActions(of id: LiveAsks.Ask.ID) {
+    func hideActions(of id: LiveAsks.Ask.ID) {
         guard let panel = actionsPanels.removeValue(forKey: id) else { return }
         point(at: nil, of: id)
         panel.hide()
-    }
-
-    /// The pointer is on one of ask `id`'s actions, or nil when it left them: the marks it acts on
-    /// stand out and the rest of that answer's findings fade, so "Header only" shows which. One that
-    /// acts on every mark changes nothing.
-    private func point(at action: LiveAnswer.Action?, of id: LiveAsks.Ask.ID) {
-        let findings = asks.ask(id)?.findings ?? []
-        let all = Set(findings.joined())
-        let lit = action?.marks.map { Set($0.flatMap { $0 < findings.count ? findings[$0] : [] }) } ?? all
-        windows.light(lit, among: all)
-    }
-
-    /// The person answered ask `id`'s reply, with one of its actions or with words typed after Reply:
-    /// the words go to the responder as a follow-up ask about the same ink, in its turn. The
-    /// conversation stays where it is, with their words as its question and no answer yet, as a first
-    /// ask's does, and it and the ink carry the thinking light until the next answer fills it.
-    private func respond(_ words: String, by pick: LiveAnswerActions.Pick, to id: LiveAsks.Ask.ID) {
-        Log.write("[live-ink] \(pick == .reply ? "reply typed" : "action picked") words=\(words.count) id=\(id)")
-        hideDismissButton()
-        point(at: nil, of: id)
-        guard let answered = asks.ask(id), let said = answered.say, shownReply(of: answered) != nil,
-              let agent = answerers[id]?.agent else { return }
-        hideActions(of: id)
-        // A new ask starts from the reply where it is now. Refused, it puts the answer back.
-        guard var reply = marks.first(where: { $0.id == said.id }) else { return }
-        reply.quote = words
-        reply.notice = nil
-        reply = LiveAnswerLayout.grown(reply, to: "", sizes: answerSizes)
-        ask(words, to: agent, following: reply, picked: pick)
     }
 
     // MARK: Answering
