@@ -245,11 +245,11 @@ Reads a Codex session's rollout file to say whether the session is waiting, busy
 
 ### LiveNotePopover (implicit)
 
-Owner: `LiveNotePopover.swift`. Tests: `DestinationChoiceTests.testALiveNoteKeepsItsWholeListAndItsTargetOverALaterPartialAnswer` (its session list), `SessionMenuFilingTests.testALiveNoteWordsItsTargetAgainWhenAStartRowArrivesAndTheTargetStays` (its target's words).
+Owner: `LiveNotePopover.swift`. Tests: `DestinationChoiceTests.testALiveNoteKeepsItsWholeListAndItsTargetOverALaterPartialAnswer` (its session list), `SessionMenuFilingTests.testALiveNoteWordsItsTargetAgainWhenAStartRowArrivesAndTheTargetStays` (its target's words), `DestinationChoiceTests.testALiveNoteNamesTheRuleItsTargetStartedOn` (the rule it starts on).
 
 The note panel a person types into. Created at `showNote` (`LiveInk+Note.swift`).
 
-**States**: flags `revealed`, `sent`, `closing`, `handingOver`, `standsAside`, `menuOpen`, `opened`, plus `inkOpacity`, `target`, `handPick`, `candidates`.
+**States**: flags `revealed`, `sent`, `closing`, `handingOver`, `standsAside`, `menuOpen`, `opened`, plus `inkOpacity`, `target`, and `choice` (`TargetChoice`: the hand pick, the list, what the note knows of its window in `facts`, and the rule the target started on).
 
 **Transitions**
 

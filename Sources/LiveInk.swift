@@ -40,6 +40,8 @@ final class LiveInk {
     /// The working sessions Send can reach, newest first, as the candidates found so far: once from
     /// the kept lists, then again as each client's fresh answer arrives.
     var listSessions: ((@escaping (DestinationChoice.Candidates) -> Void) -> Void)?
+    /// Send's kept pick while it holds, which a note starts on when it is newer than the note before.
+    var keptPick: (() -> DestinationChoice.KeptPick?)?
     /// Sends a note to a session through Send, as the card it becomes, which calls the session `title`,
     /// and answers on the main thread with the request and the session it reached, or why it was refused.
     var sendNote: ((NoteCard, AgentDestination, _ title: String, _ message: String,
@@ -115,8 +117,8 @@ final class LiveInk {
     var noteBeforeHold: (note: LiveNotePopover, words: String, place: PopoverPlace?)?
     /// The note is sent because the person stopped talking (`liveInkSendWhenQuiet`).
     var sendingOnRelease = false
-    /// The note's target picked last, which the next note starts on.
-    var lastTarget: LiveNotePopover.Target?
+    /// The target the note before was sent to, and when, which the next note starts from.
+    var lastTarget: LiveNotePopover.Sent?
     /// The asks since the screen was last cleared, and each mark's part in them.
     var asks = LiveAsks()
     /// An answer's steps still to show, each a mark and its label, and the window they go on. One is
@@ -590,7 +592,7 @@ final class LiveInk {
     /// (`LiveNotePopover.start`). A script's `live-ink-ask` with no session asks it.
     var noteAgent: AgentClient {
         note?.target.responder
-            ?? LiveNotePopover.start(pick: nil, handPicked: nil, conversing: responders.conversing, responders: responders.offers, list: []).agent
+            ?? LiveNotePopover.start(.nothingListed, handPicked: nil, conversing: responders.conversing, responders: responders.offers).target.agent
     }
 
     /// Asks the responder about the new ink, with `words` as its note, or about the ink asked about
@@ -753,7 +755,7 @@ final class LiveInk {
             case .success(let (request, reached)):
                 Log.write("[live-ink] sent to a session request=\(request) marks=\(card.marks.count)")
                 // A row that starts a session is remembered as the session it started, so Return on the next note does not start another.
-                if self.lastTarget == .session(session) { self.lastTarget = .session(reached) }
+                self.lastTarget?.replace(session, with: reached)
                 let effects = self.asks.reduce(.arrived(.sentToSession(ink: Set(person.map(\.id))), for: id))
                 if effects == [.withdraw] {
                     Log.write("[live-ink] note withdrawn request=\(request)")
@@ -833,7 +835,8 @@ final class LiveInk {
                 panel?.reveal()
                 return
             }
-            let scene = self.scene(frame: glance.frame, page: glance.page, text: glance.text)
+            let scene = self.scene(frame: glance.frame, page: glance.page?.area, text: glance.text)
+            self.learn(glance.page, for: panel, on: newest.id)
             if let place = LiveAnswerLayout.noteHang(LiveNotePopover.placementSize, for: newest, scene: scene) { self.hang(panel, from: newest, at: place) }
             panel.reveal()
         }
@@ -1582,35 +1585,7 @@ final class LiveInk {
         inking.forEach { $0.overlay.showPen(points, longest: longest, markStyle: markStyle) }
     }
 
-    /// Starts the responder the note this ink goes to will be aimed at, so its first answer does not
-    /// wait for a cold start. A note to a session starts no process, and a tap starts none. Called on
-    /// every move of a stroke; `prepare` starts the process only once. With no note open, it is the
-    /// one the next note will start on, which needs the sessions listed: once a chord hold, while a
-    /// responder a note could start on has no process, and decided on the first complete answer. The
-    /// note opens with that listing, and gets its later answers.
-    private func prepareResponderForStroke() {
-        if let note {
-            if let client = note.target.responder { responders.prepare(client) }
-            return
-        }
-        if lastTarget?.session == nil, let client = responders.conversing { return responders.prepare(client) }
-        guard listing?.hold != inkings, responders.anyToStart else { return }
-        let listing = LiveInkHoldListing(hold: inkings)
-        self.listing = listing
-        guard let listSessions else { return prepareNextNote(from: nil) }
-        listSessions { [weak self] candidates in
-            guard let self, self.listing === listing else { return }
-            if listing.answer(candidates) { prepareNextNote(from: candidates) }
-        }
-    }
-
     var listing: LiveInkHoldListing?
-
-    private func prepareNextNote(from candidates: DestinationChoice.Candidates?) {
-        let client = LiveNotePopover.startingResponder(listed: candidates, remembered: lastTarget?.session,
-                                                       conversing: responders.conversing, among: responders.offers)
-        if let client { responders.prepare(client) }
-    }
 
     private func strokeEnded(_ points: [CGPoint], on surface: Surface) {
         let before = newInk.count

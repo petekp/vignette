@@ -114,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         listOlderShots()
         connectAnnotator()
         thumbnail.onTakesScreen = { [weak self] in self?.liveInk.standAside() }
-        liveInk.listSessions = { [weak self] answer in self?.sessions.list(answer) }
+        connectSessions(to: liveInk)
         liveInk.sendNote = { [weak self] note, destination, title, message, done in
             guard let self else { return done(.failure(ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason))) }
             noteCards.send(note, to: destination, titled: title, message: message, done: done)

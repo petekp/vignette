@@ -32,8 +32,8 @@ extension LiveInk {
             note.takeKeys()
             return true
         }
-        let offered = lastTarget ?? .responder(noteAgent)
-        let panel = LiveNotePopover(at: first, target: offered)
+        let offered = lastTarget?.target ?? .responder(noteAgent)
+        let panel = LiveNotePopover(at: first, target: offered, facts: noteFacts())
         panel.offer(responders.offers, conversing: responders.conversing)
         // It opens with the sessions this hold listed, and gets their later answers, or lists them itself.
         let held = listing?.hold == inkings ? listing : nil
@@ -49,7 +49,7 @@ extension LiveInk {
             let byThePointer = self.noteHangsAtPointer && self.asks.noteInk.isEmpty
             self.stopListening()
             self.letGoOfNotePanel()
-            self.lastTarget = target
+            self.lastTarget = LiveNotePopover.Sent(target: target, at: Date())
             let session = target.session.map { (destination: $0, title: title) }
             let note = panel.flatMap { panel in panel.shownPlace.map { (panel: panel, place: $0, tag: panel.tagFrame) } }
             // A note by the pointer with no words has nothing to ask, and only closes.

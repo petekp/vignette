@@ -14,18 +14,18 @@ why Codex answers too. `docs/live-ink.md` has the rest of live ink's rules, and
 | Whether each can answer, which live ink, Settings and setup all read | `ResponderStatus.swift`, from each driver's `availability()` and `problem(_:)` |
 | Codex's sign-in | `CodexSignIn.swift`, and its row in Settings and setup in `ResponderStatus.swift` |
 | The note's target and its menu | `LiveNoteTarget.swift`, `LiveNotePopover.swift` |
+| Where the note's target starts (`docs/live-ink-sessions.md`) | `DestinationChoice+LiveNote.swift`, `LiveInk+NoteStart.swift`, `LivePageServer.swift` |
 | The prompt both share, and how much of a reply is shown | `LiveResponderPrompt.swift`, `LiveAnswerReply.swift` |
 
 ## Which one answers
 
-- A note's target starts on the first of these (`LiveNotePopover.start`):
-  1. The session the note before it was sent to.
-  2. The responder picked by hand on this note.
-  3. The responder the last ask went to, until the ink is cleared (`LiveResponders.conversing`).
-  4. The responder of the agent used last, among those that can answer
+- A note's target starts on a session when one of the rules in `docs/live-ink-sessions.md`
+  applies. Otherwise it starts on the first of these responders (`LiveNotePopover.start`):
+  1. The responder the last ask went to, until the ink is cleared (`LiveResponders.conversing`).
+  2. The responder of the agent used last, among those that can answer
      (`DestinationChoice.responder`). This is the same rule Send uses for "used last".
-  5. The first running session, since only a person starts one.
-  6. The first responder, which then says why it cannot answer.
+  3. The first running session, since only a person starts one.
+  4. The first responder, which then says why it cannot answer.
 - So a conversation never moves to the other agent by itself. The target menu lists both
   responders above the sessions, as "Claude, on the screen" and "Codex, on the screen", so a person
   can aim one note at the other. A reply from an answer's button or its Reply field goes to the

@@ -58,7 +58,8 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `DimPanel.swift`, read `docs/rules/annotator.md`.
 - Before changing `AnnotatorToolbar*.swift`, `ToolbarOffer.swift` or `HeldToolLetter.swift`, read
   `docs/rules/annotator-toolbar.md`. Before changing `DestinationChoice.swift`, `AgentApp.swift` or
-  where Send starts, read `docs/rules/send-start.md`; `SessionMenu*.swift`, `InboxModStore.swift` or
+  where Send starts, read `docs/rules/send-start.md`; `DestinationChoice+LiveNote.swift`, where a live ink note starts,
+  `docs/live-ink-sessions.md`; `SessionMenu*.swift`, `InboxModStore.swift` or
   the target, `docs/rules/session-menu.md`. Read `docs/rules/send.md` for what Send does.
 - Before changing `Zoom.swift` or `AnnotatorZoom*.swift`, read `docs/rules/zoom.md`.
 - Before changing the editor, a mark, a pin or a drawing (`Editor*.swift`, `Drawing.swift`, `DrawingFile.swift`,

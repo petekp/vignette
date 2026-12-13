@@ -65,3 +65,38 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   sends a drawing, with the words and where the ink is in the line, or with no ink the pointer
   in percent of the picture when on it (`LivePacket.sessionLine`). The client's answer goes to the
   note's card, as a send's does.
+
+## Where a note's target starts
+
+A new note's target starts on the first of these that applies (`DestinationChoice+LiveNote.swift`,
+ADR 0037). The note logs which one, once, when it is sent or first picked by hand:
+`[live-ink] note target session reason=page`.
+
+1. The target picked by hand on this note (`hand`). A hand-picked session missing from a complete
+   list shows the responder, as before.
+2. A target the person chose lately. That is the session or responder the note before was sent to
+   (`note-before`), or Send's kept pick (`kept`): the session picked by hand in Send's menu and sent
+   to in the last 10 minutes (`DestinationChoice.KeptPick`). When both apply, the newer one wins.
+   While the newer one's session may still be listed, the note waits for it on the responder.
+   The note before's session follows a `/clear` to the session that took its place. A responder
+   counts here only until the ink is cleared (`LiveResponders.conversing`), so a conversation still
+   never moves to the other agent by itself.
+3. The session building the page the ink is on (`page`). The window's URL must be an `http` or
+   `https` page at `localhost`, `127.0.0.1` or `[::1]` that names a port. Vignette finds the
+   process listening on that port and the folder it works in (`LivePageServer`, with libproc,
+   off the main thread, from the glance the note reads as it opens). The note starts on the one
+   running session whose place is the same checkout: the same repository and the same worktree,
+   from any subfolder (`DestinationChoice.sameCheckout`). With two such sessions, or none, or a
+   server in Docker or outside a repository, this rule does not apply.
+4. Herdr's focus (`herdr`), only when the ink is on the Herdr app's own window: the session in its
+   focused pane, else the one session in its focused tab, as Send reads it. Only Claude Code
+   sessions are read there (`DestinationChoice.markedByHerdr`).
+5. The responder (`responder`), as `docs/live-ink-responders.md` says: the one the last ask went
+   to until the ink is cleared, else the agent used last. With no responder able to answer, the
+   first running session (`newest`).
+
+Rules 3 and 4 wait until every client has answered the listing, since a later answer could add a
+second session in the checkout. The note can therefore open on the responder and move to the
+page's session a moment later, before the person picks. The kept pick and the note before's
+session are asked for by id (`SessionListing.readByID`), since Codex and Antigravity list only the
+sessions used last.
