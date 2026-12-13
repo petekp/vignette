@@ -69,7 +69,8 @@ enum SessionPlaces {
                 if !gone.isEmpty, case .repository(let name, _, _, let worktree?, let rest)? = shaped(),
                    name == checkout.mainFolder.lastPathComponent {
                     place = .repository(name: name, root: checkout.mainFolder.path, remote: remote, worktree: worktree, subfolder: rest)
-                    return Found(place: place, branch: nil)
+                    let worktreeOnDisk = checkout.worktree == worktree ? directory.path : nil
+                    return Found(place: place, branch: nil, checkoutFolder: worktreeOnDisk)
                 }
                 return Found(place: place, branch: branch(of: checkout), checkoutFolder: directory.path)
             }

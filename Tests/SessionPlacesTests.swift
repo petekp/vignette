@@ -61,6 +61,8 @@ final class SessionPlacesTests: XCTestCase {
         XCTAssertEqual(inCodex.place, .repository(name: "evercars", root: canonical(main), worktree: SessionPlaces.codexWorktree, subfolder: nil))
         XCTAssertNil(inCodex.branch)
         XCTAssertEqual(inCodex.checkoutFolder, canonical(codex), "a Codex worktree's own folder, though its place names no folder")
+        let goneInCodex = SessionPlaces.resolve(folder: codex.appendingPathComponent("gone").path, home: home.path, environment: [:])
+        XCTAssertEqual(goneInCodex.checkoutFolder, canonical(codex), "a folder gone from a worktree that is still there")
     }
 
     func testTheDefaultBranchFallsBackToMainThenMaster() throws {
