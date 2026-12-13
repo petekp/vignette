@@ -213,9 +213,11 @@ _Avoid_: Target
 
 **Destination choice**:
 Vignette's pick of the session Send or a live ink note starts on, before the person picks one, and
-the order Send's menu lists the sessions in. A note starts on the session the note before it was
-sent to. When there is none, or it is not found again, the note starts on a responder, which is
-not a destination.
+the order Send's menu lists the sessions in. A note starts on the first of these that applies: its
+own hand pick, the newer of the note before's target and the kept pick, the one session in the
+checkout serving the page the ink is on, and Herdr's focused session when the ink is on Herdr's
+window. Else it starts on a responder, which is not a destination. `docs/live-ink-sessions.md` holds
+the order.
 _Avoid_: Default target
 
 **Kept pick**:
