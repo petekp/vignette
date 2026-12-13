@@ -113,7 +113,8 @@ struct StartableSessions: Sendable {
         let project = (folder as NSString).lastPathComponent
         rows.append(AgentDestination(id: SessionStart.newRowID(folder: folder), name: project.isEmpty ? "New session" : "New session in \(project)",
                                      detail: project, address: .claudeSession(""), lastUsed: lastUsed, place: found.place,
-                                     branch: found.branch, hasOwnName: false, folder: folder, start: .new(folder: folder)))
+                                     branch: found.branch, checkoutFolder: found.checkoutFolder, hasOwnName: false, folder: folder,
+                                     start: .new(folder: folder)))
         return rows
     }
 
@@ -300,6 +301,6 @@ extension AgentDestination {
     func sent(as record: ScreenshotRequests.Record) -> AgentDestination {
         guard start != nil else { return self }
         return AgentDestination(id: record.destinationID, name: name, detail: detail, address: record.address, lastUsed: lastUsed,
-                                place: place, branch: branch, hasOwnName: hasOwnName, folder: folder)
+                                place: place, branch: branch, checkoutFolder: checkoutFolder, hasOwnName: hasOwnName, folder: folder)
     }
 }

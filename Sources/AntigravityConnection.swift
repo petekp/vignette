@@ -169,6 +169,7 @@ struct AntigravityConnection: AgentConnection {
             lastUsed: conversation.updated,
             place: found.place,
             branch: found.branch,
+            checkoutFolder: found.checkoutFolder,
             started: conversation.created,
             turn: AntigravityServer.turn(of: conversation.runState),
             hasOwnName: named != nil)

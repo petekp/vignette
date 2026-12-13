@@ -106,26 +106,39 @@ final class LiveNoteChoiceTests: XCTestCase {
     }
 
     func testALiveNoteStartsOnTheOneSessionInTheCheckoutServingThePage() {
-        let root = Self.project
-        func session(_ id: String, worktree: String?, client: AgentAddress? = nil) -> AgentDestination {
+        let root = Self.project, worktree = "/Users/p/Code/worktrees/vignette/live-ink"
+        func session(_ id: String, in checkout: String?, worktree: String? = nil, client: AgentAddress? = nil) -> AgentDestination {
             AgentDestination(id: id, name: "x", detail: root, address: client ?? .claudeSession(id),
-                             place: .repository(name: "vignette", root: root, worktree: worktree, subfolder: nil))
+                             place: .repository(name: "vignette", root: root, worktree: worktree, subfolder: nil), checkoutFolder: checkout)
         }
-        let main = session("m", worktree: nil), tree = session("t", worktree: "live-ink")
-        let page = DestinationChoice.NoteFacts(page: .repository(name: "vignette", root: root, worktree: "live-ink", subfolder: "site"))
-        XCTAssertEqual(note([main, tree], .remembered(nil), facts: page).pick?.id, "t", "its worktree, from any subfolder")
+        let main = session("m", in: root), tree = session("t", in: worktree, worktree: "live-ink")
+        let page = DestinationChoice.NoteFacts(pageCheckout: worktree)
+        XCTAssertEqual(note([main, tree], .remembered(nil), facts: page).pick?.id, "t")
         XCTAssertEqual(note([main, tree], .remembered(nil), facts: page).noteStart, .page)
         XCTAssertNil(note([main], .remembered(nil), facts: page).pick, "another worktree of the repository is not it")
-        XCTAssertNil(note([tree, session("u", worktree: "live-ink", client: .codexThread(uuid: "u"))], .remembered(nil), facts: page).pick,
+        XCTAssertNil(note([tree, session("u", in: worktree, client: .codexThread(uuid: "u"))], .remembered(nil), facts: page).pick,
                      "two sessions in the checkout: neither")
         XCTAssertNil(note([tree], .remembered(nil), facts: page, complete: false).pick, "not before every client has answered")
         XCTAssertEqual(note([main, tree], .remembered(main), facts: page).pick?.id, "m", "the session it was sent to comes first")
-        let folder = AgentDestination(id: "f", name: "x", detail: "~/Notes", address: .claudeSession("f"), place: .folder(fromHome: "~/Notes"))
-        XCTAssertNil(note([folder], .remembered(nil), facts: .init(page: .folder(fromHome: "~/Notes"))).pick, "a folder is no checkout")
+        XCTAssertNil(note([session("f", in: nil)], .remembered(nil), facts: page).pick, "a session in no checkout")
         let herdr = HerdrFocus(pane: "p", tab: "t", agents: [.init(pane: "p", session: "m", tab: "t")])
         var both = page
         both.onHerdr = true
         XCTAssertEqual(note([main, tree], .remembered(nil), facts: both, herdr: herdr).pick?.id, "t", "the page comes before herdr's focus")
+    }
+
+    func testTwoCheckoutsWhosePlacesReadAlikeAreNotOneCheckout() {
+        func session(_ id: String, in checkout: String, worktree: String) -> AgentDestination {
+            AgentDestination(id: id, name: "x", detail: "vignette", address: .codexThread(uuid: id),
+                             place: .repository(name: "vignette", root: Self.project, worktree: worktree, subfolder: nil),
+                             checkoutFolder: checkout)
+        }
+        let codex = session("c", in: "/Users/p/.codex/worktrees/7799/vignette", worktree: SessionPlaces.codexWorktree)
+        let codexPage = DestinationChoice.NoteFacts(pageCheckout: "/Users/p/.codex/worktrees/6684/vignette")
+        XCTAssertNil(note([codex], .remembered(nil), facts: codexPage).pick, "another Codex worktree of the repository")
+        let menu = session("w", in: "/Users/p/Code/vignette/.worktrees/menu", worktree: "menu")
+        let menuPage = DestinationChoice.NoteFacts(pageCheckout: "/Users/p/Code/worktrees/vignette/menu")
+        XCTAssertNil(note([menu], .remembered(nil), facts: menuPage).pick, "another worktree with the same folder name")
     }
 
     func testALiveNoteNamesTheRuleItsTargetStartedOn() {

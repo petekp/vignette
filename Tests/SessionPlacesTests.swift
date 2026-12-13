@@ -33,6 +33,7 @@ final class SessionPlacesTests: XCTestCase {
         let inMain = SessionPlaces.resolve(folder: main.appendingPathComponent("apps/pdk-ui").path, home: home.path)
         XCTAssertEqual(inMain.place, .repository(name: "evercars", root: canonical(main), worktree: nil, subfolder: "apps/pdk-ui"))
         XCTAssertNil(inMain.branch, "the default branch is not shown")
+        XCTAssertEqual(inMain.checkoutFolder, canonical(main))
 
         let inHidden = SessionPlaces.resolve(folder: main.appendingPathComponent("apps/pdk-ui/.hidden").path, home: home.path)
         XCTAssertEqual(inHidden.place, .repository(name: "evercars", root: canonical(main), worktree: nil, subfolder: "apps/pdk-ui"))
@@ -45,9 +46,11 @@ final class SessionPlacesTests: XCTestCase {
         let inWorktree = SessionPlaces.resolve(folder: worktree.path, home: home.path)
         XCTAssertEqual(inWorktree.place, .repository(name: "evercars", root: canonical(main), worktree: "live-ink", subfolder: nil))
         XCTAssertEqual(inWorktree.branch, "live-ink")
+        XCTAssertEqual(inWorktree.checkoutFolder, canonical(worktree))
 
         let goneInside = SessionPlaces.resolve(folder: main.appendingPathComponent(".claude/worktrees/agent-1").path, home: home.path)
         XCTAssertEqual(goneInside.place, .repository(name: "evercars", root: canonical(main), worktree: "agent-1", subfolder: nil))
+        XCTAssertNil(goneInside.checkoutFolder, "a worktree that is gone")
 
         let codex = try makeFolder("home/.codex/worktrees/6684/evercars", in: base)
         let codexGitdir = main.appendingPathComponent(".git/worktrees/evercars1")
@@ -57,6 +60,7 @@ final class SessionPlacesTests: XCTestCase {
         let inCodex = SessionPlaces.resolve(folder: codex.path, home: home.path, environment: [:])
         XCTAssertEqual(inCodex.place, .repository(name: "evercars", root: canonical(main), worktree: SessionPlaces.codexWorktree, subfolder: nil))
         XCTAssertNil(inCodex.branch)
+        XCTAssertEqual(inCodex.checkoutFolder, canonical(codex), "a Codex worktree's own folder, though its place names no folder")
     }
 
     func testTheDefaultBranchFallsBackToMainThenMaster() throws {

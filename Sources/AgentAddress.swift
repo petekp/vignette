@@ -108,6 +108,8 @@ struct AgentDestination: Equatable, Identifiable {
     /// The checked-out branch when it is not the repository's default. Nil on the default branch,
     /// on a detached `HEAD`, and when it could not be read.
     var branch: String? = nil
+    /// The checkout's own top-level folder (`SessionPlaces.Found.checkoutFolder`).
+    var checkoutFolder: String? = nil
     /// The name of the Herdr tab the session runs in.
     var hostLabel: String? = nil
     /// Its terminal's `fleet.role` (`HerdrFocus.loggedRole`).

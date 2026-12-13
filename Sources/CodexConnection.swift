@@ -73,6 +73,7 @@ struct CodexConnection: AgentConnection {
             lastUsed: thread.recencyAt,
             place: found.place,
             branch: found.branch,
+            checkoutFolder: found.checkoutFolder,
             started: thread.createdAt)
     }
 

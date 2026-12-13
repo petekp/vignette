@@ -85,9 +85,11 @@ ADR 0037). The note logs which one, once, when it is sent or first picked by han
    `https` page at `localhost`, `127.0.0.1` or `[::1]` that names a port. Vignette finds the
    process listening on that port and the folder it works in (`LivePageServer`, with libproc,
    off the main thread, from the glance the note reads as it opens). The note starts on the one
-   running session whose place is the same checkout: the same repository and the same worktree,
-   from any subfolder (`DestinationChoice.sameCheckout`). With two such sessions, or none, or a
-   server in Docker or outside a repository, this rule does not apply.
+   running session working in the same checkout, from any subfolder: the checkout's own top-level
+   folder is the same (`SessionPlaces.Found.checkoutFolder`). Two Codex worktrees of one
+   repository, or two worktrees whose folders have the same name, are different checkouts. With
+   two such sessions, or none, or a server in Docker or outside a repository, this rule does not
+   apply.
 4. Herdr's focus (`herdr`), only when the ink is on the Herdr app's own window: the session in its
    focused pane, else the one session in its focused tab, as Send reads it. Only Claude Code
    sessions are read there (`DestinationChoice.markedByHerdr`).
