@@ -5,7 +5,7 @@ import Foundation
 /// this file and its tests. It takes facts and answers the pick. Send's facts are the sessions listed
 /// so far, herdr's focus, the agent's app that was in front, the kept pick and the session that showed
 /// the image, and it marks why it
-/// starts where it does. A note's fact is its own pick, and it reads neither herdr's focus nor an agent's app.
+/// starts where it does. A live ink note's are in `DestinationChoice+LiveNote.swift`.
 enum DestinationChoice {
     /// Who is asking, and the facts only that asker uses.
     enum Asker {
@@ -14,16 +14,8 @@ enum DestinationChoice {
         /// the kept pick while it holds (`KeptPick`). `last` is the session the image last
         /// exchanged with, the one its pin comments go to (`AppDelegate.lastSession`).
         case send(cameFrom: (client: AgentClient, shown: String?)?, kept: AgentDestination? = nil, last: LastSession? = nil)
-        /// The live ink note. It reads neither herdr's focus nor an agent's app.
-        case liveNote(LiveNotePick)
-    }
-
-    /// The live ink note's own pick, a fact the note keeps. Nil is no session: the responder.
-    enum LiveNotePick: Equatable {
-        /// Nobody has picked on this note yet: the target the note before it was sent to.
-        case remembered(AgentDestination?)
-        /// The person picked on this note.
-        case byHand(AgentDestination?)
+        /// The live ink note, with what it knows of the ink (`DestinationChoice+LiveNote.swift`).
+        case liveNote(LiveNotePick, NoteFacts = NoteFacts())
     }
 
     /// The session the image last exchanged with (`CommentTarget.last`). `showedIt` is true when it
@@ -80,6 +72,8 @@ enum DestinationChoice {
         /// Every client answered afresh, and its agent listed sessions without the kept pick's, so the
         /// kept pick has ended. An agent that listed none may have failed to answer.
         var keptIsGone = false
+        /// For a live ink note, the rule that picked `pick`; nil when none did and the note starts on a responder.
+        var noteStart: NoteStart? = nil
 
         /// Before any client has answered.
         static let nothingListed = Answer(list: [], complete: false, decided: false, pick: nil)
@@ -136,40 +130,17 @@ enum DestinationChoice {
         switch asker {
         case .send(let cameFrom, let kept, let last):
             return choose(forSend: candidates, cameFrom: cameFrom, kept: kept, last: last)
-        case .liveNote(let pick):
-            let list = unmarked(candidates)
-            return Answer(list: list, complete: candidates.complete, decided: true,
-                          pick: start(pick, in: list, startable: candidates.startable, complete: candidates.complete),
-                          startable: candidates.startable)
+        case .liveNote(let pick, let facts):
+            return choose(forNote: candidates, pick: pick, facts: facts)
         }
     }
 
-    private static func unmarked(_ candidates: Candidates) -> [AgentDestination] {
+    static func unmarked(_ candidates: Candidates) -> [AgentDestination] {
         candidates.destinations.map { destination in
             var cleared = destination
             cleared.focus = nil
             return cleared
         }
-    }
-
-    /// Where a live ink note starts. A hand pick stays while the list, or the sessions Vignette can
-    /// start, has its id, or may still list it, before every client has answered; the session
-    /// remembered from the note before is found again, even after `/clear`, among the running ones.
-    private static func start(_ pick: LiveNotePick, in list: [AgentDestination], startable: [AgentDestination],
-                              complete: Bool) -> AgentDestination? {
-        switch pick {
-        case .byHand(let session?): return (list + startable).first { $0.id == session.id } ?? (complete ? nil : session)
-        case .remembered(let session?): return again(session, in: list)
-        case .byHand(nil), .remembered(nil): return nil
-        }
-    }
-
-    /// `session` again in `list`: by its id, or, after `/clear` gave it a new id, as the one session
-    /// of its agent in its project. Never by `project`, which falls back to the agent's name.
-    private static func again(_ session: AgentDestination, in list: [AgentDestination]) -> AgentDestination? {
-        if let same = list.first(where: { $0.id == session.id }) { return same }
-        let alike = list.filter { $0.client == session.client && !$0.detail.isEmpty && $0.detail == session.detail }
-        return alike.count == 1 ? alike[0] : nil
     }
 
     /// Send's pick from the candidates found so far. `cameFrom` is the agent's own app that was in
@@ -242,7 +213,7 @@ enum DestinationChoice {
     /// such as a browser or a shell beside the session you are working with (observed 2026-09-24),
     /// passes the focus to the one agent in its tab; a tab with two says nothing about which one.
     /// Only `markedByHerdr`'s sessions are marked.
-    private static func marked(_ list: [AgentDestination], herdr: HerdrFocus?) -> [AgentDestination] {
+    static func marked(_ list: [AgentDestination], herdr: HerdrFocus?) -> [AgentDestination] {
         guard let herdr else { return list }
         let focusedAgent = herdr.agents.first { $0.pane == herdr.pane }
         let inTab = herdr.agents.filter { !herdr.tab.isEmpty && $0.tab == herdr.tab }

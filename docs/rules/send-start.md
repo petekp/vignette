@@ -1,6 +1,7 @@
 # Where Send starts
 
 This file says which session the toolbar's target starts on. The bar is in `annotator-toolbar.md`.
+A live ink note's target starts by its own rules, in `docs/live-ink-sessions.md`.
 
 - Send starts first on the image's last session, the one its pin comments go to
   (`live-comments.md`, `AppDelegate.lastSession`), so the bar and the popover name the same

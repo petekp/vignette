@@ -45,12 +45,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     }
     /// The title a card sent to the target shows, as the target is shown now (`SessionMenu.cardTitle`).
     private var targetTitle = ""
-    /// The note's own pick, which each session list resolves: the session picked last until the
-    /// person picks by hand, then their pick. Only the person changes it: a hand-picked session missing
-    /// from a list shows the responder, and comes back when a later list has it.
-    private var ownPick: DestinationChoice.LiveNotePick { handPick.map { .byHand($0.session) } ?? .remembered(remembered) }
-    private let remembered: AgentDestination?
-    private var handPick: Target?
+    private var choice: TargetChoice
 
     private let hanging = HangingPopover(reshow: .fadingThrough, alpha: 0)
     private var popover: NSPopover { hanging.popover }
@@ -66,8 +61,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// Where the caret was when the note lost the keys, which it takes back with them.
     private var caret: NSRange?
     private var sessions: [AgentDestination] = []
-    /// The list shown, which a change in whether Claude can answer resolves again.
-    private var candidates: DestinationChoice.Candidates?
     private(set) var closing = false
     var promptWaiting: Task<Void, Never>?
     /// Waiting to look as the conversation does before handing over to it, which `fadeAway` can stop.
@@ -85,10 +78,10 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
 
     /// A note for `place`, in global top-left points, which shows once hung (`hang`): out of sight until
     /// `reveal`, but with the keys, so what the person types meanwhile is in it when it shows.
-    init(at place: PopoverPlace, target: Target = .responder(.claude)) {
+    init(at place: PopoverPlace, target: Target = .responder(.claude), facts: DestinationChoice.NoteFacts = .init()) {
         self.place = place
         self.target = target
-        remembered = target.session
+        choice = TargetChoice(starting: target, facts: facts)
         super.init()
         let controller = NSViewController()
         controller.view = content
@@ -197,11 +190,19 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
 
     /// The sessions after the responder, from answers `DestinationChoice` lets in.
     func setSessions(_ candidates: DestinationChoice.Candidates) {
-        guard !sent, !closing, DestinationChoice.replacesList(candidates.complete, over: self.candidates?.complete == true) else { return }
-        self.candidates = candidates
-        let answer = DestinationChoice.choose(candidates, for: .liveNote(ownPick))
-        sessions = answer.sessions
-        let found = Self.start(pick: answer.pick, handPicked: handPick?.responder, conversing: conversing, responders: responders, list: answer.list)
+        guard !sent, !closing, choice.take(candidates) else { return }
+        resolve()
+    }
+
+    /// What the note knows of where its ink is, which resolves its start again.
+    var facts: DestinationChoice.NoteFacts {
+        get { choice.facts }
+        set { if !sent, !closing, newValue != choice.facts { choice.facts = newValue; resolve() } }
+    }
+
+    private func resolve() {
+        guard !sent, !closing, let (found, listed) = choice.resolve(conversing: conversing, responders: responders) else { return }
+        sessions = listed
         if found == target { wordTarget() } else { show(found) }
     }
 
@@ -211,7 +212,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         self.responders = responders
         self.conversing = conversing
         show(target)
-        if let candidates { setSessions(candidates) }
+        resolve()
     }
 
     /// Fades out without a word to the callbacks, giving the keys back when it has them.
@@ -327,9 +328,17 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     }
 
     private func pick(_ target: Target) {
+        logStart()
         show(target)
-        handPick = target
-        Log.write("[live-ink] note target \(target.responder.map { "responder agent=\($0.rawValue)" } ?? "session")")
+        choice.handPick = target
+        Log.write("[live-ink] note target \(target.logName) reason=hand")
+    }
+
+    /// Logs once which rule the note started on, before the person picks or the note is sent.
+    private func logStart() {
+        guard !choice.logged else { return }
+        choice.logged = true
+        Log.write("[live-ink] note target \(target.logName) reason=\(choice.reason.rawValue)")
     }
 
     private func show(_ target: Target) {
@@ -352,6 +361,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         let words = content.field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard words.isEmpty || mayAsk?() != false else { return NSSound.beep() }
         let (target, title) = (target, targetTitle)
+        logStart()
         if words.isEmpty { dismiss() } else { showSent() }
         onAsk?(words, target, title)
     }

@@ -53,6 +53,9 @@ struct HerdrFocus: Equatable, Sendable {
         return delegateRole
     }
 
+    /// The Herdr app's bundle id.
+    static let bundleID = "dev.herdr.app"
+
     /// How long each read may take. Each answered in 5 to 20 ms (measured 2026-11-12). The focus is
     /// read in Claude Code's listing job, so a read that hangs holds back Send's target.
     static let readTimeout: TimeInterval = 1

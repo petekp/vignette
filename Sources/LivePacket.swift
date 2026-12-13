@@ -143,7 +143,7 @@ struct LivePacket: @unchecked Sendable {
     /// note keeps clear of. Vision finds the boxes in a tenth of the time it takes to read them well.
     struct Glance: Sendable {
         let frame: CGRect
-        let page: CGRect?
+        let page: Page?
         let text: [CGRect]
     }
 
@@ -247,7 +247,7 @@ struct LivePacket: @unchecked Sendable {
                            width: $0.width * frame.width, height: $0.height * frame.height)
                 }
                 let read = Date()
-                let page = await found.value.page?.area
+                let page = await found.value.page
                 Log.write("[live-ink] glanced ms capture=\(Int(captured.timeIntervalSince(started) * 1000)) text=\(Int(read.timeIntervalSince(started) * 1000)) page=\(Int(Date().timeIntervalSince(started) * 1000)) lines=\(text.count)")
                 glanced(Glance(frame: frame, page: page, text: text))
             }

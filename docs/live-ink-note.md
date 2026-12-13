@@ -39,8 +39,8 @@ The note that ink gets, where it hangs, speaking while drawing, and the numbers 
   Down does. Return asks about the ink no ask has been about, or, with none, about the
   ink asked about last, or by the pointer, about the window under
   it. A follow-up from an answer's button or its Reply field is about what its ask was
-  about, never the note's ink, and the note stays with its words. ⌘⌫ deletes the typed line, as in any text field. Its target starts on the one picked last, else a
-  responder (`docs/live-ink-responders.md` says which), and lists the sessions Send lists after the
+  about, never the note's ink, and the note stays with its words. ⌘⌫ deletes the typed line, as in any text field. Its target starts on a session chosen lately, the session building the page, or a
+  responder (`docs/live-ink-sessions.md` says which), and lists the sessions Send lists after the
   responders. Tab picks the next target in that list and
   Shift+Tab the one before, round from either end, without opening it. Down opens it. Return settles the note into the look of
   the conversation over 0.18 s (`NoteContent.settle`): the target's button loses its background and

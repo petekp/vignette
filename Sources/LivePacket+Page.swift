@@ -1,20 +1,23 @@
 import AppKit
 
 extension LivePacket {
-    /// The window's document or page, from Accessibility: its `AXDocument`, or the `AXURL` of a web
-    /// area within a few levels of it. Nil when the app gives neither, or without the permission.
     /// Where a window's content comes from, and a browser's page area.
     struct Page {
+        /// The window's document or page, from Accessibility: its `AXDocument`, or the `AXURL` of a
+        /// web area within a few levels of it. Nil when the app gives neither, or without the permission.
         var location: String?
         var area: CGRect?
+        /// The app whose window it is.
+        var owner: pid_t
     }
 
-    /// The window at `frame`'s document or page, from Accessibility.
-    static func page(pid: pid_t, frame: CGRect) -> Page? {
-        guard AXIsProcessTrusted() else { return nil }
+    /// The window at `frame`'s document or page, from Accessibility, in app `pid`.
+    static func page(pid: pid_t, frame: CGRect) -> Page {
+        let unread = Page(owner: pid)
+        guard AXIsProcessTrusted() else { return unread }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.1)
-        guard let windows = WindowAccessibility.attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
+        guard let windows = WindowAccessibility.attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return unread }
         let window = windows.first { window in
             guard let position = WindowAccessibility.attribute(window, kAXPositionAttribute),
                   let size = WindowAccessibility.attribute(window, kAXSizeAttribute) else { return false }
@@ -23,7 +26,7 @@ extension LivePacket {
             AXValueGetValue(size as! AXValue, .cgSize, &extent)
             return abs(origin.x - frame.minX) < 2 && abs(origin.y - frame.minY) < 2 && abs(extent.width - frame.width) < 2
         }
-        guard let window else { return nil }
+        guard let window else { return unread }
         let document = (WindowAccessibility.attribute(window, kAXDocumentAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 }
         var queue: [(AXUIElement, Int)] = [(window, 0)], visited = 0
         while !queue.isEmpty, visited < 200 {
@@ -31,12 +34,12 @@ extension LivePacket {
             visited += 1
             if WindowAccessibility.attribute(element, kAXRoleAttribute) as? String == "AXWebArea" {
                 let url = (WindowAccessibility.attribute(element, kAXURLAttribute) as? URL)?.absoluteString
-                return Page(location: url ?? document, area: area(of: element)?.intersection(frame))
+                return Page(location: url ?? document, area: area(of: element)?.intersection(frame), owner: pid)
             }
             guard depth < 8, let children = WindowAccessibility.attribute(element, kAXChildrenAttribute) as? [AXUIElement] else { continue }
             queue += children.map { ($0, depth + 1) }
         }
-        return document.map { Page(location: $0) }
+        return Page(location: document, owner: pid)
     }
 
     /// An element's frame, in global top-left points.

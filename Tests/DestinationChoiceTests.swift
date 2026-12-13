@@ -6,9 +6,9 @@ final class DestinationChoiceTests: XCTestCase {
         AgentDestination(id: id, name: name, detail: detail, address: .claudeSession(id))
     }
 
-    private func note(_ list: [AgentDestination], _ pick: DestinationChoice.LiveNotePick, complete: Bool = true,
-                      fresh: Bool = true, herdr: HerdrFocus? = nil) -> DestinationChoice.Answer {
-        DestinationChoice.choose(.init(destinations: list, complete: complete, fresh: fresh, herdr: herdr), for: .liveNote(pick))
+    private func note(_ list: [AgentDestination], _ pick: DestinationChoice.LiveNotePick, facts: DestinationChoice.NoteFacts = .init(),
+                      complete: Bool = true, fresh: Bool = true, herdr: HerdrFocus? = nil) -> DestinationChoice.Answer {
+        DestinationChoice.choose(.init(destinations: list, complete: complete, fresh: fresh, herdr: herdr), for: .liveNote(pick, facts))
     }
 
     /// A live ink note starts on the session it was sent to last, found again by its id or, after
@@ -68,18 +68,86 @@ final class DestinationChoiceTests: XCTestCase {
         XCTAssertEqual(note.sessionCount, 1, "a complete answer replaces the list")
     }
 
-    /// A live ink note reads neither herdr's focus nor marks its list, although Send, given the same
-    /// candidates, starts on the focused session.
-    func testALiveNoteIgnoresHerdrsFocus() {
+    func testALiveNoteReadsHerdrsFocusOnlyWhenItsInkIsOnHerdrsWindow() {
         let a = Self.claude("a"), b = Self.claude("b")
         let herdr = HerdrFocus(pane: "p", tab: "t", agents: [.init(pane: "p", session: "b", tab: "t")])
+        let onHerdr = DestinationChoice.NoteFacts(onHerdr: true)
         let send = DestinationChoice.choose(.init(destinations: [a, b], complete: true, fresh: true, herdr: herdr),
                                             for: .send(cameFrom: nil))
         XCTAssertEqual(send.pick?.id, "b", "Send starts on herdr's focus")
-        XCTAssertNil(note([a, b], .remembered(nil), herdr: herdr).pick, "the note keeps the responder")
-        XCTAssertEqual(note([a, b], .remembered(a), herdr: herdr).pick?.id, "a", "and the session it was sent to")
-        XCTAssertEqual(note([a, b], .remembered(nil), herdr: herdr).list.map(\.focus), [nil, nil],
+        XCTAssertNil(note([a, b], .remembered(nil), herdr: herdr).pick, "ink on another window keeps the responder")
+        XCTAssertEqual(note([a, b], .remembered(nil), facts: onHerdr, herdr: herdr).pick?.id, "b", "ink on Herdr's window")
+        XCTAssertEqual(note([a, b], .remembered(nil), facts: onHerdr, herdr: herdr).noteStart, .herdr)
+        XCTAssertNil(note([a, b], .remembered(nil), facts: onHerdr, complete: false, herdr: herdr).pick,
+                     "not before every client has answered")
+        XCTAssertEqual(note([a, b], .remembered(a), facts: onHerdr, herdr: herdr).pick?.id, "a", "the session it was sent to comes first")
+        XCTAssertEqual(note([a, b], .remembered(nil), facts: onHerdr, herdr: herdr).list.map(\.focus), [nil, nil],
                        "the note's list carries no focus")
+    }
+
+    func testALiveNoteStartsOnTheNewerOfTheNoteBeforesTargetAndTheKeptPick() {
+        let a = Self.claude("a"), b = Self.claude("b", detail: "/Users/p/Code/other")
+        let now = Date()
+        let kept = DestinationChoice.KeptPick(session: b, sentAt: now)
+        XCTAssertEqual(note([a, b], .remembered(a), facts: .init(rememberedAt: now - 60, kept: kept)).pick?.id, "b",
+                       "a send after the note before")
+        XCTAssertEqual(note([a, b], .remembered(a), facts: .init(rememberedAt: now + 60, kept: kept)).pick?.id, "a",
+                       "a note after the send")
+        XCTAssertEqual(note([a, b], .remembered(nil), facts: .init(kept: kept)).noteStart, .kept, "with no note before")
+        let toResponder = note([a, b], .remembered(nil), facts: .init(rememberedAt: now + 60, kept: kept))
+        XCTAssertNil(toResponder.pick, "a newer note to a responder whose conversation is on the screen keeps the responder")
+        XCTAssertEqual(toResponder.noteStart, .noteBefore)
+        XCTAssertNil(note([a], .remembered(nil), facts: .init(kept: kept)).noteStart, "a kept pick that is not listed")
+        XCTAssertNil(note([a], .remembered(a), facts: .init(rememberedAt: now - 60, kept: kept), complete: false).pick,
+                     "a newer kept pick that may still be listed")
+        XCTAssertEqual(note([b], .remembered(a), facts: .init(rememberedAt: now - 60, kept: kept), complete: false).pick?.id, "b")
+        XCTAssertEqual(note([a, b], .remembered(Self.claude("c", detail: "/x")), facts: .init(rememberedAt: now + 60, kept: kept)).pick?.id,
+                       "b", "the note before's session gone, the kept pick")
+    }
+
+    func testALiveNoteStartsOnTheOneSessionInTheCheckoutServingThePage() {
+        let root = Self.project
+        func session(_ id: String, worktree: String?, client: AgentAddress? = nil) -> AgentDestination {
+            AgentDestination(id: id, name: "x", detail: root, address: client ?? .claudeSession(id),
+                             place: .repository(name: "vignette", root: root, worktree: worktree, subfolder: nil))
+        }
+        let main = session("m", worktree: nil), tree = session("t", worktree: "live-ink")
+        let page = DestinationChoice.NoteFacts(page: .repository(name: "vignette", root: root, worktree: "live-ink", subfolder: "site"))
+        XCTAssertEqual(note([main, tree], .remembered(nil), facts: page).pick?.id, "t", "its worktree, from any subfolder")
+        XCTAssertEqual(note([main, tree], .remembered(nil), facts: page).noteStart, .page)
+        XCTAssertNil(note([main], .remembered(nil), facts: page).pick, "another worktree of the repository is not it")
+        XCTAssertNil(note([tree, session("u", worktree: "live-ink", client: .codexThread(uuid: "u"))], .remembered(nil), facts: page).pick,
+                     "two sessions in the checkout: neither")
+        XCTAssertNil(note([tree], .remembered(nil), facts: page, complete: false).pick, "not before every client has answered")
+        XCTAssertEqual(note([main, tree], .remembered(main), facts: page).pick?.id, "m", "the session it was sent to comes first")
+        let folder = AgentDestination(id: "f", name: "x", detail: "~/Notes", address: .claudeSession("f"), place: .folder(fromHome: "~/Notes"))
+        XCTAssertNil(note([folder], .remembered(nil), facts: .init(page: .folder(fromHome: "~/Notes"))).pick, "a folder is no checkout")
+        let herdr = HerdrFocus(pane: "p", tab: "t", agents: [.init(pane: "p", session: "m", tab: "t")])
+        var both = page
+        both.onHerdr = true
+        XCTAssertEqual(note([main, tree], .remembered(nil), facts: both, herdr: herdr).pick?.id, "t", "the page comes before herdr's focus")
+    }
+
+    func testALiveNoteNamesTheRuleItsTargetStartedOn() {
+        let a = Self.claude("a")
+        let both: [LiveNotePopover.Responder] = [.claude, .codex]
+        var choice = LiveNotePopover.TargetChoice(starting: .responder(.claude), facts: .init(rememberedAt: Date()))
+        XCTAssertNil(choice.resolve(conversing: .codex, responders: both), "nothing to start on before a list")
+        XCTAssertTrue(choice.take(.init(destinations: [a], complete: true, fresh: true)))
+        XCTAssertEqual(choice.resolve(conversing: .codex, responders: both)?.target, .responder(.codex),
+                       "the responder the note before went to, while its conversation is on the screen")
+        XCTAssertEqual(choice.reason, .noteBefore)
+        choice.facts = .init()
+        XCTAssertEqual(choice.resolve(conversing: nil, responders: both)?.target, .responder(.claude), "else the agent used last")
+        XCTAssertEqual(choice.reason, .responder)
+        choice.handPick = .session(a)
+        XCTAssertEqual(choice.resolve(conversing: nil, responders: both)?.target, .session(a))
+        XCTAssertEqual(choice.reason, .responder, "a hand pick leaves the rule the note started on")
+        let unable = LiveNotePopover.Responder(client: .claude, name: "Claude", problem: "Not signed in.", canPick: false)
+        var none = LiveNotePopover.TargetChoice(starting: .responder(.claude))
+        _ = none.take(.init(destinations: [a], complete: true, fresh: true))
+        XCTAssertEqual(none.resolve(conversing: nil, responders: [unable])?.target, .session(a), "no responder can answer")
+        XCTAssertEqual(none.reason, .newest)
     }
 
     private static func codex(_ id: String) -> AgentDestination {
