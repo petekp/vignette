@@ -25,6 +25,10 @@ enum SessionPlaces {
         /// The checked-out branch when it is not the repository's default; nil on the default
         /// branch, on a detached `HEAD`, and when nothing could be read.
         var branch: String?
+        /// The checkout's own top-level folder, canonical: the main checkout's or a worktree's. Two
+        /// checkouts can share a `place`, as every Codex worktree of a repository does. Nil when the
+        /// folder is in no checkout on disk.
+        var checkoutFolder: String? = nil
     }
 
     /// What the worktrees Codex makes are called, since their folder's name is the repository's.
@@ -65,9 +69,10 @@ enum SessionPlaces {
                 if !gone.isEmpty, case .repository(let name, _, _, let worktree?, let rest)? = shaped(),
                    name == checkout.mainFolder.lastPathComponent {
                     place = .repository(name: name, root: checkout.mainFolder.path, remote: remote, worktree: worktree, subfolder: rest)
-                    return Found(place: place, branch: nil)
+                    let worktreeOnDisk = checkout.worktree == worktree ? directory.path : nil
+                    return Found(place: place, branch: nil, checkoutFolder: worktreeOnDisk)
                 }
-                return Found(place: place, branch: branch(of: checkout))
+                return Found(place: place, branch: branch(of: checkout), checkoutFolder: directory.path)
             }
             directory.deleteLastPathComponent()
         }

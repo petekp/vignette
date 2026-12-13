@@ -14,14 +14,14 @@ enum LivePageServer {
         return port
     }
 
-    /// The checkout serving `location`: the place of every process listening on its port, resolved as
-    /// a session's folder is. Nil for a page this Mac does not serve, when no process Vignette can read
-    /// listens on its port, or when the listeners work in different checkouts or in none, as a server
-    /// in Docker does.
-    static func checkout(serving location: String) -> Place? {
+    /// The top-level folder of the checkout serving `location`, where every process listening on its
+    /// port works, resolved as a session's folder is (`SessionPlaces.Found.checkoutFolder`). Nil for a
+    /// page this Mac does not serve, when no process Vignette can read listens on its port, or when the
+    /// listeners work in different checkouts or in none, as a server in Docker does.
+    static func checkoutFolder(serving location: String) -> String? {
         guard let port = localPort(of: location) else { return nil }
-        let places = listeners(on: port).compactMap(folder(of:)).map { SessionPlaces.resolve(folder: $0).place }
-        guard let first = places.first, places.allSatisfy({ DestinationChoice.sameCheckout($0, first) }) else { return nil }
+        let folders = listeners(on: port).compactMap(folder(of:)).map { SessionPlaces.resolve(folder: $0).checkoutFolder }
+        guard let first = folders.first ?? nil, folders.allSatisfy({ $0 == first }) else { return nil }
         return first
     }
 

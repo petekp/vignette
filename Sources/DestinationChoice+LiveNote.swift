@@ -19,9 +19,9 @@ extension DestinationChoice {
         var rememberedAt: Date?
         /// Send's kept pick while it holds.
         var kept: KeptPick?
-        /// The checkout of the process serving the page the ink is on, when this Mac serves it
-        /// (`LivePageServer`).
-        var page: Place?
+        /// The top-level folder of the checkout whose process serves the page the ink is on, when this
+        /// Mac serves it (`LivePageServer`).
+        var pageCheckout: String?
         /// The ink is on the Herdr app's own window. Herdr keeps its focused pane while its window is
         /// behind, so its focus says where the person works only then.
         var onHerdr = false
@@ -84,8 +84,8 @@ extension DestinationChoice {
         }
         // Until every client has answered, a second match may still come.
         guard !waiting else { return (nil, nil) }
-        if let page = facts.page {
-            let serving = list.filter { sameCheckout($0.place, page) }
+        if let page = facts.pageCheckout {
+            let serving = list.filter { $0.checkoutFolder == page }
             if serving.count == 1 { return (serving[0], .page) }
         }
         if facts.onHerdr, let focused = herdrFocused(in: list, herdr: candidates.herdr) { return (focused, .herdr) }
@@ -98,14 +98,6 @@ extension DestinationChoice {
         let marked = marked(list, herdr: herdr)
         guard let focused = marked.first(where: { $0.focus == .pane }) ?? marked.first(where: { $0.focus == .tab }) else { return nil }
         return list.first { $0.id == focused.id }
-    }
-
-    /// Whether two places are one checkout: the same repository and the same worktree of it, in any
-    /// subfolder. A folder with no repository is no checkout.
-    static func sameCheckout(_ a: Place, _ b: Place) -> Bool {
-        guard case .repository(_, let rootA?, _, let worktreeA, _) = a,
-              case .repository(_, let rootB?, _, let worktreeB, _) = b else { return false }
-        return rootA == rootB && worktreeA == worktreeB
     }
 
     /// `session` again in `list`: by its id, or, after `/clear` gave it a new id, as the one session

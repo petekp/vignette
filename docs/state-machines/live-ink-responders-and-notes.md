@@ -245,7 +245,7 @@ Reads a Codex session's rollout file to say whether the session is waiting, busy
 
 ### LiveNotePopover (implicit)
 
-Owner: `LiveNotePopover.swift`. Tests: `DestinationChoiceTests.testALiveNoteKeepsItsWholeListAndItsTargetOverALaterPartialAnswer` (its session list), `SessionMenuFilingTests.testALiveNoteWordsItsTargetAgainWhenAStartRowArrivesAndTheTargetStays` (its target's words), `DestinationChoiceTests.testALiveNoteNamesTheRuleItsTargetStartedOn` (the rule it starts on).
+Owner: `LiveNotePopover.swift`. Tests: `LiveNoteChoiceTests.testALiveNoteKeepsItsWholeListAndItsTargetOverALaterPartialAnswer` (its session list), `SessionMenuFilingTests.testALiveNoteWordsItsTargetAgainWhenAStartRowArrivesAndTheTargetStays` (its target's words), `LiveNoteChoiceTests.testALiveNoteNamesTheRuleItsTargetStartedOn` (the rule it starts on).
 
 The note panel a person types into. Created at `showNote` (`LiveInk+Note.swift`).
 
@@ -263,8 +263,9 @@ The note panel a person types into. Created at `showNote` (`LiveInk+Note.swift`)
 | `handingOver` | `fadeAway` | `closing`, `handingOver = false` | closes; the delayed `ready` does not run (`handingOver = false`, `guard handingOver`) |
 | any | `dismiss` | `closing` | closes |
 | `closing` or `sent` | `put`, `takeKeys`, `send`, `hang`, `follow`, `standAside`, `setSessions` | — (ignored) | — |
-| `candidates` complete | `setSessions` with an incomplete answer, such as the first answer of the listing a return of the keys starts | — (ignored, `DestinationChoice.replacesList`) | — |
-| `candidates` nil or incomplete, or the answer complete | `setSessions` | `candidates` replaced | the list and the target chosen again (`DestinationChoice.choose`); a target that stays is worded again over the new list (`wordTarget`), its prompt untouched |
+| `choice.candidates` complete | `setSessions` with an incomplete answer, such as the first answer of the listing a return of the keys starts | — (ignored, `DestinationChoice.replacesList`) | — |
+| `choice.candidates` nil or incomplete, or the answer complete | `setSessions` | `choice.candidates` replaced | the list and the target chosen again (`DestinationChoice.choose`); a target that stays is worded again over the new list (`wordTarget`), its prompt untouched |
+| not `sent` or `closing` | `facts` changed (`LiveInk.learn`: the checkout serving the page, the ink on Herdr's window) | `choice.facts` replaced | the target chosen again over the same list (`TargetChoice.resolve`), so it can move after the note is shown; a hand pick stays |
 
 **Invariants**
 

@@ -155,6 +155,7 @@ struct ClaudeCodeConnection: AgentConnection {
             lastUsed: transcript.lastUsed ?? inbox?.written,
             place: found.place,
             branch: found.branch,
+            checkoutFolder: found.checkoutFolder,
             started: inbox?.started,
             turn: inbox.flatMap { turn(of: $0) },
             inbox: inbox?.pid,

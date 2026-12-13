@@ -45,15 +45,15 @@ extension LiveInk {
         let app = page.flatMap { NSRunningApplication(processIdentifier: $0.owner)?.bundleIdentifier }
         panel.facts.onHerdr = app == HerdrFocus.bundleID
         guard let location = page?.location, let port = LivePageServer.localPort(of: location) else {
-            panel.facts.page = nil
+            panel.facts.pageCheckout = nil
             return
         }
         Task { @MainActor [weak self, weak panel] in
             let started = Date()
-            let checkout = await Task.detached(priority: .userInitiated) { LivePageServer.checkout(serving: location) }.value
+            let checkout = await Task.detached(priority: .userInitiated) { LivePageServer.checkoutFolder(serving: location) }.value
             Log.write("[live-ink] page port=\(port) checkout=\(checkout == nil ? "none" : "found") ms=\(Int(Date().timeIntervalSince(started) * 1000))")
             guard let self, let panel, self.note === panel, self.notePlace?.anchor == anchor else { return }
-            panel.facts.page = checkout
+            panel.facts.pageCheckout = checkout
         }
     }
 }

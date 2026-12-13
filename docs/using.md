@@ -243,10 +243,14 @@ Ask again with no new ink and it's a follow-up about the same thing. A new quest
 last answer. Esc with the pointer on the ink goes back a step at a time, and its last step erases every
 mark and starts over. Erase an answer's mark or note as you erase your own.
 
-The note's target starts on the agent you used last, Claude or Codex. Click it, or press the Down
-arrow, to ask the other agent or to send your ink to one of your coding agent sessions instead: the
-picture goes as Send sends a drawing, and the session's reply comes back as a card. A note on your
-ink says whether it went.
+The note's target starts where you are working. That is where you sent last: the session your last
+note went to, the agent your last note or reply went to while its answer is still on the screen, or
+a session you picked in Send's menu and sent to in the last 10 minutes. Otherwise, on a page your
+Mac serves from `localhost`, it is the one session working in the folder that serves the page. On
+Herdr's window, it is the session in Herdr's focused pane. Otherwise the note's target starts on the
+agent you used last, Claude or Codex. Click it, or press the Down arrow, to ask the other agent or
+to send your ink to one of your coding agent sessions instead: the picture goes as Send sends a
+drawing, and the session's reply comes back as a card. A note on your ink says whether it went.
 
 Claude answers through Claude Code, which must be installed and signed in, on your own Claude
 account, without your settings, plugins or tools. An ask costs about one to four cents. Without
