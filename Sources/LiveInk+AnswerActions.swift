@@ -14,7 +14,8 @@ extension LiveInk {
     /// The person answered ask `id`'s reply, with one of its actions or with words typed after Reply:
     /// the words go to the responder as a follow-up ask about the same ink, in its turn. The
     /// conversation stays where it is, with their words as its question and no answer yet, as a first
-    /// ask's does, and it and the ink carry the thinking light until the next answer fills it.
+    /// ask's does, and it and the ink carry the thinking light until the next answer fills it. A turn
+    /// that starts is a use of the responder, as a note sent to it is, for where the next note starts.
     func respond(_ words: String, by pick: LiveAnswerActions.Pick, to id: LiveAsks.Ask.ID) {
         Log.write("[live-ink] \(pick == .reply ? "reply typed" : "action picked") words=\(words.count) id=\(id)")
         hideDismissButton()
@@ -27,6 +28,8 @@ extension LiveInk {
         reply.quote = words
         reply.notice = nil
         reply = LiveAnswerLayout.grown(reply, to: "", sizes: answerSizes)
-        ask(words, to: agent, following: reply, picked: pick)
+        if case .success = ask(words, to: agent, following: reply, picked: pick) {
+            lastTarget = LiveNotePopover.Sent(target: .responder(agent), at: Date())
+        }
     }
 }

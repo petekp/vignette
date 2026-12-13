@@ -105,6 +105,16 @@ final class LiveNoteChoiceTests: XCTestCase {
                        "b", "the note before's session gone, the kept pick")
     }
 
+    func testALaterTurnOfAConversationCountsAsUsingItsResponder() {
+        let a = Self.claude("a"), now = Date()
+        let kept = DestinationChoice.KeptPick(session: a, sentAt: now)
+        XCTAssertEqual(note([a], .remembered(nil), facts: .init(rememberedAt: now - 60, kept: kept)).pick?.id, "a",
+                       "a send since the conversation's first note")
+        let answered = note([a], .remembered(nil), facts: .init(rememberedAt: now + 60, kept: kept))
+        XCTAssertNil(answered.pick, "a Reply or an answer button since that send")
+        XCTAssertEqual(answered.noteStart, .noteBefore)
+    }
+
     func testALiveNoteStartsOnTheOneSessionInTheCheckoutServingThePage() {
         let root = Self.project, worktree = "/Users/p/Code/worktrees/vignette/live-ink"
         func session(_ id: String, in checkout: String?, worktree: String? = nil, client: AgentAddress? = nil) -> AgentDestination {

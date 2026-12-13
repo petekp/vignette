@@ -24,7 +24,8 @@ the agent the last ask went to until the ink is cleared. That still holds when n
 It no longer holds when the kept pick, the page's checkout or Herdr's focus names a session: the
 note then starts on that session, not on a responder. A responder the note before went to still
 comes before a guessed session while its conversation is on the screen, so a conversation never
-moves away by itself. A kept pick newer than that conversation's last note does take the target.
+moves away by itself. A kept pick newer than that conversation's last turn does take the target. A
+Reply or an answer button starts a turn, as a note does.
 
 ## Why this order
 

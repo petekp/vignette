@@ -78,7 +78,9 @@ ADR 0037). The note logs which one, once, when it is sent or first picked by han
    (`note-before`), or Send's kept pick (`kept`): the session picked by hand in Send's menu and sent
    to in the last 10 minutes (`DestinationChoice.KeptPick`). When both apply, the newer one wins.
    While the newer one's session may still be listed, the note waits for it on the responder.
-   The note before's session follows a `/clear` to the session that took its place. A responder
+   The note before's session follows a `/clear` to the session that took its place. A Reply or an
+   answer button in a responder's conversation counts as a note sent to that responder, at the
+   time of that turn (`LiveInk.respond`). A responder
    counts here only until the ink is cleared (`LiveResponders.conversing`), so a conversation still
    never moves to the other agent by itself.
 3. The session building the page the ink is on (`page`). The window's URL must be an `http` or
