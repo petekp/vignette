@@ -104,7 +104,7 @@ Owner: `Drawings.swift`; files in `DrawingStore.swift`. Tests: `DrawingStoreTest
 | key in `keys` or `messages` | `remove` | no file | Only if `changedAt <= observedAt`. Removes the file, `changed(key, nil)`. |
 | key in `keys` or `messages` | `sweep` | no file | Only with an inventory that confirms absence and `changedAt <= observedAt`. |
 | key in `keys` or `messages`, or editor open | `rename(old, new)` | stored under `new` | Store rewrites under `new`, message included; then `open?.rekey`; `onChange(old, nil)`, `onChange(new, d)`. If the store throws, returns before `rekey`, and the open editor keeps the old key, so its later writes are refused. ([editor-2](plausible-findings-run-to-toolbar.md#editor-2)) Then `revisions[old] = nil`, which reads as 0 again. ([editor-9](plausible-findings-run-to-toolbar.md#editor-9)) |
-| editor open for key | `add` | stored, open drawing joined | `open.join(made)` returns the joined drawing; `write(joined, history: open.history(of:), "saved")`. Throws `writeFailed` if the write is refused. |
+| editor open for key | `add` | stored, open drawing joined | `open.join` takes the marks and `AgentPin.Join`. The same pin changes supply the drawing and undo step. A refused write throws `writeFailed`. |
 | no editor | `add` | stored, its history one step longer | Read the stored drawing (or a new one) and its history, append the marks, take the pins (`Drawing.taking`), record one `agentMarks` step holding both, `write(.., history:, "built")`. Checked by: `testAgentsMarksJoinTheStoredDrawing`. |
 | any | `load(keys)` | — | Records `revisions` now; reads on `loads`; on the main thread, drops each key whose revision changed. |
 
@@ -134,7 +134,7 @@ Done, Cmd+C, Copy on a card and a card drag render a drawing to a PNG on one ser
 **States**
 
 - `PendingRendering`: pending, then finished(output) once. `finish` is idempotent (`RenderingQueue.swift`). `wait(timeout:)`, `isDone` and `whenDone` read it.
-- Queue: each `render` adds its jobs to `waiting` (`WaitingRenderings`) under `lock` and enqueues one block per job. A block runs whichever job is next: the `first` jobs, the newest call's ahead of earlier ones, then the `inTurn` jobs in request order. One call's jobs stay in the order given. The block count always equals the job count.
+- `Clipboard.copyDrawings` pairs each screenshot with its original file or a rendering and the open pins’ words. `RenderingQueue.batch` adds the jobs together under `lock`, one block per job. Each block takes the next waiting job. The newest `first` batch runs ahead of older batches, then `inTurn` jobs run in request order. Each batch keeps its own order.
 - Clipboard: `copy` clears the pasteboard, writes one item per card (every path and its pins' words as text on the first now; a card without a drawing's file URL, and the first card's image when it has no drawing, now; each rendering's PNG, TIFF and file URL promised), and records `changeCount`.
 - `DragItems`: `kept`, the PNGs rendered for drags, newest last, finished or not, each under its key (screenshot, drawing, text style, mark style); `ahead`, the one rendering `prepare` started that has not finished; `wanted`, the first 3 cards with drawings that `prepare` named last (`preparedAhead`). `StackModel.prepareDrag` names the hovered or pressed card first, then the rest of the selection a drag from it carries.
 
@@ -142,7 +142,7 @@ Done, Cmd+C, Copy on a card and a card drag render a drawing to a PNG on one ser
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `render(.first)` | queued ahead | Overtakes jobs not yet started, earlier `first` ones too, since the clipboard holds only the newest copy. Senders: Done (`finishAnnotation`, AppDelegate), Cmd+C with nothing selected (`copyDrawing`), Copy on a card (`copyAnnotated`, completing through `finishCopyAnnotated`). |
+| any | `copyDrawings` | queued ahead | Done, Cmd+C with nothing selected and Copy on a card submit one `first` batch per copy. Files without a drawing and those with only resolved pins keep their place without a rendering. |
 | any | `render(.inTurn)` | queued behind | `inTurn` jobs run in request order. Senders: drag (`DragItems.rendering(for:)` `DragItems.swift`, as bytes). |
 | any | `resultURL` fails | finished (failed) | Finishes at once without queuing (`RenderingQueue.swift`). |
 | no `ahead`, or `ahead` finished | `prepare(cards)` (hover or press on a card) | `ahead` = the first wanted key not kept | Renders that key's PNG in turn and keeps it. Nothing when every wanted key is kept. |

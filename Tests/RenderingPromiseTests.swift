@@ -28,7 +28,7 @@ final class RenderingPromiseTests: XCTestCase {
         let file = dir.appendingPathComponent("Screenshot-annotated.png")
 
         let later = PendingRendering(file: file)
-        Clipboard.copyRendering(later, to: pasteboard)
+        Clipboard.copy([.rendering(later, words: nil)], to: pasteboard)
         XCTAssertEqual(pasteboard.string(forType: .string), file.path, "the path is there at once")
         let png = try Rendering.png(of: drawing, imageAt: url, style: .standard, markStyle: .standard)
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { later.finish(png: png, failure: nil) }
@@ -52,11 +52,11 @@ final class RenderingPromiseTests: XCTestCase {
             wait(for: [drained], timeout: 1)
         }
         let failed = PendingRendering(file: file)
-        Clipboard.copyRendering(failed, to: pasteboard)
+        Clipboard.copy([.rendering(failed, words: nil)], to: pasteboard)
         answered(failed)
         XCTAssertNil(pasteboard.string(forType: .string), "no path to a file that never appears")
         let overtaken = PendingRendering(file: file)
-        Clipboard.copyRendering(overtaken, to: pasteboard)
+        Clipboard.copy([.rendering(overtaken, words: nil)], to: pasteboard)
         pasteboard.clearContents()
         pasteboard.setString("copied since", forType: .string)
         answered(overtaken)

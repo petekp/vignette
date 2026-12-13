@@ -31,15 +31,16 @@ final class RenderingQueue: @unchecked Sendable {
     /// `style` must have been made on the main thread.
     func render(_ drawing: Drawing, imageAt url: URL, output: Output, style: TextStyle, markStyle: MarkStyle,
                 layout: Rendering.Layout = .picture, order: Order = .inTurn) -> PendingRendering {
-        render([(drawing, url)], output: output, style: style, markStyle: markStyle, layout: layout, order: order)[0]
+        batch(output: output, style: style, markStyle: markStyle, layout: layout, order: order) { render in
+            render(drawing, url)
+        }
     }
 
-    /// One copy's renderings, which run in the order given (`WaitingRenderings`). One result per
-    /// drawing, in the same order; a rendering whose file cannot be named is already finished, failed.
-    func render(_ drawings: [(drawing: Drawing, imageAt: URL)], output: Output, style: TextStyle, markStyle: MarkStyle,
-                layout: Rendering.Layout = .picture, order: Order = .inTurn) -> [PendingRendering] {
+    /// Each promise belongs to its caller immediately. The jobs enter the queue together, in order.
+    func batch<Result>(output: Output, style: TextStyle, markStyle: MarkStyle, layout: Rendering.Layout, order: Order,
+                       _ prepare: (_ render: (Drawing, URL) -> PendingRendering) -> Result) -> Result {
         var jobs: [@Sendable () -> Void] = []
-        let renderings = drawings.map { drawing, url in
+        let result = prepare { drawing, url in
             let file = output == .file ? Self.resultURL(beside: url) : nil
             let pending = PendingRendering(file: file)
             if output == .file, file == nil {
@@ -56,7 +57,7 @@ final class RenderingQueue: @unchecked Sendable {
                 next?()
             }
         }
-        return renderings
+        return result
     }
 
     /// The PNG `bytes` gives, written to a new result beside `url` once it exists, off the main

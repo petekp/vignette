@@ -30,7 +30,7 @@ extension PinDrawingTests {
         defer { pasteboard.releaseGlobally() }
         let (_, drawing) = try pinned()
         let file = dir.appendingPathComponent("Shot one-annotated.png")
-        Clipboard.copyRendering(PendingRendering(file: file), words: Pin.clipboardWords(of: drawing), to: pasteboard)
+        Clipboard.copy([.rendering(PendingRendering(file: file), words: Pin.clipboardWords(of: drawing))], to: pasteboard)
         XCTAssertEqual(pasteboard.string(forType: .string), "'\(file.path)' Pin 1: Too tight.")
         var bare = drawing
         bare.pins = []
@@ -40,6 +40,32 @@ extension PinDrawingTests {
                        pin(3, .point(.zero), "see `ls`"), pin(4, .point(.zero), "it's wide")]
         XCTAssertEqual(Pin.clipboardWords(of: shelly),
                        #"Pin 1: Too tight. Pin 2: 'runs $(rm -rf ~)' Pin 3: 'see `ls`' Pin 4: 'it'\''s wide.'"#)
+    }
+
+    func testCopyKeepsAnOriginalBetweenRenderingsAndPairsOnlyOpenPinWordsWithTheirPaths() throws {
+        let pasteboard = NSPasteboard(name: .init("com.petepetrash.vignette.tests.\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        let place = Pin.Place.point(CGPoint(x: 100, y: 80))
+        var resolved = pin(2, place, "Done")
+        resolved.resolved = .byPerson()
+        let a = try pinned("First card", pins: [pin(1, place, "Left"), resolved])
+        let b = try pinned("Middle card", pins: [resolved])
+        let c = try pinned("Last card", pins: [pin(3, place, "Right")])
+        let inputs = [a, b, c].map { (Screenshot(key: $0.shot.screenshotKey), $0.drawing) }
+        let copies = Clipboard.copyDrawings(inputs, ui: UITweaks(), to: pasteboard)
+        XCTAssertEqual(copies.map(\.shot.url), [a.shot, b.shot, c.shot])
+        guard copies.count == 3 else { return XCTFail("The selection lost a card") }
+        let first = try XCTUnwrap(copies[0].rendering?.file)
+        XCTAssertNil(copies[1].rendering)
+        let last = try XCTUnwrap(copies[2].rendering?.file)
+        let paths = "'\(first.path)' Pin 1: Left.\n'\(b.shot.path)'\n'\(last.path)' Pin 3: Right."
+        XCTAssertEqual(pasteboard.string(forType: .string), paths)
+        let items = try XCTUnwrap(pasteboard.pasteboardItems)
+        let urls = try items.map { try XCTUnwrap($0.string(forType: .fileURL)) }
+        XCTAssertEqual(urls, [first, b.shot, last].map(\.absoluteString))
+        XCTAssertEqual(items.first?.data(forType: .png), try Data(contentsOf: first))
+        XCTAssertEqual(items.last?.data(forType: .png), try Data(contentsOf: last))
+        XCTAssertNotEqual(items.first?.data(forType: .png), items.last?.data(forType: .png))
     }
 
     func testAPinChangesTheFingerprintOfWhatTheAgentSent() throws {

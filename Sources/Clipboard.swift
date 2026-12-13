@@ -14,9 +14,30 @@ enum Clipboard {
         copy(urls.map(Part.file))
     }
 
-    /// Done's clipboard, before its rendering exists.
-    static func copyRendering(_ rendering: PendingRendering, words: String? = nil, to pasteboard: NSPasteboard = .general) {
-        copy([.rendering(rendering, words: words)], to: pasteboard)
+    struct Copy {
+        let shot: Screenshot
+        fileprivate let part: Part
+
+        var rendering: PendingRendering? {
+            if case .rendering(let pending, _) = part { return pending }
+            return nil
+        }
+    }
+
+    static func copyDrawings(_ drawings: [(Screenshot, Drawing?)], ui: UITweaks,
+                             to pasteboard: NSPasteboard = .general) -> [Copy] {
+        let copies = RenderingQueue.shared.batch(output: .file, style: ui.textStyle, markStyle: ui.markStyle,
+                                                 layout: .withComments(textSize: ui.newTextSize), order: .first) { render in
+            drawings.map { shot, current -> Copy in
+                guard let drawing = current?.handedOver, !drawing.isEmpty else {
+                    return Copy(shot: shot, part: .file(shot.url))
+                }
+                let pending = render(drawing, shot.url)
+                return Copy(shot: shot, part: .rendering(pending, words: Pin.clipboardWords(of: drawing)))
+            }
+        }
+        copy(copies.map(\.part), to: pasteboard)
+        return copies
     }
 
     /// One pasteboard that works everywhere, written at once: an item per part with its file's URL

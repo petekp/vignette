@@ -124,7 +124,7 @@ final class MarkRenderingTests: XCTestCase {
 
     @MainActor
     func testRenderingsOfOneScreenshotKeepDistinctFilesForDelayedConsumers() throws {
-        let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.petepetrash.vignette.tests.\(UUID().uuidString)"))
+        let pasteboard = NSPasteboard(name: .init("com.petepetrash.vignette.tests.\(UUID())"))
         defer { pasteboard.releaseGlobally() }
         let original = try writeTestImage(width: 120, height: 80, space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)), in: dir) { _, _ in (255, 255, 255) }
         let source = dir.appendingPathComponent(String(repeating: "é", count: 124) + ".png")
@@ -143,7 +143,7 @@ final class MarkRenderingTests: XCTestCase {
             XCTAssertEqual(file.deletingLastPathComponent().path, dir.path)
             XCTAssertLessThanOrEqual(file.lastPathComponent.utf8.count, Int(pathconf(dir.path, _PC_NAME_MAX)))
         }
-        Clipboard.copyRendering(second, to: pasteboard)
+        Clipboard.copy([.rendering(second, words: nil)], to: pasteboard)
         let firstOutput = try XCTUnwrap(first.wait(timeout: 10)), secondOutput = try XCTUnwrap(second.wait(timeout: 10))
         XCTAssertNil(firstOutput.failure)
         XCTAssertNil(secondOutput.failure)
