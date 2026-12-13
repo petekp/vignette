@@ -26,9 +26,9 @@ extension LiveInk {
     }
 
     private func prepareNextNote(from candidates: DestinationChoice.Candidates?) {
-        let client = LiveNotePopover.startingResponder(listed: candidates, remembered: lastTarget?.target.session, facts: noteFacts(),
-                                                       conversing: responders.conversing, among: responders.offers)
-        if let client { responders.prepare(client) }
+        let start = DestinationChoice.noteTarget(in: candidates, remembered: lastTarget?.target.session, facts: noteFacts(),
+                                                 conversing: responders.conversing, responders: responders.offers)
+        if let client = start.target.responder { responders.prepare(client) }
     }
 
     /// What a new note knows before its window is read: when the note before was sent, which counts

@@ -82,8 +82,6 @@ extension LiveNotePopover {
             reason = target.session == nil && facts.rememberedAt == nil ? .responder : .noteBefore
         }
 
-        private var pick: DestinationChoice.LiveNotePick { handPick.map { .byHand($0.session) } ?? .remembered(remembered) }
-
         /// Takes `candidates` when they may replace the list (`DestinationChoice.replacesList`).
         mutating func take(_ candidates: DestinationChoice.Candidates) -> Bool {
             guard DestinationChoice.replacesList(candidates.complete, over: self.candidates?.complete == true) else { return false }
@@ -94,40 +92,11 @@ extension LiveNotePopover {
         /// The target to show, and the sessions its menu lists, once a list has come.
         mutating func resolve(conversing: AgentClient?, responders: [Responder]) -> (target: Target, sessions: [AgentDestination])? {
             guard let candidates else { return nil }
-            let answer = DestinationChoice.choose(candidates, for: .liveNote(pick, facts))
-            let found = LiveNotePopover.start(answer, handPicked: handPick?.responder, conversing: conversing, responders: responders)
+            let found = DestinationChoice.noteTarget(in: candidates, remembered: remembered, handPick: handPick,
+                                                     facts: facts, conversing: conversing, responders: responders)
             if handPick == nil { reason = found.reason }
-            return (found.target, answer.sessions)
+            return (found.target, found.sessions)
         }
-    }
-
-    /// The target a note starts on from `answer`, and the rule that picked it: the responder picked by
-    /// hand on this note, else the session `DestinationChoice` picked, else a responder: the one the
-    /// conversation is with, else the one used last among those that can answer
-    /// (`DestinationChoice.responder`). With none that can answer, the session used last, since only a
-    /// person starts one, else the first responder, which says why it cannot answer.
-    nonisolated static func start(_ answer: DestinationChoice.Answer, handPicked: AgentClient?, conversing: AgentClient?,
-                      responders: [Responder]) -> (target: Target, reason: DestinationChoice.NoteStart) {
-        if let handPicked { return (.responder(handPicked), .hand) }
-        if let pick = answer.pick { return (.session(pick), answer.noteStart ?? .hand) }
-        let answering = responders.filter(\.canPick).map(\.client)
-        if let client = conversing ?? DestinationChoice.responder(among: answer.list, answering: answering) {
-            let continues = answer.noteStart == .noteBefore && conversing != nil
-            return (.responder(client), continues ? .noteBefore : .responder)
-        }
-        if let first = answer.list.first { return (.session(first), .newest) }
-        return (.responder(responders.first?.client ?? .claude), .responder)
-    }
-
-    /// The responder a new note starts on, as `start` decides it once `candidates` are listed, with
-    /// `remembered` the session the note before went to and no pick yet; nil when it starts on a
-    /// session. The page and herdr's focus are not known yet. With no listing, the sessions are taken
-    /// to be none.
-    static func startingResponder(listed candidates: DestinationChoice.Candidates?, remembered: AgentDestination?,
-                                  facts: DestinationChoice.NoteFacts, conversing: AgentClient?,
-                                  among responders: [Responder]) -> AgentClient? {
-        let answer = candidates.map { DestinationChoice.choose($0, for: .liveNote(.remembered(remembered), facts)) }
-        return start(answer ?? .nothingListed, handPicked: nil, conversing: conversing, responders: responders).target.responder
     }
 
     /// What a note aimed at `responder` says when it cannot answer: why, then the agent that can

@@ -588,11 +588,9 @@ final class LiveInk {
     /// The marks on the screen, and the conversations about to take their notes' places.
     var shownIDs: Set<Mark.ID> { Set(marks.map(\.id)).union(handingTo.values) }
 
-    /// The open note's responder, else the one a new note starts on before its sessions are listed
-    /// (`LiveNotePopover.start`). A script's `live-ink-ask` with no session asks it.
     var noteAgent: AgentClient {
         note?.target.responder
-            ?? LiveNotePopover.start(.nothingListed, handPicked: nil, conversing: responders.conversing, responders: responders.offers).target.agent
+            ?? DestinationChoice.noteTarget(in: nil, conversing: responders.conversing, responders: responders.offers).target.agent
     }
 
     /// Asks the responder about the new ink, with `words` as its note, or about the ink asked about

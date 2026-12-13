@@ -1,5 +1,9 @@
 import Foundation
 
+private extension DestinationChoice.Candidates {
+    var allClientsAnsweredAfresh: Bool { complete && fresh }
+}
+
 /// Where a live ink note's target starts. Its facts are its own pick and `NoteFacts`: the note
 /// before's target, Send's kept pick, the checkout serving the page the ink is on, and whether the
 /// ink is on Herdr's window. It never reads an agent's app, and herdr's focus only on Herdr's window.
@@ -45,6 +49,24 @@ extension DestinationChoice {
         case newest
     }
 
+    static func noteTarget(in candidates: Candidates?, remembered: AgentDestination? = nil, handPick: LiveNotePopover.Target? = nil,
+                           facts: NoteFacts = .init(), conversing: AgentClient?, responders: [LiveNotePopover.Responder])
+        -> (target: LiveNotePopover.Target, reason: NoteStart, sessions: [AgentDestination]) {
+        let pick: LiveNotePick = handPick.map { .byHand($0.session) } ?? .remembered(remembered)
+        let answer = candidates.map { choose(forNote: $0, pick: pick, facts: facts) } ?? .nothingListed
+        if let client = handPick?.responder { return (.responder(client), .hand, answer.sessions) }
+        if let session = answer.pick, let reason = answer.noteStart { return (.session(session), reason, answer.sessions) }
+        let answering = responders.filter(\.canPick).map(\.client)
+        if let client = conversing ?? responder(among: answer.list, answering: answering) {
+            let continues = answer.noteStart == .noteBefore && conversing != nil
+            return (.responder(client), continues ? .noteBefore : .responder, answer.sessions)
+        }
+        if candidates?.allClientsAnsweredAfresh == true, let first = answer.list.first {
+            return (.session(first), .newest, answer.sessions)
+        }
+        return (.responder(responders.first?.client ?? .claude), .responder, answer.sessions)
+    }
+
     static func choose(forNote candidates: Candidates, pick: LiveNotePick, facts: NoteFacts) -> Answer {
         let list = unmarked(candidates)
         let (session, reason) = start(pick, facts: facts, in: list, candidates: candidates)
@@ -52,26 +74,20 @@ extension DestinationChoice {
                       startable: candidates.startable, noteStart: reason)
     }
 
-    /// Where a live ink note starts, and the rule that put it there. A hand pick stays while the list,
-    /// or the sessions Vignette can start, has its id, or may still list it, before every client has
-    /// answered; a whole list without it drops the note to the responder. Else the more recent of the
-    /// note before's target and the kept pick, the newer first, each waiting while its session may still
-    /// be listed: a guess never overrides a choice the person made. The note before's session is found
-    /// again, even after `/clear`. Else, once every client has
-    /// answered, the one session in the page's checkout, then herdr's focus on Herdr's window. A nil
-    /// session leaves the note on a responder: with `noteBefore`, the one the note before went to.
+    /// A cached list can fill the menu while a lookup by id is still running.
+    /// Only fresh results can rule out a pick or establish a unique match.
     private static func start(_ pick: LiveNotePick, facts: NoteFacts, in list: [AgentDestination],
                               candidates: Candidates) -> (session: AgentDestination?, reason: NoteStart?) {
+        let waiting = !candidates.allClientsAnsweredAfresh
         let remembered: AgentDestination?
         switch pick {
         case .byHand(let session?):
-            let found = (list + candidates.startable).first { $0.id == session.id } ?? (candidates.complete ? nil : session)
+            let found = (list + candidates.startable).first { $0.id == session.id } ?? (waiting ? session : nil)
             return (found, found == nil ? nil : .hand)
         case .byHand(nil): return (nil, .hand)
         case .remembered(let session): remembered = session
         }
-        let waiting = !candidates.complete
-        let before = remembered.flatMap { again($0, in: list) }
+        let before = remembered.flatMap { again($0, in: list, allowReplacement: !waiting) }
         let noteBefore = (session: before, applies: remembered == nil ? facts.rememberedAt != nil : before != nil,
                           waits: waiting && remembered != nil && before == nil, reason: NoteStart.noteBefore)
         let keptSession = facts.kept.flatMap { kept in list.first { $0.id == kept.session.id } }
@@ -82,7 +98,6 @@ extension DestinationChoice {
             if recent.applies { return (recent.session, recent.reason) }
             if recent.waits { return (nil, nil) }
         }
-        // Until every client has answered, a second match may still come.
         guard !waiting else { return (nil, nil) }
         if let page = facts.pageCheckout {
             let serving = list.filter { $0.checkoutFolder == page }
@@ -102,8 +117,9 @@ extension DestinationChoice {
 
     /// `session` again in `list`: by its id, or, after `/clear` gave it a new id, as the one session
     /// of its agent in its project. Never by `project`, which falls back to the agent's name.
-    private static func again(_ session: AgentDestination, in list: [AgentDestination]) -> AgentDestination? {
+    private static func again(_ session: AgentDestination, in list: [AgentDestination], allowReplacement: Bool) -> AgentDestination? {
         if let same = list.first(where: { $0.id == session.id }) { return same }
+        guard allowReplacement else { return nil }
         let alike = list.filter { $0.client == session.client && !$0.detail.isEmpty && $0.detail == session.detail }
         return alike.count == 1 ? alike[0] : nil
     }

@@ -20,11 +20,11 @@ why Codex answers too. `docs/live-ink.md` has the rest of live ink's rules, and
 ## Which one answers
 
 - A note's target starts on a session when one of the rules in `docs/live-ink-sessions.md`
-  applies. Otherwise it starts on the first of these responders (`LiveNotePopover.start`):
+  applies. Otherwise `DestinationChoice.noteTarget` chooses the first available option below.
   1. The responder the last ask went to, until the ink is cleared (`LiveResponders.conversing`).
   2. The responder of the agent used last, among those that can answer
      (`DestinationChoice.responder`). This is the same rule Send uses for "used last".
-  3. The first running session, since only a person starts one.
+  3. The first running session once every client has answered afresh. Only a person starts a session.
   4. The first responder, which then says why it cannot answer.
 - So a conversation never moves to the other agent by itself. The target menu lists both
   responders above the sessions, as "Claude, on the screen" and "Codex, on the screen", so a person
@@ -38,14 +38,11 @@ why Codex answers too. `docs/live-ink.md` has the rest of live ink's rules, and
   isolation check refused that same binary, `claude` or `codex`.
 - A note aimed at a responder that cannot answer says why. When the other can answer, the note then
   names it: "Codex can answer instead."
-- The responder the note is aimed at starts as the first stroke moves
-  (`LiveInk.prepareResponderForStroke`). A note to a session starts no process. Before the note
-  opens, that is the responder the note will start on, decided as the note decides it
-  (`LiveNotePopover.startingResponder`), so the agent used last starts, and Codex on a Mac where
-  only Codex can answer. The stroke lists the sessions once a chord hold, and only while a
-  responder the note could start on has no process. The note opens with that listing rather
-  than listing again, so the two cannot disagree, and gets the listing's later answers however
-  often the chord is pressed after (`LiveInkHoldListing`).
+- A moving stroke can start a responder before the note opens (`LiveInk.prepareResponderForStroke`).
+  When a responder still needs to start, the stroke can list sessions once per chord hold.
+  The first complete list guides preparation. The note uses the same choice rule
+  (`DestinationChoice.noteTarget`) and receives later answers from that listing
+  (`LiveInkHoldListing`). A fresh answer can still select a session after preparation starts.
 
 ## Claude Code's
 

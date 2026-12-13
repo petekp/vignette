@@ -105,6 +105,27 @@ final class LiveNoteChoiceTests: XCTestCase {
                        "b", "the note before's session gone, the kept pick")
     }
 
+    func testACachedListKeepsTheMenuButWaitsForTheNewerPickUnlessThePersonChooses() throws {
+        let older = Self.claude("a")
+        let newer = AgentDestination(id: "b", name: "B", address: .codexThread(uuid: "b"))
+        let now = Date()
+        let facts = DestinationChoice.NoteFacts(rememberedAt: now - 1, kept: .init(session: newer, sentAt: now))
+        var choice = LiveNotePopover.TargetChoice(starting: .session(older), facts: facts)
+        XCTAssertTrue(choice.take(.init(destinations: [older], complete: true, fresh: false)))
+        let waiting = try XCTUnwrap(choice.resolve(conversing: nil, responders: [.claude]))
+        XCTAssertEqual(waiting.sessions, [older])
+        XCTAssertEqual(waiting.target, .responder(.claude))
+
+        var manual = choice
+        manual.handPick = .session(older)
+        let fresh = DestinationChoice.Candidates(destinations: [older, newer], complete: true, fresh: true)
+        XCTAssertTrue(choice.take(fresh))
+        XCTAssertEqual(choice.resolve(conversing: nil, responders: [.claude])?.target, .session(newer))
+        XCTAssertEqual(choice.reason, .kept)
+        XCTAssertTrue(manual.take(fresh))
+        XCTAssertEqual(manual.resolve(conversing: nil, responders: [.claude])?.target, .session(older))
+    }
+
     func testALaterTurnOfAConversationCountsAsUsingItsResponder() {
         let a = Self.claude("a"), now = Date()
         let kept = DestinationChoice.KeptPick(session: a, sentAt: now)
@@ -113,6 +134,38 @@ final class LiveNoteChoiceTests: XCTestCase {
         let answered = note([a], .remembered(nil), facts: .init(rememberedAt: now + 60, kept: kept))
         XCTAssertNil(answered.pick, "a Reply or an answer button since that send")
         XCTAssertEqual(answered.noteStart, .noteBefore)
+    }
+
+    func testOnlyFreshSessionsCanReplaceAMissingPick() {
+        let previous = Self.claude("previous")
+        let replacement = Self.claude("other")
+        let cached = DestinationChoice.Candidates(destinations: [replacement], complete: true, fresh: false)
+        let fresh = DestinationChoice.Candidates(destinations: [replacement], complete: true, fresh: true)
+        var choice = LiveNotePopover.TargetChoice(starting: .session(previous))
+        XCTAssertTrue(choice.take(cached))
+        XCTAssertEqual(choice.resolve(conversing: nil, responders: [.claude])?.target, .responder(.claude))
+        var manual = choice
+        manual.handPick = .session(previous)
+        XCTAssertEqual(manual.resolve(conversing: nil, responders: [.claude])?.target, .session(previous))
+        XCTAssertTrue(manual.take(fresh))
+        XCTAssertEqual(manual.resolve(conversing: nil, responders: [.claude])?.target, .responder(.claude))
+        XCTAssertTrue(choice.take(fresh))
+        XCTAssertEqual(choice.resolve(conversing: nil, responders: [.claude])?.target, .session(replacement))
+    }
+
+    func testAnUnavailableResponderDoesNotMakeACachedSessionTheRecipient() {
+        let older = Self.claude("a")
+        let newer = AgentDestination(id: "b", name: "B", address: .codexThread(uuid: "b"))
+        let facts = DestinationChoice.NoteFacts(kept: .init(session: newer, sentAt: Date()))
+        let unavailable = LiveNotePopover.Responder(client: .claude, name: "Claude", problem: "Unavailable", canPick: false)
+        func target(_ sessions: [AgentDestination], fresh: Bool) -> LiveNotePopover.Target {
+            let list = DestinationChoice.Candidates(destinations: sessions, complete: true, fresh: fresh)
+            return DestinationChoice.noteTarget(in: list, facts: facts, conversing: nil, responders: [unavailable]).target
+        }
+        XCTAssertEqual(target([older], fresh: false), .responder(.claude))
+        XCTAssertEqual(target([older, newer], fresh: false), .session(newer))
+        XCTAssertEqual(target([older, newer], fresh: true), .session(newer))
+        XCTAssertEqual(target([older], fresh: true), .session(older))
     }
 
     func testALiveNoteStartsOnTheOneSessionInTheCheckoutServingThePage() {
@@ -125,6 +178,7 @@ final class LiveNoteChoiceTests: XCTestCase {
         let page = DestinationChoice.NoteFacts(pageCheckout: worktree)
         XCTAssertEqual(note([main, tree], .remembered(nil), facts: page).pick?.id, "t")
         XCTAssertEqual(note([main, tree], .remembered(nil), facts: page).noteStart, .page)
+        XCTAssertNil(note([tree], .remembered(nil), facts: page, fresh: false).pick)
         XCTAssertNil(note([main], .remembered(nil), facts: page).pick, "another worktree of the repository is not it")
         XCTAssertNil(note([tree, session("u", in: worktree, client: .codexThread(uuid: "u"))], .remembered(nil), facts: page).pick,
                      "two sessions in the checkout: neither")

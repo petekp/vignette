@@ -72,8 +72,8 @@ A new note's target starts on the first of these that applies (`DestinationChoic
 ADR 0037). The note logs which one, once, when it is sent or first picked by hand:
 `[live-ink] note target session reason=page`.
 
-1. The target picked by hand on this note (`hand`). A hand-picked session missing from a complete
-   list shows the responder, as before.
+1. The target picked by hand on this note (`hand`). A cached list cannot rule out that session.
+   If every client has answered afresh and the session is still missing, the note falls back to the responder.
 2. A target the person chose lately. That is the session or responder the note before was sent to
    (`note-before`), or Send's kept pick (`kept`): the session picked by hand in Send's menu and sent
    to in the last 10 minutes (`DestinationChoice.KeptPick`). When both apply, the newer one wins.
@@ -97,10 +97,12 @@ ADR 0037). The note logs which one, once, when it is sent or first picked by han
    sessions are read there (`DestinationChoice.markedByHerdr`).
 5. The responder (`responder`), as `docs/live-ink-responders.md` says: the one the last ask went
    to until the ink is cleared, else the agent used last. With no responder able to answer, the
-   first running session (`newest`).
+   first running session (`newest`) once every client has answered afresh.
 
-Rules 3 and 4 wait until every client has answered the listing, since a later answer could add a
-second session in the checkout. The note can therefore open on the responder and move to the
+The menu can show cached sessions immediately. An exact match for the newest choice applies at once.
+While that choice is missing, the note waits on the responder until every client has answered afresh.
+A replacement after `/clear` and rules 3 and 4 also wait for fresh answers, since another session
+could match. The note can therefore open on the responder and move to the
 page's session a moment later, before the person picks. The kept pick and the note before's
 session are asked for by id (`SessionListing.readByID`), since Codex and Antigravity list only the
 sessions used last.

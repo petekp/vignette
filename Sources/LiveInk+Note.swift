@@ -38,7 +38,7 @@ extension LiveInk {
         // It opens with the sessions this hold listed, and gets their later answers, or lists them itself.
         let held = listing?.hold == inkings ? listing : nil
         held?.note = panel
-        if let listed = held?.candidates { panel.setSessions(listed) }
+        panel.setSessions(held?.candidates ?? .init(destinations: [], complete: false, fresh: false))
         panel.speechProblem = speechProblem
         if !responders.unable.isEmpty { checkResponder(responders.unable) }
         // Words by the pointer ask about the window under the point the note hangs from.

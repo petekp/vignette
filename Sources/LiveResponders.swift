@@ -1,10 +1,7 @@
 import AppKit
 
-/// Live ink's responders, one for each agent that answers on the screen, Claude Code's and Codex's;
-/// which of them can answer; which one the conversation is with; and what each conversation has been
-/// sent. The note picks among them (`LiveNotePopover.Target.start`), and the responder never changes
-/// under a conversation: until the screen is cleared, a note starts on the agent the last ask went to
-/// (docs/adr/0026-codex-answers-live-ink-too.md).
+/// A follow-up stays with the responder that began the conversation. A new note can go to
+/// a more recent session pick (`DestinationChoice.noteTarget`, ADR 0037).
 @MainActor
 final class LiveResponders {
     private var all: [AgentClient: LiveResponder]

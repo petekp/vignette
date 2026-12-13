@@ -2,6 +2,13 @@
 
 The progress on the issues in `docs/codex-issues.md`, newest first.
 
+## 2026-12-13, live ink while Codex refreshes its list
+
+A complete list can include cached Codex threads. A live ink note could pick the previous
+session while Codex was still looking up a newer kept pick. The menu still shows the cached
+list. The note now waits on the responder when the newer pick is missing. `LiveNoteChoiceTests`
+covers the cached list, the fresh answer and a manual pick between them.
+
 ## 2026-11-30, C8: the skill's push helper adds the thread
 
 - The skill's `add` and `show` now go through `skills/vignette/scripts/push`, which reads
