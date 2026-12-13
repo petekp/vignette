@@ -1006,7 +1006,7 @@ final class LiveAsksTests: XCTestCase {
                     XCTAssertEqual(said, reason, fail("the answer put back says why"))
                     guard let back = after.ask(withReply: reply) else { return XCTFail(fail("the answer put back hangs from its reply")) }
                     XCTAssertEqual(back.phase, .answered, fail("the answer put back is an answer"))
-                    XCTAssertNil(back.picked, fail("with its buttons enabled"))
+                    XCTAssertNil(back.picked, fail("no pick, so it offers ×"))
                     XCTAssertEqual(back.reason, reason, fail("with the reason"))
                     XCTAssertTrue(answeredAsks.contains(back.id), fail("an answer that was drawn is what comes back"))
                     XCTAssertEqual(after.answer(of: reply), back.id, fail("and its reply is its own again"))
