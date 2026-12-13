@@ -16,8 +16,9 @@ One line of comment changes for one screenshot and one session, from its first c
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | none | `add` with no hold for the screenshot and session | held | a timer of `ui.sendGraceSeconds`; `[comments] held` |
-| held | `add` | held | `HeldChanges.add` merges; the timer keeps its deadline |
-| held | a merge leaves no change | none | timer cancelled; `[comments] held <id> went empty` |
+| held | `update` edits or deletes a pending comment | held or none | Match the screenshot and comment id before choosing a session. Merge into the original hold, keeping its deadline. |
+| held | another change for the same session and screenshot | held | `HeldChanges.add` merges the change and keeps the deadline. |
+| held | a merge leaves no change | none | The hold is removed. Its timer finds nothing to release. |
 | held | the timer fires, or quit (`releaseHeld`) | sending | the delivery is stored; `submit` runs off the main thread |
 | held | the file leaves the folder | none | `[comments] cancelled` |
 | sending | `accepted` | sent | stored; the turn watch starts 0.5 s later |

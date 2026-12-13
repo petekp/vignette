@@ -121,43 +121,78 @@ final class CommentDeliveryTests: XCTestCase {
         XCTAssertFalse(quiet.working)
     }
 
-    func testCommentsPostedInTheWaitGoAsOneLineAndADeletedOneNeverGoes() {
+    private func drawing(_ file: ScreenshotKey, pins: [Pin]) -> Drawing {
+        Drawing(key: file.path, pixels: PixelSize(width: 100, height: 100), pointScale: 1, marks: [], pins: pins)
+    }
+
+    func testCommentsPostedInTheWaitGoAsOneLineAndADeletedOneNeverGoes() throws {
         var timers: [@MainActor @Sendable () -> Void] = []
         let connection = Catcher()
         let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], now: { 0 }, schedule: { _, work in timers.append(work) })
         let file = ScreenshotKey(asGiven: "Checkout.png")
-        let destination = AgentDestination(id: claude.id, name: "vignette", address: claude)
-        let pinID = UUID(), kept = UUID(), dropped = UUID()
-        deliveries.add(.init(change: .posted(pin: pinID, comment: kept, text: "Move it", reopens: false), number: 1, x: 0, y: 0),
-                       on: file, to: destination, grace: 3)
-        deliveries.add(.init(change: .posted(pin: pinID, comment: dropped, text: "Oops", reopens: false), number: 1, x: 0, y: 0),
-                       on: file, to: destination, grace: 3)
-        let deletion = CommentChange.deleted(pin: pinID, comment: dropped, text: "Oops")
-        XCTAssertTrue(CommentTarget.knows(claude, deletion, pin: nil, delivered: deliveries.known(on: file, to: claude)))
-        deliveries.add(.init(change: .deleted(pin: pinID, comment: dropped, text: "Oops"), number: 1, x: 0, y: 0),
-                       on: file, to: destination, grace: 3)
-        XCTAssertEqual(deliveries.shown(comment: kept, on: file)?.state, .sending)
-        XCTAssertNil(deliveries.shown(comment: dropped, on: file))
+        let running = [AgentDestination(id: claude.id, name: "vignette", address: claude)]
+        let kept = Pin.Comment(text: "Move it"), dropped = Pin.Comment(text: "Oops")
+        let first = pin(1, [kept])
+        let both = pin(1, [kept, dropped], id: first.id)
+        deliveries.update(on: file, from: [], to: drawing(file, pins: [first]), running: running, last: claude, grace: 3)
+        deliveries.update(on: file, from: [first], to: drawing(file, pins: [both]), running: running, last: claude, grace: 3)
+        deliveries.update(on: file, from: [both], to: drawing(file, pins: [first]), running: running, last: claude, grace: 3)
+        XCTAssertEqual(deliveries.shown(comment: kept.id, on: file)?.state, .sending)
+        XCTAssertNil(deliveries.shown(comment: dropped.id, on: file))
         XCTAssertEqual(timers.count, 1)
-        timers.removeFirst()()
+        try XCTUnwrap(timers.first)()
         runTheMainQueue()
         XCTAssertEqual(connection.lines.count, 1)
-        XCTAssertTrue(connection.lines[0].hasPrefix("From the user: Pin 1: Move it. [From Vignette"))
-        XCTAssertEqual(deliveries.shown(comment: kept, on: file), CommentDeliveries.Shown(state: .sent, client: .claude, reason: nil))
-        XCTAssertEqual(deliveries.known(on: file, to: claude), [kept])
+        XCTAssertTrue(try XCTUnwrap(connection.lines.first).hasPrefix("From the user: Pin 1: Move it. [From Vignette"))
+        XCTAssertEqual(deliveries.shown(comment: kept.id, on: file), CommentDeliveries.Shown(state: .sent, client: .claude, reason: nil))
+    }
+
+    func testAnAnswerFromAnotherSessionDoesNotRedirectAnEditOrLeaveADeletedPostPending() throws {
+        let file = ScreenshotKey(asGiven: "Checkout.png")
+        let running = [claude, other].map { AgentDestination(id: $0.id, name: "vignette", address: $0) }
+        let original = pin(1, [answer("Where?", from: claude)])
+        var posted = original
+        let post = Pin.Comment(text: "To the left")
+        posted.comments.append(post)
+        var answered = posted
+        answered.comments.append(answer("Which edge?", from: other))
+        for deleting in [true, false] {
+            var timers: [@MainActor @Sendable () -> Void] = []
+            let connection = Catcher()
+            let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], schedule: { _, work in timers.append(work) })
+            deliveries.update(on: file, from: [original], to: drawing(file, pins: [posted]), running: running, last: claude, grace: 3)
+            deliveries.update(on: file, from: [posted], to: drawing(file, pins: [answered]), running: running, last: other, grace: 3)
+            var final = answered
+            if deleting { final.comments.remove(at: 1) } else { final.comments[1].text = "Inside the box" }
+            deliveries.update(on: file, from: [answered], to: drawing(file, pins: [final]), running: running, last: other, grace: 3)
+            XCTAssertEqual(timers.count, 1)
+            for fire in timers { fire() }
+            runTheMainQueue()
+            if deleting {
+                XCTAssertTrue(connection.lines.isEmpty)
+                XCTAssertNil(deliveries.shown(comment: post.id, on: file))
+            } else {
+                XCTAssertEqual(connection.recipients, [claude])
+                let line = try XCTUnwrap(connection.lines.first)
+                XCTAssertTrue(line.hasPrefix("From the user: Pin 1: Inside the box. [From Vignette"))
+                XCTAssertFalse(line.contains(post.text))
+            }
+        }
     }
 
     func testALineTheSessionRefusedSaysWhyOnTheComment() {
         let connection = Catcher(answer: .destinationChanged(detail: "gone", reason: ClaudeCodeConnection.closed))
         let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], now: { 0 }, schedule: { _, work in work() })
         let file = ScreenshotKey(asGiven: "Checkout.png")
-        let comment = UUID()
-        deliveries.add(.init(change: .posted(pin: UUID(), comment: comment, text: "Move it", reopens: false), number: 1, x: 0, y: 0),
-                       on: file, to: AgentDestination(id: claude.id, name: "vignette", address: claude), grace: 0)
+        let comment = Pin.Comment(text: "Move it")
+        let posted = pin(1, [comment])
+        let running = [AgentDestination(id: claude.id, name: "vignette", address: claude)]
+        deliveries.update(on: file, from: [], to: drawing(file, pins: [posted]), running: running, last: claude, grace: 0)
         runTheMainQueue()
-        XCTAssertEqual(deliveries.shown(comment: comment, on: file),
+        XCTAssertEqual(deliveries.shown(comment: comment.id, on: file),
                        CommentDeliveries.Shown(state: .failed, client: .claude, reason: ClaudeCodeConnection.closed))
-        XCTAssertTrue(deliveries.known(on: file, to: claude).isEmpty)
+        deliveries.update(on: file, from: [posted], to: drawing(file, pins: []), running: running, last: claude, grace: 0)
+        XCTAssertEqual(connection.lines.count, 1)
     }
 
     func testDeliveriesAreReadBackAfterARelaunchFollowARenameAndGoWithTheFile() throws {
@@ -214,15 +249,16 @@ private final class Taker: AgentConnection, @unchecked Sendable {
 private final class Catcher: AgentConnection, @unchecked Sendable {
     let client = AgentClient.claude
     private let lock = NSLock()
-    private var sent: [String] = []
+    private var sent: [(recipient: AgentAddress, line: String)] = []
     private let answer: SubmissionOutcome
 
     init(answer: SubmissionOutcome = .accepted(detail: "")) { self.answer = answer }
 
-    var lines: [String] { lock.lock(); defer { lock.unlock() }; return sent }
+    var lines: [String] { lock.withLock { sent.map(\.line) } }
+    var recipients: [AgentAddress] { lock.withLock { sent.map(\.recipient) } }
     func destinations() -> [AgentDestination] { [] }
     func submit(_ line: String, to destination: AgentDestination) -> SubmissionOutcome {
-        lock.lock(); sent.append(line); lock.unlock()
+        lock.withLock { sent.append((destination.address, line)) }
         return answer
     }
 

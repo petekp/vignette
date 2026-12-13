@@ -86,9 +86,37 @@ final class CommentDeliveries {
 
     // MARK: Changes
 
-    /// Holds `item` for `destination` and `grace` seconds, with the other changes on `file` for that
-    /// session. The wait does not move: changes made in it go with the first.
-    func add(_ item: HeldChanges.Item, on file: ScreenshotKey, to destination: AgentDestination, grace: TimeInterval) {
+    func update(on file: ScreenshotKey, from before: [Pin], to after: Drawing, running: [AgentDestination],
+                last: @autoclosure () -> AgentAddress?, grace: TimeInterval) {
+        let changes = CommentChange.between(before, after.pins)
+        guard !changes.isEmpty else { return }
+        let last = last()
+        let width = Double(max(after.pixels.width, 1)), height = Double(max(after.pixels.height, 1))
+        var stays = 0
+        for change in changes {
+            let was = before.first { $0.id == change.pin }
+            guard let pin = after.pins.first(where: { $0.id == change.pin }) ?? was else { continue }
+            let pending = change.comment.flatMap { hold(on: file, comment: $0) }
+            guard let destination = pending?.destination ?? CommentTarget.destination(for: pin, last: last, running: running) else {
+                stays += 1
+                continue
+            }
+            let known = known(on: file, to: destination.address)
+            guard CommentTarget.knows(destination.address, change, pin: was ?? pin, delivered: known) else { continue }
+            let item = HeldChanges.Item(change: change, number: pin.number,
+                                        x: Double(pin.extent.minX) / width, y: Double(pin.extent.minY) / height)
+            add(item, on: file, to: destination, grace: grace)
+        }
+        if stays > 0 {
+            Log.write("[comments] stay \(file.name) changes=\(stays): \(last.map { "\($0.description) is not running" } ?? "no session")")
+        }
+    }
+
+    private func hold(on file: ScreenshotKey, comment: UUID) -> Hold? {
+        holds.values.first { $0.file == file && $0.changes.comments.contains(comment) }
+    }
+
+    private func add(_ item: HeldChanges.Item, on file: ScreenshotKey, to destination: AgentDestination, grace: TimeInterval) {
         if let id = holds.first(where: { $0.value.file == file && $0.value.destination.address == destination.address })?.key {
             holds[id]?.changes.add(item)
             if holds[id]?.changes.isEmpty == true {
@@ -109,7 +137,7 @@ final class CommentDeliveries {
 
     /// The comment ids on `file` that `session` has, may have, or gets when its wait ends: every
     /// delivery to it but a failed one, and its held changes.
-    func known(on file: ScreenshotKey, to session: AgentAddress) -> Set<UUID> {
+    private func known(on file: ScreenshotKey, to session: AgentAddress) -> Set<UUID> {
         let sent = deliveries.filter { $0.file == file.path && $0.address == session && $0.status != .failed }.flatMap(\.comments)
         let held = holds.values.filter { $0.file == file && $0.destination.address == session }.flatMap(\.changes.comments)
         return Set(sent + held)
@@ -235,7 +263,7 @@ final class CommentDeliveries {
 
     /// The newest delivery of `comment` on `file`, or its wait.
     func shown(comment: UUID, on file: ScreenshotKey) -> Shown? {
-        if let hold = holds.values.first(where: { $0.file == file && $0.changes.comments.contains(comment) }) {
+        if let hold = hold(on: file, comment: comment) {
             return Shown(state: .sending, client: hold.destination.address.client, reason: nil)
         }
         guard let delivery = deliveries.last(where: { $0.file == file.path && $0.comments.contains(comment) }) else { return nil }

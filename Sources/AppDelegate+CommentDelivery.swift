@@ -21,31 +21,9 @@ extension AppDelegate {
         return last.map { DestinationChoice.LastSession(address: $0, showedIt: $0 == showedIt) }
     }
 
-    /// The person changed the open image's pins: each change goes to its session when one runs, after
-    /// the wait Send's lines have (`ui.sendGraceSeconds`).
     private func pinsChanged(on shot: Screenshot, from before: Drawing, to after: Drawing) {
-        let changes = CommentChange.between(before.pins, after.pins)
-        guard !changes.isEmpty else { return }
-        let last = lastSession(of: shot.key, pins: after.pins)?.address
-        let running = annotator.runningSessions
-        let width = Double(max(after.pixels.width, 1)), height = Double(max(after.pixels.height, 1))
-        var stays = 0
-        for change in changes {
-            let was = before.pins.first { $0.id == change.pin }
-            guard let pin = after.pins.first(where: { $0.id == change.pin }) ?? was else { continue }
-            guard let destination = CommentTarget.destination(for: pin, last: last, running: running) else {
-                stays += 1
-                continue
-            }
-            let known = commentDeliveries.known(on: shot.key, to: destination.address)
-            guard CommentTarget.knows(destination.address, change, pin: was ?? pin, delivered: known) else { continue }
-            let item = HeldChanges.Item(change: change, number: pin.number,
-                                        x: Double(pin.extent.minX) / width, y: Double(pin.extent.minY) / height)
-            commentDeliveries.add(item, on: shot.key, to: destination, grace: settings.data.ui.sendGraceSeconds)
-        }
-        if stays > 0 {
-            Log.write("[comments] stay \(shot.key.name) changes=\(stays): \(last.map { "\($0.description) is not running" } ?? "no session")")
-        }
+        commentDeliveries.update(on: shot.key, from: before.pins, to: after, running: annotator.runningSessions,
+                                 last: lastSession(of: shot.key, pins: after.pins)?.address, grace: settings.data.ui.sendGraceSeconds)
     }
 
     /// What pin `pin`'s popover says about its comments on the image `key`.

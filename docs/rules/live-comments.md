@@ -11,7 +11,11 @@ pins themselves, `send.md` how a line reaches a session, and ADR 0035 why it wor
   that reopens its pin is one post marked "(reopened)", not a post and a reopen. A new pin, number
   0, counts once its first comment numbers it. The opening's own load is no change
   (`AnnotationController+Opening.swift` clears `pinsBefore`).
-- A change goes to one session (`CommentTarget.destination`). It is the pin's own session, the
+- An edit or deletion of a pending comment goes to its original hold, even if another agent
+  session has answered the pin since. `CommentDeliveries.update` matches the screenshot and
+  comment id before looking for a destination. An edit keeps the deadline. Deleting a pending
+  post removes it, even when its session has left the list.
+- For other changes, `CommentTarget.destination` chooses the pin's own session, the
   newest agent comment on it that named one, or else the screenshot's last session
   (`AppDelegate.lastSession`, `CommentTarget.last`). That is the session showing it in this opening,
   then the newest of the sessions its comments, its sends and its reply came from, then the session
