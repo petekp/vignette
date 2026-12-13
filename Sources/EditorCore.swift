@@ -69,9 +69,7 @@ struct EditorCore {
         case timerFired
         /// What the clipboard held when `readClipboard` asked, or what was dropped on the editor.
         case paste(PasteContent)
-        /// Agents' marks joining the open drawing, already in px and kept inside the image, and their
-        /// pins, new or answering one, with comments by `author`.
-        case agentMarks([Mark], pins: [AgentPin] = [], by: AgentAuthor = AgentAuthor())
+        case agentMarks([Mark], pins: AgentPin.Join = .empty)
         /// The session list named `session` after its comments joined (`EditorCore.name`).
         case sessionNamed(String, of: AgentAddress)
         /// Done in the toolbar.
@@ -350,7 +348,7 @@ struct EditorCore {
         case .messageTypingEnded: typingMessage = false
         case .timerFired: timerFired()
         case .paste(let content): paste(content)
-        case .agentMarks(let marks, let pins, let author): join(marks, pins: pins, by: author)
+        case .agentMarks(let marks, let pins): join(marks, pins: pins)
         case .sessionNamed(let name, let session): self.name(name, of: session)
         case .done: finish(.done)
         case .send(let destination): finish(.send, to: destination)

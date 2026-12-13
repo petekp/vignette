@@ -5,22 +5,13 @@ extension EditorCore {
     /// away. The selection stays as it was. The pins join the drawing as it was before a gesture or
     /// the composer under way, which takes them in, so putting that edit back or making its step
     /// leaves them. An answer adds its comment to a pin the person is moving where it is now.
-    mutating func join(_ marks: [Mark], pins: [AgentPin], by author: AgentAuthor) {
+    mutating func join(_ marks: [Mark], pins answers: AgentPin.Join) {
         let placed = marks.compactMap { geometry.placed(Self.fresh($0)) }
-        guard !placed.isEmpty || !pins.isEmpty else { return }
-        var base = drawing
-        if let edit { base.pins = edit.startPins }
-        let joined = AgentPin.join(pins, by: author, onto: base).pins
-        let changes = joined.map { pin in EditStep.PinChange(id: pin.id, before: base.pins.first { $0.id == pin.id }, after: pin) }
-        step(named: .agentMarks, pins: changes) { core in
+        guard !placed.isEmpty || !answers.changes.isEmpty else { return }
+        let joined = answers.pins
+        step(named: .agentMarks, pins: answers.changes) { core in
             for mark in placed { core.add(mark) }
-            for pin in joined {
-                if let index = core.drawing.pins.firstIndex(where: { $0.id == pin.id }) {
-                    core.drawing.pins[index].comments = pin.comments
-                } else {
-                    core.drawing = core.drawing.taking([pin])
-                }
-            }
+            core.drawing = core.drawing.taking(joined)
         }
         edit?.take(joined)
         handOver()

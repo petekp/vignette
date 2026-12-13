@@ -37,7 +37,7 @@ enum EditorCoreTrace {
             case .image: return "paste image"
             case .other: return "paste other"
             }
-        case .agentMarks(let marks, let pins, _): return "agent marks \(marks.count) pins \(pins.count)"
+        case .agentMarks(let marks, let pins): return "agent marks \(marks.count) pins \(pins.changes.count)"
         case .sessionNamed: return "sessionNamed"
         case .done: return "done"
         case .send: return "send"

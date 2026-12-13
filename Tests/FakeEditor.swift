@@ -14,10 +14,10 @@ final class FakeEditor: OpenDrawing {
         if drawing.key == old.path { drawing.key = new.path }
     }
 
-    func join(_ marks: [Mark], pins: [AgentPin], by author: AgentAuthor) -> Drawing? {
-        guard !marks.isEmpty || !pins.isEmpty else { return nil }
+    func join(_ marks: [Mark], pins: AgentPin.Join) -> Drawing? {
+        guard !marks.isEmpty || !pins.changes.isEmpty else { return nil }
         drawing.marks += marks
-        drawing = drawing.taking(AgentPin.join(pins, by: author, onto: drawing).pins)
+        drawing = drawing.taking(pins.pins)
         return drawing
     }
 

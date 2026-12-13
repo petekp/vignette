@@ -7,10 +7,9 @@ protocol OpenDrawing: AnyObject {
     /// The drawing open for `key` as the editor would hand it over now, or nil when that screenshot
     /// is not open.
     func drawing(of key: ScreenshotKey) -> Drawing?
-    /// Joins `marks`, already in the open drawing's px, and `pins` with comments by `author`, as one
-    /// undo step (`AgentPin.join`). Answers the drawing to store in place of a hand-over, or nil when
-    /// none of them joined.
-    func join(_ marks: [Mark], pins: [AgentPin], by author: AgentAuthor) -> Drawing?
+    /// Joins the marks and pin changes as one undo step. Returns the drawing to store, or nil
+    /// when nothing joined.
+    func join(_ marks: [Mark], pins: AgentPin.Join) -> Drawing?
     /// Gives `sender` as the session's name to the open drawing's comments `session` wrote that have
     /// none, and to its history's (`EditorCore.name`). Answers the drawing to store, or nil when no
     /// comment changed.

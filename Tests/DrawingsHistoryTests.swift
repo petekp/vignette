@@ -47,7 +47,7 @@ final class DrawingsHistoryTests: XCTestCase {
         let mine = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 20, y: 20)), comments: [Pin.Comment(text: "Too tight")])
         drawings.write(Drawing(key: shot.path, pixels: pixels, pointScale: 1, marks: [], pins: [mine], nextPin: 2), history: EditorHistory(), reason: "saved")
         let at = Date(timeIntervalSince1970: 1_795_000_000)
-        let pins = try AgentPin.parse(#"[{"x":0.5,"y":0.5,"text":"Here"},{"pin":1,"text":"Fixed"}]"#)
+        let pins = try AgentPin.parse(#"[{"x":0.5,"y":0.5,"text":"Here"},{"pin":1,"text":"Fixed","resolve":true}]"#)
 
         let session = AgentAddress.claudeSession(UUID().uuidString.lowercased())
         let joined = try drawings.add(AgentAdditions(marks: [], pins: pins, agent: "claude", session: session, at: at), to: shot.screenshotKey,
@@ -56,6 +56,8 @@ final class DrawingsHistoryTests: XCTestCase {
         drawings.name("vignette", of: session, on: shot.screenshotKey, style: .standard)
         let stored = try XCTUnwrap(drawings.read(shot.screenshotKey, pixels: pixels, style: .standard))
         XCTAssertEqual(stored.pins.map(\.number), [1, 2])
+        XCTAssertEqual(stored.handedOver.pins.map(\.number), [2])
+        XCTAssertEqual(stored.pins[0].resolved, Pin.Resolution(agent: true, agentName: "claude", at: at))
         let answer = try XCTUnwrap(stored.pins[0].comments.last)
         XCTAssertEqual(answer, Pin.Comment(id: answer.id, text: "Fixed", agent: true, agentName: "claude", session: session, sessionName: "vignette", at: at),
                        "a name the session list gives after the comments joined reaches them")

@@ -25,13 +25,12 @@ extension Drawings {
         let url = key.url, name = key.name, agent = additions.agent
         if let open, let before = open.drawing(of: key) {
             let made = marks(additions.marks, from: agent, in: before.pixels, pointScale: before.pointScale, style: style, rule: rule, name: name)
-            pins(additions, onto: before, name: name)
-            guard let joined = open.join(made, pins: additions.pins, by: additions.author) else { return Joined() }
+            let answers = pins(additions, onto: before, name: name)
+            guard let joined = open.join(made, pins: answers) else { return Joined() }
             guard write(joined, history: open.history(of: key) ?? EditorHistory(), reason: "saved") else {
                 throw Failure(code: .writeFailed, description: "the drawing for \(name) could not be written")
             }
-            func comments(_ drawing: Drawing) -> Int { drawing.pins.reduce(0) { $0 + $1.comments.count } }
-            return Joined(marks: joined.marks.count - before.marks.count, pins: comments(joined) - comments(before))
+            return Joined(marks: joined.marks.count - before.marks.count, pins: answers.commentCount)
         }
         guard let pixels = PixelSize(imageAt: url) else {
             throw Failure(code: .unreadableImage, description: "\(name) is not an image this Mac can read")
@@ -39,21 +38,19 @@ extension Drawings {
         var drawing = read(key, pixels: pixels, style: style)
             ?? Drawing(key: key.path, pixels: pixels, sizedFor: newScreen, rule: rule).numbered(numbering(of: key, pixels: pixels))
         let made = marks(additions.marks, from: agent, in: pixels, pointScale: drawing.pointScale, style: style, rule: rule, name: name)
-        let pins = pins(additions, onto: drawing, name: name)
-        guard !made.isEmpty || !pins.isEmpty else { return Joined() }
+        let answers = pins(additions, onto: drawing, name: name)
+        guard !made.isEmpty || !answers.changes.isEmpty else { return Joined() }
         var history = history(of: key, pixels: pixels, drawing: drawing)
         let added = made.enumerated().map { offset, mark in
             EditStep.Change(id: mark.id, before: nil, after: PlacedMark(mark: mark, index: drawing.marks.count + offset))
         }
-        let pinChanges = pins.map { pin in EditStep.PinChange(id: pin.id, before: drawing.pins.first { $0.id == pin.id }, after: pin) }
-        history.record(.drawing(EditStep(name: .agentMarks, changes: added, selectionBefore: [], selectionAfter: [], pins: pinChanges)))
-        let joined = Joined(marks: made.count, pins: pinChanges.reduce(0) { $0 + ($1.after?.comments.count ?? 0) - ($1.before?.comments.count ?? 0) })
+        history.record(.drawing(EditStep(name: .agentMarks, changes: added, selectionBefore: [], selectionAfter: [], pins: answers.changes)))
         drawing.marks += made
-        drawing = drawing.taking(pins)
+        drawing = drawing.taking(answers.pins)
         guard write(drawing, history: history, reason: "built") else {
             throw Failure(code: .writeFailed, description: "the drawing for \(name) could not be written")
         }
-        return joined
+        return Joined(marks: made.count, pins: answers.commentCount)
     }
 
     /// The session list named `session` after its comments joined the drawing of the screenshot `key`:
@@ -72,14 +69,13 @@ extension Drawings {
     }
 
     /// `AgentPin.join` of `additions`' pins onto `drawing`, with one line for those left out.
-    @discardableResult
-    private func pins(_ additions: AgentAdditions, onto drawing: Drawing, name: String) -> [Pin] {
-        guard !additions.pins.isEmpty else { return [] }
+    private func pins(_ additions: AgentAdditions, onto drawing: Drawing, name: String) -> AgentPin.Join {
+        guard !additions.pins.isEmpty else { return .empty }
         let joined = AgentPin.join(additions.pins, by: additions.author, onto: drawing)
         if !joined.dropped.isEmpty {
             Log.write("[pins] dropped pin=\(joined.dropped.map(String.init).joined(separator: ",")) for \(name): its pin is gone, or the screenshot holds \(Pin.maxCount) pins")
         }
-        return joined.pins
+        return joined
     }
 
     /// The drawing `add`'s marks and pins would join on the screenshot `key` now, the editor's when it is

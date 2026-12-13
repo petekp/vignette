@@ -130,11 +130,21 @@ struct AgentAuthor {
 }
 
 extension AgentPin {
+    struct Join {
+        let changes: [EditStep.PinChange]
+        let dropped: [Int]
+        let commentCount: Int
+
+        static let empty = Join(changes: [], dropped: [], commentCount: 0)
+
+        var pins: [Pin] { changes.compactMap(\.after) }
+    }
+
     /// What `list` changes on `drawing`, the pins in their state after: each new pin placed in px inside
     /// the image and numbered from `nextPin` in the order given, and each pin an answer names with the
     /// answer added, resolved by `author` when the answer says `resolve` and open otherwise. Every comment is `author`'s. `dropped` numbers from 1, as `pins=`
     /// counts them, the answers whose pin the drawing does not hold and the new pins past `Pin.maxCount`.
-    static func join(_ list: [AgentPin], by author: AgentAuthor, onto drawing: Drawing) -> (pins: [Pin], dropped: [Int]) {
+    static func join(_ list: [AgentPin], by author: AgentAuthor, onto drawing: Drawing) -> Join {
         var changed: [Pin] = [], dropped: [Int] = []
         var next = drawing.nextPin, count = drawing.pins.filter { $0.number > 0 }.count
         for (index, item) in list.enumerated() {
@@ -179,7 +189,10 @@ extension AgentPin {
             next += 1
             count += 1
         }
-        return (changed, dropped)
+        let changes = changed.map { pin in
+            EditStep.PinChange(id: pin.id, before: drawing.pins.first { $0.id == pin.id }, after: pin)
+        }
+        return Join(changes: changes, dropped: dropped, commentCount: list.count - dropped.count)
     }
 
     /// Why `list` cannot join `drawing`, worded for the error line: an answer naming a pin it does not
@@ -219,13 +232,20 @@ extension Drawing {
         return drawing
     }
 
-    /// The drawing with `pins` in place of the pins of the same `id`, and those it lacks added, kept in
-    /// number order, with `nextPin` past every number.
+    /// An answer can arrive mid-drag. Its undo step keeps the original place while the editor
+    /// keeps the place under the pointer.
     func taking(_ pins: [Pin]) -> Drawing {
+        guard !pins.isEmpty else { return self }
         var drawing = self
-        let ids = Set(pins.map(\.id))
-        drawing.pins = (drawing.pins.filter { !ids.contains($0.id) } + pins).sorted { $0.number < $1.number }
-        drawing.nextPin = max(drawing.nextPin, (pins.map(\.number).max() ?? 0) + 1)
+        for var pin in pins {
+            if let index = drawing.pins.firstIndex(where: { $0.id == pin.id }) {
+                pin.place = drawing.pins[index].place
+                drawing.pins[index] = pin
+            } else {
+                drawing.pins.append(pin)
+                drawing.nextPin = max(drawing.nextPin, pin.number + 1)
+            }
+        }
         return drawing
     }
 }

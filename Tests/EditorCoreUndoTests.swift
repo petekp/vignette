@@ -73,7 +73,9 @@ final class EditorCoreUndoTests: XCTestCase {
         XCTAssertEqual(core.inspection["undoTitle"] as? String, "Undo Claude's Marks")
 
         let session = AgentAddress.claudeSession(UUID().uuidString.lowercased())
-        _ = core.reduce(.agentMarks([], pins: try AgentPin.parse(#"[{"x":0.3,"y":0.5,"text":"Here"}]"#), by: AgentAuthor(agent: "Claude", session: session)))
+        let additions = try AgentPin.parse(#"[{"x":0.3,"y":0.5,"text":"Here"}]"#)
+        let author = AgentAuthor(agent: "Claude", session: session)
+        _ = core.reduce(.agentMarks([], pins: AgentPin.join(additions, by: author, onto: core.drawingForHost)))
         core.key(.character("z"), .command)
         XCTAssertEqual(core.drawing.pins, [])
         _ = core.reduce(.sessionNamed("vignette", of: session))
