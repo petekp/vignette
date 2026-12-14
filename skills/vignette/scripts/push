@@ -34,6 +34,12 @@ encode() {
     { for (i = 1; i <= NF; i++) printf "%s", ($i in kept) ? kept[$i] : "%" toupper($i) }'
 }
 
+# macOS names a screenshot "… at 9.41.07 PM.png" with a narrow no-break space (U+202F) before AM or
+# PM, which a retyped path gives as a plain space. Prints the path with that space put back.
+with_narrow_space() {
+  printf '%s' "$1" | LC_ALL=C sed "s/ \([AP]M\)/$(printf '\342\200\257')\1/g"
+}
+
 # The copy of Vignette that staged this skill writes its app and URL scheme into the next two lines.
 # Left empty, as in the repo, the command goes to the vignette scheme and whichever copy macOS picks.
 app=
@@ -66,7 +72,12 @@ while [ $# -gt 0 ]; do
     *:--file)
       files=$((files + 1))
       case $value in /*) ;; *) value=$PWD/$value ;; esac
-      [ -f "$value" ] || fail "there is no file at $value" ;;
+      if [ ! -f "$value" ]; then
+        narrow=$(with_narrow_space "$value")
+        [ -f "$narrow" ] || fail "there is no file at $value"
+        printf 'push: using %s, whose name has a narrow no-break space (U+202F) before AM or PM\n' "$narrow" >&2
+        value=$narrow
+      fi ;;
     *:--marks|*:--pins)
       case $value in
         \[*|\{*) ;;

@@ -75,7 +75,9 @@ takes `--agent` and the push's fields as options, and adds `session=` from that 
 variable: `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID` or `ANTIGRAVITY_CONVERSATION_ID`. It
 percent-encodes each value and opens the URL with `open -g -a <app>`. When the variable is empty
 or not a UUID it opens nothing and exits 1, so a push never leaves its session out unnoticed
-(`docs/codex-issues.md` C8). `AgentPlugin.stage` writes the copy's app and URL scheme into its
+(`docs/codex-issues.md` C8). A `--file` that is not there but is with a narrow no-break space (U+202F)
+before AM or PM, as macOS names a screenshot, is that file, with a `push:` line saying so.
+`AgentPlugin.stage` writes the copy's app and URL scheme into its
 `app=` and `scheme=` lines, so a fork's or test copy's helper reaches that copy. The repo's copy
 leaves both empty, and opens `vignette://` with a bare `open`.
 `&marks=<json file>` pushes the agent's own annotations with the image: they join the
