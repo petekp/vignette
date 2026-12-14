@@ -134,9 +134,10 @@ final class InkClock: NSObject {
         var drawn: [(commands: MTLCommandBuffer, drawable: CAMetalDrawable)] = []
         var moving = pointerMoved
         for layer in shown {
-            let easing = moving || layer.isEasing(at: now)
+            let easing = layer.isEasing(at: now)
             moving = moving || easing
-            guard easing || idle || layer.needsGel else { continue }
+            let needsFrame = pointerMoved || idle || easing || layer.needsGel
+            guard needsFrame else { continue }
             if let frame = layer.encode(at: now, time: time) { drawn.append(frame) }
         }
         // A drawing can start an ease, as a new colour does, so the link must not rest after it.
