@@ -13,7 +13,7 @@ extension EditorCore {
     var pinPlacement: PinPlacement {
         var apart = selection
         if let composer { apart.insert(composer.pin) }
-        return PinPlacement(drawing, side: pinSide, edge: geometry.pt(markStyle.edgeWidth), apart: apart, style: markStyle.pin)
+        return pinPlacements.placement(for: drawing, side: pinSide, edge: geometry.pt(markStyle.edgeWidth), apart: apart, style: markStyle.pin)
     }
 
     /// The pins an area's outline shows for: hovered, selected, being placed or open.
@@ -34,6 +34,7 @@ extension EditorCore {
     /// What a press at `point` hits among the pins: a teardrop or a cluster within the hit margin, or
     /// the outline of an area while it shows. Never an area's inside.
     func pinTarget(at point: CGPoint) -> Target? {
+        guard !drawing.pins.isEmpty else { return nil }
         let band = geometry.screen(metrics.hitMargin)
         if let hit = pinPlacement.hit(at: point, band: band) { return hit }
         for id in outlinedPins {

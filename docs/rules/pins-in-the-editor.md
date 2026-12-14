@@ -2,6 +2,8 @@
 
 How the editor draws, places, selects and opens a pin. The rest of the pins' rules are in `pins.md`, which lists them.
 
+- Hit testing and drawing share the latest pin placement. Its inputs include the pins, the image
+  dimensions and scale, stitch labels, teardrop size, edge, style and pins kept apart.
 - The editor draws pins itself, above the marks, in view coordinates (`EditorPins`), so a teardrop
   is `ui.pinSize` screen pt across at every zoom and on a screenshot of any size, as easy to see
   and to hit on a 5K capture as on a small crop (`EditorCore.pinSide`). Copy, Send and Stitch keep

@@ -196,10 +196,10 @@ struct EditorCore {
     private(set) var metrics = EditorMetrics.standard
     private(set) var markStyle = MarkStyle.standard
     private let layouts = TextLayoutCache()
+    let pinPlacements = PinPlacement.Cache()
     private(set) var tool = Tool.rectangle
     /// The host's to set, whenever what its bar offers changes. Opening an image leaves it alone.
     var finishes = Finishes()
-    /// Marks and pins.
     var selection: Set<Mark.ID> = []
     private(set) var gesture: Gesture?
     private(set) var hover: Target?
@@ -214,7 +214,6 @@ struct EditorCore {
     private(set) var zoom: CGFloat = 1
     /// The part of the image in view, in px; null until the host says.
     private(set) var visible = CGRect.null
-    /// The pin whose popover is open.
     var composer: Composer?
     var composerSelectionBefore: Set<Mark.ID>?
     var reportedPopover: Popover?

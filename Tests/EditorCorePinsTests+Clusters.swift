@@ -29,6 +29,22 @@ extension EditorCorePinsTests {
         XCTAssertEqual(core.pinPlacement.drops.map(\.number), [1, 2])
     }
 
+    func testResolvingOneClusteredPinChangesTheDrawnAndClickableTeardropsTogether() throws {
+        let left = pin(1, 300, 300), right = pin(2, 308, 300)
+        var core = core(pins: [left, right], nextPin: 3)
+        XCTAssertEqual(core.pinPlacement.clusters.first?.pins, [left.id, right.id])
+        let answer = try AgentPin.parse(#"[{"pin":1,"text":"Fixed","resolve":true}]"#)
+        let change = AgentPin.join(answer, by: AgentAuthor(agent: "claude"), onto: core.drawingForHost)
+        _ = core.reduce(.agentMarks([], pins: change))
+        XCTAssertTrue(core.pinPlacement.clusters.isEmpty)
+        let drops = core.pinPlacement.drops
+        XCTAssertEqual(drops.map(\.resolved), [true, false])
+        let second = try XCTUnwrap(drops.last)
+        XCTAssertEqual(core.pinTarget(at: CGPoint(x: second.square.midX, y: second.square.midY)), .pin(right.id))
+        core.key(.character("z"), .command)
+        XCTAssertEqual(core.pinPlacement.clusters.first?.pins, [left.id, right.id])
+    }
+
     func testAClusterPastThreeCountsTheRestAndAClickListsItsPins() throws {
         var core = core(pins: (1...5).map { pin($0, 400, 300) }, nextPin: 6)
         let cluster = try XCTUnwrap(core.pinPlacement.clusters.first)

@@ -47,9 +47,48 @@ struct PinPlacement: Equatable {
     let drops: [Drop]
     let clusters: [Cluster]
 
+    private struct Inputs: Equatable {
+        let pins: [Pin]
+        let pixels: PixelSize
+        let pointScale: CGFloat
+        let pieceNumbers: [CGRect]
+        let side: CGFloat
+        let edge: CGFloat
+        let apart: Set<Pin.ID>
+        let style: PinStyle
+
+        init(_ drawing: Drawing, side: CGFloat, edge: CGFloat, apart: Set<Pin.ID>, style: PinStyle) {
+            pins = drawing.pins
+            pixels = drawing.pixels
+            pointScale = drawing.pointScale
+            pieceNumbers = drawing.pieceNumbers
+            self.side = side
+            self.edge = edge
+            self.apart = apart
+            self.style = style
+        }
+    }
+
+    final class Cache {
+        private var last: (inputs: Inputs, placement: PinPlacement)?
+
+        func placement(for drawing: Drawing, side: CGFloat, edge: CGFloat, apart: Set<Pin.ID>, style: PinStyle) -> PinPlacement {
+            let inputs = Inputs(drawing, side: side, edge: edge, apart: apart, style: style)
+            if let last, last.inputs == inputs { return last.placement }
+            let placement = PinPlacement(inputs)
+            last = (inputs, placement)
+            return placement
+        }
+    }
+
     /// The pins of `drawing`, each teardrop `side` px across, turned by the edge rule at the size the
     /// renderer draws them, inside an edge `edge` px wide, so each faces the way it does on a card.
     init(_ drawing: Drawing, side: CGFloat, edge: CGFloat, apart: Set<Pin.ID>, style: PinStyle) {
+        self.init(Inputs(drawing, side: side, edge: edge, apart: apart, style: style))
+    }
+
+    private init(_ drawing: Inputs) {
+        let side = drawing.side, edge = drawing.edge, apart = drawing.apart, style = drawing.style
         self.side = side
         let fitSide = style.side * drawing.pointScale
         let pins = drawing.pins.sorted { $0.number < $1.number }
