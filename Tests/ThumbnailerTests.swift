@@ -29,6 +29,27 @@ final class ThumbnailerTests: XCTestCase {
         return url
     }
 
+    @MainActor
+    func testACardAndEditorShareAnOverlappingDecodeOfTheSameImage() throws {
+        let file = try png("overlap.png", w: 1800, h: 1200)
+        let ready = expectation(description: "Both image requests completed")
+        ready.expectedFulfillmentCount = 2
+        var card: NSImage?
+        var editor: NSImage?
+        Thumbnailer.loadCard(at: file, maxPixel: 900, space: nil) { image, _ in
+            card = image
+            ready.fulfill()
+        }
+        Thumbnailer.load(at: file, maxPixel: 900, space: nil) { image in
+            editor = image
+            ready.fulfill()
+        }
+        wait(for: [ready], timeout: 10)
+        let decoded = try XCTUnwrap(card)
+        XCTAssertTrue(decoded === editor)
+        XCTAssertTrue(decoded === Thumbnailer.cached(at: file, maxPixel: 900, space: nil))
+    }
+
     func testPointSizeFollowsTheFileDPI() throws {
         let plain = try png("plain.png", w: 300, h: 200)
         XCTAssertEqual(Thumbnailer.pointSize(of: plain), NSSize(width: 300, height: 200))
@@ -36,6 +57,49 @@ final class ThumbnailerTests: XCTestCase {
         XCTAssertEqual(Thumbnailer.pointSize(of: retina), NSSize(width: 150, height: 100))
         XCTAssertEqual(Thumbnailer.pointSize(of: retina), NSImage(contentsOf: retina)?.size, "must agree with what AppKit reports")
         XCTAssertNil(Thumbnailer.pointSize(of: dir.appendingPathComponent("missing.png")))
+    }
+
+    @MainActor
+    func testLoadsFollowARenameAndRejectReplacedPixelsBeforeDelivery() throws {
+        let old = try png("first.png", w: 60, h: 30)
+        let renamed = dir.appendingPathComponent("second.png")
+        let moved = expectation(description: "Card followed the renamed file")
+        Thumbnailer.loadCard(at: old, maxPixel: 60, space: nil, current: { renamed }) { image, _ in
+            XCTAssertEqual(image?.size, NSSize(width: 60, height: 30))
+            moved.fulfill()
+        }
+        try FileManager.default.moveItem(at: old, to: renamed)
+        wait(for: [moved], timeout: 5)
+        let replacement = try png("portrait.png", w: 30, h: 60)
+        let fresh = expectation(description: "The old cache hit never reached the editor")
+        Thumbnailer.load(at: renamed, maxPixel: 60, space: nil, current: {
+            if FileManager.default.fileExists(atPath: replacement.path) {
+                do {
+                    try FileManager.default.removeItem(at: renamed)
+                    try FileManager.default.moveItem(at: replacement, to: renamed)
+                } catch { XCTFail("Could not replace the image: \(error)") }
+            }
+            return renamed
+        }) { image in
+            XCTAssertEqual(image?.size, NSSize(width: 30, height: 60))
+            fresh.fulfill()
+        }
+        wait(for: [fresh], timeout: 5)
+    }
+
+    func testReplacingAFileWithTheSameDateInvalidatesItsPictureAndHeader() throws {
+        let url = try png("replace.png", w: 200, h: 100)
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        XCTAssertEqual(Thumbnailer.pointSize(of: url), NSSize(width: 200, height: 100))
+        XCTAssertNotNil(Thumbnailer.image(at: url, maxPixel: 200, space: nil))
+        let replacement = try png("replacement.png", w: 100, h: 200)
+        try Data(contentsOf: replacement).write(to: url, options: .atomic)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        XCTAssertNil(Thumbnailer.cached(at: url, maxPixel: 200, space: nil))
+        XCTAssertEqual(Thumbnailer.pointSize(of: url), NSSize(width: 100, height: 200))
+        XCTAssertNotNil(Thumbnailer.image(at: url, maxPixel: 200, space: nil, caches: false))
+        XCTAssertNil(Thumbnailer.cached(at: url, maxPixel: 200, space: nil))
     }
 
     func testAPortraitPhotosSizeIsTurnedByItsOrientationFlag() throws {

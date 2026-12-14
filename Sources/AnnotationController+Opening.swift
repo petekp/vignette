@@ -92,7 +92,10 @@ extension AnnotationController {
         editor.noteSettleDuration = Settings.shared.motionUI.noteSettleDuration
         if decoded != nil { loaded(opening, started: started) }
         else {
-            Thumbnailer.load(at: shot.url, maxPixel: maxPixel, space: space) { [weak self] image in
+            Thumbnailer.load(at: shot.url, maxPixel: maxPixel, space: space, current: { [weak self] in
+                guard let self, self.opening == opening else { return nil }
+                return current?.url
+            }) { [weak self] image in
                 guard let self, self.opening == opening else { return }
                 guard let cg = image.flatMap(Self.cgImage) else {
                     Log.write("[annotate] error \(CommandError.unreadableImage.rawValue) \(name)")

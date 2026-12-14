@@ -51,9 +51,11 @@ final class FlightImages {
         let key = card.shot.key
         guard images[key] == nil else { return }
         let screen = screen()
-        Thumbnailer.load(at: card.shot.url, maxPixel: Thumbnailer.screenPixels(on: screen), space: screen.colorSpace?.cgColorSpace) { [weak self] image in
+        Thumbnailer.load(at: card.shot.url, maxPixel: Thumbnailer.screenPixels(on: screen), space: screen.colorSpace?.cgColorSpace,
+                         current: { [weak self] in self?.model.cards.first { $0.id == id }?.shot.url }) { [weak self] image in
             // `isVisible`: a decode that lands after the stack hid must not refill the cache it cleared.
-            guard let self, let image, self.isVisible() else { return }
+            guard let self, let image, self.isVisible(),
+                  let key = self.model.cards.first(where: { $0.id == id })?.shot.key, self.images[key] == nil else { return }
             self.images[key] = image
             self.order.append(key)
             if self.order.count > 4 { self.images[self.order.removeFirst()] = nil }

@@ -1159,8 +1159,10 @@ final class ThumbnailController {
                         pointSize: header.size, size: size, agent: Agent.of(shot.url), sender: Agent.sender(of: shot.url), duration: header.duration,
                         sent: sent(of: shot.url))
         if card.image == nil {
-            Thumbnailer.loadCard(at: shot.url, maxPixel: maxPixel, space: space, caches: caches) { [weak self] image, kept in
-                guard let self, self.model.cards.contains(where: { $0.id == card.id }) else { return }
+            Thumbnailer.loadCard(at: shot.url, maxPixel: maxPixel, space: space, caches: caches, current: { [weak self] in
+                self?.model.cards.first { $0.id == card.id }?.shot.url
+            }) { [weak self] image, kept in
+                guard let self else { return }
                 if let image { self.replaceImage(of: card, with: image) }
                 if notDownloaded, let kept { self.reshape(card.id, to: kept) }
             }

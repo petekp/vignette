@@ -11,8 +11,52 @@ import QuickLookThumbnailing
 /// `@unchecked Sendable`: every access to the mutable state below is inside `lock`/`unlock`, which
 /// is what actually makes it safe across the concurrent `queue`.
 enum Thumbnailer: @unchecked Sendable {
-    /// `space` is the colour space the decode was asked for, nil for the file's own.
-    private struct Entry { let modified: Date; let maxPixel: Int; let space: CGColorSpace?; let image: NSImage; let bytes: Int }
+    private struct Version: Equatable {
+        let device: dev_t
+        let inode: ino_t
+        let size: off_t
+        let seconds: Int
+        let nanoseconds: Int
+
+        init?(_ url: URL) {
+            var info = stat()
+            guard stat(url.path, &info) == 0 else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+            size = info.st_size
+            seconds = info.st_mtimespec.tv_sec
+            nanoseconds = info.st_mtimespec.tv_nsec
+        }
+    }
+
+    private struct Entry {
+        let version: Version
+        let maxPixel: Int
+        let space: CGColorSpace?
+        let image: NSImage
+        let bytes: Int
+        let preview: Bool
+    }
+
+    private typealias Completion = @MainActor @Sendable (NSImage?, Header?) -> Void
+    private final class Load {
+        let version: Version
+        let space: CGColorSpace?
+        let maxPixel: Int
+        let preview: Bool
+        let caches: Bool
+        var callbacks: [Completion] = []
+
+        init(_ version: Version, _ space: CGColorSpace?, _ maxPixel: Int, preview: Bool, caches: Bool) {
+            self.version = version
+            self.space = space
+            self.maxPixel = maxPixel
+            self.preview = preview
+            self.caches = caches
+        }
+    }
+
+    nonisolated(unsafe) private static var loading: [String: [Load]] = [:]
     private static let lock = NSLock()
     // Guarded by `lock`, not by an actor: reads happen inline on the caller's thread (`cached`) as
     // well as after a background decode (`image`), and only the lock's mutual exclusion keeps that safe.
@@ -22,7 +66,7 @@ enum Thumbnailer: @unchecked Sendable {
     nonisolated(unsafe) private static var bytes = 0
     /// What a file's header says, by path, valid while the file's date matches; reading a header is a
     /// file open per card, and a recording's is an AVFoundation load.
-    nonisolated(unsafe) private static var headers: [String: (modified: Date, header: Header)] = [:]
+    nonisolated(unsafe) private static var headers: [String: (version: Version, header: Header)] = [:]
     /// A file's size in points as displayed and, for a recording, its length. `exact` is false for a
     /// shape taken from iCloud's thumbnail of a file that is not downloaded: right in proportion only.
     /// `pixels` is an image's size in px as displayed (`PixelSize`), which a file with no DPI gives as
@@ -58,9 +102,9 @@ enum Thumbnailer: @unchecked Sendable {
     }
 
     private static func kept(_ url: URL) -> Header? {
-        let modified = modified(url)
+        let version = Version(url)
         lock.lock(); defer { lock.unlock() }
-        guard let hit = headers[url.path], hit.modified == modified else { return nil }
+        guard let hit = headers[url.path], hit.version == version else { return nil }
         return hit.header
     }
 
@@ -80,19 +124,23 @@ enum Thumbnailer: @unchecked Sendable {
 
     /// Reads the header from the file, whatever is kept, and keeps it.
     private static func read(_ url: URL) -> Header? {
-        let modified = modified(url)
+        let version = Version(url)
         let read = Screenshot.Kind(of: url) == .recording ? readRecording(url) : readImageHeader(of: url)
         guard let header = read else { return nil }
-        if let modified { lock.lock(); headers[url.path] = (modified, header); lock.unlock() }
+        if let version, version == Version(url) { lock.lock(); headers[url.path] = (version, header); lock.unlock() }
         return header
     }
 
     /// A cached decode of at least `maxPixel` on the longest side in `space`, if the file has not changed.
     static func cached(at url: URL, maxPixel: Int, space: CGColorSpace?) -> NSImage? {
-        lock.lock(); defer { lock.unlock() }
-        guard let entry = cache[url.path], entry.maxPixel >= maxPixel, entry.space == space,
-              entry.modified == modified(url) else { return nil }
-        touch(url.path)
+        guard let version = Version(url) else { return nil }
+        return lock.withLock { cached(url.path, version: version, maxPixel: maxPixel, space: space, preview: false) }
+    }
+
+    private static func cached(_ path: String, version: Version, maxPixel: Int, space: CGColorSpace?, preview: Bool) -> NSImage? {
+        guard let entry = cache[path], entry.version == version, entry.maxPixel >= maxPixel,
+              entry.space == space, preview || !entry.preview else { return nil }
+        touch(path)
         return entry.image
     }
 
@@ -108,14 +156,33 @@ enum Thumbnailer: @unchecked Sendable {
     /// unless `caches` is false: a card of an older chunk would push the newest cards' pictures out.
     /// For a recording, its first frame.
     static func image(at url: URL, maxPixel: Int, space: CGColorSpace?, caches: Bool = true) -> NSImage? {
-        if let hit = cached(at: url, maxPixel: maxPixel, space: space) { return hit }
-        let decoded = Screenshot.Kind(of: url) == .recording ? posterFrame(url, maxPixel: maxPixel) : thumbnail(url, maxPixel: maxPixel)
-        guard let cg = decoded.map({ converted($0, to: space) }) else { return nil }
+        guard let version = Version(url) else { return nil }
+        let request = Load(version, space, maxPixel, preview: false, caches: caches)
+        if let hit = lock.withLock({ cached(url.path, version: version, maxPixel: maxPixel, space: space, preview: false) }) { return hit }
+        return decode(url, request)
+    }
+
+    private static func decode(_ url: URL, _ request: Load) -> NSImage? {
+        let decoded: CGImage?
+        if request.preview {
+            decoded = cloudThumbnail(url, maxPixel: request.maxPixel)
+        } else if Screenshot.Kind(of: url) == .recording {
+            decoded = posterFrame(url, maxPixel: request.maxPixel)
+        } else {
+            decoded = thumbnail(url, maxPixel: request.maxPixel)
+        }
+        guard let decoded else { return nil }
+        let cg = converted(decoded, to: request.space)
+        guard Version(url) == request.version else { return nil }
         let image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
-        if caches, let modified = modified(url) {
-            lock.lock()
-            insert(url.path, Entry(modified: modified, maxPixel: maxPixel, space: space, image: image, bytes: cg.width * cg.height * 4))
-            lock.unlock()
+        lock.withLock {
+            if request.caches {
+                insert(url.path, Entry(version: request.version, maxPixel: request.maxPixel, space: request.space,
+                                       image: image, bytes: cg.width * cg.height * 4, preview: request.preview))
+            }
+            if request.preview, headers[url.path]?.version != request.version {
+                headers[url.path] = (request.version, Header(size: image.size, duration: nil, exact: false))
+            }
         }
         return image
     }
@@ -143,24 +210,6 @@ enum Thumbnailer: @unchecked Sendable {
                                       bytesPerRow: 0, space: space, bitmapInfo: info) else { return image }
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         return context.makeImage() ?? image
-    }
-
-    /// A card's picture. A file that is not downloaded gets iCloud's thumbnail instead of a decode of
-    /// its pixels, which would download it; the thumbnail's shape is kept as the file's header until
-    /// the file's own is read.
-    static func cardImage(at url: URL, maxPixel: Int, space: CGColorSpace?, caches: Bool = true) -> NSImage? {
-        guard isDataless(url) else { return image(at: url, maxPixel: maxPixel, space: space, caches: caches) }
-        if let hit = cached(at: url, maxPixel: maxPixel, space: space) { return hit }
-        guard let cg = cloudThumbnail(url, maxPixel: maxPixel).map({ converted($0, to: space) }) else { return nil }
-        let image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
-        guard let modified = modified(url) else { return image }
-        lock.lock()
-        if caches { insert(url.path, Entry(modified: modified, maxPixel: maxPixel, space: space, image: image, bytes: cg.width * cg.height * 4)) }
-        if headers[url.path]?.modified != modified {
-            headers[url.path] = (modified, Header(size: NSSize(width: cg.width, height: cg.height), duration: nil, exact: false))
-        }
-        lock.unlock()
-        return image
     }
 
     /// Quick Look answers for a file that is not downloaded from iCloud's own thumbnail, without
@@ -198,7 +247,13 @@ enum Thumbnailer: @unchecked Sendable {
     // MARK: Cache bookkeeping, all under `lock`
 
     private static func insert(_ key: String, _ entry: Entry) {
-        if let old = cache[key] { bytes -= old.bytes }
+        if let old = cache[key] {
+            if old.version == entry.version, old.space == entry.space {
+                if !old.preview && entry.preview { return }
+                if old.preview == entry.preview && old.maxPixel >= entry.maxPixel { return }
+            }
+            bytes -= old.bytes
+        }
         cache[key] = entry
         bytes += entry.bytes
         touch(key)
@@ -219,34 +274,77 @@ enum Thumbnailer: @unchecked Sendable {
         }
     }
 
-    /// Decodes off the main thread and hands the image back on it.
-    static func load(at url: URL, maxPixel: Int, space: CGColorSpace?, completion: @escaping @MainActor @Sendable (NSImage?) -> Void) {
-        queue.async {
-            let image = self.image(at: url, maxPixel: maxPixel, space: space)
-            // Hopping back from this background queue, as documented on `completion`'s callers.
-            DispatchQueue.main.async { MainActor.assumeIsolated { completion(image) } }
-        }
+    typealias CurrentURL = @MainActor @Sendable () -> URL?
+
+    static func load(at url: URL, maxPixel: Int, space: CGColorSpace?, current: CurrentURL? = nil,
+                     completion: @escaping @MainActor @Sendable (NSImage?) -> Void) {
+        request(url, maxPixel: maxPixel, space: space, card: false, caches: true, current: current) { image, _ in completion(image) }
     }
 
-    /// A card's picture, off the main thread, with the file's header as it stands once the picture
-    /// is in: for a file that is not downloaded, the shape of iCloud's thumbnail if nothing better was kept.
-    static func loadCard(at url: URL, maxPixel: Int, space: CGColorSpace?, caches: Bool = true,
+    static func loadCard(at url: URL, maxPixel: Int, space: CGColorSpace?, caches: Bool = true, current: CurrentURL? = nil,
                          completion: @escaping @MainActor @Sendable (NSImage?, Header?) -> Void) {
-        queue.async {
-            let image = self.cardImage(at: url, maxPixel: maxPixel, space: space, caches: caches)
-            let header = self.kept(url)
-            DispatchQueue.main.async { MainActor.assumeIsolated { completion(image, header) } }
-        }
+        request(url, maxPixel: maxPixel, space: space, card: true, caches: caches, current: current, completion: completion)
     }
 
-    /// Fills the cache with cards' pictures in the background for files not yet in it.
     static func warm(_ items: [(url: URL, maxPixel: Int)], space: CGColorSpace?) {
-        for item in items where cached(at: item.url, maxPixel: item.maxPixel, space: space) == nil {
-            queue.async { _ = cardImage(at: item.url, maxPixel: item.maxPixel, space: space) }
-        }
+        for item in items { request(item.url, maxPixel: item.maxPixel, space: space, card: true, caches: true, completion: nil) }
     }
 
-    private static func modified(_ url: URL) -> Date? {
-        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    private static func request(_ url: URL, maxPixel: Int, space: CGColorSpace?, card: Bool, caches: Bool,
+                                current: CurrentURL? = nil, retry: Bool = true, completion: Completion?) {
+        queue.async {
+            let version = Version(url)
+            let deliver: Completion = { image, header in
+                guard let completion else { return }
+                let latest: URL
+                if let current {
+                    guard let actual = current() else { return }
+                    latest = actual
+                } else {
+                    latest = url
+                }
+                if latest == url, version == Version(latest) { return completion(image, header) }
+                guard retry else { return completion(nil, nil) }
+                request(latest, maxPixel: maxPixel, space: space, card: card, caches: caches, current: current,
+                        retry: false, completion: completion)
+            }
+            guard let version else {
+                if completion != nil { DispatchQueue.main.async { deliver(nil, nil) } }
+                return
+            }
+            let path = url.path
+            let preview = card && isDataless(url)
+            lock.lock()
+            if let hit = cached(path, version: version, maxPixel: maxPixel, space: space, preview: preview) {
+                lock.unlock()
+                if completion != nil {
+                    let header = kept(url)
+                    DispatchQueue.main.async { deliver(hit, header) }
+                }
+                return
+            }
+            let active = loading[path]?.first {
+                $0.version == version && $0.preview == preview && $0.caches == caches && $0.space == space && $0.maxPixel >= maxPixel
+            }
+            if let active {
+                if completion != nil { active.callbacks.append(deliver) }
+                lock.unlock()
+                return
+            }
+            let load = Load(version, space, maxPixel, preview: preview, caches: caches)
+            if completion != nil { load.callbacks.append(deliver) }
+            loading[path, default: []].append(load)
+            lock.unlock()
+
+            let image = decode(url, load)
+            let callbacks = lock.withLock {
+                loading[path]?.removeAll { $0 === load }
+                if loading[path]?.isEmpty == true { loading[path] = nil }
+                return load.callbacks
+            }
+            guard !callbacks.isEmpty else { return }
+            let header = kept(url)
+            DispatchQueue.main.async { for callback in callbacks { callback(image, header) } }
+        }
     }
 }

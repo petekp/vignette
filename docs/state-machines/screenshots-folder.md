@@ -160,7 +160,7 @@ Owner: `Thumbnailer.swift`; all state under `lock`. Tests: `ThumbnailerTests` (p
 
 A decoded-image cache with a byte budget, plus the lookups the main thread is allowed to make. `ThumbnailController` drives it.
 
-**States**: `cache[path]` (one `Entry{modified, maxPixel, space, image, bytes}` per path), `order` (least recently used first), `bytes`, `budget`, `headers[path]` (valid while the modification date matches).
+**States**: `cache[path]` (one entry per path), `order` (least recently used first), `bytes`, `budget`, `headers[path]` and pending loads by path. A file version includes the device, inode, size and modification time.
 
 **Transitions**
 
@@ -168,14 +168,15 @@ A decoded-image cache with a byte budget, plus the lookups the main thread is al
 |---|---|---|---|
 | any | `lookUp(url)` | — | placeholder (`isDataless`, lstat flag): `.notDownloaded(kept header)`; else `.read(header)` or `.unreadable`; never reads a placeholder on the main thread |
 | any | `download(url, completion:)` | — | header read on the concurrent queue (downloads the file), then `completion` on the main queue with the header or nil; no de-duplication, no cancellation (callers `ThumbnailController.swift`) |
-| any | `image(at:maxPixel:space:)` | entry inserted | decode, convert, then `insert`; `insert` replaces any entry for the path, so the last finished decode wins whatever its size |
-| entry present | `cached` | — | served only if `entry.maxPixel >= maxPixel`, same space, `entry.modified == modified(url)` now |
+| pending load | matching async request | joined | Share a decode for the same file version, color space, preview and cache policy when its size suffices. |
+| decoded | file version matches | entry inserted if cacheable | A smaller result cannot replace a larger one of the same kind. A preview cannot replace the full image. |
+| entry present | `cached` | — | Serve a matching file version and color space with enough pixels. A full image request excludes cloud previews. |
 | over budget | `insert` | oldest entries evicted (`evict`) | — |
 
 **Invariants**
 
 - Bytes stay at or under `budget`, except for the newest entry. Checked by: `evict`; `ThumbnailerTests.testCacheEvictsLeastRecentlyUsedWithinTheBudget`, `testAnEntryLargerThanTheBudgetStillServesOnce`.
-- A cached entry's pixels are the file's pixels at `entry.modified`. Checked by: nothing. `image(at:)` decodes before it reads the date, so a file replaced in between is cached under the new date with the old pixels ([requests-6](plausible-findings-requests-to-live-ink.md#requests-6)).
+- File metadata is read outside the lock. A version change during decoding prevents insertion. Before delivery the loader checks the current URL and version and retries a stale load once. `ThumbnailerTests` covers concurrent requests, a rename and replacement with an unchanged modification date.
 - A renamed placeholder is downloaded. Checked by: nothing ([requests-7](plausible-findings-requests-to-live-ink.md#requests-7)).
 
 **Late and concurrent answers**

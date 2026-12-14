@@ -16,7 +16,7 @@ extension Thumbnailer {
     enum Lookup {
         case read(Header)
         /// The file's bytes are in iCloud only. The header kept from an earlier read, or the shape of
-        /// iCloud's thumbnail once `cardImage` has fetched it; nil before either.
+        /// iCloud's thumbnail once `loadCard` has fetched it, or nil before either.
         case notDownloaded(Header?)
         case unreadable
     }

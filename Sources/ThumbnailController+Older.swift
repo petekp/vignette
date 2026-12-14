@@ -111,7 +111,9 @@ extension ThumbnailController {
         let maxPixel = Thumbnailer.isDataless(url) ? cloudThumbnailPixels : thumbnailPixels(size: card.size, pointSize: card.pointSize)
         if let image = Thumbnailer.cached(at: url, maxPixel: maxPixel, space: screenSpace) { return arrive(image, for: card.id) }
         pictures.asked.insert(card.id)
-        Thumbnailer.loadCard(at: url, maxPixel: maxPixel, space: screenSpace, caches: false) { [weak self] image, _ in
+        Thumbnailer.loadCard(at: url, maxPixel: maxPixel, space: screenSpace, caches: false, current: { [weak self] in
+            self?.model.cards.first { $0.id == card.id }?.shot.url
+        }) { [weak self] image, _ in
             guard let self, self.pictures.asked.contains(card.id) else { return }
             guard let image else { self.pictures.dropped.remove(card.id); return }
             self.pictures.asked.remove(card.id)
