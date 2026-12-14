@@ -131,7 +131,8 @@ extension AppDelegate {
 
     private func listDestinations(for shot: Screenshot, opening: Opening, asked: CFTimeInterval,
                                   cameFrom: (client: AgentClient, shown: String?)?, kept: AgentDestination?) {
-        let last = lastSession(of: shot.key, pins: storedDrawing(shot.key)?.pins ?? [])
+        guard annotator.opening == opening, let current = annotator.current else { return }
+        let last = lastSession(of: current.key, pins: annotator.editor.drawing(of: current.key)?.pins ?? [])
         sessions.list(including: SessionListing.readByID(kept: kept, cameFrom: cameFrom, last: last?.address)) { [weak self] candidates in
             guard let self else { return }
             Log.write("[send] sessions \(candidates.destinations.count)\(candidates.complete ? " complete" : "")\(candidates.fresh ? "" : " kept") after=\(Int((CACurrentMediaTime() - asked) * 1000))ms \(shot.url.lastPathComponent)")
@@ -170,7 +171,6 @@ extension AppDelegate {
         }
     }
 
-    /// A screenshot's drawing as the editor opens it (`AnnotationController.storedDrawing`).
     func storedDrawing(_ key: ScreenshotKey) -> Drawing? {
         PixelSize(imageAt: key.url).flatMap { drawings.read(key, pixels: $0, style: settings.data.ui.textStyle) }
     }

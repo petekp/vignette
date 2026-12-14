@@ -77,18 +77,16 @@ extension AnnotationController {
         let ui = Settings.shared.data.ui
         // A new drawing is sized for the screen the annotator opens on: Decision 8 in docs/editor/decisions.md.
         markScaleRule = ui.markScaleRule
-        let drawing = storedDrawing?(shot.key, pixels)
-            ?? Drawing(key: key, pixels: pixels, sizedFor: DrawingScreen(screen), rule: markScaleRule).numbered(storedNumbering?(shot.key, pixels))
-        let words = storedMessage?(shot.key, pixels) ?? ""
-        restoreMessage(words)
-        let history = storedHistory?(shot.key, pixels, drawing) ?? EditorHistory()
+        let empty = Drawing(key: key, pixels: pixels, sizedFor: DrawingScreen(screen), rule: markScaleRule)
+        let restored = restoreDrawing(empty, ui.textStyle)
+        restoreMessage(restored.message)
         let maxPixel = Thumbnailer.screenPixels(on: screen), space = screen.colorSpace?.cgColorSpace
         let decoded = Thumbnailer.cached(at: shot.url, maxPixel: maxPixel, space: space).flatMap(Self.cgImage)
         textStyle = ui.textStyle
-        editor.open(drawing, image: decoded, picture: container?.bounds ?? .zero, style: textStyle, metrics: ui.editorMetrics,
-                    markStyle: ui.markStyle, selectsNewest: !opening.paged, message: words, history: history)
+        editor.open(restored.drawing, image: decoded, picture: container?.bounds ?? .zero, style: textStyle, metrics: ui.editorMetrics,
+                    markStyle: ui.markStyle, selectsNewest: !opening.paged, message: restored.message, history: restored.history)
         pinsBefore = nil
-        drawingChanged(drawing)
+        drawingChanged(restored.drawing)
         editor.noteSettleDuration = Settings.shared.motionUI.noteSettleDuration
         if decoded != nil { loaded(opening, started: started) }
         else {

@@ -63,6 +63,9 @@
   pixels, a card's at the part of the image the card shows at its rest size. The comments in
   `MarkLayers+TextBitmaps.swift` and `MarksView.swift` say how bitmaps are shared between the editor and a
   flight, restyled, and flattened on a card.
+- Opening a screenshot reads its drawing file once (`DrawingStore.restore`). A file with no
+  drawable marks or pins supplies its numbering to the new drawing. Undo checks the stored
+  values before placement. Send reads the current editor’s pins when it chooses a destination.
 - Drawings are owned by the app, and every write goes through `Drawings` (`Drawings.swift`, with
   `DrawingStore` for the files): one JSON file per screenshot under
   `~/Library/Application Support/<bundle id>/drawings/` (`Identity.applicationSupportURL`, which

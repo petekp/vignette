@@ -49,7 +49,7 @@ How the editor draws, places, selects and opens a pin. The rest of the pins' rul
   titles in the secondary label colour.
 - A new pin has number 0 and is left out of every hand-over (`drawingForHost`) until its first
   comment gives it `nextPin`. The editor opens with the file's `nextPin` and `pieceNumbers` even
-  when the file reads as no drawing (`AnnotationController.storedNumbering`), so a number a
+  when the file reads as no drawing (`DrawingStore.restore`), so a number a
   deleted pin had is not given again while the file lasts. The popover by a pin is an
   `NSPopover` (`PinPopover`) that sends `ComposerInput`; the core owns its state
   (`EditorCore.Composer`) and says when it opens, changes or closes (`.composer`). The popover is

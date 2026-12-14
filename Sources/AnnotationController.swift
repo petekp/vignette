@@ -36,15 +36,7 @@ final class AnnotationController {
     /// The words in the message field rested after a change: they are stored in the file of the open
     /// drawing's screenshot, beside the marks stored there, with the editor's undo and redo history.
     var onMessage: ((String, Drawing, EditorHistory) -> Void)?
-    /// The stored drawing for a screenshot whose size as displayed is the given one, if any.
-    var storedDrawing: ((ScreenshotKey, PixelSize) -> Drawing?)?
-    /// For a screenshot with no stored drawing, the numbering its file keeps, if any.
-    var storedNumbering: ((ScreenshotKey, PixelSize) -> Drawing.Numbering?)?
-    /// The message stored for a screenshot whose size as displayed is the given one, or "".
-    var storedMessage: ((ScreenshotKey, PixelSize) -> String)?
-    /// The undo and redo history stored for a screenshot whose size as displayed is the given one, for
-    /// the drawing and the message read for it.
-    var storedHistory: ((ScreenshotKey, PixelSize, Drawing) -> EditorHistory)?
+    var restoreDrawing: (Drawing, TextStyle) -> DrawingStore.Restored = { empty, _ in .init(drawing: empty) }
     /// The frame moved: it was placed, a zoom stepped it, or it came home on the way out. The
     /// stack follows it, so it narrows as the frame grows towards it.
     var onFrame: ((NSRect) -> Void)?

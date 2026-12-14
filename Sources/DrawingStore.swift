@@ -34,11 +34,11 @@ struct DrawingStore: Sendable {
 
     func url(for key: String) -> URL { directory.appendingPathComponent(Self.id(for: key) + ".json") }
 
-    /// The drawing stored for the screenshot at `key`, whose size is `pixels`, or nil when there is
-    /// none this build can use. A file it cannot use stays where it is: a read runs beside the main
-    /// thread's writes, and a set-aside here could move the file a write had just put in its place.
-    /// Each mark and each pin is checked and placed inside the image.
     func read(key: String, pixels: PixelSize, style: TextStyle) -> Drawing? {
+        matching(key: key, pixels: pixels).flatMap { drawing(in: $0, style: style) }
+    }
+
+    private func matching(key: String, pixels: PixelSize) -> Stored? {
         let url = url(for: key)
         let name = (key as NSString).lastPathComponent
         let stored: Stored
@@ -65,6 +65,12 @@ struct DrawingStore: Sendable {
             log("[drawing] dropped \(name): made on \(stored.pixels.width)x\(stored.pixels.height), the image is \(pixels.width)x\(pixels.height)")
             return nil
         }
+        return stored
+    }
+
+    private func drawing(in stored: Stored, style: TextStyle) -> Drawing? {
+        let key = stored.key, pixels = stored.pixels
+        let name = (key as NSString).lastPathComponent
         var marks: [Mark] = []
         for (index, item) in stored.marks.enumerated() {
             do {
@@ -84,21 +90,25 @@ struct DrawingStore: Sendable {
                        pins: pinned.pins, nextPin: pinned.nextPin, pieceNumbers: stored.pieceNumbers(in: pixels))
     }
 
-    /// The message stored with the screenshot at `key`, whose size is `pixels`: the words last left in
-    /// the editor's message field for it, or "" when there are none. A file this build cannot use
-    /// holds none; `read` logs why.
+    func restore(_ empty: Drawing, style: TextStyle) -> Restored {
+        guard let stored = matching(key: empty.key, pixels: empty.pixels) else { return Restored(drawing: empty) }
+        let drawing = drawing(in: stored, style: style) ?? empty.numbered(stored.numbering)
+        return Restored(drawing: drawing, message: stored.message, history: history(in: stored, marks: drawing.marks, pins: drawing.pins))
+    }
+
     func readMessage(key: String, pixels: PixelSize) -> String {
         guard case .stored(let stored) = contents(of: url(for: key)), stored.key == key, stored.pixels == pixels else { return "" }
         return stored.message
     }
 
-    /// The undo and redo history stored with the screenshot at `key`, whose size is `pixels`, for the
-    /// drawing read from its file, whose marks are `marks` and pins `pins`: empty when there is none, or
-    /// when the marks, the pins or the message changed since the editor wrote it, such as by a reply's
-    /// drawing installed while it was closed.
     func readHistory(key: String, pixels: PixelSize, marks: [Mark], pins: [Pin] = []) -> EditorHistory {
-        guard case .stored(let stored) = contents(of: url(for: key)), stored.key == key, stored.pixels == pixels,
-              let history = stored.object["history"] else { return EditorHistory() }
+        guard case .stored(let stored) = contents(of: url(for: key)), stored.key == key, stored.pixels == pixels else { return EditorHistory() }
+        return history(in: stored, marks: marks, pins: pins)
+    }
+
+    private func history(in stored: Stored, marks: [Mark], pins: [Pin]) -> EditorHistory {
+        guard let history = stored.object["history"] else { return EditorHistory() }
+        let key = stored.key
         do {
             let written = try stored.marks.map { try Mark(validating: $0) }
             guard written.count == marks.count else { throw MarkProblem("a mark was dropped as the file was read") }

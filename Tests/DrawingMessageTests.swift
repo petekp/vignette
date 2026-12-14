@@ -40,6 +40,23 @@ final class DrawingFileTests: XCTestCase {
         XCTAssertEqual(DrawingStore(directory: dir.appendingPathComponent("never-made")).scan(), DrawingStore.Scan())
     }
 
+    func testOpeningAStitchWithoutMarksRestoresNumberingAndWordsAtTheNewScale() throws {
+        let labels = [CGRect(x: 40, y: 40, width: 50, height: 25)]
+        let stitch = Drawing(key: key, pixels: pixels, pointScale: 2, marks: [], nextPin: 7, pieceNumbers: labels)
+        try store.write(stitch, message: "Compare the edges")
+        let empty = Drawing(key: key, pixels: pixels, pointScale: 1, marks: [])
+        let opened = store.restore(empty, style: .standard)
+        XCTAssertEqual(opened.message, "Compare the edges")
+        XCTAssertEqual(opened.drawing.pointScale, 1)
+        XCTAssertEqual(opened.drawing.nextPin, 7)
+        XCTAssertEqual(opened.drawing.pieceNumbers, labels)
+        let other = Drawing(key: key, pixels: PixelSize(width: 20, height: 20), pointScale: 1, marks: [])
+        let ignored = store.restore(other, style: .standard)
+        XCTAssertEqual(ignored.drawing, other)
+        XCTAssertTrue(ignored.message.isEmpty)
+        XCTAssertTrue(ignored.history.isEmpty)
+    }
+
     func testAMessageIsKeptBesideTheMarksAndWithoutThem() throws {
         let box = [Mark(geometry: .rectangle(CGRect(x: 10, y: 10, width: 50, height: 50)))]
         try store.write(Drawing(key: key, pixels: pixels, pointScale: 2, marks: box), message: "the header\nscrolls")
@@ -105,9 +122,9 @@ final class DrawingFileTests: XCTestCase {
         core.key(.character("z"), .command)
         try store.write(core.drawingForHost, message: core.message, history: core.history)
 
-        let drawing = try XCTUnwrap(read())
-        let message = store.readMessage(key: key, pixels: pixels)
-        var reopened = open(drawing, message: message, history: storedHistory(of: drawing))
+        let empty = Drawing(key: key, pixels: pixels, pointScale: 1, marks: [])
+        let restored = store.restore(empty, style: .standard)
+        var reopened = open(restored.drawing, message: restored.message, history: restored.history)
         XCTAssertEqual(reopened.undoTitle, "Undo Delete")
         XCTAssertEqual(reopened.redoTitle, "Redo Typing")
         XCTAssertTrue(reopened.key(.character("z"), [.command, .shift]).contains(.message("the header")))

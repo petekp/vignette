@@ -1,6 +1,12 @@
 import Foundation
 
 extension DrawingStore {
+    struct Restored {
+        let drawing: Drawing
+        var message = ""
+        var history = EditorHistory()
+    }
+
     /// A file's top level, checked; its marks are checked one at a time by `read`.
     struct Stored {
         let key: String
@@ -18,6 +24,10 @@ extension DrawingStore {
         let message: String
         /// The whole file, as parsed.
         let object: [String: Any]
+
+        var numbering: Drawing.Numbering {
+            Drawing.Numbering(nextPin: Pin.writtenNextPin(nextPin) ?? 1, pieceNumbers: pieceNumbers(in: pixels))
+        }
 
         /// The piece numbers that reach into an image of `pixels`, cut to it.
         func pieceNumbers(in pixels: PixelSize) -> [CGRect] {
