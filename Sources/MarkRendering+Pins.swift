@@ -90,6 +90,7 @@ extension Drawing {
     /// colour, then each moved teardrop's line to its place, kept off the pieces' numbers so each
     /// stays readable, then the teardrops.
     func drawRenderedPins(in ctx: CGContext, style: TextStyle, markStyle: MarkStyle) {
+        guard !pins.isEmpty else { return }
         for pin in pins {
             guard case .area(let frame, _) = pin.place else { continue }
             Mark(geometry: .rectangle(frame), agent: pin.color == .agent)

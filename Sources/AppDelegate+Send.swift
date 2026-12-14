@@ -32,27 +32,20 @@ extension AppDelegate {
         let ui = settings.data.ui
         let rendered = carried.rendering(drawing)
         let apps = settings.data.sendCaptureApps ? CaptureApps.read(shot.url) : []
-        let rendering = RenderingQueue.shared.render(rendered, imageAt: shot.url, output: .bytes, style: ui.textStyle, markStyle: ui.markStyle,
+        let rendering = RenderingQueue.shared.render(rendered, imageAt: shot.url, output: .request, style: ui.textStyle, markStyle: ui.markStyle,
                                                      layout: .picture)
         rendering.whenDone { [weak self] output in
             guard let self else { return }
             // A rendering that answers after the opening Send was pressed in has ended belongs to no
             // image now, even the same one opened again: it is dropped, and nothing is sent and
             // nothing closed. The image open now has its own `sending`, which this leaves alone.
-            guard annotator.opening == opening else {
+            guard annotator.opening == opening, let shot = annotator.current else {
                 Log.write("[send] dropped \(name); the editor moved on"); return
             }
-            guard let png = sendable(output, name) else { return }
+            guard let png = sendable(output, shot.key.name) else { return }
             if wordsAlone { return submit(.unchanged(card: shot.url, title: agentTitle, png: png), of: shot, to: destination, titled: title, message: message) }
-            guard !rendered.pins.isEmpty else { return submit(.drawing(png: png, apps: apps), of: shot, to: destination, titled: title, message: message) }
-            var withoutPins = rendered
-            withoutPins.pins = []
-            RenderingQueue.shared.render(withoutPins, imageAt: shot.url, output: .bytes, style: ui.textStyle, markStyle: ui.markStyle,
-                                         layout: .picture).whenDone { [weak self] output in
-                guard let self, annotator.opening == opening else { return Log.write("[send] dropped \(name); the editor moved on") }
-                guard let base = sendable(output, name) else { return }
-                submit(.drawing(png: png, pins: rendered.pins, base: base, apps: apps), of: shot, to: destination, titled: title, message: message)
-            }
+            submit(.drawing(png: png, pins: rendered.pins, base: output.base, apps: apps),
+                   of: shot, to: destination, titled: title, message: message)
         }
     }
 

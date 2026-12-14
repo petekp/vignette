@@ -11,7 +11,7 @@ final class RenderingQueue: @unchecked Sendable {
     /// `first` ones too: a copy's clipboard is promised, the clipboard holds only the newest copy, and
     /// a paste in another app waits for that copy's renderings on this app's main thread.
     enum Order { case inTurn, first }
-    enum Output: Equatable { case bytes, file }
+    enum Output: Equatable { case bytes, file, request }
 
     private let queue = DispatchQueue(label: "vignette.rendering", qos: .userInitiated)
     /// Writes a PNG already rendered, so a write never waits behind a rendering.
@@ -47,17 +47,23 @@ final class RenderingQueue: @unchecked Sendable {
                 pending.finish(png: nil, failure: .writeFailed("could not name a rendering beside \(url.lastPathComponent)"))
                 return pending
             }
-            jobs.append { Self.run(drawing, imageAt: url, style: style, markStyle: markStyle, layout: layout, into: pending) }
+            jobs.append { [self] in
+                run(drawing, imageAt: url, style: style, markStyle: markStyle, layout: layout, output: output, into: pending)
+            }
             return pending
         }
+        enqueue(jobs, order: order)
+        return result
+    }
+
+    private func enqueue(_ jobs: [@Sendable () -> Void], order: Order) {
         lock.withLock { waiting.add(jobs, order: order) }
         for _ in jobs {
             queue.async { [self] in
                 let next = lock.withLock { waiting.next() }
-                next?()
+                autoreleasepool { next?() }
             }
         }
-        return result
     }
 
     /// The PNG `bytes` gives, written to a new result beside `url` once it exists, off the main
@@ -112,17 +118,39 @@ final class RenderingQueue: @unchecked Sendable {
         return result
     }
 
-    private static func run(_ drawing: Drawing, imageAt url: URL, style: TextStyle, markStyle: MarkStyle, layout: Rendering.Layout,
-                            into pending: PendingRendering) {
+    private struct YieldToCopy: Error {
+        let base: Data
+    }
+
+    private func run(_ drawing: Drawing, imageAt url: URL, style: TextStyle, markStyle: MarkStyle, layout: Rendering.Layout,
+                     output: Output, into pending: PendingRendering, resuming: Data? = nil) {
+        var base = resuming
+        let pass: Rendering.PinPass
+        if let resuming {
+            pass = .resume(base: resuming)
+        } else if output == .request, !drawing.pins.isEmpty {
+            pass = .send { [self] png in
+                // A waiting paste needs the queue. Keep only the encoded base while Copy runs.
+                if lock.withLock({ waiting.hasPriorityJob }) { throw YieldToCopy(base: png) }
+                base = png
+            }
+        } else {
+            pass = .normal
+        }
         do {
-            let png = try Rendering.png(of: drawing, imageAt: url, style: style, markStyle: markStyle, layout: layout)
-            guard let file = pending.file else { return pending.finish(png: png, failure: nil) }
+            let png = try Rendering.png(of: drawing, imageAt: url, style: style, markStyle: markStyle, layout: layout, pass: pass)
+            guard let file = pending.file else { return pending.finish(png: png, failure: nil, base: base) }
             do {
                 try png.write(to: file, options: .atomic)
                 pending.finish(png: png, failure: nil)
             } catch {
                 pending.finish(png: png, failure: .writeFailed("could not write \(file.lastPathComponent): \(error.localizedDescription)"))
             }
+        } catch let paused as YieldToCopy {
+            enqueue([{ [self] in
+                run(drawing, imageAt: url, style: style, markStyle: markStyle, layout: layout,
+                    output: output, into: pending, resuming: paused.base)
+            }], order: .inTurn)
         } catch let failure as Rendering.Failure {
             pending.finish(png: nil, failure: failure)
         } catch {
@@ -145,6 +173,8 @@ struct WaitingRenderings<Job> {
         }
     }
 
+    var hasPriorityJob: Bool { !first.isEmpty }
+
     mutating func next() -> Job? {
         if !first.isEmpty { return first.removeFirst() }
         return inTurn.isEmpty ? nil : inTurn.removeFirst()
@@ -161,6 +191,7 @@ final class PendingRendering: @unchecked Sendable {
         let png: Data?
         let file: URL?
         let failure: Rendering.Failure?
+        let base: Data?
     }
 
     // `output` is written once, under `lock`, before `done` is signalled.
@@ -173,10 +204,10 @@ final class PendingRendering: @unchecked Sendable {
         done.enter()
     }
 
-    func finish(png: Data?, failure: Rendering.Failure?) {
+    func finish(png: Data?, failure: Rendering.Failure?, base: Data? = nil) {
         lock.lock()
         guard output == nil else { lock.unlock(); return }
-        output = Output(png: png, file: png != nil && failure == nil ? file : nil, failure: failure)
+        output = Output(png: png, file: png != nil && failure == nil ? file : nil, failure: failure, base: base)
         lock.unlock()
         done.leave()
     }

@@ -143,7 +143,7 @@ Done, Cmd+C, Copy on a card and a card drag render a drawing to a PNG on one ser
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `copyDrawings` | queued ahead | Done, Cmd+C with nothing selected and Copy on a card submit one `first` batch per copy. Files without a drawing and those with only resolved pins keep their place without a rendering. |
-| any | `render(.inTurn)` | queued behind | `inTurn` jobs run in request order. Senders: drag (`DragItems.rendering(for:)` `DragItems.swift`, as bytes). |
+| any | `render(.inTurn)` | queued behind | Drag and Send run in request order. A Send with pins can yield to Copy after encoding its base. It resumes from the base PNG. |
 | any | `resultURL` fails | finished (failed) | Finishes at once without queuing (`RenderingQueue.swift`). |
 | no `ahead`, or `ahead` finished | `prepare(cards)` (hover or press on a card) | `ahead` = the first wanted key not kept | Renders that key's PNG in turn and keeps it. Nothing when every wanted key is kept. |
 | `ahead` pending | `prepare(cards)` | `ahead` unchanged | Only `wanted` changes. When `ahead` finishes, `trim` runs and the next wanted key starts. |

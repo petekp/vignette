@@ -59,10 +59,20 @@ enum Rendering {
         }
     }
 
-    /// The image at `url` with `drawing` over it, laid out as `layout` says. Throws a `Failure`.
-    static func png(of drawing: Drawing, imageAt url: URL, style: TextStyle, markStyle: MarkStyle, layout: Layout = .picture) throws -> Data {
+    enum PinPass {
+        case normal
+        case send(beforePins: (Data) throws -> Void)
+        case resume(base: Data)
+    }
+
+    static func png(of drawing: Drawing, imageAt url: URL, style: TextStyle, markStyle: MarkStyle, layout: Layout = .picture,
+                    pass: PinPass = .normal) throws -> Data {
         let name = url.lastPathComponent
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        let source: CGImageSource?
+        if case .resume(let base) = pass { source = CGImageSourceCreateWithData(base as CFData, options) }
+        else { source = CGImageSourceCreateWithURL(url as CFURL, options) }
+        guard let source,
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let pixels = PixelSize(imageProperties: properties),
               let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary) else {
@@ -99,12 +109,25 @@ enum Rendering {
 
         ctx.saveGState()
         ctx.clip(to: CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height))
-        drawing.draw(in: ctx, style: style, markStyle: markStyle, pins: .rendered)
+        switch pass {
+        case .normal:
+            drawing.draw(in: ctx, style: style, markStyle: markStyle, pins: .rendered)
+        case .send(let beforePins):
+            drawing.draw(in: ctx, style: style, markStyle: markStyle, pins: .omitted)
+            let base = try autoreleasepool { try encode(ctx, properties: properties, name: name) }
+            try beforePins(base)
+            drawing.drawRenderedPins(in: ctx, style: style, markStyle: markStyle)
+        case .resume:
+            drawing.drawRenderedPins(in: ctx, style: style, markStyle: markStyle)
+        }
         ctx.restoreGState()
         list?.draw(in: ctx, at: list?.origin(for: pixels) ?? .zero, pointScale: drawing.pointScale, markStyle: markStyle)
+        return try encode(ctx, properties: properties, name: name)
+    }
 
+    private static func encode(_ ctx: CGContext, properties: [CFString: Any], name: String) throws -> Data {
         guard let rendered = ctx.makeImage() else {
-            throw Failure.writeFailed("could not finish the \(canvas.width)x\(canvas.height) bitmap for \(name)")
+            throw Failure.writeFailed("could not finish the \(ctx.width)x\(ctx.height) bitmap for \(name)")
         }
         let png = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(png, "public.png" as CFString, 1, nil) else {

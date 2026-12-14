@@ -13,6 +13,42 @@ final class RenderingPromiseTests: XCTestCase {
         try FileManager.default.removeItem(at: dir)
     }
 
+    func testSendAndResumingFromItsBaseMatchTheIndependentRenderings() throws {
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+        let url = try writeTestImage(width: 400, height: 300, space: space, orientation: 6, dpi: 144, in: dir) { x, y in
+            x < 200 ? (200, 50, 10) : (0, 70, 160)
+        }
+        let mark = Mark(geometry: .rectangle(CGRect(x: 50, y: 50, width: 180, height: 150)))
+        let pin = Pin(id: UUID(), number: 1, place: .area(CGRect(x: 90, y: 110, width: 90, height: 80), tip: .topRight),
+                      comments: [Pin.Comment(text: "Check this")])
+        let drawing = Drawing(key: url.path, pixels: PixelSize(width: 300, height: 400), pointScale: 2, marks: [mark], pins: [pin])
+        var unnumbered = drawing
+        unnumbered.pins = []
+        let expected = try Rendering.png(of: drawing, imageAt: url, style: .standard, markStyle: .standard)
+        let expectedBase = try Rendering.png(of: unnumbered, imageAt: url, style: .standard, markStyle: .standard)
+        func compare(_ png: Data, with reference: Data) throws {
+            let result = try XCTUnwrap(NSBitmapImageRep(data: png))
+            let original = try XCTUnwrap(NSBitmapImageRep(data: reference))
+            XCTAssertEqual(result.size, original.size)
+            let image = try XCTUnwrap(result.cgImage)
+            let other = try XCTUnwrap(original.cgImage)
+            XCTAssertEqual(image.width, other.width)
+            XCTAssertEqual(image.height, other.height)
+            XCTAssertEqual(image.colorSpace, other.colorSpace)
+            XCTAssertTrue(try pixels(of: image) == pixels(of: other))
+        }
+        let queue = RenderingQueue()
+        let job = queue.render(drawing, imageAt: url, output: .request, style: .standard, markStyle: .standard)
+        let result = try XCTUnwrap(job.wait(timeout: 10))
+        XCTAssertNil(result.failure)
+        let base = try XCTUnwrap(result.base)
+        try compare(base, with: expectedBase)
+        try compare(XCTUnwrap(result.png), with: expected)
+        try FileManager.default.removeItem(at: url)
+        let resumed = try Rendering.png(of: drawing, imageAt: url, style: .standard, markStyle: .standard, pass: .resume(base: base))
+        try compare(resumed, with: expected)
+    }
+
     // MARK: Done's clipboard
 
     /// Done puts the path on the clipboard at once and promises the image, so a paste that comes
