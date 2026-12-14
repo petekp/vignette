@@ -70,7 +70,7 @@ struct StackView: View {
         // when the session ends.
         guard model.isStack, model.inSelectionMode, !model.annotating else { return nil }
         return layout.stripPlacement(rows: Config.stripRows.count, selection: model.selectedIndices(),
-                                     cards: model.cards.map { layout.drawn($0.size) },
+                                     cards: model.cardSizes(in: layout),
                                      scroll: model.scroll, viewport: model.viewport)
     }
 
@@ -320,21 +320,21 @@ private struct CardColumn: View, Animatable {
 
     var body: some View {
         let drawnNow = StackLayout(ui: layout.ui, widthScale: widthScale)
-        let sizes = model.cards.map { drawnNow.drawn($0.size) }
+        let cards = model.cards, sizes = model.cardSizes(in: drawnNow)
         let lifts = liftFraction == 0 || model.lift.isEmpty ? []
             : model.cards.map { (model.lift[$0.id] ?? 0) * liftFraction }
         let viewTop = scroll + model.viewport
         let reach = model.viewport * StackLayout.reach
-        let built = drawnNow.cards(meeting: (scroll - reach)...(viewTop + reach), sizes: sizes, lifts: lifts)
-        // The column slides out from the lowest card in view, so a column scrolled far up leaves at once.
-        let lowestInView = drawnNow.cards(meeting: scroll...viewTop, sizes: sizes, lifts: lifts).first ?? 0
+        let slots = drawnNow.slots(meeting: (scroll - reach)...(viewTop + reach), visible: scroll...viewTop,
+                                   sizes: sizes, lifts: lifts)
         let kept = model.keptBuilt
         return VStack(alignment: .trailing, spacing: layout.spacing) {
-            ForEach(Array(model.cards.enumerated().reversed()), id: \.element.id) { index, card in
-                let size = layout.drawn(card.size)
+            ForEach(model.columnSlots, id: \.id) { index, _ in
+                let card = cards[index]
+                let size = widthScale == layout.widthScale ? sizes[index] : layout.drawn(card.size)
                 ZStack {
-                    if built.contains(index) || kept.contains(card.id) {
-                        CardView(card: card, place: model.slidingOut ? index - lowestInView : index,
+                    if slots.built.contains(index) || kept.contains(card.id) {
+                        CardView(card: card, place: model.slidingOut ? index - (slots.lowest ?? 0) : index,
                                  state: CardState(of: card, in: model), ui: layout.ui,
                                  widthScale: layout.widthScale, motion: motion, model: model)
                             .equatable()

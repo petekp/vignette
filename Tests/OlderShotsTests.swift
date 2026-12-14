@@ -181,5 +181,22 @@ final class ColumnSlotsTests: XCTestCase {
         lifts[5] = slotBottom(5) - slotBottom(2)
         let band = (slotBottom(2) + 10)...(slotBottom(2) + 50)
         XCTAssertEqual(layout.cards(meeting: band, sizes: sizes, lifts: lifts), IndexSet([2, 5]))
+        let slots = layout.slots(meeting: slotBottom(1)...slotBottom(4), visible: band, sizes: sizes, lifts: lifts)
+        XCTAssertEqual(slots.lowest, 2)
+        XCTAssertTrue(slots.built.contains(5))
+    }
+
+    func testHoverFindsEachDrawnCardAndSkipsTheGapsAfterScrolling() {
+        let sizes = [NSSize(width: 188, height: 70), NSSize(width: 85, height: 120), NSSize(width: 90, height: 54)]
+        let panel = NSRect(x: -214, y: 150, width: 240, height: 280)
+        func hit(_ point: NSPoint) -> Int? {
+            layout.cardIndex(at: point, sizes: sizes, panelFrame: panel, scroll: 114, safeBottom: 79)
+        }
+        for i in sizes.indices {
+            let frame = layout.cardFrame(index: i, cards: sizes, panelFrame: panel, scroll: 114, safeBottom: 79)
+            XCTAssertEqual(hit(NSPoint(x: frame.midX, y: frame.midY)), i)
+            XCTAssertNil(hit(NSPoint(x: frame.minX - 1, y: frame.midY)))
+            XCTAssertNil(hit(NSPoint(x: frame.midX, y: frame.maxY + layout.spacing / 2)))
+        }
     }
 }

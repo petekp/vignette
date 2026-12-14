@@ -7,7 +7,32 @@ extension Notification.Name {
 
 @MainActor
 final class StackModel: ObservableObject {
-    @Published var cards: [Card] = []          // index 0 is newest, drawn at the bottom
+    @Published var cards: [Card] = [] {
+        didSet {
+            measured = nil
+            slots = nil
+            cardsWithNotices = nil
+        }
+    }
+
+    private var measured: (width: CGFloat, sizes: [NSSize])?
+    private var slots: [(index: Int, id: UUID)]?
+    private var cardsWithNotices: Set<UUID>?
+
+    func cardSizes(in layout: StackLayout) -> [NSSize] {
+        if let measured, measured.width == layout.widthScale { return measured.sizes }
+        let sizes = cards.map { layout.drawn($0.size) }
+        measured = (layout.widthScale, sizes)
+        return sizes
+    }
+
+    var columnSlots: [(index: Int, id: UUID)] {
+        if let slots { return slots }
+        let ordered = cards.indices.reversed().map { (index: $0, id: cards[$0].id) }
+        slots = ordered
+        return ordered
+    }
+
     @Published var offscreen: Set<UUID> = []   // cards parked past the right screen edge
     @Published var entering: UUID? = nil       // the one card joining a visible column, for the length of its entrance
     @Published var lift: [UUID: CGFloat] = [:] // how far below its slot a card shifting up starts, drawn times `liftFraction`
@@ -43,7 +68,9 @@ final class StackModel: ObservableObject {
     @Published var annotating = false {
         didSet { if annotating != oldValue { NotificationCenter.default.post(name: .annotatingChanged, object: self) } }
     }
-    @Published var notices = CardNotices()     // what each card says: copied, not copied, or where a send went
+    @Published var notices = CardNotices() {
+        didSet { cardsWithNotices = nil }
+    }
     /// The cards an agent showed (`vignette://show`), until each leaves the column, opens or is shown again.
     @Published var shown: [UUID: Shown] = [:]
     /// The corner's other cards are dimmed while shown cards are up: for the dwell of the last `show`.
@@ -75,8 +102,10 @@ final class StackModel: ObservableObject {
     /// drag-select, whose gesture or hover would end with its view; one showing a notice, whose
     /// overlay keeps its own state; the focused and entering card; and those a relayout carries.
     var keptBuilt: Set<UUID> {
-        outCards.union(forming).union(carried).union([pressedCard, draggedCard, hoveredCard, focused, entering, sweepCard].compactMap { $0 })
-            .union(cards.lazy.filter { self.notices.notice(on: $0.shot.key) != nil }.map(\.id))
+        let shown = cardsWithNotices ?? Set(cards.compactMap { notices.notice(on: $0.shot.key) == nil ? nil : $0.id })
+        cardsWithNotices = shown
+        return outCards.union(forming).union(carried).union(shown)
+            .union([pressedCard, draggedCard, hoveredCard, focused, entering, sweepCard].compactMap { $0 })
     }
     /// Sets each card's lift, drawn whole until `liftFraction` springs.
     func setLifts(_ lifts: [UUID: CGFloat]) {

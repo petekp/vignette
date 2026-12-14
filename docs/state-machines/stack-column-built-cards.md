@@ -4,7 +4,7 @@ This file continues [The corner and the stack: the long column, older shots and 
 
 ### CardColumn built cards (implicit)
 
-Owner: `CardColumn` in `StackView.swift`, with `StackModel.keptBuilt` (`StackModel.swift`) and `StackLayout.cards(meeting:sizes:lifts:)` (`StackLayout+Slots.swift`). Tests: `ColumnSlotsTests`, which covers which cards meet a band and nothing of the view's building.
+Owner: `CardColumn` in `StackView.swift`, with `StackModel.keptBuilt` (`StackModel.swift`) and `StackLayout.slots(meeting:visible:sizes:lifts:)` (`StackLayout+Slots.swift`). Tests: `ColumnSlotsTests`, which covers which cards meet a band and nothing of the view's building.
 
 The column builds a card's view only while its slot is within one viewport of the view (`StackLayout.reach`, `StackLayout+Slots.swift`). Every other card is an empty frame of its drawn size in the `VStack`, so each card sits where a column of built cards would put it.
 

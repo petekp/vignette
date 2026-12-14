@@ -182,7 +182,7 @@ final class ThumbnailController {
     private var area: StackArea { areaReader.area }
 
     /// The cards as they are drawn now: at the stack's full width, or narrowed for the annotator.
-    var cardSizes: [NSSize] { model.cards.map { layout.drawn($0.size) } }
+    var cardSizes: [NSSize] { model.cardSizes(in: layout) }
     var ui: UITweaks { Settings.shared.motionUI }
     var layout: StackLayout { StackLayout.current.at(widthScale: model.widthScale) }
     private var showsStrip: Bool { model.isStack && model.inSelectionMode }
@@ -1086,11 +1086,8 @@ final class ThumbnailController {
     }
 
     private func scrollColumn(by delta: CGFloat) {
-        defer { columnMoved(towardOlder: delta > 0) }
-        guard maxScroll > 0 else { return }
-        // Pulling the column down (fingers moving down) reveals older cards above.
         let next = min(maxScroll, max(0, model.scroll + delta))
-        guard next != model.scroll else { return }
+        guard next != model.scroll else { return columnMoved(towardOlder: delta > 0) }
         holdHover()
         model.scroll = next
     }
@@ -1121,7 +1118,8 @@ final class ThumbnailController {
         guard visible else { return }
         let point = NSEvent.mouseLocation
         let overThisApp = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)) != nil
-        let under = overThisApp ? model.cards.indices.first { cardFrame($0).contains(point) } : nil
+        let under = overThisApp ? layout.cardIndex(at: point, sizes: cardSizes, panelFrame: panel.frame,
+                                                    scroll: model.scroll, safeBottom: area.safeBottom) : nil
         let id = under.map { model.cards[$0].id }
         if model.hoveredCard != id { model.hoveredCard = id }
     }

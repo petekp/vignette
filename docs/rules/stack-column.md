@@ -30,8 +30,11 @@ The rest of the stack's rules are in `docs/rules/stack.md`.
   decode their pictures into `Thumbnailer`'s cache (`ThumbnailController.cachesPicture`): a chunk's
   cards, a restored picture and a settings change's decode past them go outside it, so scrolling
   back through the folder does not push the newest cards' pictures out before the next open.
+- The stack keeps card sizes for the current width. A change to the cards invalidates the sizes,
+  the slot order and the set of cards with notices. Each frame finds nearby cards and the first
+  visible card together. After scrolling stops, hover checks the drawn frames in one pass.
 - The column builds a card only while its slot is within one viewport of the view (`CardColumn` in
-  `StackView.swift`, `StackLayout.cards(meeting:sizes:lifts:)`). Every other card keeps its slot in
+  `StackView.swift`, `StackLayout.slots(meeting:visible:sizes:lifts:)`). Every other card keeps its slot in
   the `VStack` as an empty frame of its size, so each card sits where a column of built cards puts
   it and `StackLayout.cardFrame` holds for every card, built or not. The view is read at the
   scroll, the lift and the width drawn in each frame, which SwiftUI hands the column while they

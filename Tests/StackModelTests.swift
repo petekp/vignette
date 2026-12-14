@@ -3,6 +3,23 @@ import XCTest
 
 @MainActor
 final class StackModelTests: XCTestCase {
+    func testColumnFollowsWidthOrderAndCardNotices() {
+        let model = model(cards: 3)
+        let layout = StackLayout(ui: UITweaks())
+        let first = model.cards[0]
+        XCTAssertEqual(model.cardSizes(in: layout), model.cards.map(\.size))
+        XCTAssertEqual(model.columnSlots.map(\.id), model.cards.reversed().map(\.id))
+        XCTAssertFalse(model.keptBuilt.contains(first.id))
+        _ = model.notices.post(.copied(label: "Copied"), on: first.shot.key, seen: true, noticeHold: 1)
+        XCTAssertTrue(model.keptBuilt.contains(first.id))
+        let narrow = layout.at(widthScale: 0.6)
+        XCTAssertEqual(model.cardSizes(in: narrow), model.cards.map { narrow.drawn($0.size) })
+        model.cards.removeFirst()
+        XCTAssertFalse(model.keptBuilt.contains(first.id))
+        XCTAssertEqual(model.cardSizes(in: narrow).count, model.cards.count)
+        XCTAssertEqual(model.columnSlots.map(\.id), model.cards.reversed().map(\.id))
+    }
+
     private func model(cards count: Int) -> StackModel {
         let model = StackModel()
         // Index 0 is the newest card, at the bottom of the column.
