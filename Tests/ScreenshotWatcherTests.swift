@@ -91,7 +91,7 @@ final class ScreenshotWatcherTests: XCTestCase {
         let removedSeen = expectation(description: "removed file reported")
         var reportedNew: ScreenshotKey?
         var reportedRemoved: [ScreenshotKey] = []
-        let watcher = ScreenshotWatcher(folder: dir, onNew: { key in reportedNew = key; newSeen.fulfill() },
+        let watcher = ScreenshotWatcher(folder: dir, onNew: { capture in reportedNew = capture.key; newSeen.fulfill() },
                                         onRemoved: { keys, _ in reportedRemoved = keys; removedSeen.fulfill() })
         XCTAssertEqual(watcher.newest(), existing.screenshotKey, "the index is ready as soon as the watcher exists")
         let added = try png("added.png")
@@ -166,7 +166,7 @@ final class ScreenshotWatcherTests: XCTestCase {
         var renames: [(from: ScreenshotKey, to: ScreenshotKey)] = []
         var news: [ScreenshotKey] = []
         var removals: [[ScreenshotKey]] = []
-        let watcher = ScreenshotWatcher(folder: dir, onNew: { news.append($0) }, onRemoved: { keys, _ in removals.append(keys) },
+        let watcher = ScreenshotWatcher(folder: dir, onNew: { news.append($0.key) }, onRemoved: { keys, _ in removals.append(keys) },
                                         onRenamed: { pairs, _ in renames = pairs; renamedSeen.fulfill() })
         let target = dir.appendingPathComponent("after.png")
         try FileManager.default.moveItem(at: original, to: target)
@@ -199,7 +199,7 @@ final class ScreenshotWatcherTests: XCTestCase {
         let newSeen = expectation(description: "both files reported once the folder is watched")
         newSeen.expectedFulfillmentCount = 2
         var reported: Set<ScreenshotKey> = []
-        let watcher = ScreenshotWatcher(folder: later, onNew: { reported.insert($0); newSeen.fulfill() }, onRemoved: { _, _ in })
+        let watcher = ScreenshotWatcher(folder: later, onNew: { reported.insert($0.key); newSeen.fulfill() }, onRemoved: { _, _ in })
         XCTAssertNil(watcher.newest())
         XCTAssertFalse(watcher.contains { _ in true })
         try FileManager.default.createDirectory(at: later, withIntermediateDirectories: true)
@@ -237,8 +237,8 @@ final class ScreenshotWatcherTests: XCTestCase {
         let replacementSeen = expectation(description: "replacement directory listed")
         let laterSeen = expectation(description: "later arrival on replacement directory")
         var listed = false
-        let watcher = ScreenshotWatcher(folder: dir, onNew: { key in
-            if key.name == "later.png" { laterSeen.fulfill() }
+        let watcher = ScreenshotWatcher(folder: dir, onNew: { capture in
+            if capture.key.name == "later.png" { laterSeen.fulfill() }
         }, onRemoved: { _, _ in }, onInventory: { inventory in
             if inventory.names.contains("replacement.png"), !listed {
                 listed = true
@@ -282,8 +282,8 @@ final class ScreenshotWatcherTests: XCTestCase {
             arrivalSeen.assertForOverFulfill = true
             var interrupted = false
             var arrivals: [ScreenshotKey] = []
-            let watcher = ScreenshotWatcher(folder: folder, onNew: { key in
-                arrivals.append(key)
+            let watcher = ScreenshotWatcher(folder: folder, onNew: { capture in
+                arrivals.append(capture.key)
                 arrivalSeen.fulfill()
             }, onRemoved: { _, _ in }, onInventory: { inventory in
                 guard inventory.names.contains("added.png"), !interrupted else { return }

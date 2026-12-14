@@ -124,7 +124,10 @@
   its card. `recentShots` answers empty with no watcher, so nothing reads the folder before then.
   project.yml gives macOS's folder prompt its explanation
   (`NSDesktopFolderUsageDescription` and the Documents and Downloads keys).
-  `docs/install-2026-09-24.md` has the measurements. Copying puts the image's own bytes on the
+  `docs/install-2026-09-24.md` has the measurements.
+- With Copy on Capture on, the watcher prepares the original image bytes as it checks the file.
+  It hands those bytes to the main thread only if the file identity still matches.
+  The main thread decides whether to copy the file. Copying puts the image's own bytes on the
   pasteboard under its own type, `public.jpeg` for a JPEG, and promises the TIFF, and the PNG when
   the image is not one. Both are made only when a paste target asks, with any orientation flag
   applied to their pixels (`Thumbnailer.png(from:)`, `NSImage(data:)`), since a paste target may
@@ -135,7 +138,7 @@
   it and waits: a 333 MB recording held the stack's opening for 14 s. The listing, `lstat`, resource
   values and extended attributes do not download. `Thumbnailer.lookUp` is what the main thread
   asks: `.notDownloaded` for a placeholder, and the card takes the kept shape or the screen's, with
-  iCloud's thumbnail from Quick Look, which does not download (`Thumbnailer.cardImage`). A
+  iCloud's thumbnail from Quick Look, which does not download (`Thumbnailer.loadCard`). A
   placeholder screenshot is downloaded in the background (`Thumbnailer.download`), because the
   editor reads the file on the main thread when it opens; a recording is not downloaded, and its
   badge shows no length. `docs/icloud-files-2026-09-25.md` has the measurements and what still

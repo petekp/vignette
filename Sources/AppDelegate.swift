@@ -225,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     }
 
     private func settingsChanged(_ old: SettingsData, _ new: SettingsData) {
+        if old.copyOnCapture != new.copyOnCapture { watcher?.preparesClipboard = new.copyOnCapture }
         if new.ui != old.ui { thumbnail.applyTweaks(); annotator.applyTweaks(); liveInk.applyTweaks(); warmThumbnails(); folderReadChanged() }
         if new.recentCount != old.recentCount { warmThumbnails() }
         if new.screenshotsFolder != old.screenshotsFolder {
@@ -990,18 +991,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         watcherGeneration += 1
         let generation = watcherGeneration
         Log.write("[watcher] start \(watchFolder.path)")
-        watcher = ScreenshotWatcher(folder: watchFolder, onNew: { [weak self] key in
+        watcher = ScreenshotWatcher(folder: watchFolder, onNew: { [weak self] capture in
+            let key = capture.key
             guard let self, self.watcherGeneration == generation else { return }
             Log.write("[watcher] new \(key.name)")
             let shot = Screenshot(key: key), url = key.url
             if self.folderWrites.arrived(key) { return }
-            // An agent's reply is shown once by its own import, when every byte and its drawing are
-            // stored. A watcher report for one — the copy that made it, or a later rescan — is
-            // never a capture, so it neither goes to the clipboard nor opens the editor.
+            // Reply imports own their cards.
             guard self.requests.isCapture(url) else { return }
             self.sessions.refreshKeptLists()   // so Send's list is current if this opens in the editor
             if self.settings.data.copyOnCapture {
-                Clipboard.copyFiles([url])
+                Clipboard.copy([.file(url, data: capture.imageData)])
                 Log.write("[watcher] copied \(url.lastPathComponent)")
             }
             let origin = self.capturedRect(of: shot), annotate = self.settings.data.annotateOnCapture
@@ -1019,6 +1019,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         }, onReadState: { [weak self] in
             if self?.watcherGeneration == generation { self?.folderReadChanged() }
         })
+        watcher?.preparesClipboard = settings.data.copyOnCapture
         folderReadChanged()
         warmThumbnails()
         if wakeObserver == nil {

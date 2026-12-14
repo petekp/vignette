@@ -10,7 +10,7 @@ import os
 /// callbacks only run after an explicit hop to the main queue.
 final class ScreenshotWatcher: @unchecked Sendable {
     let folder: URL
-    private let onNew: (ScreenshotKey) -> Void
+    private let onNew: (Capture) -> Void
     private let onRemoved: ([ScreenshotKey], Inventory) -> Void
     private let onReadState: () -> Void
     private let onRenamed: ([(from: ScreenshotKey, to: ScreenshotKey)], Inventory) -> Void
@@ -96,7 +96,13 @@ final class ScreenshotWatcher: @unchecked Sendable {
         let generation: Int
     }
 
+    var preparesClipboard: Bool {
+        get { state.withLock { $0.preparesClipboard } }
+        set { state.withLock { $0.preparesClipboard = newValue } }
+    }
+
     private struct State {
+        var preparesClipboard = false
         var files: [String: Date] = [:]   // candidate name -> modification date
         var identities: [String: FileIdentity] = [:]
         var present: Set<String> = []
@@ -122,7 +128,7 @@ final class ScreenshotWatcher: @unchecked Sendable {
     /// A delivery on the main thread longer than this costs a frame at 120 Hz, so it is logged.
     private static let slowHandOffMs = 8
 
-    init(folder: URL, onNew: @escaping (ScreenshotKey) -> Void,
+    init(folder: URL, onNew: @escaping (Capture) -> Void,
          onRemoved: @escaping ([ScreenshotKey], Inventory) -> Void, onInventory: @escaping (Inventory) -> Void = { _ in },
          onRenamed: @escaping ([(from: ScreenshotKey, to: ScreenshotKey)], Inventory) -> Void = { _, _ in },
          onReadState: @escaping () -> Void = {}, openFolder: @escaping FolderOpen = ScreenshotWatcher.openForEvents) {
@@ -357,32 +363,28 @@ final class ScreenshotWatcher: @unchecked Sendable {
         }
         for (name, arrival) in arrivals {
             let key = ScreenshotKey(folder: folder, name: name), url = key.url
-            waitUntilComplete(url, arrival: arrival) { [weak self] complete in
+            waitUntilComplete(key, arrival: arrival) { [weak self] capture in
                 guard let self else { return }
-                if complete {
-                    // A streamed file's date settles with its content; the index keeps the final one.
-                    if let identity = ScreenshotWatcher.identity(of: url) {
-                        self.state.withLock {
-                            if $0.files[name] != nil { $0.files[name] = identity.modified; $0.identities[name] = identity }
-                        }
-                    } else if let date = ScreenshotWatcher.modificationDate(of: url) {
-                        self.state.withLock { if $0.files[name] != nil { $0.files[name] = date } }
+                if let capture {
+                    let identity = capture.identity
+                    let date = identity?.modified ?? Self.modificationDate(of: url)
+                    self.state.withLock {
+                        guard $0.files[name] != nil, let date else { return }
+                        $0.files[name] = date
+                        if let identity { $0.identities[name] = identity }
                     }
                     DispatchQueue.main.async {
                         guard self.state.withLock({ $0.generation == arrival.generation && $0.pending[name] == arrival }),
-                              inventory.directoryID == DirectoryID(self.folder.path),
+                              capture.isCurrent, inventory.directoryID == DirectoryID(self.folder.path),
                               access(self.folder.path, R_OK | X_OK) == 0 else {
                             self.retryArrival(name, arrival: arrival)
                             return
                         }
                         self.state.withLock { $0.pending[name] = nil }
-                        self.onNew(key)
+                        self.onNew(capture)
                     }
-                } else if FileManager.default.fileExists(atPath: url.path) {
-                    // Forget it so the next directory event or stack open picks it up again.
-                    Log.write("[watcher] error never-stable \(name)")
-                    self.retryArrival(name, arrival: arrival, rescan: false)
                 } else {
+                    if FileManager.default.fileExists(atPath: url.path) { Log.write("[watcher] error never-stable \(name)") }
                     self.retryArrival(name, arrival: arrival, rescan: false)
                 }
             }
@@ -401,18 +403,17 @@ final class ScreenshotWatcher: @unchecked Sendable {
 
     /// screencapture writes the file in one go, but Dropbox and other syncers stream it in. Wait
     /// until the size holds across two polls and the file reads whole, for up to ten seconds.
-    private func waitUntilComplete(_ url: URL, arrival: Arrival, attempts: Int = 100, last: Int = -1,
-                                   done: @escaping @Sendable (Bool) -> Void) {
-        guard generation == arrival.generation else {
-            retryArrival(url.lastPathComponent, arrival: arrival)
-            return
+    private func waitUntilComplete(_ key: ScreenshotKey, arrival: Arrival, attempts: Int = 100, last: Int = -1,
+                                   done: @escaping @Sendable (Capture?) -> Void) {
+        guard generation == arrival.generation else { return retryArrival(key.name, arrival: arrival) }
+        guard state.withLock({ $0.pending[key.name] == arrival }) else { return }
+        let size = (try? FileManager.default.attributesOfItem(atPath: key.path)[.size] as? Int) ?? -1
+        if size > 0, size == last, let capture = Self.completeCapture(key, prepareImage: preparesClipboard) {
+            return done(capture)
         }
-        guard state.withLock({ $0.pending[url.lastPathComponent] == arrival }) else { return }
-        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? -1
-        if size > 0 && size == last && ScreenshotWatcher.isComplete(url) { done(true); return }
-        guard attempts > 0 else { done(false); return }
+        guard attempts > 0 else { return done(nil) }
         queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            self?.waitUntilComplete(url, arrival: arrival, attempts: attempts - 1, last: size, done: done)
+            self?.waitUntilComplete(key, arrival: arrival, attempts: attempts - 1, last: size, done: done)
         }
     }
 

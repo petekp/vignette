@@ -6,12 +6,12 @@ enum Clipboard {
     /// One card's part of a copy: its file as it is, or the rendering of its drawing, whose path the
     /// pins' `words` follow in the text.
     enum Part {
-        case file(URL)
+        case file(URL, data: Data? = nil)
         case rendering(PendingRendering, words: String?)
     }
 
     static func copyFiles(_ urls: [URL]) {
-        copy(urls.map(Part.file))
+        copy(urls.map { .file($0) })
     }
 
     struct Copy {
@@ -54,10 +54,11 @@ enum Clipboard {
         var items: [NSPasteboardItem] = []
         for (i, part) in parts.enumerated() {
             switch part {
-            case .file(let url):
+            case .file(let url, let prepared):
                 urls.append(url)
                 let isFirstImage = i == 0 && Screenshot.Kind(of: url) == .image
-                let item = (isFirstImage ? (try? Data(contentsOf: url)).flatMap(imageItem) : nil) ?? NSPasteboardItem()
+                let data = isFirstImage ? (prepared ?? (try? Data(contentsOf: url))) : nil
+                let item = data.flatMap(imageItem) ?? NSPasteboardItem()
                 item.setString(url.absoluteString, forType: .fileURL)
                 items.append(item)
             case .rendering(let rendering, let pinWords):
