@@ -1,7 +1,7 @@
 # Send
 
-- A pin comment reaches a session without Send, through the same connections, with its own line and
-  store (`docs/rules/live-comments.md`).
+- A comment on a shared pin, or one that tags the agent, reaches a session without Send, through the
+  same connections, with its own line and store (`docs/rules/live-comments.md`).
 - `Sources/AgentAddress.swift`, `Sources/AgentConnection*.swift`, `Sources/ScreenshotRequests.swift`, `Sources/ReplyProtocol.swift`,
   `Sources/ReplyCommand.swift` and `skills/vignette/scripts/reply` are the closed loop: a drawing
   sent to an agent session and that agent's drawing sent back. `Sources/SessionListing.swift` lists
@@ -106,8 +106,8 @@
   screenshot's size. For a drawing with open pins, Vignette encodes the base before adding
   the pins to the same bitmap. If Copy is waiting, Send releases the bitmap and later draws
   the pins over the encoded base. Both images belong to the same opening, including after a
-  rename. The pins’ words go in the line after the message (`Pin.lineWords`), and the
-  request stores them as `pins.json` beside `image.png`, and the drawing rendered without them as
+  rename. The pins’ words go in the line after the message (`Pin.lineWords`), less the comments a
+  live line already took to that session (`docs/rules/live-comments.md`), and the request stores them as `pins.json` beside `image.png`, and the drawing rendered without them as
   `base.png`, the picture a reply goes on (`docs/rules/replies.md`). Words alone carry neither the agent's
   marks nor its pins. A file with no
   recorded drawing always sends the picture. Send closes the editor

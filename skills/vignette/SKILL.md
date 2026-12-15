@@ -3,7 +3,7 @@ name: vignette
 description: >-
   Show the user an image through Vignette, the screenshot tool on this Mac, and read back what they drew on it. Use when you want the user to see a screenshot or rendering you produced (a browser capture, screencapture, a before-and-after), when they ask to see what something looks like, or when you need their circled answer. Also use it when a message contains "From Vignette:": the user sent you a screenshot they drew on, and you can answer with a drawing. Not for images the user captured themselves; Vignette already shows those.
 metadata:
-  version: "44"
+  version: "45"
 ---
 
 # Vignette
@@ -176,7 +176,7 @@ numbered 3 on the image. Its tip marks what the comment is about; a pin about an
 outlines it in its colour. A teardrop that would cover another sits off, on a line
 to its place. One pin's comments are joined with " / ", oldest first. Answer a pin in words, or
 on the pin itself with `--comments` (below). Brackets that say `comments on` came
-as the user posted: `references/live-comments.md`.
+as the user posted, and a send then leaves those comments out: `references/live-comments.md`.
 
 When the user answers an image you sent with words alone, and left your marks as they were, the
 line names that image and sends no new picture:

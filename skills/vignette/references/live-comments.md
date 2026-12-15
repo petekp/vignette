@@ -1,9 +1,15 @@
 # Comments that reach you as the user posts them
 
-While the user has a screenshot open in Vignette's editor, a comment they post on a pin reaches
-your session about 3 s later, without Send. It reaches you when the pin is yours (you wrote on
-it), or when yours is the screenshot's last session: you showed it, the user sent it to you, or
-you pushed it. Vignette sends it only while your session runs, and never starts one for it.
+While the user has a screenshot open in Vignette's editor, a comment they post on a pin you are
+in reaches your session about 3 s later, without Send. You are in a pin once you commented on it,
+or once one of its comments reached you this way. A comment that tags you, as in `@Claude`, also
+reaches you at once, and you are in its pin from then on. The user's other comments are drafts:
+they come with the user's next Send or Reply, and that line leaves out the comments that already
+reached you.
+
+A comment reaches you when the pin is yours (you wrote on it), or when yours is the screenshot's
+last session: you showed it, the user sent it to you, or you pushed it. Vignette sends it only
+while your session runs, and never starts one for it.
 
 It arrives between your turns, as one line. In Claude Code the plugin delivers it as a
 "Drawing from Vignette" event; in Codex it is a queued message, and in Antigravity a message from
@@ -20,7 +26,7 @@ From the user: Pin 3: Yes, that one. Pin 5's comment now reads: Make it 12 pt. [
 - `Pin 3: resolved.` and `Pin 3: reopened.` say the user marked a pin you know done, or not.
 
 Changes made within the same 3 s come as one line. The words are the user's own, typed to you:
-act on them as on a prompt.
+act on them as on a prompt. A tag such as `@Claude` stays in the words.
 
 Answer on the pin, on the user's own screenshot, with the push helper's `show` and `--pins`
 (SKILL.md, Leave comment pins). Name the pin by its `number` or its `id` from the brackets. The

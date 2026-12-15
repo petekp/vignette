@@ -1,8 +1,10 @@
 # Live comments
 
-A comment the person posts on a pin goes to an agent session as they post it, without Send. So
-do their edits, deletes, Resolve and Reopen of what that session already has. `pins.md` has the
-pins themselves, `send.md` how a line reaches a session, and ADR 0035 why it works this way.
+A comment the person posts on a shared pin goes to an agent session as they post it, without
+Send. So does a comment that tags the session's agent with @. So do their edits, deletes, Resolve
+and Reopen of what that session already has. Every other comment is a draft that waits for Send
+or Reply. `pins.md` has the pins themselves, `send.md` how a line reaches a session, and ADRs 0035
+and 0038 why it works this way.
 
 - Every change the editor commits is diffed against the pins before it (`CommentChange.between`,
   called from `AnnotationController.drawingChanged`), so a post, an edit, an undo and a redo all
@@ -23,7 +25,21 @@ pins themselves, `send.md` how a line reaches a session, and ADR 0035 why it wor
   (`DestinationChoice.Answer.list`, a row with no `start`). Nothing starts a session for a
   comment. With no running session it stays on the pin, and the log says
   `[comments] stay <name> changes=<n>: <session> is not running`.
-- A post always goes. An edit or delete goes only to a session that got that comment, has it
+- A pin is shared once an agent commented on it, a reply's `--comments` and `show --pins`
+  included, or once a line that did not fail named it or holds one of its comments
+  (`CommentTarget.isShared`, `CommentDeliveries.update`). Any other pin is a draft pin. A post on a
+  shared pin goes. A post or edit on a draft pin goes only when it tags the agent, and the pin is
+  shared from then on. Otherwise the log says `[comments] draft <name> comments=<n>: they wait for
+  Send`. The earlier comments on the pin still wait.
+- A tag is `@` and the agent's name, "Claude", "Codex" or "Antigravity", at the start of a word, in
+  any case (`CommentTarget.tagged`). It names only the agent of the session the comment would go
+  to, so `pete@claude.ai`, `@claude.ai` and `@Claudette` are no tag, and neither is another agent's
+  name. The tag stays in the words, and it chooses no session. Adding one while editing a draft
+  comment posts the comment. A tag with no session of that agent running shows "Not sent" on the
+  comment, with `CommentDeliveries.notRunningReason`, and logs `[comments] not sent <name>: it tags
+  <client> and no session of it is running`. No delivery is stored for it, and the comment waits
+  for Send.
+- A post goes as above. An edit or delete goes only to a session that got that comment, has it
   waiting or wrote it. A Resolve or Reopen goes only to a session that knows a comment on the pin
   (`CommentTarget.knows`, `CommentDeliveries.known`). A session never hears about a comment it
   never saw. A failed delivery does not count.
@@ -56,6 +72,11 @@ pins themselves, `send.md` how a line reaches a session, and ADR 0035 why it wor
   and then every second (`CommentTurnWatch`). A busy turn is the comment's, since a session takes a
   line only between turns, and logs `[comments] working`. The watch ends when that turn ends, when
   no turn starts within 10 s, or after 30 min.
+- Send and Reply leave out of their line each comment a `sent` delivery took to the same session
+  (`CommentDeliveries.heard`, `ScreenshotRequests.Picture.drawing`'s `heard`). A pin left with no
+  comment drops out of the line and of the send's record, and with none left the line has no pin
+  words. `pins.json` and the picture still hold every pin. A queued, unconfirmed or failed delivery
+  does not count, so Send carries those comments again.
 - In the popover, a delivered comment shows just its time. While sending, queued, unconfirmed or
   failed, it also shows "Sending to Claude", "Queued for Codex", "Not confirmed" or "Not sent"
   (`CommentDeliveries.Shown`, `PinPopover+Delivery.swift`). For a queued, unconfirmed or failed
