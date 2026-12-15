@@ -145,6 +145,14 @@ _Avoid_: Badge, marker, comment
 The words one person or one agent wrote on a pin. A pin's comments are kept in the order they were
 written. Words drawn on the picture are a note, never a comment.
 
+**Shared pin**:
+A pin the agent is in: an agent commented on it, or a line took one of its comments to a session.
+A comment the person posts on it goes to the session as they post it.
+
+**Draft pin**:
+A pin no agent is in yet. Its comments are drafts that wait for Send or Reply, unless one tags the
+agent with @, as in `@Claude`, which sends it at once and makes the pin a shared pin.
+
 **Pin number**:
 The number a pin shows, from 1. A deleted pin's number is never given to another pin on that
 screenshot while its drawing file exists.

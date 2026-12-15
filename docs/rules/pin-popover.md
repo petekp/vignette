@@ -37,8 +37,10 @@ the pins' rules are in `pins.md`.
   vibrant appearance, in which that fill resolves opaque, near-black in Dark Mode. So the capsule resolves
   it in plain Aqua or Dark Aqua, translucent black or white. The post button sits inside the capsule's trailing end, `ui.pinFieldPadding` from its edge. Its placeholder is in the
   field's font and the secondary label colour: "Reply" on a pin with comments, "Comment" on a new
-  pin, and "Reply to reopen" on a resolved one. It names no session: the toolbar's Send target and
-  the working row name the agent. The post button is centred on the field's last line
+  pin, and "Reply to reopen" on a resolved one. On an open draft pin, one no agent is in, it adds the
+  tag that sends a comment at once, as "Comment, or @Claude to send now", naming the agent of the
+  session its comments would go to (`PinLiveComments.tag`, `live-comments.md`). It names no session:
+  the toolbar's Send target and the working row do. The post button is centred on the field's last line
   (`PinPopover.composerRow`), so one line of words, the placeholder and the caret sit on the
   capsule's centre line with the button. The field grows a line at a time as its words wrap, measured
   from the field editor's layout while it is edited, up to `ui.pinComposerLines` lines, past which

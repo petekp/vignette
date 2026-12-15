@@ -30,6 +30,7 @@ for a comment that goes to an agent session as it is posted are in
 | The ✓, to VoiceOver, and the comment's VoiceOver action | Resolve pin; Reply and resolve pin; Reopen pin |
 | Over a resolved pin's comments (`PinResolveControls`) | Resolved by Claude, 1 min. ago |
 | A resolved pin's field, empty | Reply to reopen |
+| A draft pin's field, empty, one no agent is in yet (`PinLiveComments.tag`) | Comment, or @Claude to send now; Reply, or @Codex to send now |
 | A pin resolved or reopened, to VoiceOver, and its actions | Pin *n* resolved; Pin *n* reopened; Resolve; Reopen |
 | A resolved pin, to VoiceOver | Pin 3, area, 2 comments, resolved |
 | The Pins menu's heading over resolved pins | Resolved |

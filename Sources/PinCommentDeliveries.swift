@@ -7,45 +7,6 @@ import Foundation
 /// alone (`docs/rules/send.md`).
 @MainActor
 final class CommentDeliveries {
-    /// One line that went to a session, with the comments and pins it was about.
-    struct Delivery: Codable, Equatable {
-        let id: String
-        /// The screenshot's path, as `ScreenshotKey` holds it. A rename moves it.
-        var file: String
-        let client: AgentClient
-        let session: String
-        let sessionName: String
-        /// The comments whose words it carried.
-        let comments: [UUID]
-        let pins: [UUID]
-        let at: Date
-        var status: Status
-        /// What the comment says under its words: why it did not go, or why Codex still holds it.
-        var reason: String?
-        /// The line a Codex thread's queue holds, which the next launch watches again.
-        var line: QueuedLine?
-
-        var address: AgentAddress { AgentAddress(client: client, id: session) }
-    }
-
-    enum Status: String, Codable {
-        /// Handed to the client, with no answer yet.
-        case sending
-        case sent
-        /// In a Codex thread's queue.
-        case queued
-        /// The client did not say whether it took the line.
-        case uncertain
-        case failed
-    }
-
-    /// What a comment shows about its delivery (look A, `docs/voice.md`).
-    struct Shown: Equatable {
-        let state: Status
-        let client: AgentClient
-        let reason: String?
-    }
-
     private struct Hold {
         var file: ScreenshotKey
         let destination: AgentDestination
@@ -63,12 +24,14 @@ final class CommentDeliveries {
     /// Called with the screenshot whose comments' deliveries changed.
     var changed: (ScreenshotKey) -> Void = { _ in }
 
-    private(set) var deliveries: [Delivery] = []
+    var deliveries: [Delivery] = []
     /// The changes in their wait, by the id their delivery will have.
     private var holds: [String: Hold] = [:]
-    private var destinations: [String: AgentDestination] = [:]
-    private var turns: [String: CommentTurnWatch] = [:]
-    private var queues: [String: QueueWatch] = [:]
+    var destinations: [String: AgentDestination] = [:]
+    var turns: [String: CommentTurnWatch] = [:]
+    var queues: [String: QueueWatch] = [:]
+    /// Tagged comments that found no session running, by comment.
+    private var refusals: [UUID: Refusal] = [:]
 
     nonisolated static let defaultStore = Identity.applicationSupportURL.appendingPathComponent("comment-deliveries.json")
 
@@ -86,18 +49,41 @@ final class CommentDeliveries {
 
     // MARK: Changes
 
+    /// Takes the person's changes from `before` to `after` to the screenshot's session, or holds them
+    /// back (ADR 0038). A new comment goes on a shared pin, or when it tags the agent. Any other new
+    /// comment, or an edit of one no session has, is a draft that waits for Send or Reply.
     func update(on file: ScreenshotKey, from before: [Pin], to after: Drawing, running: [AgentDestination],
                 last: @autoclosure () -> AgentAddress?, grace: TimeInterval) {
         let changes = CommentChange.between(before, after.pins)
         guard !changes.isEmpty else { return }
         let last = last()
         let width = Double(max(after.pixels.width, 1)), height = Double(max(after.pixels.height, 1))
-        var stays = 0
-        for change in changes {
+        let shared = sharedPins(on: file), heard = heardComments(on: file)
+        var stays = 0, drafts = 0
+        let refused = refusals.count
+        for var change in changes {
+            var drafted: [HeldChanges.Item] = []
+            if let comment = change.comment { refusals[comment] = nil }
             let was = before.first { $0.id == change.pin }
             guard let pin = after.pins.first(where: { $0.id == change.pin }) ?? was else { continue }
             let pending = change.comment.flatMap { hold(on: file, comment: $0) }
-            guard let destination = pending?.destination ?? CommentTarget.destination(for: pin, last: last, running: running) else {
+            let destination = pending?.destination ?? CommentTarget.destination(for: pin, last: last, running: running)
+            let agentWrote = was?.comments.contains { $0.id == change.comment && $0.agent } == true
+            if pending == nil, let comment = change.comment, let words = change.words, !heard.contains(comment), !agentWrote {
+                let isShared = CommentTarget.isShared(pin, shared: shared)
+                let tag = CommentTarget.tagged(words, agent: Self.agent(for: pin, destination: destination, last: last))
+                guard tag != nil || (change.isPost && isShared) else {
+                    drafts += 1
+                    continue
+                }
+                change = .posted(pin: change.pin, comment: comment, text: words, reopens: change.reopens)
+                guard let destination else {
+                    if let tag { refuse(comment, on: file, client: tag) } else { stays += 1 }
+                    continue
+                }
+                if !isShared { drafted = draftItems(on: pin, besides: comment, heard: heard, file: file, place: (width, height)) }
+            }
+            guard let destination else {
                 stays += 1
                 continue
             }
@@ -105,20 +91,80 @@ final class CommentDeliveries {
             guard CommentTarget.knows(destination.address, change, pin: was ?? pin, delivered: known) else { continue }
             let item = HeldChanges.Item(change: change, number: pin.number,
                                         x: Double(pin.extent.minX) / width, y: Double(pin.extent.minY) / height)
-            add(item, on: file, to: destination, grace: grace)
+            add(drafted + [item], on: file, to: destination, grace: grace)
         }
+        if refusals.count < refused { changed(file) }
+        if drafts > 0 { Log.write("[comments] draft \(file.name) comments=\(drafts): they wait for Send") }
         if stays > 0 {
             Log.write("[comments] stay \(file.name) changes=\(stays): \(last.map { "\($0.description) is not running" } ?? "no session")")
         }
+    }
+
+    /// The agent a comment on `pin` names to go at once: the destination's, or else the agent of the
+    /// session it would go to once running.
+    private static func agent(for pin: Pin, destination: AgentDestination?, last: AgentAddress?) -> AgentClient? {
+        destination?.address.client ?? CommentTarget.candidates(for: pin, last: last).first?.client
+    }
+
+    /// The agent the popover's placeholder offers to tag on `pin`: nil on a shared pin, whose comments
+    /// go as posted, and with no session the pin's comments would go to.
+    func tag(for pin: Pin, on file: ScreenshotKey, running: [AgentDestination], last: AgentAddress?) -> AgentClient? {
+        guard !CommentTarget.isShared(pin, shared: sharedPins(on: file)) else { return nil }
+        return Self.agent(for: pin, destination: CommentTarget.destination(for: pin, last: last, running: running), last: last)
+    }
+
+    /// The draft pin `pin`'s other drafts, which go with a comment that tags the agent, in the pin's
+    /// order, since the tag may be about them: the person's comments no session has or is holding.
+    private func draftItems(on pin: Pin, besides tagged: UUID, heard: Set<UUID>, file: ScreenshotKey,
+                            place: (width: Double, height: Double)) -> [HeldChanges.Item] {
+        pin.comments.filter { $0.id != tagged && !$0.agent && !heard.contains($0.id) && hold(on: file, comment: $0.id) == nil }
+            .map { comment in
+                HeldChanges.Item(change: .posted(pin: pin.id, comment: comment.id, text: comment.text, reopens: false),
+                                 number: pin.number, x: Double(pin.extent.minX) / place.width, y: Double(pin.extent.minY) / place.height)
+            }
+    }
+
+    /// A comment that tags `client` found no running session to go to: it says so until it goes.
+    private func refuse(_ comment: UUID, on file: ScreenshotKey, client: AgentClient) {
+        refusals[comment] = Refusal(file: file.path, client: client)
+        Log.write("[comments] not sent \(file.name): it tags \(client.rawValue) and no session of it is running")
+        changed(file)
+    }
+
+    /// Send or Reply took `comments` on `file`, so none of them says "Not sent" any more.
+    func sendCarried(_ comments: [UUID], on file: ScreenshotKey) {
+        let refused = refusals.count
+        for comment in comments { refusals[comment] = nil }
+        if refusals.count < refused { changed(file) }
+    }
+
+    /// The pins on `file` that a line took, or is holding, a comment of to a session.
+    private func sharedPins(on file: ScreenshotKey) -> Set<Pin.ID> {
+        let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }.flatMap(\.pins)
+        let held = holds.values.filter { $0.file == file }.flatMap { $0.changes.items.map(\.change.pin) }
+        return Set(sent + held)
+    }
+
+    /// The comments on `file` that any session has, may have, or gets when its wait ends.
+    private func heardComments(on file: ScreenshotKey) -> Set<UUID> {
+        let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }.flatMap(\.comments)
+        return Set(sent + holds.values.filter { $0.file == file }.flatMap(\.changes.comments))
+    }
+
+    /// The comments on `file` a line took to `session` that it took in: what Send and Reply leave out.
+    func heard(on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
+        Set(deliveries.filter { $0.file == file.path && $0.address == session && $0.status == .sent }.flatMap(\.comments))
     }
 
     private func hold(on file: ScreenshotKey, comment: UUID) -> Hold? {
         holds.values.first { $0.file == file && $0.changes.comments.contains(comment) }
     }
 
-    private func add(_ item: HeldChanges.Item, on file: ScreenshotKey, to destination: AgentDestination, grace: TimeInterval) {
+    /// Holds `items` for `destination`, together, so one line carries them all.
+    private func add(_ items: [HeldChanges.Item], on file: ScreenshotKey, to destination: AgentDestination, grace: TimeInterval) {
+        for comment in items.compactMap(\.change.comment) { refusals[comment] = nil }
         if let id = holds.first(where: { $0.value.file == file && $0.value.destination.address == destination.address })?.key {
-            holds[id]?.changes.add(item)
+            for item in items { holds[id]?.changes.add(item) }
             if holds[id]?.changes.isEmpty == true {
                 holds[id] = nil
                 Log.write("[comments] held \(id) went empty \(file.name)")
@@ -126,7 +172,7 @@ final class CommentDeliveries {
             return changed(file)
         }
         var changes = HeldChanges()
-        changes.add(item)
+        for item in items { changes.add(item) }
         let id = UUID().uuidString.lowercased()
         holds[id] = Hold(file: file, destination: destination, changes: changes)
         Log.write("[comments] held \(id) \(file.name) to \(destination.address.description) for \(Int(grace * 1000))ms")
@@ -231,6 +277,7 @@ final class CommentDeliveries {
         var moved = false
         for rename in renames {
             for (id, hold) in holds where hold.file == rename.from { holds[id]?.file = rename.to }
+            for (comment, refusal) in refusals where refusal.file == rename.from.path { refusals[comment]?.file = rename.to.path }
             for index in deliveries.indices where deliveries[index].file == rename.from.path {
                 deliveries[index].file = rename.to.path
                 moved = true
@@ -246,6 +293,7 @@ final class CommentDeliveries {
             holds[id] = nil
             Log.write("[comments] cancelled \(id) \(file.name): the file left the folder")
         }
+        refusals = refusals.filter { $0.value.file != file.path }
         let gone = Set(deliveries.filter { $0.file == file.path }.map(\.id))
         guard !gone.isEmpty else { return }
         deliveries.removeAll { gone.contains($0.id) }
@@ -265,6 +313,9 @@ final class CommentDeliveries {
     func shown(comment: UUID, on file: ScreenshotKey) -> Shown? {
         if let hold = hold(on: file, comment: comment) {
             return Shown(state: .sending, client: hold.destination.address.client, reason: nil)
+        }
+        if let refusal = refusals[comment], refusal.file == file.path {
+            return Shown(state: .failed, client: refusal.client, reason: Self.notRunningReason(refusal.client))
         }
         guard let delivery = deliveries.last(where: { $0.file == file.path && $0.comments.contains(comment) }) else { return nil }
         return Shown(state: delivery.status, client: delivery.client, reason: delivery.reason)
@@ -288,109 +339,6 @@ final class CommentDeliveries {
         return report
     }
 
-    // MARK: Watching the turn and the queue
-
-    private func watchTurn(_ id: String) {
-        guard let destination = destinations[id], connections[destination.address.client]?.reportsTurns == true else { return }
-        turns[id] = CommentTurnWatch(since: now())
-        lookAtTurn(id, after: 0.5)
-    }
-
-    private func lookAtTurn(_ id: String, after delay: TimeInterval) {
-        schedule(delay) { [weak self] in
-            guard let self, turns[id] != nil, let destination = destinations[id], let connection = connections[destination.address.client] else { return }
-            DispatchQueue.global(qos: .utility).async {
-                let turn = connection.turn(of: destination)
-                DispatchQueue.main.async { MainActor.assumeIsolated { self.looked(id, turn) } }
-            }
-        }
-    }
-
-    private func looked(_ id: String, _ turn: SessionTurn?) {
-        guard var watch = turns[id], let delivery = deliveries.first(where: { $0.id == id }) else { return }
-        let effect = watch.look(turn, at: now())
-        turns[id] = watch
-        switch effect {
-        case .wait:
-            lookAtTurn(id, after: 1)
-        case .started:
-            Log.write("[comments] working \(id) \(delivery.address.description)")
-            changed(ScreenshotKey(asGiven: delivery.file))
-            lookAtTurn(id, after: 1)
-        case .ended:
-            turns[id] = nil
-            if watch.working {
-                Log.write("[comments] turn ended \(id) after=\(Int((now() - watch.since) * 1000))ms")
-                changed(ScreenshotKey(asGiven: delivery.file))
-            }
-        }
-    }
-
-    /// Watches the queue that holds `delivery`'s line, which has waited `waited` seconds there.
-    private func watchQueue(_ delivery: Delivery, waited: TimeInterval = 0) {
-        guard let line = delivery.line else { return }
-        queues[delivery.id] = QueueWatch(line: line, queued: now() - waited, shown: delivery.reason)
-        lookAgain(delivery.id)
-    }
-
-    private func lookAgain(_ id: String) {
-        guard let watch = queues[id] else { return }
-        schedule(watch.nextLook(at: now())) { [weak self] in
-            guard let self, let watch = queues[id], let delivery = deliveries.first(where: { $0.id == id }),
-                  let connection = connections[delivery.client] else { return }
-            let marker = delivery.pins.first?.uuidString
-            DispatchQueue.global(qos: .utility).async {
-                let state = connection.look(at: watch.line, carrying: marker) ?? .unread(detail: "\(connection.client.label) has no queue")
-                DispatchQueue.main.async { MainActor.assumeIsolated { self.lookedAtQueue(id, watch.line, state) } }
-            }
-        }
-    }
-
-    private func lookedAtQueue(_ id: String, _ line: QueuedLine, _ state: QueuedLine.State) {
-        guard var watch = queues[id], watch.line == line, let index = deliveries.firstIndex(where: { $0.id == id }) else { return }
-        let effect = watch.look(state, at: now())
-        queues[id] = watch
-        let file = ScreenshotKey(asGiven: deliveries[index].file)
-        switch effect {
-        case .wait:
-            lookAgain(id)
-        case .logUnread(let detail):
-            Log.write("[comments] queue unread \(id) line=\(line.id): \(detail)")
-            lookAgain(id)
-        case .show(let hold):
-            if deliveries[index].reason != hold.reason {
-                deliveries[index].reason = hold.reason
-                save()
-                changed(file)
-            }
-            lookAgain(id)
-        case .taken:
-            Log.write("[comments] taken \(id) line=\(line.id)")
-            settle(index, .sent, reason: nil)
-            watchTurn(id)
-            changed(file)
-        case .removed:
-            Log.write("[comments] removed in session \(id) line=\(line.id)")
-            settle(index, .failed, reason: Self.removedReason)
-            changed(file)
-        case .threadGone(let detail):
-            Log.write("[comments] error thread gone \(id) line=\(line.id) \(detail)")
-            settle(index, .failed, reason: ScreenshotRequests.threadGoneReason)
-            changed(file)
-        }
-    }
-
-    /// The queue let go of delivery `index`'s line: its watch ends and the delivery reads `status`.
-    private func settle(_ index: Int, _ status: Status, reason: String?) {
-        queues[deliveries[index].id] = nil
-        deliveries[index].status = status
-        deliveries[index].reason = reason
-        deliveries[index].line = nil
-        save()
-    }
-
-    static let removedReason = "It was removed from the thread's queue in Codex."
-
     // MARK: The store
 
     private func load() {
@@ -410,7 +358,7 @@ final class CommentDeliveries {
         }
     }
 
-    private func save() {
+    func save() {
         if deliveries.count > Self.kept {
             let pruned = deliveries.prefix(deliveries.count - Self.kept).map(\.id)
             deliveries.removeFirst(pruned.count)

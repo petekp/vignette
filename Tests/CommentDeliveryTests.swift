@@ -127,14 +127,15 @@ final class CommentDeliveryTests: XCTestCase {
 
     func testCommentsPostedInTheWaitGoAsOneLineAndADeletedOneNeverGoes() throws {
         var timers: [@MainActor @Sendable () -> Void] = []
-        let connection = Catcher()
+        let connection = CommentLineCatcher()
         let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], now: { 0 }, schedule: { _, work in timers.append(work) })
         let file = ScreenshotKey(asGiven: "Checkout.png")
         let running = [AgentDestination(id: claude.id, name: "vignette", address: claude)]
-        let kept = Pin.Comment(text: "Move it"), dropped = Pin.Comment(text: "Oops")
-        let first = pin(1, [kept])
-        let both = pin(1, [kept, dropped], id: first.id)
-        deliveries.update(on: file, from: [], to: drawing(file, pins: [first]), running: running, last: claude, grace: 3)
+        let asked = answer("Which one?", from: claude), kept = Pin.Comment(text: "Move it"), dropped = Pin.Comment(text: "Oops")
+        let opened = pin(1, [asked])
+        let first = pin(1, [asked, kept], id: opened.id)
+        let both = pin(1, [asked, kept, dropped], id: opened.id)
+        deliveries.update(on: file, from: [opened], to: drawing(file, pins: [first]), running: running, last: claude, grace: 3)
         deliveries.update(on: file, from: [first], to: drawing(file, pins: [both]), running: running, last: claude, grace: 3)
         deliveries.update(on: file, from: [both], to: drawing(file, pins: [first]), running: running, last: claude, grace: 3)
         XCTAssertEqual(deliveries.shown(comment: kept.id, on: file)?.state, .sending)
@@ -158,7 +159,7 @@ final class CommentDeliveryTests: XCTestCase {
         answered.comments.append(answer("Which edge?", from: other))
         for deleting in [true, false] {
             var timers: [@MainActor @Sendable () -> Void] = []
-            let connection = Catcher()
+            let connection = CommentLineCatcher()
             let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], schedule: { _, work in timers.append(work) })
             deliveries.update(on: file, from: [original], to: drawing(file, pins: [posted]), running: running, last: claude, grace: 3)
             deliveries.update(on: file, from: [posted], to: drawing(file, pins: [answered]), running: running, last: other, grace: 3)
@@ -181,17 +182,18 @@ final class CommentDeliveryTests: XCTestCase {
     }
 
     func testALineTheSessionRefusedSaysWhyOnTheComment() {
-        let connection = Catcher(answer: .destinationChanged(detail: "gone", reason: ClaudeCodeConnection.closed))
+        let connection = CommentLineCatcher(answer: .destinationChanged(detail: "gone", reason: ClaudeCodeConnection.closed))
         let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], now: { 0 }, schedule: { _, work in work() })
         let file = ScreenshotKey(asGiven: "Checkout.png")
         let comment = Pin.Comment(text: "Move it")
-        let posted = pin(1, [comment])
+        let asked = pin(1, [answer("Which one?", from: claude)])
+        let posted = pin(1, asked.comments + [comment], id: asked.id)
         let running = [AgentDestination(id: claude.id, name: "vignette", address: claude)]
-        deliveries.update(on: file, from: [], to: drawing(file, pins: [posted]), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [asked], to: drawing(file, pins: [posted]), running: running, last: claude, grace: 0)
         runTheMainQueue()
         XCTAssertEqual(deliveries.shown(comment: comment.id, on: file),
                        CommentDeliveries.Shown(state: .failed, client: .claude, reason: ClaudeCodeConnection.closed))
-        deliveries.update(on: file, from: [posted], to: drawing(file, pins: []), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [posted], to: drawing(file, pins: [asked]), running: running, last: claude, grace: 0)
         XCTAssertEqual(connection.lines.count, 1)
     }
 
@@ -246,7 +248,7 @@ private final class Taker: AgentConnection, @unchecked Sendable {
     }
 }
 
-private final class Catcher: AgentConnection, @unchecked Sendable {
+final class CommentLineCatcher: AgentConnection, @unchecked Sendable {
     let client = AgentClient.claude
     private let lock = NSLock()
     private var sent: [(recipient: AgentAddress, line: String)] = []

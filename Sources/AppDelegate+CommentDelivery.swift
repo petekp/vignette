@@ -30,6 +30,9 @@ extension AppDelegate {
     private func liveComments(on key: ScreenshotKey, pin: Pin) -> PinLiveComments {
         var live = PinLiveComments()
         for comment in pin.comments { live.shown[comment.id] = commentDeliveries.shown(comment: comment.id, on: key) }
+        let pins = annotator.editor.core.drawing.pins
+        live.tag = commentDeliveries.tag(for: pin, on: key, running: annotator.runningSessions,
+                                         last: lastSession(of: key, pins: pins.contains { $0.id == pin.id } ? pins : pins + [pin])?.address)
         if let working = commentDeliveries.working(pin: pin.id, on: key) {
             // An answer on the pin since the line went ends the row, as the turn's end does.
             let since = Date(timeIntervalSince1970: working.since.timeIntervalSince1970.rounded(.down))

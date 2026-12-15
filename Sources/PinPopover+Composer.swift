@@ -118,11 +118,13 @@ extension PinPopover {
     }
 
     /// "Reply to reopen" on a resolved pin, "Comment" on a new one, and "Reply" on one with comments.
+    /// On a draft pin it adds the tag that sends a comment now, as "Comment, or @Claude to send now".
     /// The field editor takes a new placeholder only while the field is empty, so a pin resolved or
     /// reopened while the field holds words changes it once the field is empty again. The old words
     /// fade out over the new.
     func showPlaceholder(resolved: Bool, over duration: Double) {
-        let placeholder = resolved ? "Reply to reopen" : (shown?.comments.isEmpty ?? true) ? "Comment" : "Reply"
+        let start = (shown?.comments.isEmpty ?? true) ? "Comment" : "Reply"
+        let placeholder = resolved ? "Reply to reopen" : live.tag.map { "\(start), or @\(PinLiveComments.name(of: $0)) to send now" } ?? start
         guard field.stringValue.isEmpty, field.placeholderAttributedString?.string != placeholder else { return }
         let oneLine = NSMutableParagraphStyle()
         oneLine.lineBreakMode = .byTruncatingTail

@@ -1,7 +1,8 @@
 # A comment reaches the agent as it is posted
 
 Status: accepted, 2026-11-27. Pete chose this design ("Build step 1") and its look ("A"), and that
-the toolbar's Send target starts on the same session ("Match it").
+the toolbar's Send target starts on the same session ("Match it"). Partly superseded, 2026-12-14,
+by ADR 0038: only a shared pin's comments, and a comment that tags the agent, go as posted.
 
 A person who draws on a screenshot an agent showed them often answers on a pin, and the agent
 asked for that answer. Until now the comment stayed in Vignette until they pressed Send, which
