@@ -30,7 +30,10 @@ and 0038 why it works this way.
   (`CommentTarget.isShared`, `CommentDeliveries.update`). Any other pin is a draft pin. A post on a
   shared pin goes. A post or edit on a draft pin goes only when it tags the agent, and the pin is
   shared from then on. Otherwise the log says `[comments] draft <name> comments=<n>: they wait for
-  Send`. The earlier comments on the pin still wait.
+  Send`. A tagged comment that goes takes the pin's other drafts with it, in the same line and
+  ahead of it, since the tag may be about them (`CommentDeliveries.postDrafts`). A draft looks like
+  any comment in the popover. On a draft pin, the field's placeholder names the tag
+  (`CommentDeliveries.tag`, `pin-popover.md`).
 - A tag is `@` and the agent's name, "Claude", "Codex" or "Antigravity", at the start of a word, in
   any case (`CommentTarget.tagged`). It names only the agent of the session the comment would go
   to, so `pete@claude.ai`, `@claude.ai` and `@Claudette` are no tag, and neither is another agent's

@@ -69,16 +69,19 @@ final class CommentDeliveries {
             let destination = pending?.destination ?? CommentTarget.destination(for: pin, last: last, running: running)
             let agentWrote = was?.comments.contains { $0.id == change.comment && $0.agent } == true
             if pending == nil, let comment = change.comment, let words = change.words, !heard.contains(comment), !agentWrote {
-                let agent = destination?.address.client ?? CommentTarget.candidates(for: pin, last: last).first?.client
-                let tag = CommentTarget.tagged(words, agent: agent)
-                guard tag != nil || (change.isPost && CommentTarget.isShared(pin, shared: shared)) else {
+                let isShared = CommentTarget.isShared(pin, shared: shared)
+                let tag = CommentTarget.tagged(words, agent: Self.agent(for: pin, destination: destination, last: last))
+                guard tag != nil || (change.isPost && isShared) else {
                     drafts += 1
                     continue
                 }
                 change = .posted(pin: change.pin, comment: comment, text: words, reopens: change.reopens)
-                guard destination != nil else {
+                guard let destination else {
                     if let tag { refuse(comment, on: file, client: tag) } else { stays += 1 }
                     continue
+                }
+                if !isShared {
+                    postDrafts(on: pin, besides: comment, heard: heard, file: file, to: destination, place: (width, height), grace: grace)
                 }
             }
             guard let destination else {
@@ -95,6 +98,32 @@ final class CommentDeliveries {
         if drafts > 0 { Log.write("[comments] draft \(file.name) comments=\(drafts): they wait for Send") }
         if stays > 0 {
             Log.write("[comments] stay \(file.name) changes=\(stays): \(last.map { "\($0.description) is not running" } ?? "no session")")
+        }
+    }
+
+    /// The agent a comment on `pin` names to go at once: the destination's, or else the agent of the
+    /// session it would go to once running.
+    private static func agent(for pin: Pin, destination: AgentDestination?, last: AgentAddress?) -> AgentClient? {
+        destination?.address.client ?? CommentTarget.candidates(for: pin, last: last).first?.client
+    }
+
+    /// The agent the popover's placeholder offers to tag on `pin`: nil on a shared pin, whose comments
+    /// go as posted, and with no session the pin's comments would go to.
+    func tag(for pin: Pin, on file: ScreenshotKey, running: [AgentDestination], last: AgentAddress?) -> AgentClient? {
+        guard !CommentTarget.isShared(pin, shared: sharedPins(on: file)) else { return nil }
+        return Self.agent(for: pin, destination: CommentTarget.destination(for: pin, last: last, running: running), last: last)
+    }
+
+    /// The draft pin `pin`'s other drafts go with a comment that tags the agent, in the pin's order,
+    /// since the tag may be about them: the person's comments no session has or is holding.
+    private func postDrafts(on pin: Pin, besides tagged: UUID, heard: Set<UUID>, file: ScreenshotKey, to destination: AgentDestination,
+                            place: (width: Double, height: Double), grace: TimeInterval) {
+        for comment in pin.comments where comment.id != tagged && !comment.agent && !heard.contains(comment.id)
+            && hold(on: file, comment: comment.id) == nil {
+            let item = HeldChanges.Item(change: .posted(pin: pin.id, comment: comment.id, text: comment.text, reopens: false),
+                                        number: pin.number, x: Double(pin.extent.minX) / place.width,
+                                        y: Double(pin.extent.minY) / place.height)
+            add(item, on: file, to: destination, grace: grace)
         }
     }
 

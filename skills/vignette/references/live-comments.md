@@ -3,7 +3,8 @@
 While the user has a screenshot open in Vignette's editor, a comment they post on a pin you are
 in reaches your session about 3 s later, without Send. You are in a pin once you commented on it,
 or once one of its comments reached you this way. A comment that tags you, as in `@Claude`, also
-reaches you at once, and you are in its pin from then on. The user's other comments are drafts:
+reaches you at once, after the pin's earlier comments that had not reached you, in the same line.
+You are in its pin from then on. The user's other comments are drafts:
 they come with the user's next Send or Reply, and that line leaves out the comments that already
 reached you.
 

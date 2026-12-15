@@ -38,7 +38,7 @@ final class CommentDraftTests: XCTestCase {
         XCTAssertTrue(CommentTarget.isShared(pin([answered], id: id), shared: []))
     }
 
-    func testACommentOnADraftPinWaitsATaggedOneGoesAndThePinThenStaysShared() throws {
+    func testACommentOnADraftPinWaitsATaggedOneTakesItAlongAndThePinThenStaysShared() throws {
         let connection = CommentLineCatcher()
         let deliveries = deliveries(connection)
         let id = UUID()
@@ -52,14 +52,22 @@ final class CommentDraftTests: XCTestCase {
         runTheMainQueue()
         XCTAssertEqual(connection.lines.count, 1)
         let line = try XCTUnwrap(connection.lines.first)
-        XCTAssertTrue(line.hasPrefix("From the user: Pin 1: @Claude which font is this? [From Vignette"), line)
-        XCTAssertFalse(line.contains(draft.text))
+        XCTAssertTrue(line.hasPrefix("From the user: Pin 1: Too tight. Pin 1: @Claude which font is this? [From Vignette"), line)
 
         deliveries.update(on: file, from: [second], to: drawing([third]), running: running, last: claude, grace: 0)
         runTheMainQueue()
         XCTAssertEqual(connection.lines.count, 2)
-        XCTAssertEqual(deliveries.heard(on: file, by: claude), [tagged.id, later.id])
-        XCTAssertNil(deliveries.shown(comment: draft.id, on: file))
+        XCTAssertEqual(deliveries.heard(on: file, by: claude), [draft.id, tagged.id, later.id])
+    }
+
+    func testThePlaceholderOffersTheTagOnlyOnADraftPin() {
+        let deliveries = deliveries(CommentLineCatcher())
+        let draft = pin([Pin.Comment(text: "Too tight")], id: UUID())
+        XCTAssertEqual(deliveries.tag(for: draft, on: file, running: running, last: claude), .claude)
+        XCTAssertEqual(deliveries.tag(for: draft, on: file, running: [], last: claude), .claude)
+        XCTAssertNil(deliveries.tag(for: draft, on: file, running: running, last: nil))
+        let answered = Pin.Comment(text: "Fixed", agent: true, agentName: "claude", session: claude, at: Date())
+        XCTAssertNil(deliveries.tag(for: pin([answered], id: UUID()), on: file, running: running, last: claude))
     }
 
     func testAddingTheTagWhileEditingADraftPostsIt() throws {
