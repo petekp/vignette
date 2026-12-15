@@ -13,8 +13,9 @@ extension CommentDeliveries {
         let sessionName: String
         /// The comments whose words it carried.
         let comments: [UUID]
-        /// The words it carried, by comment. Nil in a record written before deliveries kept them.
-        let words: [UUID: String]?
+        /// The words it carried, by comment, and nil for a comment it said was deleted. Nil in a record
+        /// written before deliveries kept words.
+        let words: [UUID: String?]?
         let pins: [UUID]
         let at: Date
         var status: Status
@@ -22,20 +23,43 @@ extension CommentDeliveries {
         var reason: String?
         /// The line a Codex thread's queue holds, which the next launch watches again.
         var line: QueuedLine?
+        /// The Send or Reply request whose line carried these words. Nil for a live line.
+        var request: String?
 
         var address: AgentAddress { AgentAddress(client: client, id: session) }
+
+        /// Whether it carried `comment`'s words, or said it was deleted.
+        func carries(_ comment: UUID) -> Bool { comments.contains(comment) || words?[comment] != nil }
+
+        /// Whether it carried `text` as `comment`'s words.
+        func carried(_ text: String, for comment: UUID) -> Bool { words?[comment] == .some(.some(text)) }
     }
 
-    /// The comments on `pins` whose words now are the words `session` last got: the newest line to it
-    /// that carried the comment, a failed one aside, is `sent` and carried these words. Send and Reply
-    /// leave them out. A record without words counts as not heard, so Send carries the words again.
+    /// The comments on `pins` whose words now are the words `session` last got: the newest live line to
+    /// it about the comment, a failed one aside, is `sent` and carried these words, and no kept Send or
+    /// Reply to it carried other words, whenever it reached the session. Send and Reply leave them out. A
+    /// record without words counts as not heard, and a Send's own words never do (ADR 0038).
     func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
         let lines = deliveries.filter { $0.file == file.path && $0.address == session && $0.status != .failed }
+        let sent = sends.filter { $0.file == file.path && $0.address == session }
         let told = pins.flatMap(\.comments).filter { comment in
-            guard let newest = lines.last(where: { $0.comments.contains(comment.id) }), newest.status == .sent else { return false }
-            return newest.words?[comment.id] == comment.text
+            guard let newest = lines.last(where: { $0.carries(comment.id) }), newest.status == .sent,
+                  newest.carried(comment.text, for: comment.id) else { return false }
+            return !sent.contains { $0.carries(comment.id) && !$0.carried(comment.text, for: comment.id) }
         }
         return Set(told.map(\.id))
+    }
+
+    /// Keeps the words the line of Send's `request` carried in `pins`, for `heard`. Whether that line
+    /// reached the session is Send's to track, so the record says `uncertain`.
+    func remember(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {
+        let comments = pins.flatMap(\.comments)
+        guard !comments.isEmpty else { return }
+        sends.append(Delivery(id: request, file: file.path, client: destination.address.client, session: destination.address.id,
+                              sessionName: destination.name, comments: comments.map(\.id),
+                              words: Dictionary(comments.map { ($0.id, Optional($0.text)) }, uniquingKeysWith: { _, last in last }),
+                              pins: pins.map(\.id), at: Date(), status: .uncertain, request: request))
+        save()
     }
 
     /// Each comment's deliveries on `file`, oldest first, as the `comments` command writes them.

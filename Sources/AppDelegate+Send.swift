@@ -77,7 +77,7 @@ extension AppDelegate {
             annotator.sendFailed((error as? ScreenshotRequests.Refusal)?.reason ?? "Vignette couldn't send the drawing. The log has details.")
             return
         }
-        commentDeliveries.sendCarried(picture.pins.flatMap { $0.comments.map(\.id) }, on: shot.key)
+        commentDeliveries.sendCarried(picture.pins, on: shot.key, request: record.id, to: destination)
         // Stored, so the request survives whatever the client does next. The image goes home
         // with a send notice rather than a Copied one: copying is Done's contract. A queued run
         // carries on. `sending` stays on, so the button keeps its plane while the bar leaves;

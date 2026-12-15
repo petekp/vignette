@@ -115,6 +115,36 @@ final class CommentDraftTests: XCTestCase {
         XCTAssertEqual(picture.pins.flatMap(\.comments).map(\.text), [posted.text])
     }
 
+    func testSendCarriesACommentAnUndoBroughtBackAfterTheSessionWasToldItWasDeleted() {
+        let connection = CommentLineCatcher()
+        let deliveries = deliveries(connection)
+        let id = UUID()
+        let posted = Pin.Comment(text: "@Claude too tight")
+        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [pin([posted], id: id)], to: drawing([pin([], id: id)]), running: running, last: claude, grace: 0)
+        runTheMainQueue()
+        XCTAssertEqual(connection.lines.count, 2)
+
+        deliveries.update(on: file, from: [pin([], id: id)], to: drawing([pin([posted], id: id)]), running: [], last: claude, grace: 0)
+        XCTAssertEqual(deliveries.heard([pin([posted], id: id)], on: file, by: claude), [])
+    }
+
+    func testSendCarriesTheWordsAnUndoBroughtBackAfterAnEarlierSendCarriedTheEdit() {
+        let connection = CommentLineCatcher()
+        let deliveries = deliveries(connection)
+        let id = UUID()
+        let posted = Pin.Comment(text: "@Claude too tight")
+        let edited = Pin.Comment(id: posted.id, text: "@Claude too tight, and the wrong font")
+        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, grace: 0)
+        runTheMainQueue()
+        deliveries.update(on: file, from: [pin([posted], id: id)], to: drawing([pin([edited], id: id)]), running: [], last: claude, grace: 0)
+        deliveries.sendCarried([pin([edited], id: id)], on: file, request: "r", to: running[0])
+        XCTAssertEqual(deliveries.heard([pin([edited], id: id)], on: file, by: claude), [])
+
+        deliveries.update(on: file, from: [pin([edited], id: id)], to: drawing([pin([posted], id: id)]), running: [], last: claude, grace: 0)
+        XCTAssertEqual(deliveries.heard([pin([posted], id: id)], on: file, by: claude), [])
+    }
+
     func testThePlaceholderOffersTheTagOnlyOnADraftPin() {
         let deliveries = deliveries(CommentLineCatcher())
         let draft = pin([Pin.Comment(text: "Too tight")], id: UUID())
@@ -154,7 +184,7 @@ final class CommentDraftTests: XCTestCase {
         XCTAssertTrue(connection.lines.isEmpty)
         XCTAssertNil(deliveries.shown(comment: later.id, on: file))
 
-        deliveries.sendCarried([tagged.id, later.id], on: file)
+        deliveries.sendCarried([second], on: file, request: "r", to: running[0])
         XCTAssertNil(deliveries.shown(comment: tagged.id, on: file))
     }
 

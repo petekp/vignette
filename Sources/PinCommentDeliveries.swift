@@ -13,7 +13,7 @@ final class CommentDeliveries {
         var changes: HeldChanges
     }
 
-    /// The most deliveries kept. The oldest go first.
+    /// The most deliveries and Sends' words kept, together. The oldest go first.
     static let kept = 1000
 
     /// The store's file, nil for a test that keeps nothing on disk.
@@ -25,6 +25,8 @@ final class CommentDeliveries {
     var changed: (ScreenshotKey) -> Void = { _ in }
 
     var deliveries: [Delivery] = []
+    /// The words each Send or Reply carried, which `heard` reads, apart from the live lines.
+    var sends: [Delivery] = []
     /// The changes in their wait, by the id their delivery will have.
     private var holds: [String: Hold] = [:]
     var destinations: [String: AgentDestination] = [:]
@@ -132,10 +134,11 @@ final class CommentDeliveries {
     }
 
     /// Send or Reply took `comments` on `file`, so none of them says "Not sent" any more.
-    func sendCarried(_ comments: [UUID], on file: ScreenshotKey) {
+    func sendCarried(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {
         let refused = refusals.count
-        for comment in comments { refusals[comment] = nil }
+        for comment in pins.flatMap(\.comments) { refusals[comment.id] = nil }
         if refusals.count < refused { changed(file) }
+        remember(pins, on: file, request: request, to: destination)
     }
 
     /// The pins on `file` that a line took, or is holding, a comment of to a session.
@@ -278,6 +281,10 @@ final class CommentDeliveries {
                 deliveries[index].file = rename.to.path
                 moved = true
             }
+            for index in sends.indices where sends[index].file == rename.from.path {
+                sends[index].file = rename.to.path
+                moved = true
+            }
         }
         if moved { save() }
     }
@@ -291,7 +298,9 @@ final class CommentDeliveries {
         }
         refusals = refusals.filter { $0.value.file != file.path }
         let gone = Set(deliveries.filter { $0.file == file.path }.map(\.id))
-        guard !gone.isEmpty else { return }
+        let sent = sends.count
+        sends.removeAll { $0.file == file.path }
+        guard !gone.isEmpty || sends.count < sent else { return }
         deliveries.removeAll { gone.contains($0.id) }
         for id in gone { forget(id) }
         save()
@@ -330,8 +339,9 @@ final class CommentDeliveries {
         guard let read = try? JSONDecoder().decode([Delivery].self, from: data) else {
             return Log.write("[comments] error the delivery records at \(store.path) did not decode")
         }
+        sends = read.filter { $0.request != nil }
         // A line still going when the app stopped may or may not have reached its session.
-        deliveries = read.map { delivery in
+        deliveries = read.filter { $0.request == nil }.map { delivery in
             var delivery = delivery
             if delivery.status == .sending { delivery.status = .uncertain }
             return delivery
@@ -343,15 +353,19 @@ final class CommentDeliveries {
     }
 
     func save() {
-        if deliveries.count > Self.kept {
-            let pruned = deliveries.prefix(deliveries.count - Self.kept).map(\.id)
-            deliveries.removeFirst(pruned.count)
+        // Lines and Sends go oldest first together, so no Send's words go while an older line stays.
+        let times = (deliveries + sends).map(\.at).sorted()
+        if times.count > Self.kept {
+            let oldestKept = times[times.count - Self.kept]
+            let pruned = deliveries.filter { $0.at < oldestKept }.map(\.id)
+            deliveries.removeAll { $0.at < oldestKept }
+            sends.removeAll { $0.at < oldestKept }
             pruned.forEach(forget)
         }
         guard let store else { return }
         do {
             try FileManager.default.createDirectory(at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(deliveries).write(to: store, options: .atomic)
+            try JSONEncoder().encode(deliveries + sends).write(to: store, options: .atomic)
         } catch {
             Log.write("[comments] error \(CommandError.writeFailed.rawValue) \(store.path): \(error.localizedDescription)")
         }

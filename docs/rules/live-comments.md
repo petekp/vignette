@@ -64,12 +64,16 @@ and 0038 why it works this way.
   image goes, since the session can read the file and `vignette://comments`.
 - Each line is a delivery in its own store, `comment-deliveries.json` in the app's Application
   Support folder (`CommentDeliveries`), never in Send's request records. A delivery holds the
-  screenshot's path, the session, the comments it carried and their words, the pins it named, when, its status
+  screenshot's path, the session, the comments it carried and their words, each comment it said was
+  deleted, the pins it named, when, its status
   (`sending`, `sent`, `queued`, `uncertain`, `failed`), why, and the line a Codex queue holds.
-  A record written before deliveries kept words has none. It keeps the newest 1,000. A delivery still `sending` when the app starts reads `uncertain`,
+  A record written before deliveries kept words has none. The same store keeps the words each Send
+  or Reply carried, marked with its request's id (`CommentDeliveries.sends`, `remember`), for `heard`
+  only: no popover, report or shared pin reads them. It keeps the newest 1,000 of the two together,
+  so no Send's words go while an older line stays. A delivery still `sending` when the app starts reads `uncertain`,
   since its answer was lost. A delivery still `queued` with its line is watched again at launch, as
   often as the line's age calls for, until it is `sent` or `failed`. A rename moves the screenshot's
-  deliveries, and a file that leaves the folder drops them and its holds. The log says
+  deliveries and its Sends' words, and a file that leaves the folder drops them and its holds. The log says
   `[comments] <status> <id> <session> comments=<n> <detail>`.
 - A Codex line waits in the queue until the thread takes it (`QueueWatch`, as Send's does). Taken,
   it is `sent`. Taken back out of the queue in Codex, it fails, saying so
@@ -79,11 +83,14 @@ and 0038 why it works this way.
   line only between turns, and logs `[comments] working`. The watch ends when that turn ends, when
   no turn starts within 10 s, or after 30 min.
 - Send and Reply leave out of their line each comment whose words now are the words the same
-  session last got: the newest delivery to it that carried the comment, a failed one aside, is
-  `sent` and carried these exact words (`CommentDeliveries.heard`,
-  `ScreenshotRequests.Picture.drawing`'s `heard`). So an edit made while that session was not
-  running, which no line carried, goes with Send. So do older words an undo brings back after a
-  line carried the edit. A pin left with no
+  session last got from a live line: the newest delivery to it that carried the comment or said it
+  was deleted, a failed one aside, is `sent` and carried these exact words, and no kept Send or
+  Reply to it carried other words (`CommentDeliveries.heard`, `ScreenshotRequests.Picture.drawing`'s
+  `heard`). Any such Send counts, whatever its time, since its line reaches the session only after
+  its grace or a queue. So an edit made while that session was not running, which no line carried, goes with
+  Send. So do older words an undo brings back after a line or a Send carried the edit, or after a
+  line said the comment was deleted. A Send's own words never count as heard, so a second Send
+  carries them again. A pin left with no
   comment drops out of the line and of the send's record, and with none left the line has no pin
   words. `pins.json` and the picture still hold every pin. A queued or unconfirmed newest delivery,
   or a record with no words, does not count, so Send carries those comments again.
