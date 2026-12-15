@@ -46,7 +46,6 @@ extension AppDelegate {
             if wordsAlone { return submit(.unchanged(card: shot.url, title: agentTitle, png: png), of: shot, to: destination, titled: title, message: message) }
             let heard = commentDeliveries.heard(on: shot.key, by: destination.address)
             let picture = ScreenshotRequests.Picture.drawing(png: png, pins: rendered.pins, base: output.base, apps: apps, heard: heard)
-            commentDeliveries.sendCarried(picture.pins.flatMap { $0.comments.map(\.id) }, on: shot.key)
             submit(picture, of: shot, to: destination, titled: title, message: message)
         }
     }
@@ -78,6 +77,7 @@ extension AppDelegate {
             annotator.sendFailed((error as? ScreenshotRequests.Refusal)?.reason ?? "Vignette couldn't send the drawing. The log has details.")
             return
         }
+        commentDeliveries.sendCarried(picture.pins.flatMap { $0.comments.map(\.id) }, on: shot.key)
         // Stored, so the request survives whatever the client does next. The image goes home
         // with a send notice rather than a Copied one: copying is Done's contract. A queued run
         // carries on. `sending` stays on, so the button keeps its plane while the bar leaves;

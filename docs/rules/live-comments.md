@@ -41,8 +41,8 @@ and 0038 why it works this way.
   comment posts the comment. A tag with no session of that agent running shows "Not sent" on the
   comment, with `CommentDeliveries.notRunningReason`, and logs `[comments] not sent <name>: it tags
   <client> and no session of it is running`. No delivery is stored for it, and the comment waits
-  for Send. "Not sent" goes when the comment changes again or Send or Reply carries it
-  (`CommentDeliveries.sendCarried`).
+  for Send. "Not sent" goes when the comment changes again, or once Send or Reply has stored a
+  request that carries it (`CommentDeliveries.sendCarried`). A Send that fails before then leaves it.
 - A post goes as above. An edit or delete goes only to a session that got that comment, has it
   waiting or wrote it. A Resolve or Reopen goes only to a session that knows a comment on the pin
   (`CommentTarget.knows`, `CommentDeliveries.known`). A session never hears about a comment it
