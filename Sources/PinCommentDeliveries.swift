@@ -202,7 +202,7 @@ final class CommentDeliveries {
     /// The delivery `hold`'s line becomes as it goes.
     private func sending(_ id: String, _ hold: Hold) -> Delivery {
         Delivery(id: id, file: hold.file.path, client: hold.destination.address.client, session: hold.destination.address.id,
-                 sessionName: hold.destination.name, comments: hold.changes.comments,
+                 sessionName: hold.destination.name, comments: hold.changes.comments, words: hold.changes.words,
                  pins: hold.changes.items.map(\.change.pin), at: Date(), status: .sending)
     }
 

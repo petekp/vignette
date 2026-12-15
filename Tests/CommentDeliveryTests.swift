@@ -203,10 +203,18 @@ final class CommentDeliveryTests: XCTestCase {
         let file = ScreenshotKey(asGiven: "Checkout.png")
         let comment = UUID()
         let going = CommentDeliveries.Delivery(id: "a", file: file.path, client: .claude, session: claude.id, sessionName: "vignette",
-                                               comments: [comment], pins: [UUID()], at: Date(), status: .sending)
-        try JSONEncoder().encode([going]).write(to: store)
+                                               comments: [comment], words: [comment: "Too tight"], pins: [UUID()], at: Date(), status: .sending)
+        let told = Pin.Comment(text: "Move the date")
+        let olderThanWords = CommentDeliveries.Delivery(id: "b", file: file.path, client: .claude, session: claude.id, sessionName: "vignette",
+                                                        comments: [told.id], words: nil, pins: [UUID()], at: Date(), status: .sent)
+        let kept = Pin.Comment(text: "Too loud")
+        let withWords = CommentDeliveries.Delivery(id: "c", file: file.path, client: .claude, session: claude.id, sessionName: "vignette",
+                                                   comments: [kept.id], words: [kept.id: kept.text], pins: [UUID()], at: Date(), status: .sent)
+        try JSONEncoder().encode([going, olderThanWords, withWords]).write(to: store)
         let deliveries = CommentDeliveries(store: store, connections: [:])
         XCTAssertEqual(deliveries.shown(comment: comment, on: file)?.state, .uncertain)
+        XCTAssertEqual(deliveries.shown(comment: told.id, on: file)?.state, .sent)
+        XCTAssertEqual(deliveries.heard([pin(1, [told, kept])], on: file, by: claude), [kept.id])
         deliveries.renamed([(from: file, to: ScreenshotKey(asGiven: "Total.png"))])
         XCTAssertEqual(CommentDeliveries(store: store, connections: [:]).shown(comment: comment, on: ScreenshotKey(asGiven: "Total.png"))?.state, .uncertain)
         deliveries.fileRemoved(ScreenshotKey(asGiven: "Total.png"))
@@ -219,7 +227,7 @@ final class CommentDeliveryTests: XCTestCase {
         let file = ScreenshotKey(asGiven: "Checkout.png")
         let comment = UUID()
         let queued = CommentDeliveries.Delivery(id: "q", file: file.path, client: .codex, session: "thread", sessionName: "vignette",
-                                                comments: [comment], pins: [UUID()], at: Date(), status: .queued,
+                                                comments: [comment], words: [comment: "Too tight"], pins: [UUID()], at: Date(), status: .queued,
                                                 reason: QueuedLine.Hold.stopped.reason, line: QueuedLine(id: "line-1", thread: "thread"))
         try JSONEncoder().encode([queued]).write(to: store)
         let thread = Taker()

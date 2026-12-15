@@ -239,6 +239,12 @@ struct HeldChanges: Equatable {
         }
     }
 
+    /// The words the line carries, by comment.
+    var words: [UUID: String] {
+        Dictionary(items.compactMap { item in item.change.comment.flatMap { id in item.change.words.map { (id, $0) } } },
+                   uniquingKeysWith: { _, last in last })
+    }
+
     /// The line the session gets: what changed, pin by pin, then where, in brackets, as Send's words do.
     func line(file: String) -> String {
         let said = items.map { item -> String in

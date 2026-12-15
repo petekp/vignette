@@ -46,7 +46,7 @@ Every change of state calls `changed`, which reaches an open popover on that scr
 - An edit, delete, Resolve or Reopen goes only to a session that knows the comment or the pin (`CommentTarget.knows`). Checked by: `CommentDeliveryTests`.
 - The working row shows only for the turn after the line went in. A turn already running when the line went in reads `waiting` while the line sits in the Claude Code inbox (`ClaudeCodeConnection.turn`), and a Codex line is watched for its turn only once the thread took it. Checked by: `CommentDeliveryTests.testTheWorkingRowShowsForTheTurnThatStartsAfterTheLineWentIn`.
 
-- Send and Reply leave out a comment only when a `sent` delivery to that session went after its words were written (`heard`). Checked by: `CommentDraftTests`.
+- Send and Reply leave out a comment only when the newest delivery to that session that carried it, a failed one aside, is `sent` and carried its current words (`heard`). A record without words counts as not heard. Checked by: `CommentDraftTests`, `CommentDeliveryTests.testDeliveriesAreReadBackAfterARelaunchFollowARenameAndGoWithTheFile`.
 
 **Late and concurrent answers**
 

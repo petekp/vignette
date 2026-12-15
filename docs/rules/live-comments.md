@@ -64,9 +64,9 @@ and 0038 why it works this way.
   image goes, since the session can read the file and `vignette://comments`.
 - Each line is a delivery in its own store, `comment-deliveries.json` in the app's Application
   Support folder (`CommentDeliveries`), never in Send's request records. A delivery holds the
-  screenshot's path, the session, the comments it carried, the pins it named, when, its status
+  screenshot's path, the session, the comments it carried and their words, the pins it named, when, its status
   (`sending`, `sent`, `queued`, `uncertain`, `failed`), why, and the line a Codex queue holds.
-  It keeps the newest 1,000. A delivery still `sending` when the app starts reads `uncertain`,
+  A record written before deliveries kept words has none. It keeps the newest 1,000. A delivery still `sending` when the app starts reads `uncertain`,
   since its answer was lost. A delivery still `queued` with its line is watched again at launch, as
   often as the line's age calls for, until it is `sent` or `failed`. A rename moves the screenshot's
   deliveries, and a file that leaves the folder drops them and its holds. The log says
@@ -78,13 +78,15 @@ and 0038 why it works this way.
   and then every second (`CommentTurnWatch`). A busy turn is the comment's, since a session takes a
   line only between turns, and logs `[comments] working`. The watch ends when that turn ends, when
   no turn starts within 10 s, or after 30 min.
-- Send and Reply leave out of their line each comment a `sent` delivery took to the same session
-  after the second its words were written in, its `at` (`CommentDeliveries.heard`,
+- Send and Reply leave out of their line each comment whose words now are the words the same
+  session last got: the newest delivery to it that carried the comment, a failed one aside, is
+  `sent` and carried these exact words (`CommentDeliveries.heard`,
   `ScreenshotRequests.Picture.drawing`'s `heard`). So an edit made while that session was not
-  running, which no line carried, goes with Send. A pin left with no
+  running, which no line carried, goes with Send. So do older words an undo brings back after a
+  line carried the edit. A pin left with no
   comment drops out of the line and of the send's record, and with none left the line has no pin
-  words. `pins.json` and the picture still hold every pin. A queued, unconfirmed or failed delivery
-  does not count, so Send carries those comments again.
+  words. `pins.json` and the picture still hold every pin. A queued or unconfirmed newest delivery,
+  or a record with no words, does not count, so Send carries those comments again.
 - In the popover, a delivered comment shows just its time. While sending, queued, unconfirmed or
   failed, it also shows "Sending to Claude", "Queued for Codex", "Not confirmed" or "Not sent"
   (`CommentDeliveries.Shown`, `PinPopover+Delivery.swift`). For a queued, unconfirmed or failed

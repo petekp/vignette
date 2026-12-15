@@ -13,6 +13,8 @@ extension CommentDeliveries {
         let sessionName: String
         /// The comments whose words it carried.
         let comments: [UUID]
+        /// The words it carried, by comment. Nil in a record written before deliveries kept them.
+        let words: [UUID: String]?
         let pins: [UUID]
         let at: Date
         var status: Status
@@ -24,12 +26,14 @@ extension CommentDeliveries {
         var address: AgentAddress { AgentAddress(client: client, id: session) }
     }
 
-    /// The comments on `pins` that `session` took in from a line that went after the second their words
-    /// were written in: what Send and Reply leave out. One edited since has words the session never got.
+    /// The comments on `pins` whose words now are the words `session` last got: the newest line to it
+    /// that carried the comment, a failed one aside, is `sent` and carried these words. Send and Reply
+    /// leave them out. A record without words counts as not heard, so Send carries the words again.
     func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
-        let lines = deliveries.filter { $0.file == file.path && $0.address == session && $0.status == .sent }
+        let lines = deliveries.filter { $0.file == file.path && $0.address == session && $0.status != .failed }
         let told = pins.flatMap(\.comments).filter { comment in
-            lines.contains { $0.comments.contains(comment.id) && $0.at >= comment.at.map { $0 + 1 } ?? .distantPast }
+            guard let newest = lines.last(where: { $0.comments.contains(comment.id) }), newest.status == .sent else { return false }
+            return newest.words?[comment.id] == comment.text
         }
         return Set(told.map(\.id))
     }
