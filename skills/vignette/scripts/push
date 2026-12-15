@@ -35,9 +35,12 @@ encode() {
 }
 
 # macOS names a screenshot "… at 9.41.07 PM.png" with a narrow no-break space (U+202F) before AM or
-# PM, which a retyped path gives as a plain space. Prints the path with that space put back.
+# PM, which a retyped path gives as a plain space. Prints the absolute path with that space put
+# back in the file's name, before an AM or PM followed by a dot or a space. Folders keep their names.
 with_narrow_space() {
-  printf '%s' "$1" | LC_ALL=C sed "s/ \([AP]M\)/$(printf '\342\200\257')\1/g"
+  folder=${1%/*} name=${1##*/}
+  printf '%s/' "$folder"
+  printf '%s' "$name" | LC_ALL=C sed "s/ \([AP]M\)\([. ]\)/$(printf '\342\200\257')\1\2/g"
 }
 
 # The copy of Vignette that staged this skill writes its app and URL scheme into the next two lines.

@@ -91,7 +91,7 @@ final class CommentDeliveries {
             guard CommentTarget.knows(destination.address, change, pin: was ?? pin, delivered: known) else { continue }
             let item = HeldChanges.Item(change: change, number: pin.number,
                                         x: Double(pin.extent.minX) / width, y: Double(pin.extent.minY) / height)
-            add(drafted + [item], on: file, to: destination, grace: grace)
+            add(item, along: drafted, on: file, to: destination, grace: grace)
         }
         if refusals.count < refused { changed(file) }
         if drafts > 0 { Log.write("[comments] draft \(file.name) comments=\(drafts): they wait for Send") }
@@ -151,20 +151,26 @@ final class CommentDeliveries {
         return Set(sent + holds.values.filter { $0.file == file }.flatMap(\.changes.comments))
     }
 
-    /// The comments on `file` a line took to `session` that it took in: what Send and Reply leave out.
-    func heard(on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
-        Set(deliveries.filter { $0.file == file.path && $0.address == session && $0.status == .sent }.flatMap(\.comments))
+    /// The comments on `pins` that `session` took in from a line that went after the second their words
+    /// were written in: what Send and Reply leave out. One edited since has words the session never got.
+    func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
+        let lines = deliveries.filter { $0.file == file.path && $0.address == session && $0.status == .sent }
+        let told = pins.flatMap(\.comments).filter { comment in
+            lines.contains { $0.comments.contains(comment.id) && $0.at >= comment.at.map { $0 + 1 } ?? .distantPast }
+        }
+        return Set(told.map(\.id))
     }
 
     private func hold(on file: ScreenshotKey, comment: UUID) -> Hold? {
         holds.values.first { $0.file == file && $0.changes.comments.contains(comment) }
     }
 
-    /// Holds `items` for `destination`, together, so one line carries them all.
-    private func add(_ items: [HeldChanges.Item], on file: ScreenshotKey, to destination: AgentDestination, grace: TimeInterval) {
-        for comment in items.compactMap(\.change.comment) { refusals[comment] = nil }
+    /// Holds `item` and the drafts it takes along for `destination`, so one line carries them all.
+    private func add(_ item: HeldChanges.Item, along drafts: [HeldChanges.Item], on file: ScreenshotKey,
+                     to destination: AgentDestination, grace: TimeInterval) {
+        for comment in (drafts + [item]).compactMap(\.change.comment) { refusals[comment] = nil }
         if let id = holds.first(where: { $0.value.file == file && $0.value.destination.address == destination.address })?.key {
-            for item in items { holds[id]?.changes.add(item) }
+            holds[id]?.changes.add(item, along: drafts)
             if holds[id]?.changes.isEmpty == true {
                 holds[id] = nil
                 Log.write("[comments] held \(id) went empty \(file.name)")
@@ -172,7 +178,7 @@ final class CommentDeliveries {
             return changed(file)
         }
         var changes = HeldChanges()
-        for item in items { changes.add(item) }
+        changes.add(item, along: drafts)
         let id = UUID().uuidString.lowercased()
         holds[id] = Hold(file: file, destination: destination, changes: changes)
         Log.write("[comments] held \(id) \(file.name) to \(destination.address.description) for \(Int(grace * 1000))ms")

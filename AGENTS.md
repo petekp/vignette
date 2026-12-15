@@ -116,7 +116,7 @@ These files hold code for several areas. Read the file for the part you change:
   a card (`copyAnnotated`), `editor-and-drawings.md`.
 - `EditorView*.swift`: `editor-and-drawings.md`; `setSize`, `restDelay` and the zoom steps,
   `zoom.md`; `takesKey` and `enterCanvas`, `annotator-toolbar.md`; `take`, `flights-and-presses.md`.
-- `Thumbnailer*.swift`: `memory.md`; `lookUp`, `cardImage`, `download` and `posterFrame`,
+- `Thumbnailer*.swift`: `memory.md`; `lookUp`, `loadCard`, `download` and `posterFrame`,
   `capture.md`.
 - `TransitionLayer.swift`: `flights-and-presses.md`; `converge`, `stack.md`; `Caption`,
   `agent-push.md`.

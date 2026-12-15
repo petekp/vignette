@@ -1,13 +1,13 @@
 # Live comments: deliveries
 
-This file maps how a pin comment reaches an agent session as it is posted. Its rules are in
-`docs/rules/live-comments.md`. The terms are in [the index](../state-machines.md#terms).
+This file maps how a pin comment reaches an agent session without Send: a comment on a shared pin,
+or one that tags the agent. Its rules are in `docs/rules/live-comments.md`. The terms are in [the index](../state-machines.md#terms).
 
 ### A delivery (implicit)
 
-Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `add`, `release`, `finish`, `record`, `watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`, `releaseHeld`, `renamed`, `fileRemoved`, `load`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentDeliveryTests`.
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `heard`, `releaseHeld`, `renamed`, `fileRemoved`, `load`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentDeliveryTests`, `CommentDraftTests`.
 
-One line of comment changes for one screenshot and one session, from its first change to its last answer.
+One line of comment changes for one screenshot and one session, from its first change to its last answer. A comment on a draft pin that tags no agent never gets a hold: it stays on the pin for Send or Reply (`docs/adr/0038-a-draft-pins-comments-wait-for-send.md`).
 
 **States**: held (a `HeldChanges` and a timer); sending (submitted, no answer); queued (in a Codex thread's queue); sent; sent and working (the turn it started runs); uncertain; failed. Sent, uncertain and failed are kept until the newest 1,000 push them out.
 
@@ -18,6 +18,7 @@ One line of comment changes for one screenshot and one session, from its first c
 | none | `add` with no hold for the screenshot and session | held | a timer of `ui.sendGraceSeconds`; `[comments] held` |
 | held | `update` edits or deletes a pending comment | held or none | Match the screenshot and comment id before choosing a session. Merge into the original hold, keeping its deadline. |
 | held | another change for the same session and screenshot | held | `HeldChanges.add` merges the change and keeps the deadline. |
+| held | a tagged post is deleted or undone | held or none | The drafts it took along leave with it (`HeldChanges.add(_:along:)`), so the pin stays a draft pin. |
 | held | a merge leaves no change | none | The hold is removed. Its timer finds nothing to release. |
 | held | the timer fires, or quit (`releaseHeld`) | sending | the delivery is stored; `submit` runs off the main thread |
 | held | the file leaves the folder | none | `[comments] cancelled` |
@@ -45,7 +46,29 @@ Every change of state calls `changed`, which reaches an open popover on that scr
 - An edit, delete, Resolve or Reopen goes only to a session that knows the comment or the pin (`CommentTarget.knows`). Checked by: `CommentDeliveryTests`.
 - The working row shows only for the turn after the line went in. A turn already running when the line went in reads `waiting` while the line sits in the Claude Code inbox (`ClaudeCodeConnection.turn`), and a Codex line is watched for its turn only once the thread took it. Checked by: `CommentDeliveryTests.testTheWorkingRowShowsForTheTurnThatStartsAfterTheLineWentIn`.
 
+- Send and Reply leave out a comment only when a `sent` delivery to that session went after its words were written (`heard`). Checked by: `CommentDraftTests`.
+
 **Late and concurrent answers**
 
 - An answer for a delivery the file's removal dropped finds no delivery and changes nothing (`record` returns false).
 - A queue or turn look after a rename finds the delivery by id, so it follows the file.
+
+### A refusal (implicit)
+
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `refusals`, `update`, `refuse`, `add`, `sendCarried`, `renamed`, `fileRemoved`, `shown`); `PinCommentDeliveries+Records.swift` (`Refusal`, `notRunningReason`). Tests: `CommentDraftTests`.
+
+A comment that tags an agent while no session of that agent is running. It is kept in memory only, so a relaunch forgets it.
+
+**States**: none; refused (the popover shows "Not sent" with `notRunningReason`, unless a hold holds the comment, which shows first).
+
+**Transitions**
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| none | `update` with a tag and no running session | refused | `refuse`; `[comments] not sent`; `changed` |
+| refused | `update` changes the comment again | none, or refused again | Any change clears it first. A post or edit still tagged with no session running refuses again. |
+| refused | a hold takes the comment (`add`) | none | the hold's state shows |
+| refused | Send or Reply stores a request that carries it (`sendCarried`) | none | `changed`. A Send that fails before the request is stored leaves it. |
+| refused | a rename | refused | the refusal's file follows (`renamed`) |
+| refused | the file leaves the folder | none | dropped (`fileRemoved`) |
+| refused | the app quits | none | nothing is stored, so the next launch has no refusal |

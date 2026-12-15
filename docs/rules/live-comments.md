@@ -31,7 +31,9 @@ and 0038 why it works this way.
   shared pin goes. A post or edit on a draft pin goes only when it tags the agent, and the pin is
   shared from then on. Otherwise the log says `[comments] draft <name> comments=<n>: they wait for
   Send`. A tagged comment that goes takes the pin's other drafts with it, in the same line and
-  ahead of it, since the tag may be about them (`CommentDeliveries.draftItems`). A draft looks like
+  ahead of it, since the tag may be about them (`CommentDeliveries.draftItems`). Deleting or undoing
+  the tagged comment in the wait takes them back out, and the pin stays a draft pin
+  (`HeldChanges.add(_:along:)`). A draft looks like
   any comment in the popover. On a draft pin, the field's placeholder names the tag
   (`CommentDeliveries.tag`, `pin-popover.md`).
 - A tag is `@` and the agent's name, "Claude", "Codex" or "Antigravity", at the start of a word, in
@@ -41,8 +43,8 @@ and 0038 why it works this way.
   comment posts the comment. A tag with no session of that agent running shows "Not sent" on the
   comment, with `CommentDeliveries.notRunningReason`, and logs `[comments] not sent <name>: it tags
   <client> and no session of it is running`. No delivery is stored for it, and the comment waits
-  for Send. "Not sent" goes when the comment changes again or Send or Reply carries it
-  (`CommentDeliveries.sendCarried`).
+  for Send. "Not sent" goes when the comment changes again, or once Send or Reply has stored a
+  request that carries it (`CommentDeliveries.sendCarried`). A Send that fails before then leaves it.
 - A post goes as above. An edit or delete goes only to a session that got that comment, has it
   waiting or wrote it. A Resolve or Reopen goes only to a session that knows a comment on the pin
   (`CommentTarget.knows`, `CommentDeliveries.known`). A session never hears about a comment it
@@ -77,7 +79,9 @@ and 0038 why it works this way.
   line only between turns, and logs `[comments] working`. The watch ends when that turn ends, when
   no turn starts within 10 s, or after 30 min.
 - Send and Reply leave out of their line each comment a `sent` delivery took to the same session
-  (`CommentDeliveries.heard`, `ScreenshotRequests.Picture.drawing`'s `heard`). A pin left with no
+  after the second its words were written in, its `at` (`CommentDeliveries.heard`,
+  `ScreenshotRequests.Picture.drawing`'s `heard`). So an edit made while that session was not
+  running, which no line carried, goes with Send. A pin left with no
   comment drops out of the line and of the send's record, and with none left the line has no pin
   words. `pins.json` and the picture still hold every pin. A queued, unconfirmed or failed delivery
   does not count, so Send carries those comments again.

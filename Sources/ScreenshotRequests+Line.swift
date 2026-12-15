@@ -10,8 +10,8 @@ extension ScreenshotRequests {
         /// The drawing, rendered, and its pins, which `pins.json` keeps. The line names the image, and
         /// the agent opens it. `base` is the drawing rendered without its pins, which a reply goes on
         /// (`ReplyProtocol.baseImageURL`); nil when it has none. `apps` are the apps the screenshot shows
-        /// (`CaptureApps`), which the line names. `heard` are the comments the session already took in as
-        /// they were posted (`CommentDeliveries.heard`), whose words the line leaves out.
+        /// (`CaptureApps`), which the line names. `heard` are the comments the session already took in with
+        /// their current words (`CommentDeliveries.heard`), whose words the line leaves out.
         case drawing(png: Data, pins: [Pin] = [], base: Data? = nil, apps: [String] = [], heard: Set<UUID> = [])
         /// The agent's own image, with the drawing exactly as the agent sent it, and the person's
         /// words. The line names the card's file and its title, and no picture travels. A drawing in
