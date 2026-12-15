@@ -29,7 +29,14 @@ extension AppDelegate {
     /// What pin `pin`'s popover says about its comments on the image `key`.
     private func liveComments(on key: ScreenshotKey, pin: Pin) -> PinLiveComments {
         var live = PinLiveComments()
-        for comment in pin.comments { live.shown[comment.id] = commentDeliveries.shown(comment: comment.id, on: key) }
+        let sent = Set(requests.requests.values.filter { $0.reachedClient == true && requests.sourceKey(of: $0) == key }
+            .flatMap { $0.pins ?? [] }.flatMap(\.comments))
+        for comment in pin.comments {
+            let shown = commentDeliveries.shown(comment: comment.id, on: key)
+            live.shown[comment.id] = shown
+            // A resolved pin is left out of Send, so its comments wait for nothing.
+            if shown == nil, !comment.agent, !pin.isResolved, !sent.contains(comment.id) { live.drafts.insert(comment.id) }
+        }
         if let working = commentDeliveries.working(pin: pin.id, on: key) {
             // An answer on the pin since the line went ends the row, as the turn's end does.
             let since = Date(timeIntervalSince1970: working.since.timeIntervalSince1970.rounded(.down))

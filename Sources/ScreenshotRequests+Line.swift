@@ -7,11 +7,12 @@ import UniformTypeIdentifiers
 extension ScreenshotRequests {
     /// What a send carries to the agent.
     enum Picture {
-        /// The drawing, rendered, and its pins, whose words the line carries and `pins.json` keeps. The
-        /// line names the image, and the agent opens it. `base` is the drawing rendered without its
-        /// pins, which a reply goes on (`ReplyProtocol.baseImageURL`); nil when it has none. `apps` are
-        /// the apps the screenshot shows (`CaptureApps`), which the line names.
-        case drawing(png: Data, pins: [Pin] = [], base: Data? = nil, apps: [String] = [])
+        /// The drawing, rendered, and its pins, which `pins.json` keeps. The line names the image, and
+        /// the agent opens it. `base` is the drawing rendered without its pins, which a reply goes on
+        /// (`ReplyProtocol.baseImageURL`); nil when it has none. `apps` are the apps the screenshot shows
+        /// (`CaptureApps`), which the line names. `heard` are the comments the session already took in as
+        /// they were posted (`CommentDeliveries.heard`), whose words the line leaves out.
+        case drawing(png: Data, pins: [Pin] = [], base: Data? = nil, apps: [String] = [], heard: Set<UUID> = [])
         /// The agent's own image, with the drawing exactly as the agent sent it, and the person's
         /// words. The line names the card's file and its title, and no picture travels. A drawing in
         /// answer still needs a picture to go on, so the request keeps the card's own picture,
@@ -29,21 +30,33 @@ extension ScreenshotRequests {
         func store(in directory: URL) throws {
             let image = directory.appendingPathComponent("image.png")
             switch self {
-            case .drawing(let png, _, _, _), .unchanged(_, _, let png?): try png.write(to: image, options: .atomic)
+            case .drawing(let png, _, _, _, _), .unchanged(_, _, let png?): try png.write(to: image, options: .atomic)
             case .unchanged(let card, _, nil): try FileManager.default.copyItem(at: card, to: image)
             }
-            guard !pins.isEmpty else { return }
-            if case .drawing(_, _, let base?, _) = self { try base.write(to: ReplyProtocol.baseImageURL(in: directory), options: .atomic) }
-            try DrawingJSON.encode(["pins": pins.map(PinRecord.init)]).write(to: directory.appendingPathComponent("pins.json"), options: .atomic)
+            guard !keptPins.isEmpty else { return }
+            if case .drawing(_, _, let base?, _, _) = self { try base.write(to: ReplyProtocol.baseImageURL(in: directory), options: .atomic) }
+            try DrawingJSON.encode(["pins": keptPins.map(PinRecord.init)]).write(to: directory.appendingPathComponent("pins.json"), options: .atomic)
         }
 
-        var pins: [Pin] {
-            if case .drawing(_, let pins, _, _) = self { return pins.sorted { $0.number < $1.number } }
+        /// Every pin the picture shows, which `pins.json` keeps, so a reply can answer any of them.
+        var keptPins: [Pin] {
+            if case .drawing(_, let pins, _, _, _) = self { return pins.sorted { $0.number < $1.number } }
             return []
         }
 
+        /// The pins whose words the line carries and the record keeps: each with the comments the
+        /// session has not taken in, and none left with no such comment.
+        var pins: [Pin] {
+            guard case .drawing(_, _, _, _, let heard) = self, !heard.isEmpty else { return keptPins }
+            return keptPins.compactMap { pin in
+                var told = pin
+                told.comments.removeAll { heard.contains($0.id) }
+                return told.comments.isEmpty ? nil : told
+            }
+        }
+
         var apps: [String] {
-            if case .drawing(_, _, _, let apps) = self { return apps }
+            if case .drawing(_, _, _, let apps, _) = self { return apps }
             return []
         }
 
@@ -56,7 +69,7 @@ extension ScreenshotRequests {
         /// For the `[send] prepared` line.
         var logged: String {
             switch self {
-            case .drawing(let png, let pins, _, let apps):
+            case .drawing(let png, let pins, _, let apps, _):
                 return "\(png.count) bytes" + (pins.isEmpty ? "" : " pins=\(pins.count)") + (apps.isEmpty ? "" : " apps=\(apps.count)")
             case .unchanged: return "unchanged, no picture sent"
             }

@@ -26,6 +26,25 @@ enum CommentChange: Equatable {
         }
     }
 
+    var isPost: Bool {
+        if case .posted = self { return true }
+        return false
+    }
+
+    /// Whether a new comment reopened its resolved pin.
+    var reopens: Bool {
+        if case .posted(_, _, _, let reopens) = self { return reopens }
+        return false
+    }
+
+    /// The words a new or edited comment holds now.
+    var words: String? {
+        switch self {
+        case .posted(_, _, let text, _), .edited(_, _, let text): return text
+        case .deleted, .resolved, .reopened: return nil
+        }
+    }
+
     /// The person's changes from `before` to `after`, in pin number order, deletions last. Undo and redo
     /// are changes too: undoing a post deletes the comment. A pin still being placed has no number and is
     /// left out.
@@ -96,8 +115,44 @@ enum CommentTarget {
     /// Where a change on `pin` goes: its own session, else `last`, whichever `running` lists first.
     /// Nil when neither runs: the comment stays on the pin, as before live comments.
     static func destination(for pin: Pin?, last: AgentAddress?, running: [AgentDestination]) -> AgentDestination? {
-        for session in [pin.flatMap(session(of:)), last].compactMap({ $0 }) {
+        for session in candidates(for: pin, last: last) {
             if let found = running.first(where: { $0.address == session && $0.start == nil }) { return found }
+        }
+        return nil
+    }
+
+    /// The sessions a change on `pin` may go to, in the order `destination` tries them.
+    static func candidates(for pin: Pin?, last: AgentAddress?) -> [AgentAddress] {
+        [pin.flatMap(session(of:)), last].compactMap { $0 }
+    }
+
+    /// Whether `pin` is shared with an agent (ADR 0038): an agent commented on it, or a line took one of
+    /// its comments to a session as it was posted (`shared`, the pins such lines named). The person's new
+    /// comments on a shared pin go at once. A pin that is not shared is a draft pin: its comments wait for
+    /// Send or Reply, unless one tags the agent.
+    static func isShared(_ pin: Pin, shared: Set<Pin.ID>) -> Bool {
+        shared.contains(pin.id) || pin.comments.contains(where: \.agent)
+    }
+
+    /// The agent `words` tag with `@` and its name, such as `@Claude`, in any case, at the start of a
+    /// word and not followed by more of one, so `pete@claude.ai` tags no one. Only `agent` counts, the
+    /// agent of the session the comment goes to. With no such session, any agent's name does, so a tag
+    /// still says it did not go.
+    static func tagged(_ words: String, agent: AgentClient?) -> AgentClient? {
+        let characters = Array(words)
+        func at(_ index: Int) -> Character? { characters.indices.contains(index) ? characters[index] : nil }
+        func joins(_ index: Int) -> Bool {
+            guard let character = at(index) else { return false }
+            return character.isLetter || character.isNumber || "_-+%".contains(character)
+        }
+        for (index, character) in characters.enumerated() where character == "@" && !joins(index - 1) && at(index - 1) != "." {
+            for client in agent.map({ [$0] }) ?? AgentClient.allCases {
+                let name = PinLiveComments.name(of: client)
+                let end = index + 1 + name.count
+                guard end <= characters.count, String(characters[(index + 1)..<end]).lowercased() == name.lowercased() else { continue }
+                let goesOn = joins(end) || (at(end) == "." && joins(end + 1))
+                if !goesOn { return client }
+            }
         }
         return nil
     }

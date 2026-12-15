@@ -2,6 +2,8 @@ import AppKit
 
 struct PinLiveComments: Equatable {
     var shown: [UUID: CommentDeliveries.Shown] = [:]
+    /// The person's comments that no line or send has carried, which go with the next Send or Reply.
+    var drafts: Set<UUID> = []
     /// The agent whose turn, started by a comment on this pin, is running.
     var working: AgentClient?
 

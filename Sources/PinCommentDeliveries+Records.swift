@@ -35,6 +35,17 @@ extension CommentDeliveries {
         case failed
     }
 
+    /// A comment that tagged `client` while no session of it was running, which did not go.
+    struct Refusal: Equatable {
+        var file: String
+        let client: AgentClient
+    }
+
+    /// Why such a comment did not go (`docs/voice.md`).
+    static func notRunningReason(_ client: AgentClient) -> String {
+        "\(PinLiveComments.name(of: client))'s session isn't running. You can send it with the rest."
+    }
+
     /// What a comment shows about its delivery (look A, `docs/voice.md`).
     struct Shown: Equatable {
         let state: Status

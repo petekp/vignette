@@ -44,6 +44,33 @@ extension PinTests {
         XCTAssertFalse(FileManager.default.fileExists(atPath: plainFolder.appendingPathComponent("pins.json").path))
     }
 
+    @MainActor
+    func testSendsLineLeavesOutTheCommentsTheSessionHeardAsTheyWerePostedAndPinsJSONKeepsEveryPin() throws {
+        let root = dir.appendingPathComponent("requests")
+        let requests = ScreenshotRequests(root: root, connections: [:])
+        var asked = pin(1, .point(CGPoint(x: 5, y: 5)), "@Claude is this the right font?")
+        asked.comments.append(Pin.Comment(text: "And make it bold"))
+        let heardOnly = pin(2, .point(CGPoint(x: 6, y: 6)), "Thanks")
+        let draft = pin(3, .point(CGPoint(x: 7, y: 7)), "Too tight")
+        let heard: Set<UUID> = [asked.comments[0].id, heardOnly.comments[0].id]
+        let picture = ScreenshotRequests.Picture.drawing(png: Data([1]), pins: [draft, heardOnly, asked], heard: heard)
+        XCTAssertEqual(picture.keptPins.map(\.number), [1, 2, 3])
+        XCTAssertEqual(picture.pins.map(\.number), [1, 3])
+        let record = try requests.send(picture, source: URL(fileURLWithPath: key).screenshotKey,
+                                       to: AgentDestination(id: "s", name: "A session", address: .claudeSession("session-1")))
+        XCTAssertEqual(record.pins?.map(\.id), [asked.id, draft.id])
+        XCTAssertEqual(record.pins?.first?.comments, [asked.comments[1].id])
+        let line = ScreenshotRequests.requestLine(record: record, root: root, message: nil, instructions: "", picture: picture)
+        XCTAssertTrue(line.hasPrefix("From the user: Pin 1: And make it bold. Pin 3: Too tight. [From Vignette"), line)
+        let directory = ReplyProtocol.requestDirectory(root: root, requestID: record.id)
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("pins.json"))) as? [String: Any])
+        XCTAssertEqual((stored["pins"] as? [[String: Any]])?.count, 3)
+
+        let allHeard = ScreenshotRequests.Picture.drawing(png: Data([1]), pins: [heardOnly], heard: heard)
+        XCTAssertEqual(ScreenshotRequests.requestLine(record: record, root: root, message: "Looks good", instructions: "", picture: allHeard),
+                       "From the user: Looks good [From Vignette: \"\(directory.appendingPathComponent("image.png").path)\".]")
+    }
+
     func testWordsAloneSendTheCardsPictureWithoutTheAgentsPins() {
         let drawing = Drawing(key: key, pixels: pixels, pointScale: 1, marks: [Mark(geometry: .rectangle(CGRect(x: 1, y: 1, width: 9, height: 9)))],
                               pins: [pin(1)], nextPin: 2)
