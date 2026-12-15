@@ -62,6 +62,7 @@ final class CommentDeliveries {
         var stays = 0, drafts = 0
         let refused = refusals.count
         for var change in changes {
+            var drafted: [HeldChanges.Item] = []
             if let comment = change.comment { refusals[comment] = nil }
             let was = before.first { $0.id == change.pin }
             guard let pin = after.pins.first(where: { $0.id == change.pin }) ?? was else { continue }
@@ -80,9 +81,7 @@ final class CommentDeliveries {
                     if let tag { refuse(comment, on: file, client: tag) } else { stays += 1 }
                     continue
                 }
-                if !isShared {
-                    postDrafts(on: pin, besides: comment, heard: heard, file: file, to: destination, place: (width, height), grace: grace)
-                }
+                if !isShared { drafted = draftItems(on: pin, besides: comment, heard: heard, file: file, place: (width, height)) }
             }
             guard let destination else {
                 stays += 1
@@ -92,7 +91,7 @@ final class CommentDeliveries {
             guard CommentTarget.knows(destination.address, change, pin: was ?? pin, delivered: known) else { continue }
             let item = HeldChanges.Item(change: change, number: pin.number,
                                         x: Double(pin.extent.minX) / width, y: Double(pin.extent.minY) / height)
-            add(item, on: file, to: destination, grace: grace)
+            add(drafted + [item], on: file, to: destination, grace: grace)
         }
         if refusals.count < refused { changed(file) }
         if drafts > 0 { Log.write("[comments] draft \(file.name) comments=\(drafts): they wait for Send") }
@@ -114,17 +113,15 @@ final class CommentDeliveries {
         return Self.agent(for: pin, destination: CommentTarget.destination(for: pin, last: last, running: running), last: last)
     }
 
-    /// The draft pin `pin`'s other drafts go with a comment that tags the agent, in the pin's order,
-    /// since the tag may be about them: the person's comments no session has or is holding.
-    private func postDrafts(on pin: Pin, besides tagged: UUID, heard: Set<UUID>, file: ScreenshotKey, to destination: AgentDestination,
-                            place: (width: Double, height: Double), grace: TimeInterval) {
-        for comment in pin.comments where comment.id != tagged && !comment.agent && !heard.contains(comment.id)
-            && hold(on: file, comment: comment.id) == nil {
-            let item = HeldChanges.Item(change: .posted(pin: pin.id, comment: comment.id, text: comment.text, reopens: false),
-                                        number: pin.number, x: Double(pin.extent.minX) / place.width,
-                                        y: Double(pin.extent.minY) / place.height)
-            add(item, on: file, to: destination, grace: grace)
-        }
+    /// The draft pin `pin`'s other drafts, which go with a comment that tags the agent, in the pin's
+    /// order, since the tag may be about them: the person's comments no session has or is holding.
+    private func draftItems(on pin: Pin, besides tagged: UUID, heard: Set<UUID>, file: ScreenshotKey,
+                            place: (width: Double, height: Double)) -> [HeldChanges.Item] {
+        pin.comments.filter { $0.id != tagged && !$0.agent && !heard.contains($0.id) && hold(on: file, comment: $0.id) == nil }
+            .map { comment in
+                HeldChanges.Item(change: .posted(pin: pin.id, comment: comment.id, text: comment.text, reopens: false),
+                                 number: pin.number, x: Double(pin.extent.minX) / place.width, y: Double(pin.extent.minY) / place.height)
+            }
     }
 
     /// A comment that tags `client` found no running session to go to: it says so until it goes.
@@ -163,10 +160,11 @@ final class CommentDeliveries {
         holds.values.first { $0.file == file && $0.changes.comments.contains(comment) }
     }
 
-    private func add(_ item: HeldChanges.Item, on file: ScreenshotKey, to destination: AgentDestination, grace: TimeInterval) {
-        if let comment = item.change.comment { refusals[comment] = nil }
+    /// Holds `items` for `destination`, together, so one line carries them all.
+    private func add(_ items: [HeldChanges.Item], on file: ScreenshotKey, to destination: AgentDestination, grace: TimeInterval) {
+        for comment in items.compactMap(\.change.comment) { refusals[comment] = nil }
         if let id = holds.first(where: { $0.value.file == file && $0.value.destination.address == destination.address })?.key {
-            holds[id]?.changes.add(item)
+            for item in items { holds[id]?.changes.add(item) }
             if holds[id]?.changes.isEmpty == true {
                 holds[id] = nil
                 Log.write("[comments] held \(id) went empty \(file.name)")
@@ -174,7 +172,7 @@ final class CommentDeliveries {
             return changed(file)
         }
         var changes = HeldChanges()
-        changes.add(item)
+        for item in items { changes.add(item) }
         let id = UUID().uuidString.lowercased()
         holds[id] = Hold(file: file, destination: destination, changes: changes)
         Log.write("[comments] held \(id) \(file.name) to \(destination.address.description) for \(Int(grace * 1000))ms")

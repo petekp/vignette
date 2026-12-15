@@ -31,7 +31,7 @@ and 0038 why it works this way.
   shared pin goes. A post or edit on a draft pin goes only when it tags the agent, and the pin is
   shared from then on. Otherwise the log says `[comments] draft <name> comments=<n>: they wait for
   Send`. A tagged comment that goes takes the pin's other drafts with it, in the same line and
-  ahead of it, since the tag may be about them (`CommentDeliveries.postDrafts`). A draft looks like
+  ahead of it, since the tag may be about them (`CommentDeliveries.draftItems`). A draft looks like
   any comment in the popover. On a draft pin, the field's placeholder names the tag
   (`CommentDeliveries.tag`, `pin-popover.md`).
 - A tag is `@` and the agent's name, "Claude", "Codex" or "Antigravity", at the start of a word, in
