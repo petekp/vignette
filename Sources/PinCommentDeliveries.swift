@@ -13,7 +13,7 @@ final class CommentDeliveries {
         var changes: HeldChanges
     }
 
-    /// The most deliveries kept. The oldest go first.
+    /// The most deliveries and Sends' words kept, together. The oldest go first.
     static let kept = 1000
 
     /// The store's file, nil for a test that keeps nothing on disk.
@@ -25,6 +25,8 @@ final class CommentDeliveries {
     var changed: (ScreenshotKey) -> Void = { _ in }
 
     var deliveries: [Delivery] = []
+    /// The words each Send or Reply carried, which `heard` reads, apart from the live lines.
+    var sends: [Delivery] = []
     /// The changes in their wait, by the id their delivery will have.
     private var holds: [String: Hold] = [:]
     var destinations: [String: AgentDestination] = [:]
@@ -132,10 +134,11 @@ final class CommentDeliveries {
     }
 
     /// Send or Reply took `comments` on `file`, so none of them says "Not sent" any more.
-    func sendCarried(_ comments: [UUID], on file: ScreenshotKey) {
+    func sendCarried(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {
         let refused = refusals.count
-        for comment in comments { refusals[comment] = nil }
+        for comment in pins.flatMap(\.comments) { refusals[comment.id] = nil }
         if refusals.count < refused { changed(file) }
+        remember(pins, on: file, request: request, to: destination)
     }
 
     /// The pins on `file` that a line took, or is holding, a comment of to a session.
@@ -149,16 +152,6 @@ final class CommentDeliveries {
     private func heardComments(on file: ScreenshotKey) -> Set<UUID> {
         let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }.flatMap(\.comments)
         return Set(sent + holds.values.filter { $0.file == file }.flatMap(\.changes.comments))
-    }
-
-    /// The comments on `pins` that `session` took in from a line that went after the second their words
-    /// were written in: what Send and Reply leave out. One edited since has words the session never got.
-    func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
-        let lines = deliveries.filter { $0.file == file.path && $0.address == session && $0.status == .sent }
-        let told = pins.flatMap(\.comments).filter { comment in
-            lines.contains { $0.comments.contains(comment.id) && $0.at >= comment.at.map { $0 + 1 } ?? .distantPast }
-        }
-        return Set(told.map(\.id))
     }
 
     private func hold(on file: ScreenshotKey, comment: UUID) -> Hold? {
@@ -212,7 +205,7 @@ final class CommentDeliveries {
     /// The delivery `hold`'s line becomes as it goes.
     private func sending(_ id: String, _ hold: Hold) -> Delivery {
         Delivery(id: id, file: hold.file.path, client: hold.destination.address.client, session: hold.destination.address.id,
-                 sessionName: hold.destination.name, comments: hold.changes.comments,
+                 sessionName: hold.destination.name, comments: hold.changes.comments, words: hold.changes.words,
                  pins: hold.changes.items.map(\.change.pin), at: Date(), status: .sending)
     }
 
@@ -288,6 +281,10 @@ final class CommentDeliveries {
                 deliveries[index].file = rename.to.path
                 moved = true
             }
+            for index in sends.indices where sends[index].file == rename.from.path {
+                sends[index].file = rename.to.path
+                moved = true
+            }
         }
         if moved { save() }
     }
@@ -301,7 +298,9 @@ final class CommentDeliveries {
         }
         refusals = refusals.filter { $0.value.file != file.path }
         let gone = Set(deliveries.filter { $0.file == file.path }.map(\.id))
-        guard !gone.isEmpty else { return }
+        let sent = sends.count
+        sends.removeAll { $0.file == file.path }
+        guard !gone.isEmpty || sends.count < sent else { return }
         deliveries.removeAll { gone.contains($0.id) }
         for id in gone { forget(id) }
         save()
@@ -333,18 +332,6 @@ final class CommentDeliveries {
             .map { ($0.client, $0.at) }
     }
 
-    /// Each comment's deliveries on `file`, oldest first, as the `comments` command writes them.
-    func report(on file: ScreenshotKey) -> [UUID: [[String: Any]]] {
-        var report: [UUID: [[String: Any]]] = [:]
-        for delivery in deliveries where delivery.file == file.path {
-            for comment in delivery.comments {
-                report[comment, default: []].append(["agent": delivery.client.rawValue, "session": delivery.session, "to": delivery.sessionName,
-                                                     "at": Pin.Comment.written(delivery.at), "status": delivery.status.rawValue])
-            }
-        }
-        return report
-    }
-
     // MARK: The store
 
     private func load() {
@@ -352,8 +339,9 @@ final class CommentDeliveries {
         guard let read = try? JSONDecoder().decode([Delivery].self, from: data) else {
             return Log.write("[comments] error the delivery records at \(store.path) did not decode")
         }
+        sends = read.filter { $0.request != nil }
         // A line still going when the app stopped may or may not have reached its session.
-        deliveries = read.map { delivery in
+        deliveries = read.filter { $0.request == nil }.map { delivery in
             var delivery = delivery
             if delivery.status == .sending { delivery.status = .uncertain }
             return delivery
@@ -365,15 +353,19 @@ final class CommentDeliveries {
     }
 
     func save() {
-        if deliveries.count > Self.kept {
-            let pruned = deliveries.prefix(deliveries.count - Self.kept).map(\.id)
-            deliveries.removeFirst(pruned.count)
+        // Lines and Sends go oldest first together, so no Send's words go while an older line stays.
+        let times = (deliveries + sends).map(\.at).sorted()
+        if times.count > Self.kept {
+            let oldestKept = times[times.count - Self.kept]
+            let pruned = deliveries.filter { $0.at < oldestKept }.map(\.id)
+            deliveries.removeAll { $0.at < oldestKept }
+            sends.removeAll { $0.at < oldestKept }
             pruned.forEach(forget)
         }
         guard let store else { return }
         do {
             try FileManager.default.createDirectory(at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(deliveries).write(to: store, options: .atomic)
+            try JSONEncoder().encode(deliveries + sends).write(to: store, options: .atomic)
         } catch {
             Log.write("[comments] error \(CommandError.writeFailed.rawValue) \(store.path): \(error.localizedDescription)")
         }

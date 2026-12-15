@@ -5,7 +5,7 @@ or one that tags the agent. Its rules are in `docs/rules/live-comments.md`. The 
 
 ### A delivery (implicit)
 
-Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `heard`, `releaseHeld`, `renamed`, `fileRemoved`, `load`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentDeliveryTests`, `CommentDraftTests`.
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `fileRemoved`, `load`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`, `remember`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentDeliveryTests`, `CommentDraftTests`.
 
 One line of comment changes for one screenshot and one session, from its first change to its last answer. A comment on a draft pin that tags no agent never gets a hold: it stays on the pin for Send or Reply (`docs/adr/0038-a-draft-pins-comments-wait-for-send.md`).
 
@@ -46,7 +46,7 @@ Every change of state calls `changed`, which reaches an open popover on that scr
 - An edit, delete, Resolve or Reopen goes only to a session that knows the comment or the pin (`CommentTarget.knows`). Checked by: `CommentDeliveryTests`.
 - The working row shows only for the turn after the line went in. A turn already running when the line went in reads `waiting` while the line sits in the Claude Code inbox (`ClaudeCodeConnection.turn`), and a Codex line is watched for its turn only once the thread took it. Checked by: `CommentDeliveryTests.testTheWorkingRowShowsForTheTurnThatStartsAfterTheLineWentIn`.
 
-- Send and Reply leave out a comment only when a `sent` delivery to that session went after its words were written (`heard`). Checked by: `CommentDraftTests`.
+- Send and Reply leave out a comment only when the newest delivery to that session that carried it or said it was deleted, a failed one aside, is `sent` and carried its current words, and no kept Send or Reply to that session carried other words, whatever its time (`heard`, `sends`). A record without words counts as not heard, and a Send's own words never count as heard. Checked by: `CommentDraftTests`, `CommentDeliveryTests.testDeliveriesAreReadBackAfterARelaunchFollowARenameAndGoWithTheFile`.
 
 **Late and concurrent answers**
 
@@ -68,7 +68,7 @@ A comment that tags an agent while no session of that agent is running. It is ke
 | none | `update` with a tag and no running session | refused | `refuse`; `[comments] not sent`; `changed` |
 | refused | `update` changes the comment again | none, or refused again | Any change clears it first. A post or edit still tagged with no session running refuses again. |
 | refused | a hold takes the comment (`add`) | none | the hold's state shows |
-| refused | Send or Reply stores a request that carries it (`sendCarried`) | none | `changed`. A Send that fails before the request is stored leaves it. |
+| refused | Send or Reply stores a request that carries it (`sendCarried`) | none | `changed`; the words it carried are kept for `heard` (`remember`). A Send that fails before the request is stored leaves it. |
 | refused | a rename | refused | the refusal's file follows (`renamed`) |
 | refused | the file leaves the folder | none | dropped (`fileRemoved`) |
 | refused | the app quits | none | nothing is stored, so the next launch has no refusal |
