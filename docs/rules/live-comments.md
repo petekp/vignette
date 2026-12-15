@@ -79,7 +79,7 @@ and 0038 why it works this way.
   line only between turns, and logs `[comments] working`. The watch ends when that turn ends, when
   no turn starts within 10 s, or after 30 min.
 - Send and Reply leave out of their line each comment a `sent` delivery took to the same session
-  after its words were written, its `at` (`CommentDeliveries.heard`,
+  after the second its words were written in, its `at` (`CommentDeliveries.heard`,
   `ScreenshotRequests.Picture.drawing`'s `heard`). So an edit made while that session was not
   running, which no line carried, goes with Send. A pin left with no
   comment drops out of the line and of the send's record, and with none left the line has no pin

@@ -151,12 +151,12 @@ final class CommentDeliveries {
         return Set(sent + holds.values.filter { $0.file == file }.flatMap(\.changes.comments))
     }
 
-    /// The comments on `pins` that `session` took in from a line that went after their words were
-    /// written: what Send and Reply leave out. One edited since has words the session never got.
+    /// The comments on `pins` that `session` took in from a line that went after the second their words
+    /// were written in: what Send and Reply leave out. One edited since has words the session never got.
     func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
         let lines = deliveries.filter { $0.file == file.path && $0.address == session && $0.status == .sent }
         let told = pins.flatMap(\.comments).filter { comment in
-            lines.contains { $0.comments.contains(comment.id) && $0.at >= comment.at ?? .distantPast }
+            lines.contains { $0.comments.contains(comment.id) && $0.at >= comment.at.map { $0 + 1 } ?? .distantPast }
         }
         return Set(told.map(\.id))
     }
