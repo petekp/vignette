@@ -60,8 +60,9 @@ final class CommentDeliveries {
         let width = Double(max(after.pixels.width, 1)), height = Double(max(after.pixels.height, 1))
         let shared = sharedPins(on: file), heard = heardComments(on: file)
         var stays = 0, drafts = 0
+        let refused = refusals.count
         for var change in changes {
-            if case .deleted(_, let comment, _) = change { refusals[comment] = nil }
+            if let comment = change.comment { refusals[comment] = nil }
             let was = before.first { $0.id == change.pin }
             guard let pin = after.pins.first(where: { $0.id == change.pin }) ?? was else { continue }
             let pending = change.comment.flatMap { hold(on: file, comment: $0) }
@@ -90,6 +91,7 @@ final class CommentDeliveries {
                                         x: Double(pin.extent.minX) / width, y: Double(pin.extent.minY) / height)
             add(item, on: file, to: destination, grace: grace)
         }
+        if refusals.count < refused { changed(file) }
         if drafts > 0 { Log.write("[comments] draft \(file.name) comments=\(drafts): they wait for Send") }
         if stays > 0 {
             Log.write("[comments] stay \(file.name) changes=\(stays): \(last.map { "\($0.description) is not running" } ?? "no session")")
@@ -101,6 +103,13 @@ final class CommentDeliveries {
         refusals[comment] = Refusal(file: file.path, client: client)
         Log.write("[comments] not sent \(file.name): it tags \(client.rawValue) and no session of it is running")
         changed(file)
+    }
+
+    /// Send or Reply took `comments` on `file`, so none of them says "Not sent" any more.
+    func sendCarried(_ comments: [UUID], on file: ScreenshotKey) {
+        let refused = refusals.count
+        for comment in comments { refusals[comment] = nil }
+        if refusals.count < refused { changed(file) }
     }
 
     /// The pins on `file` that a line took, or is holding, a comment of to a session.

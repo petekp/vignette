@@ -90,6 +90,21 @@ final class CommentDraftTests: XCTestCase {
         runTheMainQueue()
         XCTAssertTrue(connection.lines.isEmpty)
         XCTAssertNil(deliveries.shown(comment: later.id, on: file))
+
+        deliveries.sendCarried([tagged.id, later.id], on: file)
+        XCTAssertNil(deliveries.shown(comment: tagged.id, on: file))
+    }
+
+    func testTakingTheTagOutOfACommentThatWasNotSentMakesItADraftAgain() {
+        let deliveries = deliveries(CommentLineCatcher())
+        let id = UUID()
+        let tagged = Pin.Comment(text: "@Claude is this right?")
+        var untagged = tagged
+        untagged.text = "Is this right?"
+        deliveries.update(on: file, from: [], to: drawing([pin([tagged], id: id)]), running: [], last: claude, grace: 0)
+        XCTAssertEqual(deliveries.shown(comment: tagged.id, on: file)?.state, .failed)
+        deliveries.update(on: file, from: [pin([tagged], id: id)], to: drawing([pin([untagged], id: id)]), running: [], last: claude, grace: 0)
+        XCTAssertNil(deliveries.shown(comment: tagged.id, on: file))
     }
 
     func testANameOfAnotherAgentIsNoTag() {
