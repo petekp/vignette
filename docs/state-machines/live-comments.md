@@ -5,7 +5,7 @@ or one that tags the agent. Its rules are in `docs/rules/live-comments.md`. The 
 
 ### A delivery (implicit)
 
-Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `heard`, `releaseHeld`, `renamed`, `fileRemoved`, `load`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentDeliveryTests`, `CommentDraftTests`.
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `fileRemoved`, `load`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentDeliveryTests`, `CommentDraftTests`.
 
 One line of comment changes for one screenshot and one session, from its first change to its last answer. A comment on a draft pin that tags no agent never gets a hold: it stays on the pin for Send or Reply (`docs/adr/0038-a-draft-pins-comments-wait-for-send.md`).
 

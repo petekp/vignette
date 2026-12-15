@@ -24,6 +24,28 @@ extension CommentDeliveries {
         var address: AgentAddress { AgentAddress(client: client, id: session) }
     }
 
+    /// The comments on `pins` that `session` took in from a line that went after the second their words
+    /// were written in: what Send and Reply leave out. One edited since has words the session never got.
+    func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
+        let lines = deliveries.filter { $0.file == file.path && $0.address == session && $0.status == .sent }
+        let told = pins.flatMap(\.comments).filter { comment in
+            lines.contains { $0.comments.contains(comment.id) && $0.at >= comment.at.map { $0 + 1 } ?? .distantPast }
+        }
+        return Set(told.map(\.id))
+    }
+
+    /// Each comment's deliveries on `file`, oldest first, as the `comments` command writes them.
+    func report(on file: ScreenshotKey) -> [UUID: [[String: Any]]] {
+        var report: [UUID: [[String: Any]]] = [:]
+        for delivery in deliveries where delivery.file == file.path {
+            for comment in delivery.comments {
+                report[comment, default: []].append(["agent": delivery.client.rawValue, "session": delivery.session, "to": delivery.sessionName,
+                                                     "at": Pin.Comment.written(delivery.at), "status": delivery.status.rawValue])
+            }
+        }
+        return report
+    }
+
     enum Status: String, Codable {
         /// Handed to the client, with no answer yet.
         case sending
