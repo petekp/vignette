@@ -174,7 +174,7 @@ enum CommentTarget {
 
 /// The changes held for one session during the wait, merged as they come: a comment deleted in the
 /// wait is never sent, an edit in the wait changes the words that go, and a resolve undone in the wait
-/// goes as nothing.
+/// goes as nothing. A tagged post deleted in the wait takes back the drafts it took along.
 struct HeldChanges: Equatable {
     struct Item: Equatable {
         var change: CommentChange
@@ -185,7 +185,17 @@ struct HeldChanges: Equatable {
     }
 
     private(set) var items: [Item] = []
+    /// The draft comments each tagged post took along, by the tagged comment (ADR 0038).
+    private var takenAlong: [UUID: [UUID]] = [:]
     var isEmpty: Bool { items.isEmpty }
+
+    /// Holds a post that tags the agent with the pin's drafts it takes along, ahead of it. The drafts
+    /// are held only for the tag, so deleting the post in the wait takes them out too.
+    mutating func add(_ item: Item, along drafts: [Item]) {
+        for draft in drafts { add(draft) }
+        add(item)
+        if let tagged = item.change.comment, !drafts.isEmpty { takenAlong[tagged] = drafts.compactMap(\.change.comment) }
+    }
 
     mutating func add(_ item: Item) {
         switch item.change {
@@ -199,7 +209,12 @@ struct HeldChanges: Equatable {
             }
         case .deleted(_, let id, _):
             if let index = items.firstIndex(where: { $0.change.comment == id }) {
-                if case .posted = items[index].change { items.remove(at: index); return }
+                if case .posted = items[index].change {
+                    items.remove(at: index)
+                    let along = takenAlong.removeValue(forKey: id) ?? []
+                    items.removeAll { $0.change.comment.map(along.contains) == true }
+                    return
+                }
                 items[index].change = item.change
                 return
             }

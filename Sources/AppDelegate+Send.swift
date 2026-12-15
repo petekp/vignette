@@ -44,7 +44,7 @@ extension AppDelegate {
             }
             guard let png = sendable(output, shot.key.name) else { return }
             if wordsAlone { return submit(.unchanged(card: shot.url, title: agentTitle, png: png), of: shot, to: destination, titled: title, message: message) }
-            let heard = commentDeliveries.heard(on: shot.key, by: destination.address)
+            let heard = commentDeliveries.heard(rendered.pins, on: shot.key, by: destination.address)
             let picture = ScreenshotRequests.Picture.drawing(png: png, pins: rendered.pins, base: output.base, apps: apps, heard: heard)
             submit(picture, of: shot, to: destination, titled: title, message: message)
         }
