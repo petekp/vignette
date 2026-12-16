@@ -255,10 +255,12 @@ struct HeldChanges: Equatable {
                 return
             }
         case .posted(let pin, let id, let text, _):
-            // Only a deletion can be held for a comment posted again: an undo brought it back, so the
-            // session, which has it, hears its words now.
+            // A held post is a draft that a tag posted in the same change took along. A held deletion
+            // is undone: the session, which has the comment, hears its words now.
             if let index = items.firstIndex(where: { $0.change.comment == id }) {
-                items[index] = Item(change: .edited(pin: pin, comment: id, text: text), number: item.number, x: item.x, y: item.y, reason: item.reason)
+                if case .deleted = items[index].change {
+                    items[index] = Item(change: .edited(pin: pin, comment: id, text: text), number: item.number, x: item.x, y: item.y, reason: item.reason)
+                }
                 return
             }
         case .resolved(let pin), .reopened(let pin):
