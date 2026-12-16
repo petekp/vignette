@@ -1,7 +1,8 @@
 # A draft pin's comments wait for Send
 
 Status: accepted, 2026-12-14. Pete chose this design ("Agent's pins, plus @ to send"), and on
-2026-12-15 a placeholder that names the tag in place of a Draft mark. It
+2026-12-15 a placeholder that names the tag in place of a Draft mark. On 2026-12-15 the check for
+which comments Send leaves out changed from comparing times to comparing words. It
 supersedes the part of ADR 0035 that sends every comment as it is posted.
 
 ADR 0035 sent every comment to a session as the person posted it. Pinning a screenshot of their
@@ -24,7 +25,14 @@ A tag with no session running shows "Not sent" on the comment, with the reason. 
 like any comment. On a draft pin, the field's placeholder says the tag, as "Comment, or @Claude to
 send now".
 
-Send and Reply leave out of their line each comment a live line already took to the same session.
+Send and Reply leave a comment out of their line only when the same session last got its current
+words from a live line. The newest live line to that session that carried the comment or said it was
+deleted, a failed one aside, must be `sent` and must have carried these exact words. A line that said
+the comment was deleted counts too, so words an undo brings back go with Send. Any kept Send or Reply
+to that session that carried other words keeps the comment in, whatever its time, since its line
+reaches the session only after its grace or a queue. So `comment-deliveries.json` also keeps the words
+each Send or Reply carried, marked with its request's id. A Send's own words never count as heard, so
+a second Send carries them again. A record written before deliveries kept words counts as not heard.
 `pins.json` and the picture still hold every pin. `docs/rules/live-comments.md` has the rules.
 
 ## What was weighed
@@ -40,5 +48,9 @@ Send and Reply leave out of their line each comment a live line already took to 
   screenshot (ADR 0035), and a second way to choose one would let them disagree.
 - Marking a pin shared in the drawing file. The deliveries and the agent's comments already say
   it, so the file format does not change. A pin whose only line failed stays a draft pin.
+- Counting a comment heard when a sent line went after its words were written, by comparing times.
+  An undo brings back the comment's older words with their older time, so a line that carried the
+  edit still looked newer, and Send left out words the session never had. A comment's time also
+  keeps only the second. Comparing the words has neither problem.
 - Leaving out a comment whose line is queued or unconfirmed as well as a sent one. The session may
   never get those, so Send carries them again rather than lose them.
