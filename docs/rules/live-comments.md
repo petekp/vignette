@@ -31,9 +31,12 @@ and 0038 why it works this way.
   shared pin goes. A post or edit on a draft pin goes only when it tags the agent, and the pin is
   shared from then on. Otherwise the log says `[comments] draft <name> comments=<n>: they wait for
   Send`. A tagged comment that goes takes the pin's other drafts with it, in the same line and
-  ahead of it, since the tag may be about them (`CommentDeliveries.draftItems`). Deleting or undoing
-  the tagged comment in the wait takes them back out, and the pin stays a draft pin
-  (`HeldChanges.add(_:along:)`). A draft looks like
+  ahead of it, since the tag may be about them (`CommentDeliveries.draftItems`). In the wait the pin
+  reads as shared only for its held tag: a post, Resolve or Reopen on it goes with the tag, as the
+  drafts do (`HeldChanges.Reason`). Taking the pin's last tag back out in the wait, by deleting the
+  tagged comment, editing the tag out or undoing the edit that added it, takes all of them back out,
+  and the pin stays a draft pin (`HeldChanges.retag`). A comment that loses its tag while another
+  tag on the pin is held stays, like the drafts that tag took along. A draft looks like
   any comment in the popover. On a draft pin, the field's placeholder names the tag
   (`CommentDeliveries.tag`, `pin-popover.md`).
 - A tag is `@` and the agent's name, "Claude", "Codex" or "Antigravity", at the start of a word, in
@@ -52,9 +55,9 @@ and 0038 why it works this way.
 - Changes wait `ui.sendGraceSeconds`, Send's grace, from the first one, held per screenshot and
   session (`CommentDeliveries.add`, `HeldChanges`). The wait does not restart. During it, an edit
   of a held post changes the post's words, a delete of a held post takes both out, a delete
-  replaces a held edit, and a Resolve and a Reopen of the same pin cancel. A hold left with nothing
-  is dropped (`[comments] held <id> went empty`). At quit every hold goes at once, and Vignette
-  waits at most 0.5 s for their answers.
+  replaces a held edit, an undo of a held delete becomes an edit, and a Resolve and a Reopen of the
+  same pin cancel. A hold left with nothing is dropped (`[comments] held <id> went empty`). At quit
+  every hold goes at once, and Vignette waits at most 0.5 s for their answers.
 - The hold becomes one line (`HeldChanges.line`): "From the user:", what changed, pin by pin,
   then where in brackets, with each pin's id, the comment's id and its place in percent. It names the
   screenshot's path and the skill's `references/live-comments.md`. It goes through the same
