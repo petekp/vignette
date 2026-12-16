@@ -106,6 +106,12 @@ final class CommentDeliveryTests: XCTestCase {
         undone.add(.init(change: .resolved(pin: pinID), number: 3, x: 0, y: 0))
         undone.add(.init(change: .reopened(pin: pinID), number: 3, x: 0, y: 0))
         XCTAssertTrue(undone.isEmpty)
+
+        var deletedTwice = HeldChanges()
+        deletedTwice.add(.init(change: .deleted(pin: pinID, comment: first, text: "Move it"), number: 3, x: 0, y: 0))
+        deletedTwice.add(.init(change: .posted(pin: pinID, comment: first, text: "Move it", reopens: false), number: 3, x: 0, y: 0))
+        deletedTwice.add(.init(change: .deleted(pin: pinID, comment: first, text: "Move it"), number: 3, x: 0, y: 0))
+        XCTAssertEqual(deletedTwice.items.map(\.change), [.deleted(pin: pinID, comment: first, text: "Move it")])
     }
 
     func testTheWorkingRowShowsForTheTurnThatStartsAfterTheLineWentIn() {

@@ -60,21 +60,31 @@ final class CommentDeliveries {
         guard !changes.isEmpty else { return }
         let last = last()
         let width = Double(max(after.pixels.width, 1)), height = Double(max(after.pixels.height, 1))
-        let shared = sharedPins(on: file), heard = heardComments(on: file)
+        let shared = sharedPins(on: file, countingTags: false), heard = heardComments(on: file)
         var stays = 0, drafts = 0
         let refused = refusals.count
         for var change in changes {
-            var drafted: [HeldChanges.Item] = []
+            var reason = HeldChanges.Reason.itsOwn, drafted: [HeldChanges.Item] = []
             if let comment = change.comment { refusals[comment] = nil }
             let was = before.first { $0.id == change.pin }
             guard let pin = after.pins.first(where: { $0.id == change.pin }) ?? was else { continue }
             let pending = change.comment.flatMap { hold(on: file, comment: $0) }
-            let destination = pending?.destination ?? CommentTarget.destination(for: pin, last: last, running: running)
+            let destination = pending?.value.destination ?? CommentTarget.destination(for: pin, last: last, running: running)
             let agentWrote = was?.comments.contains { $0.id == change.comment && $0.agent } == true
+            let isShared = CommentTarget.isShared(pin, shared: shared)
+            let tagHeld = !isShared && destination.map { holdsTag(on: pin.id, in: file, to: $0.address) } == true
+            if let pending, let comment = change.comment, let words = change.words, !isShared {
+                holds[pending.key]?.changes.retag(comment, tagged: CommentTarget.tagged(words, agent: pending.value.destination.address.client) != nil)
+                if hold(on: file, comment: comment) == nil {
+                    dropIfEmpty(pending.key, on: file)
+                    changed(file)
+                    drafts += 1
+                    continue
+                }
+            }
             if pending == nil, let comment = change.comment, let words = change.words, !heard.contains(comment), !agentWrote {
-                let isShared = CommentTarget.isShared(pin, shared: shared)
                 let tag = CommentTarget.tagged(words, agent: Self.agent(for: pin, destination: destination, last: last))
-                guard tag != nil || (change.isPost && isShared) else {
+                guard tag != nil || (change.isPost && (isShared || tagHeld)) else {
                     drafts += 1
                     continue
                 }
@@ -83,17 +93,21 @@ final class CommentDeliveries {
                     if let tag { refuse(comment, on: file, client: tag) } else { stays += 1 }
                     continue
                 }
-                if !isShared { drafted = draftItems(on: pin, besides: comment, heard: heard, file: file, place: (width, height)) }
+                if !isShared, tag != nil {
+                    reason = .tag
+                    drafted = draftItems(on: pin, besides: comment, heard: heard, file: file, place: (width, height))
+                }
             }
             guard let destination else {
                 stays += 1
                 continue
             }
+            if reason == .itsOwn, tagHeld { reason = .heldTag }
             let known = known(on: file, to: destination.address)
             guard CommentTarget.knows(destination.address, change, pin: was ?? pin, delivered: known) else { continue }
             let item = HeldChanges.Item(change: change, number: pin.number,
                                         x: Double(pin.extent.minX) / width, y: Double(pin.extent.minY) / height)
-            add(item, along: drafted, on: file, to: destination, grace: grace)
+            add(item, for: reason, drafts: drafted, on: file, to: destination, grace: grace)
         }
         if refusals.count < refused { changed(file) }
         if drafts > 0 { Log.write("[comments] draft \(file.name) comments=\(drafts): they wait for Send") }
@@ -111,7 +125,7 @@ final class CommentDeliveries {
     /// The agent the popover's placeholder offers to tag on `pin`: nil on a shared pin, whose comments
     /// go as posted, and with no session the pin's comments would go to.
     func tag(for pin: Pin, on file: ScreenshotKey, running: [AgentDestination], last: AgentAddress?) -> AgentClient? {
-        guard !CommentTarget.isShared(pin, shared: sharedPins(on: file)) else { return nil }
+        guard !CommentTarget.isShared(pin, shared: sharedPins(on: file, countingTags: true)) else { return nil }
         return Self.agent(for: pin, destination: CommentTarget.destination(for: pin, last: last, running: running), last: last)
     }
 
@@ -141,11 +155,19 @@ final class CommentDeliveries {
         remember(pins, on: file, request: request, to: destination)
     }
 
-    /// The pins on `file` that a line took, or is holding, a comment of to a session.
-    private func sharedPins(on file: ScreenshotKey) -> Set<Pin.ID> {
+    /// The pins on `file` that a line took, or is holding, a comment of to a session. A draft pin whose
+    /// tag is held counts only with `countingTags`: its posts go only for the tag.
+    private func sharedPins(on file: ScreenshotKey, countingTags: Bool) -> Set<Pin.ID> {
         let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }.flatMap(\.pins)
-        let held = holds.values.filter { $0.file == file }.flatMap { $0.changes.items.map(\.change.pin) }
+        let held = holds.values.filter { $0.file == file }.flatMap { hold in
+            countingTags ? hold.changes.items.map(\.change.pin) : hold.changes.sharedPins
+        }
         return Set(sent + held)
+    }
+
+    /// Whether the hold for `session` on `file` holds a post that tags the agent on the draft pin `pin`.
+    private func holdsTag(on pin: Pin.ID, in file: ScreenshotKey, to session: AgentAddress) -> Bool {
+        holds.values.contains { $0.file == file && $0.destination.address == session && $0.changes.holdsTag(on: pin) }
     }
 
     /// The comments on `file` that any session has, may have, or gets when its wait ends.
@@ -154,30 +176,33 @@ final class CommentDeliveries {
         return Set(sent + holds.values.filter { $0.file == file }.flatMap(\.changes.comments))
     }
 
-    private func hold(on file: ScreenshotKey, comment: UUID) -> Hold? {
-        holds.values.first { $0.file == file && $0.changes.comments.contains(comment) }
+    private func hold(on file: ScreenshotKey, comment: UUID) -> (key: String, value: Hold)? {
+        holds.first { $0.value.file == file && $0.value.changes.comments.contains(comment) }
     }
 
-    /// Holds `item` and the drafts it takes along for `destination`, so one line carries them all.
-    private func add(_ item: HeldChanges.Item, along drafts: [HeldChanges.Item], on file: ScreenshotKey,
+    /// Holds `item`, and a tag's drafts, for `destination`, so one line carries them all.
+    private func add(_ item: HeldChanges.Item, for reason: HeldChanges.Reason, drafts: [HeldChanges.Item], on file: ScreenshotKey,
                      to destination: AgentDestination, grace: TimeInterval) {
         for comment in (drafts + [item]).compactMap(\.change.comment) { refusals[comment] = nil }
         if let id = holds.first(where: { $0.value.file == file && $0.value.destination.address == destination.address })?.key {
-            holds[id]?.changes.add(item, along: drafts)
-            if holds[id]?.changes.isEmpty == true {
-                holds[id] = nil
-                Log.write("[comments] held \(id) went empty \(file.name)")
-            }
+            holds[id]?.changes.add(item, for: reason, drafts: drafts)
+            dropIfEmpty(id, on: file)
             return changed(file)
         }
         var changes = HeldChanges()
-        changes.add(item, along: drafts)
+        changes.add(item, for: reason, drafts: drafts)
         let id = UUID().uuidString.lowercased()
         holds[id] = Hold(file: file, destination: destination, changes: changes)
         Log.write("[comments] held \(id) \(file.name) to \(destination.address.description) for \(Int(grace * 1000))ms")
         changed(file)
         guard grace > 0 else { return release(id) }
         schedule(grace) { [weak self] in self?.release(id) }
+    }
+
+    private func dropIfEmpty(_ id: String, on file: ScreenshotKey) {
+        guard holds[id]?.changes.isEmpty == true else { return }
+        holds[id] = nil
+        Log.write("[comments] held \(id) went empty \(file.name)")
     }
 
     /// The comment ids on `file` that `session` has, may have, or gets when its wait ends: every
@@ -317,7 +342,7 @@ final class CommentDeliveries {
     /// The newest delivery of `comment` on `file`, or its wait.
     func shown(comment: UUID, on file: ScreenshotKey) -> Shown? {
         if let hold = hold(on: file, comment: comment) {
-            return Shown(state: .sending, client: hold.destination.address.client, reason: nil)
+            return Shown(state: .sending, client: hold.value.destination.address.client, reason: nil)
         }
         if let refusal = refusals[comment], refusal.file == file.path {
             return Shown(state: .failed, client: refusal.client, reason: Self.notRunningReason(refusal.client))
