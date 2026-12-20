@@ -10,20 +10,20 @@ import AppKit
 @MainActor
 final class LiveInk {
     /// The chord is held and the active Space's surfaces take presses.
-    private(set) var isInking = false
+    var isInking = false
     /// One per screen per Space that has marks, and the active Space's while inking.
     var surfaces: [Surface] = []
     /// The surfaces taking presses: the active Space's when the chord went down.
-    private(set) var inking: [Surface] = []
+    var inking: [Surface] = []
     var chord: ModifierChord?
     private var observers: [(NotificationCenter, Any)] = []
-    private let ownMenus = LiveMenus.Own()
+    let ownMenus = LiveMenus.Own()
     /// Runs out the pointer field's delay after the chord goes down.
-    private(set) var fieldTimer: Timer?
+    var fieldTimer: Timer?
     /// The chord shows the pointer field on the surfaces taking ink: its delay passed, or a press came.
     var chordShowsField = false
     /// Runs while a stroke outlives the chord, until the button is up: inking ends then.
-    private(set) var releaseWatch: Timer?
+    var releaseWatch: Timer?
     /// Takes the pointer's events while inking, so no app hears them (`LiveInkTap`).
     var tap: LiveInkTap?
     /// The surface the press under way began on, which takes its drags and its release, as the window
@@ -59,11 +59,11 @@ final class LiveInk {
     private var focusRun: FocusRun?
     /// The packet for the ink the note is open on, captured when it opened, so its text can move
     /// the note clear of the window's text and the ask need not capture again.
-    private var prepared: (ink: Set<Mark.ID>, plan: LivePacket.Plan, packet: Task<LivePacket, Error>, glance: Task<LivePacket.Glance?, Never>)?
+    var prepared: (ink: Set<Mark.ID>, plan: LivePacket.Plan, packet: Task<LivePacket, Error>, glance: Task<LivePacket.Glance?, Never>)?
     /// A mark was drawn since the chord went down, so letting it go opens the note.
-    private var drewWhileInking = false
+    var drewWhileInking = false
     /// A key or another modifier cut the chord short, as the start of a shortcut.
-    private var chordInterrupted = false
+    var chordInterrupted = false
     /// The note on the ink no ask has been about, while there is some, or by the pointer before any
     /// ink (`keepNoteWithItsInk`).
     var note: LiveNotePopover?
@@ -90,9 +90,9 @@ final class LiveInk {
     /// When the chord last went down, which the log counts the first sound from.
     var keysDown = Date()
     /// When the stroke under way began.
-    private var strokeBegan: Date?
+    var strokeBegan: Date?
     /// The diagonal of the screen the stroke under way began on, which sets how much line it keeps.
-    private var strokeScreenDiagonal: CGFloat?
+    var strokeScreenDiagonal: CGFloat?
     /// When each of the person's strokes was drawn, so a spoken note can say which "this" is which.
     var strokeTimes: [Mark.ID: (began: Date, ended: Date)] = [:]
     /// Each note asked in, by its ask, on screen until the conversation has taken its place, or until
@@ -365,7 +365,7 @@ final class LiveInk {
     /// Adds the stroke's mark to `surface` and to every other one of `among` it reaches, or erases
     /// the mark a tap on `surface` lands on, from every surface that has it.
     @discardableResult
-    private func take(_ points: [CGPoint], on surface: Surface?, among: [Surface]) -> Outcome {
+    func take(_ points: [CGPoint], on surface: Surface?, among: [Surface]) -> Outcome {
         guard let surface else { return .nothing }
         let ui = Settings.shared.data.ui
         let outcome: Outcome
@@ -433,14 +433,14 @@ final class LiveInk {
     /// Marks drawn over a menu. A window's marks are drawn just above it, under the menu, and a
     /// surface rests under menus too, so these stay on the screen's surfaces, kept above the menu, until
     /// it has closed (`pinOverMenus`).
-    private var overMenus: Set<Mark.ID> = []
+    var overMenus: Set<Mark.ID> = []
     /// The window under each mark drawn over a menu, which it goes onto, where it is, once the menu has
     /// closed. One drawn where there is no window stays on its surface.
     private(set) var pinsAfterMenus: [Mark.ID: CGWindowID] = [:]
 
     /// Puts the marks drawn over a menu on the windows under them, and lets the surfaces that kept
     /// them above the menu down.
-    private func pinOverMenus() {
+    func pinOverMenus() {
         surfaces.forEach { $0.overlay.keepAboveMenus(false) }
         guard !overMenus.isEmpty else { return }
         let held = pinsAfterMenus
@@ -482,7 +482,7 @@ final class LiveInk {
     }
 
     /// Shows what a tap at `point` would do, or nothing with no point or no mark.
-    private func hover(at point: CGPoint?) {
+    func hover(at point: CGPoint?) {
         if let point { noteMayMove(from: point) }
         let surface = marks.isEmpty ? nil : point.flatMap { point in inking.first { $0.overlay.globalFrame.contains(point) } }
         var next = point.flatMap { point in surface.flatMap { tapTarget(at: point, on: $0)?.preview } }
@@ -792,12 +792,12 @@ final class LiveInk {
     }
 
     /// How long a new note waits unseen for the window's text before showing where it opened.
-    private static let revealLimit: TimeInterval = 0.8
+    static let revealLimit: TimeInterval = 0.8
 
     /// Starts capturing the window under the ink as a stroke ends, with the chord still held,
     /// so the note can open clear of the window's text without a capture of its own. It waits only
     /// for the glance at where the text is, which comes long before the packet.
-    private func prefetch(at point: CGPoint) {
+    func prefetch(at point: CGPoint) {
         prepared?.packet.cancel()
         let person = ink
         let plan = picturePlan(for: newInk)
@@ -1461,189 +1461,12 @@ final class LiveInk {
         prepared = nil
     }
 
-    // MARK: Inking
-
-    /// The chord pressed or let go: by the hand, through `HeldChord`, or by a script, through
-    /// `live-ink-chord-down` and `live-ink-chord-up`.
-    func chordChanged(_ change: HeldChord.Change) {
-        switch change {
-        case .began:
-            guard mayInk() else {
-                Log.write("[live-ink] not inking: the stack or the annotator is up")
-                return
-            }
-            ownMenus.close()
-            // The note stays, and ink drawn now is its ink too.
-            chordInterrupted = false
-            listening?.pressedAgain()
-            startInking()
-        case .ended, .interrupted:
-            chordInterrupted = change == .interrupted
-            guard isInking else { return }
-            if chordInterrupted, cancelForMissedEscape() { return }
-            if inking.contains(where: \.overlay.isTracking) { watchRelease() } else { finishInking() }
-        }
-    }
-
-    private func startInking() {
-        let began = Date()
-        keysDown = began
-        isInking = true
-        holdInk = []
-        noteBeforeHold = note.map { ($0, $0.content.field.stringValue, notePlace) }
-        escapeAfterRelease = nil
-        inkings += 1
-        FocusReturn.shared.sessionStarting()
-        drewWhileInking = false
-        // Pressed again before the button came up: the stroke now ends without ending the inking.
-        releaseWatch?.invalidate()
-        releaseWatch = nil
-        inking = activeSurfaces()
-        inking.forEach { $0.overlay.setInking(true) }
-        startTap(since: began)
-        let mouse = NSEvent.mouseLocation
-        hover(at: CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y))
-        // The field waits, so holding the chord on the way to a key, as in a window manager's
-        // Control-Option-arrow, does not flash it. A press shows it at once.
-        fieldTimer?.invalidate()
-        fieldTimer = Timer.scheduledTimer(withTimeInterval: Settings.shared.data.ui.liveInkFieldDelay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.showFieldForChord() }
-        }
-        Log.write("[live-ink] inking")
-    }
-
-    /// With `keepingInkAboveMenus`, ink drawn over a menu stays above it, on surfaces kept at the inking
-    /// level, until `pinOverMenus`; else it goes onto its windows now.
-    func stopInking(because reason: String, keepingInkAboveMenus: Bool = false) {
-        hover(at: nil)
-        isInking = false
-        releaseWatch?.invalidate()
-        releaseWatch = nil
-        fieldTimer?.invalidate()
-        chordShowsField = false
-        holdField()
-        stopTap()
-        // Every screen's part of a stroke under way fades before any screen hides its pen.
-        inking.forEach { $0.overlay.fadePen() }
-        inking.forEach { $0.overlay.setInking(false) }
-        let raised = inking
-        inking = []
-        if keepingInkAboveMenus, !overMenus.isEmpty {
-            raised.forEach { $0.overlay.keepAboveMenus(true) }
-        } else {
-            pinOverMenus()
-        }
-        closeEmpty(fade: 0)
-        Log.write("[live-ink] stopped: \(reason)")
-    }
-
-    private func strokeMoved(_ points: [CGPoint]) {
-        if let last = points.last { showFieldForChord(); noteMayMove(from: last) }
-        if let first = points.first, strokeBegan == nil {
-            strokeBegan = Date()
-            strokeScreenDiagonal = Self.screenDiagonal(at: first)
-        }
-        // A press that moves is drawing, not tapping.
-        if let first = points.first, let last = points.last, hypot(last.x - first.x, last.y - first.y) > 4 {
-            hover(at: nil)
-            prepareResponderForStroke()
-        }
-        let ui = Settings.shared.data.ui
-        let longest = longestLine(for: points, ui: ui)
-        let markStyle = ui.markStyle
-        inking.forEach { $0.overlay.showPen(points, longest: longest, markStyle: markStyle) }
-    }
-
     var listing: LiveInkHoldListing?
-
-    private func strokeEnded(_ points: [CGPoint], on surface: Surface) {
-        let before = newInk.count
-        take(InkHand.trailing(points, length: longestLine(for: points, ui: Settings.shared.data.ui)), on: surface, among: inking)
-        strokeBegan = nil
-        strokeScreenDiagonal = nil
-        if newInk.count > before, let extent = newInk.last?.shapeExtent {
-            prefetch(at: CGPoint(x: extent.midX, y: extent.midY))
-            showNoteWhileListening()
-        }
-        // The mark the preview was on has gone, or a stroke was drawn; the next move shows it again.
-        hover(at: nil)
-        if releaseWatch != nil { finishInking() }
-    }
-
-    /// The chord was let go: inking stops, and the new ink gets its note, with the keys. A chord cut
-    /// short by a key, as a shortcut's start, gives the note the keys only when ink was drawn.
-    ///
-    /// A menu still open would take the note's keys, so it is closed first (`LiveMenus`), once the
-    /// picture of the ink drawn on it is captured, and the note opens after. When it does not close, the
-    /// note opens without the keys.
-    private func finishInking() {
-        stopInking(because: chordInterrupted ? "a key cut the chord short" : "the chord was let go", keepingInkAboveMenus: true)
-        let opensNote = newInk.isEmpty ? noteHangsAtPointer || heardWords
-            : drewWhileInking || listening != nil || heardBeforeNote != nil || !chordInterrupted
-        drewWhileInking = false
-        let menus = opensNote ? LiveMenus.open() : []
-        guard !menus.isEmpty else {
-            pinOverMenus()
-            return settleInking(opensNote: opensNote, listensOn: newInk.isEmpty && !chordInterrupted)
-        }
-        let inking = inkings
-        menusWaiting = (inking, note != nil)
-        // The glance comes once the window is captured, the menu with it.
-        if let glance = prepared?.glance {
-            Task { @MainActor [weak self] in
-                _ = await glance.value
-                self?.closeMenus(menus, after: inking)
-            }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.revealLimit) { [weak self] in self?.closeMenus(menus, after: inking) }
-    }
-
     /// Counts the inkings, so what one that ended still waits for is dropped once another starts: the
     /// chord let go again then opens the note.
-    private(set) var inkings = 0
+    var inkings = 0
     /// The inking whose note waits for the capture before the menus close, and whether a note was up.
-    private var menusWaiting: (inking: Int, noteWasUp: Bool)?
-
-    private func closeMenus(_ menus: [LiveMenus.Window], after inking: Int) {
-        guard let waiting = menusWaiting, waiting.inking == inking, inkings == inking, !isInking else { return }
-        menusWaiting = nil
-        LiveMenus.close(menus) { [weak self] closed in
-            // Inking again keeps the ink above the menus, and its end pins it.
-            guard let self, self.inkings == inking, !self.isInking else { return }
-            self.pinOverMenus()
-            guard self.isOn else { return }
-            guard self.mayInk() else { return Log.write("[live-ink] no note: the stack or the annotator came up") }
-            // A note asked from or closed while the menus closed stays closed.
-            self.settleInking(opensNote: !waiting.noteWasUp || self.note != nil, takingKeys: closed)
-        }
-    }
-
-    /// Opens the note on the new ink, with the keys unless `takingKeys` is false, and hands the keys back
-    /// to the app the person was in when it does not take them.
-    /// With `listensOn`, listening runs its tail even when no note opens.
-    func settleInking(opensNote: Bool, takingKeys: Bool = true, listensOn: Bool = false) {
-        let noteHasKeys = opensNote && showNote(takingKeys: takingKeys)
-        keepNoteWithItsInk()
-        if opensNote { keepEscapeAfterRelease() }
-        listenOnceLetGo(keepingTail: listensOn)
-        if !noteHasKeys { FocusReturn.shared.restore(reason: "live ink inking") }
-    }
-
-    /// The chord was let go during a stroke. The stroke keeps going to its release, and inking ends
-    /// with it. A release that never reaches the overlay is read from the button's own state, as the
-    /// flight layer's `watchRelease` does, and the stroke ends with the points it has.
-    private func watchRelease() {
-        releaseWatch?.invalidate()
-        releaseWatch = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, !LiveInkTap.isButtonDown else { return }
-                self.releaseWatch?.invalidate()
-                self.releaseWatch = nil
-                self.inking.forEach { $0.overlay.endStroke() }
-                self.finishInking()
-            }
-        }
-    }
+    var menusWaiting: (inking: Int, noteWasUp: Bool)?
 
     // MARK: Surfaces
 
@@ -1691,7 +1514,7 @@ final class LiveInk {
     }
 
     /// How much line the pen keeps: `ui.inkLengthDiagonals` diagonals of the stroke's screen.
-    private func longestLine(for points: [CGPoint], ui: UITweaks) -> CGFloat {
+    func longestLine(for points: [CGPoint], ui: UITweaks) -> CGFloat {
         let diagonal = strokeScreenDiagonal ?? points.first.map(Self.screenDiagonal(at:)) ?? 0
         return ui.inkLengthDiagonals * diagonal
     }

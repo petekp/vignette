@@ -69,7 +69,7 @@ Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it
 
 ### LiveInk inking lifecycle (implicit)
 
-Owner: `LiveInk.swift` (`chordChanged`) (`startInking`) (`stopInking`) (`finishInking`). Tests: none.
+Owner: `LiveInk+Inking.swift` (`chordChanged`) (`startInking`) (`stopInking`) (`finishInking`). Tests: none.
 
 Decides when the screen takes ink, and what happens to the ink when the hand lets go. Driven by `ModifierChord`, the debug URL commands, and the stack and system events listed below.
 
@@ -125,7 +125,7 @@ Derived states:
 
 **Invariants**
 
-- The tap exists only while inking. Checked by: `stopInking` → `stopTap` (`LiveInk.swift`, `LiveInk+Tap.swift`).
+- The tap exists only while inking. Checked by: `stopInking` → `stopTap` (`LiveInk+Inking.swift`, `LiveInk+Tap.swift`).
 - Inking never covers the stack or the annotator. Checked by: the `mayInk()` gate at `.began` and `standAside()` mid-ink.
 - A chord let go mid-stroke keeps the overlays raised until the button is up. Checked by: `watchRelease`.
 - Ink no ask has been about always has its note. Checked by: nothing; cut-short inking breaks it ([hand-6](plausible-findings-requests-to-live-ink.md#hand-6)).
@@ -134,7 +134,7 @@ Derived states:
 
 **Late and concurrent answers**
 
-- A press again before the button came up: `releaseWatch` invalidated, `LiveInk.swift`.
+- A press again before the button came up: `releaseWatch` invalidated, `LiveInk+Inking.swift`.
 - A stale menu closer from an earlier inking: dropped by `menusWaiting?.inking == inking, inkings == inking, !isInking`, and again in the closure.
 - The two menu-close triggers (the glance `Task` and the 0.8 s `asyncAfter`) run one close: `menusWaiting = nil` after the first.
 - A stroke's release after the chord was let go: `chordChanged(.ended)` checks `inking.contains(where: \.overlay.isTracking)`.
@@ -144,7 +144,7 @@ Derived states:
 
 ### LiveInk stroke (implicit)
 
-Owner: `LiveInk.swift` (`strokeMoved`) (`strokeEnded`); overlay side `LiveInkOverlay.Canvas` (`LiveInkOverlay+Canvas.swift`). Tests: `LiveInkTests` covers `InkStroke` classification and `markToErase` only.
+Owner: `LiveInk+Inking.swift` (`strokeMoved`) (`strokeEnded`); overlay side `LiveInkOverlay.Canvas` (`LiveInkOverlay+Canvas.swift`). Tests: `LiveInkTests` covers `InkStroke` classification and `markToErase` only.
 
 One press-drag-release on an inking overlay. The canvas collects points; `LiveInk` classifies the stroke (`take`) as an ellipse, an arrow, a tap (pick, erase or miss) or nothing. A short press is a tap and erases the mark under it.
 
