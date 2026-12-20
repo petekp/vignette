@@ -4,7 +4,8 @@ How every animation moves, and where a display link comes from.
 
 - Every animation goes through `Settings.motionUI`: `ui.motion` (0 to 1) in settings.json scales
   every duration, and the system's Reduce Motion forces 0. Dwell times (`thumbnailSeconds`,
-  `markSeconds`, `sendGraceSeconds`) are not motion, and neither is a movement the user's own hand is driving: the
+  `markSeconds`, `sendGraceSeconds`) are not motion, nor is the Live Ink masthead's dissolve between
+  camera cuts with Reduce Motion (`docs/rules/ink-demo.md`), and neither is a movement the user's own hand is driving: the
   drag-select's auto-scroll (`ui.autoScrollZone`, `ui.autoScrollSpeed`, `StackLayout.autoScrollSpeed`,
   ticked by a display link in `StackSweep`) follows the drag at its own speed whatever
   the scale says. `"ui": {"motion": 0}` makes the stack appear and leave at once, which is what a
