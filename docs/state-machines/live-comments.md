@@ -5,7 +5,7 @@ or one that tags the agent. Its rules are in `docs/rules/live-comments.md`. The 
 
 ### A delivery (implicit)
 
-Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `fileRemoved`); `PinCommentDeliveries+Store.swift` (`load`, `save`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`, `remember`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentChangeTests`, `CommentDeliveryTests`, `CommentDraftTests`.
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `fileRemoved`); `PinCommentDeliveries+Store.swift` (`load`, `save`); `PinCommentDeliveries+Lookups.swift` (`sharedPins`, `known`, `heardComments`, `shown`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`, `remember`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentChangeTests`, `CommentDeliveryTests`, `CommentDraftTests`.
 
 One line of comment changes for one screenshot and one session, from its first change to its last answer. A comment on a draft pin that tags no agent never gets a hold: it stays on the pin for Send or Reply (`docs/adr/0038-a-draft-pins-comments-wait-for-send.md`).
 
@@ -59,7 +59,7 @@ Every change of state calls `changed`, which reaches an open popover on that scr
 
 ### A refusal (implicit)
 
-Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `refusals`, `update`, `refuse`, `add`, `sendCarried`, `renamed`, `fileRemoved`, `shown`); `PinCommentDeliveries+Records.swift` (`Refusal`, `notRunningReason`). Tests: `CommentDraftTests`.
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `refusals`, `update`, `refuse`, `add`, `sendCarried`, `renamed`, `fileRemoved`); `PinCommentDeliveries+Lookups.swift` (`shown`); `PinCommentDeliveries+Records.swift` (`Refusal`, `notRunningReason`). Tests: `CommentDraftTests`.
 
 A comment that tags an agent while no session of that agent is running. It is kept in memory only, so a relaunch forgets it.
 
