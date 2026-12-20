@@ -51,14 +51,18 @@ and 0038 why it works this way.
 - A post goes as above. An edit or delete goes only to a session that got that comment, has it
   waiting or wrote it. A Resolve or Reopen goes only to a session that knows a comment on the pin
   (`CommentTarget.knows`, `CommentDeliveries.known`). A session never hears about a comment it
-  never saw. A failed delivery does not count.
+  never saw. A failed delivery does not count. An undo that brings back a comment, or its pin, after
+  a delete no line carried is no new post when the session it would go to already has its words:
+  the newest record to it about the comment, a live line that did not fail or a Send or Reply, carried them
+  (`CommentDeliveries.sessionHas`). A Send whose line failed after its request was stored still
+  counts, and the comment goes with the next Send, since `heard` reads only live lines.
 - Changes wait `ui.sendGraceSeconds`, Send's grace, from the first one, held per screenshot and
   session (`CommentDeliveries.add`, `HeldChanges`). The wait does not restart. During it, an edit
   of a held post changes the post's words, a delete of a held post takes both out, a delete
   replaces a held edit, an undo of a held delete becomes an edit, and a Resolve and a Reopen of the
-  same pin cancel. An undo that brings an agent's comment back with the words it was deleted with
-  takes its held delete out, since the diff never counts an agent's comment and the session has its
-  words (`HeldChanges.takeOutDeletions`). That holds when its whole pin comes back too. A hold left with nothing is dropped (`[comments] held <id> went empty`). At quit
+  same pin cancel. An undo that makes a comment the agent's own again, by bringing it or its pin back
+  or by taking back the person's edit of it, takes its held delete or edit out, since the diff never
+  counts an agent's comment and the session never got that change (`HeldChanges.takeOutUndoneChanges`). A hold left with nothing is dropped (`[comments] held <id> went empty`). At quit
   every hold goes at once, and Vignette waits at most 0.5 s for their answers.
 - The hold becomes one line (`HeldChanges.line`): "From the user:", what changed, pin by pin,
   then where in brackets, with each pin's id, the comment's id and its place in percent. It names the
@@ -74,7 +78,7 @@ and 0038 why it works this way.
   (`sending`, `sent`, `queued`, `uncertain`, `failed`), why, and the line a Codex queue holds.
   A record written before deliveries kept words has none. The same store keeps the words each Send
   or Reply carried, marked with its request's id (`CommentDeliveries.sends`, `remember`), for `heard`
-  only: no popover, report or shared pin reads them. It keeps the newest 1,000 of the two together,
+  and `sessionHas` only: no popover, report or shared pin reads them. It keeps the newest 1,000 of the two together,
   so no Send's words go while an older line stays. A delivery still `sending` when the app starts reads `uncertain`,
   since its answer was lost. A delivery still `queued` with its line is watched again at launch, as
   often as the line's age calls for, until it is `sent` or `failed`. A rename moves the screenshot's

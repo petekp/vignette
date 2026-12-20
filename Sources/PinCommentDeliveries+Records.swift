@@ -50,6 +50,16 @@ extension CommentDeliveries {
         return Set(told.map(\.id))
     }
 
+    /// Whether `session` already has `text` as `comment`'s words: the newest record to it about the
+    /// comment, a live line that did not fail or a Send or Reply, carried these words. An undo that
+    /// brings back such a comment, deleted with no line saying so, is no new post. A Send that failed
+    /// after its request was stored still counts, so the comment waits for the next Send.
+    func sessionHas(_ text: String, for comment: UUID, on file: ScreenshotKey, session: AgentAddress) -> Bool {
+        let records = (deliveries.filter { $0.status != .failed } + sends)
+            .filter { $0.file == file.path && $0.address == session && $0.carries(comment) }
+        return records.max { $0.at < $1.at }?.carried(text, for: comment) == true
+    }
+
     /// Keeps the words the line of Send's `request` carried in `pins`, for `heard`. Whether that line
     /// reached the session is Send's to track, so the record says `uncertain`.
     func remember(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {

@@ -186,6 +186,25 @@ final class CommentDraftTests: XCTestCase {
         XCTAssertEqual(deliveries.heard([pin([posted], id: id)], on: file, by: claude), [])
     }
 
+    func testUndoingTheDeleteOfACommentOrPinThatWentWithSendSendsNothing() {
+        let id = UUID()
+        let asked = Pin.Comment(text: "Too tight")
+        let answered = Pin.Comment(text: "Loosened it", agent: true, agentName: "claude", session: claude)
+        let original = pin([asked, answered], id: id)
+        for deleted in [[pin([answered], id: id)], []] {
+            var timers: [@MainActor @Sendable () -> Void] = []
+            let connection = CommentLineCatcher()
+            let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], schedule: { _, work in timers.append(work) })
+            deliveries.sendCarried([original], on: file, request: "r", to: running[0])
+            deliveries.update(on: file, from: [original], to: drawing(deleted), running: running, last: claude, grace: 3)
+            deliveries.update(on: file, from: deleted, to: drawing([original]), running: running, last: claude, grace: 3)
+            for fire in timers { fire() }
+            runTheMainQueue()
+            XCTAssertTrue(connection.lines.isEmpty)
+            XCTAssertNil(deliveries.shown(comment: asked.id, on: file))
+        }
+    }
+
     func testThePlaceholderOffersTheTagOnlyOnADraftPin() {
         let deliveries = deliveries(CommentLineCatcher())
         let draft = pin([Pin.Comment(text: "Too tight")], id: UUID())

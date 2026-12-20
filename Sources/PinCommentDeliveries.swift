@@ -57,7 +57,7 @@ final class CommentDeliveries {
     func update(on file: ScreenshotKey, from before: [Pin], to after: Drawing, running: [AgentDestination],
                 last: @autoclosure () -> AgentAddress?, grace: TimeInterval) {
         for (id, hold) in holds where hold.file == file {
-            holds[id]?.changes.takeOutDeletions(undoneOn: after.pins)
+            holds[id]?.changes.takeOutUndoneChanges(on: after.pins)
             guard holds[id]?.changes != hold.changes else { continue }
             dropIfEmpty(id, on: file)
             changed(file)
@@ -88,6 +88,8 @@ final class CommentDeliveries {
                     continue
                 }
             }
+            if pending == nil, change.isPost, let comment = change.comment, let words = change.words, let destination,
+               sessionHas(words, for: comment, on: file, session: destination.address) { continue }
             if pending == nil, let comment = change.comment, let words = change.words, !heard.contains(comment), !agentWrote {
                 let tag = CommentTarget.tagged(words, agent: Self.agent(for: pin, destination: destination, last: last))
                 guard tag != nil || (change.isPost && (isShared || tagHeld)) else {

@@ -128,6 +128,25 @@ final class CommentDeliveryTests: XCTestCase {
         }
     }
 
+    func testUndoingAnEditOfAnAgentsCommentInTheWaitSendsNothing() {
+        let file = ScreenshotKey(asGiven: "Checkout.png")
+        let running = [AgentDestination(id: claude.id, name: "vignette", address: claude)]
+        let answered = answer("Moved it", from: claude)
+        let original = pin(1, [answered])
+        let edited = pin(1, [Pin.Comment(id: answered.id, text: "Moved it, but not far enough")], id: original.id)
+        var timers: [@MainActor @Sendable () -> Void] = []
+        let connection = CommentLineCatcher()
+        let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], schedule: { _, work in timers.append(work) })
+        deliveries.update(on: file, from: [original], to: drawing(file, pins: [edited]), running: running, last: claude, grace: 3)
+        XCTAssertEqual(deliveries.shown(comment: answered.id, on: file)?.state, .sending)
+        deliveries.update(on: file, from: [edited], to: drawing(file, pins: [original]), running: running, last: claude, grace: 3)
+        XCTAssertEqual(timers.count, 1)
+        for fire in timers { fire() }
+        runTheMainQueue()
+        XCTAssertTrue(connection.lines.isEmpty)
+        XCTAssertNil(deliveries.shown(comment: answered.id, on: file))
+    }
+
     func testALineTheSessionRefusedSaysWhyOnTheComment() {
         let connection = CommentLineCatcher(answer: .destinationChanged(detail: "gone", reason: ClaudeCodeConnection.closed))
         let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], now: { 0 }, schedule: { _, work in work() })
