@@ -7,7 +7,7 @@ import Foundation
 /// alone (`docs/rules/send.md`).
 @MainActor
 final class CommentDeliveries {
-    private struct Hold {
+    struct Hold {
         var file: ScreenshotKey
         let destination: AgentDestination
         var changes: HeldChanges
@@ -28,12 +28,12 @@ final class CommentDeliveries {
     /// The words each Send or Reply carried, which `heard` reads, apart from the live lines.
     var sends: [Delivery] = []
     /// The changes in their wait, by the id their delivery will have.
-    private var holds: [String: Hold] = [:]
+    private(set) var holds: [String: Hold] = [:]
     var destinations: [String: AgentDestination] = [:]
     var turns: [String: CommentTurnWatch] = [:]
     var queues: [String: QueueWatch] = [:]
     /// Tagged comments that found no session running, by comment.
-    private var refusals: [UUID: Refusal] = [:]
+    private(set) var refusals: [UUID: Refusal] = [:]
 
     nonisolated static let defaultStore = Identity.applicationSupportURL.appendingPathComponent("comment-deliveries.json")
 
@@ -56,6 +56,12 @@ final class CommentDeliveries {
     /// comment, or an edit of one no session has, is a draft that waits for Send or Reply.
     func update(on file: ScreenshotKey, from before: [Pin], to after: Drawing, running: [AgentDestination],
                 last: @autoclosure () -> AgentAddress?, grace: TimeInterval) {
+        for (id, hold) in holds where hold.file == file {
+            holds[id]?.changes.takeOutUndoneChanges(on: after.pins)
+            guard holds[id]?.changes != hold.changes else { continue }
+            dropIfEmpty(id, on: file)
+            changed(file)
+        }
         let changes = CommentChange.between(before, after.pins)
         guard !changes.isEmpty else { return }
         let last = last()
@@ -82,6 +88,8 @@ final class CommentDeliveries {
                     continue
                 }
             }
+            if pending == nil, change.isPost, let comment = change.comment, let words = change.words, let destination,
+               sessionHas(words, for: comment, on: file, session: destination.address) { continue }
             if pending == nil, let comment = change.comment, let words = change.words, !heard.contains(comment), !agentWrote {
                 let tag = CommentTarget.tagged(words, agent: Self.agent(for: pin, destination: destination, last: last))
                 guard tag != nil || (change.isPost && (isShared || tagHeld)) else {
@@ -155,31 +163,6 @@ final class CommentDeliveries {
         remember(pins, on: file, request: request, to: destination)
     }
 
-    /// The pins on `file` that a line took, or is holding, a comment of to a session. A draft pin whose
-    /// tag is held counts only with `countingTags`: its posts go only for the tag.
-    private func sharedPins(on file: ScreenshotKey, countingTags: Bool) -> Set<Pin.ID> {
-        let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }.flatMap(\.pins)
-        let held = holds.values.filter { $0.file == file }.flatMap { hold in
-            countingTags ? hold.changes.items.map(\.change.pin) : hold.changes.sharedPins
-        }
-        return Set(sent + held)
-    }
-
-    /// Whether the hold for `session` on `file` holds a post that tags the agent on the draft pin `pin`.
-    private func holdsTag(on pin: Pin.ID, in file: ScreenshotKey, to session: AgentAddress) -> Bool {
-        holds.values.contains { $0.file == file && $0.destination.address == session && $0.changes.holdsTag(on: pin) }
-    }
-
-    /// The comments on `file` that any session has, may have, or gets when its wait ends.
-    private func heardComments(on file: ScreenshotKey) -> Set<UUID> {
-        let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }.flatMap(\.comments)
-        return Set(sent + holds.values.filter { $0.file == file }.flatMap(\.changes.comments))
-    }
-
-    private func hold(on file: ScreenshotKey, comment: UUID) -> (key: String, value: Hold)? {
-        holds.first { $0.value.file == file && $0.value.changes.comments.contains(comment) }
-    }
-
     /// Holds `item`, and a tag's drafts, for `destination`, so one line carries them all.
     private func add(_ item: HeldChanges.Item, for reason: HeldChanges.Reason, drafts: [HeldChanges.Item], on file: ScreenshotKey,
                      to destination: AgentDestination, grace: TimeInterval) {
@@ -203,14 +186,6 @@ final class CommentDeliveries {
         guard holds[id]?.changes.isEmpty == true else { return }
         holds[id] = nil
         Log.write("[comments] held \(id) went empty \(file.name)")
-    }
-
-    /// The comment ids on `file` that `session` has, may have, or gets when its wait ends: every
-    /// delivery to it but a failed one, and its held changes.
-    private func known(on file: ScreenshotKey, to session: AgentAddress) -> Set<UUID> {
-        let sent = deliveries.filter { $0.file == file.path && $0.address == session && $0.status != .failed }.flatMap(\.comments)
-        let held = holds.values.filter { $0.file == file && $0.destination.address == session }.flatMap(\.changes.comments)
-        return Set(sent + held)
     }
 
     // MARK: Handing the line over
@@ -335,25 +310,5 @@ final class CommentDeliveries {
         turns[id] = nil
         queues[id] = nil
         destinations[id] = nil
-    }
-
-    // MARK: What the popover and the comments command read
-
-    /// The newest delivery of `comment` on `file`, or its wait.
-    func shown(comment: UUID, on file: ScreenshotKey) -> Shown? {
-        if let hold = hold(on: file, comment: comment) {
-            return Shown(state: .sending, client: hold.value.destination.address.client, reason: nil)
-        }
-        if let refusal = refusals[comment], refusal.file == file.path {
-            return Shown(state: .failed, client: refusal.client, reason: Self.notRunningReason(refusal.client))
-        }
-        guard let delivery = deliveries.last(where: { $0.file == file.path && $0.comments.contains(comment) }) else { return nil }
-        return Shown(state: delivery.status, client: delivery.client, reason: delivery.reason)
-    }
-
-    /// The client whose turn a delivery about `pin` started is running, and when that delivery went.
-    func working(pin: UUID, on file: ScreenshotKey) -> (client: AgentClient, since: Date)? {
-        deliveries.last { $0.file == file.path && $0.pins.contains(pin) && turns[$0.id]?.working == true }
-            .map { ($0.client, $0.at) }
     }
 }
