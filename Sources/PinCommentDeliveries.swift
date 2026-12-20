@@ -56,6 +56,12 @@ final class CommentDeliveries {
     /// comment, or an edit of one no session has, is a draft that waits for Send or Reply.
     func update(on file: ScreenshotKey, from before: [Pin], to after: Drawing, running: [AgentDestination],
                 last: @autoclosure () -> AgentAddress?, grace: TimeInterval) {
+        for (id, hold) in holds where hold.file == file {
+            holds[id]?.changes.takeOutDeletions(undoneOn: after.pins)
+            guard holds[id]?.changes != hold.changes else { continue }
+            dropIfEmpty(id, on: file)
+            changed(file)
+        }
         let changes = CommentChange.between(before, after.pins)
         guard !changes.isEmpty else { return }
         let last = last()

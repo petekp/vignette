@@ -228,6 +228,17 @@ struct HeldChanges: Equatable {
         dropChangesHeldForATag(on: items[index].change.pin)
     }
 
+    /// Takes out the held deletion of each agent's comment on `pins` that is back with the words it was
+    /// deleted with, as an undo brings it back. `CommentChange.between` never reports an agent's comment,
+    /// so no post turns that deletion into an edit, and the session already has those words.
+    mutating func takeOutDeletions(undoneOn pins: [Pin]) {
+        let back = Dictionary(pins.flatMap(\.comments).filter(\.agent).map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
+        items.removeAll { item in
+            guard case .deleted(_, let id, let text) = item.change else { return false }
+            return back[id] == text
+        }
+    }
+
     /// Takes out the changes held only for `pin`'s tags once none of its tags is held.
     private mutating func dropChangesHeldForATag(on pin: Pin.ID) {
         guard !holdsTag(on: pin) else { return }

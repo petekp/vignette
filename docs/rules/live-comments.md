@@ -56,7 +56,9 @@ and 0038 why it works this way.
   session (`CommentDeliveries.add`, `HeldChanges`). The wait does not restart. During it, an edit
   of a held post changes the post's words, a delete of a held post takes both out, a delete
   replaces a held edit, an undo of a held delete becomes an edit, and a Resolve and a Reopen of the
-  same pin cancel. A hold left with nothing is dropped (`[comments] held <id> went empty`). At quit
+  same pin cancel. An undo that brings an agent's comment back with the words it was deleted with
+  takes its held delete out, since the diff never counts an agent's comment and the session has its
+  words (`HeldChanges.takeOutDeletions`). That holds when its whole pin comes back too. A hold left with nothing is dropped (`[comments] held <id> went empty`). At quit
   every hold goes at once, and Vignette waits at most 0.5 s for their answers.
 - The hold becomes one line (`HeldChanges.line`): "From the user:", what changed, pin by pin,
   then where in brackets, with each pin's id, the comment's id and its place in percent. It names the

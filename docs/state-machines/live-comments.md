@@ -5,7 +5,7 @@ or one that tags the agent. Its rules are in `docs/rules/live-comments.md`. The 
 
 ### A delivery (implicit)
 
-Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `fileRemoved`); `PinCommentDeliveries+Store.swift` (`load`, `save`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`, `remember`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentDeliveryTests`, `CommentDraftTests`.
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `fileRemoved`); `PinCommentDeliveries+Store.swift` (`load`, `save`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`, `remember`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentChangeTests`, `CommentDeliveryTests`, `CommentDraftTests`.
 
 One line of comment changes for one screenshot and one session, from its first change to its last answer. A comment on a draft pin that tags no agent never gets a hold: it stays on the pin for Send or Reply (`docs/adr/0038-a-draft-pins-comments-wait-for-send.md`).
 
@@ -20,6 +20,7 @@ One line of comment changes for one screenshot and one session, from its first c
 | held | another change for the same session and screenshot | held | `HeldChanges.add` merges the change and keeps the deadline. |
 | held | a post that tags the agent on a draft pin is deleted, or an edit or undo takes its tag out | held or none | With no other tag on the pin held, the drafts it took along and the pin's later posts, Resolves and Reopens leave with it (`HeldChanges.retag`, `Reason.heldTag`), so the pin stays a draft pin. With another tag held, an untagged comment stays as one of that tag's. |
 | held | a comment whose deletion is held is posted again (an undo) | held | The held deletion becomes an edit with its words, so the line never says both. |
+| held | an agent's comment whose deletion is held is back with the words it was deleted with (an undo of it or its pin) | held or none | `update` takes the deletion out (`HeldChanges.takeOutDeletions`) before the diff, which never counts an agent's comment, and drops a hold left empty. |
 | held | a merge leaves no change | none | The hold is removed. Its timer finds nothing to release. |
 | held | the timer fires, or quit (`releaseHeld`) | sending | the delivery is stored; `submit` runs off the main thread |
 | held | the file leaves the folder | none | `[comments] cancelled` |
@@ -43,10 +44,10 @@ Every change of state calls `changed`, which reaches an open popover on that scr
 **Invariants**
 
 - One hold per screenshot and session. Checked by: the hold's key in `add`.
-- A hold holds at most one change per comment, so its line never says a comment both was deleted and exists. Checked by: `CommentDeliveryTests.testChangesInTheWaitMergeIntoTheWordsThatGo`.
+- A hold holds at most one change per comment, so its line never says a comment both was deleted and exists. Checked by: `CommentDeliveryTests.testChangesInTheWaitMergeIntoTheWordsThatGo`, and for an agent's comment `testUndoingTheDeleteOfAnAgentsCommentOrItsPinInTheWaitSendsNothing`.
 - A held change on a draft pin goes only while a post that tags the agent on that pin is held with it. Checked by: `CommentDraftTests` (the deleted and the undone tag).
-- A comment's words go at most once per post: the diff counts a comment once, and a post deleted inside the grace never goes. Checked by: `CommentDeliveryTests`.
-- An edit, delete, Resolve or Reopen goes only to a session that knows the comment or the pin (`CommentTarget.knows`). Checked by: `CommentDeliveryTests`.
+- A comment's words go at most once per post: the diff counts a comment once, and a post deleted inside the grace never goes. Checked by: `CommentChangeTests`, `CommentDeliveryTests`.
+- An edit, delete, Resolve or Reopen goes only to a session that knows the comment or the pin (`CommentTarget.knows`). Checked by: `CommentChangeTests`, `CommentDeliveryTests`.
 - The working row shows only for the turn after the line went in. A turn already running when the line went in reads `waiting` while the line sits in the Claude Code inbox (`ClaudeCodeConnection.turn`), and a Codex line is watched for its turn only once the thread took it. Checked by: `CommentDeliveryTests.testTheWorkingRowShowsForTheTurnThatStartsAfterTheLineWentIn`.
 
 - Send and Reply leave out a comment only when the newest delivery to that session that carried it or said it was deleted, a failed one aside, is `sent` and carried its current words, and no kept Send or Reply to that session carried other words, whatever its time (`heard`, `sends`). A record without words counts as not heard, and a Send's own words never count as heard. Checked by: `CommentDraftTests`, `CommentDeliveryTests.testDeliveriesAreReadBackAfterARelaunchFollowARenameAndGoWithTheFile`.
