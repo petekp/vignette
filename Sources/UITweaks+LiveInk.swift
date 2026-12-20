@@ -26,6 +26,13 @@ extension UITweaks {
         // The note that opens on the first word heard, before any ink: how far it keeps from the pointer,
         // in points from the middle of the pointer's ring to the note's arrow
         var liveInkNoteClearance = 40.0
+        // How long the pen is held still, the chord down, before the ink joins its note and the note
+        // opens. Light fills back along the ink from where the pen lifted meanwhile, and letting go of
+        // the chord sooner takes the ink back. 0 opens the note as the pen lifts.
+        var liveInkHoldSeconds = 2.0
+        var liveInkHoldFillBrightness = 0.7  // 0 to 1: the light filling the ink meanwhile
+        var liveInkHoldFillWidth = 1.0       // its width, as a share of the line's
+        var liveInkHoldFillGlow = 8.0        // how far its glow reaches round the line, in points
         // Live ink's answers
         var liveInkDrawOn = 0.5          // how long an answer's mark takes to draw itself on
         var liveInkHideFade = 0.12       // a mark fading out as its window minimises or shrinks past it, or as it is set aside

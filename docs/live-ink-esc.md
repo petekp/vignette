@@ -6,8 +6,9 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   a pure function of what is up; `LiveEscapeTests`):
   0. Cancel the hold (`cancel-hold`, `LiveInk.cancelHold`), while the chord is held or a stroke
      outlives it: nothing is sent, this hold's ink and stroke fade as a discarded note's, listening and
-     the microphone stop, and a note opened in the hold closes. One from before stays.
-     An erase or a pick in the hold is not undone.
+     the microphone stop, and a note opened in the hold closes. One from before stays. Pending ink
+     and picks go as a release takes them back (`docs/live-ink-note.md`). An erase in the hold, and a
+     pick that joined its note, are not undone.
   1. Discard the note (`discard-note`), while it has the keys, right after the release or in that tail: listening
      stops and its ink, which no ask was about, goes. Or close Reply's field, keeping its draft.
   2. Stop the newest ask under way or waiting its turn (`LiveInk.cancelAsk`, `LiveAsks.cancellable`),

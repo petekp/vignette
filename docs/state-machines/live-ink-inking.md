@@ -69,7 +69,7 @@ Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it
 
 ### LiveInk inking lifecycle (implicit)
 
-Owner: `LiveInk.swift` (`chordChanged`) (`startInking`) (`stopInking`) (`finishInking`). Tests: none.
+Owner: `LiveInk+Inking.swift` (`chordChanged`) (`startInking`) (`stopInking`) (`finishInking`). Tests: none.
 
 Decides when the screen takes ink, and what happens to the ink when the hand lets go. Driven by `ModifierChord`, the debug URL commands, and the stack and system events listed below.
 
@@ -85,6 +85,7 @@ Decides when the screen takes ink, and what happens to the ink when the hand let
 - `strokeBegan`, `strokeScreenDiagonal`: scratch for the stroke in progress.
 - `overMenus`, `pinsAfterMenus`, each overlay's `keptAboveMenus`.
 - `preview`, `justPicked`: hover preview.
+- `hold`, `holdTimer`: the ink pending until the pen holds still ([live-ink-hold](live-ink-hold.md)).
 
 Derived states:
 
@@ -104,14 +105,14 @@ Derived states:
 | Inking, Stroking | `.began` (script, or a re-begin) | same | `startInking` runs again: new `inkings`, timer restarted, tap and `pressedSurface` kept (`startTap` guard) |
 | ReleasePending | `.began` | Stroking | `releaseWatch` invalidated; the stroke now ends without ending inking |
 | Inking | first non-empty `strokeMoved`, or `fieldTimer` fires | Inking, field shown | `showFieldForChord`: `holdField`, `letGoOfFocus("ink")`, `InkBackdrop.refresh`, `listen()` |
-| Stroking | tap `.released` | Inking | overlay `endStroke` → `strokeEnded` → `take`; `strokeBegan=nil` |
+| Stroking | tap `.released` | Inking | overlay `endStroke` → `strokeEnded` → `take`, `liftedWhileHolding`; `strokeBegan=nil` |
 | Inking | `.ended` or `.interrupted`, no overlay tracking | Settled or MenuWait | `finishInking` |
 | Stroking | `.ended` or `.interrupted` | ReleasePending | `watchRelease` |
 | ReleasePending | tap `.released` | Settled or MenuWait | `strokeEnded` → `finishInking` |
 | ReleasePending | 50 ms poll finds `!LiveInkTap.isButtonDown` | Settled or MenuWait | `endStroke` on each inking overlay, `finishInking` |
 | any inking state | `spaceChanged`, `willSleep`, `sessionDidResignActive`, `screensChanged` with a changed inking frame, `takeChord()` | Settled | `cutInkingShort`: `closeNote` if by the pointer, `stopListening`, `stopInking`. Stroke dropped (`cancelStroke`), no note ([hand-6](plausible-findings-requests-to-live-ink.md#hand-6)) |
 | any inking state | `standAside()` (from `ThumbnailController.onTakesScreen`) | Settled | note hidden (closed if by the pointer), `stopListening`, `stopInking`. No note for ink drawn this hold ([hand-6](plausible-findings-requests-to-live-ink.md#hand-6)) |
-| any inking state | Esc (`cancelHold`), or `.interrupted` while Esc is down | Settled | `stopListening`, `stopInking("esc")`, the hold's note ink removed with the fade, a note opened in the hold closed, `FocusReturn.restore` unless the note has the keys. No note, no ask. The chord's later `.ended` is ignored |
+| any inking state | Esc (`cancelHold`), or `.interrupted` while Esc is down | Settled | `stopListening`, `stopInking("esc")` (pending ink taken back), the hold's joined ink removed with the fade, a note opened in the hold closed, `FocusReturn.restore` unless the note has the keys. No note, no ask. The chord's later `.ended` is ignored |
 | any inking state | `setOn(false)` | Settled | `stopInking`, everything torn down |
 | Idle, Settled, MenuWait | `.ended` or `.interrupted` | — | ignored by `guard isInking` |
 | `finishInking` | no open menus | Settled | `pinOverMenus`, `settleInking(opensNote)` |
@@ -121,11 +122,11 @@ Derived states:
 | any inking state | a display is added | unchanged | `inking` was fixed at `startInking`; the tap swallows clicks on the new display ([hand-12](plausible-findings-requests-to-live-ink.md#hand-12)) |
 | MenuWait | `LiveMenus.close` runs | unchanged | Accessibility reads on the main thread ([hand-13](plausible-findings-requests-to-live-ink.md#hand-13)) |
 
-`finishInking` sets `opensNote` to `noteHangsAtPointer || heardWords` with no new ink, else `drewWhileInking || listening != nil || heardBeforeNote != nil || !chordInterrupted`.
+`finishInking` first commits the pending ink when `chordInterrupted`, and `stopInking` takes back what is left. With ink taken back and no note, listening stops. It then sets `opensNote` to `noteHangsAtPointer || heardWords` with no new ink, else `drewWhileInking || listening != nil || heardBeforeNote != nil || !chordInterrupted`.
 
 **Invariants**
 
-- The tap exists only while inking. Checked by: `stopInking` → `stopTap` (`LiveInk.swift`, `LiveInk+Tap.swift`).
+- The tap exists only while inking. Checked by: `stopInking` → `stopTap` (`LiveInk+Inking.swift`, `LiveInk+Tap.swift`).
 - Inking never covers the stack or the annotator. Checked by: the `mayInk()` gate at `.began` and `standAside()` mid-ink.
 - A chord let go mid-stroke keeps the overlays raised until the button is up. Checked by: `watchRelease`.
 - Ink no ask has been about always has its note. Checked by: nothing; cut-short inking breaks it ([hand-6](plausible-findings-requests-to-live-ink.md#hand-6)).
@@ -134,17 +135,17 @@ Derived states:
 
 **Late and concurrent answers**
 
-- A press again before the button came up: `releaseWatch` invalidated, `LiveInk.swift`.
+- A press again before the button came up: `releaseWatch` invalidated, `LiveInk+Inking.swift`.
 - A stale menu closer from an earlier inking: dropped by `menusWaiting?.inking == inking, inkings == inking, !isInking`, and again in the closure.
 - The two menu-close triggers (the glance `Task` and the 0.8 s `asyncAfter`) run one close: `menusWaiting = nil` after the first.
 - A stroke's release after the chord was let go: `chordChanged(.ended)` checks `inking.contains(where: \.overlay.isTracking)`.
-- `stopInking` always invalidates `releaseWatch` and `fieldTimer` and resets `chordShowsField`.
+- `stopInking` always invalidates `releaseWatch`, `fieldTimer` and `holdTimer`, takes back the pending ink and resets `chordShowsField`.
 - A tap hand-off queued before `stopTap`: dropped by `source != nil` (`LiveInkTap.swift`); `pressedSurface = nil` in `stopTap`; `inking` is empty so `under()` finds nothing.
 - `setOn(false)` does not clear `menusWaiting`, `fieldTimer` or `releaseWatch` unless inking was on; a pending `closeMenus` after off cancels the menus before it checks `isOn`.
 
 ### LiveInk stroke (implicit)
 
-Owner: `LiveInk.swift` (`strokeMoved`) (`strokeEnded`); overlay side `LiveInkOverlay.Canvas` (`LiveInkOverlay+Canvas.swift`). Tests: `LiveInkTests` covers `InkStroke` classification and `markToErase` only.
+Owner: `LiveInk+Inking.swift` (`strokeMoved`) (`strokeEnded`); overlay side `LiveInkOverlay.Canvas` (`LiveInkOverlay+Canvas.swift`). Tests: `LiveInkTests` covers `InkStroke` classification and `markToErase` only.
 
 One press-drag-release on an inking overlay. The canvas collects points; `LiveInk` classifies the stroke (`take`) as an ellipse, an arrow, a tap (pick, erase or miss) or nothing. A short press is a tap and erases the mark under it.
 

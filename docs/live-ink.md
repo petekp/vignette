@@ -15,12 +15,13 @@ The names in brackets are `// MARK:` sections.
 
 | To change | Look in |
 |---|---|
-| The chord, inking, the overlays per screen and Space | `LiveInk.swift` (Inking, Surfaces), `LiveInkOverlay.swift`, `ModifierChord.swift` |
-| Inking over an open menu: the event tap, closing the menu before the note | `LiveInkTap.swift`, `LiveMenus.swift`, `LiveInk.swift` (Inking) |
+| The chord, inking, the overlays per screen and Space | `LiveInk+Inking.swift`, `LiveInk.swift` (Surfaces), `LiveInkOverlay.swift`, `ModifierChord.swift` |
+| Inking over an open menu: the event tap, closing the menu before the note | `LiveInkTap.swift`, `LiveMenus.swift`, `LiveInk+Inking.swift` |
 | What a stroke becomes, and erasing | `InkStroke.swift`, `LiveInk.swift` (Strokes) |
 | How the person's ink looks, and its colour fading as what is behind it changes | `LiveInkHand.swift`, `InkColourFade.swift` |
 | How an agent's shapes look | `LiveInkLight.swift` |
 | The note: opening, placing, sending, handing over to the conversation | `LiveInk.swift` (Asking), `LiveNotePopover.swift`, `LiveAnswerLayout.noteHang`, `WindowRemoval.swift` |
+| The wait before ink joins its note, the light along it, and taking pending ink back | `LiveInkHold.swift`, `LiveInk+Hold.swift`, `LiveInkHoldFill.swift` |
 | The asks: each one's phase, their turns at the responder, which late callbacks they drop, the answer put back after a failure, and each mark's role and the answer it belongs to, which erasing takes away | `LiveAsks.swift`, `LiveInk.swift` (Asking, Answering) |
 | A note sent to a session: its card, its turn, its result card | `LiveInk.swift` (Asking), `LiveNoteCards.swift`, `LiveNoteCardWait.swift`, `LiveNoteCardGroups.swift` |
 | Where an answer's marks and words go on a result card | `ResultCard.swift`, `LiveAnswer.swift` (`cardMarks`), `AgentMarks.swift` (`AgentMark.note`) |
@@ -35,7 +36,7 @@ The names in brackets are `// MARK:` sections.
 | Where the person's note, the reply, labels and pointing marks go | `LiveAnswerLayout.swift` (Pointing, Notes) |
 | The agent pulling focus: rack focus, the tour, the loupe | `LiveFocus.swift`, `LiveInk.swift` (Pulling focus) |
 | The answer's ×, its buttons and Reply's field, pointing at an action | `LiveInk.swift` (Dismissing and actions), `LiveAnswerActions.swift`, `LiveDismissButton.swift` |
-| Marks staying on their window: moving with it, covered by windows in front, fading as it minimises | `LiveWindows.swift` |
+| Marks staying on their window: moving with it, covered by windows in front, fading as it minimises | `LiveWindows.swift`, `LiveWindows+Marks.swift` |
 | The pointer field (the lamp round the pointer) while inking | `PointerField.swift`, `PointerField.metal`, `LiveInk+PointerField.swift` |
 | Whether a session's turn changed what the ink was on | `LiveChange.swift`, `LiveNoteCards.swift` (`look(again:)`, which compares the notes on one window), `LiveNoteCards+Before.swift` (`before`) |
 

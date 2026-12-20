@@ -179,7 +179,7 @@ final class LiveInkOverlay: NSPanel {
 @MainActor
 final class LiveMarksLayer: CALayer {
     @MainActor
-    private struct Drawn {
+    struct Drawn {
         /// Faded as its window minimises or shrinks past it (`LiveWindows`).
         let holder = CALayer()
         /// Inside the holder: dimmed for a tap's preview.
@@ -196,7 +196,7 @@ final class LiveMarksLayer: CALayer {
         var finished = false
     }
 
-    private var drawn: [Mark.ID: Drawn] = [:]
+    private(set) var drawn: [Mark.ID: Drawn] = [:]
     private var previewing: Preview?
     private var markStyle: MarkStyle?
     private let scale: CGFloat

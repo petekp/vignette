@@ -56,8 +56,8 @@ def wait_ink(app, test, what, timeout=15):
 
 
 def launch(app, **env):
-    """Live ink on and Send with no grace."""
-    app.write_settings(liveInk=True, debug=True, ui={'sendGraceSeconds': 0})
+    """Live ink on, Send with no grace, and ink that joins its note as the pen lifts."""
+    app.write_settings(liveInk=True, debug=True, ui={'sendGraceSeconds': 0, 'liveInkHoldSeconds': 0})
     start(app, **env)
 
 
