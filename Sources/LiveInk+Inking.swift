@@ -28,8 +28,9 @@ extension LiveInk {
     private func startInking() {
         let began = Date()
         keysDown = began
+        // Pressed again before the button came up, the hold goes on with its pending ink.
+        if !isInking { hold = LiveInkHold() }
         isInking = true
-        holdInk = []
         noteBeforeHold = note.map { ($0, $0.content.field.stringValue, notePlace) }
         escapeAfterRelease = nil
         inkings += 1
@@ -52,9 +53,11 @@ extension LiveInk {
         Log.write("[live-ink] inking")
     }
 
-    /// With `keepingInkAboveMenus`, ink drawn over a menu stays above it, on surfaces kept at the inking
-    /// level, until `pinOverMenus`; else it goes onto its windows now.
+    /// The pending ink goes back (`takeBackHeldInk`). With `keepingInkAboveMenus`, ink drawn over a
+    /// menu stays above it, on surfaces kept at the inking level, until `pinOverMenus`; else it goes onto
+    /// its windows now.
     func stopInking(because reason: String, keepingInkAboveMenus: Bool = false) {
+        let tookBack = takeBackHeldInk()
         hover(at: nil)
         isInking = false
         releaseWatch?.invalidate()
@@ -73,13 +76,14 @@ extension LiveInk {
         } else {
             pinOverMenus()
         }
-        closeEmpty(fade: 0)
+        closeEmpty(fade: tookBack ? LiveMarksLayer.removalFade : 0)
         Log.write("[live-ink] stopped: \(reason)")
     }
 
     func strokeMoved(_ points: [CGPoint]) {
         if let last = points.last { showFieldForChord(); noteMayMove(from: last) }
         if let first = points.first, strokeBegan == nil {
+            pressedWhileHolding()
             strokeBegan = Date()
             strokeScreenDiagonal = Self.screenDiagonal(at: first)
         }
@@ -95,27 +99,28 @@ extension LiveInk {
     }
 
     func strokeEnded(_ points: [CGPoint], on surface: Surface) {
-        let before = newInk.count
         take(InkHand.trailing(points, length: longestLine(for: points, ui: Settings.shared.data.ui)), on: surface, among: inking)
+        liftedWhileHolding()
         strokeBegan = nil
         strokeScreenDiagonal = nil
-        if newInk.count > before, let extent = newInk.last?.shapeExtent {
-            prefetch(at: CGPoint(x: extent.midX, y: extent.midY))
-            showNoteWhileListening()
-        }
         // The mark the preview was on has gone, or a stroke was drawn; the next move shows it again.
         hover(at: nil)
         if releaseWatch != nil { finishInking() }
     }
 
-    /// The chord was let go: inking stops, and the new ink gets its note, with the keys. A chord cut
-    /// short by a key, as a shortcut's start, gives the note the keys only when ink was drawn.
+    /// The chord was let go: inking stops, the pending ink goes back, and the ink that joined the note
+    /// in this hold or before it gets its note, with the keys. Words heard for ink that went back go with
+    /// it, since they waited for its note. A chord cut short by a key, as a shortcut's start, commits the
+    /// pending ink instead, and gives the note the keys only when ink was drawn.
     ///
     /// A menu still open would take the note's keys, so it is closed first (`LiveMenus`), once the
     /// picture of the ink drawn on it is captured, and the note opens after. When it does not close, the
     /// note opens without the keys.
     private func finishInking() {
+        if chordInterrupted { commitHeldInk(finishing: Self.fillFinish) }
+        let tookBack = !hold.pending.isEmpty
         stopInking(because: chordInterrupted ? "a key cut the chord short" : "the chord was let go", keepingInkAboveMenus: true)
+        if tookBack, note == nil { stopListening() }
         let opensNote = newInk.isEmpty ? noteHangsAtPointer || heardWords
             : drewWhileInking || listening != nil || heardBeforeNote != nil || !chordInterrupted
         drewWhileInking = false

@@ -6,7 +6,7 @@ and ends, typing over it, and what the agent gets.
 
 | Part | Where |
 | --- | --- |
-| Opening the note while the chord is held | `LiveInk+Listening.swift` (`heard`, `showNoteWhileListening`, `listen(into:)`) |
+| Opening the note while the chord is held | `LiveInk+Listening.swift` (`heard`, `listen(into:)`), `LiveInk+Hold.swift` (`commitHeldInk`) |
 | The note by the pointer, before any ink | `LiveInk+Note.swift` (`showNoteOnTheVoice`, `noteMayMove`), `LiveNotePopover+Place.swift` (`pointerPlace`) |
 | The pointer field's light following the voice | `PointerFieldMotion.swift` (`hear`, `voice`), `PointerField.swift` (`ringVoice`) |
 | The note's side: starting, words, levels, the end | `LiveNotePopover+Voice.swift` |
@@ -26,9 +26,9 @@ pointer, to its right where it fits, then its left, below or above. The chord al
 since the person may be about to draw in silence. When the pointer or the pen comes within half that
 distance of the note, the note slides out of its way on a spring and keeps its side while it fits.
 
-A stroke that ends while live ink listens moves the note to that ink, or opens it there when nothing
-has been heard yet. A later stroke moves it to the newest ink, as the release does. The chord's
-release gives the note the keys. A menu still open waits for the release, which closes it first.
+Ink that joins its note, once the pen holds still (`docs/live-ink-note.md`), moves the note to that
+ink, or opens it there when nothing has been heard yet. Words heard while ink is pending open
+nothing by the pointer: they wait for that note. The chord's release gives the note the keys. A menu still open waits for the release, which closes it first.
 While it listens the words show at full strength, keys or not, and the empty note shows no prompt.
 Esc while the chord is held cancels the hold: the microphone stops, the words heard go, and a note
 opened in this hold closes with the ink drawn in it (`docs/live-ink-esc.md`).

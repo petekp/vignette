@@ -61,7 +61,8 @@ The chord, the pointer field, and how the person's ink and an agent's shapes are
   on from where it is. `LiveInk.hands` keeps each mark's `InkHand`, its widths and where each point
   sits on the shape, for as long as the mark is on the screen. A mark no hand drew, such as an
   answer's mark the person picked, gets an even hand that starts at its upper left (`InkHand.even`)
-  and draws itself on.
+  and draws itself on. Ink drawn with the chord held is pending until the pen holds still, and a
+  light runs back along it meanwhile (`docs/live-ink-note.md`).
 - A stroke has one colour along its whole length, chosen from what is behind it (`InkContrast`,
   `InkBackdrop`). Its first colour shows at once. A change, when the screen is read again or the pen
   crosses onto other content, fades over `ui.inkGelColourFade` (0.5 s) on a critically damped spring

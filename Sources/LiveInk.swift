@@ -4,8 +4,8 @@ import AppKit
 /// (docs/live-ink-integration-2026-10-04.md). A loop becomes an ellipse and any other stroke an
 /// arrow, in the person's colour, and a tap on a mark erases it. The marks stay where they were drawn,
 /// on the Space they were drawn on, until they are erased or cleared, live ink is turned off, or
-/// Vignette quits. Letting go of the chord after drawing opens a note beside the new ink, and Return
-/// there asks `LiveResponder` about it; the answer is drawn on the screen as marks in the agent's
+/// Vignette quits. The pen held still after drawing, the chord down, opens a note beside the new ink,
+/// and Return there asks `LiveResponder` about it; the answer is drawn on the screen as marks in the agent's
 /// colour, which erase and clear as the person's do.
 @MainActor
 final class LiveInk {
@@ -111,9 +111,11 @@ final class LiveInk {
     var escapeRepeats: Timer?
     /// Keeps Esc live ink's from the chord's release until the person goes elsewhere.
     var escapeAfterRelease: LiveEscapeAfterRelease?
-    /// The marks drawn or picked since the chord last went down, and the note up then with its words
-    /// and place, which Esc during the hold leaves as they were.
-    var holdInk = Set<Mark.ID>()
+    /// The marks drawn or picked since the chord last went down, which join the note once the pen is
+    /// still (`LiveInkHold`), and the note up then with its words and place, which Esc during the hold
+    /// leaves as they were.
+    var hold = LiveInkHold()
+    var holdTimer: Timer?
     var noteBeforeHold: (note: LiveNotePopover, words: String, place: PopoverPlace?)?
     /// The note is sent because the person stopped talking (`liveInkSendWhenQuiet`).
     var sendingOnRelease = false
@@ -134,17 +136,17 @@ final class LiveInk {
     private var stepClicks: Any?
     var tourRunning: Bool { focusRun != nil || stepClicks != nil }
     /// Marks that draw themselves on at the next `showMarks`.
-    private var drawingOn = Set<Mark.ID>()
+    var drawingOn = Set<Mark.ID>()
     /// The answer's shapes whose window was dark behind them when it was captured, which are drawn
     /// as light on dark (`LightMarkLayer`).
     private var overDark = Set<Mark.ID>()
     /// How the person's hand drew each of their marks, so it is drawn as their ink.
     private var hands: [Mark.ID: InkHand] = [:]
     /// What a tap where the pointer is would do, shown while inking.
-    private var preview: LiveMarksLayer.Preview?
+    var preview: LiveMarksLayer.Preview?
     /// The mark a tap just made the person's: no preview shows a tap erasing it until the pointer
     /// has left it.
-    private var justPicked: Mark.ID?
+    var justPicked: Mark.ID?
 
     /// A note going to a session: the picture the session is sent, and the card the note becomes,
     /// the window without the ink, with the ink and the words as its drawing.
@@ -276,9 +278,11 @@ final class LiveInk {
     /// command does, whether the stack or the annotator is up or not.
     @discardableResult
     func take(_ points: [CGPoint]) -> Outcome {
+        pressedWhileHolding()
         let active = activeSurfaces()
         let start = points.first.flatMap { point in active.first { $0.overlay.globalFrame.contains(point) } }
         let outcome = take(points, on: start ?? active.first, among: active)
+        liftedWhileHolding()
         closeEmpty(fade: LiveMarksLayer.removalFade)
         return outcome
     }
@@ -327,6 +331,7 @@ final class LiveInk {
             },
             "windows": windows.stateJSON,
             "new": newInk.count,
+            "held": hold.pending.count,
             "steps": stepClicks == nil ? 0 : steps.count + 1,
             "focus": focusRun.map { run -> Any in
                 ["stop": run.index + 1, "stops": run.stops.count, "zoom": run.stops.indices.contains(run.index) && run.stops[run.index].first?.focus?.zoom == true]
@@ -403,12 +408,11 @@ final class LiveInk {
     }
 
     /// Records when `mark` was drawn: from the stroke's first move to now, and that it is the note's
-    /// ink. With the stroke's `points`, it also records the hand that drew it, and the mark eases onto
-    /// its shape from them.
-    private func stroked(_ mark: Mark, by points: [CGPoint]? = nil) {
+    /// ink, or with the chord held, that it is pending (`LiveInkHold`). With the stroke's `points`, it
+    /// also records the hand that drew it, and the mark eases onto its shape from them.
+    func stroked(_ mark: Mark, by points: [CGPoint]? = nil, picking: LiveInkHold.Picked? = nil) {
         strokeTimes[mark.id] = (strokeBegan ?? Date(), Date())
-        if isInking { holdInk.insert(mark.id) }
-        _ = asks.reduce(.drew(mark.id))
+        if isInking { hold.drew(mark.id, picking: picking) } else { _ = asks.reduce(.drew(mark.id)) }
         if let points, let hand = InkHand(raw: points, mark: mark, feel: Settings.shared.data.ui.inkHandFeel) {
             hands[mark.id] = hand
             drawingOn.insert(mark.id)
@@ -417,7 +421,7 @@ final class LiveInk {
 
     /// Puts a mark the person drew on the window under it, or on `surface` where there is none. Drawn
     /// over a menu while inking, it stays on `surface` until the menu has closed (`overMenus`).
-    private func place(_ mark: Mark, on surface: Surface, among: [Surface], markStyle: MarkStyle) {
+    func place(_ mark: Mark, on surface: Surface, among: [Surface], markStyle: MarkStyle) {
         let target = windows.target(under: LiveWindows.point(of: mark))
         if isInking, let extent = mark.shapeExtent, LiveMenus.open().contains(where: { $0.frame.intersects(extent) }) {
             overMenus.insert(mark.id)
@@ -495,19 +499,6 @@ final class LiveInk {
         windows.preview(next)
     }
 
-    /// Makes an answer's loop or arrow the person's own, drawn again in their colour, so the next ask
-    /// is about what it points at. An answer that loops two candidates asks which one, and a tap picks
-    /// it; the rest of the answer stays until that ask.
-    private func pick(_ mark: Mark, on surface: Surface, among: [Surface]) {
-        let own = Mark(geometry: mark.geometry)
-        stroked(own)
-        // Shown in the person's colour already when the pointer rested on it first.
-        if preview != .pick(mark.id) { drawingOn.insert(own.id) }
-        justPicked = own.id
-        place(own, on: surface, among: among, markStyle: Settings.shared.data.ui.markStyle)
-        remove([mark.id])
-    }
-
     /// The marks a tap at `point` may erase, the topmost last: those on the surface, and those on the
     /// window under the tap that show, since a window in front covers the rest.
     private func erasable(at point: CGPoint, on surface: Surface) -> [Mark] {
@@ -518,11 +509,12 @@ final class LiveInk {
     /// Takes marks off every surface and window, and they lose their part in the asks.
     func remove(_ ids: Set<Mark.ID>) {
         takeOff(ids)
+        hold.removed(ids)
         run(asks.reduce(.removed(ids)))
     }
 
     /// Takes marks off every surface and window, without a word to the asks.
-    private func takeOff(_ ids: Set<Mark.ID>) {
+    func takeOff(_ ids: Set<Mark.ID>) {
         for surface in surfaces { surface.marks.removeAll { ids.contains($0.id) } }
         asideOnScreen.removeAll { ids.contains($0.id) }
         windows.remove(ids)
@@ -536,7 +528,7 @@ final class LiveInk {
 
     /// Adds `mark` to `surface`, and to each other one of `among` whose screen it draws on: its stroke,
     /// its arrowhead, its edge and its shadows, which reach less than `Mark.shadowSize` past the edge.
-    private func add(_ mark: Mark, on surface: Surface, among: [Surface], markStyle: MarkStyle) {
+    func add(_ mark: Mark, on surface: Surface, among: [Surface], markStyle: MarkStyle) {
         let drawn = Self.shapeExtent(of: mark, markStyle: markStyle) ?? .null
         for other in among where other === surface || other.overlay.globalFrame.intersects(drawn) {
             other.marks.append(mark)
@@ -549,8 +541,8 @@ final class LiveInk {
     /// Vignette's.
     var ink: [Mark] { asks.ink(among: shownMarks) }
 
-    /// The person's marks no ask has been about yet, oldest first.
-    var newInk: [Mark] { asks.newInk(among: shownMarks) }
+    /// The person's marks no ask has been about yet, oldest first, but for the pending ink.
+    var newInk: [Mark] { asks.newInk(among: shownMarks).filter { !hold.isPending($0.id) } }
 
     var answerSizes: LiveAnswerLayout.Sizes { LiveAnswerLayout.Sizes(ui: Settings.shared.data.ui) }
 

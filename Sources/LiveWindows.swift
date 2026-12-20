@@ -219,9 +219,8 @@ final class LiveWindows {
         }
     }
 
-    func preview(_ preview: LiveMarksLayer.Preview?) {
-        for window in windows.values { window.overlay.marks.preview(preview) }
-    }
+    /// Each window's marks.
+    var marksLayers: [LiveMarksLayer] { windows.values.map(\.overlay.marks) }
 
     func show(markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, pulsing: Set<Mark.ID>,
               finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = [], hands: [Mark.ID: InkHand] = [:]) {
