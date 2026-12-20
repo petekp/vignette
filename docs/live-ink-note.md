@@ -53,13 +53,13 @@ The note that ink gets, where it hangs, speaking while drawing, and the numbers 
   ink, as a card (`docs/live-ink-sessions.md`). A session can take the note before the handover is done (about 40 ms in
   the VM). The handover then stops, and the note itself leaves with the ink, on the conversation's
   timing (`LiveMarksLayer.popoverLeave`).
-- Ink joins its note once the pen has been still for `ui.liveInkHoldSeconds` (2 s) with the chord
+- Ink joins its note once the pen has been still for `ui.liveInkHoldSeconds` (1.2 s) with the chord
   held (`LiveInkHold`, `LiveInk+Hold.swift`, `LiveInkHoldTests`). Until then the ink is pending. It
   is drawn, but no ask is about it, and `newInk` leaves it out. When the pen lifts, light runs back
   along the pending ink for those seconds (`HoldFillBand`, `LiveMarksLayer.fillHeld`). It goes
   through the newest stroke first, each from where the pen lifted to where it landed. Each stroke
   takes a share of the time in proportion to its length. With Reduce Motion on, the ink brightens
-  evenly instead. The 2 s is a wait, not a motion, so the motion setting does not scale it.
+  evenly instead. The 1.2 s is a wait, not a motion, so the motion setting does not scale it.
   Pressing again stops the wait, and the light fades over 0.2 s. The next lift starts the wait
   again, over all the pending ink. When the wait runs out, the ink joins the note: the note opens on
   it without the keys, or slides to it, and the light fades over 0.6 s. A menu still open holds the
