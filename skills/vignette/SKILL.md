@@ -3,7 +3,7 @@ name: vignette
 description: >-
   Show the user an image through Vignette, the screenshot tool on this Mac, and read back what they drew on it. Use when you want the user to see a screenshot or rendering you produced (a browser capture, screencapture, a before-and-after), when they ask to see what something looks like, or when you need their circled answer. Also use it when a message contains "From Vignette:": the user sent you a screenshot they drew on, and you can answer with a drawing. Not for images the user captured themselves; Vignette already shows those.
 metadata:
-  version: "47"
+  version: "48"
 ---
 
 # Vignette
@@ -144,6 +144,12 @@ file's path, or the JSON itself, in the fractions `--marks` uses:
 - Answer on the user's own screenshot with `show`.
 - `open -g "vignette://comments?file=$file"` reads a card's pins and comments back (`references/comments.md`).
 
+## Ask the user to choose
+
+Add `--decision` to `push add` or `scripts/reply --marks`, or `"decision"` to a live ink answer.
+The user picks, draws and comments; Send brings it back in one line. `references/decisions.md`
+has the format.
+
 ## When the user sends you a drawing
 
 The user can hand you a drawing from Vignette's editor. It arrives in your session as one line.
@@ -283,8 +289,8 @@ sh "<this skill's folder>/scripts/reply" --ticket "<folder>/ticket.json" --answe
   corner and the marks that have a box.
 
 When you need their decision to go on, end your turn and ask with `--answer`, not with a question
-tool or a wait in your session: they are looking at the window, not your session. Put the question
-in `say` and mark the choices on screen. Their Reply comes back as their next message.
+tool or a wait in your session: they are looking at the window, not your session. Put the choices
+in the answer's `"decision"`. Their pick arrives as their next message.
 
 ## Read back what they drew
 

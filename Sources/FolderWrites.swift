@@ -55,37 +55,49 @@ final class FolderWrites {
     /// which is what puts the badge on its card, and `session=` beside it, which is where Reply goes, and `title=` and `description=` beside them. `marks=` joins the screenshot's drawing before the card appears, so the
     /// user opens the agent's drawing and edits it like their own.
     func add(_ request: CommandRequest) {
+        // A push that asks a question has a binary waiting for its answer (`PushCommand`).
+        func refuse(_ code: CommandError, _ detail: String) {
+            if let id = request.decision { PushCommand.answer(id, .init(accepted: false, error: detail)) }
+            Commands.error("add", code, detail)
+        }
         let watchFolder = callbacks.folder()
-        guard let source = request.files.first else { Commands.error("add", .missingFile, "no file given"); return }
-        guard FileManager.default.fileExists(atPath: source.path) else { Commands.error("add", .missingFile, source.path); return }
-        guard Commands.isReadableImage(source) else { Commands.error("add", .unreadableImage, source.path); return }
+        guard let source = request.files.first else { refuse(.missingFile, "no file given"); return }
+        guard FileManager.default.fileExists(atPath: source.path) else { refuse(.missingFile, source.path); return }
+        guard Commands.isReadableImage(source) else { refuse(.unreadableImage, source.path); return }
         var marks: [AgentMark] = []
         if let value = request.marks {
             // Checked before anything is copied: a push with bad marks is one error line and no file.
-            do { marks = try AgentMark.parse(value) } catch { Commands.error("add", .invalidMarks, "\(error)"); return }
+            do { marks = try AgentMark.parse(value) } catch { refuse(.invalidMarks, "\(error)"); return }
         }
         var pins: [AgentPin] = []
         if let value = request.pins {
-            do { pins = try AgentPin.parse(value) } catch { Commands.error("add", .invalidPins, "\(error)"); return }
+            do { pins = try AgentPin.parse(value) } catch { refuse(.invalidPins, "\(error)"); return }
+        }
+        var decision: Decision?
+        if let id = request.decision {
+            switch PushCommand.pushedDecision(id, marks: marks.count) {
+            case .success(let read): decision = read
+            case .failure(let problem): refuse(.invalidDecision, "\(problem)"); return
+            }
         }
         let inFolder = Commands.policyError(for: source, watchFolder: watchFolder, debug: false) == nil
         guard !inFolder || Agent.of(source) != nil else {
-            Commands.error("add", .unsupportedType, "\(source.lastPathComponent) is the user's own screenshot; vignette://show points them at it"); return
+            refuse(.unsupportedType, "\(source.lastPathComponent) is the user's own screenshot; vignette://show points them at it"); return
         }
         // An answer needs a pin to answer, which only a file already in the folder can hold.
         let current = inFolder ? ScreenshotKey(resolving: source, in: watchFolder).flatMap(callbacks.currentDrawing) : nil
         if let problem = AgentPin.problem(pins, on: current, name: source.lastPathComponent) {
-            Commands.error("add", .invalidPins, problem); return
+            refuse(.invalidPins, problem); return
         }
         var destination = source
         if !inFolder {
             guard ScreenshotWatcher.isCandidate(source.lastPathComponent) else {
-                Commands.error("add", .unsupportedType, "\(source.lastPathComponent): needs a png, jpg, jpeg, or heic name without \(Config.annotatedSuffix)"); return
+                refuse(.unsupportedType, "\(source.lastPathComponent): needs a png, jpg, jpeg, or heic name without \(Config.annotatedSuffix)"); return
             }
             // `Agent reply <uuid>.png` is the one name Vignette writes itself. A copy landing on it
             // would have no reply record, and `isVisible` fails closed, so it would never be shown.
             guard ReplyProtocol.replyID(fromFileName: source.lastPathComponent) == nil else {
-                Commands.error("add", .unsupportedType, "\(source.lastPathComponent): that name belongs to an agent reply"); return
+                refuse(.unsupportedType, "\(source.lastPathComponent): that name belongs to an agent reply"); return
             }
             destination = Commands.destination(for: source, in: watchFolder) { FileManager.default.fileExists(atPath: $0.path) }
         }
@@ -100,17 +112,21 @@ final class FolderWrites {
                 try FileManager.default.copyItem(at: source, to: destination)
             } catch {
                 pendingAdds[key] = nil
-                Commands.error("add", .writeFailed, "\(destination.path): \(error.localizedDescription)"); return
+                refuse(.writeFailed, "\(destination.path): \(error.localizedDescription)"); return
             }
         }
         writtenAt = now()
         let origin = Agent.pushOrigin(agent: request.agent, session: request.session)
         let title = recordAgent(of: request, origin: origin, on: key, at: destination)
+        if let decision {
+            Agent.record(decision: DecisionCard(decision: decision, areas: DecisionCard.areas(of: marks), asked: Date()), on: destination)
+        }
         // The agent saw the drawing only when the file had none before this push.
         let agentsDrawing = origin != nil && (callbacks.storedDrawing(key)?.isEmpty ?? true)
         guard !marks.isEmpty || !pins.isEmpty else {
             recordSentDrawing(of: key, at: destination, agentsDrawing)
             presentAdd(key)
+            accept(request)
             Commands.ok("add", "\(name)\(inFolder ? " already in the watch folder" : "")\(detail(request, origin, titled: title.value != nil))")
             return
         }
@@ -122,14 +138,21 @@ final class FolderWrites {
             case .success(let joined):
                 if from == nil, let origin { nameJoinedComments(of: origin, on: key, at: destination) }
                 recordSentDrawing(of: key, at: destination, agentsDrawing)
+                accept(request)
                 Commands.ok("add", "\(name)\(detail(request, origin, titled: title.value != nil)) marks=\(joined.marks)\(pins.isEmpty ? "" : " pins=\(joined.pins)")")
             case .failure(let failure):
                 Agent.forgetSentDrawing(on: destination)
-                Commands.error("add", failure.code, "\(name): the image is in the folder, its marks are not: \(failure)")
+                if decision != nil { Agent.record(decision: nil, on: destination) }
+                refuse(failure.code, "\(name): the image is in the folder, its marks are not: \(failure)")
             }
             pendingAdds[key]?.addingMarks = false
             presentAdd(key)
         }
+    }
+
+    /// Tells a push's waiting binary its decision is on the card.
+    private func accept(_ request: CommandRequest) {
+        if let id = request.decision { PushCommand.answer(id, .init(accepted: true)) }
     }
 
     /// Records the drawing a push that names its session sent, so Reply can tell the person changed

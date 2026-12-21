@@ -17,6 +17,7 @@ extension AnnotationController {
         editor.setSize(container.bounds.size, picture: picture)
         toolbar.follow(top: barTop, center: zoom.barCenter, fitted: zoom.fitted)
         placeTitle(frame: frame)
+        placeDecision(beside: frame)
         onFrame?(frame)
     }
 

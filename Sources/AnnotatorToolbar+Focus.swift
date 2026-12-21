@@ -36,7 +36,7 @@ extension AnnotatorToolbar {
         guard model.controls.contains(.message) else { return }
         if !model.message.isEmpty { caretToEnd() }
         focus(on: .message)
-        if !panel.isKeyWindow { panel.caretToEnd = false }
+        if !fieldPanel.isKeyWindow { fieldPanel.caretToEnd = false }
     }
 
     /// A pick in the target's menu chooses whom to write to, so the message field takes the keys as a
@@ -50,10 +50,10 @@ extension AnnotatorToolbar {
     /// The caret goes after the field's words, where typing goes on from them. AppKit selects them all
     /// when the field takes the keys, and the first letter typed would replace them.
     private func caretToEnd() {
-        if panel.isKeyWindow, let text = panel.firstResponder as? NSTextView {
+        if fieldPanel.isKeyWindow, let text = fieldPanel.firstResponder as? NSTextView {
             text.setSelectedRange(NSRange(location: (text.string as NSString).length, length: 0))
         } else {
-            panel.caretToEnd = true
+            fieldPanel.caretToEnd = true
         }
     }
 
@@ -62,13 +62,13 @@ extension AnnotatorToolbar {
     /// the panel did not become key: the focus is let go then, so Tab, Space, Left and Right stay
     /// the image's, and a later offer tries again.
     func typeOnOpen() -> Bool {
-        guard model.controls.contains(.message), model.focus == nil, !panel.isKeyWindow else { return false }
+        guard model.controls.contains(.message), model.focus == nil, !fieldPanel.isKeyWindow else { return false }
         if !model.message.isEmpty { caretToEnd() }
         focus(on: .message)
-        guard panel.isKeyWindow else {
+        guard fieldPanel.isKeyWindow else {
             Log.write("[annotate] message field did not get the keys")
             model.focus = nil
-            panel.caretToEnd = false
+            fieldPanel.caretToEnd = false
             return false
         }
         model.tookKeysOnOpen = true
@@ -88,11 +88,15 @@ extension AnnotatorToolbar {
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let character = HeldToolLetter.character(EditorCore.Key(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers),
                                                  EditorCore.Modifiers(eventFlags: event.modifierFlags.rawValue))
-        let composing = (panel.firstResponder as? NSTextView)?.hasMarkedText() == true
+        let composing = (fieldPanel.firstResponder as? NSTextView)?.hasMarkedText() == true
         let untouched = model.tookKeysOnOpen && model.messageAsOpened && !composing
-        if untouched, modifiers.isDisjoint(with: [.shift, .control, .option, .command]),
-           let key = EditorCore.Key(keyCode: event.keyCode, characters: nil), let page = EditorCore.Page(key) {
+        let plain = modifiers.isDisjoint(with: [.shift, .control, .option, .command])
+        if untouched, plain, let key = EditorCore.Key(keyCode: event.keyCode, characters: nil), let page = EditorCore.Page(key) {
             onPage?(page, event.isARepeat)
+            return true
+        }
+        if untouched, plain, model.decides, let key = EditorCore.Key(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers),
+           onDecisionKey?(key) == true {
             return true
         }
         switch model.toolLetter.key(character, isRepeat: event.isARepeat, canHold: untouched, tool: model.tool) {
@@ -102,7 +106,7 @@ extension AnnotatorToolbar {
             return true
         case .type(let before):
             onTool?(before)
-            if let held = heldLetter { panel.replay(held) }
+            if let held = heldLetter { fieldPanel.replay(held) }
             heldLetter = nil
             return false
         case .pass:
@@ -119,10 +123,10 @@ extension AnnotatorToolbar {
     }
 
     func focus(on control: Model.Control?) {
-        let typing = model.focus == .message && panel.isKeyWindow
+        let typing = model.focus == .message && fieldPanel.isKeyWindow
         model.focus = control
         if control == .message {
-            panel.takeKeys()
+            fieldPanel.takeKeys()
             model.askForMessage()
         } else if typing {
             onMessageEnd?()

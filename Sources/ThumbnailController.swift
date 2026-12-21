@@ -83,7 +83,9 @@ final class ThumbnailController {
     /// The card the run has open, kept here because a lone thumbnail leaves the model once the annotator shows.
     private var sessionCard: Card?
     private var annotating: Card? { run.isActive ? sessionCard : nil }
-    private var annotationFrame: NSRect = .zero
+    var annotationFrame: NSRect = .zero
+    /// The column slid off the screen's edge for an open card that asks, which the rail stands beside.
+    var steppedAside = false
     /// The editor's card and its offscreen slot as the column slides out.
     private var leavingWithColumn: (id: UUID, to: NSRect)?
     /// The editor's marks as its park left them, until the flight home has taken their texts. The
@@ -168,7 +170,7 @@ final class ThumbnailController {
     func screensChanged() {
         defer {
             dim.refit(to: screen)
-            if let card = annotating { onAnnotatorRefit?(targetFrame(for: currentCard(card)), annotatorRoom) }
+            if let card = annotating { onAnnotatorRefit?(targetFrame(for: currentCard(card)), annotatorRoom(for: currentCard(card))) }
         }
         guard visible else { return }
         if pinnedDisplay != nil { pinnedDisplay = screen.displayNumber }
@@ -623,7 +625,8 @@ final class ThumbnailController {
         let size = layout.cardSize(for: pointSize)
         guard let image = Thumbnailer.image(at: url, maxPixel: thumbnailPixels(size: size, pointSize: pointSize), space: screenSpace) else { return nil }
         return Card(id: UUID(), shot: Screenshot(key: key), image: image, pointSize: pointSize, size: size,
-                    agent: Agent.of(url), sender: Agent.sender(of: url), duration: Thumbnailer.duration(of: url), sent: sent(of: url))
+                    agent: Agent.of(url), sender: Agent.sender(of: url), duration: Thumbnailer.duration(of: url), sent: sent(of: url),
+                    asks: DecisionCard.asks(at: url))
     }
 
     /// The Copied notice over the cards themselves. With nothing on screen, the first of them comes
@@ -751,9 +754,7 @@ final class ThumbnailController {
         // the slot it has now.
         let leaving = preparedCard(in: effects)
         let slot = leaving.map { cardFrame(of: $0) }
-        if leaving != nil || releasesRoom(effects) {
-            makeRoom(besides: leaving.map { targetFrame(for: $0) }, animated: true)
-        }
+        if leaving != nil || releasesRoom(effects) { makeRoom(for: leaving) }
         for effect in effects { follow(effect) { perform(effect, leaving: slot) } }
         // A press held for, or handed to, an image that is no longer on its way in or in the editor.
         if let key = flightPress.key, key != keyInEditor {
@@ -814,7 +815,7 @@ final class ThumbnailController {
             parkedMarks = nil
             flights.annotatorStoppedDrawing()   // it draws this image from here, so not the one leaving
             shownCardOpens(card, opening: opening)
-            onAnnotatorPrepare?(card.shot, opening, target, annotatorRoom)
+            onAnnotatorPrepare?(card.shot, opening, target, annotatorRoom(for: card))
             var from = slot ?? cardFrame(of: card)
             if model.offscreen.contains(card.id) { from = layout.offscreen(from) }
             // A capture starts where it was taken, looking like the screen there. The flight is
@@ -1011,53 +1012,6 @@ final class ThumbnailController {
         editor.adopt(from: flying)
     }
 
-    private func targetFrame(for card: Card) -> NSRect {
-        layout.annotationFrame(for: card.pointSize, visibleFrame: annotatorRoom, below: annotatorBelow()) { [annotatorAbove] in
-            annotatorAbove(card.shot, $0)
-        }
-    }
-
-    /// The rect the annotator fits and grows within. The recent stack keeps a strip of the screen
-    /// on the right, so a wide image opens and zooms beside the cards instead of over them; a lone
-    /// thumbnail leaves the panel when the annotator opens and reserves nothing.
-    private var annotatorRoom: NSRect {
-        guard visible, model.isStack else { return screen.visibleFrame }
-        return layout.annotatorRoom(visibleFrame: screen.visibleFrame)
-    }
-
-    func annotatorRefitted(_ frame: NSRect) { annotationFrame = frame }
-
-    /// The annotator's frame moved: a zoom step, or the fit it makes on its way out. The stack
-    /// follows it straight rather than through a spring of its own, so the two move together and a
-    /// frame that has grown never reaches a card that has not narrowed yet.
-    func annotatorFrameMoved(_ frame: NSRect) {
-        makeRoom(besides: frame, animated: false)
-    }
-
-    /// How wide the stack is drawn: the widest that still clears the annotator's frame by the gap,
-    /// down to `ui.stackMinScale`, and back to full width when nothing is beside it.
-    private func makeRoom(besides frame: NSRect?, animated: Bool) {
-        guard visible, model.isStack else { return }
-        let wanted = frame.map { layout.widthScale(clearing: $0, visibleFrame: screen.visibleFrame) } ?? 1
-        // In hundredths: a zoom moves the frame at every display refresh, and a step under two
-        // points of a card's width is not worth laying the column out for. Rounded down, so the
-        // gap the stack keeps is never smaller than the one asked for.
-        let next = min(1, (wanted * 100).rounded(.down) / 100)
-        guard abs(next - model.widthScale) > 0.0001 else { return }
-        var transaction = Transaction(animation: animated ? Anim.spring(ui.relayoutDuration) : nil)
-        transaction.disablesAnimations = !animated
-        // Narrower cards are a shorter column; the panel keeps the height it has at rest. The
-        // scroll follows the column's height, so the cards in view stay in view and the column
-        // comes back to the same place when the stack widens again.
-        let before = drawnContentHeight
-        withTransaction(transaction) {
-            model.widthScale = next
-            let after = drawnContentHeight
-            let followed = before > 0 ? model.scroll * after / before : model.scroll
-            model.scroll = min(followed, max(0, after - model.viewport))
-        }
-    }
-
     private func cardFrame(of card: Card) -> NSRect {
         guard let index = model.cards.firstIndex(where: { $0.id == card.id }) else { return annotationFrame }
         return cardFrame(index)
@@ -1157,7 +1111,7 @@ final class ThumbnailController {
         let space = screenSpace
         let card = Card(id: UUID(), shot: shot, image: Thumbnailer.cached(at: shot.url, maxPixel: maxPixel, space: space),
                         pointSize: header.size, size: size, agent: Agent.of(shot.url), sender: Agent.sender(of: shot.url), duration: header.duration,
-                        sent: sent(of: shot.url))
+                        sent: sent(of: shot.url), asks: DecisionCard.asks(at: shot.url))
         if card.image == nil {
             Thumbnailer.loadCard(at: shot.url, maxPixel: maxPixel, space: space, caches: caches, current: { [weak self] in
                 self?.model.cards.first { $0.id == card.id }?.shot.url
@@ -1367,7 +1321,7 @@ final class ThumbnailController {
             if scrollsHome { model.scroll = 0 }
         }
         orderPanelIn()
-        springLifts(lift, from: now, first: { [weak self] in self?.model.offscreen.subtract(ids) }) { [weak self] in
+        springLifts(lift, from: now, first: { [weak self] in if self?.steppedAside == false { self?.model.offscreen.subtract(ids) } }) { [weak self] in
             // The oldest card leaves the top with its transition, once the column is moving.
             guard let self else { return }
             if self.removeOverflow() { self.relayout() }

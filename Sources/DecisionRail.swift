@@ -1,0 +1,128 @@
+import Foundation
+
+/// What the decision rail beside the editor's picture shows and what its keys do, for one card's
+/// decision: the options staged, the ones a send from the card already picked, and what Send and
+/// Return do with them (ADR 0039, ADR 0041). The rail shows the decision's first question; linked
+/// questions come with the rail's next step.
+struct DecisionRail: Equatable {
+    let card: DecisionCard
+    /// The sends from this card that picked an option and reached the session, oldest first. Read
+    /// from the request records, so a send taken back with Don't send is not among them.
+    let sent: [Sent]
+    /// The staged options' ids, in the order the card lists them.
+    private(set) var staged: [String] = []
+
+    struct Sent: Equatable {
+        let options: [String]
+        let destructive: Bool
+        let at: Date
+    }
+
+    /// A staged option's title names Send only up to this many characters; a longer one counts.
+    static let namedSendLimit = 18
+
+    init(card: DecisionCard, sent: [Sent]) {
+        self.card = card
+        self.sent = sent
+    }
+
+    var question: Decision.Question { card.decision.questions[0] }
+    var stagedOptions: [Decision.Option] { question.options.filter { staged.contains($0.id) } }
+    var stagesDestructive: Bool { stagedOptions.contains(where: \.isDestructive) }
+    private var picksSeveral: Bool { question.kind == .multi }
+
+    /// When the newest send from this card that picked `option` went.
+    func sentAt(_ option: Decision.Option) -> Date? {
+        sent.last { $0.options.contains(option.id) }?.at
+    }
+
+    /// An option that can't be undone goes once from its card (ADR 0041).
+    func isLocked(_ option: Decision.Option) -> Bool {
+        option.isDestructive && sentAt(option) != nil
+    }
+
+    /// Stages `id`: the one staged option, or toggled among several when the question picks
+    /// several. False when the option is not the question's or is locked.
+    @discardableResult
+    mutating func stage(_ id: String) -> Bool {
+        guard let option = question.options.first(where: { $0.id == id }), !isLocked(option) else { return false }
+        if picksSeveral {
+            if staged.contains(id) { staged.removeAll { $0 == id } } else { staged.append(id) }
+            staged = question.options.map(\.id).filter(staged.contains)
+        } else {
+            staged = [id]
+        }
+        return true
+    }
+
+    /// A digit's option: 1 is the first.
+    @discardableResult
+    mutating func stage(number: Int) -> Bool {
+        guard question.options.indices.contains(number - 1) else { return false }
+        return stage(question.options[number - 1].id)
+    }
+
+    /// ↑ or ↓ in a question that picks one: the option above or below the staged one, past locked
+    /// ones, from the first or the last when none is staged. False at either end.
+    @discardableResult
+    mutating func move(by step: Int) -> Bool {
+        guard !picksSeveral else { return false }
+        let options = question.options
+        var index = staged.first.flatMap { id in options.firstIndex { $0.id == id } } ?? (step > 0 ? -1 : options.count)
+        repeat {
+            index += step
+            guard options.indices.contains(index) else { return false }
+        } while isLocked(options[index])
+        staged = [options[index].id]
+        return true
+    }
+
+    mutating func clear() { staged = [] }
+
+    // MARK: Send and Return
+
+    /// Send's words: "Send", "Send Pill" when the one staged title fits, "Send 3 choices", "Send Solid
+    /// as a new answer" after an earlier pick went, and an option that can't be undone by its own title.
+    var sendTitle: String {
+        let picked = stagedOptions
+        if let destructive = picked.first(where: \.isDestructive) { return destructive.title }
+        guard !picked.isEmpty else { return "Send" }
+        let named = picked.count == 1 && picked[0].title.count <= Self.namedSendLimit ? picked[0].title : nil
+        if !sent.isEmpty { return named.map { "Send \($0) as a new answer" } ?? "Send as a new answer" }
+        if let named { return "Send \(named)" }
+        return picked.count > 1 ? "Send \(picked.count) choices" : "Send"
+    }
+
+    enum ReturnPress: Equatable {
+        /// Send what is staged, typed and drawn.
+        case send
+        /// An option that can't be undone is staged: it goes only by a click on Send, which says so.
+        case clickToSend(String)
+        /// Nothing is staged, typed or drawn: the options pulse once.
+        case nothing
+    }
+
+    /// What Return does, with words in the field or a drawing changed from the agent's.
+    func returnPress(hasWords: Bool, hasDrawing: Bool) -> ReturnPress {
+        if let destructive = stagedOptions.first(where: \.isDestructive) { return .clickToSend(destructive.title) }
+        return staged.isEmpty && !hasWords && !hasDrawing ? .nothing : .send
+    }
+
+    /// The pick a send carries, with what it replaces when an earlier send from the card picked.
+    var picked: Decision.Picked? {
+        guard !staged.isEmpty else { return nil }
+        var picked = Decision.Picked(stagedOptions, of: question, in: card.decision)
+        if let last = sent.last {
+            picked.replaces = last.options
+            picked.replacesSent = last.at
+        }
+        return picked
+    }
+
+    /// The chip naming what goes with the pick: "2 marks · 3 comments". Nil when nothing does.
+    static func chip(marks: Int, comments: Int) -> String? {
+        func count(_ n: Int, _ noun: String) -> String? { n == 0 ? nil : "\(n) \(noun)\(n == 1 ? "" : "s")" }
+        let parts = [count(marks, "mark"), count(comments, "comment")].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}

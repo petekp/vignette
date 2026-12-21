@@ -18,11 +18,11 @@ final class ReplyProtocolTests: XCTestCase {
     /// Writes a bundle and an attempt where they belong, as the helper does.
     @discardableResult
     private func stage(marks: String = #"[{"type":"ellipse","x":0.1,"y":0.1,"w":0.2,"h":0.2}]"#,
-                       secret: String = "s3cret", replyID: String? = nil) throws -> URL {
+                       secret: String = "s3cret", replyID: String? = nil, extra: String = "") throws -> URL {
         let replyID = replyID ?? self.replyID
         let directory = ReplyProtocol.submissionDirectory(root: root, requestID: requestID, replyID: replyID)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let bundle = Data(#"{"protocolVersion":\#(ReplyProtocol.version),"hasImage":false,"marks":\#(marks),"replyId":"\#(replyID)","requestId":"\#(requestID)"}"#.utf8)
+        let bundle = Data(#"{"protocolVersion":\#(ReplyProtocol.version),"hasImage":false,\#(extra)"marks":\#(marks),"replyId":"\#(replyID)","requestId":"\#(requestID)"}"#.utf8)
         try bundle.write(to: directory.appendingPathComponent("bundle.json"))
         let url = ReplyProtocol.attemptURL(root: root, requestID: requestID, replyID: replyID, attemptID: attemptID)
         let attempt = #"{"protocolVersion":\#(ReplyProtocol.version),"requestId":"\#(requestID)","replyId":"\#(replyID)","attemptId":"\#(attemptID)","payloadDigest":"\#(ReplyProtocol.payloadDigest(bundle: bundle, image: nil))","secret":"\#(secret)"}"#
@@ -122,6 +122,20 @@ final class ReplyProtocolTests: XCTestCase {
         let attempt = try ReplyProtocol.readAttempt(at: url, root: root)
         XCTAssertThrowsError(try ReplyProtocol.readBundle(for: attempt, root: root)) { error in
             XCTAssertEqual((error as? ReplyProtocol.Problem)?.code, .badPayload)
+        }
+    }
+
+    func testABundlesDecisionIsCheckedAgainstItsMarks() throws {
+        let decision = #"{"id":"which","prompt":"Which one?","options":[{"id":"a","title":"A","marks":[0]},{"id":"b","title":"B"}]}"#
+        let read = try ReplyProtocol.readBundle(for: ReplyProtocol.readAttempt(at: try stage(extra: #""decision":\#(decision),"#), root: root), root: root)
+        XCTAssertEqual(read.bundle.decision?.options.map(\.id), ["a", "b"])
+        XCTAssertEqual(read.bundle.decision?.options.first?.marks, [0])
+
+        let linksMissingMark = decision.replacingOccurrences(of: #""marks":[0]"#, with: #""marks":[3]"#)
+        let url = try stage(replyID: "44444444-4444-4444-8444-444444444444", extra: #""decision":\#(linksMissingMark),"#)
+        XCTAssertThrowsError(try ReplyProtocol.readBundle(for: ReplyProtocol.readAttempt(at: url, root: root), root: root)) { error in
+            XCTAssertEqual((error as? ReplyProtocol.Problem)?.code, .badPayload)
+            XCTAssertTrue("\(error)".contains("mark 3"), "\(error)")
         }
     }
 

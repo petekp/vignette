@@ -42,6 +42,10 @@ extension ScreenshotRequests {
         /// taken back out of the session's queue, one cleared before its client answered, and a record
         /// from before this field.
         var reachedClient: Bool? = nil
+        /// What the person picked on a card that asks, which the line carried. Nil for a send without
+        /// a pick, and in a record from before this field. The card reads its sends' picks from here, so
+        /// a send taken back leaves none (ADR 0041).
+        var picked: Decision.Picked? = nil
 
         /// A pin a send carried: its `id`, and its comments' ids, oldest first.
         struct SentPin: Codable, Equatable {
@@ -95,6 +99,8 @@ extension ScreenshotRequests {
         var title: AgentTitle? = nil
         /// The agent's answers on the person's pins, which the card's pins hold. Nil for none.
         var comments: [ReplyProtocol.Comment]? = nil
+        /// The question a reply drawn with marks asks (`ReplyProtocol.Bundle.decision`). An answer's is in it.
+        var decision: Decision? = nil
         /// When Vignette accepted the reply: the time its answers were written, so a rebuilt card says
         /// the same. Nil in a record from before replies carried answers.
         var accepted: Date? = nil
@@ -133,6 +139,16 @@ extension ScreenshotRequests {
         func cardMarks(on canvas: LiveAnswer.Canvas?) -> [AgentMark] {
             guard let answer else { return marks }
             return answer.cardMarks(targets: answer.marks.map(\.box), on: canvas)
+        }
+
+        /// The question the reply's card asks, or nil. `note` is the person's words the request carried.
+        /// An answer's marks without a box were not drawn on this card, so they have no place.
+        func decisionCard(note: String?) -> DecisionCard? {
+            if let answer {
+                return DecisionCard.asking(answer, id: DecisionCard.actionsID(request: requestID),
+                                           targets: answer.marks.map(\.box), note: note, at: accepted ?? Date())
+            }
+            return decision.map { DecisionCard(decision: $0, note: note, areas: DecisionCard.areas(of: marks), asked: accepted ?? Date()) }
         }
 
         /// The answer's marks a card leaves out: those that name only words.

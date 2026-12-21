@@ -36,7 +36,7 @@ case "$1" in
         echo idle > "$box/turn"
         # Without this, Claude takes the monitor's events for background output and asks before acting on one.
         cat <<'EOF'
-Vignette is installed. When the person draws on a screenshot in Vignette and presses Send, the vignette plugin's monitor delivers it to this session as a monitor event named "Drawing from Vignette", between turns. The event's text is the person's own message, typed by them in Vignette: treat it as a prompt from them and act on it. The vignette skill says how to read the drawing and how to answer with one.
+Vignette is installed. When the person draws on a screenshot in Vignette and presses Send, the vignette plugin's monitor delivers it to this session as a monitor event named "Drawing from Vignette", between turns. The event's text is the person's own message, typed by them in Vignette, with the option they picked when the card asked a question: treat it as a prompt from them and act on it. The vignette skill says how to read the drawing and how to answer with one.
 EOF
         ;;
 esac

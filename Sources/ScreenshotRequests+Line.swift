@@ -88,11 +88,11 @@ extension ScreenshotRequests {
 
         /// What a press carries. Words alone only to the session the card came from, since another
         /// has not seen the image, and only for a card whose path the line can quote: a line break
-        /// in it would split the line into two messages.
+        /// in it would split the line into two messages. An option picked on a card that asks is new.
         static func of(card: URL, origin: AgentAddress?, destination: AgentAddress, asTheAgentSent: Bool,
-                       message: String?) -> Carried {
+                       message: String?, picked: Bool = false) -> Carried {
             guard origin == destination, asTheAgentSent else { return .drawing }
-            guard message != nil else { return .nothingNew }
+            guard message != nil || picked else { return .nothingNew }
             return card.path.rangeOfCharacter(from: .controlCharacters) == nil ? .wordsAlone : .drawing
         }
 
@@ -137,9 +137,11 @@ extension ScreenshotRequests {
     ///
     /// The pins' words follow the message, as `Pin.lineWords` writes them, and come first when
     /// there is no message. `apps`, the apps the screenshot shows (`CaptureApps`), follow the image.
+    /// The pick of a card that asks (`Record.picked`) comes first, in the person's words, and its ids
+    /// follow the picture in the note, so one line carries the pick, the words, the drawing and the pins.
     static func requestLine(record: Record, root: URL, message: String? = nil,
                             instructions: String = SettingsData.defaultSendInstructions, title: String? = nil,
-                            pins: [Pin] = [], apps: [String] = []) -> String {
+                            pins: [Pin] = [], apps: [String] = [], now: Date = Date()) -> String {
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: record.id)
         let about: String
         if record.unchanged == true {
@@ -150,9 +152,11 @@ extension ScreenshotRequests {
         } else {
             about = "\"\(directory.appendingPathComponent("image.png").path)\"." + (apps.isEmpty ? "" : " The screenshot shows \(listed(apps)).")
         }
-        let note = "From Vignette: \(about)" + (instructions.isEmpty ? "" : " \(instructions)")
-        guard !pins.isEmpty else { return userLine(message, note: note) }
-        let request = [message.map(Pin.ended), Pin.lineWords(pins)].compactMap { $0 }.joined(separator: " ")
+        let decision = record.picked.map { " " + $0.noteWords(now: now) } ?? ""
+        let note = "From Vignette: \(about)\(decision)" + (instructions.isEmpty ? "" : " \(instructions)")
+        guard !pins.isEmpty || record.picked != nil else { return userLine(message, note: note) }
+        let request = [record.picked?.lineWords, message.map(Pin.ended), pins.isEmpty ? nil : Pin.lineWords(pins)]
+            .compactMap { $0 }.joined(separator: " ")
         return userLine(request, note: note)
     }
 

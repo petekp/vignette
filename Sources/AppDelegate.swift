@@ -4,10 +4,7 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     static func main() {
-        // The skill's scripts/reply runs this binary as `<executable> reply …`. It answers and exits
-        // here, before an NSApplication exists, so it never starts the app.
-        let arguments = CommandLine.arguments.dropFirst()
-        if arguments.first == "reply" { ReplyCommand.run(Array(arguments.dropFirst())) }
+        runCommand(CommandLine.arguments.dropFirst())
         let app = NSApplication.shared
         AppLocation.offerMove()
         let delegate = AppDelegate()
@@ -125,9 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         annotator.onClosed = { [weak self] in self?.thumbnail.annotationEnded($0, $1) }
         annotator.onLoaded = { [weak self] opening in self?.thumbnail.editorLoaded(opening) }
         annotator.onPage = { [weak self] page, isRepeat in self?.thumbnail.page(page, isRepeat: isRepeat) }
-        annotator.onSend = { [weak self] shot, drawing, destination, title, message in
-            self?.sendDrawing(drawing, of: shot, to: destination, titled: title, message: message)
-        }
+        wireAnnotatorSend()
         annotator.onCopyDrawing = { [weak self] shot, drawing in self?.copyDrawing(drawing, of: shot) }
         thumbnail.drags = DragItems(drawings: drawings)
         settingsWindow.callbacks = SettingsWindowController.Callbacks(

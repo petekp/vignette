@@ -42,13 +42,20 @@ final class AnnotationController {
     var onFrame: ((NSRect) -> Void)?
     /// The image fits in this frame now: a re-fit took the new room. The card flies home from here.
     var onRefit: ((NSRect) -> Void)?
-    /// Send or Reply handed the drawing to this agent session, with what the sent card calls it and the
-    /// message typed in the bar, if any.
-    var onSend: ((Screenshot, Drawing, AgentDestination, _ title: String, _ message: String?) -> Void)?
+    /// Send or Reply handed the drawing to this agent session, with what the sent card calls it, the
+    /// message typed in the bar, if any, and the option staged on a card that asks.
+    var onSend: ((Screenshot, Drawing, AgentDestination, _ title: String, _ message: String?, _ picked: Decision.Picked?) -> Void)?
     /// Cmd+C with nothing selected: this drawing's rendering goes on the clipboard.
     var onCopyDrawing: ((Screenshot, Drawing) -> Void)?
     /// Left or Right asked for the screenshot beside this one.
     var onPage: ((EditorCore.Page, _ isRepeat: Bool) -> Void)?
+    /// Dismiss on the decision rail set this card's question aside.
+    var onQuestionDismissed: ((Screenshot) -> Void)?
+    /// The sends of a file that picked an option and reached their client (`ScreenshotRequests.picks(of:)`).
+    var decisionPicks: ((ScreenshotKey) -> [DecisionRail.Sent])?
+    lazy var decisionRail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
+    /// What pressed for the send the editor is handing over (`allowsSend`).
+    var decisionPress = DecisionPress.commandReturn
 
     /// The editor, the whole content of the frame. The state report reads its core.
     let editor = EditorView()
@@ -142,8 +149,11 @@ final class AnnotationController {
         toolbar.onMessageTypingEnded = { [weak self] in self?.editor.message(.messageTypingEnded) }
         toolbar.onPress = { [weak self] in self?.editor.toolbarPressed() }
         editor.onMessageRestored = { [weak self] words in self?.toolbar.model.message = words }
-        toolbar.panel.onUndo = { [weak self] redo in if redo { self?.editor.redo(nil) } else { self?.editor.undo(nil) } }
-        toolbar.panel.undoTitle = { [weak self] redo in self?.editor.undoTitle(redo: redo) ?? (redo ? "Redo" : "Undo", false) }
+        for panel in [toolbar.panel, toolbar.railPanel] {
+            panel.onUndo = { [weak self] redo in if redo { self?.editor.redo(nil) } else { self?.editor.undo(nil) } }
+            panel.undoTitle = { [weak self] redo in self?.editor.undoTitle(redo: redo) ?? (redo ? "Redo" : "Undo", false) }
+            panel.onCommandKey = { [weak self] event in self?.fieldCommand(event) ?? false }
+        }
         toolbar.model.onOfferChanged = { [weak self] offer in self?.offerChanged(offer) }
         toolbar.onSend = { [weak self] destination in self?.editor.send(to: destination) }
         editor.onTool = { [weak self] tool in self?.toolbar.model.tool = tool }
@@ -185,7 +195,6 @@ final class AnnotationController {
         editor.onKey = { [weak self] in self?.editorUntouched = false }
         toolbar.onPick = { [weak self] in self?.editorUntouched = false }
         toolbar.onClose = { [weak self] in self?.cancel(via: .bar) }
-        toolbar.panel.onCommandKey = { [weak self] event in self?.fieldCommand(event) ?? false }
         editor.takesKey = { [weak self] key, modifiers in
             guard let toolbar = self?.toolbar, toolbar.model.focus != nil, modifiers.isSubset(of: .shift) else { return false }
             switch key {
@@ -200,9 +209,9 @@ final class AnnotationController {
             onFinished?(shot, drawing)
         }
         editor.onSend = { [weak self] drawing, chosen in
-            guard let self, let shot = current, let destination = chosen ?? toolbar.model.offer.destination else { return }
+            guard let self, allowsSend(), let shot = current, let destination = chosen ?? toolbar.model.offer.destination else { return }
             let title = SessionMenu.cardTitle(of: toolbar.model.targetRow(for: destination))
-            onSend?(shot, drawing, destination, title, toolbar.model.sentMessage)
+            onSend?(shot, drawing, destination, title, toolbar.model.sentMessage, decision?.rail.picked)
         }
         editor.onCopyDrawing = { [weak self] drawing in
             guard let self, let shot = current else { return }
@@ -215,6 +224,7 @@ final class AnnotationController {
             let pixels = editor.core.drawing.pixels
             run(.reveal(rect, image: CGSize(width: pixels.width, height: pixels.height)))
         }
+        wireDecisionRail()
     }
 
     /// The opening the editor is in, or nil between them. A send compares its rendering's answer
@@ -255,7 +265,7 @@ final class AnnotationController {
     /// image. Cmd+W goes through the window's close, as the main menu's Close sends it from the image.
     private func fieldCommand(_ event: NSEvent) -> Bool {
         let key = EditorCore.Key(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers)
-        let composing = (toolbar.panel.firstResponder as? NSTextView)?.hasMarkedText() == true
+        let composing = (toolbar.fieldPanel.firstResponder as? NSTextView)?.hasMarkedText() == true
         let fieldEmpty = toolbar.model.fieldEmpty && !composing
         let modifiers = EditorCore.Modifiers(eventFlags: event.modifierFlags.rawValue)
         if modifiers == .command, key == .character("v") || key == .character("x") { noteMessageEdit(key == .character("v") ? .paste : .cut) }

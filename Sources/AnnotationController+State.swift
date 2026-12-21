@@ -24,6 +24,10 @@ extension AnnotationController {
             "toolbarKey": toolbar.panel.isKeyWindow,
             "tool": toolbar.model.tool?.rawValue as Any,
             "offer": (current == nil ? nil : offerJSON) as Any,
+            "decision": decision.map { rail -> [String: Any] in
+                ["id": rail.rail.card.decision.id, "staged": rail.rail.staged, "send": rail.rail.sendTitle,
+                 "shown": decisionRail.panel.isVisible, "marks": rail.marks, "comments": rail.comments]
+            } as Any,
             "keptPick": keptPick.map { kept -> [String: Any] in
                 ["session": kept.session.id, "client": kept.session.client.rawValue,
                  "secondsLeft": max(0, Int(DestinationChoice.KeptPick.lasts - Date().timeIntervalSince(kept.sentAt)))]

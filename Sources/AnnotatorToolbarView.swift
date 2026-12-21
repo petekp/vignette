@@ -89,7 +89,7 @@ struct ToolbarView: View {
             }
             // With a message field beside it, the target sits inside the field's box, so the two
             // read as one control. It draws above the field, whose box reaches under it.
-            let joined = offer.offersTarget && offer.destination != nil
+            let joined = offer.offersTarget && offer.destination != nil && !model.decides
             if offer.offersTarget {
                 // In the box, it stays in the box's top row, rising out of the bar with it.
                 FollowsFieldTop(growth: fieldGrowth, following: joined) {
@@ -101,7 +101,7 @@ struct ToolbarView: View {
                     .zIndex(1)
                     .transition(Self.slot)
             }
-            if let destination = offer.destination {
+            if let destination = offer.destination, !model.decides {
                 messageField(sessionRoom: joined ? Self.targetWidth(nameWidth: targetNameWidth(offer.destination)) + Self.spacing : 0) { onSend(destination) }
                     .modifier(Resting(while: model.sending))
                     .padding(.trailing, 4)

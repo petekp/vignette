@@ -15,7 +15,7 @@ import ImageIO
 enum ReplyProtocol {
     /// Goes up with any change to the envelope, the bundle, the digest, or the receipt. A helper
     /// built for another version is refused rather than half-understood.
-    static let version = 8
+    static let version = 9
 
     /// The most a bundle or an attempt file may be. Marks and comments are a few kilobytes; anything
     /// near this is a mistake, and both files are read on the main thread.
@@ -129,6 +129,9 @@ enum ReplyProtocol {
         /// Answers on the person's pins. Never with an image or an answer, since they go on the pins
         /// of the picture that was sent.
         var comments: [Comment] = []
+        /// The question a reply drawn with marks asks, its options linked to `marks` by index (ADR 0040).
+        /// An answer carries its own inside it.
+        var decision: Decision? = nil
     }
 
     /// One dispatch of a bundle. Carries the authorization and the digest; never the payload.
@@ -276,8 +279,16 @@ enum ReplyProtocol {
         guard answer == nil || title == nil else {
             throw Problem(.badPayload, "an answer comes without a title")
         }
+        var decision: Decision?
+        if let value = object["decision"] {
+            guard answer == nil, comments.isEmpty else {
+                throw Problem(.badPayload, "a decision comes with marks or an image; an answer carries its own")
+            }
+            do { decision = try Decision.parse(value, marks: marks.count).decision }
+            catch { throw Problem(.badPayload, "the decision: \(error)") }
+        }
         let bundle = Bundle(requestID: attempt.requestID, replyID: attempt.replyID, hasImage: hasImage, marks: marks,
-                            answer: answer, title: title, comments: comments)
+                            answer: answer, title: title, comments: comments, decision: decision)
         return (bundle, image, payloadDigest(bundle: data, image: image))
     }
 

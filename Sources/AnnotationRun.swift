@@ -18,6 +18,7 @@ struct AnnotationRun: Equatable {
         case cancel(RunEnding)       // Esc, a click outside, Cmd+W, the shortcut: the run ends
         case undo                    // Cmd+Z undid the opening: the run ends, and the keys stay with the stack
         case sent                    // Send: this image closes without a Copied notice, and the run goes on
+        case questionDismissed       // Dismiss on a card that asks: this image closes as after Send, unsent
         case finish                  // Done or Return: the result is on the clipboard, and the run goes on
         case dismiss(RunEnding?)     // the panel is going away, and the run with it; quick Done is `.finished`, a click outside `.clickedAway`
         case remove([ScreenshotKey])        // files trashed or deleted
@@ -128,6 +129,9 @@ struct AnnotationRun: Equatable {
             return forward(.close)
         case .sent:
             endsByHand(.sent)
+            return forward(.close)
+        case .questionDismissed:
+            endsByHand(.questionDismissed)
             return forward(.close)
         case .finish:
             endsByHand(.finished)
@@ -308,6 +312,7 @@ extension AnnotationRun {
         case .page: return "page"
         case .undo: return "undo"
         case .finish: return "done"
+        case .questionDismissed: return "question-dismissed"
         case .dismiss(let ending):
             switch ending {
             case .finished: return "done"
@@ -353,6 +358,7 @@ extension AnnotationRun.Event: CustomStringConvertible {
         case .cancel(let how): return how == .back ? "cancel" : "cancel(\(how))"
         case .undo: return "undo"
         case .sent: return "sent"
+        case .questionDismissed: return "questionDismissed"
         case .finish: return "finish"
         case .dismiss(let ending): return ending.map { "dismiss(\($0))" } ?? "dismiss"
         case .remove(let keys): return "remove(\(keys.map(short).joined(separator: ", ")))"
