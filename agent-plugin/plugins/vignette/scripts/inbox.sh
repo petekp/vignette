@@ -10,9 +10,21 @@ box="$root/$CLAUDE_PID"
 mkdir -p "$box" 2>/dev/null && chmod 700 "$box" || exit 0
 
 # One monitor per session. A plugin reload can start a second one, which would print each request twice.
+# A hung monitor keeps its process but stops touching `alive`, so the next one takes the inbox over.
 owner=$(cat "$box/monitor" 2>/dev/null)
-if [ -n "$owner" ] && [ "$owner" != "$$" ] && kill -0 "$owner" 2>/dev/null; then exit 0; fi
+owner_is_working() {
+    [ -n "$owner" ] && [ "$owner" != "$$" ] && kill -0 "$owner" 2>/dev/null &&
+        [ -n "$(/usr/bin/find "$box/alive" -mtime -30s 2>/dev/null)" ]
+}
+if owner_is_working; then exit 0; fi
 echo $$ > "$box/monitor"
+
+# Whether another monitor took the inbox over while this one hung. An empty file is one being written.
+taken_over() {
+    current=
+    read -r current 2>/dev/null < "$box/monitor"
+    [ -n "$current" ] && [ "$current" != "$$" ]
+}
 
 [ -n "$CLAUDE_CODE_SESSION_ID" ] && printf '%s\n' "$CLAUDE_CODE_SESSION_ID" > "$box/session"
 [ -f "$box/turn" ] || echo idle > "$box/turn"
@@ -28,6 +40,7 @@ between_turns() {
 
 ticks=0
 while kill -0 "$CLAUDE_PID" 2>/dev/null; do
+    if taken_over; then exit 0; fi
     if between_turns; then
         # Vignette names each file by the time it was written, so the glob's order is the order sent.
         for request in "$box"/*.line; do

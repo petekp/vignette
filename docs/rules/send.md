@@ -54,7 +54,9 @@
   through the plugin's inboxes (`ClaudeCodeConnection`): one folder per Claude Code process,
   `claude-sessions/<pid>/` under Application Support, holding the session it runs now, its folder
   and a file its monitor touches every 3 s. Only a session whose process and monitor are both alive
-  is listed, since only those can receive, in any terminal. The inbox's folder is the session's
+  is listed, since only those can receive, in any terminal. A second monitor quits while the first
+  one works. When the first has not touched that file for 30 s it has hung, even if its process is
+  still there, so the second takes the inbox over, and the first quits if it wakes (`inbox.sh`). The inbox's folder is the session's
   project. Its row comes from its transcript, `~/.claude/projects/<folder>/<id>.jsonl`, read from
   the last 256 KB: the last `ai-title` names it, and the last user or assistant entry's `timestamp`
   is when it was last used. That entry's `cwd` follows the session's shell, so it is the project
