@@ -17,6 +17,9 @@ extension AnnotatorToolbar {
             tool == .comment && self.tool == .comment && pinCount > 0
         }
         @Published var shown = false     // drives the entrance and exit
+        /// The open card asks a question (`DecisionCard`): its message field and Send are on the
+        /// decision rail beside the picture, and the bar keeps the tools.
+        @Published var decides = false
         /// The answer whose sessions the target's menu lists (`DestinationChoice.replacesList`). Whether
         /// a reply's Claude Code session has closed is read from its `complete`, so the bar shows no
         /// Reply for a closed one until this image's list does.
@@ -123,6 +126,7 @@ extension AnnotatorToolbar {
         var controls: [Control] {
             let offer = self.offer
             var controls = EditorCore.Tool.allCases.map(Control.tool)
+            if decides { return controls + (offer.offersTarget ? [.target, .message] : [.message]) }
             if offer.destination == nil || offer.isSend { controls.append(.copy) }
             if offer.offersTarget { controls.append(.target) }
             if offer.destination != nil { controls += nothingToReply ? [.message] : [.message, .action] }

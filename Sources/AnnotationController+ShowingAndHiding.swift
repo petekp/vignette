@@ -14,6 +14,7 @@ extension AnnotationController {
         frameView?.layer?.shadowOpacity = 0
         win.makeKeyAndOrderFront(nil)
         toolbar.show()
+        decisionRail.show()
         NSApp.activate(ignoringOtherApps: true)
         // Over lone thumbnails, a click outside this app's windows ends the session. The window was
         // ordered in a line ago and the window server does not report it under the cursor yet, so a
@@ -188,6 +189,7 @@ extension AnnotationController {
         // `hideSoon` takes the bar down only if no other image has asked for it by the next turn
         // of the run loop.
         toolbar.hideSoon()
+        decisionRail.hide()
         editor.closePinList()
         // The flight home is added at this frame in this turn, above this window, and starts moving
         // on the next. The window server takes a window down at once, and ordered out here the

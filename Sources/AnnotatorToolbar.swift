@@ -7,6 +7,11 @@ import SwiftUI
 @MainActor
 final class AnnotatorToolbar {
     let panel: ToolbarPanel
+    /// The decision rail's panel beside the picture, which holds the message field while the open
+    /// card asks a question (`Model.decides`). Its contents are the rail's.
+    let railPanel: ToolbarPanel
+    /// The panel the message field is in now.
+    var fieldPanel: ToolbarPanel { model.decides ? railPanel : panel }
     let model = Model()
     var onTool: ((EditorCore.Tool) -> Void)?
     var onDone: (() -> Void)?
@@ -24,6 +29,11 @@ final class AnnotatorToolbar {
     var onClose: (() -> Void)?
     /// Left or Right in that same field: the screenshot beside this one, as on the image.
     var onPage: ((EditorCore.Page, _ isRepeat: Bool) -> Void)?
+    /// A key in that same field on a card that asks, which stages an option as on the image. True
+    /// when it was taken.
+    var onDecisionKey: ((EditorCore.Key) -> Bool)?
+    /// Return or Cmd+Return in the rail's message field.
+    var onDecisionReturn: (() -> Void)?
     /// Tab past the last control, or Shift+Tab past the first: the editor takes the focus back. False
     /// when it has no marks to take it, and the bar goes round its own controls.
     var onLeave: ((_ backward: Bool) -> Bool)?
@@ -65,18 +75,25 @@ final class AnnotatorToolbar {
     }
     var hideGeneration = 0
 
-    init() {
+    /// A clear panel for the bar or the rail, which draw their own shadows: a window shadow cannot
+    /// follow the animated content. Above the flight layer (`.statusBar`), so a flight into or out of
+    /// the editor passes under it as the editor does, and its shadow never falls across the controls.
+    static func makePanel() -> ToolbarPanel {
         let panel = ToolbarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
-        self.panel = panel
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = false   // the bar draws its own; a window shadow cannot follow the animated content
-        // Above the flight layer (`.statusBar`): a flight into or out of the editor passes under the
-        // bar as the editor does, so its shadow never falls across the controls.
+        panel.hasShadow = false
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.animationBehavior = .none
         panel.isMovable = false
+        return panel
+    }
+
+    init() {
+        let panel = Self.makePanel()
+        self.panel = panel
+        railPanel = Self.makePanel()
         hosting = NSHostingView(rootView: ToolbarView(model: model, onTool: { [weak self] in self?.clicked($0) },
                                                       onDone: { [weak self] in self?.onDone?() },
                                                       onSend: { [weak self] in self?.onSend?($0) },
@@ -121,25 +138,39 @@ final class AnnotatorToolbar {
             guard let self, !model.sending, let destination = model.offer.destination else { return }
             onSend?(destination)
         }
-        // A field keeps first responder in a panel that is not key, and AppKit makes it the panel's
-        // first responder when the bar comes up. So the field counts as typed in only while the
-        // panel is key, and losing the keys ends typing in it, as a click elsewhere does.
-        keyObservers = [
+        railPanel.onTab = panel.onTab
+        railPanel.onKey = panel.onKey
+        railPanel.onPress = { [weak self] onField in
+            guard let self else { return }
+            onPress?()
+            onMessageTypingEnded?()
+            keepHeldTool()
+            if !onField, model.focus != .message { model.focus = nil }
+        }
+        railPanel.onCommandReturn = { [weak self] in self?.onDecisionReturn?() }
+        keyObservers = [panel, railPanel].flatMap(observeKeys)
+    }
+
+    /// A field keeps first responder in a panel that is not key, and AppKit makes it the panel's
+    /// first responder when the panel comes up. So the field counts as typed in only while its
+    /// panel is key, and losing the keys ends typing in it, as a click elsewhere does.
+    private func observeKeys(of panel: ToolbarPanel) -> [NSObjectProtocol] {
+        [
             NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.model.keyed = true
                     self?.model.focus = .message
                 }
             },
-            NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
                 MainActor.assumeIsolated {
                     self?.model.keyed = false
                     self?.onMessageTypingEnded?()
                     self?.keepHeldTool()
                     self?.model.tookKeysOnOpen = false
-                    self?.panel.caretToEnd = false
+                    panel?.caretToEnd = false
                     if self?.model.focus == .message { self?.model.focus = nil }
-                    _ = self?.panel.makeFirstResponder(nil)
+                    _ = panel?.makeFirstResponder(nil)
                 }
             },
         ]

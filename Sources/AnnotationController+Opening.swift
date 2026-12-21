@@ -26,10 +26,12 @@ extension AnnotationController {
         revealTitle(title == nil ? .closed : .opened)
         zoom.edge = Self.edgePull(ui)
         let bar = self.bar
+        openDecision(of: shot)
         toolbar.place(below: frame, gap: bar.margin)
         run(.prepare(fitted: frame, room: Self.room(room, below: title, over: frame, ui: ui), bar: bar))
         zoomTween.set(1)
         place(win, frame: frame)
+        placeDecision(beside: frame)
         measureTitleInk()
         applyCornerRadius()
         editorUntouched = true

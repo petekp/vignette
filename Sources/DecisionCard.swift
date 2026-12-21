@@ -17,6 +17,13 @@ struct DecisionCard: Codable, Equatable {
     var areas: [CGRect?] = []
     var asked: Date
 
+    /// Whether the file at `url` holds a question nobody has answered or set aside yet: no Dismiss
+    /// and no send since it was asked. Its card wears "Asks" on its tab.
+    static func asks(at url: URL) -> Bool {
+        guard let card = Agent.decision(of: url), Agent.dismissed(of: url) == nil else { return false }
+        return (Agent.sent(of: url)?.at).map { $0 < card.asked } ?? true
+    }
+
     /// The places of the marks an option names, in fractions of the picture.
     func areas(of option: Decision.Option) -> [CGRect] {
         option.marks.compactMap { areas.indices.contains($0) ? areas[$0] : nil }

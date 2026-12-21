@@ -16,6 +16,8 @@ struct Card: Identifiable, Equatable {
     /// What the card's tab says about the last send of its file (`Agent.Sent`). Nil for a file never
     /// sent, and for an agent's card sent anywhere but back to the session it came from.
     var sent: Sent? = nil
+    /// Its file holds a question still open (`DecisionCard.asks(at:)`): the tab says "Asks".
+    var asks = false
 
     enum Sent: Equatable {
         /// A person's screenshot: "Sent to" the session, with the client's logo.
@@ -42,13 +44,13 @@ struct Card: Identifiable, Equatable {
 
     func with(image: NSImage?) -> Card { var card = self; card.image = image; return card }
     func with(shot: Screenshot) -> Card {
-        Card(id: id, shot: shot, image: image, pointSize: pointSize, size: size, agent: agent, sender: sender, duration: duration, marks: marks, sent: sent)
+        Card(id: id, shot: shot, image: image, pointSize: pointSize, size: size, agent: agent, sender: sender, duration: duration, marks: marks, sent: sent, asks: asks)
     }
     func with(size: NSSize) -> Card {
-        Card(id: id, shot: shot, image: image, pointSize: pointSize, size: size, agent: agent, sender: sender, duration: duration, marks: marks, sent: sent)
+        Card(id: id, shot: shot, image: image, pointSize: pointSize, size: size, agent: agent, sender: sender, duration: duration, marks: marks, sent: sent, asks: asks)
     }
     func with(pointSize: NSSize, size: NSSize, duration: TimeInterval?) -> Card {
-        Card(id: id, shot: shot, image: image, pointSize: pointSize, size: size, agent: agent, sender: sender, duration: duration, marks: marks, sent: sent)
+        Card(id: id, shot: shot, image: image, pointSize: pointSize, size: size, agent: agent, sender: sender, duration: duration, marks: marks, sent: sent, asks: asks)
     }
 }
 

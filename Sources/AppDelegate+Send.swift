@@ -3,6 +3,14 @@ import AppKit
 // MARK: Send and Reply from the annotator
 
 extension AppDelegate {
+    func wireAnnotatorSend() {
+        annotator.onSend = { [weak self] shot, drawing, destination, title, message, picked in
+            self?.sendDrawing(drawing, of: shot, to: destination, titled: title, message: message, picked: picked)
+        }
+        annotator.decisionPicks = { [weak self] key in self?.requests.picks(of: key) ?? [] }
+        annotator.onQuestionDismissed = { [weak self] shot in self?.thumbnail.questionDismissed(shot) }
+    }
+
     /// Send, from the annotator's toolbar. The drawing is rendered without closing anything; the
     /// image leaves the editor only once that rendering and the request are stored, so a failure
     /// anywhere before then leaves the drawing exactly where the hand left it.
@@ -13,12 +21,14 @@ extension AppDelegate {
     /// person's words and no picture: the agent has it (`ScreenshotRequests.Picture.unchanged`).
     /// With no words either there is nothing new to send. The bar's Reply is unavailable then
     /// (`AnnotatorToolbar.Model.nothingToReply`), and Return copies and closes as Done does.
-    func sendDrawing(_ drawing: Drawing, of shot: Screenshot, to destination: AgentDestination, titled title: String, message: String?) {
+    func sendDrawing(_ drawing: Drawing, of shot: Screenshot, to destination: AgentDestination, titled title: String, message: String?,
+                     picked: Decision.Picked? = nil) {
         guard !annotator.sending, let opening = annotator.opening else { return }
         let name = shot.url.lastPathComponent
         let carried = ScreenshotRequests.Carried.of(card: shot.url, origin: requests.origin(of: shot.url)?.address,
                                                     destination: destination.address,
-                                                    asTheAgentSent: Agent.hasSentDrawing(drawing, at: shot.url), message: message)
+                                                    asTheAgentSent: Agent.hasSentDrawing(drawing, at: shot.url), message: message,
+                                                    picked: picked != nil)
         if carried == .nothingNew {
             Log.write("[send] \(name): nothing new to reply with; copied as Done")
             return finishAnnotation(shot, drawing)
@@ -27,7 +37,8 @@ extension AppDelegate {
         let agentTitle = wordsAlone ? Agent.title(of: shot.url)?.title : nil
         annotator.sending = true
         if wordsAlone, ScreenshotRequests.isPNG(shot.url) {
-            return submit(.unchanged(card: shot.url, title: agentTitle, png: nil), of: shot, to: destination, titled: title, message: message)
+            return submit(.unchanged(card: shot.url, title: agentTitle, png: nil), of: shot, to: destination, titled: title, message: message,
+                          picked: picked)
         }
         let ui = settings.data.ui
         let rendered = carried.rendering(drawing)
@@ -43,10 +54,13 @@ extension AppDelegate {
                 Log.write("[send] dropped \(name); the editor moved on"); return
             }
             guard let png = sendable(output, shot.key.name) else { return }
-            if wordsAlone { return submit(.unchanged(card: shot.url, title: agentTitle, png: png), of: shot, to: destination, titled: title, message: message) }
+            if wordsAlone {
+                return submit(.unchanged(card: shot.url, title: agentTitle, png: png), of: shot, to: destination, titled: title, message: message,
+                              picked: picked)
+            }
             let heard = commentDeliveries.heard(rendered.pins, on: shot.key, by: destination.address)
             let picture = ScreenshotRequests.Picture.drawing(png: png, pins: rendered.pins, base: output.base, apps: apps, heard: heard)
-            submit(picture, of: shot, to: destination, titled: title, message: message)
+            submit(picture, of: shot, to: destination, titled: title, message: message, picked: picked)
         }
     }
 
@@ -67,12 +81,12 @@ extension AppDelegate {
     }
 
     private func submit(_ picture: ScreenshotRequests.Picture, of shot: Screenshot, to destination: AgentDestination,
-                        titled title: String, message: String?) {
+                        titled title: String, message: String?, picked: Decision.Picked?) {
         let record: ScreenshotRequests.Record
         do {
             record = try requests.send(picture, source: shot.key, to: destination, message: message,
                                        instructions: settings.data.sendInstructions,
-                                       grace: settings.data.ui.sendGraceSeconds, cardTitle: title)
+                                       grace: settings.data.ui.sendGraceSeconds, cardTitle: title, picked: picked)
         } catch {
             annotator.sendFailed((error as? ScreenshotRequests.Refusal)?.reason ?? "Vignette couldn't send the drawing. The log has details.")
             return

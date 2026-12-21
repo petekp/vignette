@@ -76,6 +76,7 @@ extension AnnotationController {
             onPinsChanged?(current, before.drawing, drawing)
         }
         pinsBefore = (current.key, drawing)
+        countForDecision(drawing)
     }
 
     /// The sessions running now, as the image's session list last answered.
@@ -91,6 +92,7 @@ extension AnnotationController {
     /// session list may take the keys.
     func offerChanged(_ offer: ToolbarOffer) {
         editor.finishes = offer.finishes
+        decisionOfferChanged(offer)
         offerTyping()
     }
 

@@ -219,8 +219,9 @@ struct CardTab: Equatable {
             (self.agent, label, glyph) = (agent, Agent.label(for: agent, sender: card.sender) + " · Replied", "checkmark")
             if card.sender != nil { shorterLabel = Agent.label(for: agent, sender: nil) + " · Replied" }
         case (let agent?, _):
-            (self.agent, label, glyph) = (agent, Agent.label(for: agent, sender: card.sender), nil)
-            if card.sender != nil { shorterLabel = Agent.label(for: agent, sender: nil) }
+            let asks = card.asks ? " · Asks" : ""
+            (self.agent, label, glyph) = (agent, Agent.label(for: agent, sender: card.sender) + asks, card.asks ? "questionmark.bubble.fill" : nil)
+            if card.sender != nil { shorterLabel = Agent.label(for: agent, sender: nil) + asks }
         case (nil, .to(let client, let title)?):
             (self.agent, label, glyph) = (client.rawValue, "Sent to " + title, "paperplane.fill")
         case (nil, .queued(let client, let title, let queued)?):

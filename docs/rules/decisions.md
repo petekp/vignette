@@ -37,6 +37,41 @@ A decision is a question an agent asks about its card, with the options the pers
 - A card that asks leaves the answer's `say` off the picture (`LiveAnswer.cardMarks`), since the rail
   shows it.
 
+## The rail
+
+- A card with a question opens with the decision rail beside its picture (`DecisionRailPanel`,
+  `DecisionRailView`), on the toolbar's second panel, `AnnotatorToolbar.railPanel`. While
+  `AnnotatorToolbar.Model.decides` is true, the message field moves from the bar to the rail, and
+  `AnnotatorToolbar.fieldPanel` names the panel that holds it. So typing on open, Esc, the Command
+  keys and undo work in the rail's field as they do on the bar's.
+- The rules for staging, Send's words and Return live in `DecisionRail`, which has no AppKit and is
+  tested in `DecisionRailTests`. The rail shows the decision's first question. Nothing is staged
+  when it opens, the recommended option included.
+- A digit stages its option, on the picture or in an untouched field. Up and Down move the staged
+  option on a question that picks one, except on the picture while a mark is selected, which they
+  nudge. A digit typed on a box or arrow just drawn starts its note.
+- Return sends only to the session the card came from (`ToolbarOffer.reply`). On a card that names
+  none, Return shows "⌘Return sends to the session you pick" under Send, and ⌘Return sends. With
+  nothing staged, typed or drawn, Return pulses the options and sends nothing. An option that can't
+  be undone goes only by a click (ADR 0041): Return and ⌘Return show "Click <title> to send it".
+  `AnnotationController.allowsSend` applies these to every send from the card, the bar's and a
+  comment popover's ⌘Return included.
+- The rail counts the person's own marks and comments in its chip, "2 marks · 3 comments", from
+  the drawing as it changes. They go in Send's line with the pick.
+- Dismiss records the dismissal and sends the run `questionDismissed`, which closes the card unsent
+  as Send does, and a queue goes on. The card keeps its question: it opens with the rail again.
+- A card whose question is open wears "Asks" on its tab (`Card.asks`, `DecisionCard.asks(at:)`):
+  no Dismiss, and no send since it was asked. `ThumbnailController.refreshAsks` reads it again
+  after Dismiss and after each send.
+- A card with a question fits and zooms within the visible frame less the rail's width and its gap
+  (`ThumbnailController.annotatorRoom(for:)`). The stack slides off the screen's edge while such a
+  card is open, keeping the open card's empty slot, and slides back when the editor lets go
+  (`ThumbnailController.makeRoom(for:)`). The rail follows the frame at every zoom tick
+  (`AnnotationController.moveFrame`), its top at the picture's and its foot at the bar's.
+- Earlier picks come from the send records whose lines reached their client
+  (`ScreenshotRequests.picks(of:)`). The rail marks each option an earlier send picked, and Send
+  then says "Send X as a new answer". An option that can't be undone and was already sent is locked.
+
 ## Pushing a question
 
 - `push add --decision` runs the app's binary as `<binary> push` (`PushCommand`), as `reply` does

@@ -64,6 +64,7 @@ extension ThumbnailController {
     /// a card off screen stays off.
     func refreshSent(of shot: Screenshot) {
         setSent(sent(of: shot.url), of: shot)
+        refreshAsks(of: shot)
     }
 
     /// Don't send is taking the queued line of `request` out: the notice that offered it goes.

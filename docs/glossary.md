@@ -225,6 +225,11 @@ One answer a decision offers, with its title and the agent's marks it is about. 
 an option, then sends it.
 _Avoid_: Choice, button
 
+**Decision rail**:
+The panel beside the picture of a card with a decision: the question, its options, the message field,
+Dismiss and Send. Dismiss sets the question aside without sending, and the card stops wearing "Asks".
+_Avoid_: Sidebar, drawer, decision panel
+
 **Destination**:
 The agent session a person means to send a screenshot to. Its display name helps the person
 choose it but is not its identity.

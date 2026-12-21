@@ -88,11 +88,11 @@ extension ScreenshotRequests {
 
         /// What a press carries. Words alone only to the session the card came from, since another
         /// has not seen the image, and only for a card whose path the line can quote: a line break
-        /// in it would split the line into two messages.
+        /// in it would split the line into two messages. An option picked on a card that asks is new.
         static func of(card: URL, origin: AgentAddress?, destination: AgentAddress, asTheAgentSent: Bool,
-                       message: String?) -> Carried {
+                       message: String?, picked: Bool = false) -> Carried {
             guard origin == destination, asTheAgentSent else { return .drawing }
-            guard message != nil else { return .nothingNew }
+            guard message != nil || picked else { return .nothingNew }
             return card.path.rangeOfCharacter(from: .controlCharacters) == nil ? .wordsAlone : .drawing
         }
 
