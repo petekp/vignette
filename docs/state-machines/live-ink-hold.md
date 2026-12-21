@@ -22,8 +22,8 @@ running). `ink` keeps every mark of the hold, pending or joined, for Esc.
 |---|---|---|---|
 | any | `startInking` with the chord up before | Empty | a new `LiveInkHold` |
 | any | `stroked` while inking (`drew`) | Drawing, or Waiting unchanged | mark pending; a pick also records the agent's mark and its window, and `takeOff` hides that mark without telling the asks |
-| Waiting | a press (`strokeMoved` first points, the debug `take`) → `pressed` | Drawing | `holdTimer` stopped; fills fade over `fillTakeBack` |
-| Drawing | a lift (`strokeEnded`, the debug `take`) → `lifted(seconds > 0)` | Waiting | `holdTimer` set; `fillHeld` runs a band along each pending mark, newest first (`fillTimes`); even brightening when `motionScale == 0` |
+| Waiting | a press (`strokeMoved` first points, the debug `take`) → `pressed` | Drawing | `holdTimer` stopped; fills fade over `fillTakeBack`, scaled by `fadeScale` |
+| Drawing | a lift (`strokeEnded`, the debug `take`) → `lifted(seconds > 0)` | Waiting | `holdTimer` set; `fillHeld` lights each pending mark's gel, one front through them all, newest first (`fillTimes`); even brightening when `motionScale == 0` |
 | Drawing | `lifted(seconds == 0)` | Empty | `commitHeldInk` at once |
 | Empty | a lift | Empty | nothing |
 | Waiting | `holdTimer` fires → `commitHeldInk` | Empty | `asks.reduce(.drew)` per mark; the picked agent marks `remove`d; fills finish and fade; `showNote(takingKeys: false)` while inking, unless a menu is open or a release is awaited |

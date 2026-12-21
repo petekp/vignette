@@ -76,10 +76,10 @@ extension TweakCatalog {
             ], caption: { _ in "A window's marks fade out as it minimises or shrinks past them, and fade back in when they can show again." }),
             TweakGroup("Note", [
                 .number("liveInkHoldSeconds", "Hold before the note", \.liveInkHoldSeconds, 0...4, step: 0.1, unit: "s", safe: 0...60),
-                .number("liveInkHoldFillBrightness", "Fill brightness", \.liveInkHoldFillBrightness, 0...1, step: 0.05, safe: 0...1),
-                .number("liveInkHoldFillWidth", "Fill width", \.liveInkHoldFillWidth, 0.1...2, step: 0.05, safe: 0.01...5),
-                .number("liveInkHoldFillGlow", "Fill glow reach", \.liveInkHoldFillGlow, 0...24, step: 0.5, unit: "pt", safe: 0...100),
-            ], caption: { _ in "After you lift the pen with Control and Option still held, light fills back along the ink for this long, then its note opens. Letting go sooner takes the ink back. 0 opens the note as the pen lifts. Fill width is a share of the line's width." }),
+                .number("liveInkHoldLight", "Light brightness", \.liveInkHoldLight, 0...1, step: 0.05, safe: 0...1),
+                .number("liveInkHoldGlow", "Light glow", \.liveInkHoldGlow, 0...2, step: 0.05, safe: 0...4),
+                .number("liveInkHoldFront", "Front softness", \.liveInkHoldFront, 2...40, step: 1, unit: "pt", safe: 0.5...200),
+            ], caption: { _ in "After you lift the pen with Control and Option still held, light fills the ink back from where you lifted for this long, then its note opens. Letting go sooner takes the ink back. 0 opens the note as the pen lifts. Front softness is how far the light fades in either side of its front." }),
             TweakGroup("Thinking light", [
                 .number("thinkingBrightness", "Band brightness", \.thinkingBrightness, 0...1, step: 0.05, safe: 0...1),
                 .number("thinkingLength", "Band length", \.thinkingLength, 10...240, unit: "pt", safe: 1...2000),

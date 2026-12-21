@@ -18,6 +18,9 @@ How every animation moves, and where a display link comes from.
   field growing or losing a line, which eases out on whole points (`PinPopoverColumn`,
   `docs/rules/pin-popover.md`), the menu bar intro, the menu bar icon's crossfade (`setIcon`), and
   the card slide-in's eased choices for `ui.slideInCurve` (`Anim.swiftUI`).
+  A fade that moves nothing may keep its duration under Reduce Motion, as Apple's guidance gives a
+  crossfade in place of motion: it scales by `Settings.fadeScale`, which `ui.motion` still sets and
+  Reduce Motion leaves alone. Live ink's hold light fades out that way (`LiveInk+Hold.swift`).
   `scripts/check-animations.py`, run by `build.sh --test`, fails any other eased curve
   (`docs/rules/flights-and-presses.md`). `Tween.spring` is the closed form of a critically damped
   spring, so a late tick lands where the spring really is by then. Do not step it forward by hand:

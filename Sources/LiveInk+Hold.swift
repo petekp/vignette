@@ -11,7 +11,7 @@ extension LiveInk {
         holdTimer?.invalidate()
         holdTimer = nil
         guard hold.pressed() else { return }
-        let fade = Self.fillTakeBack * Settings.shared.motionScale
+        let fade = Self.fillTakeBack * Settings.shared.fadeScale
         marksLayers.forEach { $0.takeBackHeldFills(fade: fade) }
     }
 
@@ -56,8 +56,10 @@ extension LiveInk {
         let present = Set(marks.map(\.id))
         let release = hold.commit()
         let joined = release.marks.filter(present.contains)
-        let motion = Settings.shared.motionScale
-        marksLayers.forEach { $0.commitHeldFills(finishing: finishing * motion, fade: Self.fillSettle * motion) }
+        let settings = Settings.shared
+        marksLayers.forEach {
+            $0.commitHeldFills(finishing: finishing * settings.motionScale, fade: Self.fillSettle * settings.fadeScale)
+        }
         guard !joined.isEmpty else { return }
         for id in joined { _ = asks.reduce(.drew(id)) }
         let picked = Set(release.picked.map(\.mark.id))

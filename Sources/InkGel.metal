@@ -42,6 +42,11 @@ struct GelUniforms {
                        // box's face is shaded by how it faces the light; w: a box's edge opacity
     float4 pointer;    // the pointer's place in px of the layer, its light's height over the screen in px, and how much of the light it gives
     float4 border;     // x: the white border outside a pin's edge, px, 0 for none; y: its opacity
+    // The hold's light (`HoldFillBand`), two fills: the newest, and one older still fading out under it.
+    // Each is its front in pt along the line, how much of its light shows, its swell as the note opens,
+    // and how far through the wait it is, 0 to 1.
+    float4 holdFill[2];
+    float4 holdLook;   // its brightness, its glow, its front's softness in pt, 1 when it brightens evenly
 };
 
 struct FieldVaryings {
@@ -57,8 +62,9 @@ struct FieldVaryings {
 };
 
 struct FieldOut {
-    // The signed distance to the edge in px, the half width there (a box's dome radius), the shimmer's
-    // phase, and a rounded box's `fieldTint` (0 for live ink).
+    // The signed distance to the edge in px and the half width there (a box's dome radius). Then for a
+    // rounded box the shimmer's phase and its `fieldTint`; for live ink its length along the line in pt,
+    // in two parts (`alongLine`).
     float4 field [[color(0)]];
     float depth [[depth(any)]];
 };
@@ -121,6 +127,17 @@ static float roundedBox(float2 p, float2 extent, float4 radii) {
     return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 }
 
+/// A half float keeps a length along a line only to 2 pt past 2,048 pt, so the field keeps it in two
+/// parts: the whole length, below 0 so it never reads as a box's tint, and its remainder of `alongPart`
+/// pt, kept to 1/8 pt.
+constant float alongPart = 256;
+
+/// The length along the line, in pt, at a live ink pixel of the field.
+static float alongLine(float4 here) {
+    float whole = -1 - here.w;
+    return round((whole - here.z) / alongPart) * alongPart + here.z;
+}
+
 fragment FieldOut gelField(FieldVaryings in [[stage_in]], constant GelUniforms &uni [[buffer(1)]]) {
     float sd, r, s, fieldTint = 0;
     if (in.kind < 0.5) {
@@ -149,10 +166,10 @@ fragment FieldOut gelField(FieldVaryings in [[stage_in]], constant GelUniforms &
         fieldTint = 1 + (rod ? 0 : 1) + tint.colour * 2 + tint.depth * 16 + (tint.borderless ? 1024 : 0);
         s = in.pixel.x + in.pixel.y + uni.offset.z + uni.offset.w;
     }
-    // The shimmer only needs the phase, and a half float keeps a phase where it could not keep a length.
     float period = 2 * M_PI_F * max(uni.lightPlace.x, 1.0) * uni.scale;
+    bool line = in.kind < 1.5;
     FieldOut out;
-    out.field = float4(sd, r, fmod(s, period), fieldTint);
+    out.field = float4(sd, r, line ? fmod(s / uni.scale, alongPart) : fmod(s, period), line ? -1 - s / uni.scale : fieldTint);
     out.depth = clamp((sd + 1024) / 4096, 0.0, 1.0);
     return out;
 }
@@ -176,6 +193,26 @@ static float2 slope(texture2d<float, access::read> field, uint2 at, float sd, in
     float down = min(field.read(uint2(clamp(int2(at) + int2(0, span), int2(0), most))).x, limit);
     float up = min(field.read(uint2(clamp(int2(at) - int2(0, span), int2(0), most))).x, limit);
     return float2(right - left, down - up) / (2.0 * float(span));
+}
+
+/// How far behind the hold's front its light spreads to the gel's edge, in front softnesses.
+constant float holdSpreadLength = 1.8;
+/// How far ahead of the front its glow reaches, in front softnesses.
+constant float holdGlowAhead = 2.07;
+
+/// What one of the hold's fills gives a place `along` the line, in pt, `lag` pt behind the front where
+/// the front curves round off the line's middle: x how lit the gel is, y how far its light has spread
+/// from the gel's middle to its edge, z how lit its glow is. Ahead of the front the glow falls off along
+/// the line as it does across it, so its tip is round.
+static float3 holdFillAt(float4 fill, float4 look, float along, float lag) {
+    if (fill.y <= 0) return float3(0);
+    if (look.w > 0.5) return float3(fill.w * fill.y, fill.w, fill.w * fill.y);
+    float soft = max(look.z, 0.5);
+    float d = along - fill.x;
+    float lit = smoothstep(-soft, soft, d - lag);
+    float spread = max(max(clamp(d / (soft * holdSpreadLength), 0.0, 1.0), smoothstep(0.7, 1.0, fill.w)), fill.z);
+    float ahead = max(soft - d, 0.0) / (soft * holdGlowAhead);
+    return float3(lit * fill.y, spread, exp(-3 * ahead * ahead) * fill.y);
 }
 
 // The light pass draws the field pass's triangles again, so it shades only the pixels near the mark.
@@ -218,7 +255,9 @@ fragment float4 gelLight(FieldVaryings in [[stage_in]], texture2d<float, access:
     float tilt = dome > 0 ? clamp(1 + sd / dome, 0.0, 1.0) : across;
     float3 n = normalize(float3(side * tilt, sqrt(max(1 - tilt * tilt, 0.0))));
     float facing = abs(dot(glowSide, normalize(L.xy)));
-    float shimmer = 1 + 0.25 * uni.more.z * sin(here.z / (max(uni.lightPlace.x, 1.0) * uni.scale) - uni.time * uni.lightPlace.y);
+    float along = tinted ? 0 : alongLine(here);
+    float wave = tinted ? here.z / (max(uni.lightPlace.x, 1.0) * uni.scale) : along / max(uni.lightPlace.x, 1.0);
+    float shimmer = 1 + 0.25 * uni.more.z * sin(wave - uni.time * uni.lightPlace.y);
 
     // The glow in the ice's colour, brightest where the edge faces the light, and the shadow, which
     // starts past the soft edge so it never reads as a dark outline. Over light content the glow
@@ -258,6 +297,27 @@ fragment float4 gelLight(FieldVaryings in [[stage_in]], texture2d<float, access:
     // A pin's edge has its own opacity, so it stays crisp over dark content where live ink's fades.
     float edgeOpacity = domed ? uni.headMore.w : uni.material.w;
     float alpha = mix(edgeOpacity + (1 - edgeOpacity) * core, 0.95, sheath) * edge;
+    // The hold's light: a thread of light along the gel's middle that runs back from where the pen
+    // lifted, spreading to the gel's edge behind its front, with a glow round it. Its front is round
+    // like the line's own end.
+    if (!tinted && uni.holdLook.x > 0 && (uni.holdFill[0].y > 0 || uni.holdFill[1].y > 0)) {
+        float lag = r / uni.scale * (1 - h);
+        float3 first = holdFillAt(uni.holdFill[0], uni.holdLook, along, lag);
+        float3 second = holdFillAt(uni.holdFill[1], uni.holdLook, along, lag);
+        float lit = max(first.x, second.x) * uni.holdLook.x;
+        float spread = first.x >= second.x ? first.y : second.y;
+        float swell = max(uni.holdFill[0].z * uni.holdFill[0].y, uni.holdFill[1].z * uni.holdFill[1].y);
+        float3 iceLit = mix(hue, float3(1.0), 0.42 + 0.45 * core);
+        float3 deepLit = mix(float3(0.16, 0.48, 1.0), float3(0.70, 0.88, 1.0), core * 0.85);
+        float filled = min(1.0, lit * pow(h, mix(10.0, 1.2, spread)) * (1 + 0.3 * swell));
+        colour = mix(colour, mix(iceLit, deepLit, sheath), filled * 0.92)
+            + float3(1.0) * pow(h, 8.0) * lit * (0.35 + 0.25 * swell) * (1 - 0.6 * sheath);
+        alpha = max(alpha, filled * edge * 0.97);
+        float glowFall = exp(-3.0 * pow(max(sd, 0.0) / (reach * 1.2), 2.0));
+        float g = clamp(max(first.z, second.z) * uni.holdLook.x * uni.holdLook.y * (0.16 + 0.12 * swell) * glowFall
+                        * (1 - 0.6 * lightBehind), 0.0, 1.0);
+        halo = halo + float4(mix(hue, float3(1.0), 0.4) * g, g) * (1 - halo.a);
+    }
     float4 body = float4(clamp(colour, 0.0, 1.0) * alpha, alpha);
     // A pin's white border starts under its soft edge and lies over its glow and shadow, so a pin
     // stands out from any picture: a white rim where the gel alone would match what is behind it.

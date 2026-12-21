@@ -37,7 +37,8 @@ enum InkGel {
         return (device, queue, fieldState, depthState, lightState)
     }()
 
-    /// The field's distance, half width and shimmer phase, a pixel each.
+    /// The field's distance and half width, then a box's shimmer phase and tint or live ink's length
+    /// along its line, a pixel each.
     static let fieldFormat = MTLPixelFormat.rgba16Float
     /// What the field reads where no part of the mark is near.
     static let far: Double = 10_000
@@ -68,6 +69,11 @@ enum InkGel {
         var pointer: SIMD4<Float> = .zero
         /// x: the white border outside a pin's edge, px; y: its opacity. 0 for live ink.
         var border: SIMD4<Float> = .zero
+        /// The hold's light, two fills (`HoldFillBand.uniforms`): the newest, and one older still fading
+        /// out under it. None with no light, as on a pin.
+        var holdFill: (SIMD4<Float>, SIMD4<Float>) = (.zero, .zero)
+        /// Its brightness, its glow, its front's softness in pt, and 1 when it brightens evenly.
+        var holdLook: SIMD4<Float> = .zero
     }
 
     /// What a layer draws: its line in points of the layer, and its head's corners.

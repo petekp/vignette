@@ -38,6 +38,9 @@ final class Settings: ObservableObject {
 
     /// 0 to 1: what every animation duration is multiplied by. Reduce Motion makes it 0.
     private(set) var motionScale: Double = 1
+    /// 0 to 1: what a fade's duration is multiplied by. Reduce Motion keeps fades, since Apple's guidance
+    /// gives a crossfade in place of motion; `ui.motion` still scales them.
+    private(set) var fadeScale: Double = 1
     /// The tweaks every animation reads: layout as in `data.ui`, durations scaled by `motionScale`.
     private(set) var motionUI = UITweaks()
     /// What the Settings window says when this launch had to set the file aside. nil when all was well.
@@ -94,6 +97,7 @@ final class Settings: ObservableObject {
 
     private func updateMotion() {
         motionScale = Motion.scale(reduceMotion: reduceMotion, multiplier: data.ui.motion)
+        fadeScale = Motion.scale(reduceMotion: false, multiplier: data.ui.motion)
         motionUI = data.ui.scaledForMotion(motionScale)
     }
 
