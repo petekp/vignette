@@ -30,9 +30,9 @@ extension UITweaks {
         // opens. Light fills back along the ink from where the pen lifted meanwhile, and letting go of
         // the chord sooner takes the ink back. 0 opens the note as the pen lifts.
         var liveInkHoldSeconds = 1.2
-        var liveInkHoldFillBrightness = 0.7  // 0 to 1: the light filling the ink meanwhile
-        var liveInkHoldFillWidth = 1.0       // its width, as a share of the line's
-        var liveInkHoldFillGlow = 8.0        // how far its glow reaches round the line, in points
+        var liveInkHoldLight = 1.0       // 0 to 1: how bright the light filling the ink meanwhile is
+        var liveInkHoldGlow = 1.0        // 0 to 2: the glow round it
+        var liveInkHoldFront = 14.0      // how soft its front is, in points either side of it
         // Live ink's answers
         var liveInkDrawOn = 0.5          // how long an answer's mark takes to draw itself on
         var liveInkHideFade = 0.12       // a mark fading out as its window minimises or shrinks past it, or as it is set aside

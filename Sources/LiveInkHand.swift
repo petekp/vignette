@@ -365,109 +365,6 @@ struct InkHand: Equatable {
     private static let rectangleCorner: CGFloat = 4
 }
 
-/// A line settling onto its shape: how far each point and width still is from the shape, spent by a
-/// spring. Each change adds its own offset over the shape as it is now, so a new shape while the line
-/// is still moving carries on from where the line is, at the speed it has. When the pen lifts, the
-/// line's end lets go first and its start `stagger` later, so the settling runs back along the line
-/// from where the hand left it.
-@MainActor
-struct InkSettle {
-    /// One change still settling: each point's offset from its place on the shape and each width's
-    /// from its width, when it began, how long after that each point lets go, when it is still, and
-    /// whether it is the hand's own, the one an arrow's head grows with.
-    private struct Offset {
-        var points: [CGVector]
-        var widths: [CGFloat]
-        var start: CFTimeInterval
-        var delays: [CFTimeInterval]
-        var still: CFTimeInterval
-        var fromHand: Bool
-    }
-
-    private var offsets: [Offset] = []
-    private let spring: Spring
-    private let duration: Double
-    private let bounce: Double
-    /// The line's width in points, which its widths are multiples of.
-    private let width: CGFloat
-    /// How far past its shape a point swings, as a share of the way it came.
-    private let overshoot: CGFloat
-
-    /// `drawn` settling onto `shape` from `now`, both with the same number of points.
-    init(from drawn: InkHand.Stroke, onto shape: InkHand.Stroke, width: CGFloat, at now: CFTimeInterval,
-         duration: Double, bounce: Double, stagger: Double) {
-        spring = Spring(duration: duration, bounce: bounce)
-        self.duration = duration
-        self.bounce = bounce
-        self.width = width
-        let damping = spring.dampingRatio
-        overshoot = damping < 1 ? CGFloat(exp(-damping * .pi / (1 - damping * damping).squareRoot())) : 0
-        let last = max(drawn.points.count - 1, 1)
-        add(from: drawn, onto: shape, at: now, delays: drawn.points.indices.map { stagger * Double(last - $0) / Double(last) }, fromHand: true)
-    }
-
-    /// The shape changed from `old` to `new` at `now`: the line goes on from where it is.
-    mutating func reshape(from old: InkHand.Stroke, to new: InkHand.Stroke, at now: CFTimeInterval) {
-        guard old.points.count == new.points.count else { return }
-        add(from: old, onto: new, at: now, delays: Array(repeating: 0, count: new.points.count), fromHand: false)
-    }
-
-    private mutating func add(from: InkHand.Stroke, onto shape: InkHand.Stroke, at now: CFTimeInterval, delays: [CFTimeInterval], fromHand: Bool) {
-        let points = zip(from.points, shape.points).map { CGVector(dx: $0.x - $1.x, dy: $0.y - $1.y) }
-        let widths = zip(from.widths, shape.widths).map { $0 - $1 }
-        let farthest = max(points.map { hypot($0.dx, $0.dy) }.max() ?? 0, (widths.map(abs).max() ?? 0) * width)
-        let still = now + (delays.max() ?? 0) + Anim.settle(duration, bounce: bounce, distance: farthest, within: 0.25)
-        offsets.append(Offset(points: points, widths: widths, start: now, delays: delays, still: still, fromHand: fromHand))
-    }
-
-    /// `shape` with what is still to settle at `now` added to it.
-    func stroke(on shape: InkHand.Stroke, at now: CFTimeInterval) -> InkHand.Stroke {
-        var stroke = shape
-        for offset in offsets where offset.points.count == stroke.points.count {
-            for index in stroke.points.indices {
-                let left = remaining(offset, index, at: now)
-                stroke.points[index].x += offset.points[index].dx * left
-                stroke.points[index].y += offset.points[index].dy * left
-                stroke.widths[index] = max(stroke.widths[index] + offset.widths[index] * left, 0)
-            }
-        }
-        return stroke
-    }
-
-    /// How grown an arrow's head is at `now`: it comes in as the line's end reaches its place.
-    func headGrown(at now: CFTimeInterval) -> CGFloat {
-        guard let hand = offsets.first(where: \.fromHand), !hand.points.isEmpty else { return 1 }
-        let reached = min(max(1 - remaining(hand, hand.points.count - 1, at: now), 0), 1)
-        return reached * reached
-    }
-
-    /// The share of `offset` still left at point `index` at `now`, below 0 while it swings past.
-    private func remaining(_ offset: Offset, _ index: Int, at now: CFTimeInterval) -> CGFloat {
-        let time = now - offset.start - offset.delays[index]
-        guard time > 0 else { return 1 }
-        return 1 - CGFloat(spring.value(target: 1.0, time: time))
-    }
-
-    /// Lets go of what has settled by `now`, and answers whether anything still moves.
-    mutating func moves(at now: CFTimeInterval) -> Bool {
-        offsets.removeAll { now >= $0.still }
-        return !offsets.isEmpty
-    }
-
-    /// The farthest the line can be from `shape` either way while it settles: two points for each of
-    /// its points, the corners of the box it stays in.
-    func reach(over shape: InkHand.Stroke) -> InkHand.Stroke {
-        var low = shape.points, high = shape.points
-        for offset in offsets where offset.points.count == shape.points.count {
-            for (index, vector) in offset.points.enumerated() {
-                low[index].x += min(vector.dx, -vector.dx * overshoot); high[index].x += max(vector.dx, -vector.dx * overshoot)
-                low[index].y += min(vector.dy, -vector.dy * overshoot); high[index].y += max(vector.dy, -vector.dy * overshoot)
-            }
-        }
-        return InkHand.Stroke(points: low + high, widths: shape.widths + shape.widths)
-    }
-}
-
 /// The person's ink: a rod of opal gel whose width follows the hand, drawn by `InkGel` into a Metal
 /// layer, with a glow under it. Its light and film drift on `InkClock`'s time, so it looks alive
 /// while it is on the screen (docs/live-ink-gel-2026-10-12.md).
@@ -520,6 +417,9 @@ final class InkMarkLayer: CALayer, GelLayer {
     }
     /// The line's colour as it shows, fading to the one the content behind it gives (`InkGel.fade`).
     private var colour: InkColourFade?
+    /// The hold's light in the line (`HoldFillBand`), oldest first: the newest last, after one still
+    /// fading out when the newest started before it had gone.
+    private var holdFills: [HoldFillBand] = []
 
     init(scale: CGFloat) {
         super.init()
@@ -691,11 +591,51 @@ final class InkMarkLayer: CALayer, GelLayer {
         reveal.fillColor = nil
         reveal.strokeColor = CGColor(gray: 0, alpha: 1)
         // Wide enough for the glow, and round its end for the head.
-        reveal.lineWidth = widest + 2 * Self.reach + 8
+        reveal.lineWidth = widest + 2 * reach + 8
         reveal.lineCap = .round
         reveal.lineJoin = .round
         mask = reveal
         return reveal
+    }
+
+    // MARK: The hold's light
+
+    /// Fills the line with the hold's light. A fill running already gives way to it at once; one fading
+    /// out goes on fading under it.
+    func fillHeld(_ fill: HoldFillBand) {
+        let now = CACurrentMediaTime(), before = reach
+        holdFills = Array(holdFills.filter { $0.isLeaving && $0.light(at: now) != nil }.suffix(1)) + [fill]
+        holdFillsChanged(reachBefore: before)
+    }
+
+    /// The pen went down again: the light fades where it has reached, over `fade`.
+    func takeBackHeldFill(at now: CFTimeInterval, fade: CFTimeInterval) {
+        guard let running = holdFills.lastIndex(where: { !$0.isLeaving }) else { return }
+        holdFills[running].takeBack(at: now, fade: fade)
+        needsGel = true
+        InkClock.shared.wake()
+    }
+
+    /// The line joined its note: the light runs on to the line's start over `finishing`, then fades over `fade`.
+    func commitHeldFill(at now: CFTimeInterval, finishing: CFTimeInterval, fade: CFTimeInterval) {
+        guard let running = holdFills.lastIndex(where: { !$0.isLeaving }) else { return }
+        holdFills[running].commit(at: now, finishing: finishing, fade: fade)
+        needsGel = true
+        InkClock.shared.wake()
+    }
+
+    /// The light came or went: the line is drawn again, and laid out again when the glow's reach changed,
+    /// so it covers the glow only while the light shows. A change by the clock, inside its tick, is drawn
+    /// by that tick.
+    private func holdFillsChanged(reachBefore: CGFloat, byClock: Bool = false) {
+        needsGel = true
+        InkClock.shared.wake()
+        guard reach != reachBefore else { return }
+        built = nil
+        changingGel(byClock: byClock) {
+            guard let shape else { return }
+            fit(covering: [settle.map { $0.reach(over: shape.stroke) } ?? shape.stroke], growOnly: false)
+        }
     }
 
     // MARK: Drawing
@@ -753,7 +693,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     /// The box round `points` with the line's width and glow.
     private func reach<Points: Collection<CGPoint>>(around points: Points) -> CGRect? {
         guard let first = points.first else { return nil }
-        let margin = widest + Self.reach + 4
+        let margin = widest + reach + 4
         return points.reduce(CGRect(origin: first, size: .zero)) { $0.union(CGRect(origin: $1, size: .zero)) }
             .insetBy(dx: -margin, dy: -margin)
     }
@@ -779,14 +719,25 @@ final class InkMarkLayer: CALayer, GelLayer {
 
     /// Whether it eases at `now`, and so must draw every frame.
     func isEasing(at now: CFTimeInterval) -> Bool {
+        let lit = holdFillShows(at: now)
         if colour?.isFading == true { return true }
-        guard settle != nil else { return false }
+        guard settle != nil else { return lit }
         if settle?.moves(at: now) == true { return true }
         // One more drawing, exactly on its shape.
         self.settle = nil
         built = nil
         needsGel = true
-        return false
+        return lit
+    }
+
+    /// Whether the hold's light shows at `now`. Once the last of it has gone, the line is laid out again
+    /// without its glow's reach.
+    private func holdFillShows(at now: CFTimeInterval) -> Bool {
+        guard !holdFills.isEmpty else { return false }
+        let before = reach
+        holdFills.removeAll { $0.light(at: now) == nil }
+        if holdFills.isEmpty { holdFillsChanged(reachBefore: before, byClock: true) }
+        return !holdFills.isEmpty
     }
 
     var readsScreen: Bool { true }
@@ -828,6 +779,9 @@ final class InkMarkLayer: CALayer, GelLayer {
         var uniforms = InkGel.uniforms(ui, size: gel.drawableSize, scale: contentsScale, time: time, override: override, deepness: colour)
         uniforms.offset = SIMD4(Float((gel.frame.minX - built.origin.x) * contentsScale), Float((gel.frame.minY - built.origin.y) * contentsScale), 0, 0)
         InkGel.head(of: shape, origin: built.origin, scale: contentsScale, grown: headGrown, into: &uniforms)
+        if !holdFills.isEmpty {
+            (uniforms.holdFill, uniforms.holdLook) = HoldFillBand.uniforms(holdFills, at: now, length: InkHand.lengths(shape.stroke.points).last ?? 0)
+        }
         if let place {
             let mouse = LiveInkTap.pointer
             uniforms.pointer = SIMD4(Float((mouse.x - place.minX) * contentsScale), Float((StateReport.primaryHeight - mouse.y - place.minY) * contentsScale),
@@ -847,10 +801,10 @@ final class InkMarkLayer: CALayer, GelLayer {
             return Draw(buffer: buffer, start: 0, count: floats.count / 10)
         }
         guard let pen, settle == nil else {
-            let whole = InkGel.Builder(width: shape.width, origin: gel.frame.origin, scale: contentsScale, reach: Self.reach).vertices(shape)
+            let whole = InkGel.Builder(width: shape.width, origin: gel.frame.origin, scale: contentsScale, reach: reach).vertices(shape)
             return ([buffer(whole)].compactMap { $0 }, gel.frame.origin)
         }
-        let builder = InkGel.Builder(width: shape.width, origin: .zero, scale: contentsScale, reach: Self.reach)
+        let builder = InkGel.Builder(width: shape.width, origin: .zero, scale: contentsScale, reach: reach)
         if settledLine.map({ $0.builder.width != builder.width || $0.builder.reach != builder.reach || $0.builder.scale != builder.scale }) ?? true {
             settledLine = SettledLine(builder: builder)
         }
@@ -945,6 +899,9 @@ final class InkMarkLayer: CALayer, GelLayer {
         style.strokeWidth = Settings.shared.data.ui.inkGelWidth
         return style
     }
+
+    /// How far the line's light shows past it, in points: further while the hold's light shows.
+    private var reach: CGFloat { holdFills.isEmpty ? Self.reach : max(Self.reach, HoldFillBand.reach(Settings.shared.data.ui)) }
 
     /// How far the glow and the shadow show past the line, in points: where the falloffs in
     /// `gelLight` (`InkGel.metal`) drop below one step of an 8-bit colour at their strongest.

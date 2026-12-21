@@ -55,14 +55,19 @@ The note that ink gets, where it hangs, speaking while drawing, and the numbers 
   timing (`LiveMarksLayer.popoverLeave`).
 - Ink joins its note once the pen has been still for `ui.liveInkHoldSeconds` (1.2 s) with the chord
   held (`LiveInkHold`, `LiveInk+Hold.swift`, `LiveInkHoldTests`). Until then the ink is pending. It
-  is drawn, but no ask is about it, and `newInk` leaves it out. When the pen lifts, light runs back
-  along the pending ink for those seconds (`HoldFillBand`, `LiveMarksLayer.fillHeld`). It goes
-  through the newest stroke first, each from where the pen lifted to where it landed. Each stroke
-  takes a share of the time in proportion to its length. With Reduce Motion on, the ink brightens
-  evenly instead. The 1.2 s is a wait, not a motion, so the motion setting does not scale it.
-  Pressing again stops the wait, and the light fades over 0.2 s. The next lift starts the wait
-  again, over all the pending ink. When the wait runs out, the ink joins the note: the note opens on
-  it without the keys, or slides to it, and the light fades over 0.6 s. A menu still open holds the
+  is drawn, but no ask is about it, and `newInk` leaves it out. When the pen lifts, light fills the
+  gel of the pending ink for those seconds (`HoldFillBand`, `LiveMarksLayer.fillHeld`, drawn by
+  `gelLight` in `InkGel.metal`). A thread of light runs along the gel's middle and spreads to its
+  edge behind a soft, round front, with a glow round it. It goes through the newest stroke first,
+  each from where the pen lifted to where it landed. The front starts slowly off the newest stroke's
+  lift and slows into the oldest stroke's start. Each
+  stroke takes a share of the time in proportion to its length. With Reduce Motion on, the ink
+  brightens evenly instead. The 1.2 s is a wait, not a motion, so the motion setting does not
+  scale it. Pressing again stops the wait, and the light fades over 0.2 s. The next lift starts the
+  wait again, over all the pending ink. When the wait runs out, the ink joins the note: the note
+  opens on it without the keys, or slides to it, and the light swells once and fades over 0.6 s.
+  Under Reduce Motion both fades stay, as crossfades (`Settings.fadeScale`). The gel reaches out
+  over the light's glow only while the light shows (`InkMarkLayer.reach`). A menu still open holds the
   note until the release, which closes the menu first. Strokes drawn after that are pending, and
   join the same note after their own wait. With 0 s, ink joins its note as the pen lifts.
 - Letting go of the chord takes back only the pending ink, which fades as erased ink does. Ink that
