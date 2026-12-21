@@ -225,7 +225,7 @@ final class InkDemoPlayer: ObservableObject {
 
     /// The loop joined its note: the light fades, as live ink's does.
     private func holdEnds() {
-        stage.marks.commitHeldFills(finishing: 0, fade: LiveInk.fillSettle * Settings.shared.motionScale)
+        stage.marks.commitHeldFills(finishing: 0, fade: LiveInk.fillSettle * Settings.shared.fadeScale)
     }
 
     /// The note opens from the loop where live ink would hang it, inside the screen when it fits there.
