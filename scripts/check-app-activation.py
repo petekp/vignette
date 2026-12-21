@@ -49,6 +49,9 @@ ALLOWED = {
     "AppDelegate.swift": (4,
         "the Open action opens the chosen screenshots in their app; the menu opens the screenshot "
         "folder, the log, and System Settings at Files and Folders; each is the person's own request"),
+    "SessionShowing.swift": (1,
+        "Show session on a live ink note card whose session waits on the person brings forward that "
+        "session's Herdr window or terminal app, or its agent's app; the person pressed it"),
     "ProblemReport.swift": (1, "opens the problem report form in the browser when the person asks to report one"),
     "Microphone.swift": (1, "opens System Settings at the Microphone or Speech Recognition pane for the person to grant it"),
     "ScreenRecording.swift": (1, "opens System Settings at Screen Recording for the person to grant it"),

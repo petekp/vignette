@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     /// client answers. A note card's is LiveNoteCards'.
     var sentShots: [String: Screenshot] = [:]
     /// Live ink notes sent to a session: their note cards, their waits and their result cards.
-    private lazy var noteCards = LiveNoteCards(
+    lazy var noteCards = LiveNoteCards(
         folder: folderWrites, drawings: drawings, requests: requests, cards: thumbnail, connections: AppDelegate.connections,
         addMarks: { [weak self] marks, agent, url, done in
             guard let self else { return }

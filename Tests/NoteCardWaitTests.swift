@@ -115,6 +115,36 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertFalse(replied.isWatching)
     }
 
+    func testTheCardSaysTheSessionWaitsOnThePersonUntilItGoesOn() {
+        var wait = claude()
+        XCTAssertEqual(wait.handle(.turn(.busy, replied: false), at: t0 + 0.5), [])
+        XCTAssertEqual(wait.handle(.turn(.awaitingPerson, replied: false), at: t0 + 1), [.sayAwaitingPerson])
+        XCTAssertEqual(wait.handle(.turn(.awaitingPerson, replied: false), at: t0 + 1.5), [])
+        XCTAssertEqual(wait.handle(.turn(nil, replied: false), at: t0 + 2), [], "a reading that cannot tell leaves the card as it is")
+        XCTAssertEqual(wait.handle(.turn(.busy, replied: false), at: t0 + 2.5), [.clearAwaitingPerson])
+        XCTAssertEqual(wait.handle(.turn(.awaitingPerson, replied: false), at: t0 + 3), [.sayAwaitingPerson])
+        XCTAssertEqual(wait.handle(.turn(.idle, replied: false), at: t0 + 3.5), [.clearAwaitingPerson])
+        XCTAssertEqual(wait.handle(.turn(.idle, replied: false), at: t0 + 6), [.turnEnded, .lookAgain])
+    }
+
+    func testTheCardStopsSayingTheSessionWaitsWhenTheWatchEnds() {
+        var stopped = claude()
+        XCTAssertEqual(stopped.handle(.turn(.awaitingPerson, replied: false), at: t0 + 1), [.sayAwaitingPerson])
+        XCTAssertEqual(stopped.handle(.turn(.awaitingPerson, replied: true), at: t0 + 1801), [.clearAwaitingPerson, .stopWaiting, .replyIsTheResult])
+
+        var failed = claude()
+        XCTAssertEqual(failed.handle(.turn(.awaitingPerson, replied: false), at: t0 + 1), [.sayAwaitingPerson])
+        XCTAssertEqual(failed.handle(.delivered(failed: true), at: t0 + 2), [.clearAwaitingPerson])
+    }
+
+    func testWaitingOnThePersonIsABusyTurn() {
+        var wait = claude()
+        XCTAssertEqual(wait.handle(.turn(.awaitingPerson, replied: false), at: t0 + 1), [.sayAwaitingPerson])
+        XCTAssertEqual(wait.handle(.turn(.awaitingPerson, replied: false), at: t0 + 1799), [], "a session waiting on the person is waited for as long as a busy one")
+        XCTAssertEqual(wait.handle(.turn(.idle, replied: false), at: t0 + 1799.5), [.clearAwaitingPerson])
+        XCTAssertEqual(wait.handle(.turn(.idle, replied: false), at: t0 + 1799.9), [], "the turn it saw start ends only after 2 s idle")
+    }
+
     func testAFailedDeliveryEndsTheWaitSilently() {
         var watching = claude()
         XCTAssertEqual(watching.handle(.delivered(failed: true), at: t0 + 1), [])
@@ -195,7 +225,7 @@ final class NoteCardWaitTests: XCTestCase {
     }
 
     func testAnyOrderOfEventsEndsTheWaitOnce() {
-        let turns: [SessionTurn?] = [.waiting, .busy, .idle, nil]
+        let turns: [SessionTurn?] = [.waiting, .busy, .awaitingPerson, .idle, nil]
         let endings: Set<NoteCardWait.Effect> = [.sayDone, .replyIsTheResult]
         for seed in 0..<1000 {
             var rng = SeededGenerator(seed: UInt64(seed))
@@ -204,7 +234,7 @@ final class NoteCardWaitTests: XCTestCase {
             var now = t0
             var trace: [String] = ["reportsTurns=\(wait.reportsTurns) hasWindow=\(window) canLookAgain=\(wait.canLookAgain)"]
             func fail(_ message: String) -> String { "\(message) (seed \(seed))\n" + trace.joined(separator: "\n") }
-            var ended = 0, looks = 0, wasOver = false, madeCard = false
+            var ended = 0, looks = 0, wasOver = false, madeCard = false, saysAwaiting = false
             let looksAt: [NoteCardWait.LookOutcome] = [.replied, .cardMade, .noCard, .windowInFront]
             for step in 0..<Int.random(in: 1...60, using: &rng) {
                 now += [0.5, 0.5, 1, 2, 30, 200, 1000].randomElement(using: &rng)!
@@ -219,6 +249,11 @@ final class NoteCardWaitTests: XCTestCase {
                 }
                 let effects = wait.handle(event, at: now)
                 trace.append("\(now.timeIntervalSince(t0)) \(event) -> \(effects) [\(wait.phase)]")
+                for effect in effects where effect == .sayAwaitingPerson || effect == .clearAwaitingPerson {
+                    XCTAssertEqual(saysAwaiting, effect == .clearAwaitingPerson, fail("the card says waiting for you and stops saying it in turn"))
+                    saysAwaiting = effect == .sayAwaitingPerson
+                }
+                if saysAwaiting { XCTAssertTrue(wait.isWatching, fail("the card says waiting for you only while the turn is watched")) }
                 ended += effects.filter(endings.contains).count
                 looks += effects.filter { $0 == .lookAgain }.count
                 if effects.contains(.drawReplyOnResultCard) { XCTAssertTrue(madeCard, fail("no result card to draw on")) }

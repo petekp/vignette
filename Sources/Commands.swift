@@ -29,6 +29,8 @@ enum CommandError: String, CaseIterable {
     case unknownSection = "unknown-section"
     /// `unsend` found no send of that screenshot in its grace and no queued line to take out.
     case nothingToUnsend = "nothing-to-unsend"
+    /// `show-session` named no live ink note card sent this launch, or found nowhere its session runs.
+    case noSessionToShow = "no-session-to-show"
     /// `show` named more files than the corner's column keeps (`recentCount`).
     case tooManyFiles = "too-many-files"
     /// The watch folder can't be read: macOS refused it, it isn't there, or opening it fails. The

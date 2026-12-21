@@ -22,8 +22,10 @@
   Vignette:" stays in the note, because the skill loads on it.
 - Send never brings the destination's app forward. The card says what happened, and the person
   decides where to look. When they sent from the destination's app, the hand-back returns them
-  there (`FocusReturn`, `docs/rules/stack.md`). `scripts/check-app-activation.py` fails a call
-  that activates, launches or opens an app outside its allowed list.
+  there (`FocusReturn`, `docs/rules/stack.md`). Only the person brings it forward, with Show session
+  on a live ink note card whose session waits for them (`SessionShowing`).
+  `scripts/check-app-activation.py` fails a call that activates, launches or opens an app outside
+  its allowed list.
 - A destination is an agent session, never the terminal displaying it. Codex is addressed by its
   thread UUID and nothing else: `codex queue --thread` resolves the UUID in the thread store or
   fails, which is `AddressGuard.runtimeEnforced`, and stores the message in Codex's queue. An engine

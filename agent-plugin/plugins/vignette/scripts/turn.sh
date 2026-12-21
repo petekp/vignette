@@ -1,12 +1,23 @@
 #!/bin/sh
 # Records this Claude Code session's state for inbox.sh, which delivers Vignette's requests only
-# between turns. $1 is `start` (SessionStart, which also runs after /clear and /resume), `busy`
-# (UserPromptSubmit) or `idle` (Stop, StopFailure). A hook's input is one line of JSON on stdin.
+# between turns, and for Vignette, which reads the turn of a live ink note. $1 is `start`
+# (SessionStart, which also runs after /clear and /resume), `busy` (UserPromptSubmit), `idle` (Stop,
+# StopFailure), `asking` (Notification: a permission prompt or a question has waited about 6 s with
+# no typing) or `on` (PostToolUse, PostToolUseFailure: a tool call finished, so the session went on).
+# A hook's input is one line of JSON on stdin.
 input=$(cat)
 root=$(cat "$(dirname "$0")/inbox-root" 2>/dev/null)
 [ -n "$root" ] && [ -n "$CLAUDE_PID" ] || exit 0
 box="$root/$CLAUDE_PID"
 mkdir -p "$box" 2>/dev/null && chmod 700 "$box" || exit 0
+
+# `asking` sits beside `turn`, which keeps saying busy: an inbox.sh from before it reads anything but
+# busy as between turns, and would hand a request over while the session waits on the person.
+case "$1" in
+    asking) : > "$box/asking"; exit 0 ;;
+    on) rm -f "$box/asking"; exit 0 ;;
+esac
+rm -f "$box/asking"
 
 field() { printf '%s' "$input" | sed -n "s/.*\"$1\" *: *\"\([^\"]*\)\".*/\1/p" | head -n 1; }
 session=$(field session_id)

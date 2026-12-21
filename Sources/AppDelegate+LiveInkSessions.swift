@@ -17,4 +17,26 @@ extension AppDelegate {
             sessions.list(including: including, answer)
         }
     }
+
+    func showSession(_ shots: [Screenshot]) {
+        let what = shots.count == 1 ? shots[0].url.lastPathComponent : "\(shots.count) files"
+        guard let destination = shots.lazy.compactMap({ self.noteCards.destination(of: $0) }).first else {
+            return Commands.error("show-session", .noSessionToShow, "\(what): no live ink note sent this launch")
+        }
+        let claude = AppDelegate.connections[.claude] as? ClaudeCodeConnection
+        Task { @MainActor in
+            let found = await Task.detached(priority: .userInitiated) { () -> (place: SessionShowing.Place, app: Int32)? in
+                // The live inbox holding the session now: the process it was listed from may have ended, and a session Send started has none.
+                let process = claude?.liveInbox(holding: destination.id)?.pid
+                guard let place = SessionShowing.place(of: destination, claudeProcess: process),
+                      let app = SessionShowing.showInside(place) else { return nil }
+                return (place, app)
+            }.value
+            guard let found, SessionShowing.bringForward(found.app) else {
+                NSSound.beep()
+                return Commands.error("show-session", .noSessionToShow, "\(what): found nowhere \(destination.id) runs")
+            }
+            Commands.ok("show-session", "\(found.place.forLog) session=\(destination.id)")
+        }
+    }
 }

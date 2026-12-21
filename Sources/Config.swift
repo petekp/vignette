@@ -39,6 +39,9 @@ enum Config {
         // has no symbol or key.
         ShotAction(id: "unsend", label: "Don't send", placement: .shortcut,
                    help: "cancels a send of the file still in its grace period, and takes its line out of a Codex thread's queue") { shots, app in app.unsend(shots) },
+        // A live ink note card whose session waits on the person draws its own button for this (`SendOverlay`).
+        ShotAction(id: "show-session", label: "Show session", placement: .shortcut,
+                   help: "brings forward the terminal or app where the session a live ink note went to runs") { shots, app in app.showSession(shots) },
     ]
 
     static func action(id: String) -> ShotAction? { actions.first { $0.id == id } }
@@ -152,6 +155,9 @@ protocol Actions: AnyObject {
     /// Takes back the send each screenshot's card shows, as its Don't send button does
     /// (`ScreenshotRequests.unsend(file:)`).
     func unsend(_ shots: [Screenshot])
+    /// Brings forward where the session the first live ink note card among `shots` went to runs, as
+    /// the card's Show session button does while that session waits on the person (`SessionShowing`).
+    func showSession(_ shots: [Screenshot])
     /// Hands each recording to the app macOS opens it with, QuickTime Player unless the user chose another.
     func open(_ shots: [Screenshot])
 }

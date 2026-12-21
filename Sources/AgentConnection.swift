@@ -36,7 +36,13 @@ enum SessionTurn: Equatable {
     /// A request is still in the session's inbox: its turn has not started.
     case waiting
     case busy
+    /// Busy, and stopped until the person answers it in the session's own app: a permission
+    /// prompt or a question it asked there.
+    case awaitingPerson
     case idle
+
+    /// The session's turn is running, whether or not it waits on the person.
+    var isBusy: Bool { self == .busy || self == .awaitingPerson }
 }
 
 extension AgentConnection {

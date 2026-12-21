@@ -149,7 +149,7 @@ struct AgentDestination: Equatable, Identifiable {
         case .claudeSession: return true
         case .codexThread: return lastUsed.map { now.timeIntervalSince($0) < Self.activeWindow } ?? false
         case .antigravityConversation:
-            return turn == .busy || (lastUsed.map { now.timeIntervalSince($0) < Self.activeWindow } ?? false)
+            return turn?.isBusy == true || (lastUsed.map { now.timeIntervalSince($0) < Self.activeWindow } ?? false)
         }
     }
 

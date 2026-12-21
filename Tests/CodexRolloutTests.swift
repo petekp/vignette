@@ -65,6 +65,30 @@ final class CodexRolloutTests: XCTestCase {
                        [.waiting, .waiting, .busy, .idle])
     }
 
+    private func question(_ call: String) -> Data {
+        entry("response_item", ["type": "function_call", "name": "request_user_input", "call_id": call, "arguments": "{}"])
+    }
+
+    private func answer(_ call: String) -> Data {
+        entry("response_item", ["type": "function_call_output", "call_id": call, "output": "Keep it"])
+    }
+
+    func testAQuestionToThePersonReadsAsWaitingOnThemUntilItIsAnsweredOrItsTurnEnds() {
+        var turns = RolloutTurns()
+        turns.sent(note)
+        XCTAssertEqual(readings(&turns, [[started("b"), user(note)], [question("q1")], [], [answer("q1")],
+                                         [question("q2")], [completed("b", as: "turn_aborted")]]),
+                       [.busy, .awaitingPerson, .awaitingPerson, .busy, .awaitingPerson, .idle])
+    }
+
+    func testAQuestionInAnotherTurnBeforeTheLineIsTakenStillReadsAsWaiting() {
+        var turns = RolloutTurns()
+        turns.sent(note)
+        XCTAssertEqual(readings(&turns, [[started("a"), user("the person's own words"), question("q1")], [answer("q1"), completed("a")],
+                                         [started("b"), user(note)]]),
+                       [.waiting, .waiting, .busy])
+    }
+
     func testAnInterruptedTurnEndsAndAnotherTurnsEndDoesNotEndIt() {
         var turns = RolloutTurns()
         turns.sent(note)

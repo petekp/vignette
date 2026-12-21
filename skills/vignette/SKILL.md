@@ -146,9 +146,9 @@ file's path, or the JSON itself, in the fractions `--marks` uses:
 
 ## Ask the user to choose
 
-To have the user pick between options on the card, add `--decision` to `push add` or to
-`scripts/reply --marks`, or put `"decision"` in a live ink answer. The user can draw and comment
-too, and Send brings it all back in one line. `references/decisions.md` has the format.
+Add `--decision` to `push add` or `scripts/reply --marks`, or `"decision"` to a live ink answer.
+The user picks, draws and comments; Send brings it back in one line. `references/decisions.md`
+has the format.
 
 ## When the user sends you a drawing
 
@@ -266,8 +266,8 @@ sh "<this skill's folder>/scripts/reply" --ticket "<folder>/ticket.json" --answe
 - Make one finding per mark, and give each a `label` that names it in their terms: "Share cut
   off", "Map cropped". The labels carry the details.
 - `say` is one short sentence, two at most, that ties the marks together, as in "Two more things
-  break at this width." Do not repeat the labels in it. Without marks, it is what you did or what
-  they should know.
+  break at this width." Do not repeat the labels in it. Without marks, it is what you did, what
+  they should know, or the question you ask them.
 - List the marks in reading order, top to bottom.
 - Vignette finds each mark's `words` in a fresh capture of the window when your reply arrives, so
   name text that is on screen after your change. Copy it exactly, from one line, and pick words
@@ -287,6 +287,10 @@ sh "<this skill's folder>/scripts/reply" --ticket "<folder>/ticket.json" --answe
 - If Vignette cannot capture the window when your answer arrives, because it was closed or
   minimized or Vignette restarted, the card is the picture you were sent, with your words in its
   corner and the marks that have a box.
+
+When you need their decision to go on, end your turn and ask with `--answer`, not with a question
+tool or a wait in your session: they are looking at the window, not your session. Put the choices
+in the answer's `"decision"`. Their pick arrives as their next message.
 
 ## Read back what they drew
 

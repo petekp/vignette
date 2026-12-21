@@ -85,6 +85,23 @@ extension ThumbnailController {
         post(.finished(request: request, client: destination.client, sessionTitle: title), on: shot, comesUp: !quietly)
     }
 
+    /// The session's turn on the live ink note `shot` waits on the person in the session's own app.
+    /// The card says so until `wentOn`, and a card not on screen comes up as the lone thumbnail to
+    /// say it, staying as long as a notice that explains something. A card whose file is gone says nothing.
+    func awaitingPerson(_ shot: Screenshot, request: String, in destination: AgentDestination, titled title: String) {
+        guard FileManager.default.fileExists(atPath: shot.url.path) else { return }
+        let reason = SendNotice.awaitingPersonReason(client: destination.client, title: title)
+        let comesUp = !isSeen(shot)
+        post(.awaitingPerson(request: request, client: destination.client, sessionTitle: title, reason: reason), on: shot)
+        if comesUp { leaveCorner(after: (ui.markSeconds + ui.expandDuration) * 3) }
+    }
+
+    /// The session's turn on the live ink note `shot` no longer waits on the person: the card goes
+    /// back to what it showed while the turn ran.
+    func wentOn(_ shot: Screenshot, request: String) {
+        post(.wentOn(request: request), on: shot)
+    }
+
     /// A reply to a send could not be made a card, so the card that was sent says so, as it says a
     /// failed send.
     func replyFailed(_ shot: Screenshot, request: String, client: AgentClient, reason: String) {

@@ -6,8 +6,10 @@ struct SendNotice: Equatable {
     /// running out and a way to cancel (`Grace`).
     /// `replyFailed`: the agent's reply to this send arrived and could not be made a card.
     /// `queued`: the client holds the send in the session's queue; `reason` says why.
+    /// `awaitingPerson`: the session's turn on a live ink note waits on the person in the session's
+    /// own app, at a permission prompt or a question; it lasts until the session goes on.
     /// `done`: the session's turn on a live ink note ended with nothing to show as a result card.
-    enum State: Equatable { case inGrace, sending, sent, queued, uncertain, failed, replyFailed, done }
+    enum State: Equatable { case inGrace, sending, sent, queued, uncertain, failed, replyFailed, awaitingPerson, done }
     let request: String   // the request's id, so an answer to an earlier send is never taken for this one's
     let client: AgentClient
     /// What the card calls the session: the title the target showed when Send was pressed
@@ -33,6 +35,15 @@ struct SendNotice: Equatable {
         func remaining(at now: TimeInterval) -> Double {
             guard length > 0 else { return 0 }
             return min(1, max(0, (deadline - now) / length))
+        }
+    }
+
+    /// What the card says under "Waiting for you" (docs/voice.md): where the session `title` asks.
+    static func awaitingPersonReason(client: AgentClient, title: String) -> String {
+        switch client {
+        case .claude: return "\(title) is asking you something in its terminal."
+        case .codex: return "\(title) is asking you something in Codex."
+        case .antigravity: return "\(title) is asking you something in Antigravity."
         }
     }
 
@@ -92,6 +103,11 @@ struct CardNotices {
         case later(request: String, client: AgentClient, sessionTitle: String, state: SendNotice.State, reason: String)
         /// The agent's reply to `request` arrived and could not be made a card.
         case replyFailed(request: String, client: AgentClient, reason: String)
+        /// The session's turn on `request`, a live ink note, waits on the person in the session's own
+        /// app. It has no hold: it goes on `wentOn`, and comes back when a notice that covered it goes.
+        case awaitingPerson(request: String, client: AgentClient, sessionTitle: String, reason: String)
+        /// The session's turn on `request` no longer waits on the person.
+        case wentOn(request: String)
         /// The session's turn on `request`, a live ink note, ended with no result card.
         case finished(request: String, client: AgentClient, sessionTitle: String)
         /// An agent showed the card; a later `shown` replaces it.
@@ -109,6 +125,8 @@ struct CardNotices {
 
     private var shown: [ScreenshotKey: (id: Int, notice: Notice)] = [:]
     private var awaitingAnswer: [ScreenshotKey: SendNotice] = [:]
+    /// A live ink note's session waiting on the person, by its card's file, while it waits.
+    private var awaitingPerson: [ScreenshotKey: SendNotice] = [:]
     private var lastID = 0
 
     /// Nil when there is nothing to show: an answer to a request that is not the one waiting, a
@@ -134,6 +152,7 @@ struct CardNotices {
             let send = SendNotice(request: request, client: client, sessionTitle: sessionTitle, state: grace == nil ? .sending : .inGrace, grace: grace,
                                   starts: starts)
             awaitingAnswer[file] = send
+            awaitingPerson[file] = nil
             return show(.send(send), on: file, hold: nil)
         case .released(let request):
             guard var send = awaitingAnswer[file], send.request == request, send.state == .inGrace else { return nil }
@@ -169,6 +188,18 @@ struct CardNotices {
         case .replyFailed(let request, let client, let reason):
             if let later = awaitingAnswer[file], later.request != request { return nil }
             notice = .send(SendNotice(request: request, client: client, sessionTitle: client.label, state: .replyFailed, reason: reason))
+        case .awaitingPerson(let request, let client, let sessionTitle, let reason):
+            if let later = awaitingAnswer[file], later.request != request { return nil }
+            let send = SendNotice(request: request, client: client, sessionTitle: sessionTitle, state: .awaitingPerson, reason: reason)
+            awaitingPerson[file] = send
+            return show(.send(send), on: file, hold: nil)
+        case .wentOn(let request):
+            guard awaitingPerson[file]?.request == request else { return nil }
+            awaitingPerson[file] = nil
+            if case .send(let shownSend)? = shown[file]?.notice, shownSend.request == request, shownSend.state == .awaitingPerson {
+                shown[file] = nil
+            }
+            return nil
         case .finished(let request, let client, let sessionTitle):
             if let later = awaitingAnswer[file], later.request != request { return nil }
             notice = .send(SendNotice(request: request, client: client, sessionTitle: sessionTitle, state: .done))
@@ -178,17 +209,19 @@ struct CardNotices {
 
     /// Takes a notice down if it is still the one `id` posted, on whichever file a rename moved it to.
     /// A send still in its grace comes back when a notice that covered it goes, so Don't send is
-    /// never lost behind a Copied.
+    /// never lost behind a Copied, and so does a session still waiting on the person.
     mutating func expire(_ id: Int) {
         guard let file = shown.first(where: { $0.value.id == id })?.key else { return }
         shown[file] = nil
         if let send = awaitingAnswer[file], send.state == .inGrace { _ = show(.send(send), on: file, hold: nil) }
+        else if let send = awaitingPerson[file] { _ = show(.send(send), on: file, hold: nil) }
     }
 
     /// The file was renamed: what its card says, and a send still waiting for its answer, follow it.
     mutating func rename(from old: ScreenshotKey, to new: ScreenshotKey) {
         if let notice = shown.removeValue(forKey: old) { shown[new] = notice }
         if let send = awaitingAnswer.removeValue(forKey: old) { awaitingAnswer[new] = send }
+        if let send = awaitingPerson.removeValue(forKey: old) { awaitingPerson[new] = send }
     }
 
     func notice(on file: ScreenshotKey) -> Notice? { shown[file]?.notice }

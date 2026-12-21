@@ -350,7 +350,7 @@ struct CommentTurnWatch: Equatable {
         switch turn {
         case .waiting?:
             return .wait
-        case .busy?:
+        case .busy?, .awaitingPerson?:
             guard !working else { return .wait }
             working = true
             return .started

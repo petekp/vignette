@@ -15,6 +15,8 @@ struct SendOverlay: View {
     let notice: SendNotice
     let corner: CGFloat
     let onUnsend: () -> Void
+    /// Brings forward where the session waits on the person.
+    var onShowSession: () -> Void = {}
     let onOverControl: (Bool) -> Void
     @State private var landed = false
     @State private var shown: SendNotice.State?
@@ -38,11 +40,13 @@ struct SendOverlay: View {
         case .uncertain: return "Check \(notice.sessionTitle)"
         case .failed: return "Not sent"
         case .replyFailed: return "Reply not shown"
+        case .awaitingPerson: return "Waiting for you"
         case .done: return "Done in \(notice.sessionTitle)"
         }
     }
 
-    private var namesSession: Bool { state != .failed && state != .replyFailed }
+    /// The reason under "Waiting for you" names the session, so its headline does not.
+    private var namesSession: Bool { state != .failed && state != .replyFailed && state != .awaitingPerson }
 
     var body: some View {
         let motion = Settings.shared.motionScale
@@ -153,6 +157,42 @@ struct SendOverlay: View {
             }
             .id(words)
             .transition(.blurReplace)
+        } else if state == .awaitingPerson {
+            Group {
+                if stacked {
+                    let show = ViewThatFits(in: .horizontal) {
+                        showSessionButton
+                        showSessionMark
+                    }
+                    ViewThatFits(in: .vertical) {
+                        if let reason = notice.reason {
+                            VStack(spacing: 5) {
+                                VStack(spacing: 3) {
+                                    headline
+                                    reasonText(reason)
+                                }
+                                .allowsHitTesting(false)
+                                show
+                            }
+                        }
+                        VStack(spacing: 5) {
+                            headline.allowsHitTesting(false)
+                            show
+                        }
+                        show
+                    }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) {
+                            headline.allowsHitTesting(false)
+                            showSessionMark
+                        }
+                        showSessionMark
+                    }
+                }
+            }
+            .id(words)
+            .transition(.blurReplace)
         } else {
             Group {
                 if stacked {
@@ -190,6 +230,27 @@ struct SendOverlay: View {
                 .fixedSize()
         }
         .buttonStyle(TactileButtonStyle(shape: .capsule))
+        .onHover(perform: onOverControl)
+    }
+
+    private var showSessionButton: some View {
+        Button(action: onShowSession) {
+            Text("Show session").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Capsule().fill(.white.opacity(0.18)))
+                .fixedSize()
+        }
+        .buttonStyle(TactileButtonStyle(shape: .capsule))
+        .onHover(perform: onOverControl)
+    }
+
+    private var showSessionMark: some View {
+        Button(action: onShowSession) {
+            Image(systemName: "arrow.up.forward.app").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 22, height: 22).background(Circle().fill(.white.opacity(0.18)))
+        }
+        .buttonStyle(TactileButtonStyle(shape: .circle))
+        .accessibilityLabel("Show session")
         .onHover(perform: onOverControl)
     }
 
@@ -293,7 +354,7 @@ private enum BadgeOutcome: Hashable {
 
     init?(_ state: SendNotice.State) {
         switch state {
-        case .inGrace, .sending: return nil
+        case .inGrace, .sending, .awaitingPerson: return nil
         case .sent, .done: self = .check
         case .queued: self = .clock
         case .uncertain: self = .warning(.orange)

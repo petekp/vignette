@@ -1,6 +1,27 @@
 import AppKit
 
 extension LiveNoteCards {
+    /// The window now, twice `LiveChange.settle` apart, against what each note's `before` kept of
+    /// it: the notes of one window, each compared on its own part (`compare`). `capture` is the window
+    /// as it is now, and `inFront` whether it is the window in front then. Nil when the window is gone.
+    static func look(again members: [(request: String, before: Before)]) async
+        -> (changed: Set<String>, uncompared: Set<String>, capture: Capture, inFront: Bool)? {
+        guard let window = members.first?.before.windowID else { return nil }
+        do {
+            let after = try await LivePacket.capture(window: window)
+            try await Task.sleep(nanoseconds: UInt64(LiveChange.settle * 1_000_000_000))
+            let again = try await LivePacket.capture(window: window)
+            let capture = Capture(image: again.image, frame: again.frame, pointScale: CGFloat(again.image.width) / again.frame.width)
+            let compared = await Task.detached(priority: .userInitiated) { compare(members, after: after, again: again) }.value
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+            let inFront = isInFront(window, frontApp: NSWorkspace.shared.frontmostApplication?.processIdentifier, windows: windows)
+            return (compared.changed, compared.uncompared, capture, inFront)
+        } catch {
+            Log.write("[live-ink] can't tell whether it landed: \(error)")
+            return nil
+        }
+    }
+
     /// Whether `window` is the frontmost window of the frontmost app, `frontApp`, in `windows`, the
     /// on-screen window list front to back. A minimized window, or one on another Space, is not listed.
     nonisolated static func isInFront(_ window: CGWindowID, frontApp: pid_t?, windows: [[String: Any]]) -> Bool {
@@ -37,26 +58,5 @@ extension LiveNoteCards {
             }
         }
         return (changed, uncompared)
-    }
-
-    /// The window now, twice `LiveChange.settle` apart, against what each note's `before` kept of
-    /// it: the notes of one window, each compared on its own part (`compare`). `capture` is the window
-    /// as it is now, and `inFront` whether it is the window in front then. Nil when the window is gone.
-    static func look(again members: [(request: String, before: Before)]) async
-        -> (changed: Set<String>, uncompared: Set<String>, capture: Capture, inFront: Bool)? {
-        guard let window = members.first?.before.windowID else { return nil }
-        do {
-            let after = try await LivePacket.capture(window: window)
-            try await Task.sleep(nanoseconds: UInt64(LiveChange.settle * 1_000_000_000))
-            let again = try await LivePacket.capture(window: window)
-            let capture = Capture(image: again.image, frame: again.frame, pointScale: CGFloat(again.image.width) / again.frame.width)
-            let compared = await Task.detached(priority: .userInitiated) { compare(members, after: after, again: again) }.value
-            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-            let inFront = isInFront(window, frontApp: NSWorkspace.shared.frontmostApplication?.processIdentifier, windows: windows)
-            return (compared.changed, compared.uncompared, capture, inFront)
-        } catch {
-            Log.write("[live-ink] can't tell whether it landed: \(error)")
-            return nil
-        }
     }
 }
