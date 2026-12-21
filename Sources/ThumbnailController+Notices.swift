@@ -86,8 +86,9 @@ extension ThumbnailController {
 
     /// The session's turn on the live ink note `shot` waits on the person in the session's own app.
     /// The card says so until `wentOn`, and a card not on screen comes up as the lone thumbnail to
-    /// say it, staying as long as a notice that explains something.
+    /// say it, staying as long as a notice that explains something. A card whose file is gone says nothing.
     func awaitingPerson(_ shot: Screenshot, request: String, in destination: AgentDestination, titled title: String) {
+        guard FileManager.default.fileExists(atPath: shot.url.path) else { return }
         let reason = SendNotice.awaitingPersonReason(client: destination.client, title: title)
         let comesUp = !isSeen(shot)
         post(.awaitingPerson(request: request, client: destination.client, sessionTitle: title, reason: reason), on: shot)

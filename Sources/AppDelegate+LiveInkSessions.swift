@@ -26,8 +26,8 @@ extension AppDelegate {
         let claude = AppDelegate.connections[.claude] as? ClaudeCodeConnection
         Task { @MainActor in
             let found = await Task.detached(priority: .userInitiated) { () -> (place: SessionShowing.Place, app: Int32)? in
-                // A session Send started has no inbox recorded on it, so the live one holding it is asked for.
-                let process = destination.inbox ?? claude?.liveInbox(holding: destination.id)?.pid
+                // The live inbox holding the session now: the process it was listed from may have ended, and a session Send started has none.
+                let process = claude?.liveInbox(holding: destination.id)?.pid
                 guard let place = SessionShowing.place(of: destination, claudeProcess: process),
                       let app = SessionShowing.showInside(place) else { return nil }
                 return (place, app)
