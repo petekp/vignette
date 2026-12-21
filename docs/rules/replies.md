@@ -64,6 +64,9 @@
   digest is acknowledged from its record and makes no second card; with a different digest it is
   refused and the first is untouched. Raise `ReplyProtocol.version` with any change to what either
   side writes: a skill copy from before 2026-09-26 carries a Python helper that still answers.
+- Reply protocol 9 adds an optional `decision` to a bundle drawn with marks, which `readBundle`
+  checks against the bundle's marks with `Decision.parse`, and inside an answer's JSON
+  (`docs/rules/decisions.md`). A bundle with comments or an answer carries none of its own.
 - A reply answers the person's pins with `comments`, each the agent's words on one pin, named by
   its id (ADR 0032). The helper's `--comments` takes numbers too and turns them into ids from the
   request's `pins.json`. `ReplyProtocol.check` refuses a pin the request did not send when the

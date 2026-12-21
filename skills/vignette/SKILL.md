@@ -3,7 +3,7 @@ name: vignette
 description: >-
   Show the user an image through Vignette, the screenshot tool on this Mac, and read back what they drew on it. Use when you want the user to see a screenshot or rendering you produced (a browser capture, screencapture, a before-and-after), when they ask to see what something looks like, or when you need their circled answer. Also use it when a message contains "From Vignette:": the user sent you a screenshot they drew on, and you can answer with a drawing. Not for images the user captured themselves; Vignette already shows those.
 metadata:
-  version: "46"
+  version: "47"
 ---
 
 # Vignette
@@ -143,6 +143,12 @@ file's path, or the JSON itself, in the fractions `--marks` uses:
   each. `ok` counts them as `pins=<n>`; `invalid-pins` names the comment and what is wrong.
 - Answer on the user's own screenshot with `show`.
 - `open -g "vignette://comments?file=$file"` reads a card's pins and comments back (`references/comments.md`).
+
+## Ask the user to choose
+
+To have the user pick between options on the card, add `--decision` to `push add` or to
+`scripts/reply --marks`, or put `"decision"` in a live ink answer. The user can draw and comment
+too, and Send brings it all back in one line. `references/decisions.md` has the format.
 
 ## When the user sends you a drawing
 

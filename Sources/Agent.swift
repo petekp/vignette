@@ -56,6 +56,7 @@ enum Agent {
     static func record(agent name: String, origin: AgentAddress?, on url: URL) {
         write(origin?.client.rawValue ?? name, attribute, "the agent", on: url)
         forgetSent(on: url)
+        record(decision: nil, on: url)
         removexattr(url.path, senderAttribute, 0)
         for client in AgentClient.allCases {
             if let origin, origin.client == client {
@@ -189,6 +190,48 @@ enum Agent {
     /// The send `record(sent:on:)` wrote, or nil when the file has none or it does not decode.
     static func sent(of url: URL) -> Sent? {
         read(sentAttribute, of: url, upTo: sentBytes).flatMap { try? JSONDecoder().decode(Sent.self, from: Data($0.utf8)) }
+    }
+
+    /// Where a card's open question is stored, as JSON (`DecisionCard`), and when the person dismissed it.
+    private static let decisionAttribute = Identity.bundleID + ".decision"
+    private static let dismissedAttribute = Identity.bundleID + ".decisionDismissed"
+    /// Three questions of four options at every limit, with the words and the note, are under 8 KB.
+    private static let decisionBytes = 32 * 1024
+
+    /// Records the question a card asks, or with nil removes it. Either way an earlier Dismiss goes,
+    /// since it was of another question. A failure is logged and otherwise ignored: the card is still
+    /// shown, without its question.
+    static func record(decision: DecisionCard?, on url: URL) {
+        removexattr(url.path, dismissedAttribute, 0)
+        guard let decision else { removexattr(url.path, decisionAttribute, 0); return }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let json = try? encoder.encode(decision), json.count <= decisionBytes else {
+            Log.write("[decision] error could not encode \(decision.decision.id) for \(url.lastPathComponent)")
+            return
+        }
+        let bytes = Array(json)
+        guard setxattr(url.path, decisionAttribute, bytes, bytes.count, 0, 0) != 0 else { return }
+        Log.write("[decision] warning could not record \(decision.decision.id) on \(url.lastPathComponent): \(String(cString: strerror(errno)))")
+    }
+
+    /// The question `record(decision:on:)` wrote, read back through `Decision.parse`, or nil.
+    static func decision(of url: URL) -> DecisionCard? {
+        guard let text = read(decisionAttribute, of: url, upTo: decisionBytes) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(DecisionCard.self, from: Data(text.utf8))
+    }
+
+    /// Records that the person dismissed the card's question, or with nil that they took it back.
+    static func record(dismissed: Date?, on url: URL) {
+        guard let dismissed else { removexattr(url.path, dismissedAttribute, 0); return }
+        write(String(dismissed.timeIntervalSince1970), dismissedAttribute, "its dismissal", on: url)
+    }
+
+    /// When the person dismissed the card's question, or nil.
+    static func dismissed(of url: URL) -> Date? {
+        read(dismissedAttribute, of: url).flatMap(Double.init).map(Date.init(timeIntervalSince1970:))
     }
 
     /// The most bytes a title's part is read with. A character's bytes have no fixed bound, since

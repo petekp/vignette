@@ -82,6 +82,9 @@ such as `Q4 AMER review` keeps its name.
 `AgentPlugin.stage` writes the copy's app and URL scheme into its
 `app=` and `scheme=` lines, so a fork's or test copy's helper reaches that copy. The repo's copy
 leaves both empty, and opens `vignette://` with a bare `open`.
+With `--decision`, the helper hands the URL to that app's own binary as `<binary> push` instead of
+opening it, and prints the binary's JSON line with its exit code (`docs/rules/decisions.md`). It
+needs `app=`, so the repo's copy refuses `--decision`.
 `&marks=<json file>` pushes the agent's own annotations with the image: they join the
 screenshot's drawing before the card appears (`Drawings.add`), and the command answers once that
 drawing is written. That JSON file may also be anywhere; it is read on the main thread, so it is

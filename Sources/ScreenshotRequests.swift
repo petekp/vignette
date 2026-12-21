@@ -155,21 +155,6 @@ final class ScreenshotRequests {
         importNext()
     }
 
-    /// The agent session a card came from, so Reply goes back to the same conversation: the
-    /// request a reply answers, else the session a push or live ink recorded on the file.
-    func origin(of url: URL) -> AgentDestination? {
-        replyOrigin(of: url) ?? Agent.origin(of: url)
-    }
-
-    func replyOrigin(of url: URL) -> AgentDestination? {
-        let url = url.standardizedFileURL
-        let named = ReplyProtocol.replyID(fromFileName: url.lastPathComponent).flatMap { replies[$0] }
-            .flatMap { $0.destination == nil || $0.publishedURL == url ? $0 : nil }
-        guard let reply = named ?? replies.values.first(where: { $0.stage == .published && $0.publishedURL == url }),
-              let request = requests[reply.requestID] else { return nil }
-        return AgentDestination(id: request.destinationID, name: request.destinationName, address: request.address)
-    }
-
     /// The agent answered `request` with a reply Vignette kept, whether or not its card is up yet.
     func hasReply(to request: String) -> Bool {
         replies.values.contains { $0.requestID == request && $0.stage != .failed && $0.stage != .cancelled }
@@ -210,7 +195,7 @@ final class ScreenshotRequests {
     @discardableResult
     func send(_ picture: Picture, source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
               instructions: String = SettingsData.defaultSendInstructions, grace: TimeInterval = 0,
-              watchingTurn: Bool = false, cardTitle: String? = nil) throws -> Record {
+              watchingTurn: Bool = false, cardTitle: String? = nil, picked: Decision.Picked? = nil) throws -> Record {
         let open = requests.values.filter { $0.status != .cleared }.sorted { $0.created < $1.created }
         guard open.count <= Self.maxLiveRequests else {
             Log.write("[send] error \(CommandError.writeFailed.rawValue) too many open requests: \(open.count)")
@@ -230,7 +215,7 @@ final class ScreenshotRequests {
                             addressGuard: address.guardTier, source: source.url.lastPathComponent,
                             sourceKey: source.path, status: .prepared, detail: "", start: destination.start,
                             unchanged: picture.isUnchanged ? true : nil, cardTitle: cardTitle, message: message,
-                            pins: Record.SentPin.carried(by: picture.pins))
+                            pins: Record.SentPin.carried(by: picture.pins), picked: picked)
         let ticket = ReplyProtocol.Ticket(requestID: id, secret: ReplyProtocol.newSecret(),
                                           requestDirectory: directory.path, app: Bundle.main.bundlePath)
         do {
@@ -492,7 +477,8 @@ final class ScreenshotRequests {
         // deleting all of its files.
         let reply = Reply(id: bundle.replyID, requestID: request.id, digest: digest,
                           hasImage: bundle.hasImage, marks: bundle.marks, answer: bundle.answer, title: bundle.title,
-                          comments: bundle.comments.isEmpty ? nil : bundle.comments, accepted: Date(), stage: .accepted)
+                          comments: bundle.comments.isEmpty ? nil : bundle.comments, decision: bundle.decision,
+                          accepted: Date(), stage: .accepted)
         do {
             if let image {
                 let url = payloadImageURL(reply)
@@ -657,6 +643,7 @@ final class ScreenshotRequests {
         publishedAt[reply.id] = ProcessInfo.processInfo.systemUptime
         if let client = requests[reply.requestID]?.address.client { Agent.record(agent: client.rawValue, origin: nil, on: url) }
         Agent.record(title: reply.title, on: url)
+        Agent.record(decision: reply.decisionCard(note: requests[reply.requestID]?.message), on: url)
         let drawing = callbacks.storedDrawing(shot(at: url).key)
         Agent.record(sentDrawing: drawing, on: url)
         let pins = drawing?.pins.count ?? 0

@@ -21,7 +21,7 @@ final class LiveNoteCards {
 
     /// A window as it was captured: its picture, its frame in global top-left points, and its pixels
     /// per point. A result card's file is its picture.
-    private struct Capture {
+    struct Capture {
         let image: CGImage
         let frame: CGRect
         let pointScale: CGFloat
@@ -244,8 +244,8 @@ final class LiveNoteCards {
             guard case .answer(let record, let answer, _, let done) = input else { return }
             drawFresh(answer, for: record, on: note, done: done)
         case .drawReplyOnResultCard:
-            guard case .answer(_, let answer, _, let done) = input else { return }
-            drawOnResultCard(answer, for: id, on: note, done: done)
+            guard case .answer(let record, let answer, _, let done) = input else { return }
+            drawOnResultCard(answer, for: record, on: note, done: done)
         case .drawReplyOnSentPicture:
             guard case .answer(_, _, _, let done) = input else { return }
             done(nil)
@@ -284,29 +284,6 @@ final class LiveNoteCards {
         }
     }
 
-    // MARK: Whether it landed
-
-    /// The window now, twice `LiveChange.settle` apart, against what each note's `before` kept of
-    /// it: the notes of one window, each compared on its own part (`compare`). `capture` is the window
-    /// as it is now, and `inFront` whether it is the window in front then. Nil when the window is gone.
-    private static func look(again members: [(request: String, before: Before)]) async
-        -> (changed: Set<String>, uncompared: Set<String>, capture: Capture, inFront: Bool)? {
-        guard let window = members.first?.before.windowID else { return nil }
-        do {
-            let after = try await LivePacket.capture(window: window)
-            try await Task.sleep(nanoseconds: UInt64(LiveChange.settle * 1_000_000_000))
-            let again = try await LivePacket.capture(window: window)
-            let capture = Capture(image: again.image, frame: again.frame, pointScale: CGFloat(again.image.width) / again.frame.width)
-            let compared = await Task.detached(priority: .userInitiated) { compare(members, after: after, again: again) }.value
-            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-            let inFront = isInFront(window, frontApp: NSWorkspace.shared.frontmostApplication?.processIdentifier, windows: windows)
-            return (compared.changed, compared.uncompared, capture, inFront)
-        } catch {
-            Log.write("[live-ink] can't tell whether it landed: \(error)")
-            return nil
-        }
-    }
-
     // MARK: Result cards
 
     /// A session's answer to a note, as its result card: the note's window captured afresh, with the
@@ -335,7 +312,10 @@ final class LiveNoteCards {
                                        agent: note.destination.client.rawValue)
                 Log.write("[live-ink] result for request=\(request) marks=\(answer.marks.count) notFound=\(drawn.notDrawn.count)")
                 guard let self else { return done(nil) }
-                addResult(packet.capture, pointScale: packet.scale, marks: drawn.marks, answering: 1, from: destination) { shot in
+                let asking = DecisionCard.asking(answer, id: DecisionCard.actionsID(request: request), targets: drawn.targets,
+                                                 note: record.message)
+                addResult(packet.capture, pointScale: packet.scale, marks: drawn.marks, answering: 1, from: destination,
+                          asking: asking) { shot in
                     done(shot == nil ? nil : drawn.notDrawn)
                 }
             } catch {
@@ -348,7 +328,9 @@ final class LiveNoteCards {
     /// A session's answer that came after its note's result card was made, drawn on that card, each
     /// mark at the words it names in the card's picture. Answers nil when there is no such card, and
     /// the reply then becomes a card on the picture the session was sent.
-    private func drawOnResultCard(_ answer: LiveAnswer, for request: String, on note: Note, done: @escaping ([Int]?) -> Void) {
+    private func drawOnResultCard(_ answer: LiveAnswer, for record: ScreenshotRequests.Record, on note: Note,
+                                  done: @escaping ([Int]?) -> Void) {
+        let request = record.id
         guard let made = note.resultCard, let file = made.file, FileManager.default.fileExists(atPath: file.url.path) else {
             return done(nil)
         }
@@ -363,6 +345,10 @@ final class LiveNoteCards {
             let drawn = card.marks(for: answer, about: note.ink, style: ui.textStyle, smallestText: ui.smallestNoteText, agent: agent)
             Log.write("[live-ink] result for request=\(request) marks=\(answer.marks.count) notFound=\(drawn.notDrawn.count) on \(file.key.name)")
             guard let self else { return done(nil) }
+            if let asking = DecisionCard.asking(answer, id: DecisionCard.actionsID(request: request), targets: drawn.targets,
+                                                note: record.message) {
+                Agent.record(decision: asking, on: file.url)
+            }
             guard !drawn.marks.isEmpty else { return done(drawn.notDrawn) }
             addMarks(drawn.marks, agent, file.key) { result in
                 guard case .failure(let failure) = result else { return done(drawn.notDrawn) }
@@ -378,12 +364,13 @@ final class LiveNoteCards {
     /// back to that session. `answering`, how many notes the card answers. Answers the card, or nil
     /// when it was not made.
     private func addResult(_ window: CGImage, pointScale: CGFloat, marks: [AgentMark], answering: Int, from destination: AgentDestination,
-                           done: @escaping (Screenshot?) -> Void) {
+                           asking: DecisionCard? = nil, done: @escaping (Screenshot?) -> Void) {
         folder.writeCard(named: "Live ink result", png: { LivePacket.screenshotPNG(window, pointScale: pointScale) },
                          from: destination) { [weak self] shot in
             guard let self, let shot else { return done(nil) }
             let name = shot.key.name
             let agent = destination.client.rawValue
+            if let asking { Agent.record(decision: asking, on: shot.url) }
             let show = { [weak self] in
                 guard let self else { return }
                 Log.write("[live-ink] result card \(name) agent=\(agent) marks=\(marks.count) notes=\(answering)")

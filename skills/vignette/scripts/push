@@ -5,13 +5,18 @@
 usage() {
   cat <<'USAGE'
 usage: push add --agent <agent> --file <image> [--title <text>] [--description <text>] [--from <name>]
-                [--marks <json or file>] [--pins <json or file>] [--annotate]
+                [--marks <json or file>] [--pins <json or file>] [--annotate] [--decision <json or file>]
        push show --agent <agent> --file <screenshot> [--file <screenshot> ...] [--message <text>] [--from <name>]
                  [--marks <json or file>] [--pins <json or file>]
 
 <agent> is claude, codex or antigravity. The session is read from CLAUDE_CODE_SESSION_ID,
 CODEX_THREAD_ID or ANTIGRAVITY_CONVERSATION_ID. It prints the URL it opened and exits 0, or says
 what is wrong and exits 1 without opening anything.
+
+--decision asks the user a question beside the image, with options they pick from; an option's
+"marks" are indexes into --marks. Vignette's own binary checks it and waits for the card, then
+prints one JSON line: "accepted" (exit 0, with "cut" naming any text cut to its limit), "refused"
+(exit 2), "unconfirmed" (exit 3) or "error" (exit 1, nothing sent).
 USAGE
   exit 0
 }
@@ -55,7 +60,7 @@ case $command in
   *) fail "the first argument is add or show, not \"$command\"" ;;
 esac
 
-agent= query= files=0
+agent= query= files=0 decision=
 while [ $# -gt 0 ]; do
   case $1 in
     -h|--help) usage ;;
@@ -88,6 +93,15 @@ while [ $# -gt 0 ]; do
           case $value in /*) ;; *) value=$PWD/$value ;; esac
           [ -f "$value" ] || fail "$option takes JSON or a JSON file, and there is no file at $value" ;;
       esac ;;
+    add:--decision)
+      case $value in
+        \[*|\{*) ;;
+        *)
+          case $value in /*) ;; *) value=$PWD/$value ;; esac
+          [ -f "$value" ] || fail "--decision takes JSON or a JSON file, and there is no file at $value" ;;
+      esac
+      decision=$value
+      continue ;;
     *:--from|add:--title|add:--description|show:--message) ;;
     *) fail "$option is not an option of $command; run with --help to see them" ;;
   esac
@@ -109,6 +123,21 @@ printf '%s\n' "$session" | grep -Eqx '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-F
 [ "$command" = show ] || [ "$files" -eq 1 ] || fail "add takes one --file; show takes several"
 
 url="${scheme:-vignette}://$command?${query#&}&agent=$agent&session=$session"
+if [ -n "$decision" ]; then
+  [ -n "$app" ] || fail "--decision needs the Vignette that installed this skill, and this copy names none"
+  info=$app/Contents/Info.plist
+  [ -f "$info" ] || fail "the Vignette that installed this skill is no longer at $app"
+  # A binary without the push command would start the app and replace the running instance.
+  [ "$(plutil -extract VignettePushCommand raw -o - "$info" 2>/dev/null)" = true ] ||
+    fail "the Vignette at $app is older than this skill and cannot ask a question; ask the user to update Vignette"
+  name=$(plutil -extract CFBundleExecutable raw -o - "$info" 2>/dev/null)
+  case $name in ''|*/*) fail "the Vignette at $app names no binary; ask the user to reinstall Vignette" ;; esac
+  [ -x "$app/Contents/MacOS/$name" ] || fail "the Vignette at $app could not be run; ask the user to reinstall Vignette"
+  "$app/Contents/MacOS/$name" push --decision "$decision" --url "$url"
+  code=$?
+  case $code in 126|127) fail "the Vignette at $app could not be run; ask the user to reinstall Vignette" ;; esac
+  exit "$code"
+fi
 if [ -n "$app" ]; then
   [ -d "$app" ] || fail "the Vignette that installed this skill is no longer at $app"
   open -g -a "$app" "$url" || fail "open could not hand the command to $app"

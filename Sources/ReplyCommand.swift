@@ -58,8 +58,8 @@ enum ReplyCommand {
             // A retry is the same bytes again, which is what makes it safe to send twice. Marks given
             // with it would be dropped without a word, so they are refused instead.
             guard options.marks == nil, options.image == nil, options.answer == nil, options.title == nil, options.description == nil,
-                  options.comments == nil, options.resolve == nil else {
-                throw Failure("--retry sends the prepared reply unchanged; drop --marks, --image, --answer, --comments, --resolve, --title and --description")
+                  options.comments == nil, options.resolve == nil, options.decision == nil else {
+                throw Failure("--retry sends the prepared reply unchanged; drop --marks, --image, --answer, --comments, --resolve, --decision, --title and --description")
             }
             do {
                 prepared = try reread(URL(fileURLWithPath: retry))
@@ -68,10 +68,10 @@ enum ReplyCommand {
             }
         } else if let answerPath = options.answer {
             guard options.marks == nil, options.image == nil, options.title == nil, options.description == nil, options.comments == nil,
-                  options.resolve == nil else {
-                throw Failure("--answer comes alone; drop --marks, --image, --comments, --resolve, --title and --description")
+                  options.resolve == nil, options.decision == nil else {
+                throw Failure("--answer comes alone, its decision inside it; drop --marks, --image, --comments, --resolve, --decision, --title and --description")
             }
-            answer = try loadAnswer(answerPath)
+            (answer, cut) = try loadAnswer(answerPath)
             prepared = try prepare(ticket: ticket, marks: [], image: nil, answer: answer)
         } else {
             guard options.marks != nil || options.image != nil || options.comments != nil else {
@@ -83,12 +83,18 @@ enum ReplyCommand {
             guard options.resolve == nil || options.comments != nil else {
                 throw Failure("--resolve goes with --comments: each pin it resolves needs your answer saying what you did")
             }
+            guard options.decision == nil || options.comments == nil else {
+                throw Failure("--decision goes with --marks or --image, not --comments")
+            }
             let marks = try options.marks.map { try loadMarks($0, allowingEmpty: options.image != nil || options.comments != nil) } ?? []
             let image = try options.image.map { try loadImage(URL(fileURLWithPath: $0)) }
             let comments = try options.comments.map { try loadComments($0, resolving: options.resolve, ticket: ticket) } ?? []
             let title = AgentTitle.validated(title: options.title, description: options.description)
             cut = title.cut.map(\.rawValue)
-            prepared = try prepare(ticket: ticket, marks: marks, image: image, title: title.value, comments: comments)
+            let decision = try options.decision.map { try loadDecision($0, marks: marks.count) }
+            cut += decision?.cut ?? []
+            prepared = try prepare(ticket: ticket, marks: marks, image: image, title: title.value, comments: comments,
+                                   decision: decision?.decision)
         }
 
         let attempt = try writeAttempt(ticket: ticket, prepared: prepared)
@@ -118,43 +124,6 @@ enum ReplyCommand {
 
     // MARK: The steps
 
-    /// The ticket at `path`. Read field by field rather than decoded, so a missing field is named.
-    static func loadTicket(_ path: String) throws -> ReplyProtocol.Ticket {
-        let url = URL(fileURLWithPath: path)
-        guard let data = try? Data(contentsOf: url),
-              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            throw Failure("cannot read the ticket at \(url.path)")
-        }
-        let version = object["protocolVersion"] as? Int
-        guard version == ReplyProtocol.version else {
-            throw Failure("this helper speaks protocol \(ReplyProtocol.version), the ticket says \(version.map(String.init) ?? "none")")
-        }
-        func text(_ key: String) throws -> String {
-            guard let value = object[key] as? String, !value.isEmpty else { throw Failure("the ticket has no \(key)") }
-            return value
-        }
-        let ticket = ReplyProtocol.Ticket(requestID: try text("requestId"), secret: try text("secret"),
-                                          requestDirectory: try text("requestDirectory"), app: try text("app"))
-        // Every path this writes is derived from the request's folder and the ids, as the app derives
-        // the paths it reads. `scripts/reply` checked the folder the ticket is in, so that folder has
-        // to be the one the ticket names.
-        let directory = URL(fileURLWithPath: ticket.requestDirectory)
-        guard ReplyProtocol.isID(ticket.requestID), directory.lastPathComponent == ticket.requestID,
-              Commands.realPath(directory) == Commands.realPath(url.deletingLastPathComponent()) else {
-            throw Failure("the ticket's requestDirectory is not its request's folder, where the ticket is")
-        }
-        return ticket
-    }
-
-    /// Refuses a ticket another app issued. `scripts/reply` reads the ticket's `app` to find this
-    /// binary and parses the arguments on its own; were the two ever to read different tickets, the
-    /// reply must not go out through a binary its request did not come from.
-    static func checkIssuer(_ ticket: ReplyProtocol.Ticket, bundle: URL = Bundle.main.bundleURL) throws {
-        guard Commands.realPath(URL(fileURLWithPath: ticket.app)) == Commands.realPath(bundle) else {
-            throw Failure("this ticket is for the Vignette at \(ticket.app), not this one at \(bundle.path)")
-        }
-    }
-
     /// The agent's picture as the PNG the app accepts (`ReplyProtocol.isPNG`): a PNG as it is, and
     /// any other image ImageIO reads converted, so a JPEG or a HEIC works as well.
     static func loadImage(_ url: URL) throws -> Data {
@@ -176,7 +145,7 @@ enum ReplyCommand {
     /// A retry sends this again rather than reading the agent's files a second time, so a reply
     /// cannot change under a resend and cannot become a second card.
     static func prepare(ticket: ReplyProtocol.Ticket, marks: [AgentMark], image: Data?, answer: LiveAnswer? = nil,
-                        title: AgentTitle? = nil, comments: [ReplyProtocol.Comment] = []) throws -> Prepared {
+                        title: AgentTitle? = nil, comments: [ReplyProtocol.Comment] = [], decision: Decision? = nil) throws -> Prepared {
         let root = root(of: ticket)
         let replyID = ReplyProtocol.newID()
         let directory = ReplyProtocol.submissionDirectory(root: root, requestID: ticket.requestID, replyID: replyID)
@@ -190,7 +159,7 @@ enum ReplyCommand {
             let bundle = try encoder.encode(BundleFile(protocolVersion: ReplyProtocol.version, requestId: ticket.requestID,
                                                        replyId: replyID, hasImage: image != nil, marks: marks, answer: answer,
                                                        title: title?.title, description: title?.description,
-                                                       comments: comments.isEmpty ? nil : comments))
+                                                       comments: comments.isEmpty ? nil : comments, decision: decision))
             try bundle.write(to: ReplyProtocol.bundleURL(root: root, requestID: ticket.requestID, replyID: replyID))
             return Prepared(directory: directory, replyID: replyID,
                             digest: ReplyProtocol.payloadDigest(bundle: bundle, image: image))
@@ -314,6 +283,7 @@ enum ReplyCommand {
         let title: String?
         let description: String?
         let comments: [ReplyProtocol.Comment]?
+        let decision: Decision?
     }
 
     /// The arguments. `scripts/reply` finds `--ticket` the same way, so change both together.
@@ -327,6 +297,7 @@ enum ReplyCommand {
         var description: String?
         var comments: String?
         var resolve: String?
+        var decision: String?
         var help = false
 
         init(_ arguments: [String]) throws {
@@ -335,7 +306,7 @@ enum ReplyCommand {
                 if argument == "-h" || argument == "--help" { help = true; continue }
                 let parts = argument.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
                 let name = parts[0]
-                guard ["--ticket", "--marks", "--image", "--answer", "--retry", "--title", "--description", "--comments", "--resolve"].contains(name) else {
+                guard ["--ticket", "--marks", "--image", "--answer", "--retry", "--title", "--description", "--comments", "--resolve", "--decision"].contains(name) else {
                     throw Failure("unknown argument \(argument); see --help")
                 }
                 guard let value = parts.count > 1 ? parts[1] : rest.popFirst() else { throw Failure("\(name) needs a value") }
@@ -348,6 +319,7 @@ enum ReplyCommand {
                 case "--description": description = value
                 case "--comments": comments = value
                 case "--resolve": resolve = value
+                case "--decision": decision = value
                 default: retry = value
                 }
             }

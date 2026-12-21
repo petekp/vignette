@@ -2,7 +2,7 @@ import Foundation
 
 extension ReplyCommand {
     static let usage = """
-    usage: reply --ticket <ticket.json> --marks <marks.json> [--image <your image>] [--title <text>] [--description <text>]
+    usage: reply --ticket <ticket.json> --marks <marks.json> [--image <your image>] [--decision <decision.json>] [--title <text>] [--description <text>]
            reply --ticket <ticket.json> --comments <comments.json> [--resolve <pins>] [--marks <marks.json>] [--title <text>] [--description <text>]
            reply --ticket <ticket.json> --answer <answer.json>
            reply --ticket <ticket.json> --retry <bundle folder>
@@ -41,6 +41,21 @@ extension ReplyCommand {
     image and the description under it, so you can say what the picture is without drawing it on.
     At most \(AgentTitle.maxTitle) and \(AgentTitle.maxDescription) characters, on one line each; longer text is cut at a
     word, and the JSON line names what was cut under "cut". Neither goes with --answer.
+
+    --decision asks the person a question beside your card, with 2 to \(Decision.maxOptions) options to pick from.
+    They pick one, may draw and write as well, and Send brings the pick back to you in one line:
+
+        {"id": "flip-style", "prompt": "Which flip style should the card use?",
+         "options": [{"id": "pill", "title": "Pill with an arrow", "marks": [0], "recommended": true},
+                     {"id": "corner", "title": "Folded corner", "marks": [1]},
+                     {"id": "none", "title": "Delete all 14", "risk": "destructive"}]}
+
+    Ids are a-z, 0-9 and -, and come back in the line you get. An option's "marks" are indexes into
+    --marks, which the card numbers with the option. "detail" adds one line under a title.
+    "recommended" marks your pick. "risk": "destructive" is for an option that can't be undone: the
+    person must click it to send it. A title over \(Decision.maxTitle) characters, a detail over \(Decision.maxDetail) or a prompt over
+    \(Decision.maxPrompt) is cut and named under "cut". An answer carries its decision inside it, as "decision",
+    with up to \(Decision.maxAnswerMarks) marks.
 
     A request drawn with live ink says so, and --answer turns your answer into a card from you.
     The card is a picture of the window taken after your change, with your words in its corner.

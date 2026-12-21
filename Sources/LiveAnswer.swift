@@ -13,6 +13,9 @@ struct LiveAnswer: Equatable {
     /// What the person may answer with a click, as buttons under the reply, such as "Fix both".
     /// A click sends the button's words back as their reply.
     var actions: [Action] = []
+    /// The question the answer asks, which the result card's editor shows in its rail (ADR 0039). An
+    /// answer has this or `actions`, never both.
+    var decision: Decision?
 
     /// A button under the reply. Pointing at it brings out the marks it acts on and fades the rest.
     struct Action: Equatable {
@@ -72,24 +75,45 @@ struct LiveAnswer: Equatable {
         }
         self.say = Self.cut(say, to: Self.maxSay)
         let items = object["marks"] as? [Any] ?? []
+        let asks = object["decision"] != nil
+        let limit = asks ? Decision.maxAnswerMarks : Self.maxMarks
         if strict {
-            guard items.count <= Self.maxMarks else {
-                throw Problem(description: "the answer has \(items.count) marks; at most \(Self.maxMarks) are drawn")
+            guard items.count <= limit else {
+                throw Problem(description: "the answer has \(items.count) marks; at most \(limit) are drawn\(asks ? " with a decision" : "")")
+            }
+            guard !asks || object["actions"] == nil else {
+                throw Problem(description: "the answer has both actions and a decision; give the options in the decision")
             }
             for (index, item) in items.enumerated() {
                 if let problem = AnswerMark.problem(with: item) { throw Problem(description: "mark \(index + 1): \(problem)") }
             }
         }
-        marks = items.prefix(Self.maxMarks).compactMap(AnswerMark.init(json:))
+        marks = items.prefix(limit).compactMap(AnswerMark.init(json:))
         steps = object["steps"] as? Bool ?? false
-        actions = Self.actions(object["actions"])
+        if let value = object["decision"] {
+            do { decision = try Decision.parse(value, marks: min(items.count, limit)).decision }
+            catch { throw Problem(description: "the decision: \(error)") }
+            if !strict { decision?.dropMarks(outside: marks.count) }
+        } else {
+            actions = Self.actions(object["actions"])
+        }
     }
 
-    init(say: String, marks: [AnswerMark] = [], steps: Bool = false, actions: [Action] = []) {
+    init(say: String, marks: [AnswerMark] = [], steps: Bool = false, actions: [Action] = [], decision: Decision? = nil) {
         self.say = say
         self.marks = marks
         self.steps = steps
         self.actions = actions
+        self.decision = decision
+    }
+
+    /// Whether the answer asks a question its card's editor shows (`asking(id:)`).
+    var asks: Bool { decision != nil || actions.count >= Decision.minOptions }
+
+    /// What the result card asks: the answer's own decision, else its actions read as one, the
+    /// answer's words their question (ADR 0040). `id` names the question when it came from actions.
+    func asking(id: String) -> Decision? {
+        decision ?? Decision(actions: actions, say: say, id: id)
     }
 
     /// The actions worth a button, from the words alone or `{"title", "marks"}`: words on one line,
@@ -168,8 +192,10 @@ struct LiveAnswer: Equatable {
             }
         }
         let corner = AgentMark(type: .text, x: 0.03, y: 0.03, w: 0.5, text: say)
+        // A card that asks shows the words in the editor's rail, off the evidence (ADR 0039).
+        let words = asks ? [] : [corner]
         guard let canvas else {
-            return [corner] + shapes.flatMap { shape in
+            return words + shapes.flatMap { shape in
                 [shape.mark] + (shape.label.map { [AgentMark(type: .text, x: $0.corner.x, y: $0.corner.y, text: $0.text)] } ?? [])
             }
         }
@@ -186,6 +212,7 @@ struct LiveAnswer: Equatable {
                 note(label.text, near: label.near) ?? AgentMark(type: .text, x: label.corner.x, y: label.corner.y, text: label.text)
             }.map { [$0] } ?? [])
         }
+        guard !asks else { return labelled.flatMap { $0 } }
         let said = (shapes.first.map(\.extent) ?? about).flatMap { note(say, near: $0) } ?? corner
         return [said] + labelled.flatMap { $0 }
     }
@@ -303,83 +330,6 @@ extension AnswerMark {
     private static func loose(_ text: String) -> String? {
         let kept = String(text.lowercased().unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
         return kept.isEmpty ? nil : kept
-    }
-}
-
-/// An answer travels in a reply's bundle and record as the JSON `init(json:)` reads, boxes in
-/// fractions, and is read back through it, so there is one validator for the responder's answers and
-/// a session's.
-extension LiveAnswer: Codable {
-    private enum Keys: String, CodingKey { case say, marks, steps, actions }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: Keys.self)
-        let marks = try container.decodeIfPresent([AnswerMark].self, forKey: .marks) ?? []
-        try self.init(json: ["say": try container.decode(String.self, forKey: .say)])
-        self.marks = Array(marks.prefix(Self.maxMarks))
-        steps = try container.decodeIfPresent(Bool.self, forKey: .steps) ?? false
-        actions = Self.actions(try container.decodeIfPresent([Action].self, forKey: .actions) ?? [])
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: Keys.self)
-        try container.encode(say, forKey: .say)
-        try container.encode(marks, forKey: .marks)
-        if steps { try container.encode(steps, forKey: .steps) }
-        if !actions.isEmpty { try container.encode(actions, forKey: .actions) }
-    }
-}
-
-/// An action is its words alone when it acts on every mark, as before actions named their marks.
-extension LiveAnswer.Action: Codable {
-    private enum Keys: String, CodingKey { case title, marks }
-
-    init(from decoder: Decoder) throws {
-        if let title = try? decoder.singleValueContainer().decode(String.self) {
-            self.init(title)
-            return
-        }
-        let container = try decoder.container(keyedBy: Keys.self)
-        self.init(try container.decode(String.self, forKey: .title), marks: try container.decodeIfPresent([Int].self, forKey: .marks))
-    }
-
-    func encode(to encoder: Encoder) throws {
-        guard let marks else {
-            var container = encoder.singleValueContainer()
-            try container.encode(title)
-            return
-        }
-        var container = encoder.container(keyedBy: Keys.self)
-        try container.encode(title, forKey: .title)
-        try container.encode(marks, forKey: .marks)
-    }
-}
-
-extension AnswerMark: Codable {
-    private enum Keys: String, CodingKey { case kind, line, words, box, label, zoom }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: Keys.self)
-        var object: [String: Any] = ["kind": try container.decode(String.self, forKey: .kind)]
-        object["line"] = try container.decodeIfPresent(String.self, forKey: .line)
-        object["words"] = try container.decodeIfPresent(String.self, forKey: .words)
-        object["box"] = try container.decodeIfPresent([Double].self, forKey: .box)
-        object["label"] = try container.decodeIfPresent(String.self, forKey: .label)
-        object["zoom"] = try container.decodeIfPresent(Bool.self, forKey: .zoom)
-        guard let mark = AnswerMark(json: object) else {
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "a mark points at nothing"))
-        }
-        self = mark
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: Keys.self)
-        try container.encode(kind.rawValue, forKey: .kind)
-        try container.encodeIfPresent(line, forKey: .line)
-        try container.encodeIfPresent(words, forKey: .words)
-        try container.encodeIfPresent(box.map { [$0.minX, $0.minY, $0.width, $0.height] }, forKey: .box)
-        try container.encodeIfPresent(label, forKey: .label)
-        if zoom { try container.encode(zoom, forKey: .zoom) }
     }
 }
 

@@ -214,6 +214,17 @@ What Vignette installs into an agent client so the agent knows Vignette's comman
 Claude Code, receives what Send sends.
 _Avoid_: Skill when the whole plugin is meant, extension
 
+**Decision**:
+A question an agent asks about its card, with the options the person picks from. The editor shows
+it in the rail beside the picture, and Send carries the pick with the person's words and drawing
+(ADR 0039).
+_Avoid_: Poll, choice when the whole question is meant, action
+
+**Option**:
+One answer a decision offers, with its title and the agent's marks it is about. The person stages
+an option, then sends it.
+_Avoid_: Choice, button
+
 **Destination**:
 The agent session a person means to send a screenshot to. Its display name helps the person
 choose it but is not its identity.

@@ -71,6 +71,34 @@ extension PinTests {
                        "From the user: Looks good [From Vignette: \"\(directory.appendingPathComponent("image.png").path)\".]")
     }
 
+    @MainActor
+    func testAPickGoesInOneLineWithTheWordsTheDrawingAndEachComment() async throws {
+        let catcher = LineCatcher()
+        let root = dir.appendingPathComponent("requests")
+        let requests = ScreenshotRequests(root: root, connections: [.claude: catcher])
+        let decision = try Decision.parse(["id": "flip-style", "prompt": "Which flip style should the card use?",
+                                           "options": [["id": "pill", "title": "Pill with an arrow"], ["id": "corner", "title": "Folded corner"]]],
+                                          marks: 0).decision
+        let question = try XCTUnwrap(decision.questions.first)
+        var picked = Decision.Picked([question.options[0]], of: question, in: decision)
+        let pins = [pin(1, .point(CGPoint(x: 5, y: 5)), "too much padding"), pin(2, .point(CGPoint(x: 6, y: 6)), "this label wraps")]
+        let arrived = expectation(description: "the line reached the client")
+        catcher.onSubmit = { arrived.fulfill() }
+        let record = try requests.send(.drawing(png: Data([1]), pins: pins), source: URL(fileURLWithPath: key).screenshotKey,
+                                       to: AgentDestination(id: "s", name: "A session", address: .claudeSession("session-1")),
+                                       message: "in brand blue", instructions: "", picked: picked)
+        await fulfillment(of: [arrived], timeout: 3)
+        let image = ReplyProtocol.requestDirectory(root: root, requestID: record.id).appendingPathComponent("image.png").path
+        XCTAssertEqual(catcher.lines, ["From the user: Picked \"Pill with an arrow\" for \"Which flip style should the card use?\". in brand blue. "
+            + "Pin 1: too much padding. Pin 2: this label wraps. [From Vignette: \"\(image)\". Decision \"flip-style\": picked \"pill\".]"])
+        XCTAssertEqual(record.picked, picked, "the card reads what was sent from the record")
+
+        picked.replaces = ["corner"]
+        picked.replacesSent = Date(timeIntervalSince1970: 1_000)
+        XCTAssertEqual(picked.noteWords(now: Date(timeIntervalSince1970: 1_000 + 4 * 60)),
+                       "Decision \"flip-style\": picked \"pill\". This replaces the answer \"corner\" sent 4 minutes ago.")
+    }
+
     func testWordsAloneSendTheCardsPictureWithoutTheAgentsPins() {
         let drawing = Drawing(key: key, pixels: pixels, pointScale: 1, marks: [Mark(geometry: .rectangle(CGRect(x: 1, y: 1, width: 9, height: 9)))],
                               pins: [pin(1)], nextPin: 2)
