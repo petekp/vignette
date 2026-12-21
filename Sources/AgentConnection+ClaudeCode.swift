@@ -49,7 +49,8 @@ struct ClaudeCodeConnection: AgentConnection {
     /// From the inbox the session was listed from, or for a session Vignette started, the live one
     /// holding it: `waiting` while a request is still in it, since the monitor hands requests over
     /// only between turns; otherwise the `turn` file the plugin's hooks write, `busy` from a prompt to
-    /// the end of the turn and `idle` after it. It reads files, so it never runs on the main thread.
+    /// the end of the turn and `idle` after it. A busy turn is `awaitingPerson` while the `asking`
+    /// file is there. It reads files, so it never runs on the main thread.
     func turn(of destination: AgentDestination) -> SessionTurn? {
         guard case .claudeSession(let session) = destination.address else { return nil }
         return (destination.inbox == nil ? liveInbox(holding: session) : listedInbox(of: destination)).flatMap(Self.turn(of:))
@@ -73,7 +74,9 @@ struct ClaudeCodeConnection: AgentConnection {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: inbox.folder.path)) ?? []
         if names.contains(where: { $0.hasSuffix(".line") }) { return .waiting }
         switch turn.trimmingCharacters(in: .whitespacesAndNewlines) {
-        case "busy": return Self.interrupted(inbox) ? .idle : .busy
+        case "busy":
+            if Self.interrupted(inbox) { return .idle }
+            return FileManager.default.fileExists(atPath: inbox.folder.appendingPathComponent("asking").path) ? .awaitingPerson : .busy
         case "idle": return .idle
         default: return nil
         }

@@ -204,6 +204,45 @@ final class CardNoticesTests: XCTestCase {
         XCTAssertEqual(sendState(notices), .inGrace)
     }
 
+    private func awaitingPerson(_ request: String) -> CardNotices.Event {
+        .awaitingPerson(request: request, client: .claude, sessionTitle: "vignette", reason: "vignette is asking you something in its terminal.")
+    }
+
+    func testASessionWaitingOnThePersonComesBackAfterACopiedAndGoesWhenItGoesOn() throws {
+        var notices = CardNotices()
+        post(&notices, sending("a"))
+        post(&notices, .answered(request: "a", state: .sent, reason: nil))
+        XCTAssertNil(post(&notices, awaitingPerson("a"))?.hold, "it lasts until the session goes on")
+        XCTAssertEqual(sendState(notices), .awaitingPerson)
+        let copied = try XCTUnwrap(post(&notices, .copied(label: "Copied")))
+        notices.rename(from: file, to: "/tmp/renamed.png")
+        notices.rename(from: "/tmp/renamed.png", to: file)
+        notices.expire(copied.id)
+        XCTAssertEqual(sendState(notices), .awaitingPerson)
+        post(&notices, .wentOn(request: "a"))
+        XCTAssertNil(notices.notice(on: file))
+        let later = try XCTUnwrap(post(&notices, .copied(label: "Copied")))
+        notices.expire(later.id)
+        XCTAssertNil(notices.notice(on: file), "a session that went on does not come back")
+    }
+
+    func testWentOnLeavesALaterNoticeUp() {
+        var notices = CardNotices()
+        post(&notices, awaitingPerson("a"))
+        post(&notices, .finished(request: "a", client: .claude, sessionTitle: "vignette"))
+        post(&notices, .wentOn(request: "b"))
+        XCTAssertEqual(sendState(notices), .done)
+        post(&notices, .wentOn(request: "a"))
+        XCTAssertEqual(sendState(notices), .done, "only the waiting notice goes")
+
+        var resent = CardNotices()
+        post(&resent, awaitingPerson("a"))
+        post(&resent, sending("b"))
+        post(&resent, .wentOn(request: "a"))
+        XCTAssertEqual(sendState(resent), .sending)
+        XCTAssertNil(post(&resent, awaitingPerson("a")), "an earlier note's session gives way to a later send")
+    }
+
     func testANoticeOnAFileRenamedDuringItsHoldStillExpires() throws {
         var notices = CardNotices()
         let renamed: ScreenshotKey = "/tmp/renamed.png"

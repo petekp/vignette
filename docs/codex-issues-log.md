@@ -2,6 +2,14 @@
 
 The progress on the issues in `docs/codex-issues.md`, newest first.
 
+## 2026-12-20, live ink: a Codex question says "Waiting for you" on the note card
+
+- `RolloutTurns` now reads a `request_user_input` call with no output yet in the open turn as the
+  session waiting on the person. A live ink note card then says "Waiting for you", with the reason
+  "*thread* is asking you something in Codex." and a Show session button that brings the Codex
+  app forward. A command approval leaves no line in the rollout, so a Codex turn stopped on one
+  still reads as busy. Covered by `CodexRolloutTests`; not checked against a live Codex question.
+
 ## 2026-12-13, live ink while Codex refreshes its list
 
 A complete list can include cached Codex threads. A live ink note could pick the previous

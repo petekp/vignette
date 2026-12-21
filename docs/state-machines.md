@@ -68,7 +68,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | CornerKeys window side | `CornerKeys` | [corner](state-machines/corner.md) |
 | Panel visibility and dismissal in ThumbnailController | `ThumbnailController` | [corner](state-machines/corner.md) |
 | Lone thumbnail timer, `leaveTimer` | `ThumbnailController` | [corner](state-machines/corner.md) |
-| CardNotices and its posting timers | `CardNotices`, `StackModel`, `ThumbnailController` | [corner](state-machines/corner.md) |
+| CardNotices and its posting timers | `CardNotices`, `StackModel`, `ThumbnailController` | [card-notices](state-machines/card-notices.md) |
 | Shown state and the waiting `show` calls | `StackModel`, `ThumbnailController`, `ShowQueue` | [corner](state-machines/corner.md) |
 | Stack selection, focus and hover | `StackModel` | [stack](state-machines/stack.md) |
 | Stitch converge | `ThumbnailController` | [stack](state-machines/stack.md) |
@@ -170,11 +170,11 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | CodexDriver and CodexRun | `CodexDriver`, `CodexRun` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
 | ResponderStatus | `ResponderStatus` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
 | CodexLogin | `CodexLogin` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
-| LiveNoteCards | `LiveNoteCards` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
-| NoteCardWait | `NoteCardWait` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
-| TurnWatch | `TurnWatch` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
-| NoteCardGroups | `NoteCardGroups` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
-| RolloutTurns and CodexTurns | `RolloutTurns`, `CodexTurns` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
+| LiveNoteCards | `LiveNoteCards` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
+| NoteCardWait | `NoteCardWait` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
+| TurnWatch | `TurnWatch` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
+| NoteCardGroups | `NoteCardGroups` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
+| RolloutTurns and CodexTurns | `RolloutTurns`, `CodexTurns` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | LiveNotePopover | `LiveNotePopover` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
 
 The findings and the issues they group into are in

@@ -55,6 +55,10 @@ struct NoteCardWait: Equatable {
         case replyIsTheResult
         /// No result card, since the window was in front when the turn ended.
         case windowInFront
+        /// The note card says the session waits on the person in its own app, until `clearAwaitingPerson`.
+        case sayAwaitingPerson
+        /// The session went on, or the wait ended, so the note card no longer says it waits on the person.
+        case clearAwaitingPerson
         /// The note card says the session is done, while its file is there.
         case sayDone
         /// `sayDone` without bringing the card up if it is off screen. `NoteCardGroups` answers a note's
@@ -71,6 +75,9 @@ struct NoteCardWait: Equatable {
     private(set) var phase: Phase = .unsent
     /// The client has answered the send.
     private(set) var delivered = false
+    /// The note card says the session waits on the person: its last reading that could tell was
+    /// `awaitingPerson`, and the note is still watched.
+    private(set) var awaitingPerson = false
     /// The route can tell when the session's turn starts and ends.
     let reportsTurns: Bool
     /// The note was on one window.
@@ -105,6 +112,22 @@ struct NoteCardWait: Equatable {
     }
 
     mutating func handle(_ event: Event, at now: Date) -> [Effect] {
+        var effects = step(event, at: now)
+        // A reading that cannot tell leaves the card as it is.
+        if case .turn(let turn?, _) = event, isWatching {
+            let awaits = turn == .awaitingPerson
+            if awaits != awaitingPerson { effects.append(awaits ? .sayAwaitingPerson : .clearAwaitingPerson) }
+            awaitingPerson = awaits
+        }
+        // Whatever ends the watch, the card stops saying the session waits on the person before it says anything else.
+        if awaitingPerson, !isWatching {
+            awaitingPerson = false
+            effects.insert(.clearAwaitingPerson, at: 0)
+        }
+        return effects
+    }
+
+    private mutating func step(_ event: Event, at now: Date) -> [Effect] {
         switch (phase, event) {
         case (.unsent, .sent):
             guard reportsTurns else {
@@ -229,7 +252,7 @@ struct TurnWatch: Equatable {
             seenBusy = false
             idleSince = nil
             since = now
-        case .busy:
+        case .busy, .awaitingPerson:
             seenBusy = true
             idleSince = nil
         case .idle where seenBusy:
@@ -241,6 +264,6 @@ struct TurnWatch: Equatable {
         }
         // A request still in the inbox counts from the ask, and anything else from when the session took it.
         let waited = now.timeIntervalSince(turn == .waiting ? asked : since)
-        return waited > (turn == .busy || turn == .waiting ? Self.turnLimit : Self.workingLimit) ? .stoppedWaiting : .stillWaiting
+        return waited > (turn?.isBusy == true || turn == .waiting ? Self.turnLimit : Self.workingLimit) ? .stoppedWaiting : .stillWaiting
     }
 }

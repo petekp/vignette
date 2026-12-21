@@ -204,6 +204,7 @@ struct CardView: View, Equatable {
                     case .send(let send):
                         SendOverlay(notice: send, corner: ui.cardCornerRadius,
                                     onUnsend: { if let unsend = Config.action(id: "unsend") { model.onAction(unsend, [card]) } },
+                                    onShowSession: { if let show = Config.action(id: "show-session") { model.onAction(show, [card]) } },
                                     onOverControl: { model.overControl = $0 })
                     case .shown: agentBand
                     }

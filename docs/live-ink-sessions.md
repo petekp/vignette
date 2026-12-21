@@ -26,7 +26,19 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   and each tick's readings reach the waits as one input. Clearing the ink or drawing a new note
   leaves it running. Vignette stops waiting 3 minutes after the session takes the request when it
   sees no turn start, 30 minutes into a turn it saw start, or 30 minutes after the ask while the
-  request is still queued (`TurnWatch`). `[state] liveInk.watching` counts the notes watched. One
+  request is still queued (`TurnWatch`). `[state] liveInk.watching` counts the notes watched.
+- While a watched note's session waits on the person in its own app, its note card says "Waiting
+  for you" and offers Show session (`vignette://show-session`, `SessionShowing`). When the session
+  goes on, or the wait ends, the card goes back to what it showed before. A Claude Code session waits
+  when the plugin's Notification hook hears a permission prompt or a question that went about 6 s
+  with no typing. The hook writes an `asking` file beside `turn`, and the next tool call's end, the
+  next prompt or the turn's end removes it (`turn.sh`). `turn` keeps saying busy, because an older
+  `inbox.sh` reads any other value as between turns. A Codex thread waits while its turn has a
+  `request_user_input` call with no output in the rollout (`RolloutTurns`). Codex's command
+  approvals leave no line there, and Antigravity reports no such state, so neither shows it. The
+  card comes up when it is not on screen, as a send's notice does. Show session brings forward the
+  Herdr terminal running the session's process, else the nearest app among that process's parents,
+  such as Ghostty; for Codex, the Codex app. One
   pure value, `NoteCardGroups`, holds every wait and groups the notes that end in one reading on one
   window. `NoteCardWait` decides each note, in any order of its reply, its turn's end and its
   delivery.
