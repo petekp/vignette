@@ -1,6 +1,6 @@
 # The Live Ink tab's masthead
 
-The top of the Live Ink tab in Settings is the top of a MacBook's lid. Its screen plays a loop
+The top of the Live Ink tab in Settings is a lit screen with its light soft round it. It plays a loop
 over two simulated apps. In each scene the pointer holds the chord and circles part of one app.
 It writes a note about that part and sends it, then moves on to the other app. The part takes a
 new look, and the next scene starts there.
@@ -17,7 +17,12 @@ new look, and the next scene starts there.
   over the screen, not through the camera. The camera holds still while there is ink, so the ink
   stays on its part.
 - The note is aimed at a made-up session and has no `onAsk`, so Send sends nothing.
-- `InkDemoMasthead.swift` is the lid, the screen, the pointer and the keys.
+- `InkDemoMasthead.swift` is the screen, its light, the pointer and the keys. The light has room
+  round the screen inside the masthead's frame (`glowRoom`), and nothing clips the frame, so no
+  edge cuts the light off.
+- The demo is only a picture to the real pointer. Nothing in it takes clicks, focus or keys, and
+  the pointer keeps its own cursor over it: the masthead does no hit testing, and the note's window
+  lets the pointer through (`HangingPopover.ignoresPointer`).
 - With Reduce Motion, the camera cuts between the same framings, and each cut dissolves over
   `InkDemoMasthead.dissolve`. A dissolve moves nothing, so it keeps its length. With `ui.motion`
   at 0 and Reduce Motion off, as a script sets, the demo does not play.

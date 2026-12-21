@@ -1,18 +1,20 @@
 import AppKit
 import SwiftUI
 
-/// The top of the Live Ink tab: the top of a MacBook's lid, its screen lit and casting its light round
-/// it, playing `InkDemoScript`. The camera moves in on what the pointer circles and out as it moves on;
-/// with Reduce Motion it cuts between the same framings, dissolving.
+/// The top of the Live Ink tab: a lit screen, its light soft round it, playing `InkDemoScript`. The
+/// camera moves in on what the pointer circles and out as it moves on; with Reduce Motion it cuts
+/// between the same framings, dissolving. It is only a picture to the real pointer: it takes no
+/// clicks and shows no cursor of its own.
 struct InkDemoMasthead: View {
-    static let size = CGSize(width: 440, height: 286)
-    static let lid = CGRect(x: 8, y: 10, width: 424, height: 300)
-    static let bezel: CGFloat = 10
+    /// Round the screen, the room its light spreads into, so nothing cuts the light off.
+    static let glowRoom: CGFloat = 32
+    static let glowBlur: CGFloat = 16
+    static let cornerRadius: CGFloat = 12
     static var screen: CGRect {
-        let width = lid.width - 2 * bezel
-        return CGRect(x: lid.minX + bezel, y: lid.minY + bezel, width: width,
-                      height: width * InkDemoDesktop.size.height / InkDemoDesktop.size.width)
+        let width: CGFloat = 376
+        return CGRect(x: glowRoom, y: glowRoom, width: width, height: (width * InkDemoDesktop.size.height / InkDemoDesktop.size.width).rounded())
     }
+    static var size: CGSize { CGSize(width: screen.width + 2 * glowRoom, height: screen.height + 2 * glowRoom) }
     /// How long a cut dissolves, with Reduce Motion. A dissolve is not motion, so it keeps its length.
     static let dissolve: Double = 0.35
 
@@ -23,22 +25,13 @@ struct InkDemoMasthead: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             glow
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color(white: 0.04))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(white: 0.55).opacity(0.7), lineWidth: 1.2))
-                .frame(width: Self.lid.width, height: Self.lid.height)
-                .offset(x: Self.lid.minX, y: Self.lid.minY)
             screen
                 .frame(width: Self.screen.width, height: Self.screen.height)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
                 .offset(x: Self.screen.minX, y: Self.screen.minY)
-            UnevenRoundedRectangle(bottomLeadingRadius: 6, bottomTrailingRadius: 6, style: .continuous)
-                .fill(Color(white: 0.04))
-                .frame(width: 54, height: 11)
-                .offset(x: Self.screen.midX - 27, y: Self.screen.minY)
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
-        .clipped()
+        .allowsHitTesting(false)
         .frame(maxWidth: .infinity)
         .accessibilityElement()
         .accessibilityLabel("Live Ink")
@@ -56,13 +49,14 @@ struct InkDemoMasthead: View {
 
     /// The screen's light on what is round it: the wallpaper's colours, spread and soft.
     private var glow: some View {
-        LinearGradient(colors: [Color(red: 0.35, green: 0.3, blue: 0.95), Color(red: 0.75, green: 0.4, blue: 0.7),
-                                Color(red: 1, green: 0.6, blue: 0.45)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-            .frame(width: Self.lid.width - 20, height: Self.lid.height - 40)
-            .blur(radius: 28)
-            .opacity(colorScheme == .dark ? 0.55 : 0.3)
-            .offset(x: Self.lid.minX + 10, y: Self.lid.minY + 10)
+        RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+            .fill(LinearGradient(colors: [Color(red: 0.35, green: 0.3, blue: 0.95), Color(red: 0.75, green: 0.4, blue: 0.7),
+                                          Color(red: 1, green: 0.6, blue: 0.45)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: Self.screen.width, height: Self.screen.height)
+            .blur(radius: Self.glowBlur)
+            .opacity(colorScheme == .dark ? 0.7 : 0.45)
+            .offset(x: Self.screen.minX, y: Self.screen.minY)
     }
 
     private var screen: some View {

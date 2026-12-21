@@ -240,6 +240,7 @@ final class InkDemoPlayer: ObservableObject {
         }).first else { return }
         place.anchor = loop.mark.id
         let note = LiveNotePopover(at: place, target: .session(Self.session))
+        note.hanging.ignoresPointer = true
         self.note = note
         FocusReturn.shared.sessionStarting()
         stage.marks.hang(note, place: place.offsetBy(dx: -screen.minX, dy: -screen.minY), takingKeys: false)
