@@ -47,7 +47,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     private var targetTitle = ""
     private var choice: TargetChoice
 
-    private let hanging = HangingPopover(reshow: .fadingThrough, alpha: 0)
+    let hanging = HangingPopover(reshow: .fadingThrough, alpha: 0)
     private var popover: NSPopover { hanging.popover }
     let content = NoteContent()
     /// The words heard and the waveform, while live ink listens into the note.

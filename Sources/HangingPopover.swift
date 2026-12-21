@@ -51,6 +51,12 @@ final class HangingPopover {
 
     var isSliding: Bool { target != nil }
 
+    /// The pointer passes through it to what is under it, with no cursor of its own, as through a
+    /// picture.
+    var ignoresPointer = false {
+        didSet { window?.ignoresMouseEvents = ignoresPointer }
+    }
+
     /// The rect it hangs from now, in global top-left points: it moves with its mark's window.
     var hungFrom: CGRect? {
         guard let host, let hostWindow = host.window else { return nil }
@@ -115,6 +121,7 @@ final class HangingPopover {
         guard let host, let edge, host.window?.isVisible == true else { return false }
         popover.show(relativeTo: rect, of: host, preferredEdge: edge.rectEdge(flipped: host.isFlipped))
         window?.alphaValue = start ?? alpha
+        window?.ignoresMouseEvents = ignoresPointer
         return true
     }
 
@@ -122,6 +129,7 @@ final class HangingPopover {
     private func showAgain() {
         guard let host, let edge else { return }
         popover.show(relativeTo: rect, of: host, preferredEdge: edge.rectEdge(flipped: host.isFlipped))
+        window?.ignoresMouseEvents = ignoresPointer
     }
 
     private func fadeThrough(motion: CGFloat) {
