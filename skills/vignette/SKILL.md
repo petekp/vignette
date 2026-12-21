@@ -3,7 +3,7 @@ name: vignette
 description: >-
   Show the user an image through Vignette, the screenshot tool on this Mac, and read back what they drew on it. Use when you want the user to see a screenshot or rendering you produced (a browser capture, screencapture, a before-and-after), when they ask to see what something looks like, or when you need their circled answer. Also use it when a message contains "From Vignette:": the user sent you a screenshot they drew on, and you can answer with a drawing. Not for images the user captured themselves; Vignette already shows those.
 metadata:
-  version: "46"
+  version: "47"
 ---
 
 # Vignette
@@ -260,8 +260,8 @@ sh "<this skill's folder>/scripts/reply" --ticket "<folder>/ticket.json" --answe
 - Make one finding per mark, and give each a `label` that names it in their terms: "Share cut
   off", "Map cropped". The labels carry the details.
 - `say` is one short sentence, two at most, that ties the marks together, as in "Two more things
-  break at this width." Do not repeat the labels in it. Without marks, it is what you did or what
-  they should know.
+  break at this width." Do not repeat the labels in it. Without marks, it is what you did, what
+  they should know, or the question you ask them.
 - List the marks in reading order, top to bottom.
 - Vignette finds each mark's `words` in a fresh capture of the window when your reply arrives, so
   name text that is on screen after your change. Copy it exactly, from one line, and pick words
@@ -281,6 +281,10 @@ sh "<this skill's folder>/scripts/reply" --ticket "<folder>/ticket.json" --answe
 - If Vignette cannot capture the window when your answer arrives, because it was closed or
   minimized or Vignette restarted, the card is the picture you were sent, with your words in its
   corner and the marks that have a box.
+
+When you need their decision to go on, end your turn and ask with `--answer`, not with a question
+tool or a wait in your session: they are looking at the window, not your session. Put the question
+in `say` and mark the choices on screen. Their Reply comes back as their next message.
 
 ## Read back what they drew
 

@@ -21,7 +21,7 @@ final class LiveNoteCards {
 
     /// A window as it was captured: its picture, its frame in global top-left points, and its pixels
     /// per point. A result card's file is its picture.
-    private struct Capture {
+    struct Capture {
         let image: CGImage
         let frame: CGRect
         let pointScale: CGFloat
@@ -56,6 +56,11 @@ final class LiveNoteCards {
         self.cards = cards
         self.connections = connections
         self.addMarks = addMarks
+    }
+
+    /// The session the note card `shot` went to, while the note is kept.
+    func destination(of shot: Screenshot) -> AgentDestination? {
+        notes.values.first { $0.shot.key == shot.key }?.destination
     }
 
     /// The notes whose session's turn is being read: `[state] liveInk.watching`.
@@ -235,6 +240,12 @@ final class LiveNoteCards {
             Log.write("[live-ink] the session's reply is the result request=\(id)")
         case .windowInFront:
             Log.write("[live-ink] no result card: the window is in front request=\(id)")
+        case .sayAwaitingPerson:
+            Log.write("[live-ink] the session waits on the person request=\(id)")
+            cards.awaitingPerson(note.shot, request: id, in: note.destination, titled: note.title)
+        case .clearAwaitingPerson:
+            Log.write("[live-ink] the session went on request=\(id)")
+            cards.wentOn(note.shot, request: id)
         case .sayDone, .sayDoneQuietly:
             guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
             let quietly = effect == .sayDoneQuietly
@@ -281,29 +292,6 @@ final class LiveNoteCards {
             }
             // `.turn` readings come only from here, so notes ended by one reading of a session's turn arrive in one input.
             hold.send(.event(.turns(readings), at: Date())) { self.handle($0) }
-        }
-    }
-
-    // MARK: Whether it landed
-
-    /// The window now, twice `LiveChange.settle` apart, against what each note's `before` kept of
-    /// it: the notes of one window, each compared on its own part (`compare`). `capture` is the window
-    /// as it is now, and `inFront` whether it is the window in front then. Nil when the window is gone.
-    private static func look(again members: [(request: String, before: Before)]) async
-        -> (changed: Set<String>, uncompared: Set<String>, capture: Capture, inFront: Bool)? {
-        guard let window = members.first?.before.windowID else { return nil }
-        do {
-            let after = try await LivePacket.capture(window: window)
-            try await Task.sleep(nanoseconds: UInt64(LiveChange.settle * 1_000_000_000))
-            let again = try await LivePacket.capture(window: window)
-            let capture = Capture(image: again.image, frame: again.frame, pointScale: CGFloat(again.image.width) / again.frame.width)
-            let compared = await Task.detached(priority: .userInitiated) { compare(members, after: after, again: again) }.value
-            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-            let inFront = isInFront(window, frontApp: NSWorkspace.shared.frontmostApplication?.processIdentifier, windows: windows)
-            return (compared.changed, compared.uncompared, capture, inFront)
-        } catch {
-            Log.write("[live-ink] can't tell whether it landed: \(error)")
-            return nil
         }
     }
 

@@ -111,7 +111,7 @@ extension SessionMenu.Filer {
     /// Working while the session is busy, else when it was last active. A New session row has
     /// none: its time would be the project's last session's, not its own.
     static func activity(for session: AgentDestination, lastActive: String?) -> SessionMenu.Activity? {
-        if session.turn == .busy { return .working }
+        if session.turn?.isBusy == true { return .working }
         if case .new? = session.start { return nil }
         return lastActive.map(SessionMenu.Activity.lastActive)
     }

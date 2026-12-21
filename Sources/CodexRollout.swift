@@ -12,7 +12,9 @@ import os
 /// does not know how to place makes the rollout unreadable, and its turn then reads as nil, as from
 /// a route that cannot tell. So does a turn that shows these events in a changed form: one that ends
 /// with no user message it could read while a sent line waits, or a turn that starts while another
-/// has not ended.
+/// has not ended. A question the agent asks the person is a `function_call` named
+/// `request_user_input`, answered by a `function_call_output` with the same `call_id`
+/// (`RolloutEnd`). A command approval leaves no line in the rollout.
 struct RolloutTurns: Equatable {
     /// The lines sent to the thread that the rollout has not shown as a user message yet.
     private(set) var pending: [String] = []
@@ -20,6 +22,8 @@ struct RolloutTurns: Equatable {
     private(set) var openTurn: String?
     /// The open turn has a user message this reader could read.
     private var openTurnHeard = false
+    /// The `call_id`s of the open turn's questions to the person that have no answer yet.
+    private var questions: Set<String> = []
     /// A sent line's turn started after the last reading said busy. A turn that starts and ends
     /// between two readings still reads busy once, since `TurnWatch` ends a turn only after it.
     private var owesBusy = false
@@ -50,6 +54,7 @@ struct RolloutTurns: Equatable {
             }
             openTurn = id
             openTurnHeard = false
+            questions = []
         case ("event_msg", "task_complete"), ("event_msg", "turn_aborted"):
             let ended = payload["turn_id"] as? String
             guard let open = openTurn, ended == nil || open.isEmpty || ended == open else { return }
@@ -58,6 +63,11 @@ struct RolloutTurns: Equatable {
                 return
             }
             openTurn = nil
+            questions = []
+        case ("response_item", "function_call") where payload["name"] as? String == "request_user_input":
+            if openTurn != nil, let call = payload["call_id"] as? String { questions.insert(call) }
+        case ("response_item", "function_call_output"):
+            if let call = payload["call_id"] as? String { questions.remove(call) }
         case ("event_msg", "user_message"):
             took(payload["message"] as? String)
         case ("response_item", "message") where payload["role"] as? String == "user":
@@ -83,13 +93,14 @@ struct RolloutTurns: Equatable {
     var expectsMore: Bool { !pending.isEmpty || openTurn != nil }
 
     /// `waiting` while a sent line has not reached the rollout, `busy` while a turn runs after it,
-    /// and `idle` after that. Nil once the rollout is unreadable.
+    /// `awaitingPerson` while that turn's question has no answer, and `idle` after that. Nil once
+    /// the rollout is unreadable.
     mutating func reading() -> SessionTurn? {
         guard unreadable == nil else { return nil }
         if !pending.isEmpty { return .waiting }
         if openTurn != nil || owesBusy {
             owesBusy = false
-            return .busy
+            return openTurn != nil && !questions.isEmpty ? .awaitingPerson : .busy
         }
         return .idle
     }
