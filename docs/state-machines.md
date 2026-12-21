@@ -151,6 +151,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | ModifierChord | `ModifierChord` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | LiveInk inking lifecycle | `LiveInk` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | LiveInk stroke | `LiveInk`, `LiveInkOverlay` | [live-ink-inking](state-machines/live-ink-inking.md) |
+| LiveInkHold, the wait before ink joins its note | `LiveInkHold`, `LiveInk` | [live-ink-hold](state-machines/live-ink-hold.md) |
 | LiveInkTap | `LiveInkTap` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | Overlay surfaces | `LiveInk`, `LiveInkOverlay` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |
 | Menu hand-off: overMenus and LiveMenus | `LiveInk`, `LiveMenus` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |

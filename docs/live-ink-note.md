@@ -4,8 +4,8 @@ The note that ink gets, where it hangs, speaking while drawing, and the numbers 
 
 - Ink no ask has been about always has its note, `LiveNotePopover`, a macOS popover. There is one
   note for all of that ink, since what is typed applies to all of it (`LiveAsks.noteInk`: drawn or
-  picked, and taken out of the note by an ask about it). Letting go of the chord after drawing opens
-  it, hung from the newest ink. Drawing more while it is up keeps the same note, with its words, its
+  picked, and taken out of the note by an ask about it). Ink opens it once the pen holds still,
+  as the next item says, hung from the newest ink. Drawing more while it is up keeps the same note, with its words, its
   target and its caret, and slides it on a spring to hang from the newest ink, as a
   reply slides between stops. The note leaves only when its ink does: Return asks about it, Esc takes
   it back, or it is erased, cleared, gone with its window, or live ink is turned off. While the stack or
@@ -53,6 +53,29 @@ The note that ink gets, where it hangs, speaking while drawing, and the numbers 
   ink, as a card (`docs/live-ink-sessions.md`). A session can take the note before the handover is done (about 40 ms in
   the VM). The handover then stops, and the note itself leaves with the ink, on the conversation's
   timing (`LiveMarksLayer.popoverLeave`).
+- Ink joins its note once the pen has been still for `ui.liveInkHoldSeconds` (1.2 s) with the chord
+  held (`LiveInkHold`, `LiveInk+Hold.swift`, `LiveInkHoldTests`). Until then the ink is pending. It
+  is drawn, but no ask is about it, and `newInk` leaves it out. When the pen lifts, light runs back
+  along the pending ink for those seconds (`HoldFillBand`, `LiveMarksLayer.fillHeld`). It goes
+  through the newest stroke first, each from where the pen lifted to where it landed. Each stroke
+  takes a share of the time in proportion to its length. With Reduce Motion on, the ink brightens
+  evenly instead. The 1.2 s is a wait, not a motion, so the motion setting does not scale it.
+  Pressing again stops the wait, and the light fades over 0.2 s. The next lift starts the wait
+  again, over all the pending ink. When the wait runs out, the ink joins the note: the note opens on
+  it without the keys, or slides to it, and the light fades over 0.6 s. A menu still open holds the
+  note until the release, which closes the menu first. Strokes drawn after that are pending, and
+  join the same note after their own wait. With 0 s, ink joins its note as the pen lifts.
+- Letting go of the chord takes back only the pending ink, which fades as erased ink does. Ink that
+  joined stays, and the release gives its note the keys. Inking cut short, by sleep, a screen
+  change, the stack or the annotator, takes back the pending ink too. Words heard while ink is
+  pending wait for its note. When it is all taken back and no note is up, they go with it. A chord
+  cut short by a key, as a window manager's ⌃⌥-arrow is, makes the pending ink join the note at
+  once, and its light reaches the ink's start over 0.2 s. A pick, an answer's mark made the
+  person's own, is pending as well. The answer's mark leaves the screen, and comes back if the
+  pick is taken back. Once the pick joins, the answer's mark is gone for good. An erase is never
+  taken back. Esc held cancels the whole hold, pending and joined ink both (`docs/live-ink-esc.md`).
+  `[state] liveInk.held` counts the pending ink. `[live-ink] held ink joined the note` and `held
+  ink taken back` log each end.
 - Vignette picks the side the note hangs on, where a hand writes one (`LiveAnswerLayout.noteHang`):
   from an arrow's tail on the side away from its head, or off a loop's or a box's side, right first.
   The popover is a window of its own, so it may hang past the window's edge onto the rest of the
@@ -77,7 +100,7 @@ The note that ink gets, where it hangs, speaking while drawing, and the numbers 
   (`docs/live-ink-speech-input-2026-10-06.md`). Listening starts when the pointer field shows, so the chord on
   its way to a shortcut never turns the microphone on, and a press of the chord while it listens goes
   on with the same listening, so "this" and "that" in two strokes are one note. The first word heard
-  opens the note by the pointer, and ink moves it there (`docs/live-ink-voice.md`). A key typed in it ends
+  opens the note by the pointer, unless ink is pending, and ink that joins moves it there (`docs/live-ink-voice.md`). A key typed in it ends
   listening and keeps the words; Esc, an ask and clearing drop them. Standing aside stops listening;
   the note keeps what it heard. Words already in the note when listening starts stay, and speech
   then adds nothing. `ListeningEnd`

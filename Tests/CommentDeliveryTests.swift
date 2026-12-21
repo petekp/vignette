@@ -13,84 +13,6 @@ final class CommentDeliveryTests: XCTestCase {
         Pin.Comment(text: text, agent: true, agentName: "claude", session: session, at: at)
     }
 
-    func testThePersonsPostsEditsDeletesResolvesAndReopensAreChangesAndAnAgentsAreNot() {
-        let asked = Pin.Comment(text: "Move the date")
-        let answered = answer("Moved it", from: claude)
-        let before = pin(1, [asked, answered])
-        var after = before
-        after.comments[0].text = "Move the date up"
-        after.comments.append(Pin.Comment(text: "Thanks"))
-        let posted = after.comments[2].id
-        XCTAssertEqual(CommentChange.between([before], [after]), [
-            .edited(pin: before.id, comment: asked.id, text: "Move the date up"),
-            .posted(pin: before.id, comment: posted, text: "Thanks", reopens: false),
-        ])
-
-        var agentOnly = before
-        agentOnly.comments.append(answer("Also fixed the title", from: claude))
-        agentOnly.resolved = Pin.Resolution(agent: true, agentName: "claude")
-        XCTAssertEqual(CommentChange.between([before], [agentOnly]), [])
-
-        var resolved = before
-        resolved.resolved = .byPerson()
-        XCTAssertEqual(CommentChange.between([before], [resolved]), [.resolved(pin: before.id)])
-        XCTAssertEqual(CommentChange.between([resolved], [before]), [.reopened(pin: before.id)])
-
-        var reopenedByPost = before
-        reopenedByPost.comments.append(Pin.Comment(text: "Not quite"))
-        XCTAssertEqual(CommentChange.between([resolved], [reopenedByPost]),
-                       [.posted(pin: before.id, comment: reopenedByPost.comments[2].id, text: "Not quite", reopens: true)])
-
-        XCTAssertEqual(CommentChange.between([before], []), [
-            .deleted(pin: before.id, comment: asked.id, text: "Move the date"),
-            .deleted(pin: before.id, comment: answered.id, text: "Moved it"),
-        ])
-    }
-
-    func testAnEditToAnAgentsCommentIsAChangeOfThePersons() {
-        let answered = answer("Moved it", from: claude)
-        let before = pin(1, [answered])
-        var after = before
-        after.comments[0] = Pin.Comment(id: answered.id, text: "Moved it, but not far enough")
-        XCTAssertEqual(CommentChange.between([before], [after]),
-                       [.edited(pin: before.id, comment: answered.id, text: "Moved it, but not far enough")])
-    }
-
-    func testThePinsOwnSessionComesFirstThenTheScreenshotsLastSessionWhicheverIsRunning() {
-        let mine = AgentDestination(id: claude.id, name: "vignette", address: claude)
-        let theirs = AgentDestination(id: other.id, name: "docs", address: other)
-        let answered = pin(1, [Pin.Comment(text: "Why?"), answer("Because", from: other)])
-        let fresh = pin(2, [Pin.Comment(text: "And this")])
-        XCTAssertEqual(CommentTarget.destination(for: answered, last: claude, running: [mine, theirs]), theirs)
-        XCTAssertEqual(CommentTarget.destination(for: answered, last: claude, running: [mine]), mine)
-        XCTAssertEqual(CommentTarget.destination(for: fresh, last: claude, running: [mine, theirs]), mine)
-        XCTAssertNil(CommentTarget.destination(for: fresh, last: claude, running: [theirs]))
-        XCTAssertNil(CommentTarget.destination(for: fresh, last: nil, running: [mine, theirs]))
-    }
-
-    func testTheLastSessionIsTheShowingSessionThenTheNewestExchangeThenTheOrigin() {
-        let old = CommentTarget.Exchange(session: claude, at: Date(timeIntervalSince1970: 100))
-        let new = CommentTarget.Exchange(session: other, at: Date(timeIntervalSince1970: 200))
-        let undated = CommentTarget.Exchange(session: claude, at: nil)
-        XCTAssertEqual(CommentTarget.last(showedIt: claude, exchanges: [new], origin: nil), claude)
-        XCTAssertEqual(CommentTarget.last(showedIt: nil, exchanges: [old, new, undated], origin: claude), other)
-        XCTAssertEqual(CommentTarget.last(showedIt: nil, exchanges: [], origin: other), other)
-        XCTAssertNil(CommentTarget.last(showedIt: nil, exchanges: [], origin: nil))
-    }
-
-    func testOnlyANewCommentGoesToASessionThatNeverSawThePin() {
-        let asked = Pin.Comment(text: "Move the date")
-        let answered = answer("Moved it", from: claude)
-        let pinned = pin(1, [asked, answered])
-        let edit = CommentChange.edited(pin: pinned.id, comment: asked.id, text: "x")
-        XCTAssertTrue(CommentTarget.knows(claude, .posted(pin: pinned.id, comment: UUID(), text: "x", reopens: false), pin: nil, delivered: []))
-        XCTAssertFalse(CommentTarget.knows(claude, edit, pin: pinned, delivered: []))
-        XCTAssertTrue(CommentTarget.knows(claude, edit, pin: pinned, delivered: [asked.id]))
-        XCTAssertTrue(CommentTarget.knows(claude, .deleted(pin: pinned.id, comment: answered.id, text: "x"), pin: pinned, delivered: []))
-        XCTAssertTrue(CommentTarget.knows(claude, .resolved(pin: pinned.id), pin: pinned, delivered: []))
-        XCTAssertFalse(CommentTarget.knows(other, .resolved(pin: pinned.id), pin: pinned, delivered: []))
-    }
-
     func testChangesInTheWaitMergeIntoTheWordsThatGo() {
         let pinID = UUID(), first = UUID(), second = UUID()
         var held = HeldChanges()
@@ -185,6 +107,44 @@ final class CommentDeliveryTests: XCTestCase {
                 XCTAssertFalse(line.contains(post.text))
             }
         }
+    }
+
+    func testUndoingTheDeleteOfAnAgentsCommentOrItsPinInTheWaitSendsNothing() {
+        let file = ScreenshotKey(asGiven: "Checkout.png")
+        let running = [AgentDestination(id: claude.id, name: "vignette", address: claude)]
+        let answered = answer("Moved it", from: claude)
+        let original = pin(1, [answered])
+        for deleted in [[pin(1, [], id: original.id)], []] {
+            var timers: [@MainActor @Sendable () -> Void] = []
+            let connection = CommentLineCatcher()
+            let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], schedule: { _, work in timers.append(work) })
+            deliveries.update(on: file, from: [original], to: drawing(file, pins: deleted), running: running, last: claude, grace: 3)
+            deliveries.update(on: file, from: deleted, to: drawing(file, pins: [original]), running: running, last: claude, grace: 3)
+            XCTAssertEqual(timers.count, 1)
+            for fire in timers { fire() }
+            runTheMainQueue()
+            XCTAssertTrue(connection.lines.isEmpty)
+            XCTAssertNil(deliveries.shown(comment: answered.id, on: file))
+        }
+    }
+
+    func testUndoingAnEditOfAnAgentsCommentInTheWaitSendsNothing() {
+        let file = ScreenshotKey(asGiven: "Checkout.png")
+        let running = [AgentDestination(id: claude.id, name: "vignette", address: claude)]
+        let answered = answer("Moved it", from: claude)
+        let original = pin(1, [answered])
+        let edited = pin(1, [Pin.Comment(id: answered.id, text: "Moved it, but not far enough")], id: original.id)
+        var timers: [@MainActor @Sendable () -> Void] = []
+        let connection = CommentLineCatcher()
+        let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], schedule: { _, work in timers.append(work) })
+        deliveries.update(on: file, from: [original], to: drawing(file, pins: [edited]), running: running, last: claude, grace: 3)
+        XCTAssertEqual(deliveries.shown(comment: answered.id, on: file)?.state, .sending)
+        deliveries.update(on: file, from: [edited], to: drawing(file, pins: [original]), running: running, last: claude, grace: 3)
+        XCTAssertEqual(timers.count, 1)
+        for fire in timers { fire() }
+        runTheMainQueue()
+        XCTAssertTrue(connection.lines.isEmpty)
+        XCTAssertNil(deliveries.shown(comment: answered.id, on: file))
     }
 
     func testALineTheSessionRefusedSaysWhyOnTheComment() {

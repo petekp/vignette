@@ -124,8 +124,7 @@ extension LiveInk {
     /// it heard, and a note opened in this hold closes. Ink from before the hold stays, and a note up
     /// before it stays with the words it had.
     func cancelHold() {
-        let ink = holdInk.intersection(asks.noteInk)
-        holdInk = []
+        let ink = hold.ink.intersection(asks.noteInk)
         stopListening()
         stopInking(because: "esc")
         if let note, let before = noteBeforeHold, note === before.note {

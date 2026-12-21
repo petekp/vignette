@@ -42,14 +42,6 @@ extension LiveInk {
         if !typedOver { note?.startListening() }
     }
 
-    /// While live ink listens, a stroke ending opens the note without the keys, or moves it to the new
-    /// ink, so the words show as they are said. The chord's release gives it the keys. A menu still
-    /// open waits for the release, which closes it first.
-    func showNoteWhileListening() {
-        guard isInking, listening != nil, releaseWatch == nil, LiveMenus.open().isEmpty else { return }
-        showNote(takingKeys: false)
-    }
-
     /// A note opened while live ink listens shows what was said so far, with the waveform.
     func listen(into panel: LiveNotePopover) {
         guard let listening, !typedOver else { return }
@@ -66,9 +58,10 @@ extension LiveInk {
     }
 
     /// Words heard: the first opens the note by the pointer while the chord is held and no note is up.
+    /// With ink pending, they wait for its note, which opens on the ink once it joins.
     func heard(_ words: [SpokenWord]) {
         guard !typedOver else { return }
-        if note == nil, !words.isEmpty { showNoteOnTheVoice() }
+        if note == nil, !words.isEmpty, hold.pending.isEmpty { showNoteOnTheVoice() }
         note?.hear(LiveListening.text(of: words))
     }
 

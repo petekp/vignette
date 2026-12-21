@@ -228,6 +228,19 @@ struct HeldChanges: Equatable {
         dropChangesHeldForATag(on: items[index].change.pin)
     }
 
+    /// Takes out the held edit or deletion of each comment that is an agent's own on `pins` again, as an
+    /// undo of the edit or the deletion makes it. `CommentChange.between` never reports an agent's comment,
+    /// so nothing else takes the change back, and a change the session never got needs no line.
+    mutating func takeOutUndoneChanges(on pins: [Pin]) {
+        let agents = Set(pins.flatMap(\.comments).filter(\.agent).map(\.id))
+        items.removeAll { item in
+            switch item.change {
+            case .edited(_, let id, _), .deleted(_, let id, _): return agents.contains(id)
+            default: return false
+            }
+        }
+    }
+
     /// Takes out the changes held only for `pin`'s tags once none of its tags is held.
     private mutating func dropChangesHeldForATag(on pin: Pin.ID) {
         guard !holdsTag(on: pin) else { return }
