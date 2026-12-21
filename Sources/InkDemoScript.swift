@@ -120,8 +120,8 @@ enum InkDemoScript {
     static let chordAt: TimeInterval = 1.0
     static let circleAt: TimeInterval = 1.15
     static let circling: TimeInterval = 1.0
-    /// From the pen lifting to the note opening, with the chord held throughout.
-    static let holding: TimeInterval = 2.0
+    /// From the pen lifting to the note opening, with the chord held throughout: live ink's own wait.
+    static let holding: TimeInterval = UITweaks().liveInkHoldSeconds
     static let typingStart: TimeInterval = 0.55
     static let perCharacter: TimeInterval = 0.05
     static let sendAfterTyping: TimeInterval = 0.4

@@ -177,6 +177,7 @@ final class InkDemoPlayer: ObservableObject {
         case .lift:
             if let circling { lift(circling.writing.hand.points) }
         case .openNote:
+            holdEnds()
             openNote()
         case .type(let words):
             note?.put(words)
@@ -213,7 +214,18 @@ final class InkDemoPlayer: ObservableObject {
         show([mark], drawingOn: [mark.id])
         pen.isHidden = true
         CATransaction.commit()
-        holdBegins(mark, lifted: raw.last ?? frame.origin)
+        holdBegins(mark)
+    }
+
+    /// The hold: live ink's light fills the loop back from where the pen lifted until the note opens.
+    private func holdBegins(_ loop: Mark) {
+        let even = Settings.shared.motionScale == 0
+        stage.marks.fillHeld([loop.id: (CACurrentMediaTime(), InkDemoScript.holding)], look: HoldFillBand.Look(Settings.shared.data.ui), even: even)
+    }
+
+    /// The loop joined its note: the light fades, as live ink's does.
+    private func holdEnds() {
+        stage.marks.commitHeldFills(finishing: 0, fade: LiveInk.fillSettle * Settings.shared.motionScale)
     }
 
     /// The note opens from the loop where live ink would hang it, inside the screen when it fits there.
@@ -257,17 +269,12 @@ final class InkDemoPlayer: ObservableObject {
 
     // MARK: Parts live ink does not have yet
 
-    /// The hold, from the pen lifting with the chord held until the note opens. The loop rests as it
-    /// settled meanwhile.
-    private func holdBegins(_ loop: Mark, lifted: CGPoint) {}
-
     /// The pen has landed to draw `round`, in the screen's points: what it circles comes into focus.
     private func focusBegins(round: [CGPoint]) {}
 
     /// The pointer moves on, and the focus lifts.
     private func focusEnds() {}
 
-    /// The session's answer to `scene`'s note: a picture with the options to pick from. The part takes
-    /// the scene's pick without one meanwhile.
+    /// The session's answer to `scene`'s note. The part takes the scene's pick without one meanwhile.
     private func resultArrives(_ scene: InkDemoScript.Scene) {}
 }
