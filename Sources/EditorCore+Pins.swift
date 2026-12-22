@@ -11,6 +11,9 @@ extension EditorCore {
         var editing: Int?
         /// The composer's words as typed.
         var draft: String
+        /// `draft` with the agent's name the field offers after an `@` accepted, while it offers one.
+        /// Posting takes these words, since the `@` is highlighted as one that sends.
+        var offered: String?
         /// The popover takes the keys as it opens. False for the one the editor opens on its own, which
         /// leaves them with the editor until the person clicks into it.
         var takesKeys = true
@@ -20,7 +23,8 @@ extension EditorCore {
     }
 
     enum ComposerInput: Equatable {
-        case changed(String)
+        /// The words changed, or the name the field offers did: `offered` is the words with it accepted.
+        case changed(String, offered: String? = nil)
         /// Return: posts the words, and the composer stays open on the pin for another comment. In an
         /// empty composer it closes.
         case post
@@ -110,8 +114,9 @@ extension EditorCore {
 
     mutating func composerInput(_ input: ComposerInput) {
         switch input {
-        case .changed(let words):
+        case .changed(let words, let offered):
             composer?.draft = Self.capped(words)
+            composer?.offered = offered.map(Self.capped)
         case .post:
             guard let composer else { return }
             if composer.editing == nil, Self.blank(composer.draft) { closeComposer() } else { post() }
@@ -174,7 +179,7 @@ extension EditorCore {
     /// on it, empty, for another comment.
     private mutating func post(resolving: Bool = false) {
         guard let open = composer, let index = drawing.pins.firstIndex(where: { $0.id == open.pin }) else { return }
-        let words = open.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = (open.offered ?? open.draft).trimmingCharacters(in: .whitespacesAndNewlines)
         var pin = drawing.pins[index]
         var name = StepName.comment
         if let editing = open.editing, pin.comments.indices.contains(editing) {

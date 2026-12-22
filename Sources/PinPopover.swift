@@ -83,7 +83,11 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         field.clipsToBounds = true
         field.preferredMaxLayoutWidth = Self.fieldWidth(indent: composerIndent)
         field.delegate = self
-        field.editor.offerWent = { [weak self] in self?.fit(over: Settings.shared.motionUI.pinPopoverDuration) }
+        field.editor.offerWent = { [weak self] in
+            guard let self, !closing else { return }
+            sendDraft()
+            fit(over: Settings.shared.motionUI.pinPopoverDuration)
+        }
         field.setAccessibilityLabel(pin.number > 0 ? "Comment on pin \(pin.number)" : "Comment on new pin")
         column.commandReturn = { [weak self] in self?.sendWords(.finish) }
         column.zoom = zoom

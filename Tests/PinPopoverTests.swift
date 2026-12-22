@@ -54,10 +54,10 @@ final class PinPopoverTests: XCTestCase {
         XCTAssertEqual(field.editor.accessibilityValue(), "fix this @")
         field.type("cl")
         XCTAssertEqual(field.editor.string, "fix this @claude")
-        XCTAssertEqual(field.sent.last, .changed("fix this @cl"))
+        XCTAssertEqual(field.sent.last, .changed("fix this @cl", offered: "fix this @Claude"))
         field.type("2")
         XCTAssertEqual(field.editor.string, "fix this @cl2")
-        XCTAssertFalse(field.sent.contains { if case .changed(let words) = $0 { return words.contains("Claude") } else { return false } })
+        XCTAssertFalse(field.sent.contains { if case .changed(let words, _) = $0 { return words.contains("Claude") } else { return false } })
     }
 
     func testSpaceAcceptsTheNameOnlyAtTheStartOfTheComment() throws {
@@ -81,6 +81,17 @@ final class PinPopoverTests: XCTestCase {
         XCTAssertEqual(field.editor.string, "@Codex and @Codex")
         field.editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         XCTAssertEqual(Array(field.sent.suffix(2)), [.changed("@Codex and @Codex"), .post])
+    }
+
+    func testEscAcceptsAHalfTypedNameAndBackspaceTakesItOutOfWhatClosingPosts() throws {
+        let field = try TypedField(agent: .claude)
+        defer { field.close() }
+        field.type("fix @cl")
+        field.editor.doCommand(by: #selector(NSResponder.deleteBackward(_:)))
+        XCTAssertEqual(field.sent.last, .changed("fix @cl"))
+        field.type("a")
+        field.editor.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        XCTAssertEqual(Array(field.sent.suffix(2)), [.changed("fix @Claude"), .close])
     }
 
     func testBackspaceTakesTheOfferedNameFirst() throws {

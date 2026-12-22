@@ -207,6 +207,11 @@ final class ComposerEditor: NSTextView {
         breakUndoCoalescing()
     }
 
+    /// The words with the offered name accepted, or nil while none is offered.
+    var wordsWithOffer: String? {
+        (offer?.completion).map { (words as NSString).replacingCharacters(in: $0.typed, with: $0.name) }
+    }
+
     /// Takes the offered name out, leaving the words and the caret as they are.
     func dropOffer() {
         guard let offer, let textStorage else { return }
@@ -268,9 +273,10 @@ final class ComposerEditor: NSTextView {
         super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
     }
 
-    /// Return reaches the popover, which accepts the name as it posts.
+    /// Return and Esc reach the popover, which accepts the name as it posts.
     override func doCommand(by selector: Selector) {
-        guard offer != nil, selector != #selector(insertNewline(_:)) else { return super.doCommand(by: selector) }
+        let posts = selector == #selector(insertNewline(_:)) || selector == #selector(cancelOperation(_:))
+        guard offer != nil, !posts else { return super.doCommand(by: selector) }
         switch selector {
         case #selector(insertTab(_:)):
             acceptOffer(goesOn: true)

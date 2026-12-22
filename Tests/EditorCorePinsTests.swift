@@ -101,6 +101,18 @@ final class EditorCorePinsTests: XCTestCase {
         XCTAssertEqual(core.selection, [pin.id])
     }
 
+    func testClosingPostsTheOfferedNameAndTheNextCommentStartsWithoutIt() {
+        let first = pin(1, 500, 300)
+        var core = core(pins: [first], nextPin: 2)
+        core.click(512, 288)
+        _ = core.reduce(.composer(.changed("fix @cl", offered: "fix @Claude")))
+        core.click(200, 200)
+        XCTAssertEqual(core.pin(first.id)?.comments.map(\.text), ["Too tight", "fix @Claude"])
+        _ = core.reduce(.composer(.open(first.id)))
+        _ = core.reduce(.composer(.close))
+        XCTAssertEqual(core.pin(first.id)?.comments.map(\.text), ["Too tight", "fix @Claude"])
+    }
+
     func testANewPinClosedWithNothingPostedGoesAndTakesNoNumber() {
         var core = core()
         core.click(500, 300)

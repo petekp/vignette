@@ -58,8 +58,10 @@ the pins' rules are in `pins.md`.
   along, in any case, and any other character drops the offer. Tab accepts it, with a space after it, and
   Return accepts it and posts. Space accepts it at the start of the comment, and drops it after other
   words, where an `@` may be the person's own, as in "wraps @ 390px". Backspace takes the offer first
-  and leaves the `@`. The post button, ⌘Return and the ✓ accept it too. The caret moving, the field
-  losing the keys, Esc and an input method composing drop it. Deleting, undo and loading a comment to edit offer nothing.
+  and leaves the `@`. Every other way of posting accepts it too: the post button, ⌘Return, the ✓, Esc, and
+  whatever closes the popover or edits another comment, since the `@` is highlighted. For those last the
+  core holds the words with the name accepted (`EditorCore.Composer.offered`). The caret moving, the field
+  losing the focus and an input method composing drop it. Deleting, undo and loading a comment to edit offer nothing.
 - The offered name is laid out in the field editor's text after the caret, so the field wraps and
   grows as it will once the name is accepted, but it is not one of the comment's words. Read the
   words from `ComposerField.words`, never `stringValue`, which holds the offer while the field is

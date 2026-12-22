@@ -142,6 +142,12 @@ extension PinPopover {
         send(input)
     }
 
+    /// Tells the core the field's words, and the words a press outside the popover posts while the field
+    /// offers a name.
+    func sendDraft() {
+        send(.changed(field.words, offered: field.currentEditor() == nil ? nil : field.editor.wordsWithOffer))
+    }
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         let flags = NSApp.currentEvent?.modifierFlags.intersection(.deviceIndependentFlagsMask) ?? []
         switch selector {
@@ -154,7 +160,7 @@ extension PinPopover {
             textView.insertNewlineIgnoringFieldEditor(nil)
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            send(.close)
+            sendWords(.close)
             return true
         default:
             return false
@@ -162,7 +168,7 @@ extension PinPopover {
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        send(.changed(field.words))
+        sendDraft()
         let duration = Settings.shared.motionUI.pinPopoverDuration
         showPostable(over: duration)
         fit(over: duration)

@@ -233,7 +233,7 @@ final class CommentsLabStage: NSView {
             if sample.pin.number == 0 { sample.pin.number = 31 + index }
         }
         switch input {
-        case .changed(let draft):
+        case .changed(let draft, _):
             samples[index].composer.draft = draft
             return
         case .post:
