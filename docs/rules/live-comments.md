@@ -37,10 +37,14 @@ and 0038 why it works this way.
   tagged comment, editing the tag out or undoing the edit that added it, takes all of them back out,
   and the pin stays a draft pin (`HeldChanges.retag`). A comment that loses its tag while another
   tag on the pin is held stays, like the drafts that tag took along. A draft looks like
-  any comment in the popover. On a draft pin, the field's placeholder names the tag
+  any comment in the popover. On a draft pin, the field's placeholder says that `@` sends
   (`CommentDeliveries.tag`, `pin-popover.md`).
-- A tag is `@` and the agent's name, "Claude", "Codex" or "Antigravity", at the start of a word, in
-  any case (`CommentTarget.tagged`). It names only the agent of the session the comment would go
+- A tag is a bare `@` that is the first or the last thing in the comment with a space beside it, so
+  "@ fix this" and "fix this @" go, and "wraps @ 390px" and "blurry at @2x" stay drafts. It is also `@` and
+  the agent's name, "Claude", "Codex" or "Antigravity", at the start of any word, in any case.
+  `CommentTarget.tags` (`PinCommentTags.swift`) is the one rule: the popover highlights what it finds (`pin-popover.md`), and
+  `CommentTarget.tagged` sends by it. With no session the comment would go to, a bare `@` is plain text, while a
+  name still says the comment was not sent. A name tags only the agent of the session the comment would go
   to, so `pete@claude.ai`, `@claude.ai` and `@Claudette` are no tag, and neither is another agent's
   name. The tag stays in the words, and it chooses no session. Adding one while editing a draft
   comment posts the comment. A tag with no session of that agent running shows "Not sent" on the

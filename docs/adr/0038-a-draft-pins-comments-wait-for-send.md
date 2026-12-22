@@ -25,6 +25,11 @@ A tag with no session running shows "Not sent" on the comment, with the reason. 
 like any comment. On a draft pin, the field's placeholder says the tag, as "Comment, or @Claude to
 send now".
 
+On 2026-12-21 Pete made `@` alone enough: "in comments, you should only need to do the '@' symbol to
+invoke the model". A bare `@` tags the agent when it starts or ends the comment, set off by a space. The field
+highlights it and offers the agent's name after it, and the placeholder reads "Comment, or @ to send
+now". The full name still counts anywhere.
+
 Send and Reply leave a comment out of their line only when the same session last got its current
 words from a live line. The newest live line to that session that carried the comment or said it was
 deleted, a failed one aside, must be `sent` and must have carried these exact words. A line that said

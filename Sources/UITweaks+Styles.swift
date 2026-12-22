@@ -95,6 +95,11 @@ extension UITweaks {
     /// A comment's words, in the popover, its field and the hover card.
     var pinWordsFont: NSFont { Self.font(textStyle: self.pinWordsTextStyle, fallback: .body) }
 
+    /// A tag in a comment's words, at their size and its own weight.
+    var pinTagFont: NSFont {
+        .systemFont(ofSize: pinWordsFont.pointSize, weight: Self.weight(self.pinTagWeight, fallback: UITweaks().pinTagWeight))
+    }
+
     /// The small words round a comment: its time, a delivery's status and note, who resolved the pin,
     /// the agent at work, and the hover card's time and replies.
     var pinDetailFont: NSFont { Self.font(textStyle: self.pinDetailTextStyle, fallback: .subheadline) }

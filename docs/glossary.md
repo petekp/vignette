@@ -151,7 +151,8 @@ A comment the person posts on it goes to the session as they post it.
 
 **Draft pin**:
 A pin no agent is in yet. Its comments are drafts that wait for Send or Reply, unless one tags the
-agent with @, as in `@Claude`, which sends it at once and makes the pin a shared pin.
+agent with an @ at its start or end, or with its name, as in `@Claude`. That sends it at once and makes
+the pin a shared pin.
 
 **Pin number**:
 The number a pin shows, from 1. A deleted pin's number is never given to another pin on that
