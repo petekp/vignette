@@ -134,29 +134,6 @@ enum CommentTarget {
         shared.contains(pin.id) || pin.comments.contains(where: \.agent)
     }
 
-    /// The agent `words` tag with `@` and its name, such as `@Claude`, in any case, at the start of a
-    /// word and not followed by more of one, so `pete@claude.ai` tags no one. Only `agent` counts, the
-    /// agent of the session the comment goes to. With no such session, any agent's name does, so a tag
-    /// still says it did not go.
-    static func tagged(_ words: String, agent: AgentClient?) -> AgentClient? {
-        let characters = Array(words)
-        func at(_ index: Int) -> Character? { characters.indices.contains(index) ? characters[index] : nil }
-        func joins(_ index: Int) -> Bool {
-            guard let character = at(index) else { return false }
-            return character.isLetter || character.isNumber || "_-+%".contains(character)
-        }
-        for (index, character) in characters.enumerated() where character == "@" && !joins(index - 1) && at(index - 1) != "." {
-            for client in agent.map({ [$0] }) ?? AgentClient.allCases {
-                let name = PinLiveComments.name(of: client)
-                let end = index + 1 + name.count
-                guard end <= characters.count, String(characters[(index + 1)..<end]).lowercased() == name.lowercased() else { continue }
-                let goesOn = joins(end) || (at(end) == "." && joins(end + 1))
-                if !goesOn { return client }
-            }
-        }
-        return nil
-    }
-
     /// Whether `session` knows what `change` is about, so an edit, a delete, a resolve or a reopen is
     /// worth telling it: a comment it was sent or wrote, or, for a resolve or a reopen, any on the pin.
     /// A new comment always goes.

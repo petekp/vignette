@@ -38,15 +38,32 @@ the pins' rules are in `pins.md`.
   it in plain Aqua or Dark Aqua, translucent black or white. The post button sits inside the capsule's trailing end, `ui.pinFieldPadding` from its edge. Its placeholder is in the
   field's font and the secondary label colour: "Reply" on a pin with comments, "Comment" on a new
   pin, and "Reply to reopen" on a resolved one. On an open draft pin, one no agent is in, it adds the
-  tag that sends a comment at once, as "Comment, or @Claude to send now", naming the agent of the
-  session its comments would go to (`PinLiveComments.tag`, `live-comments.md`). It names no session:
-  the toolbar's Send target and the working row do. The post button is centred on the field's last line
+  tag that sends a comment at once, as "Comment, or @ to send now" (`PinLiveComments.offersTag`,
+  `live-comments.md`). It names no session: the toolbar's Send target and the working row do. The post button is centred on the field's last line
   (`PinPopover.composerRow`), so one line of words, the placeholder and the caret sit on the
   capsule's centre line with the button. The field grows a line at a time as its words wrap, measured
   from the field editor's layout while it is edited, up to `ui.pinComposerLines` lines, past which
   it scrolls (`PinPopover.wrappedHeight`). Its words hold still while it grows: the field is edited in
   a field editor of its own, which does not scroll to the caret while the field grows to show all the
   words (`ComposerEditor`). AppKit's would scroll the words up a line and back down as the field grew.
+- What is highlighted in the field is what sends the comment. Each tag `CommentTarget.tags` finds is at
+  `ui.pinTagWeight` in the accent colour, and every other word is plain (`CommentWords`), so an `@` that
+  stops counting as the person types on loses its highlight. The person's posted comments show their
+  tags the same way, in the words' own muted colour on a resolved pin. With no session the comment
+  would go to (`PinLiveComments.agent` nil) nothing is highlighted or offered.
+- After an `@` that tags the agent, the field offers the rest of the agent's name, in the tag's look at
+  `ui.pinTagOfferOpacity` of its colour (`CommentTarget.completion`, `ComposerEditor`). Typing the name matches
+  along, in any case, and any other character drops the offer. Tab accepts it, with a space after it, and
+  Return accepts it and posts. Space accepts it at the start of the comment, and drops it after other
+  words, where an `@` may be the person's own, as in "wraps @ 390px". Backspace takes the offer first
+  and leaves the `@`. The post button, ⌘Return and the ✓ accept it too. The caret moving, the field
+  losing the keys, Esc and an input method composing drop it. Deleting, undo and loading a comment to edit offer nothing.
+- The offered name is laid out in the field editor's text after the caret, so the field wraps and
+  grows as it will once the name is accepted, but it is not one of the comment's words. Read the
+  words from `ComposerField.words`, never `stringValue`, which holds the offer while the field is
+  edited. The offer goes before any change reaches the text, so neither undo nor the core's draft
+  ever holds it, and accepting it is one undo step. It fades in over `ui.pinPopoverDuration`, which
+  the motion setting scales. VoiceOver reads only the words, and hears the name as it is first offered.
 - Every change inside the popover moves, on springs that settle in `ui.pinPopoverDuration`, which
   the motion setting scales (`PinPopoverColumn`). Each row sits in a slot whose height springs, and
   the rows are laid out from those heights, so they never overlap. A row that comes, a comment, the

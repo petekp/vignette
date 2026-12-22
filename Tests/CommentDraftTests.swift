@@ -30,6 +30,41 @@ final class CommentDraftTests: XCTestCase {
         XCTAssertNil(CommentTarget.tagged("no one", agent: nil))
     }
 
+    func testABareAtTagsTheAgentAtTheStartOrTheEndOfAComment() {
+        XCTAssertEqual(CommentTarget.tagged("@ make this wider", agent: .claude), .claude)
+        XCTAssertEqual(CommentTarget.tagged("make this wider @\n", agent: .codex), .codex)
+        XCTAssertEqual(CommentTarget.tagged("@", agent: .claude), .claude)
+        XCTAssertNil(CommentTarget.tagged("wraps @ 390px", agent: .claude))
+        XCTAssertNil(CommentTarget.tagged("blurry at @2x", agent: .claude))
+        XCTAssertNil(CommentTarget.tagged("@2x is blurry", agent: .claude))
+        XCTAssertNil(CommentTarget.tagged("@ make this wider", agent: nil))
+    }
+
+    func testEveryTagInACommentIsFoundWhereItStands() {
+        func tagged(_ words: String, _ agent: AgentClient? = .claude) -> [String] {
+            CommentTarget.tags(in: words, agent: agent).map { (words as NSString).substring(with: $0.range) + " at \($0.range.location)" }
+        }
+        XCTAssertEqual(tagged("👍🏽 ask @claude, then @"), ["@claude at 9", "@ at 23"])
+        XCTAssertEqual(tagged("@ wraps @ 390px"), ["@ at 0"])
+        XCTAssertEqual(tagged("@Claude or @Codex", nil), ["@Claude at 0", "@Codex at 11"])
+    }
+
+    func testAnAtThatTagsTheAgentCompletesToItsNameWhileOnlyItsStartIsTyped() {
+        func rest(_ words: String, at caret: Int? = nil, _ agent: AgentClient? = .claude) -> String? {
+            CommentTarget.completion(in: words, at: caret ?? (words as NSString).length, agent: agent)?.rest
+        }
+        XCTAssertEqual(rest("@"), "Claude")
+        XCTAssertEqual(rest("@CL"), "aude")
+        XCTAssertEqual(rest("fix this @", .codex), "Codex")
+        XCTAssertEqual(rest("@ fix this", at: 1), "Claude")
+        XCTAssertNil(rest("@claude"))
+        XCTAssertNil(rest("@2"))
+        XCTAssertNil(rest("pete@"))
+        XCTAssertNil(rest("@ "))
+        XCTAssertNil(rest("wraps @ 390px", at: 7))
+        XCTAssertNil(rest("@", nil))
+    }
+
     func testAPinIsSharedOnceAnAgentCommentedOnItOrALineTookOneOfItsComments() {
         let id = UUID()
         XCTAssertFalse(CommentTarget.isShared(pin([Pin.Comment(text: "Too tight")], id: id), shared: []))
@@ -212,7 +247,10 @@ final class CommentDraftTests: XCTestCase {
         XCTAssertEqual(deliveries.tag(for: draft, on: file, running: [], last: claude), .claude)
         XCTAssertNil(deliveries.tag(for: draft, on: file, running: running, last: nil))
         let answered = Pin.Comment(text: "Fixed", agent: true, agentName: "claude", session: claude, at: Date())
-        XCTAssertNil(deliveries.tag(for: pin([answered], id: UUID()), on: file, running: running, last: claude))
+        let shared = pin([answered], id: UUID())
+        XCTAssertNil(deliveries.tag(for: shared, on: file, running: running, last: claude))
+        XCTAssertEqual(CommentDeliveries.agent(for: shared, running: running, last: claude), .claude, "though an @ still tags the agent there")
+        XCTAssertNil(CommentDeliveries.agent(for: draft, running: running, last: nil))
     }
 
     func testAddingTheTagWhileEditingADraftPostsIt() throws {

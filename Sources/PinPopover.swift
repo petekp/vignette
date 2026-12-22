@@ -83,8 +83,9 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         field.clipsToBounds = true
         field.preferredMaxLayoutWidth = Self.fieldWidth(indent: composerIndent)
         field.delegate = self
+        field.editor.offerWent = { [weak self] in self?.fit(over: Settings.shared.motionUI.pinPopoverDuration) }
         field.setAccessibilityLabel(pin.number > 0 ? "Comment on pin \(pin.number)" : "Comment on new pin")
-        column.commandReturn = { [weak self] in self?.send(.finish) }
+        column.commandReturn = { [weak self] in self?.sendWords(.finish) }
         column.zoom = zoom
         column.onHeight = { [weak self] height in
             self?.popover.contentSize = CGSize(width: Self.width, height: height)
@@ -172,7 +173,8 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
 
     func update(_ pin: Pin, composer: EditorCore.Composer, live: PinLiveComments) {
         let duration = Settings.shared.motionUI.pinPopoverDuration
-        if field.stringValue != composer.draft { field.stringValue = composer.draft }
+        field.agent = live.agent
+        if field.words != composer.draft { field.words = composer.draft }
         let stateChanged = shownState.map { $0.resolved != pin.resolved || $0.number != pin.number } ?? true
         if stateChanged { showState(of: pin, over: duration) }
         let rowsChanged = stateChanged || shown?.comments != pin.comments || shown?.editing != composer.editing || self.live != live
@@ -208,7 +210,7 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         firstRow?.show(resolve: resolveAction, over: duration)
     }
 
-    private var replying: Bool { !field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var replying: Bool { !field.words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// What the ✓ does, which a new pin goes without.
     var resolveAction: ResolveAction? {
@@ -222,9 +224,9 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         resolveControls.show(pin, now: opened, over: duration)
     }
 
-    @objc private func postPressed() { send(.post) }
+    @objc private func postPressed() { sendWords(.post) }
 
-    func resolvePressed() { send(shownState?.resolved == nil ? .resolve : .reopen) }
+    func resolvePressed() { sendWords(shownState?.resolved == nil ? .resolve : .reopen) }
 
     func close() {
         closing = true

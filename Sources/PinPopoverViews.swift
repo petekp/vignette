@@ -38,6 +38,7 @@ final class CommentRow: NSView {
     private let trash = RowButton()
     private let check = RowButton()
     private let words: NSTextField
+    private var shownWords: NSAttributedString?
     /// Sending, queued, unconfirmed or failed, after the time.
     private let status = NSTextField(labelWithString: "")
     /// Why a delivery is queued, unconfirmed or failed, on its own row under the words, after a clock
@@ -146,14 +147,12 @@ final class CommentRow: NSView {
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size * Settings.shared.data.ui.pinButtonSymbolSize, weight: .regular))
     }
 
-    /// The comment's words in `color`, its delivery's `status` after the time and its `note` under
+    /// The comment's words, its delivery's `status` after the time and its `note` under
     /// the words, after a clock when `clock`. A change fades over `duration`.
-    func show(words text: String, color: NSColor, status statusWords: String?, note noteWords: String?, clock: Bool, over duration: Double) {
-        if words.stringValue != text || words.textColor != color {
-            PopoverFade.change(words, over: duration) {
-                words.stringValue = text
-                words.textColor = color
-            }
+    func show(words text: NSAttributedString, status statusWords: String?, note noteWords: String?, clock: Bool, over duration: Double) {
+        if shownWords != text {
+            shownWords = text
+            PopoverFade.change(words, over: duration) { words.attributedStringValue = text }
         }
         let statusText = statusWords.map { " · \($0)" } ?? ""
         if status.stringValue != statusText { PopoverFade.change(status, over: duration) { status.stringValue = statusText } }

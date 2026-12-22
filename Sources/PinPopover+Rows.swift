@@ -25,7 +25,7 @@ extension PinPopover {
             let first = rowsNow.isEmpty
             if first { firstRow = row }
             let words = rowWords(comment)
-            row.show(words: words.text, color: words.color, status: words.status, note: words.note, clock: words.clock, over: duration)
+            row.show(words: words.text, status: words.status, note: words.note, clock: words.clock, over: duration)
             row.show(resolve: first ? resolveAction : nil, over: duration)
             row.setAccessibilityLabel(([author, PinHoverCard.Words.ago(comment, now: opened)].compactMap { $0 }.filter { !$0.isEmpty }
                                        + [words.status, words.note].compactMap { $0 }).joined(separator: ", ") + ": \(comment.text)")
@@ -49,10 +49,13 @@ extension PinPopover {
     }
 
     /// A comment's words, in the secondary label colour on a resolved pin, whose comments are done
-    /// with; and what its delivery says.
-    private func rowWords(_ comment: Pin.Comment) -> (text: String, color: NSColor, status: String?, note: String?, clock: Bool) {
+    /// with, the tags in the person's own highlighted; and what its delivery says.
+    private func rowWords(_ comment: Pin.Comment) -> (text: NSAttributedString, status: String?, note: String?, clock: Bool) {
         let delivery = live.shown[comment.id]
-        return (comment.text, shownState?.resolved == nil ? .labelColor : .secondaryLabelColor, delivery?.words, delivery?.note,
+        let resolved = shownState?.resolved != nil
+        let text = CommentWords.styled(comment.text, color: resolved ? .secondaryLabelColor : .labelColor, muted: resolved,
+                                       agent: comment.agent ? nil : live.agent)
+        return (text, delivery?.words, delivery?.note,
                 delivery?.noteHasClock ?? false)
     }
 

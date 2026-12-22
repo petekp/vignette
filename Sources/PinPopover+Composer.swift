@@ -92,17 +92,15 @@ extension PinPopover {
 
     /// The field's height at `ui.pinComposerLines` lines, the tallest it grows.
     var tallestField: CGFloat {
-        guard let font = field.font else { return lineHeight }
-        return lineHeight + (composerLines - 1) * NSLayoutManager().defaultLineHeight(for: font)
+        lineHeight + (composerLines - 1) * NSLayoutManager().defaultLineHeight(for: Settings.shared.data.ui.pinWordsFont)
     }
 
-    /// The field's words as they wrap at its width, up to `ui.pinComposerLines` lines, past which the
-    /// field scrolls. While the field is edited its words are the field editor's, which the field's
-    /// own size does not follow.
+    /// The field's words as they wrap at its width, with any name it offers, up to
+    /// `ui.pinComposerLines` lines, past which the field scrolls. While the field is edited its words
+    /// are the field editor's, which the field's own size does not follow.
     var wrappedHeight: CGFloat {
         let lines = composerLines
-        guard let font = field.font else { return lineHeight }
-        let line = NSLayoutManager().defaultLineHeight(for: font)
+        let line = NSLayoutManager().defaultLineHeight(for: Settings.shared.data.ui.pinWordsFont)
         let wrapped: CGFloat
         if let editor = field.currentEditor() as? NSTextView, let layout = editor.layoutManager, let container = editor.textContainer {
             layout.ensureLayout(for: container)
@@ -118,18 +116,18 @@ extension PinPopover {
     }
 
     /// "Reply to reopen" on a resolved pin, "Comment" on a new one, and "Reply" on one with comments.
-    /// On a draft pin it adds the tag that sends a comment now, as "Comment, or @Claude to send now".
+    /// On a draft pin it adds the tag that sends a comment now, as "Comment, or @ to send now".
     /// The field editor takes a new placeholder only while the field is empty, so a pin resolved or
     /// reopened while the field holds words changes it once the field is empty again. The old words
     /// fade out over the new.
     func showPlaceholder(resolved: Bool, over duration: Double) {
         let start = (shown?.comments.isEmpty ?? true) ? "Comment" : "Reply"
-        let placeholder = resolved ? "Reply to reopen" : live.tag.map { "\(start), or @\(PinLiveComments.name(of: $0)) to send now" } ?? start
-        guard field.stringValue.isEmpty, field.placeholderAttributedString?.string != placeholder else { return }
+        let placeholder = resolved ? "Reply to reopen" : live.offersTag ? "\(start), or @ to send now" : start
+        guard field.words.isEmpty, field.placeholderAttributedString?.string != placeholder else { return }
         let oneLine = NSMutableParagraphStyle()
         oneLine.lineBreakMode = .byTruncatingTail
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: field.font ?? Settings.shared.data.ui.pinWordsFont, .foregroundColor: NSColor.secondaryLabelColor,
+            .font: Settings.shared.data.ui.pinWordsFont, .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: oneLine,
         ]
         if let old = field.placeholderAttributedString { PopoverFade.fadeOut(old, like: field, over: duration) }
@@ -138,13 +136,19 @@ extension PinPopover {
 
     // MARK: The composer's keys
 
+    /// Posts the field's words with `input`, accepting a name the field offers first.
+    func sendWords(_ input: EditorCore.ComposerInput) {
+        if field.currentEditor() != nil { field.editor.acceptOffer() }
+        send(input)
+    }
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         let flags = NSApp.currentEvent?.modifierFlags.intersection(.deviceIndependentFlagsMask) ?? []
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
-            if flags.contains(.command) { send(.finish) } else if !flags.isDisjoint(with: [.shift, .option]) {
+            if flags.contains(.command) { sendWords(.finish) } else if !flags.isDisjoint(with: [.shift, .option]) {
                 textView.insertNewlineIgnoringFieldEditor(nil)
-            } else { send(.post) }
+            } else { sendWords(.post) }
             return true
         case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), #selector(NSResponder.insertLineBreak(_:)):
             textView.insertNewlineIgnoringFieldEditor(nil)
@@ -158,59 +162,10 @@ extension PinPopover {
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        send(.changed(field.stringValue))
+        send(.changed(field.words))
         let duration = Settings.shared.motionUI.pinPopoverDuration
         showPostable(over: duration)
         fit(over: duration)
-    }
-}
-
-/// The composer's field, which keeps where its caret was when its editing ended. Its words are
-/// edited in a field editor of its own (`ComposerEditor`).
-final class ComposerField: NSTextField {
-    var endedSelection: NSRange?
-    let editor = ComposerEditor()
-
-    override class var cellClass: AnyClass? {
-        get { ComposerFieldCell.self }
-        set {}
-    }
-
-    override func textDidEndEditing(_ notification: Notification) {
-        endedSelection = (notification.object as? NSTextView)?.selectedRange()
-        super.textDidEndEditing(notification)
-    }
-}
-
-private final class ComposerFieldCell: NSTextFieldCell {
-    override func fieldEditor(for controlView: NSView) -> NSTextView? {
-        (controlView as? ComposerField)?.editor ?? super.fieldEditor(for: controlView)
-    }
-}
-
-/// The composer's field editor. The field grows over `ui.pinFieldGrowDuration` after its words wrap, so
-/// for those frames its words are taller than the field. AppKit's field editor scrolls to the caret's
-/// line then, and its clip view scrolls back as the field grows, so the words jump up a line and fall
-/// back. This one leaves the words still while the field grows to show them all, and scrolls to the
-/// caret once they are taller than the field grows.
-final class ComposerEditor: NSTextView {
-    /// The tallest the field grows to show its words, past which they scroll.
-    var tallest: CGFloat = 0
-
-    init() {
-        super.init(frame: .zero)
-        isFieldEditor = true
-    }
-
-    override init(frame: NSRect, textContainer: NSTextContainer?) {
-        super.init(frame: frame, textContainer: textContainer)
-    }
-
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    override func scrollRangeToVisible(_ range: NSRange) {
-        let fieldGrowsToShowAll = frame.height <= tallest
-        if !fieldGrowsToShowAll { super.scrollRangeToVisible(range) }
     }
 }
 

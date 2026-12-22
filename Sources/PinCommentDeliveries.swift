@@ -130,11 +130,16 @@ final class CommentDeliveries {
         destination?.address.client ?? CommentTarget.candidates(for: pin, last: last).first?.client
     }
 
+    /// The agent an `@` in a comment on `pin` tags: nil with no session the comment would go to.
+    static func agent(for pin: Pin, running: [AgentDestination], last: AgentAddress?) -> AgentClient? {
+        agent(for: pin, destination: CommentTarget.destination(for: pin, last: last, running: running), last: last)
+    }
+
     /// The agent the popover's placeholder offers to tag on `pin`: nil on a shared pin, whose comments
     /// go as posted, and with no session the pin's comments would go to.
     func tag(for pin: Pin, on file: ScreenshotKey, running: [AgentDestination], last: AgentAddress?) -> AgentClient? {
         guard !CommentTarget.isShared(pin, shared: sharedPins(on: file, countingTags: true)) else { return nil }
-        return Self.agent(for: pin, destination: CommentTarget.destination(for: pin, last: last, running: running), last: last)
+        return Self.agent(for: pin, running: running, last: last)
     }
 
     /// The draft pin `pin`'s other drafts, which go with a comment that tags the agent, in the pin's
