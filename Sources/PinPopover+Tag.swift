@@ -1,19 +1,39 @@
 import AppKit
 
 /// How a comment's words look in the popover's rows and its field: each tag (`CommentTarget.tags`) at
-/// `ui.pinTagWeight` in the accent colour, the rest plain.
+/// `ui.pinTagWeight` in `tagColor`, the rest plain.
 @MainActor
 enum CommentWords {
-    /// `words` in `color`. Their tags take the accent colour, or `color` too when `muted`.
+    /// The accent colour, blended toward white by `ui.pinTagDarkLift` in Dark Mode, where the plain one
+    /// is too dark to read as words. It is one instance for each lift: two dynamic colours are never
+    /// equal, and a row whose words are unequal to the last ones fades.
+    static var tagColor: NSColor {
+        let lift = min(max(Settings.shared.data.ui.pinTagDarkLift, 0), 1)
+        if let made, made.lift == lift { return made.color }
+        let color = NSColor(name: nil) { appearance in
+            var accent: NSColor?
+            appearance.performAsCurrentDrawingAppearance { accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) }
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            guard isDark, let accent else { return .controlAccentColor }
+            func lifted(_ component: CGFloat) -> CGFloat { component + (1 - component) * lift }
+            return NSColor(srgbRed: lifted(accent.redComponent), green: lifted(accent.greenComponent),
+                           blue: lifted(accent.blueComponent), alpha: accent.alphaComponent)
+        }
+        made = (lift, color)
+        return color
+    }
+    private static var made: (lift: Double, color: NSColor)?
+
+    /// `words` in `color`. Their tags take `tagColor`, or `color` too when `muted`.
     static func styled(_ words: String, color: NSColor, muted: Bool = false, agent: AgentClient?) -> NSAttributedString {
         let styled = NSMutableAttributedString(string: words)
-        style(styled, color: color, tagColor: muted ? color : .controlAccentColor, agent: agent)
+        style(styled, color: color, tagColor: muted ? color : tagColor, agent: agent)
         return styled
     }
 
     /// Styles `words` in place, leaving `marked`, what an input method is still composing, as it is.
     /// With no `agent` nothing is a tag that sends.
-    static func style(_ words: NSMutableAttributedString, color: NSColor, tagColor: NSColor = .controlAccentColor, agent: AgentClient?,
+    static func style(_ words: NSMutableAttributedString, color: NSColor, tagColor: NSColor, agent: AgentClient?,
                       except marked: NSRange? = nil) {
         let ui = Settings.shared.data.ui
         let length = words.length
@@ -151,7 +171,8 @@ final class ComposerEditor: NSTextView {
     /// highlighted while the name shows.
     func styleWords() {
         guard let textStorage else { return }
-        CommentWords.style(textStorage, color: .labelColor, agent: agent, except: hasMarkedText() ? markedRange() : nil)
+        CommentWords.style(textStorage, color: .labelColor, tagColor: CommentWords.tagColor, agent: agent,
+                           except: hasMarkedText() ? markedRange() : nil)
         if let offer { textStorage.addAttribute(.foregroundColor, value: Self.offerColor(opacity: offerOpacity), range: offer.range) }
         typeInPlainWords()
     }
@@ -164,7 +185,12 @@ final class ComposerEditor: NSTextView {
 
     private static func offerColor(opacity: CGFloat) -> NSColor {
         let share = min(max(Settings.shared.data.ui.pinTagOfferOpacity, 0), 1) * opacity
-        return NSColor(name: nil) { _ in NSColor.controlAccentColor.withAlphaComponent(share) }
+        let tag = CommentWords.tagColor
+        return NSColor(name: nil) { appearance in
+            var color = tag
+            appearance.performAsCurrentDrawingAppearance { color = tag.usingColorSpace(.sRGB) ?? tag }
+            return color.withAlphaComponent(share)
+        }
     }
 
     // MARK: The offered name

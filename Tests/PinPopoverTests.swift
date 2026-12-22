@@ -144,6 +144,11 @@ final class PinPopoverTests: XCTestCase {
         XCTAssertEqual(field.popover.field.stringValue, "fix @")
     }
 
+    func testTheSameWordsStyledAgainAreEqualSoARowDoesNotFade() {
+        XCTAssertEqual(CommentWords.styled("ask @Claude", color: .labelColor, agent: .claude),
+                       CommentWords.styled("ask @Claude", color: .labelColor, agent: .claude))
+    }
+
     func testTheFieldHighlightsWhatSendsTheCommentAndNothingElse() throws {
         func highlighted(_ words: NSAttributedString) -> [String] {
             var found: [String] = []

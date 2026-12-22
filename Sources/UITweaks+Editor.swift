@@ -75,6 +75,7 @@ extension UITweaks {
         var pinNameWeight = 600.0                // and its weight, 100 to 900
         var pinWordsTextStyle = "body"           // a comment's words, the field, and the hover card's first line
         var pinTagWeight = 600.0                 // a tag's weight in a comment's words and the field, 100 to 900
+        var pinTagDarkLift = 0.4                 // how far a tag's accent colour is blended toward white in Dark Mode, 0 to 1
         var pinTagOfferOpacity = 0.7             // the rest of an agent's name an @ offers in the field, a share of the tag's colour
         var pinDetailTextStyle = "subheadline"   // the time, a delivery's status and note, "Resolved by …", "Claude is working", the hover card's replies
         var pinHoverNameTextStyle = "subheadline" // the writer's name on the hover card, at the name's weight
