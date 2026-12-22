@@ -89,13 +89,19 @@ Inserts a card into the open stack without animating the layout change; the new 
 
 ### UndoTimeline (explicit)
 
-Owner: `UndoTimeline.swift`, `UndoTimeline+Connections.swift`; `ThumbnailController.putBack` places the cards, `ThumbnailController+Timeline.swift` feeds it the run's effects and opens or closes the annotator for it. Tests: `UndoTimelineTests`, `AnnotationRunTests.testUndoingTheOpeningEndsTheRunWithNoHandSoTheKeysStayWithTheStack`, `FolderWritesTests.testAFilePutBackFromTheTrashIsNoCaptureAndHoldsBackOlderRemovals`.
+Owner: `UndoTimeline.swift`, `UndoTimeline+Moves.swift`, `UndoTimeline+Connections.swift`; `ThumbnailController.putBack` and `bringBack` place the cards, `ThumbnailController+Timeline.swift` feeds it the run's effects and opens or closes the annotator for it. Tests: `UndoTimelineTests` (`UndoTimelineTests+Moves.swift` for what waits), `AnnotationRunTests.testUndoingTheOpeningEndsTheRunWithNoHandSoTheKeysStayWithTheStack`, `FolderWritesTests.testAFilePutBackFromTheTrashIsNoCaptureAndHoldsBackOlderRemovals`.
 
-Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `leftAt`, each screenshot's depth when it left; `renamed`.
+Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `leftAt`, each screenshot's depth when it left; `renamed`; `run`, the Undo or Redo under way, whose files may still be moving; `waiting`, the keys and steps behind it or behind a Delete still moving.
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `trash` (Delete) with a file trashed | `putBack` on the undo list, redo list cleared | files to the Trash, cards leave |
+| any | `trash` (Delete) | `putBack` on the undo list, its `Removal` moving, redo list cleared into `redoBefore` | cards leave, files on their way to the Trash |
+| a `Removal` moving | its files moved, some went | the step keeps the ones that went | cards of the others come back |
+| a `Removal` moving | none went | step gone; `redoBefore` back on the redo list, or handed to a moving Delete just above; gone if another step is above | its cards come back |
+| `putBack` on top, its `Removal` moving | Cmd+Z | the key in `waiting`, bound to it | — |
+| `run` set (an Undo or Redo whose files move) or `waiting` not empty | Cmd+Z, Shift+Cmd+Z, or a new step | in `waiting` | — |
+| `waiting` not empty, `run` nil, not `asked` or `leaving` | files moved, a run ended, `editorOpened` or `editorEnded` | the first waiting key runs or step joins the undo list | a bound key whose Delete failed does nothing; an unbound one beeps when the editor shows another screenshot, or has made a step, since it was pressed or the key before it ran |
+| `run` set or `waiting` not empty, the editor has made a step since (`stepsEditorNow`) | Cmd+Z | unchanged | the editor's own step is undone at once |
 | any | `stitched` | `unstitch` on the undo list, redo list cleared | — |
 | `asked` nil | `editorOpened` (`prepare`), `leaving` nil | Open Drawing on the undo list, from nothing; redo cleared | — |
 | `asked` nil | `editorLeft` (`park`, `abandon`) then `editorOpened` | Open Drawing from the screenshot that left | — |

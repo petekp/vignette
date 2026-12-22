@@ -21,9 +21,15 @@ final class FolderWrites {
     }
 
     /// A file `trash` moved to the Trash: where it was, and where the Trash put it.
-    struct Trashed {
+    struct Trashed: Sendable {
         let shot: Screenshot
         let inTrash: URL
+    }
+
+    /// A file that did not move, and why.
+    struct NotMoved: Error {
+        let shot: Screenshot
+        let why: String
     }
 
     var callbacks = Callbacks()
@@ -36,14 +42,19 @@ final class FolderWrites {
     var writtenAt: TimeInterval = 0
     var deferredRemovals: Set<ScreenshotKey> = []
     var deferredRenames: [Rename] = []
+    /// The files `trash` and `putBack` are moving. A file asked for twice is in its list twice.
+    var leaving: [ScreenshotKey] = []
+    var returning: [ScreenshotKey] = []
+    let moves: Moves
     /// Moves a file to the Trash and answers where it went; a test passes its own, so it never
     /// reaches the person's Trash.
-    let trashItem: (URL) throws -> URL
+    let trashItem: @Sendable (URL) throws -> URL
     let now: () -> TimeInterval
 
-    init(trash: @escaping (URL) throws -> URL = FolderWrites.moveToTrash,
+    init(trash: @escaping @Sendable (URL) throws -> URL = FolderWrites.moveToTrash, moves: Moves = Moves(),
          now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.trashItem = trash
+        self.moves = moves
         self.now = now
     }
 
@@ -84,6 +95,9 @@ final class FolderWrites {
         guard !inFolder || Agent.of(source) != nil else {
             refuse(.unsupportedType, "\(source.lastPathComponent) is the user's own screenshot; vignette://show points them at it"); return
         }
+        guard !inFolder || ScreenshotKey(resolving: source, in: watchFolder).map(isLeaving) != true else {
+            refuse(.missingFile, "\(source.path): it is on its way to the Trash"); return
+        }
         // An answer needs a pin to answer, which only a file already in the folder can hold.
         let current = inFolder ? ScreenshotKey(resolving: source, in: watchFolder).flatMap(callbacks.currentDrawing) : nil
         if let problem = AgentPin.problem(pins, on: current, name: source.lastPathComponent) {
@@ -99,7 +113,7 @@ final class FolderWrites {
             guard ReplyProtocol.replyID(fromFileName: source.lastPathComponent) == nil else {
                 refuse(.unsupportedType, "\(source.lastPathComponent): that name belongs to an agent reply"); return
             }
-            destination = Commands.destination(for: source, in: watchFolder) { FileManager.default.fileExists(atPath: $0.path) }
+            destination = Commands.destination(for: source, in: watchFolder, exists: isTaken)
         }
         let name = destination.lastPathComponent
         // A file already in the folder may be in a subfolder of it, which its name alone would drop.
@@ -176,7 +190,7 @@ final class FolderWrites {
     /// how annotateOnCapture opens it. It records no write time. A name already taken gets a counter,
     /// as an `add` does, and answers the file it wrote.
     func writeStitch(_ png: Data, in folder: URL, as name: String) throws -> ScreenshotKey {
-        let named = Commands.destination(for: URL(fileURLWithPath: name), in: folder) { FileManager.default.fileExists(atPath: $0.path) }
+        let named = Commands.destination(for: URL(fileURLWithPath: name), in: folder, exists: isTaken)
         try png.write(to: named, options: .withoutOverwriting)
         return ScreenshotKey(folder: folder, name: named.lastPathComponent)
     }

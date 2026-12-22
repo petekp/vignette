@@ -132,4 +132,38 @@ final class DrawingsHistoryTests: XCTestCase {
         XCTAssertEqual(drawings.history(of: typedShot.screenshotKey, pixels: typedPixels, drawing: blank).undo.count, 1)
         XCTAssertEqual(drawings.numbering(of: stitchShot.screenshotKey, pixels: typedPixels)?.pieceNumbers, pieces)
     }
+
+    func testADrawingWrittenAheadOfItsFileSurvivesASweepAndGoesOnlyIfTheFileNeverComesAndNobodyChangedIt() throws {
+        let key = dir.appendingPathComponent("away.png").screenshotKey
+        let mark = Mark(geometry: .rectangle(CGRect(x: 10, y: 10, width: 50, height: 40)))
+        let drawing = Drawing(key: key.path, pixels: PixelSize(width: 300, height: 200), pointScale: 1, marks: [mark])
+        let saved = Drawings.Saved(drawing: drawing, message: "", history: EditorHistory())
+        func listed() -> ScreenshotWatcher.Inventory {
+            ScreenshotWatcher.Inventory(folder: dir, names: [], dates: [:], observedAt: ProcessInfo.processInfo.systemUptime)
+        }
+        drawings.restore(saved)
+        drawings.sweep(listed())
+        XCTAssertEqual(Drawings(store: drawings.store).keys, [key])
+        drawings.settle(saved, cameBack: false)
+        XCTAssertEqual(drawings.keys, [])
+
+        drawings.restore(saved)
+        try Data([0]).write(to: key.url)
+        drawings.settle(saved, cameBack: true)
+        XCTAssertEqual(drawings.keys, [key])
+        drawings.remove([key])
+
+        drawings.restore(saved)
+        XCTAssertEqual(drawings.keys, [])
+        drawings.settle(saved, cameBack: true)
+        XCTAssertEqual(drawings.keys, [key])
+        drawings.remove([key])
+
+        try FileManager.default.removeItem(at: key.url)
+        drawings.restore(saved)
+        try Data([0]).write(to: key.url)
+        drawings.write(drawing, reason: "saved")
+        drawings.settle(saved, cameBack: false)
+        XCTAssertEqual(drawings.keys, [key])
+    }
 }

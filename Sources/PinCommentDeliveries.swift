@@ -294,13 +294,18 @@ final class CommentDeliveries {
         if moved { save() }
     }
 
-    /// The screenshot left the folder: its held changes go nowhere, and its deliveries and their
-    /// watches go.
-    func fileRemoved(_ file: ScreenshotKey) {
+    /// The screenshot was deleted, or left the folder: its held changes go nowhere.
+    func cancelHeld(of file: ScreenshotKey) {
         for (id, hold) in holds where hold.file == file {
             holds[id] = nil
             Log.write("[comments] cancelled \(id) \(file.name): the file left the folder")
         }
+    }
+
+    /// The screenshot left the folder: its held changes go nowhere, and its deliveries and their
+    /// watches go.
+    func fileRemoved(_ file: ScreenshotKey) {
+        cancelHeld(of: file)
         refusals = refusals.filter { $0.value.file != file.path }
         let gone = Set(deliveries.filter { $0.file == file.path }.map(\.id))
         let sent = sends.count

@@ -8,6 +8,8 @@ final class ThumbnailController {
     weak var actions: Actions?
     /// Which screenshots have a drawing, and each one read for its card.
     var drawings: Drawings?
+    /// The file is on its way to the Trash, so nothing brings up a card for it.
+    var isLeaving: (ScreenshotKey) -> Bool = { _ in false }
     /// The file in the annotator was renamed; the opening keeps its id.
     var onAnnotatorRenamed: ((Screenshot, Opening) -> Void)?
     /// A card starts travelling to `frame`; the annotator loads the image there while hidden.
@@ -1097,6 +1099,7 @@ final class ThumbnailController {
     /// screen's until iCloud's thumbnail arrives, and a screenshot is downloaded in the background
     /// for the editor. A recording is not downloaded, and its badge shows no length.
     func makeCard(_ shot: Screenshot, lookup: Thumbnailer.Lookup? = nil, caches: Bool = true) -> Card? {
+        guard !isLeaving(shot.key) else { return nil }
         let header: Thumbnailer.Header
         var notDownloaded = false
         switch lookup ?? Thumbnailer.lookUp(shot.url) {

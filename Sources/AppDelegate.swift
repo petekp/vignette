@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     let settingsWindow = SettingsWindowController()
     /// Whether the Settings window is showing live ink's one-time offer.
     var liveInkOfferOpen = false
-    private let setupWindow = SetupWindowController()
+    let setupWindow = SetupWindowController()
     private lazy var debugPanel = DebugPanelController(previews: .init(
         thumbnail: { [weak self] in self?.openLast() },
         stack: { [weak self] in self?.toggleRecent() },
@@ -137,6 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         settings.reconcileApple()
         Leftovers.removeAtLaunch()
         startDrawings()
+        if replacing { holdSweeps(for: Self.replacedCopyLeaves + 1) }
         startRequests(clearingUnsent: !replacing)
         // A first launch leaves a folder macOS protects alone until setup has said why Vignette
         // needs it: the watcher's first read is what raises macOS's prompt.
@@ -182,41 +183,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         Log.write("[app] reopened")
         if !setupWindow.bringToFront() { settingsWindow.show() }
         return false
-    }
-
-    func applicationWillTerminate(_ notification: Notification) {
-        setupWindow.quitting = true
-        annotator.storeForQuit()
-        settings.flush()
-        // A newer launch replacing this one has already turned Apple's thumbnail off for itself.
-        let replaced = NSRunningApplication.runningApplications(withBundleIdentifier: Identity.bundleID)
-            .contains { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
-        if !replaced { settings.handBackAppleThumbnail() }
-        Log.write("[app] terminating pid=\(ProcessInfo.processInfo.processIdentifier)")
-        // Last, and for at most 2 s: a newer launch forces this copy out after 3 s.
-        commentDeliveries.releaseHeld(waitingUpTo: 0.5)
-        requests.releaseHeld(waitingUpTo: 1.5)
-    }
-
-    /// The newer launch wins: any running copy of this bundle id is asked to quit, and forced after
-    /// a grace period. Two copies would both watch the folder, write settings, and register the hotkey.
-    /// Answers whether there was one.
-    @discardableResult
-    private func replaceOlderInstances() -> Bool {
-        let me = ProcessInfo.processInfo.processIdentifier
-        let older = NSRunningApplication.runningApplications(withBundleIdentifier: Identity.bundleID).filter { $0.processIdentifier != me }
-        guard !older.isEmpty else { return false }
-        for app in older {
-            Log.write("[app] replacing older instance pid=\(app.processIdentifier)")
-            app.terminate()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            for app in older where !app.isTerminated {
-                Log.write("[app] older instance pid=\(app.processIdentifier) did not quit; forcing")
-                app.forceTerminate()
-            }
-        }
-        return true
     }
 
     private func settingsChanged(_ old: SettingsData, _ new: SettingsData) {
@@ -438,6 +404,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             removeCards: { [weak self] in self?.thumbnail.remove($0) },
             removeDrawings: { [weak self] keys, observedAt in self?.drawings.remove(keys, observedAt: observedAt) },
             fileRemoved: { [weak self] in self?.requests.fileRemoved($0); self?.commentDeliveries.fileRemoved($0.key) },
+            cancelHeld: { [weak self] in _ = self?.requests.cancelSendsInGrace(of: $0.key); self?.commentDeliveries.cancelHeld(of: $0.key) },
             renameCards: { [weak self] renames in
                 guard let self else { return }
                 self.thumbnail.rename(renames)

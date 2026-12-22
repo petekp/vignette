@@ -5,10 +5,13 @@ extension AppDelegate {
     /// the Trash, and walks the editor's own steps in the annotator.
     func connectUndo() {
         thumbnail.timeline.files = UndoTimeline.Files(
-            trash: { [unowned self] in folderWrites.trash($0) },
-            putBack: { [unowned self] in folderWrites.putBack($0) },
+            trash: { [unowned self] in folderWrites.trash($0, done: $1) },
+            putBack: { [unowned self] in folderWrites.putBack($0, done: $1) },
+            exists: { [unowned self] in !folderWrites.isLeaving($0.key) && FileManager.default.fileExists(atPath: $0.url.path) },
             saved: { [unowned self] in drawings.saved(of: $0.key, style: settings.data.ui.textStyle) },
-            restore: { [unowned self] in drawings.write($0.drawing, message: $0.message, history: $0.history, reason: "put back") })
+            restore: { [unowned self] in drawings.restore($0) },
+            settle: { [unowned self] in drawings.settle($0, cameBack: $1) })
+        thumbnail.isLeaving = { [unowned self] in folderWrites.isLeaving($0) }
         thumbnail.timeline.editor = UndoTimeline.Editor(
             open: { [unowned self] in
                 guard let key = annotator.opening?.key, annotator.editor.isOpen else { return nil }

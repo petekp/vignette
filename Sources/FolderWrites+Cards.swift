@@ -10,7 +10,7 @@ extension FolderWrites {
                    done: @escaping (Screenshot?) -> Void) {
         let folder = callbacks.folder()
         let named = Commands.destination(for: URL(fileURLWithPath: "\(prefix) \(Self.cardTime.string(from: Date())).png"), in: folder) {
-            FileManager.default.fileExists(atPath: $0.path) || self.pendingAdds[ScreenshotKey(folder: folder, name: $0.lastPathComponent)] != nil
+            self.isTaken($0) || self.pendingAdds[ScreenshotKey(folder: folder, name: $0.lastPathComponent)] != nil
         }
         let shot = Screenshot(key: ScreenshotKey(folder: folder, name: named.lastPathComponent))
         let (key, url) = (shot.key, shot.url)

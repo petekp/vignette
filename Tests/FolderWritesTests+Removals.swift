@@ -91,9 +91,78 @@ extension FolderWritesTests {
         let a = try source("a.png", in: folder)
         let b = try source("b.png", in: folder)
         trashFailsFor = "b.png"
-        writes.trash([Screenshot(key: a.screenshotKey), Screenshot(key: b.screenshotKey)])
-        XCTAssertEqual(events, leaves(a, .infinity))
+        var failed: [Screenshot] = []
+        writes.trash([Screenshot(key: a.screenshotKey), Screenshot(key: b.screenshotKey)]) { failed = $1 }
+        XCTAssertEqual(events, [.removeCards([a, b]), .removeDrawings([a.screenshotKey], .infinity), .fileRemoved(a)])
+        XCTAssertEqual(failed.map(\.url), [b])
         XCTAssertTrue(FileManager.default.fileExists(atPath: b.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: a.path))
+    }
+
+    /// Catches a drawing or a reply record going before its file is in the Trash, a listing that shows
+    /// the file meanwhile, or the watcher's report of its leaving being handled as well.
+    func testAFileOnItsWayToTheTrashKeepsItsDrawingAndIsNeitherListedNorReported() throws {
+        let a = try source("a.png", in: folder)
+        holdsMoves = true
+        writes.trash([Screenshot(key: a.screenshotKey)])
+        XCTAssertEqual(events, [.removeCards([a])])
+        XCTAssertTrue(writes.isLeaving(a.screenshotKey))
+        events = []
+
+        let without = ScreenshotWatcher.Inventory(folder: folder, names: [], dates: [:], observedAt: 20)
+        writes.removed([a.screenshotKey], in: without)
+        XCTAssertEqual(events, [])
+        held.removeFirst()()
+        XCTAssertEqual(events, [.removeDrawings([a.screenshotKey], .infinity), .fileRemoved(a)])
+        XCTAssertFalse(writes.isLeaving(a.screenshotKey))
+        events = []
+        writes.listed(try inventory(observedAt: 21))
+        XCTAssertEqual(events, settled(21))
+    }
+
+    /// Catches a report held back for a move that then failed never being settled.
+    func testARemovalReportedDuringAMoveThatFailsIsSettledByTheNextListing() throws {
+        let a = try source("a.png", in: folder)
+        holdsMoves = true
+        writes.trash([Screenshot(key: a.screenshotKey)])
+        try FileManager.default.removeItem(at: a)
+        writes.removed([a.screenshotKey], in: try inventory(observedAt: 20))
+        events = []
+        trashFailsFor = "a.png"
+        held.removeFirst()()
+        XCTAssertEqual(events, [.rescan("after a failed move to the Trash")])
+        events = []
+        writes.listed(try inventory(observedAt: 21))
+        XCTAssertEqual(events, settled(21) + leaves(a, 21))
+    }
+
+    func testDeletingAScreenshotCancelsWhatItHoldsBeforeItsFileMoves() throws {
+        let a = try source("a.png", in: folder)
+        var cancelled: [URL] = []
+        writes.callbacks.cancelHeld = { cancelled.append($0.url) }
+        holdsMoves = true
+        writes.trash([Screenshot(key: a.screenshotKey)])
+        XCTAssertEqual(cancelled, [a])
+    }
+
+    func testANewFileNeverTakesTheNameOfOneThatIsMoving() throws {
+        let a = try source("a.png", in: folder)
+        holdsMoves = true
+        writes.trash([Screenshot(key: a.screenshotKey)])
+        try FileManager.default.removeItem(at: a)
+        XCTAssertEqual(try writes.writeStitch(png(), in: folder, as: "a.png").name, "a 2.png")
+        writes.add(request(file: try source("a.png")))
+        XCTAssertEqual(try listing(), ["a 2.png", "a 3.png"])
+    }
+
+    func testAnotherFileThatTookTheNameOfOneComingBackGetsItsCard() throws {
+        let a = folder.appendingPathComponent("a.png")
+        holdsMoves = true
+        writes.putBack([FolderWrites.Trashed(shot: Screenshot(key: a.screenshotKey), inTrash: try source("a.png"))]) { _, _ in }
+        _ = try source("a.png", in: folder)
+        XCTAssertTrue(writes.arrived(a.screenshotKey))
+        held.removeFirst()()
+        XCTAssertEqual(events, [.present(a, false)])
+        XCTAssertFalse(writes.arrived(a.screenshotKey))
     }
 }

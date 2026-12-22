@@ -44,6 +44,11 @@ final class Drawings {
     /// Counts the writes and removals of each key, so a `load` that began before one is dropped.
     private var revisions: [ScreenshotKey: Int] = [:]
     private var changedAt: [ScreenshotKey: TimeInterval] = [:]
+    /// A listing observed before this sweeps nothing: the copy of the app this launch replaced may still
+    /// be putting back a file whose drawing it has written.
+    var sweepsFrom: TimeInterval = 0
+    /// When `restore` wrote the drawing of each screenshot still on its way back to the folder.
+    private var restored: [ScreenshotKey: TimeInterval] = [:]
     /// Where `load` reads, several at once, so the cards of a stack are read together.
     nonisolated static let loads = DispatchQueue(label: "vignette.drawing-loads", qos: .userInitiated, attributes: .concurrent)
 
@@ -139,6 +144,26 @@ final class Drawings {
         return store.readUnmarked(key: key.path, pixels: pixels)
     }
 
+    /// Writes the drawing of a screenshot about to come back to the folder, so that its file never
+    /// comes back without it. A file that has taken its name keeps its own. `settle` ends it.
+    func restore(_ saved: Saved) {
+        let key = ScreenshotKey(asGiven: saved.drawing.key)
+        guard !FileManager.default.fileExists(atPath: key.path),
+              (try? save(saved.drawing, message: saved.message, history: saved.history, reason: "put back", awaitsFile: true)) == true else { return }
+        restored[key] = changedAt[key]
+    }
+
+    /// The screenshot of `saved` came back, or could not. The drawing `restore` wrote for one that could
+    /// not goes, unless it was changed since. One it could not write is written now.
+    func settle(_ saved: Saved, cameBack: Bool) {
+        let key = ScreenshotKey(asGiven: saved.drawing.key), writtenAt = restored.removeValue(forKey: key)
+        if !cameBack {
+            if let writtenAt { remove([key], observedAt: writtenAt) }
+        } else if writtenAt == nil, !keys.contains(key), !messages.contains(key) {
+            write(saved.drawing, message: saved.message, history: saved.history, reason: "put back")
+        }
+    }
+
     /// Writes the editor's drawing with `message`, the words in its message field, and `history`, its
     /// undo and redo steps, and calls
     /// `onWriteFailed` when that fails after the editor let go of it. While the editor holds it, the
@@ -169,9 +194,9 @@ final class Drawings {
         if keeps { Log.write("[drawing] message saved \(name)") } else if had { Log.write("[drawing] message removed \(name)") }
     }
 
-    private func save(_ drawing: Drawing, message: String? = nil, history: EditorHistory, reason: String) throws -> Bool {
+    private func save(_ drawing: Drawing, message: String? = nil, history: EditorHistory, reason: String, awaitsFile: Bool = false) throws -> Bool {
         let key = ScreenshotKey(asGiven: drawing.key), name = key.name
-        if drawing.isFiled || message?.isEmpty == false, !FileManager.default.fileExists(atPath: drawing.key) {
+        if !awaitsFile, drawing.isFiled || message?.isEmpty == false, !FileManager.default.fileExists(atPath: drawing.key) {
             Log.write("[drawing] dropped \(name): its screenshot is gone")
             return false
         }
@@ -243,7 +268,8 @@ final class Drawings {
 
     /// Only a successful listing of the screenshot's own folder can authorize deletion.
     func sweep(_ inventory: ScreenshotWatcher.Inventory) {
-        let gone = keys.union(messages).filter { changedAt[$0, default: 0] <= inventory.observedAt && inventory.confirmsAbsence(of: $0.url) }
+        guard inventory.observedAt >= sweepsFrom else { return }
+        let gone = keys.union(messages).filter { restored[$0] == nil && changedAt[$0, default: 0] <= inventory.observedAt && inventory.confirmsAbsence(of: $0.url) }
         for key in gone.sorted() {
             guard (try? store.remove(key: key.path)) != nil else { continue }
             keys.remove(key)

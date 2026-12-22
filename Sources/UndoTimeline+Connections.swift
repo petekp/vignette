@@ -21,15 +21,21 @@ extension UndoTimeline {
 
     /// What a step does to the watch folder: `FolderWrites` in the app.
     struct Files {
-        var trash: ([Screenshot]) -> [FolderWrites.Trashed] = { _ in [] }
-        var putBack: ([FolderWrites.Trashed]) -> (back: [Screenshot], failed: [String]) = { _ in ([], []) }
+        /// Takes the files' cards out of the corner and moves the files to the Trash. `done` comes once
+        /// they have moved, with the ones that went and the ones that could not.
+        var trash: ([Screenshot], _ done: @escaping (_ trashed: [FolderWrites.Trashed], _ failed: [Screenshot]) -> Void) -> Void = { _, done in done([], []) }
+        /// Moves them back to the folder. `done` gets the ones that came back, and why each other did not.
+        var putBack: ([FolderWrites.Trashed], _ done: @escaping (_ back: [Screenshot], _ failed: [String]) -> Void) -> Void = { _, done in done([], []) }
+        /// Whether a screenshot is in the folder to stay: one on its way to the Trash is not.
         var exists: (Screenshot) -> Bool = { FileManager.default.fileExists(atPath: $0.url.path) }
         /// Which file is at a screenshot's path, so a step can tell it from a file that took the name.
         var identity: (Screenshot) -> FileIdentity? = FileIdentity.init(of:)
         /// A screenshot's drawing, message and history as they are now, which the Trash does not keep.
         var saved: (Screenshot) -> Drawings.Saved? = { _ in nil }
-        /// Writes them back for a screenshot put back in the folder.
+        /// Writes them back for a screenshot about to be put back in the folder.
         var restore: (Drawings.Saved) -> Void = { _ in }
+        /// A screenshot `restore` wrote for came back, or could not, which takes away what it wrote.
+        var settle: (Drawings.Saved, _ cameBack: Bool) -> Void = { _, _ in }
     }
 
     /// What a step does to the open stack: `ThumbnailController` in the app.
@@ -38,6 +44,8 @@ extension UndoTimeline {
         var column: () -> [ScreenshotKey] = { [] }
         /// Puts the cards of files back in the open stack, each where it was in `column`.
         var putBack: ([Screenshot], _ column: [ScreenshotKey]) -> Void = { _, _ in }
+        /// Brings back the cards of files that did not move to the Trash, each where it was in `column`.
+        var bringBack: ([Screenshot], _ column: [ScreenshotKey]) -> Void = { _, _ in }
         /// Takes the cards of files out of the open stack, leaving the files where they are.
         var takeOut: ([Screenshot]) -> Void = { _ in }
         /// Opens a screenshot in the annotator, on the flights a click on its card starts, or with nil

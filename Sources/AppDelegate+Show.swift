@@ -9,6 +9,9 @@ extension AppDelegate {
         // a drawing still missing its marks, and trashing it would delete the file the import
         // is about to draw on. The listings hide it; so does naming it.
         guard requests.isVisible(file) else { return (.missingFile, "\(file.path): an agent reply that is not imported yet") }
+        guard !folderWrites.isLeaving(ScreenshotKey(naming: file, in: watchFolder)) else {
+            return (.missingFile, "\(file.path): it is on its way to the Trash")
+        }
         return nil
     }
 

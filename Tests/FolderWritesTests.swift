@@ -30,7 +30,9 @@ final class FolderWritesTests: XCTestCase {
     var heldJoin: ((Result<Drawings.Joined, Drawings.Failure>) -> Void)?
     var joinResult: Result<Drawings.Joined, Drawings.Failure> = .success(Drawings.Joined(marks: 1))
     var joinedKeys: [ScreenshotKey] = []
-    var trashFailsFor: String?
+    nonisolated(unsafe) var trashFailsFor: String?
+    var holdsMoves = false
+    var held: [() -> Void] = []
 
     let marks = #"[{"type":"ellipse","x":0.1,"y":0.1,"w":0.2,"h":0.2}]"#
 
@@ -46,6 +48,7 @@ final class FolderWritesTests: XCTestCase {
                 try FileManager.default.removeItem(at: url)
                 return url
             },
+            moves: FolderWrites.Moves(run: { [unowned self] move in if holdsMoves { held.append(move) } else { move() } }),
             now: { [unowned self] in clock })
         writes.callbacks = FolderWrites.Callbacks(
             folder: { [unowned self] in self.folder },

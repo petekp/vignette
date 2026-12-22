@@ -89,7 +89,7 @@ Holds a card Vignette just wrote into the watch folder until both the watcher ha
 
 Owner: `FolderWrites.swift` (`writtenAt`) (`deferredRemovals`) (`deferredRenames`), and `FolderWrites+Removals.swift`, which holds them back. Tests: `FolderWritesTests.testARemovalFromAnOlderListingWaitsForANewerOne`, `testAnUnconfirmedRemovalWaitsForALaterListing`, `testARenameFromAnOlderListingWaitsForANewerOneAndComesBeforeTheSweep`, `testAnAddHoldsBackRemovalsFromAnOlderListing`.
 
-Holds back a removal or rename reported by a listing older than the app's own last write, until a newer listing confirms it.
+Holds back a removal or rename reported by a listing older than the app's own last write, until a newer listing confirms it, and any removal of a file the app is moving, until the move is done ([trash-moves](trash-moves.md)).
 
 **States**: `writtenAt` (set by `add`, `writeCard`, `published` and `putBack`; not by `writeStitch` or `trash`), `deferredRemovals`, `deferredRenames`. Per report: current (`writtenAt <= observedAt`) or older (`writtenAt > observedAt`).
 
@@ -103,7 +103,6 @@ Holds back a removal or rename reported by a listing older than the app's own la
 | older | `renamed` | in `deferredRenames` | — |
 | older | `listed(inventory)` | — | rescan asked only |
 | current | `listed(inventory)` | deferreds applied | flush `deferredRenames`, `sweepDrawings`, `reconcileRequests`, then the confirmed deferred removals leave through `left`: cards, drawings and `fileRemoved` (**fixed**, [requests-1](findings.md#requests-1)) |
-| any | `trash` | — | `left(..., .infinity)` at once |
 
 `rename` sends a rename to a name every listing hides (`callbacks.isVisible`) as a removal. Other renames go to `renameCards`, `renameDrawings`, `renameRequests`, in that order.
 

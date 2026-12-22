@@ -109,8 +109,13 @@
   also preserves a file created since the observation or reached through a case alias. The removal
   callback applies the same check to cards, drawings, and reply records. Suppressed removals stay
   pending until a listing enumerates their presence or confirms their absence. Writes newer
-  than the observation wait for another scan. Trash removes drawings only for files it successfully
-  trashed. `FolderWrites` holds these removals back and tells the cards, drawings and requests.
+  than the observation wait for another scan. Trash removes a drawing, its message
+  and its history only once the file is in the Trash. The move runs off the main thread, so until then
+  the file is in the folder with its drawing, no listing shows it (`AppDelegate.isShown`), and the
+  watcher's report of its leaving is held back (`FolderWrites.isMoving`). A file that could not move
+  keeps its drawing. Quitting waits for the moves, for at most 2 s with the lines Send hands over, and
+  then starts no other (`FolderWrites.stopMoves`). A launch that replaces a running copy sweeps no
+  drawing until that copy has gone, since it may still be putting a file back (`Drawings.sweepsFrom`). `FolderWrites` holds these removals back and tells the cards, drawings and requests.
   `docs/system-design-work-2026-10-02.md` records the verification. The launch also
   removes what earlier builds left (`Leftovers`): the web editor's drafts, which
   are not carried over, WebKit's data and the shadow log, `send-context.jsonl`. Each logs one

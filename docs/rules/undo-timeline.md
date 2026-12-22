@@ -85,3 +85,29 @@
 - A file put back is not a capture. `FolderWrites.putBack` reserves its name, so the watcher's
   report neither copies it nor opens the editor. It also records the write time, so a removal from
   an older listing waits for a newer one.
+
+## While the files move
+
+- Files go to the Trash and come back off the main thread, one at a time and in the order asked for
+  (`FolderWrites.Moves`), since a move can take seconds in a folder a sync service keeps. A Delete's
+  cards leave at once. Its step takes its place in the timeline at once too, so the Edit menu names
+  it and two quick Deletes undo in the right order.
+- The step keeps the files that went. A file that could not go stays in the folder with its drawing,
+  and its card comes back: to its place in the open stack, or to the corner when the stack has closed
+  since (`ThumbnailController.bringBack`). When none went, the step goes away, and what could be
+  redone before the Delete can be again, unless a step made since ended that.
+- A Cmd+Z or Shift+Cmd+Z whose step waits for files, or that follows a key that does, waits its turn
+  (`UndoTimeline.waiting`). A step made meanwhile waits behind it, as the newer one. A key held down
+  does not wait. A waiting Undo of a Delete that then fails is used up by the cards coming back.
+- While keys wait, Cmd+Z still takes back at once a step made in the editor since, which is the
+  newest step (`stepsEditorNow`).
+- A waiting key acts on the editor as it was when the key was pressed, or as the key before it left
+  it (`follow`). When another screenshot is there by its turn, or a step was made in the editor
+  since, the key beeps instead of undoing that. An Undo of a Delete then puts its cards back without
+  opening anything.
+- Undo's cards come back once their files are in the folder. Each drawing is written before its file
+  moves back (`Drawings.restore`), so quitting partway leaves no file without its own. The drawing of
+  a file that could not come back goes again, unless it was changed since (`Drawings.settle`).
+- Nothing makes a card for a file on its way to the Trash (`ThumbnailController.makeCard`), a command
+  that names it answers `missing-file`, and an agent's marks do not join its drawing. No file Vignette
+  writes takes the name of one that is moving (`FolderWrites.isTaken`).

@@ -125,6 +125,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | Admission limit | `ScreenshotRequests` | [screenshots-folder](state-machines/screenshots-folder.md) |
 | FolderWrites pending adds | `FolderWrites` | [screenshots-folder](state-machines/screenshots-folder.md) |
 | FolderWrites held-back reports | `FolderWrites` | [screenshots-folder](state-machines/screenshots-folder.md) |
+| FolderWrites moves to and from the Trash | `FolderWrites` | [trash-moves](state-machines/trash-moves.md) |
 | ScreenshotWatcher | `ScreenshotWatcher` | [screenshots-folder](state-machines/screenshots-folder.md) |
 | Thumbnailer | `Thumbnailer` | [screenshots-folder](state-machines/screenshots-folder.md) |
 | CaptureOrigin | `CaptureOrigin` | [screenshots-folder](state-machines/screenshots-folder.md) |
