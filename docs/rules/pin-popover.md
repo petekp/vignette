@@ -47,7 +47,9 @@ the pins' rules are in `pins.md`.
   a field editor of its own, which does not scroll to the caret while the field grows to show all the
   words (`ComposerEditor`). AppKit's would scroll the words up a line and back down as the field grew.
 - What is highlighted in the field is what sends the comment. Each tag `CommentTarget.tags` finds is at
-  `ui.pinTagWeight` in the accent colour, and every other word is plain (`CommentWords`), so an `@` that
+  `ui.pinTagWeight` in the accent colour, and every other word is plain (`CommentWords`). In dark appearance
+  the accent colour is blended toward white by `ui.pinTagDarkLift`, since the plain one has too little
+  contrast there (`CommentWords.tagColor`). The post button keeps the plain accent colour. An `@` that
   stops counting as the person types on loses its highlight. The person's posted comments show their
   tags the same way, in the words' own muted colour on a resolved pin. With no session the comment
   would go to (`PinLiveComments.agent` nil) nothing is highlighted or offered.
