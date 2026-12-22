@@ -141,6 +141,8 @@ final class ComposerEditor: NSTextView {
     var offersName: Bool { offer != nil }
     private var isPlacingOffer = false
     private var lastChangeInserted = false
+    /// What last took an offered name out, for the log.
+    private var offerWentBy: String?
     private var fade: Tween?
     private var offerOpacity: CGFloat = 1
 
@@ -213,18 +215,19 @@ final class ComposerEditor: NSTextView {
     }
 
     /// Takes the offered name out, leaving the words and the caret as they are.
-    func dropOffer() {
+    func dropOffer(by cause: String = #function) {
         guard let offer, let textStorage else { return }
         self.offer = nil
+        offerWentBy = cause
         isPlacingOffer = true
         textStorage.replaceCharacters(in: offer.range, with: "")
         isPlacingOffer = false
     }
 
     /// Takes the offered name out with no other change to come.
-    private func dismissOffer() {
+    private func dismissOffer(by cause: String = #function) {
         guard offer != nil else { return }
-        dropOffer()
+        dropOffer(by: cause)
         styleWords()
         offerWent?()
     }
@@ -306,7 +309,19 @@ final class ComposerEditor: NSTextView {
         if lastChangeInserted, !isUndo, !hasMarkedText(), caret.length == 0,
            let completion = CommentTarget.completion(in: string, at: caret.location, agent: agent) { show(completion) }
         styleWords()
+        let typedAt = lastChangeInserted && caret.location > 0 && (string as NSString).character(at: caret.location - 1) == 64
+        if typedAt { logOffer() }
         super.didChangeText()
+    }
+
+    /// Says a second after an `@` what became of the name it offers.
+    private func logOffer() {
+        offerWentBy = nil
+        let offered = offer != nil, composing = hasMarkedText()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self else { return }
+            Log.write("[comments] typed @ agent=\(agent?.rawValue ?? "none") offered=\(offered) composing=\(composing) shows=\(offer != nil) opacity=\(offerOpacity) went=\(offerWentBy ?? "none") key=\(window?.isKeyWindow == true)")
+        }
     }
 
     /// The caret or a selection anywhere else takes the offer out first, so no selection holds part of it.
