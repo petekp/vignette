@@ -286,9 +286,11 @@ extension Decision {
         guard actions.count >= Self.minOptions else { return nil }
         var used = Set<String>()
         let options = actions.prefix(Self.maxOptions).enumerated().map { index, action -> Option in
-            var slug = Self.slug(action.title)
-            if slug.isEmpty || !used.insert(slug).inserted { slug = "option-\(index + 1)"; _ = used.insert(slug) }
-            return Option(id: slug, title: AgentTitle.clipped(action.title, to: Self.maxTitle).text ?? action.title,
+            let slug = Self.slug(action.title), numbered = "option-\(index + 1)"
+            var id = slug.isEmpty || used.contains(slug) ? numbered : slug
+            var next = 2
+            while !used.insert(id).inserted { id = "\(numbered)-\(next)"; next += 1 }
+            return Option(id: id, title: AgentTitle.clipped(action.title, to: Self.maxTitle).text ?? action.title,
                           marks: action.marks ?? [])
         }
         self.init(id: id, questions: [Question(id: id, prompt: AgentTitle.clipped(AgentTitle.oneLine(say), to: Self.maxPrompt).text ?? say,

@@ -118,11 +118,26 @@ enum PushCommand {
         catch { return .failure(.init("\(error)")) }
     }
 
-    /// Writes the app's answer for push `id`, which the waiting binary reads.
-    static func answer(_ id: String, _ receipt: Receipt, root: URL? = nil) {
+    /// How old a push's folder is before `answer` removes it, far longer than a push waits to be read.
+    static let abandonedAfter: TimeInterval = 60 * 60
+
+    /// Writes the app's answer for push `id`, which the waiting binary reads, and removes the folders
+    /// of pushes whose binary stopped waiting before their answer came.
+    static func answer(_ id: String, _ receipt: Receipt, root: URL? = nil, now: Date = Date()) {
         guard let folder = root.map({ folder(of: id, root: $0) }) ?? folder(of: id),
               let data = try? JSONEncoder().encode(receipt) else { return }
         do { try data.write(to: folder.appendingPathComponent("receipt.json"), options: .atomic) }
         catch { Log.write("[add] warning could not answer push \(id): \(error.localizedDescription)") }
+        removeAbandoned(in: folder.deletingLastPathComponent(), now: now)
+    }
+
+    private static func removeAbandoned(in root: URL, now: Date) {
+        let files = FileManager.default
+        let folders = (try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for folder in folders where ReplyProtocol.isID(folder.lastPathComponent) {
+            guard let changed = try? folder.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  now.timeIntervalSince(changed) > abandonedAfter else { continue }
+            try? files.removeItem(at: folder)
+        }
     }
 }

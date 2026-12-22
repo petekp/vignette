@@ -6,8 +6,8 @@ import Foundation
 /// questions come with the rail's next step.
 struct DecisionRail: Equatable {
     let card: DecisionCard
-    /// The sends from this card that picked an option and reached the session, oldest first. Read
-    /// from the request records, so a send taken back with Don't send is not among them.
+    /// The sends from this card that picked an option of this question and reached the session, oldest
+    /// first. Read from the request records, so a send taken back with Don't send is not among them.
     let sent: [Sent]
     /// The staged options' ids, in the order the card lists them.
     private(set) var staged: [String] = []
@@ -21,9 +21,11 @@ struct DecisionRail: Equatable {
     /// A staged option's title names Send only up to this many characters; a longer one counts.
     static let namedSendLimit = 18
 
+    /// `sent` is every pick sent from the card's file. One sent before this question was asked answered
+    /// an earlier question on the same file.
     init(card: DecisionCard, sent: [Sent]) {
         self.card = card
-        self.sent = sent
+        self.sent = sent.filter { $0.at >= card.asked }
     }
 
     var question: Decision.Question { card.decision.questions[0] }

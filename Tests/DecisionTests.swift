@@ -90,6 +90,9 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(asked.questions[0].prompt, "Fix one or both?")
         XCTAssertEqual(asked.options.map(\.id), ["fix-both", "option-2", "only-the-total"])
         XCTAssertNil(LiveAnswer(say: "Done.", actions: [LiveAnswer.Action("Undo")]).asking(id: "x"), "one action asks nothing")
+        let clashing = LiveAnswer(say: "Which?", actions: [LiveAnswer.Action("Option 2"), LiveAnswer.Action("保持")])
+        let read = try Decision.parse(try XCTUnwrap(clashing.asking(id: "x")).json, marks: 0).decision
+        XCTAssertEqual(read.options.map(\.title), ["Option 2", "保持"])
     }
 
     func testACardThatAsksLeavesTheWordsOffThePicture() {
@@ -102,6 +105,26 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(words(plain.cardMarks(targets: [box], on: nil)), 1)
         XCTAssertEqual(words(asking.cardMarks(targets: [box], on: nil)), 0, "the rail shows them beside the picture")
         XCTAssertFalse(asking.cardMarks(targets: [box], on: nil).isEmpty, "the marks stay on the picture")
+    }
+
+    func testAnsweringAPushRemovesOnlyTheFoldersOfPushesLongAbandoned() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vignette-pushes-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let now = Date()
+        func push(age: TimeInterval) throws -> (id: String, folder: URL) {
+            let id = ReplyProtocol.newID()
+            let folder = try XCTUnwrap(PushCommand.folder(of: id, root: root))
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-age)], ofItemAtPath: folder.path)
+            return (id, folder)
+        }
+        let abandoned = try push(age: PushCommand.abandonedAfter + 60)
+        let waiting = try push(age: 5)
+        let answered = try push(age: 1)
+        PushCommand.answer(answered.id, .init(accepted: true), root: root, now: now)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: abandoned.folder.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: waiting.folder.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: answered.folder.appendingPathComponent("receipt.json").path))
     }
 
     func testACardsDecisionIsKeptOnItsFileUntilAnotherPushReplacesIt() throws {

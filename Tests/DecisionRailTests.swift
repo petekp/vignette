@@ -72,6 +72,16 @@ final class DecisionRailTests: XCTestCase {
         XCTAssertEqual(rail.sendTitle, "Send as a new answer")
     }
 
+    func testAPickSentBeforeTheQuestionWasAskedAnsweredAnotherQuestion() throws {
+        var asked = try card()
+        asked.asked = Date(timeIntervalSince1970: 1000)
+        var rail = DecisionRail(card: asked, sent: [.init(options: ["none"], destructive: true, at: Date(timeIntervalSince1970: 600))])
+        XCTAssertFalse(rail.isLocked(try XCTUnwrap(rail.question.options.last)))
+        rail.stage("pill")
+        XCTAssertEqual(rail.sendTitle, "Send Pill")
+        XCTAssertNil(rail.picked?.replaces)
+    }
+
     func testAQuestionThatPicksSeveralTogglesAndCounts() throws {
         var rail = DecisionRail(card: try card([["id": "a", "title": "A"], ["id": "b", "title": "B"], ["id": "c", "title": "C"]],
                                                 kind: "multi"), sent: [])

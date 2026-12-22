@@ -69,7 +69,8 @@ A decision is a question an agent asks about its card, with the options the pers
   (`ThumbnailController.makeRoom(for:)`). The rail follows the frame at every zoom tick
   (`AnnotationController.moveFrame`), its top at the picture's and its foot at the bar's.
 - Earlier picks come from the send records whose lines reached their client
-  (`ScreenshotRequests.picks(of:)`). The rail marks each option an earlier send picked, and Send
+  (`ScreenshotRequests.picks(of:)`). `DecisionRail` counts only those sent since the card's question was
+  asked, since a file can be asked a second one. The rail marks each option an earlier send picked, and Send
   then says "Send X as a new answer". An option that can't be undone and was already sent is locked.
 
 ## Pushing a question
@@ -80,7 +81,8 @@ A decision is a question an agent asks about its card, with the options the pers
   against the URL's marks, writes it to `pushes/<id>/decision.json` in the app's data folder, opens
   the script's `add` URL with `&decision=<id>` added and `-a` naming its own app, and waits
   `ReplyCommand.receiptTimeout` for `receipt.json` there. It removes the folder once it has the
-  receipt. Both paths come from the id, which must be a lowercase UUID, so a URL names no path.
+  receipt. When it stopped waiting first, the folder stays, and the app removes any over an hour old as it
+  answers a later push (`PushCommand.answer`). Both paths come from the id, which must be a lowercase UUID, so a URL names no path.
 - `FolderWrites.add` reads the decision before it copies anything. A refusal at any step of `add`
   writes a refused receipt with the same words as its `[add] error` line, and the image is not
   copied. The question is recorded on the file right after its agent, and the receipt says accepted
