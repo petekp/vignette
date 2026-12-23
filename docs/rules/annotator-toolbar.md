@@ -85,6 +85,11 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   the focused control, and `annotator.toolbarKey` says whether the bar's panel has the keys. The
   bar draws its own tooltips (`TipSpot`, `TipLabel`): AppKit shows a window's tooltips only while
   it is key or was the last one clicked; `allowsToolTipsWhenApplicationIsInactive` did not help.
+- The bar's message field and the rail's are one view, `MessageTextField`. At rest it draws its
+  placeholder itself, in `NSColor.placeholderTextColor`: a plain SwiftUI text field's own is nearly as
+  dark as typed text then (measured on macOS 27.2: 81 of 255 on white, against 146 for the system's
+  placeholder and 4 for typed text), and it ignores a styled prompt. While it is typed in, the field's
+  own placeholder has the right colour, and it hides behind a word an input method is composing.
 - While a pin has a number, the Comment tool wears a badge on its top right corner (`PinBadge`)
   that counts the open pins (`Model.openPinCount`), or shows a checkmark once every pin is
   resolved. The editor reports the counts through `EditorPinUI.onCount`, which sets
