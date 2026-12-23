@@ -14,6 +14,12 @@ extension TweakCatalog {
                 .number("zoomEdgeBandPoints", "Zoom edge band", \.zoomEdgeBandPoints, 0...400, step: 5, unit: "pt", safe: 0...2000),
                 .number("zoomEdgePull", "Zoom edge pull", \.zoomEdgePull, 0...1, step: 0.05, safe: 0...1),
             ]),
+            TweakGroup("Decision light", [
+                .number("decisionDim", "Dimming", \.decisionDim, 0...1, step: 0.05, safe: 0...1),
+                .number("decisionLightMove", "Move", \.decisionLightMove, 0...1, step: 0.05, unit: "s", safe: 0...10),
+                .number("decisionLightFade", "Fade", \.decisionLightFade, 0...1, step: 0.05, unit: "s", safe: 0...10),
+                .number("decisionLightGrace", "Grace", \.decisionLightGrace, 0...0.5, step: 0.02, unit: "s", safe: 0...10),
+            ]),
             TweakGroup("Agent title", [
                 .number("agentSenderSize", "Sender size", \.agentSenderSize, 9...20, step: 0.5, unit: "pt", safe: 1...200),
                 .number("agentSenderLogoSize", "Sender logo", \.agentSenderLogoSize, 8...24, step: 0.5, unit: "pt", safe: 1...200),

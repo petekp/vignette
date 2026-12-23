@@ -13,7 +13,7 @@ struct DecisionCard: Codable, Equatable {
     /// The person's own words the card answers, "Your note: …". Nil for a push.
     var note: String?
     /// Where each mark that came with the decision was drawn, in fractions of the picture, by its
-    /// index; nil for a mark the card could not draw. The rail draws an option's number beside them.
+    /// index; nil for a mark the card could not draw.
     var areas: [CGRect?] = []
     var asked: Date
 
@@ -24,9 +24,16 @@ struct DecisionCard: Codable, Equatable {
         return (Agent.sent(of: url)?.at).map { $0 < card.asked } ?? true
     }
 
-    /// The places of the marks an option names, in fractions of the picture.
+    /// The places of the picture an option is about, in fractions of it: its own area and the marks it names.
     func areas(of option: Decision.Option) -> [CGRect] {
-        option.marks.compactMap { areas.indices.contains($0) ? areas[$0] : nil }
+        (option.area.map { [$0] } ?? []) + option.marks.compactMap { areas.indices.contains($0) ? areas[$0] : nil }
+    }
+
+    /// The part of the picture the editor lights while `option` is pointed at: the box around its
+    /// places, or nil when it has none, which lights nothing.
+    func lit(_ option: Decision.Option) -> CGRect? {
+        let places = areas(of: option)
+        return places.dropFirst().reduce(places.first) { $0?.union($1) }
     }
 
     /// The card an answer asks with, or nil when it asks nothing. `targets` are where its marks were

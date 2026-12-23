@@ -17,6 +17,10 @@ A decision is a question an agent asks about its card, with the options the pers
 - An option's `marks` are indexes into the marks that came with the decision. They must be below
   that count, so the helper refuses an index the card could not number. An answer with a decision
   may carry `Decision.maxAnswerMarks` marks; one without keeps `LiveAnswer.maxMarks`.
+- An option's `area` is the part of the picture it is about: `{"x", "y", "w", "h"}`, fractions
+  of the picture from its top left, each 0 to 1 (ADR 0042). It is cut at the picture's edge, and
+  one with no width or height is refused. It is never a mark: it is not drawn on the picture, not
+  part of the drawing, and not sent back. Cards stored before areas have none and open as before.
 - The protocol accepts `"kind": "multi"` and linked `questions`. The skill and the usage text name
   them only once the rail shows them.
 
@@ -31,8 +35,9 @@ A decision is a question an agent asks about its card, with the options the pers
   the helper would refuse.
 - The areas are measured where the marks are drawn: `ResultCard.marks` gives live ink's targets,
   an answer drawn on the sent picture uses each mark's `box`, and a push or a reply uses the agent
-  marks' own fractions (`DecisionCard.areas(of:)`). A mark that was not drawn has no area, and its
-  option is numbered on nothing.
+  marks' own fractions (`DecisionCard.areas(of:)`). A mark that was not drawn has no area. What an
+  option lights is its own `area` with its marks' areas (`DecisionCard.lit`), and an option with
+  neither lights nothing.
 - Dismiss is a second attribute, `Agent.record(dismissed:on:)`, removed with the question.
 - A card that asks leaves the answer's `say` off the picture (`LiveAnswer.cardMarks`), since the rail
   shows it.
@@ -67,11 +72,50 @@ A decision is a question an agent asks about its card, with the options the pers
   (`ThumbnailController.annotatorRoom(for:)`). The stack slides off the screen's edge while such a
   card is open, keeping the open card's empty slot, and slides back when the editor lets go
   (`ThumbnailController.makeRoom(for:)`). The rail follows the frame at every zoom tick
-  (`AnnotationController.moveFrame`), its top at the picture's and its foot at the bar's.
+  (`AnnotationController.moveFrame`), its top at the picture's. It is as tall as what it holds
+  (`DecisionRailModel.naturalHeight`), past the picture's foot when it holds more, and rises when the
+  screen's foot would cut it. Only a screen shorter than it makes it scroll
+  (`DecisionRailPanel.railFrame`).
+- The rail has no header. Each option's card holds its label, its title, the quiet grey words
+  "Recommended" and "sent earlier", and its detail. The quiet words follow the title on its line,
+  joined to its last word by no-break spaces, so they wrap with that word and never alone. When every title starts with a label such as
+  `A.` or `1)`, the badge shows the agent's label and a faint digit names its key; otherwise the
+  badges number the options (`DecisionRail.labels`). The ✕ in the corner dismisses, as Esc does.
+  The foot says which session Send goes to, or offers "Choose a session", which opens the bar's
+  session menu. The field says "Add words, or just pick". The rail draws that placeholder itself, in
+  `NSColor.placeholderTextColor`: a plain SwiftUI text field on macOS draws its own nearly as dark as
+  typed text, and ignores a styled prompt.
+- A comment's popover and hover card keep left of the rail, less `ui.annotationToolbarGap`
+  (`ThumbnailController.roomBesideStack`, `docs/rules/pin-popover-place.md`).
 - Earlier picks come from the send records whose lines reached their client
   (`ScreenshotRequests.picks(of:)`). `DecisionRail` counts only those sent since the card's question was
-  asked, since a file can be asked a second one. The rail marks each option an earlier send picked, and Send
-  then says "Send X as a new answer". An option that can't be undone and was already sent is locked.
+  asked, since a file can be asked a second one. The rail marks each option an earlier send picked "sent earlier", and
+  Send then says "Send again". An option that can't be undone and was already sent is locked.
+
+## The light on the picture
+
+- While an option is pointed at in the rail, or staged by a digit or an arrow, the rest of the
+  picture dims and the option's part stays lit, with a thin edge in the accent colour, red for an
+  option that can't be undone (`DecisionLight`, `DecisionLightLayer`). Nothing else draws an area
+  on the picture. The picture takes no clicks for options.
+- The light is a layer on the editor's picture layer, in image pixels, so it follows every zoom
+  step. It is never part of the drawing, and `AnnotationController.hideWindows` and opening
+  another card take it off at once.
+- From one option to the next the dimming holds its strength, and only the opening moves, on
+  springs a new target redirects from where they are at the speed they have. Each option's card
+  owns half the gap to the next, so the pointer is always on one of them. The dimming clears only
+  once the pointer has left the list for the tweak `decisionLightGrace`, 0.1 s; coming back within it changes
+  nothing. An option with no part lets the dimming ease out, and the next option with one brings it
+  back. Below `DecisionLight.unseen` the opening goes straight to its next part, since nobody sees it move.
+- A key's light stays when the pointer is off the list. Moving the pointer, a press on the picture,
+  a key the rail does not take, or typing in the field takes it off.
+- The springs step on live ink's clock (`InkClock.onTick`), with the time the frame shows, and stop
+  once they rest. With Reduce Motion the opening moves at once and only the dimming fades
+  (`Settings.fadeScale`). `DecisionLightTests` walks scripted pointer paths at 120 frames a second.
+- The dimming's strength, 0.55, and the move, the fade and the grace are tweaks in the Annotator
+  section's Decision light group (`decisionDim`, `decisionLightMove`, `decisionLightFade`,
+  `decisionLightGrace`), read each time an option is lit. The move scales with motion; the fade with
+  `fadeScale`.
 
 ## Pushing a question
 

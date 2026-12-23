@@ -190,6 +190,7 @@ extension AnnotationController {
         // of the run loop.
         toolbar.hideSoon()
         decisionRail.hide()
+        decisionLight.reset()
         editor.closePinList()
         // The flight home is added at this frame in this turn, above this window, and starts moving
         // on the next. The window server takes a window down at once, and ordered out here the
