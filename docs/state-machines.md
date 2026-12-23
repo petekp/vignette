@@ -151,6 +151,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | Setup Lab and Intro Lab | `SetupLabController`, `SetupLabModel`, `IntroLabController`, `IntroLabModel` | [settings-and-launch](state-machines/settings-and-launch.md) |
 | HeldChord | `HeldChord` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | ModifierChord | `ModifierChord` | [live-ink-inking](state-machines/live-ink-inking.md) |
+| LiveKeyTap | `FieldKeys`, `LiveKeyTap`, `LiveInk` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | LiveInk inking lifecycle | `LiveInk` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | LiveInk stroke | `LiveInk`, `LiveInkOverlay` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | LiveInkHold, the wait before ink joins its note | `LiveInkHold`, `LiveInk` | [live-ink-hold](state-machines/live-ink-hold.md) |

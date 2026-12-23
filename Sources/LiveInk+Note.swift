@@ -18,6 +18,7 @@ extension LiveInk {
     /// to hang from the newest ink. Answers whether the note took the keys.
     @discardableResult
     func showNote(takingKeys: Bool = true) -> Bool {
+        defer { holdKeyTap() }
         let mark = newInk.last(where: { $0.shapeExtent != nil })
         guard let first = mark.map(firstPlace(beside:)) ?? pointerNotePlace() else { return false }
         if let note {
@@ -62,6 +63,9 @@ extension LiveInk {
             guard let self, let panel else { return }
             self.refreshTargets(of: panel)
         }
+        panel.onKeysLeaving = { [weak self] in self?.letGoOfKeyTap(because: "the note let go of the keys") }
+        // The list needs the pointer, which inking holds, so it ends the hold as a key does.
+        panel.onTargetsOpening = { [weak self] in self?.chord?.cutShort() }
         panel.onEscape = { [weak self] in self?.escape() }
         panel.onTyped = { [weak self] in self?.typedInNote() }
         note = panel

@@ -36,6 +36,7 @@ extension LiveNotePopover {
     /// Opens the list of targets where `menuPoint` puts it.
     func showTargets() {
         guard let window = content.window else { return }
+        onTargetsOpening?()
         let menu = NSMenu()
         for responder in responders {
             menu.addItem(Self.item(for: responder, selected: target.responder == responder.client, action: #selector(pickTarget(_:)), target: self))

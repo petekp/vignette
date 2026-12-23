@@ -6,11 +6,11 @@ Almost none of this has an executable contract. `LiveInkTests` covers `HeldChord
 
 ### HeldChord (explicit)
 
-Owner: `ModifierChord.swift`. Tests: `LiveInkTests.testBeginsOnExactlyControlAndOptionInEitherOrder`, `testAKeyEndsItUntilTheModifiersAreLetGo`, `testLettingGoOfTheRestOfALargerChordDoesNotBeginIt`, `testAnotherModifierJoiningInterruptsItUntilTheModifiersAreLetGo`, `testDoesNotBeginWithAnotherModifierHeld`, `testIgnoresFlagsThatAreNotModifiers`.
+Owner: `ModifierChord.swift`. Tests: `LiveInkTests.testBeginsOnExactlyControlAndOptionInEitherOrder`, `testAKeyEndsItUntilTheModifiersAreLetGo`, `testLettingGoOfTheRestOfALargerChordDoesNotBeginIt`, `testAnotherModifierJoiningInterruptsItUntilTheModifiersAreLetGo`, `testDoesNotBeginWithAnotherModifierHeld`, `testIgnoresFlagsThatAreNotModifiers`, `LiveKeyTapTests.testShiftMayJoinTheChordOnlyWhileTheFieldHasTheKeys`, `testTheChordIsPartlyDownFromWhenItBeginsUntilBothItsModifiersAreUp`.
 
 A pure value that turns modifier flags and key presses into `Change`s: `.began`, `.ended`, `.interrupted`. `ModifierChord` feeds it.
 
-**States**: idle (`isHeld` false, `waitingForRelease` false), held (`isHeld`, `ModifierChord.swift`), waiting-for-release (`waitingForRelease`). Waiting means the chord was broken and the pair must be fully released before it can begin again.
+**States**: idle (`isHeld` false, `waitingForRelease` false), held (`isHeld`, `ModifierChord.swift`), waiting-for-release (`waitingForRelease`). Waiting means the chord was broken and the pair must be fully released before it can begin again. Beside these, `isAnyDown` is set by `.began` and cleared once the flags are disjoint from the pair, and `shiftMayJoin` is set by `ModifierChord` while the note's field takes keys.
 
 **Transitions**
 
@@ -21,7 +21,8 @@ A pure value that turns modifier flags and key presses into `Change`s: `.began`,
 | idle, waiting | `flagsChanged`, flags disjoint from the pair | idle | — |
 | waiting | `flagsChanged`, anything else | waiting | — |
 | held | `flagsChanged`, flags equal the pair | held | — (the monitor and the poll may both report it) |
-| held | `flagsChanged`, flags a superset but not equal | waiting | `.interrupted` |
+| held | `flagsChanged`, flags the pair and Shift, with `shiftMayJoin` | held | — |
+| held | `flagsChanged`, any other flags a superset but not equal | waiting | `.interrupted` |
 | held | `flagsChanged`, flags not a superset | idle | `.ended` |
 | held | `keyDown()` | waiting | `.interrupted` |
 | idle, waiting | `keyDown()` | unchanged | — |
@@ -44,7 +45,7 @@ Owner: `ModifierChord.swift`. Tests: none.
 
 Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it) and a poll that detects a key pressed during the chord. `LiveInk.makeChord` creates it and `LiveInk.takeChord()` replaces it.
 
-**States**: `chord`, `flagsTap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll). The states: not held (no `keyWatch`), held (`keyWatch` running).
+**States**: `chord`, `flagsTap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll), `lastFieldKey` (when the note's field last took a key, nil with no `LiveKeyTap`). A key the field took does not count as one that went down. The states: not held (no `keyWatch`), held (`keyWatch` running).
 
 **Transitions**
 
@@ -54,7 +55,9 @@ Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it
 | held | tap or monitor `flagsChanged` giving `.ended` or `.interrupted` | not held | `keyWatch` invalidated first |
 | held | 50 ms `checkKeys` reads a key down, first time | held | `keyRead` set; the chord ends one poll later, so a hotkey on the chord's own modifiers has had its press |
 | held | `checkKeys` reads a key down with `keyRead` set or with other modifiers, or a `flagsChanged` event with `keyRead` set, or with other modifiers after a key went down | not held | `HeldChord.keyDown()` ends the chord as cut short; changes go to `apply` |
-| held | 50 ms `checkKeys` reads only flags | not held or held | `HeldChord.flagsChanged`; changes go to `apply` |
+| held | 50 ms `checkKeys` reads only flags | not held or held | `keyRead` cleared; `HeldChord.flagsChanged`; changes go to `apply` |
+| held | `cutShort()`: the note's list of targets opens | waiting | as a key: `.interrupted` |
+| held | `lastFieldKey` set to nil | held | `beganAt` moves past the field's last key, so that key does not end the chord now |
 | not held | `checkKeys` | — | the poll does not run |
 
 **Invariants**
@@ -66,6 +69,34 @@ Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it
 
 - Object teardown: `isolated deinit` invalidates the timer, `ModifierChord.swift`.
 - The URL commands `live-ink-chord-down` and `live-ink-chord-up` (debug only, `AppDelegate.swift`) call `chordChanged` directly. The real `ModifierChord` never sees `.began`, so it has no `keyWatch` and nothing ends the inking ([hand-10](plausible-findings-requests-to-live-ink.md#hand-10)).
+
+### LiveKeyTap (explicit)
+
+Owner: `LiveKeyTap.swift`. Tests: `LiveKeyTapTests` for `FieldKeys`; none for the tap or `LiveInk.holdKeyTap`.
+
+Takes the chord's modifiers off each key typed while the note has the keys. `FieldKeys` is the pure part. Its rules are in `docs/live-ink-typing.md`.
+
+**States**: off (`LiveInk.keyTap` nil), on, ended (`LiveInk.keyTapEnded`, off until the chord begins again).
+
+**Transitions**
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| off | before a wait of the main run loop, or as the note takes the keys: the note's window is the key window or its list is up, `chord.isAnyDown`, and the note opened in this hold or the hold has drawn | on | the tap is made; `chord.lastFieldKey` set |
+| off | the same, and macOS refuses the tap | ended | log |
+| on | the note is about to give the keys back, or before a wait: the note has no keys and no list up, or `chord.isAnyDown` is false | off | `chord.lastFieldKey` nil, tap disabled, its port closed 1 s later |
+| on | an event with both modifiers up; the keyboard read as up for 1 s; macOS turned the tap off | ended | the tap disables itself on its own thread, then as above on the main thread |
+| off, on | Esc cancels the hold | ended | as above before the next wait |
+| ended | `.began` | off | — |
+
+**Invariants**
+
+- A key is passed on once, in its order, whatever `FieldKeys` decides. Checked by: the callback's one return, which nothing tests.
+- Once `FieldKeys.isOver`, no key is changed. Checked by: `testEveryKeyIsLeftAloneOnceTheChordIsLetGo`.
+
+**Late and concurrent answers**
+
+- Another app takes the keys while a chord's modifier is down: until the main thread hears of it, a key with the chord's modifiers still loses them, whatever app gets it.
 
 ### LiveInk inking lifecycle (implicit)
 

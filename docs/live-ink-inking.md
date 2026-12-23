@@ -3,7 +3,7 @@
 The chord, the pointer field, and how the person's ink and an agent's shapes are drawn and erased. The rest of live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
 
 - The chord is `HeldChord`, a pure value with tests: exactly its pair, ended by any key or another
-  modifier, and not begun again until its modifiers are let go, so a window manager's ⌃⌥-arrow
+  modifier (but for what is typed in the note, `docs/live-ink-typing.md`), and not begun again until its modifiers are let go, so a window manager's ⌃⌥-arrow
   never inks, and neither does letting go of ⌘ out of ⌘⌃⌥. `ModifierChord` hears the modifiers
   through a listen-only event tap, or through NSEvent monitors when the app may not listen to keys,
   and the chord closes Vignette's own open menu before inking starts

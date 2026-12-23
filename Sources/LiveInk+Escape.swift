@@ -127,6 +127,7 @@ extension LiveInk {
         let ink = hold.ink.intersection(asks.noteInk)
         stopListening()
         stopInking(because: "esc")
+        keyTapEnded = true
         if let note, let before = noteBeforeHold, note === before.note {
             if note.content.field.stringValue != before.words { note.put(before.words) }
             // A stroke in the hold moved it to the new ink, which is about to go.

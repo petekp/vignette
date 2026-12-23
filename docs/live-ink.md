@@ -28,6 +28,7 @@ The names in brackets are `// MARK:` sections.
 | Where an answer's marks and words go on a result card | `ResultCard.swift`, `LiveAnswer.swift` (`cardMarks`), `AgentMarks.swift` (`AgentMark.note`) |
 | What an ask sends | `LivePacket.swift`, `LivePacket+Reading.swift` (the text in the picture), `LivePacket+Drawing.swift` (the ink drawn on it) |
 | Where a note's target starts: the recent pick, the page's checkout, Herdr's focus (`docs/live-ink-sessions.md`) | `DestinationChoice+LiveNote.swift`, `LiveInk+NoteStart.swift`, `LivePageServer.swift` |
+| Typing in the note with the chord still held (`docs/live-ink-typing.md`) | `LiveKeyTap.swift`, `ModifierChord.swift` (`lastFieldKey`) |
 | Speaking while drawing | `LiveInk+Listening.swift`, `LiveListening.swift`, `Microphone.swift`, `Transcriber.swift`, `AppleTranscriber.swift` |
 | Claude and Codex on the screen (`docs/live-ink-responders.md`) | `LiveResponders.swift`, `LiveResponder.swift`, `ClaudeDriver.swift`, `CodexDriver.swift`, `CodexIsolation.swift`, `CodexSignIn.swift` |
 | Esc: which step is next, the hotkey that holds it | `LiveEscape.swift`, `LiveInk+Escape.swift`, `HotKey.swift` |
@@ -54,6 +55,7 @@ Live ink's rules are one file per topic. Read the ones for the part you change:
 - `docs/live-ink-pins.md`: a person's numbered pins on the live screen.
 - `docs/live-ink-esc.md`: how Esc backs out of live ink, one step per press.
 - `docs/live-ink-note.md`: the note that ink gets, where it hangs, speaking while drawing, and the numbers on the person's strokes.
+- `docs/live-ink-typing.md`: typing in the note while the chord is held, and the tap on the keys that allows it.
 - `docs/live-ink-sessions.md`: a note sent to an agent session: its card, its turn, the session's answer and the result card.
 - `docs/live-ink-asks.md`: asks to the responder, what an ask sends, Vignette's own words about an ask, and the debug commands and `[state]` keys for asks.
 - `docs/live-ink-answers.md`: how an answer is read, streamed in and drawn, and how its focus mark pulls the eye.

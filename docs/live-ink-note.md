@@ -17,7 +17,7 @@ The note that ink gets, where it hangs, speaking while drawing, and the numbers 
   again. A click on it, or the chord let go, gives them back with the caret where it was, and the
   list of targets is read again, so a session started meanwhile is there; a target picked by hand
   stays (`DestinationChoice`). A chord cut short by a key, as a window manager's ⌃⌥-arrow is
-  (`HeldChord.Change.interrupted`), gives the note the keys only when ink was drawn. The note hangs
+  (`HeldChord.Change.interrupted`), gives the note the keys only when ink was drawn. While the note has the keys, what is typed under the chord is its words (`docs/live-ink-typing.md`). The note hangs
   from a view of the overlay that draws its newest ink (`LiveMarksLayer.hang`), as a reply does, so it
   moves with that ink's window, the windows in front of it cover it, it stays on its Space, and it
   fades as the ink fades with a minimised window (`LiveNotePopover.follow`). The note and the reply

@@ -8,6 +8,7 @@ extension LiveInk {
     func chordChanged(_ change: HeldChord.Change) {
         switch change {
         case .began:
+            keyTapEnded = false
             guard mayInk() else {
                 Log.write("[live-ink] not inking: the stack or the annotator is up")
                 return

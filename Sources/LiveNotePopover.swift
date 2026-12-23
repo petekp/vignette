@@ -28,6 +28,10 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     var onAsk: ((String, Target, _ title: String) -> Void)?
     /// The note has the keys again, after a click elsewhere took them.
     var onKeysBack: (() -> Void)?
+    /// The keys are about to leave its window, before any other app has them.
+    var onKeysLeaving: (() -> Void)?
+    /// The list of targets is about to open.
+    var onTargetsOpening: (() -> Void)?
     /// Esc, when the hotkey did not take it first: live ink decides what it does (`LiveEscape`).
     var onEscape: (() -> Void)?
     /// The person typed in the note, which takes over from what they say.
@@ -366,6 +370,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// Standing aside, it gives them to nobody: the stack or the editor is taking them.
     private func letGoOfKeys() {
         guard let window = content.window, NSApp.keyWindow === window else { return }
+        onKeysLeaving?()
         if !standsAside { FocusReturn.shared.restore(reason: "live ink note") }
         window.resignKey()
     }
@@ -378,7 +383,9 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// A click elsewhere took the keys: the note stays, inactive, with its words, target and caret. A
     /// turn later the keys go back to the person's app (`FocusReturn`), unless a Vignette window has them.
     private func resigned() {
-        guard !closing, !menuOpen, !sent else { return }
+        guard !menuOpen else { return }
+        onKeysLeaving?()
+        guard !closing, !sent else { return }
         caret = content.field.currentEditor()?.selectedRange
         content.showsKeys(false, duration: Self.focusFade * Settings.shared.motionScale)
         DispatchQueue.main.async { if NSApp.keyWindow == nil { FocusReturn.shared.restore(reason: "live ink note") } }

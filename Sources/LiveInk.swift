@@ -111,6 +111,10 @@ final class LiveInk {
     var escapeRepeats: Timer?
     /// Keeps Esc live ink's from the chord's release until the person goes elsewhere.
     var escapeAfterRelease: LiveEscapeAfterRelease?
+    /// Lets the note's field take keys typed with the chord held (`holdKeyTap`), and whether it ended itself
+    /// since the chord last went down.
+    var keyTap: LiveKeyTap?
+    var keyTapEnded = false
     /// The marks drawn or picked since the chord last went down, which join the note once the pen is
     /// still (`LiveInkHold`), and the note up then with its words and place, which Esc during the hold
     /// leaves as they were.
@@ -215,6 +219,7 @@ final class LiveInk {
             MainActor.assumeIsolated {
                 self?.bringNoteBack()
                 self?.holdEscape()
+                self?.holdKeyTap()
             }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
@@ -338,6 +343,7 @@ final class LiveInk {
             } ?? NSNull(),
             "note": note?.globalFrame.map { [$0.minX, $0.minY, $0.width, $0.height].map { Int($0.rounded()) } } ?? NSNull(),
             "noteKeys": note?.hasKeys ?? false,
+            "keyTap": keyTap != nil,
             "noteSessions": note?.sessionCount ?? NSNull(),
             "noteTargetSession": note?.target.session?.id ?? NSNull(),
             "noteShown": note?.isShown ?? false,

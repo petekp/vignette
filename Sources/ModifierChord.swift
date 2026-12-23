@@ -8,6 +8,10 @@ import AppKit
 struct HeldChord {
     private let flags: NSEvent.ModifierFlags
     private(set) var isHeld = false
+    /// The chord began, and one of its modifiers has been down ever since.
+    private(set) var isAnyDown = false
+    /// Shift may join the chord without ending it, for a capital typed with the chord held.
+    var shiftMayJoin = false
     private var waitingForRelease = false
 
     init(_ flags: NSEvent.ModifierFlags) {
@@ -27,8 +31,9 @@ struct HeldChord {
 
     mutating func flagsChanged(_ held: NSEvent.ModifierFlags) -> Change? {
         let held = held.intersection(Self.modifiers)
+        if held.isDisjoint(with: flags) { isAnyDown = false }
         if isHeld {
-            guard held != flags else { return nil }
+            guard !isKept(by: held) else { return nil }
             isHeld = false
             guard held.isSuperset(of: flags) else { return .ended }
             waitingForRelease = true
@@ -41,6 +46,7 @@ struct HeldChord {
         }
         guard held == flags else { return nil }
         isHeld = true
+        isAnyDown = true
         return .began
     }
 
@@ -51,8 +57,11 @@ struct HeldChord {
         return .interrupted
     }
 
-    /// Whether `held` is the chord's modifiers and no others.
-    func isExactly(_ held: NSEvent.ModifierFlags) -> Bool { held.intersection(Self.modifiers) == flags }
+    /// Whether `held` is the chord's modifiers and no others, but for a Shift that may join.
+    func isKept(by held: NSEvent.ModifierFlags) -> Bool {
+        let held = held.intersection(Self.modifiers)
+        return held == flags || shiftMayJoin && held == flags.union(.shift)
+    }
 }
 
 /// Watches the keyboard for a `HeldChord` and says when it begins and ends.
@@ -72,6 +81,8 @@ struct HeldChord {
 /// The poll cannot tell which key went down, so a key it reads ends the chord one poll later: by then
 /// a hotkey held on the chord's own modifiers, as live ink holds Esc, has had its press. A key read as
 /// the chord's modifiers change was a shortcut's, so the chord ends then, as cut short.
+///
+/// A key typed into live ink's note with the chord held is not a shortcut's (`lastFieldKey`).
 @MainActor
 final class ModifierChord {
     private var chord: HeldChord
@@ -88,6 +99,17 @@ final class ModifierChord {
     private let changed: (HeldChord.Change) -> Void
 
     var isHeld: Bool { chord.isHeld }
+    var isAnyDown: Bool { chord.isAnyDown }
+
+    /// When the last key that was typed into the note's field went down, in seconds since the Mac started,
+    /// while the field takes keys with the chord held (`LiveKeyTap`). Those keys do not end the chord, and
+    /// Shift may join it.
+    var lastFieldKey: (() -> TimeInterval)? {
+        didSet {
+            if let last = oldValue?() { beganAt = max(beganAt, last) }
+            chord.shiftMayJoin = lastFieldKey != nil
+        }
+    }
 
     /// `tag` and `name` are for the `KeyMonitors` lines.
     init(_ flags: NSEvent.ModifierFlags, tag: String, name: String, changed: @escaping (HeldChord.Change) -> Void) {
@@ -117,13 +139,17 @@ final class ModifierChord {
         return KeyMonitors.flagsChanged(heard)
     }
 
-    /// A key went down since the chord began, by the HID state, which counts keys no monitor sees.
+    /// A key went down since the chord began and since the field's last, by the HID state, which counts
+    /// keys no monitor sees.
     private var keyWentDown: Bool {
-        CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) < ProcessInfo.processInfo.systemUptime - beganAt
+        // Read before the HID state, so time passing between the two never makes an older key look newer.
+        let now = ProcessInfo.processInfo.systemUptime
+        return CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) < now - max(beganAt, lastFieldKey?() ?? 0)
     }
 
     private func flagsChanged(_ event: NSEvent) {
-        if keyRead || chord.isHeld && !chord.isExactly(event.modifierFlags) && keyWentDown, let change = chord.keyDown() {
+        let endsAsShortcut = chord.isHeld && (keyRead || !chord.isKept(by: event.modifierFlags)) && keyWentDown
+        if endsAsShortcut, let change = chord.keyDown() {
             _ = chord.flagsChanged(event.modifierFlags)
             return apply(change)
         }
@@ -147,11 +173,18 @@ final class ModifierChord {
         changed(change)
     }
 
+    /// Ends the chord as a key does, as the start of a shortcut.
+    func cutShort() {
+        if let change = chord.keyDown() { apply(change) }
+    }
+
     private func checkKeys() {
         let held = NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.hidSystemState).rawValue))
         if keyWentDown {
-            if keyRead || !chord.isExactly(held), let change = chord.keyDown() { _ = chord.flagsChanged(held); return apply(change) }
+            if keyRead || !chord.isKept(by: held), let change = chord.keyDown() { _ = chord.flagsChanged(held); return apply(change) }
             keyRead = true
+        } else {
+            keyRead = false
         }
         if let change = chord.flagsChanged(held) { apply(change) }
     }
