@@ -220,7 +220,7 @@ extension ToolbarView {
         .padding(Self.slop.negated)
         .fixedSize()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onTargetFrame($0) }
-        .modifier(TipSpot(control: .target, text: row?.tooltip ?? (model.listing.list.isEmpty ? Self.chooseSessionTip : nil), hover: tip))
+        .modifier(TipSpot(control: .target, text: row?.tooltip ?? (model.listing.asksForPick ? Self.unlistedPickTip : Self.chooseSessionTip), hover: tip))
     }
 
     func targetNameWidth(_ target: AgentDestination?) -> CGFloat {
@@ -235,4 +235,5 @@ extension ToolbarView {
 
     static let chooseSession = "Choose a session"
     static let chooseSessionTip = "No session is running. You can continue a past one or start a new one."
+    static let unlistedPickTip = "Codex didn't list the session you picked. Choose one."
 }
