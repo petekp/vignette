@@ -222,13 +222,14 @@ it in the rail beside the picture, and Send carries the pick with the person's w
 _Avoid_: Poll, choice when the whole question is meant, action
 
 **Option**:
-One answer a decision offers, with its title and the agent's marks it is about. The person stages
-an option, then sends it.
+One answer a decision offers, with its title, the part of the picture it is about (its area) and
+the agent's marks it links. Pointing at an option lights its area. The person stages an option,
+then sends it.
 _Avoid_: Choice, button
 
 **Decision rail**:
 The panel beside the picture of a card with a decision: the question, its options, the message field,
-Dismiss and Send. Dismiss sets the question aside without sending, and the card stops wearing "Asks".
+the ✕ that dismisses, and Send. Dismiss sets the question aside without sending, and the card stops wearing "Asks".
 _Avoid_: Sidebar, drawer, decision panel
 
 **Destination**:

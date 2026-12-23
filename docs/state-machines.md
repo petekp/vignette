@@ -63,6 +63,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | AnnotatorZoom | `AnnotatorZoom` | [zoom-and-panels](state-machines/zoom-and-panels.md) |
 | Zoom glue: `fitBeforeHide` and `hideWindows` | `AnnotationController` | [zoom-and-panels](state-machines/zoom-and-panels.md) |
 | DimPanel | `DimPanel` | [zoom-and-panels](state-machines/zoom-and-panels.md) |
+| DecisionLight | `DecisionLight`, `DecisionLightLayer` | [decision-light](state-machines/decision-light.md) |
 | BackdropPanel | `BackdropPanel` | [zoom-and-panels](state-machines/zoom-and-panels.md) |
 | CornerPresentation | `CornerPresentation` | [corner](state-machines/corner.md) |
 | CornerKeys window side | `CornerKeys` | [corner](state-machines/corner.md) |
