@@ -13,7 +13,7 @@ why Codex answers too. `docs/live-ink.md` has the rest of live ink's rules, and
 | Codex's process, its switches and its isolation check | `CodexDriver.swift`, `CodexIsolation.swift` |
 | Whether each can answer, which live ink, Settings and setup all read | `ResponderStatus.swift`, from each driver's `availability()` and `problem(_:)` |
 | Codex's sign-in | `CodexSignIn.swift`, and its row in Settings and setup in `ResponderStatus.swift` |
-| The note's target and its menu | `LiveNoteTarget.swift`, `LiveNotePopover.swift` |
+| The note's target and its menu | `LiveNoteTarget.swift`, `LiveNotePopover+Targets.swift` |
 | Where the note's target starts (`docs/live-ink-sessions.md`) | `DestinationChoice+LiveNote.swift`, `LiveInk+NoteStart.swift`, `LivePageServer.swift` |
 | The prompt both share, and how much of a reply is shown | `LiveResponderPrompt.swift`, `LiveAnswerReply.swift` |
 

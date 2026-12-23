@@ -8,7 +8,7 @@ Owner: `LiveAsks.swift`, a value held as `LiveInk.asks` (`LiveInk.swift`) and dr
 
 Tracks every ask from the moment ink is sent until its answer is closed. `LiveInk` sends it events and runs the effects it returns. An ask goes either to a responder (an agent process Vignette runs) or, for a `toSession` ask, to a session through Send.
 
-**States**: each ask has `Ask.Phase` (`LiveAsks.swift`):
+**States**: each ask has `Ask.Phase` (`LiveAsks+Ask.swift`):
 - `looking`: the packet (ink, note, picture) is being taken.
 - `waiting`: has its packet, queued behind an earlier responder ask.
 - `asking`: with the responder, or pending in it.

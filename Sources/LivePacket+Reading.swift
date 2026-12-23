@@ -1,0 +1,64 @@
+import AppKit
+import Vision
+
+extension LivePacket {
+    // MARK: Pieces
+
+    /// Vision's lines, in reading order: top to bottom, and left to right within a row.
+    static func read(_ image: CGImage) -> [Line] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        let handler = VNImageRequestHandler(cgImage: image)
+        try? handler.perform([request])
+        let found = (request.results ?? []).compactMap { observation -> (VNRecognizedText, CGRect)? in
+            guard let text = observation.topCandidates(1).first, text.confidence > 0.3 else { return nil }
+            let box = observation.boundingBox
+            return (text, CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height))
+        }
+        let rowHeight = (found.map(\.1.height).sorted().dropFirst(found.count / 2).first ?? 0.01) / 2
+        let ordered = found.sorted { a, b in
+            let rowA = (a.1.midY / rowHeight).rounded(), rowB = (b.1.midY / rowHeight).rounded()
+            return rowA == rowB ? a.1.minX < b.1.minX : rowA < rowB
+        }
+        return ordered.enumerated().map { index, item in
+            let text = item.0
+            return Line(id: "t\(index + 1)", read: text.string, box: item.1) { range in
+                (try? text.boundingBox(for: range)?.boundingBox).map { CGRect(x: $0.minX, y: 1 - $0.maxY, width: $0.width, height: $0.height) }
+            }
+        }
+    }
+
+    /// Where the image's lines of text are, in fractions from its top-left. Vision's fast level
+    /// without language correction: on a window of the demo it found 53 of the 55 lines the accurate
+    /// level read, in 19 ms rather than 218, where text rectangle detection found 23.
+    static func textBoxes(_ image: CGImage) -> [CGRect] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .fast
+        request.usesLanguageCorrection = false
+        try? VNImageRequestHandler(cgImage: image).perform([request])
+        return (request.results ?? []).map { CGRect(x: $0.boundingBox.minX, y: 1 - $0.boundingBox.maxY, width: $0.boundingBox.width,
+                                                    height: $0.boundingBox.height) }
+    }
+
+    /// Vision on a small blank image, so both levels' models are loaded before the first ink: the
+    /// accurate level's first call took 300 to 480 ms, and later ones 100 to 170 ms for a window, and
+    /// the fast level's first glance took 250 to 300 ms against 20 ms after.
+    static func warmUp() {
+        Task.detached(priority: .utility) {
+            guard let context = CGContext(data: nil, width: 240, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 240, height: 48))
+            // A word to find: on a blank image Vision skips the recognizer, which stays unloaded.
+            let words = NSAttributedString(string: "Ask about this", attributes: [
+                .font: CTFontCreateUIFontForLanguage(.system, 22, nil)!, .foregroundColor: CGColor(gray: 0, alpha: 1),
+            ])
+            context.textPosition = CGPoint(x: 12, y: 16)
+            CTLineDraw(CTLineCreateWithAttributedString(words), context)
+            if let image = context.makeImage() {
+                _ = read(image)
+                _ = textBoxes(image)
+            }
+        }
+    }
+}

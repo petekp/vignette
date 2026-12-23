@@ -50,13 +50,13 @@ final class LiveInk {
     /// Withdraws a note sent to a session that is still in its grace (Don't send), by its request id.
     var unsendNote: ((String) -> Void)?
     /// The × that dismisses an answer, shown while the pointer is over its note, and the ask it ends.
-    private var dismissButton: LiveDismissButton?
-    private var dismissing: LiveAsks.Ask.ID?
+    var dismissButton: LiveDismissButton?
+    var dismissing: LiveAsks.Ask.ID?
     /// Each answer's actions, under its reply while it is on the screen, by its ask.
     var actionsPanels: [LiveAsks.Ask.ID: LiveAnswerActions] = [:]
-    private var pointerWatch: [Any] = []
-    private var replyWatch: NSObjectProtocol?
-    private var focusRun: FocusRun?
+    var pointerWatch: [Any] = []
+    var replyWatch: NSObjectProtocol?
+    var focusRun: FocusRun?
     /// The packet for the ink the note is open on, captured when it opened, so its text can move
     /// the note clear of the window's text and the ask need not capture again.
     var prepared: (ink: Set<Mark.ID>, plan: LivePacket.Plan, packet: Task<LivePacket, Error>, glance: Task<LivePacket.Glance?, Never>)?
@@ -832,120 +832,6 @@ final class LiveInk {
         }
     }
 
-    // MARK: Dismissing and actions
-
-    /// A reply's popover while it is up, and its body in global top-left points.
-    typealias ShownReply = (popover: ReplyPopover, note: CGRect)
-
-    /// `ask`'s reply, while it is up.
-    func shownReply(of ask: LiveAsks.Ask) -> ShownReply? {
-        guard let say = ask.say, asks.answer(of: say.id) == ask.id, !asks.isFinishing(say.id),
-              let popover = windows.popover(of: say.id) ?? surfaces.lazy.compactMap({ $0.overlay.popover(of: say.id) }).first,
-              let note = popover.globalFrame
-        else { return nil }
-        return (popover, note)
-    }
-
-    /// The replies that are up, by their asks.
-    func shownReplies() -> [LiveAsks.Ask.ID: ShownReply] {
-        Dictionary(uniqueKeysWithValues: asks.asks.compactMap { ask in shownReply(of: ask).map { (ask.id, $0) } })
-    }
-
-    /// Whether some ask's reply is an answer on the screen, in sight or not.
-    private var hasReply: Bool { asks.asks.contains { ask in ask.say.map { asks.answer(of: $0.id) == ask.id } ?? false } }
-
-    /// Follows the pointer for as long as an answer is up, in sight or not, to show the × over the
-    /// reply it is on, and keeps each answer's actions at its reply's foot as its window moves.
-    private func watchPointer() {
-        guard pointerWatch.isEmpty else { return }
-        // The reply's popover can move with its window, or fade, while the pointer is still.
-        replyWatch = NotificationCenter.default.addObserver(forName: .liveReplyChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pointerMoved() }
-        }
-        let moved: (NSEvent) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.pointerMoved() } }
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: moved) {
-            pointerWatch.append(global)
-        }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved], handler: { event in moved(event); return event }) {
-            pointerWatch.append(local)
-        }
-    }
-
-    private func stopWatchingPointer() {
-        pointerWatch.forEach(NSEvent.removeMonitor)
-        pointerWatch = []
-        replyWatch.map(NotificationCenter.default.removeObserver)
-        replyWatch = nil
-        hideDismissButton()
-        for id in actionsPanels.keys { hideActions(of: id) }
-    }
-
-    private func pointerMoved() {
-        let replies = shownReplies()
-        showActions(replies)
-        guard !isInking else { return hideDismissButton() }
-        let mouse = NSEvent.mouseLocation
-        let point = CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y)
-        let under = Self.dismissTarget(at: point, in: asks, replies: replies, dismissing: dismissing,
-                                       buttonFrame: dismissButton?.globalFrame)
-        guard let under else { return hideDismissButton() }
-        let note = under.reply.note
-        if let dismissButton, dismissing == under.id {
-            under.reply.popover.carry(dismissButton)
-            dismissButton.place(at: CGPoint(x: note.maxX, y: note.minY))
-        } else {
-            hideDismissButton()
-            let button = LiveDismissButton(at: CGPoint(x: note.maxX, y: note.minY), over: under.reply.popover)
-            let id = under.id
-            button.onClick = { [weak self] in
-                Log.write("[live-ink] answer dismissed by its × id=\(id)")
-                self?.closeAnswer(id)
-            }
-            dismissButton = button
-            dismissing = id
-        }
-    }
-
-    func hideDismissButton() {
-        dismissButton?.hide()
-        dismissButton = nil
-        dismissing = nil
-    }
-
-    /// Shows each answer's buttons in the room kept at its reply's foot, or moves them there, and hides
-    /// those whose reply is not among `replies`.
-    private func showActions(_ replies: [LiveAsks.Ask.ID: ShownReply]) {
-        for id in actionsPanels.keys where replies[id] == nil { hideActions(of: id) }
-        for ask in asks.asks where ask.phase == .answered {
-            guard let shown = replies[ask.id] else { continue }
-            let reply = shown.popover, note = shown.note
-            let insets = ReplyContent.insets
-            let corner = CGPoint(x: note.minX + insets.left, y: note.maxY - insets.bottom - LiveAnswerActions.height)
-            let width = note.width - insets.left - insets.right
-            if let panel = actionsPanels[ask.id] {
-                reply.carry(panel)
-                panel.place(at: corner, width: width)
-                continue
-            }
-            let id = ask.id
-            let panel = LiveAnswerActions(ask.actions, answerer: NoteBadge.label(for: ask.say?.agentName), at: corner, width: width,
-                                          over: reply, draft: ask.draft)
-            panel.onPick = { [weak self] action in self?.respond(action, by: .action(action), to: id) }
-            panel.onReply = { [weak self] words in self?.respond(words, by: .reply, to: id) }
-            let replyID = ask.say?.id
-            panel.onDraft = { [weak self] words in _ = self?.asks.reduce(.drafted(words, reply: replyID)) }
-            panel.onPoint = { [weak self] action in self?.point(at: action, of: id) }
-            panel.onEscape = { [weak self] in self?.escape() }
-            actionsPanels[id] = panel
-        }
-    }
-
-    func hideActions(of id: LiveAsks.Ask.ID) {
-        guard let panel = actionsPanels.removeValue(forKey: id) else { return }
-        point(at: nil, of: id)
-        panel.hide()
-    }
-
     // MARK: Answering
 
     /// Vignette says why ask `id`, with no conversation, failed: in a reply hung from the ink it asked
@@ -1041,7 +927,6 @@ final class LiveInk {
         return notDrawn
     }
 
-
     /// Hears clicks anywhere while steps wait, since the click on a step goes to the app under it.
     private func watchStepClicks() {
         guard stepClicks == nil else { return }
@@ -1090,182 +975,6 @@ final class LiveInk {
 
     /// How long the app gets to answer a step's click before the next step draws.
     private static let stepPause: TimeInterval = 0.35
-
-    // MARK: Pulling focus
-
-    /// The agent pulling focus: an answer's focus marks, each with its label, shown one stop at a time.
-    private struct FocusRun {
-        let id = UUID()
-        /// The ask whose answer it is.
-        let ask: LiveAsks.Ask.ID
-        var stops: [[Mark]]
-        let holds: [TimeInterval]
-        let window: CGWindowID
-        /// Where the reply hangs at each stop after the first, by the stop's focus mark's id.
-        let replies: [Mark.ID: PopoverPlace]
-        var index = -1
-        var timer: Timer?
-        var watch: [Any] = []
-        /// The pointer when the focus came in, in AppKit's global coordinates.
-        var origin: CGPoint?
-    }
-
-    /// Captures the window the answer is on and pulls focus to each of `stops` in turn, for as long as
-    /// the reply's sentence about it takes to read (`Focus.holds`).
-    private func pullFocus(_ stops: [[Mark]], window: CGWindowID?, say: String, replies: [Mark.ID: PopoverPlace], for ask: LiveAsks.Ask.ID) {
-        guard !stops.isEmpty else { return }
-        // One answer's steps or focus at a time: an earlier answer's tour ends as this one's begins.
-        letGoOfTour(because: "replaced")
-        guard let window else {
-            Log.write("[live-ink] focus skipped: the answer is on no window; drawn as circles")
-            return showUnfocused(stops, window: nil, for: ask)
-        }
-        let run = FocusRun(ask: ask, stops: stops, holds: Focus.holds(for: say, stops: stops.count), window: window, replies: replies)
-        focusRun = run
-        let zooms = stops.compactMap { $0.first?.focus?.zoom }
-        let rack = zooms.contains(false), loupe = zooms.contains(true)
-        let started = Date()
-        Task { @MainActor [weak self] in
-            do {
-                let capture = try await LivePacket.capture(window: window)
-                let picture = await Task.detached(priority: .userInitiated) {
-                    FocusPicture.make(capture.image, frame: capture.frame, rack: rack, loupe: loupe)
-                }.value
-                guard let self, self.focusRun?.id == run.id else { return }
-                guard let picture else {
-                    self.focusRun = nil
-                    Log.write("[live-ink] error focus picture; drawn as circles")
-                    return self.showUnfocused(stops, window: window, for: ask)
-                }
-                Log.write("[live-ink] focus ready ms=\(Int(Date().timeIntervalSince(started) * 1000)) stops=\(stops.count)")
-                self.focusRun?.stops = stops.map { stop in
-                    stop.map { mark in
-                        var mark = mark
-                        mark.focus?.show(picture)
-                        return mark
-                    }
-                }
-                self.nextFocus()
-            } catch {
-                Log.write("[live-ink] error focus \(error); drawn as circles")
-                guard let self, self.focusRun?.id == run.id else { return }
-                self.focusRun = nil
-                self.showUnfocused(stops, window: window, for: ask)
-            }
-        }
-    }
-
-    /// Focus could not be pulled, so each stop shows at once as a circle round its target, with its
-    /// label, rather than not at all. A stop keeps its id, which the answer's actions name.
-    private func showUnfocused(_ stops: [[Mark]], window: CGWindowID?, for ask: LiveAsks.Ask.ID) {
-        let marks = stops.joined().map { mark -> Mark in
-            guard let focus = mark.focus else { return mark }
-            var circle = mark
-            circle.geometry = LiveAnswerLayout.circle(around: focus.target)
-            circle.focus = nil
-            return circle
-        }
-        _ = asks.reduce(.answerShown(Set(marks.map(\.id)), for: ask))
-        drawingOn.formUnion(marks.map(\.id))
-        put(marks, window: window, for: ask)
-    }
-
-    /// Shows the next stop, and lets the one before go once the new one is mostly in, so the old target
-    /// blurs and then the new one sharpens. The reply moves to hang from each stop, and the window's
-    /// other marks fade (`lightStop`). After the last stop, lets go.
-    private func nextFocus() {
-        guard var run = focusRun else { return }
-        let previous = run.index >= 0 ? run.stops[run.index] : []
-        run.index += 1
-        guard run.index < run.stops.count else { return letGoOfFocus(because: "read") }
-        let stop = run.stops[run.index]
-        run.origin = run.origin ?? NSEvent.mouseLocation
-        run.timer = Timer.scheduledTimer(withTimeInterval: run.holds[run.index], repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.nextFocus() }
-        }
-        focusRun = run
-        _ = asks.reduce(.answerShown(Set(stop.map(\.id)), for: run.ask))
-        drawingOn.formUnion(stop.map(\.id))
-        if let place = stop.first.flatMap({ run.replies[$0.id] }), var reply = asks.ask(run.ask)?.say, case .text(var words) = reply.geometry,
-           asks.answer(of: reply.id) == run.ask {
-            words.origin = place.body.origin
-            reply.geometry = .text(words)
-            reply.popover = place
-            _ = asks.reduce(.replyRedrawn(reply))
-            put(stop + [reply], window: run.window, for: run.ask)
-        } else {
-            put(stop, window: run.window, for: run.ask)
-        }
-        lightStop(stop, leaving: previous, on: run.window, reply: asks.ask(run.ask)?.say?.id)
-        Log.write("[live-ink] focus stop=\(run.index + 1)/\(run.stops.count) zoom=\(stop.first?.focus?.zoom ?? false) hold=\(String(format: "%.1f", run.holds[run.index]))")
-        watchFocus()
-        guard !previous.isEmpty else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Focus.fade * Focus.overlap * Settings.shared.motionScale) { [weak self] in
-            self?.dropFocus(previous)
-        }
-    }
-
-    /// Lets the focus go: the stop on the screen fades out, and the rest of the tour is dropped.
-    func letGoOfFocus(because reason: String) {
-        guard let run = focusRun else { return }
-        focusRun = nil
-        run.timer?.invalidate()
-        run.watch.forEach(NSEvent.removeMonitor)
-        if run.stops.indices.contains(run.index) { dropFocus(run.stops[run.index]) }
-        let all = Set(windows.marks.filter { $0.window == run.window }.map(\.mark.id))
-        windows.light(all, among: all)
-        Log.write("[live-ink] focus let go because=\(reason)")
-    }
-
-    /// While a stop shows, the window's other marks fade to a fifth, so nothing else draws the eye:
-    /// all but the stop, the reply, and the person's ink on the stop's target or round it. Ink that
-    /// only grazes the target, as a loop round the line below does, fades. The stop `leaving` keeps
-    /// its strength, since it is handing over to this one.
-    private func lightStop(_ stop: [Mark], leaving: [Mark], on window: CGWindowID, reply: Mark.ID?) {
-        let shown = windows.marks.filter { $0.window == window }.map(\.mark)
-        let ids = Set(stop.map(\.id))
-        let target = shown.first { ids.contains($0.id) }?.focus?.target ?? .null
-        let handing = Set(leaving.map(\.id))
-        let onTarget = { (ink: CGRect) in
-            target.insetBy(dx: -8, dy: -6).contains(CGPoint(x: ink.midX, y: ink.midY)) || ink.contains(CGPoint(x: target.midX, y: target.midY))
-        }
-        let lit = shown.filter { mark in
-            ids.contains(mark.id) || handing.contains(mark.id) || mark.id == reply
-                || (!mark.agent && !asks.isAnswer(mark.id) && mark.shapeExtent.map(onTarget) == true)
-        }
-        windows.light(Set(lit.map(\.id)), among: Set(shown.map(\.id)))
-    }
-
-    private func dropFocus(_ stop: [Mark]) {
-        let ids = Set(stop.map(\.id)).intersection(asks.answerMarks)
-        guard !ids.isEmpty else { return }
-        remove(ids)
-        showMarks()
-    }
-
-    /// Lets the focus go when the person takes over: a key, a click, a scroll, or the pointer moving
-    /// `Focus.pointerReach` from where it was when the focus came in.
-    private func watchFocus() {
-        guard var run = focusRun, run.watch.isEmpty else { return }
-        let heard: (NSEvent) -> Void = { [weak self] event in MainActor.assumeIsolated { self?.focusHeard(event) } }
-        let kinds: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .mouseMoved]
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: kinds, handler: heard) { run.watch.append(global) }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: kinds, handler: { heard($0); return $0 }) { run.watch.append(local) }
-        focusRun = run
-    }
-
-    private func focusHeard(_ event: NSEvent) {
-        guard let run = focusRun, run.index >= 0 else { return }
-        switch event.type {
-        case .mouseMoved:
-            let mouse = NSEvent.mouseLocation
-            guard let origin = run.origin, hypot(mouse.x - origin.x, mouse.y - origin.y) > Focus.pointerReach else { return }
-            letGoOfFocus(because: "pointer")
-        case .keyDown: letGoOfFocus(because: "key")
-        case .scrollWheel: letGoOfFocus(because: "scroll")
-        default: letGoOfFocus(because: "click")
-        }
-    }
 
     /// Vignette says why in the conversation's row, or in a reply hung from the ink.
     private func failed(_ failure: LiveResponder.Failure, for id: LiveAsks.Ask.ID) {
@@ -1346,7 +1055,7 @@ final class LiveInk {
     /// With `eachOnItsWindow`, for an answer about a picture of an area of the screen, each pointing
     /// mark goes on the window under it, a reply or a label on the window of the mark it hangs from or
     /// names, and any other text on the leader's window.
-    private func put(_ placed: [Mark], window windowID: CGWindowID?, eachOnItsWindow: Bool = false, for id: LiveAsks.Ask.ID) {
+    func put(_ placed: [Mark], window windowID: CGWindowID?, eachOnItsWindow: Bool = false, for id: LiveAsks.Ask.ID) {
         let leaderTarget = asks.ask(id)?.leader.flatMap(windows.window(of:)).flatMap(windows.target(id:))
         let shared = windowID.flatMap(windows.target(id:)) ?? leaderTarget
         let active = activeSurfaces()

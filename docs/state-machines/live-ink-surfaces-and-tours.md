@@ -95,7 +95,7 @@ The order in the table is the order of `next`: when two things are open, the ear
 
 ### FocusRun, the focus tour (implicit)
 
-Owner: `LiveInk.swift` (`FocusRun`), `pullFocus`, `nextFocus`, `letGoOfFocus`. Tests: `LiveInkTests.testATourHoldsEachStopForItsSentence` covers only `Focus.holds`.
+Owner: `LiveInk+Focus.swift` (`FocusRun`), `pullFocus`, `nextFocus`, `letGoOfFocus`. Tests: `LiveInkTests.testATourHoldsEachStopForItsSentence` covers only `Focus.holds`.
 
 A focus tour dims a window's other marks and shows an answer's stops one at a time. `pullFocus` is called from the answer code, which is covered in the asks area.
 
@@ -193,7 +193,7 @@ Captures speech while the chord is held and a short time after, and turns it int
 
 ### LiveWindows Tracked (implicit)
 
-Owner: `LiveWindows.swift`; per window `Tracked`; `update`. Tests: `LiveInkTests` covers `fits` (`testAMarkPastAShrunkWindowsEdgeNoLongerFits`, `testAnArrowFitsByItsHeadNotItsTail`, `testAReplyHangingPastTheWindowStillFits`); `LiveWindowsLiftTests` covers when an overlay is lifted as the keys go back or its app comes forward.
+Owner: `LiveWindows.swift` and `LiveWindows+Tick.swift`; per window `Tracked`; `update`. Tests: `LiveInkTests` covers `fits` (`testAMarkPastAShrunkWindowsEdgeNoLongerFits`, `testAnArrowFitsByItsHeadNotItsTail`, `testAReplyHangingPastTheWindowStillFits`); `LiveWindowsLiftTests` covers when an overlay is lifted as the keys go back or its app comes forward.
 
 Pins marks to the windows they were drawn on, so marks move, fade and leave with the window. A display link drives it: 10 Hz when idle, display rate while a window is moving.
 

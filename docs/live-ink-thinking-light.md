@@ -1,7 +1,7 @@
 # The thinking light
 
 Part of live ink (`docs/live-ink.md`). The code is `LiveThinkingLight.swift` (the band and the
-sheen), `LiveRimLight.swift` (the rim) and `LiveMarksLayer.think` in `LiveInkOverlay.swift`, which
+sheen), `LiveRimLight.swift` (the rim) and `LiveMarksLayer.think` in `LiveMarksLayer+Finish.swift`, which
 lays and removes them.
 
 While an ask waits, for the responder or for its turn, the ink and the note it is about carry the

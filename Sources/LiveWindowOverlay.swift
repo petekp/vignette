@@ -1,0 +1,70 @@
+import AppKit
+import QuartzCore
+
+/// The overlay of one window with marks: clear, borderless, at the normal level, ordered just above
+/// its window, never taking a press, and shown in captures as the screen's overlay is.
+@MainActor
+final class WindowOverlay: NSPanel {
+    let marks: LiveMarksLayer
+    private let content: FlippedView
+    /// The window's top-left in the overlay, where the marks' coordinates start.
+    private var windowOffset = CGVector.zero
+
+    init(target: CGWindowID) {
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        marks = LiveMarksLayer(scale: scale)
+        content = FlippedView(frame: .zero)
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        level = .normal
+        ignoresMouseEvents = true
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        animationBehavior = .none
+        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        content.wantsLayer = true
+        contentView = content
+        content.layer?.addSublayer(marks)
+        marks.host = content
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    /// Leaves its window first: a window orders its children back in whenever it is ordered in.
+    override func close() {
+        parent?.removeChildWindow(self)
+        super.close()
+    }
+
+    /// The marks are laid out from the frame `place` asks for, so the overlay takes it as asked. AppKit
+    /// would move a frame that reaches above the menu bar down below it, and the marks with it.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    /// Covers `extent`, in global top-left points, with the marks' coordinates starting at the
+    /// window's top-left, `window`.
+    func place(over window: CGRect, extent: CGRect) {
+        let scale = screen?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        if marks.contentsScale != scale { marks.contentsScale = scale }
+        windowOffset = CGVector(dx: window.minX - extent.minX, dy: window.minY - extent.minY)
+        setFrame(StateReport.fromTopLeft(extent, primaryHeight: StateReport.primaryHeight), display: false)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        marks.position = CGPoint(x: windowOffset.dx, y: windowOffset.dy)
+        CATransaction.commit()
+        marks.placePopovers()
+    }
+
+    /// Moves with the window, keeping its size and the marks where they are in it.
+    func move(over window: CGRect) {
+        let origin = CGPoint(x: window.minX - windowOffset.dx, y: window.minY - windowOffset.dy)
+        let appKit = StateReport.fromTopLeft(CGRect(origin: origin, size: frame.size), primaryHeight: StateReport.primaryHeight)
+        setFrameOrigin(appKit.origin)
+    }
+
+    private final class FlippedView: NSView {
+        override var isFlipped: Bool { true }
+    }
+}
