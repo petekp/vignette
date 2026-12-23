@@ -51,8 +51,9 @@ the pins' rules are in `pins.md`.
   the accent colour is blended toward white by `ui.pinTagDarkLift`, since the plain one has too little
   contrast there (`CommentWords.tagColor`). The post button keeps the plain accent colour. An `@` that
   stops counting as the person types on loses its highlight. The person's posted comments show their
-  tags the same way, in the words' own muted colour on a resolved pin. With no session the comment
-  would go to (`PinLiveComments.agent` nil) nothing is highlighted or offered.
+  tags the same way, in the words' own muted colour on a resolved pin. The agent is the
+  one of the session picked by hand in the bar, else of the session the comment would go to
+  (`live-comments.md`). With neither (`PinLiveComments.agent` nil) nothing is highlighted or offered.
 - After an `@` that tags the agent, the field offers the rest of the agent's name, in the tag's look at
   `ui.pinTagOfferOpacity` of its colour (`CommentTarget.completion`, `ComposerEditor`). Typing the name matches
   along, in any case, and any other character drops the offer. Tab accepts it, with a space after it, and

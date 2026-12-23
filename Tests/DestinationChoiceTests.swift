@@ -12,9 +12,29 @@ final class DestinationChoiceTests: XCTestCase {
 
     private func send(_ list: [AgentDestination], kept: AgentDestination?, complete: Bool = true, fresh: Bool = true,
                       herdr: HerdrFocus? = nil, cameFrom: (client: AgentClient, shown: String?)? = nil,
-                      last: DestinationChoice.LastSession? = nil) -> DestinationChoice.Answer {
+                      last: DestinationChoice.LastSession? = nil, unsentPick: AgentAddress? = nil) -> DestinationChoice.Answer {
         DestinationChoice.choose(.init(destinations: list, complete: complete, fresh: fresh, herdr: herdr),
-                                 for: .send(cameFrom: cameFrom, kept: kept, last: last))
+                                 for: .send(cameFrom: cameFrom, kept: kept, last: last, unsentPick: unsentPick))
+    }
+
+    func testSendStartsOnTheImagesUnsentPickBeforeEverythingAndAsUsualOnceThatSessionIsGone() {
+        let a = Self.claude("a"), b = Self.claude("b"), c = Self.claude("c"), thread = Self.codex("t")
+        for showedIt in [true, false] {
+            let answer = send([a, b, c], kept: c, herdr: Self.focusOnB, last: .init(address: a.address, showedIt: showedIt), unsentPick: b.address)
+            XCTAssertEqual(answer.pick?.id, "b")
+            XCTAssertEqual(answer.pick?.focus, .picked)
+        }
+        let last = DestinationChoice.LastSession(address: a.address, showedIt: false)
+        let early = send([b], kept: c, complete: false, fresh: false, last: last, unsentPick: b.address)
+        XCTAssertTrue(early.decided)
+        XCTAssertEqual(early.pick?.id, "b")
+        for fresh in [true, false] {
+            let waiting = send([a, b], kept: b, complete: !fresh, fresh: fresh, last: last, unsentPick: thread.address)
+            XCTAssertFalse(waiting.decided)
+            XCTAssertNil(waiting.pick)
+        }
+        XCTAssertEqual(send([a, b], kept: b, last: last, unsentPick: thread.address).pick?.id, "a")
+        XCTAssertEqual(send([a, b], kept: a, last: .init(address: thread.address, showedIt: false), unsentPick: b.address).pick?.id, "b")
     }
 
     func testSendStartsOnTheImagesLastSessionBeforeTheKeptPick() {

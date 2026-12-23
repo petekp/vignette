@@ -5,7 +5,7 @@ or one that tags the agent. Its rules are in `docs/rules/live-comments.md`. The 
 
 ### A delivery (implicit)
 
-Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `fileRemoved`); `PinCommentDeliveries+Store.swift` (`load`, `save`); `PinCommentDeliveries+Lookups.swift` (`sharedPins`, `known`, `heardComments`, `shown`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`, `sessionHas`, `remember`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentChangeTests`, `CommentDeliveryTests`, `CommentDraftTests`.
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `fileRemoved`); `PinCommentDeliveries+Store.swift` (`load`, `save`); `PinCommentDeliveries+Lookups.swift` (`sharedPins`, `known`, `heardComments`, `shown`, and the session a change goes to: `candidates`, `tagsPick`, `takesBackPick`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`, `sessionHas`, `remember`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentChangeTests`, `CommentDeliveryTests`, `CommentDraftTests`, `CommentPickTests`.
 
 One line of comment changes for one screenshot and one session, from its first change to its last answer. A comment on a draft pin that tags no agent never gets a hold: it stays on the pin for Send or Reply (`docs/adr/0038-a-draft-pins-comments-wait-for-send.md`).
 
@@ -18,6 +18,7 @@ One line of comment changes for one screenshot and one session, from its first c
 | none | `add` with no hold for the screenshot and session | held | a timer of `ui.sendGraceSeconds`; `[comments] held` |
 | none | an undo brings back a comment, or its pin, after a delete no line carried, and the session already has its words (`sessionHas`: the newest live line that did not fail, or Send or Reply, to it about the comment carried them) | none | no post goes |
 | held | `update` edits or deletes a pending comment | held or none | Match the screenshot and comment id before choosing a session. Merge into the original hold, keeping its deadline. |
+| held | on a shared pin, a comment some session already had, held because an edit tagged the hand pick, loses the tag or is deleted | held or none | `update` takes it out (`HeldChanges.takeOut`), and the change then goes where the comment was before. |
 | held | another change for the same session and screenshot | held | `HeldChanges.add` merges the change and keeps the deadline. |
 | held | a post that tags the agent on a draft pin is deleted, or an edit or undo takes its tag out | held or none | With no other tag on the pin held, the drafts it took along and the pin's later posts, Resolves and Reopens leave with it (`HeldChanges.retag`, `Reason.heldTag`), so the pin stays a draft pin. With another tag held, an untagged comment stays as one of that tag's. |
 | held | a comment whose deletion is held is posted again (an undo) | held | The held deletion becomes an edit with its words, so the line never says both. |
@@ -49,6 +50,8 @@ Every change of state calls `changed`, which reaches an open popover on that scr
 - A held change on a draft pin goes only while a post that tags the agent on that pin is held with it. Checked by: `CommentDraftTests` (the deleted and the undone tag).
 - A comment's words go at most once per post: the diff counts a comment once, a post deleted inside the grace never goes, and an undo that brings back words the session has is no post. Checked by: `CommentChangeTests`, `CommentDeliveryTests`, `CommentDraftTests.testUndoingTheDeleteOfACommentOrPinThatWentWithSendSendsNothing`.
 - An edit, delete, Resolve or Reopen goes only to a session that knows the comment or the pin (`CommentTarget.knows`). Checked by: `CommentChangeTests`, `CommentDeliveryTests`.
+- A post or edit that tags the hand pick's agent goes to the hand pick or to no session, and an untagged comment never follows it to another agent's pin. Checked by: `CommentPickTests`.
+- What follows a comment that went to a hand pick, on a pin no agent commented on, goes to that session or to none, until a Send or Reply carries the pin to another (`Delivery.picks`, stored with the delivery). Checked by: `CommentPickTests.testWhatFollowsACommentToAPickedSessionStaysWithItUntilTheScreenshotIsSentElsewhere`.
 - The working row shows only for the turn after the line went in. A turn already running when the line went in reads `waiting` while the line sits in the Claude Code inbox (`ClaudeCodeConnection.turn`), and a Codex line is watched for its turn only once the thread took it. Checked by: `CommentDeliveryTests.testTheWorkingRowShowsForTheTurnThatStartsAfterTheLineWentIn`.
 
 - Send and Reply leave out a comment only when the newest delivery to that session that carried it or said it was deleted, a failed one aside, is `sent` and carried its current words, and no kept Send or Reply to that session carried other words, whatever its time (`heard`, `sends`). A record without words counts as not heard, and a Send's own words never count as heard. Checked by: `CommentDraftTests`, `CommentDeliveryTests.testDeliveriesAreReadBackAfterARelaunchFollowARenameAndGoWithTheFile`.
@@ -70,7 +73,7 @@ A comment that tags an agent while no session of that agent is running. It is ke
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| none | `update` with a tag and no running session | refused | `refuse`; `[comments] not sent`; `changed` |
+| none | `update` with a tag and no running session, or a hand pick that is not running | refused | `refuse`; `[comments] not sent`; `changed` |
 | refused | `update` changes the comment again | none, or refused again | Any change clears it first. A post or edit still tagged with no session running refuses again. |
 | refused | a hold takes the comment (`add`) | none | the hold's state shows |
 | refused | Send or Reply stores a request that carries it (`sendCarried`) | none | `changed`; the words it carried are kept for `heard` (`remember`). A Send that fails before the request is stored leaves it. |

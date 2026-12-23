@@ -18,7 +18,7 @@ final class AnnotatorToolbar {
     var onDone: (() -> Void)?
     var onSend: ((AgentDestination) -> Void)?
     /// A session picked in the target's menu, before the bar applies it.
-    var onPick: (() -> Void)?
+    var onPick: ((AgentDestination) -> Void)?
     /// Esc in the message field: the keys go back to the editor.
     var onMessageEnd: (() -> Void)?
     /// A press on the bar, or the field losing the keys: typing in the message field next is a new

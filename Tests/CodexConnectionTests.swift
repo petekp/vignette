@@ -38,6 +38,7 @@ final class CodexConnectionTests: XCTestCase {
         XCTAssertEqual(SessionListing.readByID(kept: claude, cameFrom: (.codex, "s")), [.codex: ["s"]],
                        "Claude Code lists every session it runs")
         XCTAssertEqual(SessionListing.readByID(kept: nil, cameFrom: nil), [:])
+        XCTAssertEqual(SessionListing.readByID(kept: nil, cameFrom: nil, last: .codexThread(uuid: "l"), unsentPick: .codexThread(uuid: "p")), [.codex: ["p", "l"]])
     }
 
     func testThreadsReadByIdJoinTheListingWhateverTheirAgeOnlyWhenTheStoreHasThem() {

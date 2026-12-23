@@ -46,6 +46,11 @@ extension ScreenshotRequests {
         /// a pick, and in a record from before this field. The card reads its sends' picks from here, so
         /// a send taken back leaves none (ADR 0041).
         var picked: Decision.Picked? = nil
+        /// The session the person picked by hand in the bar for these words, or picked on the card
+        /// since. Nil when Vignette chose the session, once a send made since arrives, and in a record
+        /// from before this field. The card opens on it until the words arrive
+        /// (`ScreenshotRequests.unsentPick(of:)`).
+        var handPick: AgentAddress? = nil
 
         /// A pin a send carried: its `id`, and its comments' ids, oldest first.
         struct SentPin: Codable, Equatable {
@@ -68,6 +73,17 @@ extension ScreenshotRequests {
             case failed
             /// The person cleared it: no new reply is accepted, unpublished imports are cancelled.
             case cleared
+        }
+
+        /// Whether the client is known to have the line. False for `uncertain`, which nothing confirmed.
+        var arrived: Bool { status == .submitted || status == .cleared && reachedClient == true }
+
+        /// A send that arrived holds no pick for the card once it is cleared. One taken back out of the
+        /// session's queue, or `uncertain`, never confirmed its words went, so its pick stays.
+        mutating func clear(takenBack: Bool) {
+            if status == .submitted, !takenBack { handPick = nil }
+            if takenBack { reachedClient = nil }
+            status = .cleared
         }
 
         /// Whether a reply may still be accepted for this request.

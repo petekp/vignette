@@ -19,7 +19,8 @@ draft comments together.
 
 A comment that tags the session's agent with @, as in `@Claude`, goes at once with the pin's
 other draft comments, since the tag may be about them, and the pin is shared from then on. The
-tag says only "send now": the session is the one `CommentTarget.destination` picks, as before. A tag matches at the start of a word, in any case, and only the name of that
+tag says only "send now": the session was the one the comment would go to anyway, until the change of
+2026-12-22 below. A tag matches at the start of a word, in any case, and only the name of that
 session's agent. The tag stays in the words. Adding a tag while editing a draft comment posts it.
 A tag with no session running shows "Not sent" on the comment, with the reason. A draft looks
 like any comment. On a draft pin, the field's placeholder says the tag, as "Comment, or @Claude to
@@ -29,6 +30,11 @@ On 2026-12-21 Pete made `@` alone enough: "in comments, you should only need to 
 invoke the model". A bare `@` tags the agent when it starts or ends the comment, set off by a space. The field
 highlights it and offers the agent's name after it, and the placeholder reads "Comment, or @ to send
 now". The full name still counts anywhere.
+
+On 2026-12-22 Pete chose where a tagged comment goes after the person picks another session in the
+bar: "The session I picked". So the tag names the agent of the hand pick, and the comment goes to that
+session. The bar still chooses the session, and the tag still says only "send now". With no hand pick,
+nothing changed.
 
 Send and Reply leave a comment out of their line only when the same session last got its current
 words from a live line. The newest live line to that session that carried the comment or said it was

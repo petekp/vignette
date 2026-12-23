@@ -45,6 +45,8 @@ final class AnnotationController {
     /// Send or Reply handed the drawing to this agent session, with what the sent card calls it, the
     /// message typed in the bar, if any, and the option staged on a card that asks.
     var onSend: ((Screenshot, Drawing, AgentDestination, _ title: String, _ message: String?, _ picked: Decision.Picked?) -> Void)?
+    /// The person picked this session for the open image in the target's menu or with @.
+    var onPick: ((ScreenshotKey, AgentAddress) -> Void)?
     /// Cmd+C with nothing selected: this drawing's rendering goes on the clipboard.
     var onCopyDrawing: ((Screenshot, Drawing) -> Void)?
     /// Left or Right asked for the screenshot beside this one.
@@ -155,6 +157,7 @@ final class AnnotationController {
             panel.onCommandKey = { [weak self] event in self?.fieldCommand(event) ?? false }
         }
         toolbar.model.onOfferChanged = { [weak self] offer in self?.offerChanged(offer) }
+        toolbar.model.onHandPickChanged = { [weak self] in self?.editor.refreshLiveComments() }
         toolbar.onSend = { [weak self] destination in self?.editor.send(to: destination) }
         editor.onTool = { [weak self] tool in self?.toolbar.model.tool = tool }
         editor.pinUI.onCount = { [weak self] count in
@@ -193,7 +196,11 @@ final class AnnotationController {
             if let window = self?.window, !window.isKeyWindow { window.makeKey() }
         }
         editor.onKey = { [weak self] in self?.editorUntouched = false }
-        toolbar.onPick = { [weak self] in self?.editorUntouched = false }
+        toolbar.onPick = { [weak self] destination in
+            guard let self else { return }
+            editorUntouched = false
+            if let current { onPick?(current.key, destination.address) }
+        }
         toolbar.onClose = { [weak self] in self?.cancel(via: .bar) }
         editor.takesKey = { [weak self] key, modifiers in
             guard let toolbar = self?.toolbar, toolbar.model.focus != nil, modifiers.isSubset(of: .shift) else { return false }

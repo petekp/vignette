@@ -27,7 +27,7 @@ extension AnnotatorToolbar {
         Log.write("[send] picked \(destination.address.description) project=\(destination.detail) role=\(destination.role ?? "none")")
         if let menuLine { Log.write(menuLine) }
         // Before the pick changes the offer, which may offer the field the keys as on open.
-        onPick?()
+        onPick?(destination)
         withAnimation(Anim.spring(0.35 * Settings.shared.motionScale)) { model.pick(destination) }
         typeInMessage(caretAt: place)
     }

@@ -98,6 +98,7 @@ Three tables that must agree about one send: which card it was sent from, which 
 |---|---|---|---|
 | none | `requests.send` returns (`submit`) | `sentShots[id]` set | same main turn |
 | waiting | rename (`renameCards` `AppDelegate.swift`, `ScreenshotRequests.renamed`) | same, new key | Don't send reaches the renamed card |
+| cleared, holding an unsent pick (`Record.handPick`) | rename | same, new `sourceKey` | the renamed card opens on its pick |
 | waiting or handed over | `delivered` (`AppDelegate.swift`) or `cancelled` | `sentShots[id]` removed | — |
 | waiting | `released` | — | reads only |
 | waiting | `handOver` (`ScreenshotRequests.swift`), `.discard`, `.dropped` | `watchedTurns[id]` removed | — |

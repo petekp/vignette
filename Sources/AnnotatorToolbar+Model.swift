@@ -48,6 +48,9 @@ extension AnnotatorToolbar {
         /// The target is the image before's, kept while the bar stays up so Send does not leave it
         /// for the 60 to 90 ms the listing takes. The first answer that settles a target replaces it.
         private var carried = false
+        /// The session picked by hand for the image's unsent words, as the image opened. The target
+        /// settles on it while it runs (`DestinationChoice`).
+        private var unsentPick: AgentAddress?
         /// One more at each `begin`, so a menu pick lands only on the image whose menu it came from.
         private(set) var imageNumber = 0 { didSet { onSessionsChanged?() } }
         /// The `imageNumber` the target menu last opened on, the image its picks belong to.
@@ -143,11 +146,18 @@ extension AnnotatorToolbar {
         /// Called with the offer each time it changes, whatever changed it: an answer, a new image or a pick.
         var onOfferChanged: ((ToolbarOffer) -> Void)?
         private var reportedOffer = ToolbarOffer.copy
+        /// Called when `handPick` changes.
+        var onHandPickChanged: (() -> Void)?
+        private var reportedHandPick: AgentAddress?
         /// The sessions on offer changed, or the target, or the image they are for.
         var onSessionsChanged: (() -> Void)?
 
         private func reportOffer() {
             onSessionsChanged?()
+            if handPick != reportedHandPick {
+                reportedHandPick = handPick
+                onHandPickChanged?()
+            }
             let offer = self.offer
             guard offer != reportedOffer else { return }
             reportedOffer = offer
@@ -156,7 +166,10 @@ extension AnnotatorToolbar {
 
         /// A new image: nothing listed yet, and nothing picked. `carryingTarget`, when the bar is
         /// on screen for the image before, keeps that image's list and target until this one's settle.
-        func begin(replyTo: AgentDestination?, carryingTarget: Bool) {
+        /// An image with an unsent pick keeps neither: its words were written for another session.
+        /// `unsentPick` is the image's (`ScreenshotRequests.unsentPick(of:)`).
+        func begin(replyTo: AgentDestination?, carryingTarget: Bool, unsentPick: AgentAddress? = nil) {
+            self.unsentPick = unsentPick
             self.replyTo = replyTo
             imageNumber += 1
             focus = nil
@@ -164,7 +177,7 @@ extension AnnotatorToolbar {
             toolLetter = HeldToolLetter()
             listed = false
             picked = false
-            carried = carryingTarget && target != nil
+            carried = carryingTarget && target != nil && unsentPick == nil
             guard !carried else { return }
             listing = .nothingListed
             target = nil
@@ -192,12 +205,23 @@ extension AnnotatorToolbar {
 
         /// A hand pick, which also chooses to write to it: the field counts as pressed from here.
         func pick(_ destination: AgentDestination) {
-            target = destination
             picked = true
             carried = false
+            target = destination
             tookKeysOnOpen = false
         }
 
-        func isHandPick(_ destination: AgentDestination) -> Bool { picked && target?.id == destination.id }
+        func isHandPick(_ destination: AgentDestination) -> Bool {
+            guard !carried, let target, target.id == destination.id else { return false }
+            return picked || target.focus == .picked
+        }
+
+        /// The session picked by hand that Send goes to, or will once the target settles. Nil while
+        /// the bar replies to the image's own.
+        var handPick: AgentAddress? {
+            if case .reply = offer { return nil }
+            guard !carried, let target else { return unsentPick }
+            return isHandPick(target) ? target.address : nil
+        }
     }
 }
