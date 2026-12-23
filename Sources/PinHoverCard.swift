@@ -123,8 +123,10 @@ final class PinHoverCard: NSView {
     /// Opens `pin`'s card over `teardrop`, as the editor places it in `editor`'s coordinates, its gel
     /// tinted `tint`. The card covers the teardrop and its rim, and reaches the way the body
     /// faces from the tip, past the editor's frame if need be, or the other way on an axis where that would
-    /// leave the screen's visible frame and the other way would not.
-    func show(_ pin: Pin, teardrop: PinTeardrop, tint: PinGel.Tint, in editor: NSView) {
+    /// leave the screen's visible frame, or `stackRoom`, the part of it beside the stack's column, and the
+    /// other way would not. Beside the stack an open card keeps the way it faces while it fits, since the
+    /// column's edge moves as the picture zooms.
+    func show(_ pin: Pin, teardrop: PinTeardrop, tint: PinGel.Tint, room stackRoom: CGRect? = nil, in editor: NSView) {
         guard let window = editor.window else { return }
         let square = teardrop.square, orientation = teardrop.orientation
         closesAfterPress = false
@@ -136,7 +138,7 @@ final class PinHoverCard: NSView {
         watchPointer()
         let onScreen = window.convertToScreen(editor.convert(square, to: nil))
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: onScreen.midX, y: onScreen.midY)) }) ?? window.screen else { return }
-        let bounds = editor.convert(window.convertFromScreen(screen.visibleFrame), from: nil)
+        let bounds = stackRoom ?? editor.convert(window.convertFromScreen(screen.visibleFrame), from: nil)
         let words = Words(pin, now: Date()), ui = Settings.shared.data.ui, style = ui.markStyle.pin
         wearLook(ui)
         CATransaction.begin()
@@ -151,7 +153,8 @@ final class PinHoverCard: NSView {
         let body = square.insetBy(dx: -(rim + ui.pinHoverPastRim), dy: -(rim + ui.pinHoverPastRim))
         let size = measure(words, maker: pin.maker, width: max(ui.pinHoverWidth, body.width), least: body.height)
         let facesRight = orientation == .upRight || orientation == .downRight, facesUp = orientation == .upRight || orientation == .upLeft
-        var right = facesRight, up = facesUp
+        let opensAgain = stackRoom != nil && isOnScreen && shown != nil
+        var right = opensAgain ? !tipCorner.right : facesRight, up = facesUp
         if right, body.minX + size.width > bounds.maxX, body.maxX - size.width >= bounds.minX { right = false }
         else if !right, body.maxX - size.width < bounds.minX, body.minX + size.width <= bounds.maxX { right = true }
         if up, body.maxY - size.height < bounds.minY, body.minY + size.height <= bounds.maxY { up = false }

@@ -23,6 +23,15 @@ extension ThumbnailController {
         return layout.annotatorRoom(visibleFrame: v)
     }
 
+    /// The screen beside the column as it is drawn now, less the gap the annotator's frame keeps from
+    /// it, or nil with no column beside the editor. Narrower than `annotatorRoom`, whose strip fits the
+    /// column at its narrowest, while the frame leaves the column room to be wider.
+    var roomBesideStack: NSRect? {
+        guard visible, model.isStack, !steppedAside else { return nil }
+        let v = screen.visibleFrame
+        return NSRect(x: v.minX, y: v.minY, width: max(1, v.width - layout.margin - layout.columnWidth - ui.annotationToolbarGap), height: v.height)
+    }
+
     func annotatorRefitted(_ frame: NSRect) { annotationFrame = frame }
 
     /// The annotator's frame moved: a zoom step, or the fit it makes on its way out. The stack
