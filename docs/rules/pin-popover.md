@@ -62,6 +62,8 @@ the pins' rules are in `pins.md`.
   whatever closes the popover or edits another comment, since the `@` is highlighted. For those last the
   core holds the words with the name accepted (`EditorCore.Composer.offered`). The caret moving, the field
   losing the focus and an input method composing drop it. Deleting, undo and loading a comment to edit offer nothing.
+  A second after an `@` is typed, the log says what became of the name, without the person's words:
+  `[comments] typed @ agent=<client> offered=<bool> composing=<bool> shows=<bool> opacity=<n> went=<method> key=<bool>`.
 - The offered name is laid out in the field editor's text after the caret, so the field wraps and
   grows as it will once the name is accepted, but it is not one of the comment's words. Read the
   words from `ComposerField.words`, never `stringValue`, which holds the offer while the field is
