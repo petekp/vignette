@@ -233,4 +233,59 @@ extension UndoTimelineTests {
         XCTAssertEqual(editorOpen, "b.png")
         XCTAssertEqual(undoTitle, "Undo Open Drawing")
     }
+
+    private func waitOutPatience() { RunLoop.main.run(until: Date().addingTimeInterval(timeline.patience * 3)) }
+
+    func testKeysPressedWhileADeleteStallsAreDroppedWithOneBeepAndUndoWorksOnceItHasGone() {
+        stack("a.png", "b.png", "c.png")
+        timeline.trash([shot("a.png")])
+        holdsMoves = true
+        timeline.patience = 0.03
+        timeline.trash([shot("b.png")])
+        for _ in 0..<5 { timeline.undo() }
+        waitOutPatience()
+        XCTAssertEqual(beeps, 1)
+        finishMove()
+        XCTAssertEqual(held.count, 0)
+        XCTAssertEqual(column, ["c.png"])
+
+        holdsMoves = false
+        timeline.undo()
+        XCTAssertEqual(column, ["b.png", "c.png"])
+    }
+
+    func testAnUndoWhoseFilesNeverComeBackLeavesWhatWasDoneSinceUndoable() {
+        stack("a.png", "b.png", "c.png")
+        timeline.trash([shot("a.png")])
+        timeline.trash([shot("b.png")])
+        holdsMoves = true
+        timeline.patience = 0.03
+        timeline.undo()
+        waitOutPatience()
+        XCTAssertFalse(timeline.canRun(UndoTimeline.undoAction))
+        timeline.undo()
+        XCTAssertEqual(beeps, 1)
+        XCTAssertEqual(held.count, 1)
+
+        open("c.png")
+        timeline.undo()
+        XCTAssertNil(editorOpen)
+        XCTAssertEqual(beeps, 1)
+    }
+
+    func testAnUndoThatComesLatePutsItsCardBackAndIsNoRedoOnceAStepWasMade() {
+        for makesStep in [false, true] {
+            timeline.patience = 0.03
+            holdsMoves = false
+            stack("a.png", "b.png")
+            timeline.trash([shot("a.png")])
+            holdsMoves = true
+            timeline.undo()
+            waitOutPatience()
+            if makesStep { open("b.png") }
+            finishMove()
+            XCTAssertEqual(column, ["a.png", "b.png"])
+            XCTAssertEqual(timeline.canRun(UndoTimeline.redoAction), !makesStep)
+        }
+    }
 }

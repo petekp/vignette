@@ -99,6 +99,10 @@
 - A Cmd+Z or Shift+Cmd+Z whose step waits for files, or that follows a key that does, waits its turn
   (`UndoTimeline.waiting`). A step made meanwhile waits behind it, as the newer one. A key held down
   does not wait. A waiting Undo of a Delete that then fails is used up by the cards coming back.
+- A key waits 2 seconds at most (`UndoTimeline.patience`), and then it and the keys behind it are
+  dropped with one beep, so a stalled folder never answers with a burst of steps nobody expects. An Undo or a Redo whose own
+  files take longer is set aside (`late`) and ends when they have moved. Until then the steps that move
+  no files still run, and one that would move files beeps, since it could only wait behind it.
 - While keys wait, Cmd+Z still takes back at once a step made in the editor since, which is the
   newest step (`stepsEditorNow`).
 - A waiting key acts on the editor as it was when the key was pressed, or as the key before it left

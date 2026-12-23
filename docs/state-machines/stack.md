@@ -102,6 +102,10 @@ Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/un
 | `run` set (an Undo or Redo whose files move) or `waiting` not empty | Cmd+Z, Shift+Cmd+Z, or a new step | in `waiting` | — |
 | `waiting` not empty, `run` nil, not `asked` or `leaving` | files moved, a run ended, `editorOpened` or `editorEnded` | the first waiting key runs or step joins the undo list | a bound key whose Delete failed does nothing; an unbound one beeps when the editor shows another screenshot, or has made a step, since it was pressed or the key before it ran |
 | `run` set or `waiting` not empty, the editor has made a step since (`stepsEditorNow`) | Cmd+Z | unchanged | the editor's own step is undone at once |
+| a key in `waiting` | `patience` (2 s) passed | every key in `waiting` gone | one beep; `[undo] gave up …` |
+| `run` set, its files moving | `patience` passed | the run in `late`, `run` nil | what waited goes on; `[undo] … is late` |
+| `late` set | Cmd+Z or Shift+Cmd+Z whose step moves files | unchanged | beep |
+| `late` set | its files moved | `late` nil, its opposite step filed; on the redo list only when no step was made since | as the run would have ended |
 | any | `stitched` | `unstitch` on the undo list, redo list cleared | — |
 | `asked` nil | `editorOpened` (`prepare`), `leaving` nil | Open Drawing on the undo list, from nothing; redo cleared | — |
 | `asked` nil | `editorLeft` (`park`, `abandon`) then `editorOpened` | Open Drawing from the screenshot that left | — |

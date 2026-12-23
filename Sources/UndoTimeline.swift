@@ -24,6 +24,13 @@ final class UndoTimeline {
     var redoSteps: [Step] = []
     /// The Undo or Redo under way: its files are moving, or it is changing the cards.
     var run: Run?
+    /// A run whose files are still moving after `patience`. It ends when they have moved. Meanwhile the
+    /// timeline goes on without it, except for steps that would move files behind it.
+    var late: Run?
+    /// How many seconds a key waits for files, and a run holds up the keys after it.
+    var patience = 2.0
+    /// How many keys have waited, which numbers them.
+    var keysWaited = 0
     /// `run` is changing the cards, the annotator and the lists now, so a step recorded now is the
     /// one that takes it back.
     var changing = false
@@ -80,7 +87,7 @@ final class UndoTimeline {
 
     /// Files renamed in the folder: the steps that name them follow.
     func rename(_ pairs: [(from: ScreenshotKey, to: ScreenshotKey)]) {
-        guard !undoSteps.isEmpty || !redoSteps.isEmpty || !waiting.isEmpty || run != nil else {
+        guard !undoSteps.isEmpty || !redoSteps.isEmpty || !waiting.isEmpty || run != nil || late != nil else {
             renamed = [:]
             return
         }
@@ -149,14 +156,14 @@ final class UndoTimeline {
     /// Cmd+Z, or with `redo` Shift+Cmd+Z. A key held down repeats only the editor's own steps, so
     /// one press never runs past an opening, a close or a step of the stack's. A key pressed while
     /// the files of its step, or of a key before it, are moving waits for them, unless it is for a step
-    /// made in the editor since.
+    /// made in the editor since. It waits no longer than `patience`, and then beeps.
     func walk(redo: Bool, repeated: Bool = false) {
         guard !busy else { return repeated ? () : beep() }
         guard run == nil, waiting.isEmpty else {
             if stepsEditorNow(redo: redo) {
                 editor.step(redo)
             } else if !repeated {
-                waiting.append(.key(redo: redo, editor: editor.open(), after: nil))
+                wait(redo: redo, over: editor.open())
             }
             return
         }
@@ -173,10 +180,9 @@ final class UndoTimeline {
             follow(from: before)
         case .step(let step):
             guard !repeated else { return }
+            guard canRunNow(step) else { return beep() }
             let open = editor.open()
-            if case .putBack(let removal, _) = step.action, removal.isMoving {
-                return waiting.insert(.key(redo: redo, editor: open, after: removal), at: 0)
-            }
+            if case .putBack(let removal, _) = step.action, removal.isMoving { return wait(redo: redo, over: open, for: removal) }
             if redo { take(&redoSteps, open) } else { take(&undoSteps, open) }
             begin(Run(step: step, redoing: redo, editor: open))
         case .nothing:
@@ -201,7 +207,7 @@ final class UndoTimeline {
     private func nextTitle(redo: Bool) -> (title: String, enabled: Bool) {
         switch next(redo: redo) {
         case .editor: return (editor.title(redo), true)
-        case .step(let step): return (Self.title(step.name, redo: redo), true)
+        case .step(let step): return (Self.title(step.name, redo: redo), canRunNow(step))
         case .nothing: return (redo ? "Redo" : "Undo", false)
         }
     }
@@ -283,7 +289,7 @@ final class UndoTimeline {
 
     private func look() {
         if editorStepped {
-            redoSteps = []
+            endRedo()
             if case .putBack(let removal, _) = undoSteps.last?.action { removal.redoBefore = [] }
         }
         seen = editor.open()
@@ -297,7 +303,7 @@ final class UndoTimeline {
             return push(Step(name: name, action: action, editor: shown, then: shown))
         }
         let back = Step(name: name, action: action, editor: run.step.then, then: run.step.editor)
-        if run.redoing { undoSteps.append(back) } else { redoSteps.append(back) }
+        if run.redoing { undoSteps.append(back) } else if !run.redoEnded { redoSteps.append(back) }
     }
 
     /// A new step. While a key waits or its step is under way, the new step waits behind it.
@@ -309,7 +315,13 @@ final class UndoTimeline {
     func add(_ step: Step) {
         if case .putBack(let removal, _) = step.action, removal.isMoving { removal.redoBefore = redoSteps }
         undoSteps.append(step)
+        endRedo()
+    }
+
+    /// A new step ends what could be redone, and what a late Undo would have left to redo.
+    private func endRedo() {
         redoSteps = []
+        late?.redoEnded = true
     }
 
     /// Opens the screenshot `step` leaves in the editor, or closes the one there.
@@ -355,7 +367,7 @@ final class UndoTimeline {
         undoSteps = undoSteps.map(moved)
         redoSteps = redoSteps.map(moved)
         waiting = waiting.map { if case .step(let step) = $0 { .step(moved(step)) } else { $0 } }
-        if let run { run.step = moved(run.step) }
+        for run in [run, late].compactMap({ $0 }) { run.step = moved(run.step) }
     }
 
     func shown(_ place: EditorPlace) -> Shown {

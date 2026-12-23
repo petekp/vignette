@@ -25,6 +25,8 @@ extension UndoTimeline {
         let editor: EditorPlace?
         /// It could not run, so there is nothing to announce.
         var refused = false
+        /// A step was made while its files moved, late, so what it undid can't be redone.
+        var redoEnded = false
 
         init(step: Step, redoing: Bool, editor: EditorPlace?) {
             (self.step, self.redoing, self.editor) = (step, redoing, editor)
@@ -34,11 +36,50 @@ extension UndoTimeline {
     enum Waiting {
         /// A key, with the editor when it was pressed. `after` is the Delete it undoes,
         /// when that is what it waits for.
-        case key(redo: Bool, editor: EditorPlace?, after: Removal?)
+        case key(redo: Bool, editor: EditorPlace?, after: Removal?, number: Int)
         case step(Step)
     }
 
     // MARK: Waiting
+
+    /// Keeps a key until files have moved, those of `removal` when it undoes that Delete.
+    func wait(redo: Bool, over place: EditorPlace?, for removal: Removal? = nil) {
+        keysWaited += 1
+        let number = keysWaited
+        waiting.insert(.key(redo: redo, editor: place, after: removal, number: number), at: removal == nil ? waiting.count : 0)
+        afterPatience { $0.giveUp(on: number) }
+    }
+
+    /// Key `number` has waited too long for the person to expect it still. It goes with the keys pressed
+    /// behind it, in one beep.
+    private func giveUp(on number: Int) {
+        let keys = waiting.compactMap { if case .key(_, _, _, let own) = $0 { own } else { nil } }
+        guard keys.contains(number) else { return }
+        waiting.removeAll { if case .key = $0 { true } else { false } }
+        Log.write("[undo] gave up on \(keys.count) waiting: files are still moving")
+        beep()
+        runWaiting()
+    }
+
+    /// `run`'s files have not moved in time: the timeline goes on without it until they have.
+    private func setAside(_ run: Run) {
+        guard self.run === run else { return }
+        Log.write("[undo] \(Self.title(run.step.name, redo: run.redoing)) is late: files are still moving")
+        late = run
+        self.run = nil
+        runWaiting()
+    }
+
+    private func afterPatience(_ body: @escaping (UndoTimeline) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + patience) { [weak self] in
+            MainActor.assumeIsolated { if let self { body(self) } }
+        }
+    }
+
+    /// Files move one at a time, so a step that moves some can't run behind a late one.
+    func canRunNow(_ step: Step) -> Bool {
+        if case .draw = step.action { true } else { late == nil }
+    }
 
     /// Goes on with what waited, as far as it can.
     func runWaiting() {
@@ -52,7 +93,7 @@ extension UndoTimeline {
             case .step(let step):
                 waiting.removeFirst()
                 add(step)
-            case .key(_, let pressedOver, let removal?):
+            case .key(_, let pressedOver, let removal?, _):
                 guard !removal.isMoving else { return }
                 waiting.removeFirst()
                 // With no file gone, its cards are back already, which is what the key asked for.
@@ -60,7 +101,7 @@ extension UndoTimeline {
                 let step = undoSteps[index]
                 undoSteps.removeSubrange(index...)
                 begin(Run(step: step, redoing: false, editor: pressedOver))
-            case .key(let redo, let pressedOver, nil):
+            case .key(let redo, let pressedOver, nil, _):
                 waiting.removeFirst()
                 guard isAsItWas(pressedOver, for: redo) else { beep(); continue }
                 step(redo: redo, repeated: false)
@@ -81,8 +122,8 @@ extension UndoTimeline {
     func follow(from before: EditorPlace?) {
         let now = editor.open()
         for index in waiting.indices {
-            guard case .key(let redo, let place, let after) = waiting[index], place == before else { return }
-            waiting[index] = .key(redo: redo, editor: now, after: after)
+            guard case .key(let redo, let place, let after, let number) = waiting[index], place == before else { return }
+            waiting[index] = .key(redo: redo, editor: now, after: after, number: number)
         }
     }
 
@@ -96,7 +137,7 @@ extension UndoTimeline {
     /// The editor as the last thing that waits, or the run, found it.
     private var placeBeforeWaiting: EditorPlace? {
         switch waiting.last {
-        case .key(_, let place, _): place
+        case .key(_, let place, _, _): place
         case .step(let step): step.editor.map { EditorPlace(key: $0.key, undo: $0.depth, redo: 0) }
         case nil: run?.editor
         }
@@ -124,6 +165,7 @@ extension UndoTimeline {
     func begin(_ run: Run) {
         self.run = run
         let step = run.step
+        defer { if self.run === run { afterPatience { $0.setAside(run) } } }
         switch step.action {
         case .putBack(let removal, let column): putBack(removal.gone, column: column, in: run)
         case .trashAgain(let shots): trashAgain(shots.map(current), in: run)
@@ -135,6 +177,8 @@ extension UndoTimeline {
 
     /// Carries out `change`, what is left of `run` once its files have moved, and ends the run.
     private func end(_ run: Run, _ change: () -> Void) {
+        if late === run { late = nil }
+        self.run = run
         let before = editor.open()?.key
         changing = true
         change()
