@@ -245,6 +245,8 @@ final class UndoTimeline {
         case restitch(trashed: Gone, pieces: [Screenshot], column: [ScreenshotKey])
         /// Opens, closes or swaps the screenshot in the annotator, to what `then` says.
         case draw
+        /// Holds the place of the step that takes back a late run, until its files have moved.
+        case late(Run)
     }
 
     /// A file a step moved to the Trash, with its drawing, message and history as they were then.
@@ -282,7 +284,7 @@ final class UndoTimeline {
     /// An opening or a close whose result the editor already shows, as after the step above it was
     /// used up, has nothing left to do: Cmd+Z passes over it.
     private func shows(_ step: Step, _ open: EditorPlace?) -> Bool {
-        guard case .draw = step.action else { return false }
+        guard case .draw = step.action, !isMovedByLate(step) else { return false }
         return open?.key == step.then.map { current($0.key) }
     }
 
@@ -301,7 +303,6 @@ final class UndoTimeline {
     private func look() {
         if editorStepped {
             endRedo()
-            if case .putBack(let removal, _) = undoSteps.last?.action { removal.redoBefore = [] }
         }
         seen = editor.open()
     }
@@ -314,9 +315,9 @@ final class UndoTimeline {
             return push(Step(name: name, action: action, editor: shown, then: shown))
         }
         let back = Step(name: name, action: action, editor: run.step.then, then: run.step.editor)
-        if run.redoing { undoSteps.append(back) }
-        else if !run.redoEnded { redoSteps.append(back) }
-        else { run.redoEndedBy?.redoBefore.append(back) }
+        if run.isLate { run.back = back }
+        else if run.redoing { undoSteps.append(back) }
+        else { redoSteps.append(back) }
     }
 
     /// A new step. While a key waits or its step is under way, the new step waits behind it.
@@ -329,16 +330,13 @@ final class UndoTimeline {
         undoSteps.append(step)
         guard case .putBack(let removal, _) = step.action, removal.isMoving else { return endRedo() }
         removal.redoBefore = redoSteps
-        endRedo(by: removal)
+        redoSteps = []
     }
 
-    /// A new step ends what could be redone, and what a late Undo would have left to redo. A Delete
-    /// whose files are moving, `removal`, gives both back when none of them goes.
-    private func endRedo(by removal: Removal? = nil) {
+    /// Ends what could be redone, and what a Delete whose files are still moving would give back.
+    private func endRedo() {
         redoSteps = []
-        guard let late else { return }
-        if removal == nil || !late.redoEnded { late.redoEndedBy = removal }
-        late.redoEnded = true
+        for step in undoSteps { if case .putBack(let removal, _) = step.action { removal.redoBefore = [] } }
     }
 
     /// Opens the screenshot `step` leaves in the editor, or closes the one there.

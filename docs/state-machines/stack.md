@@ -91,21 +91,21 @@ Inserts a card into the open stack without animating the layout change; the new 
 
 Owner: `UndoTimeline.swift`, `UndoTimeline+Moves.swift`, `UndoTimeline+Connections.swift`; `ThumbnailController.putBack` and `bringBack` place the cards, `ThumbnailController+Timeline.swift` feeds it the run's effects and opens or closes the annotator for it. Tests: `UndoTimelineTests` (`UndoTimelineTests+Moves.swift` for what waits), `AnnotationRunTests.testUndoingTheOpeningEndsTheRunWithNoHandSoTheKeysStayWithTheStack`, `FolderWritesTests.testAFilePutBackFromTheTrashIsNoCaptureAndHoldsBackOlderRemovals`.
 
-Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `leftAt`, each screenshot's depth when it left; `renamed`; `run`, the Undo or Redo under way, whose files may still be moving; `waiting`, the keys and steps behind it or behind a Delete still moving.
+Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`, or `late`, which holds the place of a late run's opposite step), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `leftAt`, each screenshot's depth when it left; `renamed`; `run`, the Undo or Redo under way, whose files may still be moving; `waiting`, the keys and steps behind it or behind a Delete still moving.
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `trash` (Delete) | `putBack` on the undo list, its `Removal` moving, redo list cleared into `redoBefore` | cards leave, files on their way to the Trash |
 | a `Removal` moving | its files moved, some went | the step keeps the ones that went | cards of the others come back |
-| a `Removal` moving | none went | step gone; `redoBefore` back on the redo list, or handed to a moving Delete just above; gone if another step is above | its cards come back |
+| a `Removal` moving | none went | step gone; `redoBefore` back on the redo list, below what was undone since, or handed to a moving Delete just above; gone if another step is above | its cards come back |
 | `putBack` on top, its `Removal` moving | Cmd+Z | the key in `waiting`, bound to it | — |
 | `run` set (an Undo or Redo whose files move) or `waiting` not empty | Cmd+Z, Shift+Cmd+Z, or a new step | in `waiting` | — |
 | `waiting` not empty, `run` nil, not `asked` or `leaving` | files moved, a run ended, `editorOpened` or `editorEnded` | the first waiting key runs or step joins the undo list | a bound key whose Delete failed does nothing; an unbound one beeps when the editor shows another screenshot, or has made a step, since it was pressed or the key before it ran |
 | `run` set or `waiting` not empty, the editor has made a step since (`stepsEditorNow`) | Cmd+Z | unchanged | the editor's own step is undone at once |
 | a key in `waiting` | `patience` (2 s) passed | every key in `waiting` gone | one beep; `[undo] gave up …` |
-| `run` set, its files moving | `patience` passed | the run in `late`, `run` nil | what waited goes on; `[undo] … is late` |
-| `late` set | Cmd+Z or Shift+Cmd+Z whose step moves files | unchanged | beep |
-| `late` set | its files moved | `late` nil, its opposite step filed; on the redo list only when no step was made since | as the run would have ended |
+| `run` set, its files moving | `patience` passed | the run in `late`, `run` nil, a `late` step on the other list | what waited goes on; `[undo] … is late` |
+| `late` set | Cmd+Z or Shift+Cmd+Z whose step moves files, is the `late` one, or opens or closes a screenshot the run is moving | unchanged | beep |
+| `late` set | its files moved | `late` nil; its opposite step where the `late` step is, or that step gone when it had nothing to take back. A step made since has cleared it from the redo list | as the run would have ended |
 | any | `stitched` | `unstitch` on the undo list, redo list cleared | — |
 | `asked` nil | `editorOpened` (`prepare`), `leaving` nil | Open Drawing on the undo list, from nothing; redo cleared | — |
 | `asked` nil | `editorLeft` (`park`, `abandon`) then `editorOpened` | Open Drawing from the screenshot that left | — |

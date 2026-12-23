@@ -94,7 +94,9 @@
   it and two quick Deletes undo in the right order.
 - The step keeps the files that went. A file that could not go stays in the folder with its drawing,
   and its card comes back: to its place in the open stack, or to the corner when the stack has closed
-  since (`ThumbnailController.bringBack`). When none went, the step goes away, and what could be
+  since (`ThumbnailController.bringBack`). Two such cards wait for the stack's next opening: one Finder
+  renamed just before its move failed, and a lone thumbnail open in the annotator that a script trashed.
+  When none went, the step goes away, and what could be
   redone before the Delete can be again, unless a step made since ended that.
 - A Cmd+Z or Shift+Cmd+Z whose step waits for files, or that follows a key that does, waits its turn
   (`UndoTimeline.waiting`). A step made meanwhile waits behind it, as the newer one. A key held down
@@ -102,7 +104,11 @@
 - A key waits 2 seconds at most (`UndoTimeline.patience`), and then it and the keys behind it are
   dropped with one beep, so a stalled folder never answers with a burst of steps nobody expects. An Undo or a Redo whose own
   files take longer is set aside (`late`) and ends when they have moved. Until then the steps that move
-  no files still run, and one that would move files beeps, since it could only wait behind it.
+  no files still run. One that would move files beeps and stays, since it could only wait behind it, and
+  so does one that opens or closes a screenshot the late run is moving.
+- The step that takes a late run back has its place from the moment the run is set aside
+  (`Action.late`), and beeps until the files have moved. Steps undone or made meanwhile go above it, so
+  each key still takes the newest first. It goes away when the run had nothing to take back.
 - While keys wait, Cmd+Z still takes back at once a step made in the editor since, which is the
   newest step (`stepsEditorNow`).
 - A waiting key acts on the editor as it was when the key was pressed, or as the key before it left
@@ -112,6 +118,8 @@
 - Undo's cards come back once their files are in the folder. Each drawing is written before its file
   moves back (`Drawings.restore`), so quitting partway leaves no file without its own. The drawing of
   a file that could not come back goes again, unless it was changed since (`Drawings.settle`).
+- An Undo of a Delete whose files have not come back when Vignette quits leaves them in the Trash. The
+  next launch's sweep removes the drawings that Undo had written, as after a Delete and a quit.
 - Nothing makes a card for a file on its way to the Trash (`ThumbnailController.makeCard`), a command
   that names it answers `missing-file`, and an agent's marks do not join its drawing. No file Vignette
   writes takes the name of one that is moving (`FolderWrites.isTaken`).

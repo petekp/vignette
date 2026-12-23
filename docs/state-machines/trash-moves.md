@@ -16,7 +16,7 @@ Moves files on one serial queue, in the order asked for, while the main thread g
 |---|---|---|---|
 | any | `trash` | keys in `leaving` | cards leave, sends in their grace and held comments are cancelled (`cancelHeld`); the moves are queued (`FolderWrites.Moves`) |
 | key in `leaving` or `returning` | `removed` | in `deferredRemovals` | —; `listed` passes over it |
-| key in `leaving` | its move done, the file went | out of `leaving` and `deferredRemovals` | drawings (`.infinity`), `fileRemoved`, the `[trash]` line once for the batch |
+| key in `leaving` | its move done, the file went | out of `leaving`, `deferredRemovals` and `pendingPutBacks` | drawings (`.infinity`), `fileRemoved`, the `[trash]` line once for the batch |
 | key in `leaving` | its move done, the file stayed | out of `leaving` | the drawing stays, `UndoTimeline` brings the card back; a rescan asked if a removal was held back |
 | any | `putBack` | keys in `returning` and `pendingPutBacks` | `UndoTimeline` has written the drawings (`Drawings.restore`); the moves are queued |
 | key in `returning` | its move done | out of `returning`, `writtenAt` set; out of `pendingPutBacks` if it failed | `UndoTimeline` settles the drawing and brings back the card; if it failed and another file arrived by its name, that file's card comes up |
@@ -33,4 +33,4 @@ Moves files on one serial queue, in the order asked for, while the main thread g
 
 - Another app writes a file by a returning file's name: its arrival is taken for the returning one's, the put-back fails, and the file's card comes up then. Checked by: `FolderWritesTests.testAnotherFileThatTookTheNameOfOneComingBackGetsItsCard`.
 - Another app overwrites a leaving file in place before its move starts: the newer file goes to the Trash.
-- A newer launch lists the folder while this copy, quitting, still puts a file back: that launch sweeps no drawing until this copy has gone (`Drawings.sweepsFrom`). Checked by: nothing.
+- A newer launch lists the folder while this copy, quitting, still puts a file back: that launch sweeps no drawing until this copy has gone (`Drawings.sweepsFrom`), and takes a file that comes back after its first listing for a new capture. Checked by: nothing.

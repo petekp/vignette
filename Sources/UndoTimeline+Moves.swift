@@ -25,10 +25,10 @@ extension UndoTimeline {
         let editor: EditorPlace?
         /// It could not run, so there is nothing to announce.
         var refused = false
-        /// A step was made while its files moved, late, so what it undid can't be redone.
-        var redoEnded = false
-        /// The Delete that ended it, while its files may still stay.
-        weak var redoEndedBy: Removal?
+        /// Its files took longer than `patience`, so a `late` step holds the place of the one that takes it back.
+        fileprivate(set) var isLate = false
+        /// The step that takes it back, once a late run has ended with something to take back.
+        var back: Step?
 
         init(step: Step, redoing: Bool, editor: EditorPlace?) {
             (self.step, self.redoing, self.editor) = (step, redoing, editor)
@@ -69,8 +69,19 @@ extension UndoTimeline {
         guard self.run === run else { return }
         Log.write("[undo] \(Self.title(run.step.name, redo: run.redoing)) is late: files are still moving")
         late = run
+        run.isLate = true
+        let place = Step(name: run.step.name, action: .late(run), editor: run.step.then, then: run.step.editor)
+        if run.redoing { undoSteps.append(place) } else { redoSteps.append(place) }
         self.run = nil
         runWaiting()
+    }
+
+    /// `steps` with the place a late run held taken by the step that takes it back, or gone when nothing does.
+    private func filled(_ steps: [Step]) -> [Step] {
+        steps.compactMap { step in
+            guard case .late(let run) = step.action, run !== late else { return step }
+            return run.back
+        }
     }
 
     private func afterPatience(_ body: @escaping (UndoTimeline) -> Void) {
@@ -79,9 +90,16 @@ extension UndoTimeline {
         }
     }
 
-    /// Files move one at a time, so a step that moves some can't run behind a late one.
+    /// Files move one at a time, so a step that moves some can't run behind a late one. Neither can one
+    /// that opens or closes a screenshot the late one is moving.
     func canRunNow(_ step: Step) -> Bool {
-        if case .draw = step.action { true } else { late == nil }
+        if case .draw = step.action { !isMovedByLate(step) } else { late == nil }
+    }
+
+    func isMovedByLate(_ step: Step) -> Bool {
+        guard let late else { return false }
+        let moving = late.step.action.moves.map { current($0.key) }
+        return [step.editor, step.then].compactMap { $0 }.contains { moving.contains(current($0.key)) }
     }
 
     /// Goes on with what waited, as far as it can.
@@ -159,7 +177,7 @@ extension UndoTimeline {
         waiting.removeAll { if case .step(let step) = $0 { step.puts(back: removal) } else { false } }
         guard let index = undoSteps.lastIndex(where: { $0.puts(back: removal) }) else { return }
         undoSteps.remove(at: index)
-        if index == undoSteps.count { redoSteps = removal.redoBefore }
+        if index == undoSteps.count { redoSteps = filled(removal.redoBefore) + redoSteps }
         else if case .putBack(let next, _) = undoSteps[index].action, next.isMoving { next.redoBefore = removal.redoBefore }
     }
 
@@ -175,6 +193,7 @@ extension UndoTimeline {
         case .unstitch(let stitch, let pieces, let column): unstitch(stitch, pieces: pieces, column: column, in: run)
         case .restitch(let trashed, let pieces, let column): restitch(trashed, pieces: pieces, column: column, in: run)
         case .draw: end(run) { draw(step) }
+        case .late: end(run) { refuse(step.name, "its files are still moving") }
         }
     }
 
@@ -187,6 +206,7 @@ extension UndoTimeline {
         change()
         openAgain(after: run)
         changing = false
+        if run.isLate { (undoSteps, redoSteps) = (filled(undoSteps), filled(redoSteps)) }
         if busy || editor.open()?.key != before { movedEditor = run }
         self.run = nil
         if !run.refused { announce(Self.title(run.step.name, redo: run.redoing)) }
@@ -301,6 +321,20 @@ extension UndoTimeline {
             let keys = Set(back.map(\.key))
             for item in gone { if let saved = item.saved { files.settle(saved, keys.contains(item.file.shot.key)) } }
             then(back, failed)
+        }
+    }
+}
+
+private extension UndoTimeline.Action {
+    /// The files it moves.
+    @MainActor
+    var moves: [Screenshot] {
+        switch self {
+        case .putBack(let removal, _): removal.gone.map(\.file.shot)
+        case .trashAgain(let shots): shots
+        case .unstitch(let stitch, _, _): [stitch]
+        case .restitch(let trashed, _, _): [trashed.file.shot]
+        case .draw, .late: []
         }
     }
 }

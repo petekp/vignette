@@ -136,6 +136,14 @@ extension FolderWritesTests {
         XCTAssertEqual(events, settled(21) + leaves(a, 21))
     }
 
+    func testAFileDeletedAgainAndPutBackByFinderIsANewArrival() throws {
+        let a = folder.appendingPathComponent("a.png")
+        writes.putBack([FolderWrites.Trashed(shot: Screenshot(key: a.screenshotKey), inTrash: try source("a.png"))]) { _, _ in }
+        writes.trash([Screenshot(key: a.screenshotKey)])
+        _ = try source("a.png", in: folder)
+        XCTAssertFalse(writes.arrived(a.screenshotKey))
+    }
+
     func testDeletingAScreenshotCancelsWhatItHoldsBeforeItsFileMoves() throws {
         let a = try source("a.png", in: folder)
         var cancelled: [URL] = []

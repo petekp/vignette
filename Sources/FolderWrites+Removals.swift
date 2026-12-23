@@ -145,13 +145,13 @@ extension FolderWrites {
 
     /// Files gone from the folder: their cards, their drawings and any reply records go with them.
     func left(_ shots: [Screenshot], observedAt: TimeInterval) {
-        for shot in shots { pendingPutBacks.remove(shot.key) }
         callbacks.removeCards(shots)
         forget(shots, observedAt: observedAt)
     }
 
-    /// The drawings and any reply records of files gone from the folder.
+    /// The drawings and any reply records of files gone from the folder. One that comes back later is a new arrival.
     private func forget(_ shots: [Screenshot], observedAt: TimeInterval) {
+        pendingPutBacks.subtract(shots.map(\.key))
         callbacks.removeDrawings(shots.map(\.key), observedAt)
         for shot in shots { callbacks.fileRemoved(shot) }
     }

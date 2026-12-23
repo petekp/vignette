@@ -306,6 +306,101 @@ extension UndoTimelineTests {
         XCTAssertTrue(timeline.canRun(UndoTimeline.redoAction))
     }
 
+    func testUndoOfWhatWasDoneToAScreenshotAStalledUndoIsBringingBackBeepsAndStays() {
+        stack("a.png", "b.png")
+        open("a.png")
+        close()
+        timeline.trash([shot("a.png")])
+        holdsMoves = true
+        timeline.patience = 0.03
+        timeline.undo()
+        waitOutPatience()
+        timeline.undo()
+        XCTAssertEqual(beeps, 1)
+        XCTAssertNil(editorOpen)
+
+        finishMove()
+        timeline.undo()
+        XCTAssertEqual(editorOpen, "a.png")
+        XCTAssertEqual(beeps, 1)
+    }
+
+    func testUndoWhileARedoneDeleteStallsBeepsAndLeavesTheOlderSteps() {
+        stack("a.png", "b.png")
+        open("a.png")
+        close()
+        timeline.trash([shot("a.png")])
+        timeline.undo()
+        holdsMoves = true
+        timeline.patience = 0.03
+        timeline.redo()
+        waitOutPatience()
+        timeline.undo()
+        XCTAssertEqual(beeps, 1)
+        finishMove()
+
+        holdsMoves = false
+        timeline.undo()
+        XCTAssertEqual(folder, ["a.png", "b.png"])
+        timeline.undo()
+        XCTAssertEqual(editorOpen, "a.png")
+        XCTAssertEqual(beeps, 1)
+    }
+
+    func testStepsUndonePastAStalledUndoAreRedoneInTheOrderTheyWereMade() {
+        stack("a.png", "b.png")
+        open("b.png")
+        close()
+        timeline.trash([shot("a.png")])
+        holdsMoves = true
+        timeline.patience = 0.03
+        timeline.undo()
+        waitOutPatience()
+        timeline.undo()
+        XCTAssertEqual(editorOpen, "b.png")
+        finishMove()
+
+        holdsMoves = false
+        timeline.redo()
+        XCTAssertNil(editorOpen)
+        XCTAssertEqual(folder, ["a.png", "b.png"])
+        timeline.redo()
+        XCTAssertEqual(folder, ["b.png"])
+        XCTAssertEqual(beeps, 0)
+    }
+
+    func testAStepMadeWhileARedoneDeleteStallsIsUndoneBeforeIt() {
+        stack("a.png", "b.png")
+        timeline.trash([shot("a.png")])
+        timeline.undo()
+        holdsMoves = true
+        timeline.patience = 0.03
+        timeline.redo()
+        waitOutPatience()
+        open("b.png")
+        finishMove()
+
+        holdsMoves = false
+        timeline.undo()
+        XCTAssertNil(editorOpen)
+        XCTAssertEqual(folder, ["b.png"])
+        timeline.undo()
+        XCTAssertEqual(folder, ["a.png", "b.png"])
+    }
+
+    func testADeleteThatFailsKeepsTheRedoOfWhatWasUndoneWhileItsFilesMoved() {
+        stack("a.png", "b.png")
+        holdsMoves = true
+        staysPut = ["a.png"]
+        timeline.trash([shot("a.png")])
+        open("b.png")
+        timeline.undo()
+        XCTAssertNil(editorOpen)
+        finishMove()
+        timeline.redo()
+        XCTAssertEqual(editorOpen, "b.png")
+    }
+
     func testAKeyThatWaitsForOneMoveAndThenAnotherGivesUpInTheTimeOfOne() {
         stack("a.png", "b.png", "c.png")
         timeline.trash([shot("a.png")])

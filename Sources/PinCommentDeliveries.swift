@@ -298,7 +298,7 @@ final class CommentDeliveries {
     func cancelHeld(of file: ScreenshotKey) {
         for (id, hold) in holds where hold.file == file {
             holds[id] = nil
-            Log.write("[comments] cancelled \(id) \(file.name): the file left the folder")
+            Log.write("[comments] cancelled \(id) \(file.name): the screenshot was deleted or left the folder")
         }
     }
 
