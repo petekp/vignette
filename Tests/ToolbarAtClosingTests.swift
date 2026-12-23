@@ -116,8 +116,8 @@ final class ToolbarAtClosingTests: AtSearchTestCase {
             _ = try typing([session("vignette"), session("Inbox")], in: toolbar)
             model.restore(message: "fix this")
             runTheMainQueue()
-            _ = toolbar.keyOnImage(try key("@"), startsNote: false)
-            if last.keyCode != 53 { _ = toolbar.keyOnImage(last, startsNote: false) }
+            _ = toolbar.keyOnImage(try key("@"), inNote: false)
+            if last.keyCode != 53 { _ = toolbar.keyOnImage(last, inNote: false) }
             runTimersDue(within: 0.2)
             if last.keyCode == 53 { toolbar.panel.sendEvent(last) }
             runTheMainQueue()

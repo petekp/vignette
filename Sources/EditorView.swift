@@ -54,8 +54,8 @@ final class EditorView: NSView {
     /// of the toolbar's controls has the focus, the keys stay here and Tab and Space are the toolbar's.
     var takesKey: ((EditorCore.Key, EditorCore.Modifiers) -> Bool)?
     /// Offered each key before `takesKey`, as the event, for a character the layouts have on different
-    /// keys. `startsNote`: a box or an arrow just drawn takes a typed character as its note.
-    var takesTyping: ((_ event: NSEvent, _ startsNote: Bool) -> Bool)?
+    /// keys. `inNote`: a letter is held that may begin a note (`EditorCore.holdsKey`).
+    var takesTyping: ((_ event: NSEvent, _ inNote: Bool) -> Bool)?
 
     /// Everything the editor decides; the host reads it for `[state]`.
     private(set) var core = EditorCore()
@@ -534,7 +534,7 @@ final class EditorView: NSView {
 
     override func keyDown(with event: NSEvent) {
         onKey?()
-        if typingField == nil, core.gesture == nil, takesTyping?(event, core.noteMark != nil) == true { return }
+        if typingField == nil, core.gesture == nil, takesTyping?(event, core.holdsKey) == true { return }
         guard let key = Self.key(event) else { return super.keyDown(with: event) }
         if typingField == nil, takesKey?(key, Self.modifiers(event)) == true { return }
         if key.direction != nil { heldArrows.insert(key) }
@@ -558,7 +558,7 @@ final class EditorView: NSView {
             return super.performKeyEquivalent(with: event)
         }
         onKey?()
-        if takesTyping?(event, true) == true { return true }
+        if takesTyping?(event, core.holdsKey) == true { return true }
         let modifiers = Self.modifiers(event)
         if key == .character("z") {
             walk(redo: modifiers.contains(.shift), repeated: event.isARepeat)

@@ -78,8 +78,9 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   wait for it up to 3 s (`KeysForMessage`): on the image the letters would pick tools. Esc, a press, a
   Command key or leaving the app drops them, and Cmd+Return sends once they are typed, never before,
   and not at all after an `@` alone, whose session had not been shown yet. With no session chosen
-  there is no field, so the target's menu opens and its search takes the letters. Right after a box or an arrow is drawn the
-  `@` starts its note, and on a card that replies or asks it does nothing.
+  there is no field, so the target's menu opens and its search takes the letters. Right after a box or an arrow is drawn
+  the `@` lists the sessions too (Pete, 2026-12-23: "List sessions"), unless a letter typed before it is held as
+  the start of a note (`EditorCore.holdsKey`). On a card that replies or asks it lists nothing.
 - That list is Vignette's own window (`SessionList`), not the target's `NSMenu`, because a menu takes
   the keyboard and highlights no row while its search is typed in. The field keeps the keyboard and
   the words stay in the message. The best match is highlighted after every letter, and it is the row

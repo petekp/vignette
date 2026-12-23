@@ -21,12 +21,12 @@ extension AnnotatorToolbar {
 
     /// A key typed on the image, before the editor sees it. True when it was taken: an `@` goes to the
     /// message field and lists the sessions there, and so do the keys typed until the field has the
-    /// keyboard, which would pick tools on the image. `startsNote`: the key is the note's of a box or
-    /// an arrow just drawn.
-    func keyOnImage(_ event: NSEvent, startsNote: Bool) -> Bool {
+    /// keyboard, which would pick tools on the image. `inNote`: the key may go on a note begun
+    /// for a box or an arrow just drawn.
+    func keyOnImage(_ event: NSEvent, inNote: Bool) -> Bool {
         if keysForMessage != nil { return holdForMessage(event) }
         if repeatsKeyThatClosedList(event) { return true }
-        guard !startsNote, !event.isARepeat, event.characters == "@", event.modifierFlags.isDisjoint(with: [.command, .control]),
+        guard !inNote, !event.isARepeat, event.characters == "@", event.modifierFlags.isDisjoint(with: [.command, .control]),
               canNameASession else { return false }
         keysForMessage = KeysForMessage(image: model.imageNumber, deadline: CACurrentMediaTime() + Self.keysForMessageWait, keys: [event])
         // A turn later: a menu opened from inside the editor's keyDown takes no keys (`openTargetMenuFromKeys`).

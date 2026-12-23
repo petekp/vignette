@@ -9,7 +9,7 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 | Trigger | Result |
 |---|---|
 | Text tool click or drag | Typing starts in the new text |
-| A character typed right after drawing a box or an arrow | Typing starts in a note for that mark, with that character |
+| A character typed right after drawing a box or an arrow | Typing starts in a note for that mark, with that character. An @ lists the sessions instead, where the bar can send to one |
 | Double-click a text or its handle | Typing starts, all text selected |
 | Text tool click on a text | Typing starts, caret at the click |
 | Shift+Return or Option+Return with one text selected | Typing starts, all text selected |
