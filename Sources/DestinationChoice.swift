@@ -74,6 +74,10 @@ enum DestinationChoice {
         /// Every client answered afresh, and its agent listed sessions without the kept pick's, so the
         /// kept pick has ended. An agent that listed none may have failed to answer.
         var keptIsGone = false
+        /// Every client answered afresh, the image's unsent pick is a Codex thread, and Codex listed
+        /// nothing. A failed listing answers none as well, so the thread may still run: nothing is
+        /// picked, and the bar asks for a session.
+        var asksForPick = false
         /// For a live ink note, the rule that picked `pick`; nil when none did and the note starts on a responder.
         var noteStart: NoteStart? = nil
 
@@ -190,8 +194,10 @@ enum DestinationChoice {
             }
         }
         let decided = complete || list.contains { $0.focus != nil }
-        return Answer(list: list, complete: complete, decided: decided, pick: decided ? pick(in: list) : nil,
-                      startable: candidates.startable, keptIsGone: keptIsGone)
+        let codexListedNothing = everyAnswerIsFresh && !list.contains { $0.client == .codex }
+        let asksForPick = unsentPick?.client == .codex && codexListedNothing
+        return Answer(list: list, complete: complete, decided: decided, pick: decided && !asksForPick ? pick(in: list) : nil,
+                      startable: candidates.startable, keptIsGone: keptIsGone, asksForPick: asksForPick)
     }
 
     /// Where Send goes when nobody has chosen since the image opened. The image's unsent pick first,

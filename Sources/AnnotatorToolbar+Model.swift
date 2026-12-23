@@ -140,7 +140,8 @@ extension AnnotatorToolbar {
 
 
         var offer: ToolbarOffer {
-            ToolbarOffer(replyTo: replyTo, destinations: listing.list, listed: listing.complete, target: target, startable: listing.startable)
+            ToolbarOffer(replyTo: replyTo, destinations: listing.list, listed: listing.complete, target: target, startable: listing.startable,
+                         asksForPick: listing.asksForPick)
         }
 
         /// Called with the offer each time it changes, whatever changed it: an answer, a new image or a pick.

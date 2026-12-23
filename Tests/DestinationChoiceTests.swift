@@ -33,8 +33,51 @@ final class DestinationChoiceTests: XCTestCase {
             XCTAssertFalse(waiting.decided)
             XCTAssertNil(waiting.pick)
         }
-        XCTAssertEqual(send([a, b], kept: b, last: last, unsentPick: thread.address).pick?.id, "a")
+        let otherThread = Self.codex("other")
+        XCTAssertEqual(send([a, b, otherThread], kept: b, last: last, unsentPick: thread.address).pick?.id, "a")
+        XCTAssertEqual(send([b], kept: b, unsentPick: a.address).pick?.id, "b", "a Claude Code session no fresh list has is gone")
         XCTAssertEqual(send([a, b], kept: a, last: .init(address: thread.address, showedIt: false), unsentPick: b.address).pick?.id, "b")
+    }
+
+    @MainActor
+    func testAnUnsentPickInCodexAsksForASessionWhenCodexListsNothingAndTakesItsThreadOnceListed() {
+        let a = Self.claude("a"), b = Self.claude("b"), thread = Self.codex("t")
+        let last = DestinationChoice.LastSession(address: a.address, showedIt: true)
+        func answer(_ list: [AgentDestination], fresh: Bool = true) -> DestinationChoice.Answer {
+            send(list, kept: b, fresh: fresh, herdr: Self.focusOnB, last: last, unsentPick: thread.address)
+        }
+        func opened(with words: String) -> AnnotatorToolbar.Model {
+            let model = AnnotatorToolbar.Model()
+            model.begin(replyTo: nil, carryingTarget: false, unsentPick: thread.address)
+            model.restore(message: words)
+            return model
+        }
+        let model = opened(with: "fix this")
+        model.answered(answer([a, b]))
+        XCTAssertEqual(model.offer, .choose)
+        XCTAssertNil(model.target)
+        XCTAssertEqual(model.listing.sessions.map(\.id), ["a", "b"])
+        XCTAssertEqual(model.handPick, thread.address)
+        XCTAssertEqual(model.message, "fix this")
+        model.answered(answer([a, b, thread]))
+        XCTAssertEqual(model.target?.id, "t")
+
+        let picked = opened(with: "fix this")
+        picked.answered(answer([a, b]))
+        picked.pick(b)
+        picked.answered(answer([a, b, thread]))
+        XCTAssertEqual(picked.target?.id, "b")
+        XCTAssertEqual(picked.message, "fix this")
+
+        let kept = opened(with: "fix this")
+        kept.answered(answer([a, b, thread], fresh: false))
+        XCTAssertEqual(kept.target?.id, "t")
+        kept.answered(answer([a, b]))
+        XCTAssertEqual(kept.offer, .choose, "the thread was on a list kept from before")
+
+        let empty = opened(with: "fix this")
+        empty.answered(answer([]))
+        XCTAssertEqual(empty.offer, .copy, "there is no session to choose")
     }
 
     func testSendStartsOnTheImagesLastSessionBeforeTheKeptPick() {

@@ -5,8 +5,9 @@ import Foundation
 enum ToolbarOffer: Equatable {
     /// Nothing to send to: Copy alone.
     case copy
-    /// No session runs to send to, and some can be started: Copy, then the target with nothing in
-    /// it, whose menu lists them. Only a person's pick starts a session, so none is chosen for them.
+    /// No session runs to send to, and some can be started, or the one picked for the image's unsent
+    /// words may still run and was not listed (`DestinationChoice.Answer.asksForPick`): Copy, then the
+    /// target with nothing in it, whose menu lists the sessions. The choice is the person's.
     case choose
     /// A session to send to: Copy on Return, then the target, and Send on Cmd+Return.
     case send(AgentDestination)
@@ -17,7 +18,7 @@ enum ToolbarOffer: Equatable {
     /// Claude Code session: the inboxes list every session running the plugin, so it has closed. Codex's listing holds only the
     /// threads used last, so a Codex thread missing from it may still be there.
     init(replyTo: AgentDestination?, destinations: [AgentDestination], listed: Bool, target: AgentDestination?,
-         startable: [AgentDestination] = []) {
+         startable: [AgentDestination] = [], asksForPick: Bool = false) {
         if let replyTo {
             let closed = listed && replyTo.client == .claude && !destinations.contains { $0.id == replyTo.id }
             if !closed {
@@ -27,7 +28,7 @@ enum ToolbarOffer: Equatable {
         }
         // Only once every client has answered: a session running may be listed a moment after the
         // ones Vignette can start.
-        let chooses = listed && !startable.isEmpty
+        let chooses = listed && (!startable.isEmpty || asksForPick && !destinations.isEmpty)
         self = target.map(ToolbarOffer.send) ?? (chooses ? .choose : .copy)
     }
 
