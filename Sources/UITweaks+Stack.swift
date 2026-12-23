@@ -51,7 +51,7 @@ extension UITweaks {
         var hoverRevealDuration = 0.15
         var dropDuration = 0.42          // a card dragged out and dropped pouring into the point it was dropped on
         // A deleted card's picture peeling off its slot (PeelPath)
-        var peelDuration = 0.345         // from the first corner lifting to the last one letting go
+        var peelDuration = 0.3           // from the first corner lifting to the last one letting go
         var peelLift = 1.0               // how much of a card is unstuck before the others close its gap, 0 to 1
         var peelCloseDuration = 0.22     // the others closing the gap
         var peelUndoDuration = 0.28      // Undo pressing the picture back down

@@ -1,7 +1,7 @@
 import simd
 
 /// A smooth curve through keys. It is flat where two keys hold the same value and never passes a key
-/// it should not, so a hold in the peel is a hold.
+/// it should not.
 struct PeelCurve {
     private let times: [Double]
     private let values: [Double]

@@ -144,6 +144,7 @@ final class PeelStage: NSObject {
     /// Peels the pictures of deleted cards off the stack, the newest first.
     func peel(_ cards: [PeelCard], ui: UITweaks) {
         self.ui = ui
+        surface?.frames.ask()
         let paces = PeelPace(ui)
         make(cards, returns: false, ui: ui, chance: { [self] _ in
             launches += 1
@@ -353,6 +354,7 @@ final class PeelStage: NSObject {
         covers.removeAll(where: \.mayLeave)
         let ids = sheets.leave(at: time)
         guard !ids.isEmpty else { return }
+        surface?.frames.start(time)
         changes.append { [self] _ in
             surface?.chrome.fadeOut(ids)
             covered(ids)

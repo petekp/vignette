@@ -7,17 +7,17 @@ import simd
 /// points and degrees; `UITweaks.peelDuration` plays them faster or slower.
 struct PeelPath {
     /// How long the peel takes before each sheet's own small variation.
-    static let peelSeconds = 0.345
+    static let peelSeconds = 0.3
     /// The seconds between two steps of the exit.
     static let step = 1.0 / 240
     /// The part of the card that is unstuck at the end of the peel. A little over 1, so the last corner is clear.
     static let most = 1.01
 
-    /// How much of the card is unstuck: a corner lifts, holds, and the rest follows.
-    private static let unstuck = PeelCurve([(0, 0), (0.045, 0.11), (0.075, 0.155), (0.155, 0.166), (0.215, 0.37), (0.285, 0.74), (0.345, most)])
-    private static let radius = PeelCurve([(0, 26), (0.075, 13), (0.155, 13), (0.23, 23), (0.345, 38)])
-    private static let flap = PeelCurve([(0, 1 / 90), (0.155, 1 / 90), (0.345, 1 / 105)])
-    private static let heading = PeelCurve([(0, 220), (0.155, 217), (0.23, 204), (0.345, 189)])
+    /// How much of the card is unstuck: a corner lifts, and the rest follows without a pause, faster as it goes.
+    private static let unstuck = PeelCurve([(0, 0), (0.05, 0.1), (0.11, 0.27), (0.18, 0.53), (0.24, 0.79), (0.3, most)])
+    private static let radius = PeelCurve([(0, 26), (0.075, 14), (0.19, 23), (0.3, 38)])
+    private static let flap = PeelCurve([(0, 1 / 90), (0.11, 1 / 90), (0.3, 1 / 105)])
+    private static let heading = PeelCurve([(0, 220), (0.11, 215), (0.19, 203), (0.3, 189)])
     /// How far the curl turns over before the free flap, in radians.
     private static let curlTurn = 2.3
 

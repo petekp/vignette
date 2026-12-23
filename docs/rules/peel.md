@@ -60,7 +60,7 @@
 - The display link runs only while a sheet is in the air or a piece waits, at the display's highest
   rate. The last frame goes with the last sheet, even while pieces wait. Half a second after the last sheet the drawing memory goes (`releaseMemory`).
   `PeelStackTests` checks that many deletes leave the GPU's memory where it started.
-- Each run of sheets logs one `[peel]` line: the frames shown, the late ones, the longest gap between
+- Each run of sheets logs one `[peel]` line: how long the first sheet took to start moving, the frames shown, the late ones, the longest gap between
   two, the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and
   the line says `frames=0`, so read it only from an unlocked one.
 - `docs/peel-frames-2026-12-22.md` has the measurements, the mark they miss, and the check that is

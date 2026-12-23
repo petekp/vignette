@@ -91,6 +91,8 @@ struct SheetFragment {
 
 constant float thickness = 0.9;
 constant float focal = 1100.0;
+constant float backOpacity = 0.86;
+constant float backPicture = 0.09;  // how much of the sheet's own picture shows on its back
 
 static SheetFragment sheetPoint(float2 at, float2 out, float down, constant PeelUniforms &u) {
     Placed p = place(at, u);
@@ -181,12 +183,13 @@ fragment float4 peelBackFragment(SheetFragment f [[stage_in]], constant PeelUnif
     constexpr sampler sharp(filter::linear, mip_filter::linear, address::clamp_to_edge, max_anisotropy(8));
     float3 n = -normalize(f.normal);
     float k = max(dot(n, light), 0.0) / light.z;
-    // Backing paper: light that follows the curl all the way round, dimmer down in the fold.
-    float3 paper = mix(float3(0.965, 0.955, 0.935), picture.sample(sharp, f.uv).rgb, 0.045);
+    // Thin backing: the picture shows through it, and so does what is under the sheet. Its light follows
+    // the curl all the way round, dimmer down in the fold.
+    float3 paper = mix(float3(0.965, 0.955, 0.935), picture.sample(sharp, f.uv).rgb, backPicture);
     float lit = clamp(k / 1.2, 0.0, 1.0);
     float3 c = paper * (0.40 + 0.60 * pow(lit, 4.0)) * mix(0.66, 1.0, smoothstep(1.45, 2.5, f.angle));
     c += gloss(n, 60.0) * 0.30 * (1.0 - 0.86 * c);
-    return sheetColour(c, f, u);
+    return sheetColour(c, f, u) * backOpacity;
 }
 
 fragment float4 peelEdgeFragment(SheetFragment f [[stage_in]], constant PeelUniforms &u [[buffer(1)]]) {

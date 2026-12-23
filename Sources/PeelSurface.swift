@@ -5,18 +5,24 @@ import SwiftUI
 final class PeelFrames: @unchecked Sendable {
     private let lock = NSLock()
     private var shown: [CFTimeInterval] = []
+    @MainActor private var asked: CFTimeInterval?
+    @MainActor private var wait: CFTimeInterval?
 
     func add(_ time: CFTimeInterval) {
         guard time > 0 else { return }
         lock.withLock { shown.append(time) }
     }
 
-    /// `frames=<n> late=<n> longest-ms=<m>`. A frame is late when it came more than one and a half
+    /// The first delete of the run, and its sheet's first moving frame.
+    @MainActor func ask() { asked = asked ?? CACurrentMediaTime() }
+    @MainActor func start(_ time: CFTimeInterval) { wait = wait ?? asked.map { time - $0 } }
+
+    /// `start-ms=<w> frames=<n> late=<n> longest-ms=<m>`. A frame is late when it came more than one and a half
     /// refreshes of `period` seconds after the one before.
-    func summary(period: CFTimeInterval) -> String {
+    @MainActor func summary(period: CFTimeInterval) -> String {
         let times = lock.withLock { shown.sorted() }
         let gaps = zip(times.dropFirst(), times).map { $0 - $1 }
-        return String(format: "frames=%d late=%d longest-ms=%.1f", times.count, gaps.filter { $0 > period * 1.5 }.count, (gaps.max() ?? 0) * 1000)
+        return String(format: "start-ms=%.0f frames=%d late=%d longest-ms=%.1f", (wait ?? 0) * 1000, times.count, gaps.filter { $0 > period * 1.5 }.count, (gaps.max() ?? 0) * 1000)
     }
 }
 
@@ -25,8 +31,9 @@ final class PeelFrames: @unchecked Sendable {
 /// sheets need. The frames are drawn on `PeelRenderer.frames`.
 @MainActor
 final class PeelSurface {
-    /// Drawings the display has not shown yet. The layer has one more.
-    private static let mostUnderWay = 2
+    /// Drawings the display has not shown yet, as many as the layer holds. The display tells of a frame a little
+    /// after the next refresh has begun, so with fewer every third refresh gets no drawing.
+    private static let mostUnderWay = 3
     /// Metal says nothing about a drawing the display never showed.
     private static let forgotten: CFTimeInterval = 0.1
 
@@ -69,7 +76,7 @@ final class PeelSurface {
         layer.metal.colorspace = PeelPicture.space
         layer.metal.isOpaque = false
         layer.metal.framebufferOnly = true
-        layer.metal.maximumDrawableCount = Self.mostUnderWay + 1
+        layer.metal.maximumDrawableCount = Self.mostUnderWay
         layer.metal.isHidden = true
         layer.metal.zPosition = -1
         layer.metal.actions = Dictionary(uniqueKeysWithValues: ["position", "bounds", "hidden", "contents", "contentsScale"].map { ($0, NSNull()) })

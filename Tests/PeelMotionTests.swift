@@ -65,7 +65,7 @@ final class PeelMotionTests: XCTestCase {
         }
     }
 
-    func testThePathHasNoJumpFromTheHoldToTheExit() {
+    func testThePathHasNoJumpIntoTheExit() {
         for path in paths() {
             assertNoJump("\(path.size)", size: path.size, from: 0, to: path.total) { path.shape(at: $0) }
         }
