@@ -70,8 +70,8 @@ final class AnnotatorToolbar {
     var closedSearches: [AtSearch] = []
     /// The `@` after which the message names a session, while its pick waits (`pickNamedSession`).
     var namePending: AtSearch?
-    /// The key before was a Tab that picked a session.
-    var pickedByTab = false
+    /// The Return, Tab or Esc that closed the sessions' list, until another key comes.
+    var keyThatClosedList: EditorCore.Key?
     /// An `@` typed on the image that waits for the message field (`keyOnImage`).
     var keysForMessage: KeysForMessage?
     /// Where `place` last put the bar, so a bar whose contents change width can centre again.
@@ -115,6 +115,7 @@ final class AnnotatorToolbar {
         hosting = NSHostingView(rootView: ToolbarView(model: model, onTool: { [weak self] in self?.clicked($0) },
                                                       onDone: { [weak self] in self?.onDone?() },
                                                       onSend: { [weak self] in self?.sendFromMessage() },
+                                                      onReturn: { [weak self] in self?.returnInMessage() },
                                                       onTargetMenu: { [weak self] in self?.showTargetMenu() },
                                                       onFocusMessage: { [weak self] in self?.focusMessage() },
                                                       onTargetFrame: { [weak self] in self?.targetFrame = $0 },
@@ -156,6 +157,7 @@ final class AnnotatorToolbar {
         panel.onPress = { [weak self] onField in
             guard let self else { return }
             onPress?()
+            if !onField, atSearch?.isAlone == true { leaveSearch() }
             onMessageTypingEnded?()
             model.pressed()
             keepHeldTool()
@@ -198,7 +200,7 @@ final class AnnotatorToolbar {
             NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
                 MainActor.assumeIsolated {
                     self?.model.keyed = false
-                    self?.endSearch()
+                    self?.leaveSearch()
                     self?.onMessageTypingEnded?()
                     self?.keepHeldTool()
                     self?.model.tookKeysOnOpen = false

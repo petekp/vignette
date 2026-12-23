@@ -36,6 +36,9 @@ extension SessionMenu {
     /// Whether the query is the row's title.
     static func names(_ row: Row, _ query: String) -> Bool { searchWords(in: row.title) == searchWords(in: query) }
 
+    /// Whether the query is the row's title, with or without the suffix that tells equal titles apart.
+    static func isTitled(_ row: Row, _ query: String) -> Bool { titles(of: row).contains(searchWords(in: query)) }
+
     /// The words search looks for in `query`, folded: hyphens and underscores part them as spaces do.
     /// None means the query searches for nothing, and the menu shows its usual rows.
     static func searchWords(in query: String) -> [String] { wordsAsTyped(in: query).map { fold(String($0)) } }
