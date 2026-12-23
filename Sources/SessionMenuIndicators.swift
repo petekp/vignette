@@ -220,6 +220,8 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
     private let menu: NSMenu
     private var working: [SessionMenu.IndicatorItem] = []
     private var timer: Timer?
+    /// The shimmer rendered its rows again.
+    var onTick: (() -> Void)?
 
     init(menu: NSMenu) {
         self.menu = menu
@@ -309,6 +311,7 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
             row.glow = glow
             row.render()
         }
+        onTick?()
     }
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {

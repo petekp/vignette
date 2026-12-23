@@ -9,6 +9,8 @@ struct ToolbarView: View {
     let onTargetMenu: () -> Void
     let onFocusMessage: () -> Void
     let onTargetFrame: (CGRect) -> Void
+    /// The message field's height as its text needs it, before its box springs to it.
+    let onFieldHeight: (CGFloat) -> Void
     let onPins: () -> Void
     let onCommentFrame: (CGRect) -> Void
     /// The bar's width changed. A control coming or going opens or closes in the row, so the

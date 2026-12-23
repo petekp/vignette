@@ -28,8 +28,8 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   become key then, the field lets the focus go and logs `[annotate] message field did not get the
   keys`, so the image keeps Tab, Space and the arrows, and a later offer tries again. A pick in the
   target's menu, however it is made, gives the field the keys too, with the caret after any words in it
-  (`AnnotatorToolbar.typeInMessage`, `ToolbarPanel.caretOnFocus`), or where the `@` was when an `@`
-  opened the menu (`session-menu.md`). It takes them a turn after the menu
+  (`AnnotatorToolbar.typeInMessage`, `ToolbarPanel.caretOnFocus`). A pick after an
+  `@` puts the caret where the `@` was (`session-menu.md`). The field takes the keys a turn after the menu
   closes, after the bar starts to spring to the new target's width. The field counts as
   typed in only while the panel is key
   (`Model.keyed`), because AppKit makes it the panel's first responder when the bar comes up. The

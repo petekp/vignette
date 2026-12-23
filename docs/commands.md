@@ -195,15 +195,15 @@ label but a parent terminal, as the ones a coordinator starts have, is `delegate
 a Codex thread, for a terminal with neither, without Herdr, and until Claude Code's listing answers. The target is
 logged again when its role arrives, so the last `target` line before a send has it.
 
-`[send] picked <address> project=<detail> role=<role>` is a pick from the target's menu. The next
-line, `[send] menu top=<rows> list=top|project|search [submenu=<n>] [rows=<rows>] picked=<row>
+`[send] picked <address> project=<detail> role=<role>` is a pick from the target's menu or after an `@`. The next
+line, `[send] menu top=<rows> list=top|project|search|at [submenu=<n>] [rows=<rows>] picked=<row>
 row=<n>`, says where the pick was made:
 
 - `top` holds the menu's first rows, up to five: running sessions, or with none running, the rows
   that start one. A searched row that starts a session is `resume:<id>` or `new` in `rows=` and `picked=`.
 - `list=top` means the pick came from those rows, with no search typed.
 - `list=project` is the `submenu`-th project submenu, counted from the top.
-- `list=search` is the rows a search left.
+- `list=search` is the rows a search left, and `list=at` the rows an `@` in the message field listed.
 - `rows` is that list when it is not `top`, and `row` is the picked row's place in it, from 1.
 - A row is a session id, `resume:<id>` for Continue last session, or `new` for New session.
 

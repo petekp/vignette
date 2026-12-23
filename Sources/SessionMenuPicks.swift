@@ -11,25 +11,27 @@ final class TargetMenuActions: NSObject {
         if let destination = item.representedObject as? AgentDestination { onPick?(destination, menuLine(picking: item)) }
     }
 
-    /// `[send] menu top=<rows> list=top|project|search [submenu=<n>] [rows=<rows>] picked=<row> row=<n>`:
-    /// the five rows the menu opened with, the list the pick was made in, and the picked row's place
-    /// in it, counted from 1. Rows are named by `loggedName` alone, so the line holds no title or folder.
     private func menuLine(picking item: NSMenuItem) -> String? {
         guard let open, let list = item.menu, let picked = item.representedObject as? AgentDestination else { return nil }
         let rows = list.items.compactMap { $0.action == nil ? nil : $0.representedObject as? AgentDestination }
-        guard let row = rows.firstIndex(where: { $0.id == picked.id }) else { return nil }
-        let top = open.sessions.topRows.map(\.destination)
-        let names = { (rows: [AgentDestination]) in rows.map(Self.loggedName).joined(separator: ",") }
-        var line = "[send] menu top=\(names(top))"
+        var place = "search"
         if list !== open.root {
             let submenus = open.root.items.compactMap(\.submenu)
-            line += " list=project submenu=\((submenus.firstIndex { $0 === list } ?? -1) + 1) rows=\(names(rows))"
+            place = "project submenu=\((submenus.firstIndex { $0 === list } ?? -1) + 1)"
         } else if !open.search.isSearching {
-            line += " list=top"
-        } else {
-            line += " list=search rows=\(names(rows))"
+            place = "top"
         }
-        return line + " picked=\(Self.loggedName(picked)) row=\(row + 1)"
+        return Self.menuLine(top: open.sessions.topRows.map(\.destination), list: place, rows: rows, picked: picked)
+    }
+
+    /// `[send] menu top=<rows> list=top|project|search|at [submenu=<n>] [rows=<rows>] picked=<row> row=<n>`:
+    /// the five rows the menu opened with, the list the pick was made in, and the picked row's place
+    /// in it, counted from 1. Rows are named by `loggedName` alone, so the line holds no title or folder.
+    static func menuLine(top: [AgentDestination], list: String, rows: [AgentDestination], picked: AgentDestination) -> String? {
+        guard let row = rows.firstIndex(where: { $0.id == picked.id }) else { return nil }
+        let names = { (rows: [AgentDestination]) in rows.map(loggedName).joined(separator: ",") }
+        let listed = list == "top" ? "" : " rows=\(names(rows))"
+        return "[send] menu top=\(names(top)) list=\(list)\(listed) picked=\(loggedName(picked)) row=\(row + 1)"
     }
 
     /// A row's name in the log: a running session's id, `resume:<id>` for a project's Continue last

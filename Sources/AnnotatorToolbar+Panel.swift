@@ -27,37 +27,9 @@ final class ToolbarPanel: NSPanel {
     var onMenuKey: (() -> Bool)?
     /// An `@` was typed into the message field where a word would start, at this place in its words.
     var onAt: ((_ place: Int) -> Void)?
-    /// Keys that came while an `@`'s menu was about to open or its pick to be applied. Nil when keys
-    /// go where they always do.
-    private var heldKeys: [NSEvent]?
-    /// The held keys are typed once the message field has the caret.
-    private var typesOnFocus = false
-    func holdKeys() { heldKeys = heldKeys ?? [] }
-    func takeHeldKeys() -> [NSEvent] {
-        defer {
-            heldKeys = nil
-            typesOnFocus = false
-        }
-        return heldKeys ?? []
-    }
-
-    /// Types `keys` in the message field, or once it has the caret, which SwiftUI gives it a moment
-    /// after the panel takes the keys.
-    func type(_ keys: [NSEvent]) {
-        guard isKeyWindow, !keys.isEmpty else { return }
-        guard firstResponder is NSTextView else {
-            heldKeys = keys + (heldKeys ?? [])
-            typesOnFocus = true
-            return
-        }
-        for key in keys where !(key.modifierFlags.contains(.command) && performKeyEquivalent(with: key)) { sendEvent(key) }
-    }
-
-    private func holds(_ event: NSEvent) -> Bool {
-        guard event.type == .keyDown, heldKeys != nil else { return false }
-        heldKeys?.append(event)
-        return true
-    }
+    /// A key down while no input method is composing, before anything else sees it, for the sessions
+    /// an `@` lists. True when it was taken.
+    var onSearchKey: ((NSEvent) -> Bool)?
 
     override var canBecomeKey: Bool { pressOnField || wantsKeys || isKeyWindow }
 
@@ -76,7 +48,6 @@ final class ToolbarPanel: NSPanel {
     override func resignKey() {
         super.resignKey()
         pressOnField = false
-        if typesOnFocus { _ = takeHeldKeys() }
     }
 
     /// Where the caret goes the next time the message field becomes first responder, past the end for
@@ -90,12 +61,6 @@ final class ToolbarPanel: NSPanel {
         if made, let place = caretOnFocus, let text = firstResponder as? NSTextView {
             caretOnFocus = nil
             text.putCaret(at: place)
-        }
-        if typesOnFocus, firstResponder is NSTextView {
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                type(takeHeldKeys())
-            }
         }
         return made
     }
@@ -120,7 +85,6 @@ final class ToolbarPanel: NSPanel {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if holds(event) { return true }
         if event.type == .keyDown, EditorCore.Key(keyCode: event.keyCode, characters: nil) == .returnKey,
            event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
             onCommandReturn?()
@@ -139,9 +103,8 @@ final class ToolbarPanel: NSPanel {
             onPress?(pressOnField)
             if !pressOnField, onPressMenu?(event) == true { return }
         }
-        if holds(event) { return }
+        if event.type == .keyDown, !composing, onSearchKey?(event) == true { return }
         if event.type == .keyDown, onKey?(event) == true { return }
-        let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
         if event.type == .keyDown, !composing, event.modifierFlags.isDisjoint(with: [.command, .control, .option]) {
             switch EditorCore.Key(keyCode: event.keyCode, characters: nil) {
             case .tab?:
