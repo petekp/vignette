@@ -34,26 +34,35 @@ extension AnnotatorToolbar {
     /// M or P in the editor: the keys go to the message field, when the bar has one.
     func focusMessage() {
         guard model.controls.contains(.message) else { return }
-        if !model.message.isEmpty { caretToEnd() }
+        if !model.message.isEmpty { putCaret(at: .max) }
         focus(on: .message)
-        if !fieldPanel.isKeyWindow { fieldPanel.caretToEnd = false }
+        if !fieldPanel.isKeyWindow { fieldPanel.caretOnFocus = nil }
     }
 
     /// A pick in the target's menu chooses whom to write to, so the message field takes the keys as a
-    /// press on it gives them: a letter types, Return sends, and Esc hands the keys to the image.
-    func typeAfterPick() {
+    /// press on it gives them: a letter types, Return sends, and Esc hands the keys to the image. The
+    /// caret goes after the words, or to `place`, where the `@` was that the pick took out.
+    func typeInMessage(caretAt place: Int = .max) {
         guard model.shown, model.controls.contains(.message) else { return }
-        caretToEnd()
+        putCaret(at: place)
         focus(on: .message)
     }
 
-    /// The caret goes after the field's words, where typing goes on from them. AppKit selects them all
-    /// when the field takes the keys, and the first letter typed would replace them.
-    private func caretToEnd() {
+    /// The message field lost the keys: the next typing in it is a new undo step, and it counts as
+    /// pressed.
+    func messageLostKeys() {
+        onMessageTypingEnded?()
+        model.tookKeysOnOpen = false
+    }
+
+    /// The caret goes to `place`, or after the field's words when `place` is past them, where typing goes
+    /// on. AppKit selects them all when the field takes the keys, and the first letter typed would
+    /// replace them.
+    private func putCaret(at place: Int) {
         if fieldPanel.isKeyWindow, let text = fieldPanel.firstResponder as? NSTextView {
-            text.setSelectedRange(NSRange(location: (text.string as NSString).length, length: 0))
+            text.putCaret(at: place)
         } else {
-            fieldPanel.caretToEnd = true
+            fieldPanel.caretOnFocus = place
         }
     }
 
@@ -63,12 +72,12 @@ extension AnnotatorToolbar {
     /// the image's, and a later offer tries again.
     func typeOnOpen() -> Bool {
         guard model.controls.contains(.message), model.focus == nil, !fieldPanel.isKeyWindow else { return false }
-        if !model.message.isEmpty { caretToEnd() }
+        if !model.message.isEmpty { putCaret(at: .max) }
         focus(on: .message)
         guard fieldPanel.isKeyWindow else {
             Log.write("[annotate] message field did not get the keys")
             model.focus = nil
-            fieldPanel.caretToEnd = false
+            fieldPanel.caretOnFocus = nil
             return false
         }
         model.tookKeysOnOpen = true

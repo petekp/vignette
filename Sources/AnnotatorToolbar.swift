@@ -56,6 +56,8 @@ final class AnnotatorToolbar {
     private var keyObservers: [NSObjectProtocol] = []
     /// The key `model.toolLetter` holds, replayed into the field when a character follows it.
     var heldLetter: NSEvent?
+    /// The `@` whose menu is about to open, is open, or closed on a pick not applied yet.
+    var atSearch: AtSearch?
     /// Where `place` last put the bar, so a bar whose contents change width can centre again.
     var placedBelow: (frame: NSRect, gap: CGFloat)?
     /// Where a zoom or re-fit put the middle of the bar's top edge (`follow`), nil at its place.
@@ -125,6 +127,7 @@ final class AnnotatorToolbar {
             openTargetMenuFromKeys()
             return true
         }
+        panel.onAt = { [weak self] place in self?.searchSessions(fromAt: place) }
         panel.onPress = { [weak self] onField in
             guard let self else { return }
             onPress?()
@@ -165,10 +168,10 @@ final class AnnotatorToolbar {
             NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
                 MainActor.assumeIsolated {
                     self?.model.keyed = false
-                    self?.onMessageTypingEnded?()
+                    // An `@`'s menu may take the keys, and gives them back (`settleAtSearch`).
+                    if self?.atSearch == nil { self?.messageLostKeys() }
                     self?.keepHeldTool()
-                    self?.model.tookKeysOnOpen = false
-                    panel?.caretToEnd = false
+                    panel?.caretOnFocus = nil
                     if self?.model.focus == .message { self?.model.focus = nil }
                     _ = panel?.makeFirstResponder(nil)
                 }

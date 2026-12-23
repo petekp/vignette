@@ -179,7 +179,7 @@ Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `refit()` (from S
 
 ### Keyboard focus: focus, keyed, tookKeysOnOpen, toolLetter, heldLetter (implicit)
 
-Owner: `Model.focus` (`AnnotatorToolbar+Model.swift`), `keyed`, `tookKeysOnOpen`, `toolLetter`, `messageAsks`; `AnnotatorToolbar.heldLetter`; `ToolbarPanel.pressOnField` (`AnnotatorToolbar+Panel.swift`), `wantsKeys`, `caretToEnd`. Tests: none for the panel; `HeldToolLetter` below has one.
+Owner: `Model.focus` (`AnnotatorToolbar+Model.swift`), `keyed`, `tookKeysOnOpen`, `toolLetter`, `messageAsks`; `AnnotatorToolbar.heldLetter`; `ToolbarPanel.pressOnField` (`AnnotatorToolbar+Panel.swift`), `wantsKeys`, `caretOnFocus`, `heldKeys`. Tests: `SessionMenuSearchTests.testTheFieldReportsAnAtTypedWhereAWordStartsAndHoldsTheKeysAfterIt` for the panel; `HeldToolLetter` below has one.
 
 Decides whether the bar's panel or the editor has the keys. Only a press on the message field or an explicit ask lets the panel take them.
 
@@ -190,10 +190,10 @@ Decides whether the bar's panel or the editor has the keys. Only a press on the 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `didBecomeKey` | `keyed = true`, `focus = .message` | whatever made the panel key |
-| any | `didResignKey` | `keyed = false`, `tookKeysOnOpen = false`, `caretToEnd = false`; `focus = nil` if it was `.message` | `makeFirstResponder(nil)` |
+| any | `didResignKey` | `keyed = false`, `tookKeysOnOpen = false` (kept while an `@` is unsettled, `atSearch`), `caretOnFocus = nil`; `focus = nil` if it was `.message` | `makeFirstResponder(nil)` |
 | any | `begin` | `imageNumber += 1`, `focus = nil`, `tookKeysOnOpen = false`, `toolLetter` reset | `keyed` and `panel.isKeyWindow` untouched; `message` stays as `restore` set it when the image opened |
 | any | `restore(message:)` (`AnnotationController.open`) | `message` and `messageOnOpen` set to the words stored for the image, or "" | the controller's `storedWords` set, so they are not written back |
-| bar shown, a field on it | a pick in the target's menu (`typeAfterPick`, `AnnotatorToolbar+Focus.swift`) | `tookKeysOnOpen = false` (`Model.pick`); `focus = .message` | the controller's `editorUntouched = false` first; the panel takes the keys |
+| bar shown, a field on it | a pick in the target's menu, or an `@`'s menu closed without one (`typeInMessage`, `AnnotatorToolbar+Focus.swift`) | `tookKeysOnOpen = false` (`Model.pick`, for a pick); `focus = .message` | the controller's `editorUntouched = false` first; the panel takes the keys |
 | panel not key | `typeOnOpen` (`AnnotatorToolbar+Focus.swift`, from `offerTyping`) | `focus = .message`, `tookKeysOnOpen = true` if the panel became key, else `focus = nil` | false when it did not: logs, and `editorUntouched` stays, so a later offer tries again |
 | panel already key | `typeOnOpen` | — | refused |
 | panel key | Cmd+W, Cmd+Plus, Cmd+Minus, Cmd+0; Cmd+C in an empty field, nothing being composed; Cmd+Z and Shift+Cmd+Z, nothing being composed | — | `FieldCommand`: the window's close, the zoom, the drawing copied, or the editor's undo and redo; other Command keys go to the field |

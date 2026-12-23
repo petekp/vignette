@@ -307,4 +307,27 @@ final class ToolbarOfferTests: XCTestCase {
         runTheMainQueue()
         XCTAssertEqual(model.target?.id, b.id, "a closed bar takes no pick")
     }
+
+    func testAPickTakesOutTheAtThatOpenedItsMenuOnlyFromTheImageItWasTypedOn() {
+        let toolbar = AnnotatorToolbar()
+        let model = toolbar.model
+        model.shown = true
+        model.begin(replyTo: nil, carryingTarget: false)
+        model.message = "ask @ about this"
+        toolbar.atSearch = AtSearch(place: 4, image: model.imageNumber)
+        model.targetMenuOpened()
+        toolbar.targetMenuActions.onPick?(session("a"), nil)
+        runTheMainQueue()
+        XCTAssertEqual(model.message, "ask  about this")
+        XCTAssertNil(toolbar.atSearch)
+
+        model.message = "ask @"
+        toolbar.atSearch = AtSearch(place: 4, image: model.imageNumber)
+        model.targetMenuOpened()
+        model.begin(replyTo: nil, carryingTarget: true)
+        toolbar.targetMenuActions.onPick?(session("b"), nil)
+        runTheMainQueue()
+        XCTAssertEqual(model.message, "ask @")
+        XCTAssertNil(toolbar.atSearch)
+    }
 }

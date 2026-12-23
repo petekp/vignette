@@ -31,14 +31,16 @@ extension AnnotatorToolbar {
     /// the likeliest other session first. AppKit's own menu, so Space on the focused target opens it
     /// as a press does. Opened from the keyboard (`fromKeys`), it opens with the first row
     /// highlighted, the row Return picks. The target looks pressed until the menu closes, however
-    /// it closes, since `popUp` returns only then.
-    func showTargetMenu(fromKeys: Bool = false) {
-        guard model.offer.offersTarget, let frame = targetFrame else { return }
+    /// it closes, since `popUp` returns only then. `fromAt`: an `@` in the message opened it
+    /// (`AtSearch`), and `typed` are the keys that came after it. True when a row was chosen.
+    @discardableResult
+    func showTargetMenu(fromKeys: Bool = false, fromAt: Bool = false, typed: [NSEvent] = []) -> Bool {
+        guard model.offer.offersTarget, let frame = targetFrame else { return false }
         let target = model.offer.destination
         let menu = NSMenu()
         menu.autoenablesItems = false
         let sessions = SessionMenu.menu(model.listing.sessions, destination: target, targetNotFirst: true)
-        let search = SessionMenu.add(sessions, to: menu, highlightingFirstRow: fromKeys) { row in
+        let search = SessionMenu.add(sessions, to: menu, highlightingFirstRow: fromKeys, fromAt: fromAt, typed: typed) { row in
             let item = SessionMenu.item(for: row, selected: row.id == target?.id)
             item.target = self.targetMenuActions
             item.action = #selector(TargetMenuActions.pick(_:))
@@ -49,7 +51,8 @@ extension AnnotatorToolbar {
         model.targetMenuOpened()
         let below = barView.isFlipped ? frame.maxY + 4 : barView.bounds.height - frame.maxY - 4
         targetShade?.show(open: true)
-        _ = menu.popUp(positioning: nil, at: NSPoint(x: frame.minX, y: below), in: barView)
+        let chosen = menu.popUp(positioning: nil, at: NSPoint(x: frame.minX, y: below), in: barView)
         targetShade?.show(open: false)
+        return chosen
     }
 }
