@@ -3,7 +3,8 @@
 - Deleting a card peels its picture off the stack like a sticker. The top left corner lifts first, the
   sheet follows its curl, and it leaves over the right edge of the stack's screen, where the window
   clips it. Every card peels the same way and takes the same time, whatever its size. The path is
-  `PeelPath`, and it never takes the sheet over the desktop left of the column.
+  `PeelPath`, and it never takes the sheet over the desktop left of the column. The sheet deleted first
+  lies over the later ones, and in one delete the newest card's lies over the others (`PeelSheets.fromLowest`).
 - Only the picture waits. The file goes to the Trash, the focus moves and Undo is ready as the key is
   pressed. `StackModel.removeCards` takes the card out at once, and a `StackGap` holds its place.
   Actions, selection and the keys read `StackModel.cards`. What is drawn reads `StackModel.slots`:
@@ -37,7 +38,10 @@
 - Everything is read from the time a frame will be on screen: the sheet's shape (`PeelRun`), its place
   over a moving slot (`PeelPlace`), and how far others have moved. A late frame then shows where the
   sheet should be, not where a late start left it. Do not step any of it forward by hand.
-- A delete builds nothing on the main thread. The pipelines are built when the app starts, and the
+- A delete builds nothing on the main thread, except a badge that has no picture yet. SwiftUI draws a
+  badge only there, in 1.5 to 2 ms and up to 13 ms for the first, so the stack makes the badges in view
+  one at a time once every card has stopped, about a second after the last change (`badgeRest`). Any new
+  change stops them and starts the wait again. A card deleted sooner has its badge drawn by the delete. The pipelines are built when the app starts, and the
   shadow textures when the stack opens (`PeelStage.ready`). The textures go with the drawing memory
   after each run of sheets, and the next run makes them again off the main thread. Pictures, meshes and textures are made
   off the main thread (`PeelMaterials`), and frames are drawn on `PeelRenderer.frames`, so a wait for
@@ -47,12 +51,14 @@
   again under the flat sheet, which goes some frames later. The flat sheet therefore has to match the
   resting card pixel for pixel: its picture (`PeelPicture`), its shadow and the half of its border
   outside its edge (`PeelSurround`). Its ring, circle and buttons are a copy that fades over it
-  (`PeelChrome`). A change to how `CardView` draws a resting card needs the same change there.
-- No frame holds the work of two. `PeelStage.nextFrame` runs one waiting piece at each refresh, so an
+  (`PeelChrome`). So is its notice, which fades with the dark behind it, since that is on the sheet. A change to how `CardView` draws a resting card needs the same change there.
+- No frame holds the work of two. `PeelStage.nextFrame` runs one waiting piece at each refresh, after that
+  refresh's frame is on its way, and none in a refresh where the gaps start to close. So an
   Undo opens its slots, starts the motion, shows the selection and builds the cards in turn
   (`ThumbnailController.reopen`). Put new work on it instead of adding to a frame that has some.
+- A refresh draws one frame. A sheet laid down while refreshes are followed waits for the next one.
 - The display link runs only while a sheet is in the air or a piece waits, at the display's highest
-  rate. Half a second after the last sheet the drawing memory goes (`releaseMemory`).
+  rate. The last frame goes with the last sheet, even while pieces wait. Half a second after the last sheet the drawing memory goes (`releaseMemory`).
   `PeelStackTests` checks that many deletes leave the GPU's memory where it started.
 - Each run of sheets logs one `[peel]` line: the frames shown, the late ones, the longest gap between
   two, the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What a resting card wears that its sheet does not carry: its ring, its circle and its buttons.
-/// They are built while the sheet is made, drawn over it as it takes the card's place, and fade there.
+/// What a resting card wears that its sheet does not carry: its ring, its circle, its buttons and its
+/// notice. They are built while the sheet is made, drawn over it as it takes the card's place, and fade there.
 @MainActor
 final class PeelChrome: ObservableObject {
     struct Worn: Identifiable {
@@ -26,8 +26,9 @@ final class PeelChrome: ObservableObject {
         }
     }
 
-    /// How long they take to go.
+    /// How long they take to go. A notice takes as long as the dark behind it, which is on the sheet.
     static let fade = 0.06
+    static let noticeFade = PeelSheets.dimSeconds
     @Published fileprivate var worn: [Worn] = []
     /// The cards whose controls show. The others' are built and wait.
     @Published fileprivate var shown: Set<UUID> = []
@@ -70,17 +71,42 @@ struct PeelChromeView: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             ForEach(chrome.worn) { worn in
-                CardChrome(state: worn.state, size: worn.size, ui: Settings.shared.motionUI, onTrash: worn.onTrash)
-                    .frame(width: worn.size.width, height: worn.size.height)
-                    .scaleEffect(worn.scale)
-                    .position(worn.centre)
-                    // Not 0, at which SwiftUI would put off building it.
-                    .opacity(chrome.shown.contains(worn.id) ? 1 : 0.001)
+                over(worn) { CardChrome(state: worn.state, size: worn.size, ui: Settings.shared.motionUI, onTrash: worn.onTrash) }
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            }
+            ForEach(chrome.worn.filter { $0.state.notice != nil }) { worn in
+                over(worn) { NoticeChrome(notice: worn.state.notice, corner: Settings.shared.motionUI.cardCornerRadius) }
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity
+                        .animation(Anim.spring(PeelChrome.noticeFade * Settings.shared.motionScale))))
             }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
+    }
+
+    private func over(_ worn: PeelChrome.Worn, @ViewBuilder _ drawn: () -> some View) -> some View {
+        drawn()
+            .frame(width: worn.size.width, height: worn.size.height)
+            .scaleEffect(worn.scale)
+            .position(worn.centre)
+            // Not 0, at which SwiftUI would put off building it.
+            .opacity(chrome.shown.contains(worn.id) ? 1 : 0.001)
+    }
+}
+
+/// A picture of the notice on a card, as it stood.
+private struct NoticeChrome: View {
+    let notice: CardNotices.Notice?
+    let corner: CGFloat
+
+    var body: some View {
+        switch notice {
+        case .copied(let label): CopiedOverlay(corner: corner, label: label, overSheet: true)
+        case .notCopied(let reason): CopiedOverlay(corner: corner, label: "Not copied", failure: reason, overSheet: true)
+        case .notSaved(let reason): CopiedOverlay(corner: corner, label: "Not saved", failure: reason, overSheet: true)
+        case .send(let send): SendOverlay(notice: send, corner: corner, onUnsend: {}, onOverControl: { _ in }, overSheet: true)
+        case .shown, nil: if let band = AgentBand.of(notice: notice) { ShownOverlay(band: band, corner: corner) }
+        }
     }
 }
 
@@ -96,7 +122,6 @@ private struct CardChrome: View {
 
     var body: some View {
         ZStack {
-            if let band = AgentBand.of(notice: state.notice) { ShownOverlay(band: band, corner: ui.cardCornerRadius) }
             if selected || state.focused {
                 ui.ring(cornerRadius: ui.cardCornerRadius)
                     .stroke(selected ? Color.accentColor : .white.opacity(0.9), lineWidth: max(2, ui.cardBorderWidth))

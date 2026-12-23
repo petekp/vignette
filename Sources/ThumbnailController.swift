@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Owns the bottom-right panel: fresh-screenshot thumbnails, the recent stack, the marks on cards,
@@ -8,7 +9,7 @@ final class ThumbnailController {
     weak var actions: Actions?
     /// Which screenshots have a drawing, and each one read for its card.
     var drawings: Drawings?
-    /// The file is on its way to the Trash, so nothing brings up a card for it.
+    /// The file is on its way to the Trash: it gets no card.
     var isLeaving: (ScreenshotKey) -> Bool = { _ in false }
     /// The file in the annotator was renamed; the opening keeps its id.
     var onAnnotatorRenamed: ((Screenshot, Opening) -> Void)?
@@ -51,8 +52,9 @@ final class ThumbnailController {
     let flights = TransitionLayer()
     let model = StackModel()
     let timeline = UndoTimeline()
-    /// The pictures of deleted cards on their way off the stack and back (`ThumbnailController+Peel.swift`).
+    /// Deleted cards' pictures, leaving and coming back.
     let peels = PeelStage()
+    var badgeWatch: AnyCancellable?
     let older = OlderShots()
     let pictures = CardPictures()
     private var hosting: NSHostingView<StackView>!
@@ -977,7 +979,7 @@ final class ThumbnailController {
     private func takeOutOfPanel(_ card: Card) {
         model.cards.removeAll { $0.id == card.id }
         model.outCards.remove(card.id)
-        if model.cards.isEmpty { visible = false; panel.orderOut(nil) } else { relayout() }
+        if model.cards.isEmpty { visible = false; panel.orderOut(nil); peels.stackGone() } else { relayout() }
     }
 
     /// Swallows every press on the slot a click just opened a card from, for as long as a second

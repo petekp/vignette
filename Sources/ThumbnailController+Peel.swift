@@ -1,13 +1,14 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Deleting a card peels its picture off the stack, and undoing the Delete brings it back
 /// (`docs/rules/peel.md`).
 extension ThumbnailController {
+    /// How far apart the badges of a resting stack are made.
+    private static let badgeStep = 0.05
     /// How long a deleted card takes to fade where nothing may move, or without Metal.
     private static let fadeSeconds = 0.22
-    /// The dark a send's or a copy's notice lays over its card.
-    private static let noticeDim = 0.55
 
     /// Sheets run. Under Reduce Motion, or on a Mac without Metal, the cards fade in place instead.
     var peelsRun: Bool { Settings.shared.motionScale > 0 && PeelRenderer.shared != nil }
@@ -27,6 +28,33 @@ extension ThumbnailController {
             peels.stackGone()
         }
         peels.fade = { [weak self] in self?.columnFade ?? SIMD4(-2, -1, 1e6, 1e6 + 1) }
+        // Any change to the stack drops what is left to make, and the wait starts again.
+        badgeWatch = model.objectWillChange.map { [weak self] _ in self?.badgesAfterRest() ?? Empty().eraseToAnyPublisher() }
+            .switchToLatest().sink { [weak self] in self?.prepareBadge(of: $0) }
+    }
+
+    /// How long after a change every card has stopped: the last one's start, then twice the longest
+    /// spring's duration, by when it is within a hundredth of a point.
+    private var badgeRest: Double {
+        ui.staggerTotalMax + 2 * max(ui.slideInDuration, ui.shiftUpDuration, ui.relayoutDuration, ui.expandDuration)
+    }
+
+    /// The cards in view whose badges a delete would have to draw, one at a time, once the stack rests.
+    private func badgesAfterRest() -> AnyPublisher<UUID, Never> {
+        Just(()).delay(for: .seconds(badgeRest), scheduler: DispatchQueue.main)
+            .flatMap { [weak self] in (self?.cardsMissingBadges ?? []).publisher }
+            .flatMap(maxPublishers: .max(1)) { Just($0).delay(for: .seconds(Self.badgeStep), scheduler: DispatchQueue.main) }
+            .eraseToAnyPublisher()
+    }
+
+    private var cardsMissingBadges: [UUID] {
+        guard visible, peelsRun, !peels.isRunning else { return [] }
+        return model.cards.filter { isInView($0.id) && PeelBadge.isMissing($0, size: layout.drawn($0.size), scale: screen.backingScaleFactor, ui: ui) }.map(\.id)
+    }
+
+    private func prepareBadge(of id: UUID) {
+        guard visible, !peels.isRunning, let card = model.cards.first(where: { $0.id == id }) else { return }
+        _ = PeelBadge.picture(of: card, size: layout.drawn(card.size), scale: screen.backingScaleFactor, ui: ui)
     }
 
     /// The cards are drawn again before this returns, so the change is part of the caller's transaction.
@@ -96,7 +124,7 @@ extension ThumbnailController {
         let hovered = state.showsButtons ? Double(ui.hoverDim) : 0
         let noticed: Double = switch state.notice {
         case nil, .shown: 0
-        default: Self.noticeDim
+        default: CardNotices.veil
         }
         made.dim = 1 - (1 - shown) * (1 - hovered) * (1 - noticed)
         made.state = state

@@ -197,8 +197,10 @@ final class PeelStage: NSObject {
             surface.chrome.show(worn.filter { covering.contains($0.id) })
         }
         reach()
+        // While refreshes are followed, the next one draws them.
+        let drawsNow = link?.isPaused != false
         start()
-        draw(at: now)
+        if drawsNow { draw(at: now) }
     }
 
     // MARK: Coming back
@@ -277,7 +279,7 @@ final class PeelStage: NSObject {
         sheets.drop(at: now, keepsLoose: keepsLoose)
         makeChanges(drawn: false)
         surface?.chrome.fadeOut()
-        if !isRunning { finish() }
+        if sheets.isEmpty { clear() }
     }
 
     // MARK: Making a sheet
@@ -322,19 +324,21 @@ final class PeelStage: NSObject {
     func step(to time: TimeInterval) {
         let before = last > 0 ? last : time
         last = time
-        if !waiting.isEmpty { waiting.removeFirst()() }
+        let hasPiece = !waiting.isEmpty
         if sheets.isCovering { waitForCover(at: time) }
         // A sheet over a card that draws itself again stays until that card has reached the screen.
         let events = sheets.step(to: time, from: before, settles: changes.isEmpty && surface?.isHandingOver != true)
         for id in events.landed { changes.append { [self] _ in landed(id) } }
         for key in events.gone where sheets.sheet(of: key) == nil { materials.remove(key) }
-        if sheets.isEmpty {
-            makeChanges(drawn: false)
-            if !isRunning { finish() }
-        } else {
-            draw(at: time)
-        }
-        if events.letGo, !holdsSlots { letGo() }
+        if sheets.isEmpty { makeChanges(drawn: false) } else { draw(at: time) }
+        // The stack does one thing in a refresh, once its frame is on its way.
+        if events.letGo, !holdsSlots { letGo() } else if hasPiece { waiting.removeFirst()() }
+        if sheets.isEmpty { clear() }
+    }
+
+    /// No sheet is left: the last frame of them goes, and with nothing else to do the refreshes stop.
+    private func clear() {
+        if isRunning { surface?.clear() } else { finish() }
     }
 
     /// Starts the covering sheets once they are on screen over their cards.
@@ -365,7 +369,7 @@ final class PeelStage: NSObject {
     private func draw(at time: TimeInterval) {
         guard let surface, !surface.isHandingOver, !sheets.isEmpty else { return }
         let fade = fade()
-        let drawings = sheets.sheets.compactMap { sheet -> PeelDrawing? in
+        let drawings = sheets.fromLowest.compactMap { sheet -> PeelDrawing? in
             guard let material = materials[sheet.key] else { return nil }
             let look = sheets.look(of: sheet, at: time, seconds: pace)
             return PeelDrawing(shape: look.shape, place: look.place, scale: look.scale, dim: look.dim, mesh: material.mesh, picture: material.picture,

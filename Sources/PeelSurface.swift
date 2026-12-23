@@ -80,8 +80,6 @@ final class PeelSurface {
         panel.contentView = view
     }
 
-    var isUp: Bool { panel.isVisible }
-
     /// Puts the window over `stack`, on its screen.
     func orderIn(over stack: NSWindow, on screen: NSScreen) {
         self.screen = screen.frame
@@ -166,6 +164,7 @@ final class PeelSurface {
 
     /// The last sheet is gone: nothing is drawn.
     func clear() {
+        guard !area.isEmpty else { return }
         clears += 1
         layer.metal.isHidden = true
         area = .zero

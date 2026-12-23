@@ -1,5 +1,5 @@
-import CoreGraphics
-import Foundation
+import AppKit
+import Metal
 import XCTest
 import simd
 
@@ -161,6 +161,38 @@ final class PeelMotionTests: XCTestCase {
         XCTAssertEqual(before.scale, 1, accuracy: 0.001)
         XCTAssertEqual(after.scale, 0.5, accuracy: 0.001)
         XCTAssertEqual(after.place.x, 140, accuracy: 0.01)
+    }
+
+    @MainActor
+    func testASheetDeletedFirstLiesOverALaterOne() throws {
+        try XCTSkipIf(PeelRenderer.shared == nil, "needs Metal")
+        let renderer = try XCTUnwrap(PeelRenderer.shared)
+        let size = sizes[0], area = CGRect(x: 0, y: 0, width: 300, height: 200), middle = SIMD2(150.0, 100.0)
+        let mesh = try XCTUnwrap(PeelMesh(size: size, corner: 10, device: renderer.device))
+        var sheets = PeelSheets(), pictures: [ScreenshotKey: MTLTexture] = [:]
+        for (name, colour) in [("first", NSColor.red), ("second", .blue)] {
+            let key = ScreenshotKey(asGiven: "/shots/\(name).png")
+            let image = NSImage(size: size, flipped: false) { colour.setFill(); $0.fill(); return true }
+            let card = Card(id: UUID(), shot: Screenshot(key: key), image: image, pointSize: size, size: size, agent: nil)
+            pictures[key] = try XCTUnwrap(PeelPicture(card, size: size, scale: 1, ui: UITweaks()).draw().flatMap(renderer.texture(of:)))
+            sheets.cover(card.id, key, path: path(size, 1), pace: PeelPace(), place: PeelPlace(middle), scale: 1, dim: 0)
+        }
+        let drawings = try sheets.fromLowest.map { sheet in
+            let look = sheets.look(of: sheet, at: start)
+            return PeelDrawing(shape: look.shape, place: look.place, scale: look.scale, dim: look.dim, mesh: mesh, picture: try XCTUnwrap(pictures[sheet.key]),
+                               castsShadow: false, touching: false, loose: 0, fade: SIMD4(-2, -1, 1000, 1001))
+        }
+        let shown = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: PeelRenderer.pixelFormat, width: 300, height: 200, mipmapped: false)
+        shown.usage = .renderTarget
+        shown.storageMode = .shared
+        let texture = try XCTUnwrap(renderer.device.makeTexture(descriptor: shown)), commands = try XCTUnwrap(renderer.queue.makeCommandBuffer())
+        renderer.draw(drawings, surround: PeelSurround(UITweaks()), area: area, into: texture, with: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        var pixel = [UInt8](repeating: 0, count: 4)
+        texture.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(150, 100, 1, 1), mipmapLevel: 0)
+        XCTAssertGreaterThan(pixel[2], 200)
+        XCTAssertLessThan(pixel[0], 100)
     }
 
     func testUndoOfASheetThatHasNotMovedDropsIt() {

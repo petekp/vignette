@@ -45,10 +45,11 @@ Owner: `PeelSheets` (`PeelSheets.swift`), driven by `PeelStage` (`PeelStage.swif
 
 **Invariants**
 
+- A sheet deleted earlier is drawn over a later one. Checked by: `PeelMotionTests.testASheetDeletedFirstLiesOverALaterOne`.
 - The sheet's place has no jump at any turn. Checked by: `PeelMotionTests`, for an Undo and a second delete at any moment.
 - The display link runs only while a sheet is up, one is being made, or a piece of work waits for a refresh (`isRunning`). Checked by: `PeelStackTests`, at rest.
 
 **Late and concurrent answers**
 
 - A sheet made after its card came back is not laid down: `cancel` removed its request. Each delete's covering sheets wait for the display on their own (`PeelStage.Cover`), so a later delete does not hold them back. A covering sheet that the display never reports is taken as shown after three refreshes from its drawing, or 30 from when it was laid down.
-- A frame still being drawn when the last sheet goes is not shown (`PeelSurface.clears`).
+- A frame still being drawn when the last sheet goes is not shown (`PeelSurface.clears`), and the layer is hidden at once, whatever work still waits for a refresh.

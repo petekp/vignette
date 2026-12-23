@@ -25,6 +25,7 @@ final class PeelRenderer: @unchecked Sendable {
 
     /// The multisampled picture and depth a drawing resolves from, kept while its size holds.
     private struct Targets {
+        let size: SIMD2<Int>
         let colour: MTLTexture
         let depth: MTLTexture
     }
@@ -52,7 +53,7 @@ final class PeelRenderer: @unchecked Sendable {
     private let shadowIndexCount: Int
     private let memoryless: Bool
     private var tiles: Tiles?
-    private var targets: [SIMD2<Int>: Targets] = [:]
+    private var targets: Targets?
 
     init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
@@ -169,12 +170,12 @@ final class PeelRenderer: @unchecked Sendable {
     /// Lets the drawing memory go, once no sheet is in the air. The pipelines stay.
     func releaseMemory() {
         tiles = nil
-        targets = [:]
+        targets = nil
     }
 
     private func targets(width: Int, height: Int) -> Targets? {
         let size = SIMD2(width, height)
-        if let kept = targets[size] { return kept }
+        if let targets, targets.size == size { return targets }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.pixelFormat, width: width, height: height, mipmapped: false)
         descriptor.textureType = .type2DMultisample
         descriptor.sampleCount = Self.samples
@@ -182,11 +183,8 @@ final class PeelRenderer: @unchecked Sendable {
         descriptor.storageMode = memoryless ? .memoryless : .private
         guard let colour = device.makeTexture(descriptor: descriptor),
               let depth = depthTexture(width: width, height: height, samples: Self.samples) else { return nil }
-        // Two surfaces draw at once (`PeelStage`); an older size is not drawn again.
-        if targets.count > 1 { targets = [:] }
-        let made = Targets(colour: colour, depth: depth)
-        targets[size] = made
-        return made
+        targets = Targets(size: size, colour: colour, depth: depth)
+        return targets
     }
 
     // MARK: A frame

@@ -78,6 +78,8 @@ struct PeelSheets {
     private(set) var sheets: [Sheet] = []
 
     var isEmpty: Bool { sheets.isEmpty }
+    /// The sheet deleted first lies over the later ones, and in one delete the newest card's over the others.
+    var fromLowest: [Sheet] { sheets.reversed() }
     var isCovering: Bool { sheets.contains { $0.phase == .covering } }
 
     func holdsSlot(at now: TimeInterval) -> Bool { sheets.contains { $0.holdsSlot(at: now) } }

@@ -89,8 +89,8 @@ struct PeelPicture: @unchecked Sendable {
     }
 }
 
-/// A card's badge as a picture, kept between deletes because SwiftUI takes several milliseconds over
-/// the first one it draws.
+/// A card's badge as a picture. SwiftUI takes one to four milliseconds over each, on the main thread, so
+/// the stack makes them while it stands still (`ThumbnailController.prepareBadge`) and keeps them.
 @MainActor
 enum PeelBadge {
     private struct Key: Hashable {
@@ -102,11 +102,20 @@ enum PeelBadge {
     private static var kept: [Key: CGImage] = [:]
     private static let most = 40
 
-    static func picture(of card: Card, size: CGSize, scale: CGFloat, ui: UITweaks) -> CGImage? {
-        let tab = CardTab(card)
+    private static func key(of card: Card, _ tab: CardTab?, size: CGSize, scale: CGFloat, ui: UITweaks) -> Key? {
         guard tab != nil || card.shot.kind == .recording else { return nil }
         let words = tab.map { "\($0)" } ?? "recording \(card.duration ?? 0)"
-        let key = Key(words: words, size: size, scale: scale, circle: ui.selectionCircleSize)
+        return Key(words: words, size: size, scale: scale, circle: ui.selectionCircleSize)
+    }
+
+    /// The card has a badge with no picture yet.
+    static func isMissing(_ card: Card, size: CGSize, scale: CGFloat, ui: UITweaks) -> Bool {
+        key(of: card, CardTab(card), size: size, scale: scale, ui: ui).map { kept[$0] == nil } ?? false
+    }
+
+    static func picture(of card: Card, size: CGSize, scale: CGFloat, ui: UITweaks) -> CGImage? {
+        let tab = CardTab(card)
+        guard let key = key(of: card, tab, size: size, scale: scale, ui: ui) else { return nil }
         if let picture = kept[key] { return picture }
         let picture = tab.map { tab in
             render(AgentBadge(agent: tab.agent, label: tab.label, shorterLabel: tab.shorterLabel, glyph: tab.glyph,

@@ -182,14 +182,17 @@ struct CopiedOverlay: View {
     let corner: CGFloat
     let label: String
     var failure: String? = nil
-    @State private var landed = false
+    /// Drawn as it stands once landed, without its veil, over a deleted card's sheet (`PeelChrome`).
+    var overSheet = false
+    @State private var hasLanded = false
+    private var landed: Bool { hasLanded || overSheet }
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.black.opacity(0.55))
+            if !overSheet { RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.black.opacity(CardNotices.veil)) }
             VStack(spacing: 2) {
                 if failure == nil {
-                    CheckCoin(diameter: 22)
+                    CheckCoin(diameter: 22, spins: !overSheet)
                 } else {
                     Image(systemName: "exclamationmark.circle.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(.red)
                 }
@@ -204,7 +207,7 @@ struct CopiedOverlay: View {
             .scaleEffect(landed ? 1 : 0.3)
             .opacity(landed ? 1 : 0)
         }
-        .onAppear { withAnimation(Anim.spring(0.4 * Settings.shared.motionScale, bounce: 0.45)) { landed = true } }
+        .onAppear { withAnimation(Anim.spring(0.4 * Settings.shared.motionScale, bounce: 0.45)) { hasLanded = true } }
         .allowsHitTesting(false)
     }
 }
