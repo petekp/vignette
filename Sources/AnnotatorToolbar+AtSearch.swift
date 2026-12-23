@@ -281,6 +281,10 @@ extension AnnotatorToolbar {
     /// picked first, and with none highlighted nothing is sent: the message names a session that was
     /// not found, so it must not go to the one set before.
     func sendFromMessage() {
+        if keysForMessage != nil {
+            keysForMessage?.thenSends = true
+            return
+        }
         readSearch()
         if pendingSession != nil {
             guard let picked = pickNamedSession(atOnce: true), model.offer.destination?.id == picked.id else { return NSSound.beep() }

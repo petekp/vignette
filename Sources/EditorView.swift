@@ -558,6 +558,7 @@ final class EditorView: NSView {
             return super.performKeyEquivalent(with: event)
         }
         onKey?()
+        if takesTyping?(event, true) == true { return true }
         let modifiers = Self.modifiers(event)
         if key == .character("z") {
             walk(redo: modifiers.contains(.shift), repeated: event.isARepeat)

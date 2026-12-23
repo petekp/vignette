@@ -8,6 +8,10 @@ struct KeysForMessage {
     let deadline: CFTimeInterval
     var keys: [NSEvent]
     var askedForField = false
+    /// Cmd+Return came after them: the message is sent once they are in it.
+    var thenSends = false
+    /// The app was active while they waited, so once it is not, the person went to another app.
+    var sawAppActive = false
 }
 
 extension AnnotatorToolbar {
@@ -23,19 +27,24 @@ extension AnnotatorToolbar {
         guard !startsNote, !event.isARepeat, event.characters == "@", event.modifierFlags.isDisjoint(with: [.command, .control]),
               canNameASession else { return false }
         keysForMessage = KeysForMessage(image: model.imageNumber, deadline: CACurrentMediaTime() + Self.keysForMessageWait, keys: [event])
-        typeKeysForMessage()
+        // A turn later: a menu opened from inside the editor's keyDown takes no keys (`openTargetMenuFromKeys`).
+        DispatchQueue.main.async { [weak self] in self?.typeKeysForMessage() }
         return true
     }
 
-    /// A key typed while an `@` waits for the field. Esc takes the `@` back.
+    /// A key typed while an `@` waits for the field. Esc takes the `@` back, and so does a Command key
+    /// other than Cmd+Return, which then does what it does on the image.
     func holdForMessage(_ event: NSEvent) -> Bool {
-        guard keysForMessage?.image == model.imageNumber, !event.modifierFlags.contains(.command) else {
+        let key = EditorCore.Key(keyCode: event.keyCode, characters: nil), command = event.modifierFlags.contains(.command)
+        guard keysForMessage?.image == model.imageNumber, !command || key == .returnKey else {
             keysForMessage = nil
             return false
         }
-        if EditorCore.Key(keyCode: event.keyCode, characters: nil) == .escape {
+        if key == .escape {
             keysForMessage = nil
-        } else {
+        } else if command {
+            keysForMessage?.thenSends = true
+        } else if keysForMessage?.thenSends == false {
             keysForMessage?.keys.append(event)
         }
         return true
@@ -50,14 +59,16 @@ extension AnnotatorToolbar {
     /// Types the waiting keys once the field has the keyboard, and asks for it first. With no session
     /// chosen the bar has no field, so the target's menu opens instead.
     private func typeKeysForMessage() {
+        if NSApp.isActive { keysForMessage?.sawAppActive = true }
         guard let waiting = keysForMessage else { return }
-        guard waiting.image == model.imageNumber, canNameASession, CACurrentMediaTime() < waiting.deadline else {
+        let leftForAnotherApp = waiting.sawAppActive && !NSApp.isActive
+        guard !leftForAnotherApp, waiting.image == model.imageNumber, canNameASession, CACurrentMediaTime() < waiting.deadline else {
             keysForMessage = nil
             return
         }
         if model.shown, model.offer == .choose, targetFrame != nil {
             keysForMessage = nil
-            return openTargetMenuFromKeys()
+            return showTargetMenu(fromKeys: true, typing: Array(waiting.keys.dropFirst()))
         }
         if canSearchFromMessage {
             if !waiting.askedForField {
@@ -69,7 +80,9 @@ extension AnnotatorToolbar {
                 if !AtSearch.canStart(in: text.string, at: text.selectedRange().location) {
                     text.insertText(" ", replacementRange: text.selectedRange())
                 }
-                return waiting.keys.forEach(panel.sendEvent)
+                waiting.keys.forEach(panel.sendEvent)
+                if waiting.thenSends { sendFromMessage() }
+                return
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { [weak self] in self?.typeKeysForMessage() }

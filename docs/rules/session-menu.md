@@ -75,8 +75,9 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
 - An `@` typed on the image does the same from there: the message field takes the keys, the `@` goes
   after its words, and the sessions are listed (`AnnotatorToolbar.keyOnImage`; Pete, 2026-12-23). The
   field comes with the session list, over half a second after the image opens, so the `@` and the keys after it
-  wait for it up to 3 s (`KeysForMessage`): on the image the letters would pick tools. Esc or a press
-  drops them. With no session chosen there is no field, and the target's menu opens. Right after a box or an arrow is drawn the
+  wait for it up to 3 s (`KeysForMessage`): on the image the letters would pick tools. Esc, a press, a
+  Command key or leaving the app drops them, and Cmd+Return sends once they are typed, never before. With no session chosen
+  there is no field, so the target's menu opens and its search takes the letters. Right after a box or an arrow is drawn the
   `@` starts its note, and on a card that replies or asks it does nothing.
 - That list is Vignette's own window (`SessionList`), not the target's `NSMenu`, because a menu takes
   the keyboard and highlights no row while its search is typed in. The field keeps the keyboard and

@@ -319,8 +319,8 @@ final class ToolbarAtSearchTests: XCTestCase {
         XCTAssertEqual(sentTo, [b.id])
     }
 
-    private func key(_ character: String, code: UInt16 = 0) throws -> NSEvent {
-        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+    private func key(_ character: String, code: UInt16 = 0, _ modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
                                        characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: code))
     }
 
@@ -335,6 +335,19 @@ final class ToolbarAtSearchTests: XCTestCase {
         XCTAssertEqual(model.message, "fix this @in")
         XCTAssertEqual(toolbar.atSearch?.highlightedRow?.id, "Inbox")
         XCTAssertNil(toolbar.keysForMessage)
+    }
+
+    func testCmdReturnWhileAnAtWaitsSendsToTheSessionItNamesAndNeverToTheOneSetBefore() throws {
+        let toolbar = AnnotatorToolbar()
+        var sent: [String] = []
+        toolbar.onSend = { sent.append($0.id) }
+        _ = try typing([session("vignette"), session("Inbox"), session("munari")], in: toolbar)
+        for letter in ["@", "i", "n"] { _ = toolbar.keyOnImage(try key(letter), startsNote: false) }
+        XCTAssertTrue(toolbar.keyOnImage(try key("\r", code: 36, .command), startsNote: true))
+        toolbar.sendFromMessage()
+        XCTAssertEqual(sent, [])
+        runTimersDue(within: 0.2)
+        XCTAssertEqual(sent, ["Inbox"])
     }
 
     func testAnAtTypedBeforeTheSessionsAreListedWaitsForThemAndEscTakesItBack() throws {
