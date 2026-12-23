@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 
 /// What the editor keeps for its pins beside the core: their layers, the popover by the open pin, the
 /// list a cluster opens, and a VoiceOver element for each pin.
@@ -51,6 +52,11 @@ final class EditorPinUI: NSObject {
     var count = PinCount()
     /// Show this rect of a pin, in image px, panning a magnified picture just far enough.
     var onReveal: ((CGRect) -> Void)?
+    /// The screen beside the stack's column, which the open pin's popover and the hover card keep to, or
+    /// nil with no column beside the editor.
+    var roomBesideStack: (() -> NSRect?)?
+    /// Tells the editor of each change of the stack (`stackChanged`).
+    var stackChanges: AnyCancellable?
     /// What the open pin's popover says about its comments reaching a session.
     var live: ((Pin) -> PinLiveComments)?
     /// The tooltip over the comment offer's teardrop, and the rect in the view it covers.
@@ -94,7 +100,7 @@ extension EditorView {
                                          drifting: core.activePins, selected: ringed, handles: core.areaPinCorners, markStyle: core.markStyle,
                                          transform: toView, covered: covered, offer: core.commentOffer))
         showOfferToolTip(core.commentOffer)
-        pinUI.composer?.follow(anchor(of: pinUI.composer?.pin, in: placement), area: area(of: pinUI.composer?.pin))
+        followOpenPin(placement)
         let resizing = core.composer != nil && core.gesture != nil
         if pinUI.resizingOpenPin, !resizing { pinUI.composer?.takeKeys() }
         pinUI.resizingOpenPin = resizing
@@ -106,6 +112,23 @@ extension EditorView {
             pinUI.count = count
             pinUI.onCount?(count)
         }
+    }
+
+    private func followOpenPin(_ placement: PinPlacement, sliding: Bool = false) {
+        guard let open = pinUI.composer else { return }
+        open.follow(anchor(of: open.pin, in: placement), area: area(of: open.pin), room: roomBesideStack, sliding: sliding)
+    }
+
+    /// The stack changed: the open pin's popover keeps clear of its column.
+    func stackChanged() {
+        guard pinUI.composer != nil else { return }
+        followOpenPin(core.pinPlacement, sliding: true)
+    }
+
+    /// `EditorPinUI.roomBesideStack` in the view.
+    var roomBesideStack: CGRect? {
+        guard let window, let room = pinUI.roomBesideStack?() else { return nil }
+        return convert(window.convertFromScreen(room), from: nil)
     }
 
     func toolbarPressed() { handle(.toolbarPressed) }
@@ -152,7 +175,7 @@ extension EditorView {
         let popover = PinPopover(pin: pin, composer: composer, live: live, send: { [weak self] input in self?.handle(.composer(input)) },
                                  zoom: { [weak self] request in self?.onZoom?(request) })
         pinUI.composer = popover
-        popover.show(from: rect, area: area(of: pin.id), of: self)
+        popover.show(from: rect, area: area(of: pin.id), room: roomBesideStack, of: self)
     }
 
     /// A comment's delivery changed: the open popover says so.

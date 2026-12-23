@@ -64,7 +64,7 @@ extension EditorView {
             pinUI.hoverCard = card
             pinUI.cards.add(card)
         }
-        pinUI.hoverCard?.show(pin, teardrop: teardrop.shape, tint: teardrop.tint, in: self)
+        pinUI.hoverCard?.show(pin, teardrop: teardrop.shape, tint: teardrop.tint, room: roomBesideStack, in: self)
     }
 
     /// A press on the editor. A pressed pin grows no card until the pointer has left it.

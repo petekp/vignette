@@ -159,4 +159,4 @@ the pins' rules are in `pins.md`.
   beside the editor, as the popover does. AppKit puts a window on whole points, so the panel's frame is
   rounded out to them and the card is laid out from it. Its teardrop then lands on the pixels the
   editor's teardrop is on, and does not jump when one hands it to the other. It grows the way the teardrop faces and turns back on an axis
-  only where the screen's visible frame has no room that way. The glass blurs what is behind the panel.
+  only where the screen's visible frame, or the part of it beside the stack (`pin-popover-place.md`), has no room that way. The glass blurs what is behind the panel.

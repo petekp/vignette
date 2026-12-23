@@ -14,11 +14,13 @@ extension AnnotationController {
         container.frame = frameView.bounds
         let r = Settings.shared.data.ui.annotationCornerRadius
         frameView.layer?.shadowPath = CGPath(roundedRect: frameView.bounds, cornerWidth: r, cornerHeight: r, transform: nil)
+        // First, so the pins' popover and hover card, which the editor places, keep to the room the
+        // stack leaves beside this frame.
+        onFrame?(frame)
         editor.setSize(container.bounds.size, picture: picture)
         toolbar.follow(top: barTop, center: zoom.barCenter, fitted: zoom.fitted)
         placeTitle(frame: frame)
         placeDecision(beside: frame)
-        onFrame?(frame)
     }
 
     /// The visible frame in screen coordinates.
