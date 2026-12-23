@@ -30,7 +30,7 @@ extension ToolbarView {
     /// Esc hands the keys back to the editor. In a field that took the keys on its own and is still
     /// empty, Return and Esc do what they do on the image (`Model.fieldReturn`).
     /// `sessionRoom` is how far the box reaches left past the field, under the target.
-    func messageField(sessionRoom: CGFloat, send: @escaping () -> Void) -> some View {
+    func messageField(sessionRoom: CGFloat) -> some View {
         let grown = typing && !model.message.isEmpty
         let outline = FieldOutline(tallWidth: Self.messageWidth + Self.spacing + TargetShade.hairlineWidth / 2)
         let boxWidth = Self.messageWidth + sessionRoom
@@ -48,7 +48,7 @@ extension ToolbarView {
                     .onSubmit {
                         switch model.fieldReturn {
                         case .done: onDone()
-                        case .send: if !model.sending { send() }
+                        case .send: onSend()
                         }
                     }
                     .onExitCommand { if model.fieldEscCloses { onClose() } else { onMessageEnd() } }

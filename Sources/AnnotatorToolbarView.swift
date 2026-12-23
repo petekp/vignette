@@ -5,7 +5,7 @@ struct ToolbarView: View {
     @ObservedObject var model: AnnotatorToolbar.Model
     let onTool: (EditorCore.Tool) -> Void
     let onDone: () -> Void
-    let onSend: (AgentDestination) -> Void
+    let onSend: () -> Void
     let onTargetMenu: () -> Void
     let onFocusMessage: () -> Void
     let onTargetFrame: (CGRect) -> Void
@@ -102,11 +102,11 @@ struct ToolbarView: View {
                     .transition(Self.slot)
             }
             if let destination = offer.destination, !model.decides {
-                messageField(sessionRoom: joined ? Self.targetWidth(nameWidth: targetNameWidth(offer.destination)) + Self.spacing : 0) { onSend(destination) }
+                messageField(sessionRoom: joined ? Self.targetWidth(nameWidth: targetNameWidth(offer.destination)) + Self.spacing : 0)
                     .modifier(Resting(while: model.sending))
                     .padding(.trailing, 4)
                 actionButton(offer.isSend ? "Send" : "Reply", key: offer.isSend ? "⌘↩" : "↩",
-                             logo: offer.isSend ? nil : destination.client) { onSend(destination) }
+                             logo: offer.isSend ? nil : destination.client, action: onSend)
                     .modifier(FocusRing(on: model.focus == .action))
                     .modifier(Resting(while: model.nothingToReply))
                     .contentShape(Rectangle())

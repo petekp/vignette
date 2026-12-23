@@ -42,7 +42,8 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   palette: a mark's colour says who drew it.
   Return copies and replies only on a card that names its session; Cmd+Return
   sends or replies (`EditorCore.finishes`). On the image, Return never sends to a session Vignette
-  picked. In the message field Return sends, as in a chat app, with the target beside it. A field
+  picked. In the message field Return sends, as in a chat app, with the target beside it. Every send
+  reads the bar's session when it is pressed (`AnnotatorToolbar.send`), never one its view was drawn with. A field
   that took the keys on its own, empty or as it opened, asks nothing to send, so
   Return and Esc do what they do on the image (`Model.fieldUntouched`, `fieldReturn`, `fieldEscCloses`). A
   pick ends that (`Model.pick`): choosing a session is asking to write to it, so the field then acts

@@ -25,8 +25,8 @@ extension AnnotatorToolbar {
         case .copy?: onDone?()
         case .target?: openTargetMenuFromKeys()
         case .action?:
-            guard !model.sending, !model.nothingToReply, let destination = model.offer.destination else { return }
-            onSend?(destination)
+            guard !model.nothingToReply else { return }
+            send()
         case .message?, nil: break
         }
     }
