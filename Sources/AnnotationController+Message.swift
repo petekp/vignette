@@ -51,7 +51,8 @@ extension AnnotationController {
     }
 
     private func storeMessage() {
-        guard let shot = current, let drawing = editor.drawing(of: shot.key) else { return }
+        // An `@` alone leaves the message when its list closes.
+        guard toolbar.atSearch?.isAlone != true, let shot = current, let drawing = editor.drawing(of: shot.key) else { return }
         storedWords = toolbar.model.message
         onMessage?(storedWords, drawing, editor.history)
     }

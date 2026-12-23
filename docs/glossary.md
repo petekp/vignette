@@ -151,8 +151,8 @@ A comment the person posts on it goes to the session as they post it.
 
 **Draft pin**:
 A pin no agent is in yet. Its comments are drafts that wait for Send or Reply, unless one tags the
-agent with an @ at its start or end, or with its name, as in `@Claude`. That sends it at once and makes
-the pin a shared pin.
+agent with an @ at its start or end, or with its name, as in `@Claude`. That sends it at once, to the
+session picked by hand in the bar if there is one, and makes the pin a shared pin.
 
 **Pin number**:
 The number a pin shows, from 1. A deleted pin's number is never given to another pin on that
@@ -222,13 +222,14 @@ it in the rail beside the picture, and Send carries the pick with the person's w
 _Avoid_: Poll, choice when the whole question is meant, action
 
 **Option**:
-One answer a decision offers, with its title and the agent's marks it is about. The person stages
-an option, then sends it.
+One answer a decision offers, with its title, the part of the picture it is about (its area) and
+the agent's marks it links. Pointing at an option lights its area. The person stages an option,
+then sends it.
 _Avoid_: Choice, button
 
 **Decision rail**:
-The panel beside the picture of a card with a decision: the question, its options, the message field,
-Dismiss and Send. Dismiss sets the question aside without sending, and the card stops wearing "Asks".
+The panel beside the picture of a card with a decision: the question, its options, the message field
+and Send.
 _Avoid_: Sidebar, drawer, decision panel
 
 **Destination**:
@@ -247,9 +248,15 @@ _Avoid_: Default target
 
 **Kept pick**:
 A session the person picked in Send's menu and then sent to. Send starts on it before every other
-rule except the image's last session, for 10 minutes after each send to it. It is a destination
+rule except the image's unsent pick and its last session, for 10 minutes after each send to it. It is a destination
 choice, kept in memory only.
 _Avoid_: Sticky target, last sent
+
+**Unsent pick**:
+The session the person picked by hand for one screenshot's words, while no send of it has arrived:
+after Don't send, a failed delivery, or one that may not have arrived. Send starts on it before
+every other rule. It is kept in the screenshot request, so each screenshot has its own.
+_Avoid_: Kept pick, which is one for every screenshot
 
 **Delivery route**:
 The way a screenshot request reaches a destination. Each agent client has exactly one, and the

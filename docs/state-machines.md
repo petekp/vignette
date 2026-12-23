@@ -63,6 +63,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | AnnotatorZoom | `AnnotatorZoom` | [zoom-and-panels](state-machines/zoom-and-panels.md) |
 | Zoom glue: `fitBeforeHide` and `hideWindows` | `AnnotationController` | [zoom-and-panels](state-machines/zoom-and-panels.md) |
 | DimPanel | `DimPanel` | [zoom-and-panels](state-machines/zoom-and-panels.md) |
+| DecisionLight | `DecisionLight`, `DecisionLightLayer` | [decision-light](state-machines/decision-light.md) |
 | BackdropPanel | `BackdropPanel` | [zoom-and-panels](state-machines/zoom-and-panels.md) |
 | CornerPresentation | `CornerPresentation` | [corner](state-machines/corner.md) |
 | CornerKeys window side | `CornerKeys` | [corner](state-machines/corner.md) |
@@ -103,6 +104,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | Keyboard focus: focus, keyed, tookKeysOnOpen, toolLetter, heldLetter | `AnnotatorToolbar.Model` | [toolbar](state-machines/toolbar.md) |
 | HeldToolLetter | `HeldToolLetter` | [toolbar](state-machines/toolbar.md) |
 | Target menu pick | `AnnotatorToolbar.Model` | [target-menu](state-machines/target-menu.md) |
+| `@` search in the message field | `AnnotatorToolbar.atSearch` | [target-menu](state-machines/target-menu.md) |
 | SessionListing | `SessionListing` | [destinations](state-machines/destinations.md) |
 | AppDelegate.refreshDestinations and listDestinations | `AppDelegate` | [destinations](state-machines/destinations.md) |
 | DestinationChoice | `DestinationChoice` | [destinations](state-machines/destinations.md) |

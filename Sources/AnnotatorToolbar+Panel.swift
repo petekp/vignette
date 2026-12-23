@@ -25,6 +25,12 @@ final class ToolbarPanel: NSPanel {
     var onPressMenu: ((NSEvent) -> Bool)?
     /// Up on the message field's first line or Down on its last. True when it opened the target's menu.
     var onMenuKey: (() -> Bool)?
+    /// An `@` was typed into the message field where a word would start, at this place in its words.
+    var onAt: ((_ place: Int) -> Void)?
+    /// A key down while no input method is composing, before anything else sees it, for the sessions
+    /// an `@` lists. True when it was taken.
+    var onSearchKey: ((NSEvent) -> Bool)?
+
     override var canBecomeKey: Bool { pressOnField || wantsKeys || isKeyWindow }
 
     /// Delivers a key that `onKey` held, past `onKey`.
@@ -44,17 +50,17 @@ final class ToolbarPanel: NSPanel {
         pressOnField = false
     }
 
-    /// The next time the message field becomes first responder, its caret goes to the end of its
-    /// words. AppKit selects them all instead, and the first letter typed would replace them.
-    var caretToEnd = false
+    /// Where the caret goes the next time the message field becomes first responder, past the end for
+    /// the end. AppKit selects all the words instead, and the first letter typed would replace them.
+    var caretOnFocus: Int?
 
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let made = super.makeFirstResponder(responder)
         // The editor's history holds the field's steps, so the text view keeps none of its own.
         (firstResponder as? NSTextView)?.allowsUndo = false
-        if made, caretToEnd, let text = firstResponder as? NSTextView {
-            caretToEnd = false
-            text.setSelectedRange(NSRange(location: (text.string as NSString).length, length: 0))
+        if made, let place = caretOnFocus, let text = firstResponder as? NSTextView {
+            caretOnFocus = nil
+            text.putCaret(at: place)
         }
         return made
     }
@@ -81,7 +87,8 @@ final class ToolbarPanel: NSPanel {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.type == .keyDown, EditorCore.Key(keyCode: event.keyCode, characters: nil) == .returnKey,
            event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
-            onCommandReturn?()
+            // Held a moment too long, it would send again after the one that closed the sessions' list.
+            if !event.isARepeat { onCommandReturn?() }
             return true
         }
         if event.type == .keyDown, onCommandKey?(event) == true { return true }
@@ -97,8 +104,8 @@ final class ToolbarPanel: NSPanel {
             onPress?(pressOnField)
             if !pressOnField, onPressMenu?(event) == true { return }
         }
+        if event.type == .keyDown, !composing, onSearchKey?(event) == true { return }
         if event.type == .keyDown, onKey?(event) == true { return }
-        let composing = (firstResponder as? NSTextView)?.hasMarkedText() == true
         if event.type == .keyDown, !composing, event.modifierFlags.isDisjoint(with: [.command, .control, .option]) {
             switch EditorCore.Key(keyCode: event.keyCode, characters: nil) {
             case .tab?:
@@ -113,7 +120,25 @@ final class ToolbarPanel: NSPanel {
                 break
             }
         }
+        let at = composing ? nil : startOfWord(typing: event)
         super.sendEvent(event)
+        if let at, typedAt(at) { onAt?(at) }
+    }
+
+    /// The caret's place when `event` types an `@` there and a word would start there. By the
+    /// character, since each keyboard layout has its own key for it.
+    private func startOfWord(typing event: NSEvent) -> Int? {
+        guard event.type == .keyDown, event.modifierFlags.isDisjoint(with: [.command, .control]), event.characters == "@",
+              let text = firstResponder as? NSTextView else { return nil }
+        let place = text.selectedRange().location
+        return AtSearch.canStart(in: text.string, at: place) ? place : nil
+    }
+
+    /// The field took the `@` as typed, and no input method is composing with it.
+    private func typedAt(_ place: Int) -> Bool {
+        guard let text = firstResponder as? NSTextView, !text.hasMarkedText(),
+              text.selectedRange() == NSRange(location: place + 1, length: 0) else { return false }
+        return (text.string as NSString).substring(with: NSRange(location: place, length: 1)) == "@"
     }
 }
 
@@ -145,6 +170,13 @@ enum FieldCommand: Equatable {
         } else {
             return nil
         }
+    }
+}
+
+extension NSTextView {
+    /// Puts the caret at `place`, or after the last word when `place` is past it.
+    func putCaret(at place: Int) {
+        setSelectedRange(NSRange(location: min(place, (string as NSString).length), length: 0))
     }
 }
 

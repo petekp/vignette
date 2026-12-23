@@ -25,6 +25,9 @@ extension CommentDeliveries {
         var line: QueuedLine?
         /// The Send or Reply request whose line carried these words. Nil for a live line.
         var request: String?
+        /// The pins on which a comment tagged this session while it was the person's hand pick, and when.
+        /// Nil in a Send's record, and in a line's written before a tag followed the pick.
+        var picks: [Pin.ID: Date]?
 
         var address: AgentAddress { AgentAddress(client: client, id: session) }
 

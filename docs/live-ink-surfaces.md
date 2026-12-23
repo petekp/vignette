@@ -57,7 +57,9 @@ The overlays that hold the ink on each screen and Space, the marks on windows, t
   state instead (`LiveInkTap.isButtonDown`).
 - A window over every app's windows is one above the status bar's level that does not cover its
   screen (`LiveMenus.open`, `LivePacket.menuBarLevel`). Menus, context menus and Control Center's
-  panel are at level 101. A window's marks are drawn just above that window, so they would sit under
+  panel are at level 101. The window server's own windows are left out (`LivePacket.listed`): macOS's
+  recording indicator is above every menu for about 4 s after any capture, live ink's own included,
+  and counting it as a menu kept the note from opening until the release. A window's marks are drawn just above that window, so they would sit under
   a menu. Ink drawn over a menu while inking therefore stays on the screen's surface
   (`LiveInk.place`, `overMenus`), and the surface stays at the inking level until the menu has
   closed. Then each of those marks moves onto the window under it, in place, and no frame shows two

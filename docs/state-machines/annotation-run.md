@@ -92,7 +92,7 @@ Owns the list of files to annotate and how a hand ended the run. It wraps the tr
 - `loaded(o)`: `editorLoaded`. `takesPresses(o)`: `annotatorTakesEvents`.
 - `cancel(RunEnding)`: `annotationEnded` (Esc, Cmd+W, bar close, a click outside over lone thumbnails, decode failure) and `CornerPresentation` `.closeEditor` as `.shortcut`.
 - `undo`: `ThumbnailController+Timeline.draw(nil)`, an Undo or a Redo closing the annotator over the stack.
-- `sent`: `annotationSent`. `questionDismissed`: `questionDismissed`, Dismiss on the decision rail. `finish`: `annotationFinished(quick: false)`. From `slideOut`, `dismiss(reason.runEnding)`: `dismiss(.finished)` for quick Done, `dismiss(.clickedAway)` for a click outside while the stack shows, `dismiss(nil)` otherwise.
+- `sent`: `annotationSent`. `finish`: `annotationFinished(quick: false)`. From `slideOut`, `dismiss(reason.runEnding)`: `dismiss(.finished)` for quick Done, `dismiss(.clickedAway)` for a click outside while the stack shows, `dismiss(nil)` otherwise.
 - `remove([key])`. `renamed`. `selectionChanged`. `failed(o)`: `showFailed`, from `showNotCopied(in:)` and `showNotSaved` (`ThumbnailController+Notices.swift`). `newShot`: `show`.
 
 **Transitions** (the run's own change, then the transition's result `T`)
@@ -106,7 +106,6 @@ Owns the list of files to annotate and how a hand ended the run. It wraps the tr
 | any | `cancel(how)` | `ending = how` if active; `queue = []` always, then `T.close` ([run-1](findings.md#run-1), [run-2](findings.md#run-2)) | as `T` |
 | any | `undo` | `queue = []`, `ending` unset, then `T.close` | as `T`; `endRun(nil)`, so the corner hands no keys back |
 | any | `sent` | `ending = .sent` if active; queue kept, then `T.close` | as `T` |
-| any | `questionDismissed` | `ending = .questionDismissed` if active; queue kept, then `T.close` | as `T` |
 | any | `finish` | `ending = .finished` if active; queue kept, then `T.finish` ([run-4](findings.md#run-4)) | as `T` |
 | any | `dismiss(e)` | `ending = e` if `e` is set and active; `queue = []`, then `T.dismiss` | as `T` |
 | any | `remove(keys)` | drops them from `queue` (`total` is not reduced, [run-6](plausible-findings-run-to-toolbar.md#run-6)); if the open key is removed, `queue = []`, then one `T.remove` per key ([run-3](findings.md#run-3)) | as `T` |

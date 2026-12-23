@@ -58,8 +58,8 @@ How the editor draws, places, selects and opens a pin. The rest of the pins' rul
   (`reportComposer`) before it stops reporting. It opens to the
   right of the teardrop, or to its left when the screen has no room. An area pin with no room on the
   right hangs it under its area, or over it when there is no room under it, from the teardrop's
-  column, so the area stays in view (`PinPopoverPlace`). That side is kept while the popover is
-  open. Its post button posts as
+  column, so the area stays in view (`PinPopoverPlace`). `pin-popover-place.md` says how it keeps
+  clear of the stack. Its post button posts as
   Return does, and works only while the field holds words. A press on a handle of the open pin's
   area resizes it with the popover open (`keepsComposer`); the resize is its own undo step, the
   composer's edit begins again after it (`resumeComposerEdit`), and the field takes the keys back with its caret or selection where it was (`PinPopover.takeKeys`).

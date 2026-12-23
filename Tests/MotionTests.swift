@@ -18,13 +18,13 @@ final class MotionTests: XCTestCase {
         let off = base.scaledForMotion(0)
         // Motion without a motion word in the name: how far a flight bows and swells, a live ink mark
         // drawing itself on and settling onto its shape, how long the pointer field takes to catch up
-        // with the pointer, and the lamp's breath and drift.
+        // with the pointer, the lamp's breath and drift, and a decision's light moving between options.
         let motion: Set<String> = ["flightArc", "flightDepth", "liveInkDrawOn", "inkSettle", "inkSettleStagger", "liveInkFieldFollow",
-                                   "liveInkLampBreath", "liveInkLampDrift"]
+                                   "liveInkLampBreath", "liveInkLampDrift", "decisionLightMove"]
         // A motion word without motion: a press's wait before a drag, a share of the funnel's travel, how
-        // long the live ink chord is held before the pointer field shows, and how tall the backdrop's fade
-        // below the menu bar is.
-        let notMotion: Set<String> = ["textDragDelay", "introFunnelFade", "liveInkFieldDelay", "backdropTopFadeHeight"]
+        // long the live ink chord is held before the pointer field shows, how tall the backdrop's fade
+        // below the menu bar is, and the decision light's dimming, which `fadeScale` scales because it stays under Reduce Motion.
+        let notMotion: Set<String> = ["textDragDelay", "introFunnelFade", "liveInkFieldDelay", "backdropTopFadeHeight", "decisionLightFade"]
         for bound in UITweaks.bounds {
             let named = ["Duration", "Fade", "Slide", "Delay", "stagger"].contains { bound.name.contains($0) }
             if motion.contains(bound.name) || (named && !notMotion.contains(bound.name)) {

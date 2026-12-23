@@ -45,15 +45,18 @@ final class AnnotationController {
     /// Send or Reply handed the drawing to this agent session, with what the sent card calls it, the
     /// message typed in the bar, if any, and the option staged on a card that asks.
     var onSend: ((Screenshot, Drawing, AgentDestination, _ title: String, _ message: String?, _ picked: Decision.Picked?) -> Void)?
+    /// The person picked this session for the open image in the target's menu or with @.
+    var onPick: ((ScreenshotKey, AgentAddress) -> Void)?
     /// Cmd+C with nothing selected: this drawing's rendering goes on the clipboard.
     var onCopyDrawing: ((Screenshot, Drawing) -> Void)?
     /// Left or Right asked for the screenshot beside this one.
     var onPage: ((EditorCore.Page, _ isRepeat: Bool) -> Void)?
     /// Dismiss on the decision rail set this card's question aside.
-    var onQuestionDismissed: ((Screenshot) -> Void)?
     /// The sends of a file that picked an option and reached their client (`ScreenshotRequests.picks(of:)`).
     var decisionPicks: ((ScreenshotKey) -> [DecisionRail.Sent])?
     lazy var decisionRail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
+    /// The light on the picture while an option is pointed at (`DecisionLight`).
+    lazy var decisionLight = DecisionLightLayer { [weak self] in self?.editor.zoom ?? 1 }
     /// What pressed for the send the editor is handing over (`allowsSend`).
     var decisionPress = DecisionPress.commandReturn
 
@@ -146,6 +149,7 @@ final class AnnotationController {
         toolbar.onTool = { [weak self] tool in self?.editor.setTool(tool) }
         toolbar.onDone = { [weak self] in self?.editor.done() }
         toolbar.onMessageEnd = { [weak self] in self?.window?.makeKey() }
+        toolbar.editorHasKeys = { [weak self] in self.map { $0.current != nil && $0.window?.isKeyWindow == true } ?? false }
         toolbar.onMessageTypingEnded = { [weak self] in self?.editor.message(.messageTypingEnded) }
         toolbar.onPress = { [weak self] in self?.editor.toolbarPressed() }
         editor.onMessageRestored = { [weak self] words in self?.toolbar.model.message = words }
@@ -155,6 +159,7 @@ final class AnnotationController {
             panel.onCommandKey = { [weak self] event in self?.fieldCommand(event) ?? false }
         }
         toolbar.model.onOfferChanged = { [weak self] offer in self?.offerChanged(offer) }
+        toolbar.model.onHandPickChanged = { [weak self] in self?.editor.refreshLiveComments() }
         toolbar.onSend = { [weak self] destination in self?.editor.send(to: destination) }
         editor.onTool = { [weak self] tool in self?.toolbar.model.tool = tool }
         editor.pinUI.onCount = { [weak self] count in
@@ -193,8 +198,13 @@ final class AnnotationController {
             if let window = self?.window, !window.isKeyWindow { window.makeKey() }
         }
         editor.onKey = { [weak self] in self?.editorUntouched = false }
-        toolbar.onPick = { [weak self] in self?.editorUntouched = false }
+        toolbar.onPick = { [weak self] destination in
+            guard let self else { return }
+            editorUntouched = false
+            if let current { onPick?(current.key, destination.address) }
+        }
         toolbar.onClose = { [weak self] in self?.cancel(via: .bar) }
+        editor.takesTyping = { [weak self] event, inNote in self?.toolbar.keyOnImage(event, inNote: inNote) ?? false }
         editor.takesKey = { [weak self] key, modifiers in
             guard let toolbar = self?.toolbar, toolbar.model.focus != nil, modifiers.isSubset(of: .shift) else { return false }
             switch key {

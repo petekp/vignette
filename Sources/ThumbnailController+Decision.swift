@@ -1,12 +1,6 @@
 import AppKit
 
 extension ThumbnailController {
-    /// Dismiss on a card's question: the card closes unsent, as after Send, and a queue goes on.
-    func questionDismissed(_ shot: Screenshot) {
-        refreshAsks(of: shot)
-        send(.questionDismissed)
-    }
-
     /// The tab of `shot`'s card reads again whether its question is open.
     func refreshAsks(of shot: Screenshot) {
         let asks = DecisionCard.asks(at: shot.url)

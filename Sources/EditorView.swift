@@ -53,6 +53,9 @@ final class EditorView: NSView {
     /// Offered each key before the core while no text is typed: true when the host took it. While one
     /// of the toolbar's controls has the focus, the keys stay here and Tab and Space are the toolbar's.
     var takesKey: ((EditorCore.Key, EditorCore.Modifiers) -> Bool)?
+    /// Offered each key before `takesKey`, as the event, for a character the layouts have on different
+    /// keys. `inNote`: a letter is held that may begin a note (`EditorCore.holdsKey`).
+    var takesTyping: ((_ event: NSEvent, _ inNote: Bool) -> Bool)?
 
     /// Everything the editor decides; the host reads it for `[state]`.
     private(set) var core = EditorCore()
@@ -531,6 +534,7 @@ final class EditorView: NSView {
 
     override func keyDown(with event: NSEvent) {
         onKey?()
+        if typingField == nil, core.gesture == nil, takesTyping?(event, core.holdsKey) == true { return }
         guard let key = Self.key(event) else { return super.keyDown(with: event) }
         if typingField == nil, takesKey?(key, Self.modifiers(event)) == true { return }
         if key.direction != nil { heldArrows.insert(key) }
@@ -554,6 +558,7 @@ final class EditorView: NSView {
             return super.performKeyEquivalent(with: event)
         }
         onKey?()
+        if takesTyping?(event, core.holdsKey) == true { return true }
         let modifiers = Self.modifiers(event)
         if key == .character("z") {
             walk(redo: modifiers.contains(.shift), repeated: event.isARepeat)
@@ -564,16 +569,6 @@ final class EditorView: NSView {
         if key.direction != nil { heldArrows.insert(key) }
         handle(.keyDown(key, modifiers, isRepeat: event.isARepeat))
         return true
-    }
-
-    /// The editor's own Undo, or Redo: the typing session's while a text is typed, where nothing is
-    /// undone past the session's start; the core's otherwise.
-    func step(redo: Bool) {
-        if let field = typingField {
-            if redo ? field.undo.canRedo : field.undo.canUndo { redo ? field.undo.redo() : field.undo.undo() }
-            return
-        }
-        handle(.keyDown(.character("z"), redo ? [.command, .shift] : .command, isRepeat: false))
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {

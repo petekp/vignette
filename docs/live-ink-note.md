@@ -65,13 +65,15 @@ The note that ink gets, where it hangs, speaking while drawing, and the numbers 
   brightens evenly instead. The 1.2 s is a wait, not a motion, so the motion setting does not
   scale it. Pressing again stops the wait, and the light fades over 0.2 s. The next lift starts the
   wait again, over all the pending ink. When the wait runs out, the ink joins the note: the note
-  opens on it without the keys, or slides to it, and the light swells once and fades over 0.6 s.
+  opens on it, or slides to it, and takes the keys at once, while the chord is still held. The light
+  swells once and fades over 0.6 s.
   Under Reduce Motion both fades stay, as crossfades (`Settings.fadeScale`). The gel reaches out
   over the light's glow only while the light shows (`InkMarkLayer.reach`). A menu still open holds the
-  note until the release, which closes the menu first. Strokes drawn after that are pending, and
+  note until the release, which closes the menu first, and logs `[live-ink] note waits for the release`
+  with the menu's app. Strokes drawn after that are pending, and
   join the same note after their own wait. With 0 s, ink joins its note as the pen lifts.
 - Letting go of the chord takes back only the pending ink, which fades as erased ink does. Ink that
-  joined stays, and the release gives its note the keys. Inking cut short, by sleep, a screen
+  joined stays, and its note keeps the keys, or takes them back if a click elsewhere took them. Inking cut short, by sleep, a screen
   change, the stack or the annotator, takes back the pending ink too. Words heard while ink is
   pending wait for its note. When it is all taken back and no note is up, they go with it. A chord
   cut short by a key, as a window manager's ⌃⌥-arrow is, makes the pending ink join the note at

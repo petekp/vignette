@@ -14,7 +14,8 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   destination and goes where the bar's filled button sends. The bar is tools, one divider, then what
   `ToolbarOffer` says the image offers: Copy alone when there is no session to send to and none can
   be started; Copy and the target with nothing chosen, whose menu lists the sessions that can be
-  started, when none runs; Copy, the target, a message field and Send; or the message field and
+  started, when none runs, or when Codex
+  listed nothing and the card's unsent words were for a Codex thread (`send-start.md`); Copy, the target, a message field and Send; or the message field and
   Reply on a card that names the session it came from (an agent's reply, or a push with `session=`).
   Reply is unavailable while there is no message and the drawing is exactly what the agent sent
   (`Model.nothingToReply`, `Model.drawingAsSent`, which the editor's `onChange` updates on every
@@ -28,7 +29,8 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   become key then, the field lets the focus go and logs `[annotate] message field did not get the
   keys`, so the image keeps Tab, Space and the arrows, and a later offer tries again. A pick in the
   target's menu, however it is made, gives the field the keys too, with the caret after any words in it
-  (`AnnotatorToolbar.typeAfterPick`, `ToolbarPanel.caretToEnd`). It takes them a turn after the menu
+  (`AnnotatorToolbar.typeInMessage`, `ToolbarPanel.caretOnFocus`). A pick after an
+  `@` puts the caret where the `@` was (`session-menu.md`). The field takes the keys a turn after the menu
   closes, after the bar starts to spring to the new target's width. The field counts as
   typed in only while the panel is key
   (`Model.keyed`), because AppKit makes it the panel's first responder when the bar comes up. The
@@ -41,7 +43,8 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   palette: a mark's colour says who drew it.
   Return copies and replies only on a card that names its session; Cmd+Return
   sends or replies (`EditorCore.finishes`). On the image, Return never sends to a session Vignette
-  picked. In the message field Return sends, as in a chat app, with the target beside it. A field
+  picked. In the message field Return sends, as in a chat app, with the target beside it. Every send
+  reads the bar's session when it is pressed (`AnnotatorToolbar.send`), never one its view was drawn with. A field
   that took the keys on its own, empty or as it opened, asks nothing to send, so
   Return and Esc do what they do on the image (`Model.fieldUntouched`, `fieldReturn`, `fieldEscCloses`). A
   pick ends that (`Model.pick`): choosing a session is asking to write to it, so the field then acts
@@ -82,6 +85,11 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   the focused control, and `annotator.toolbarKey` says whether the bar's panel has the keys. The
   bar draws its own tooltips (`TipSpot`, `TipLabel`): AppKit shows a window's tooltips only while
   it is key or was the last one clicked; `allowsToolTipsWhenApplicationIsInactive` did not help.
+- The bar's message field and the rail's are one view, `MessageTextField`. At rest it draws its
+  placeholder itself, in `NSColor.placeholderTextColor`: a plain SwiftUI text field's own is nearly as
+  dark as typed text then (measured on macOS 27.2: 81 of 255 on white, against 146 for the system's
+  placeholder and 4 for typed text), and it ignores a styled prompt. While it is typed in, the field's
+  own placeholder has the right colour, and it hides behind a word an input method is composing.
 - While a pin has a number, the Comment tool wears a badge on its top right corner (`PinBadge`)
   that counts the open pins (`Model.openPinCount`), or shows a checkmark once every pin is
   resolved. The editor reports the counts through `EditorPinUI.onCount`, which sets

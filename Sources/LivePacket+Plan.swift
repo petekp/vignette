@@ -107,7 +107,7 @@ extension LivePacket {
     }
 
     /// The app windows on the screen, front to back, but Vignette's, the Dock's, the menu bar's and
-    /// its items', and macOS's own prompts.
+    /// its items', macOS's own prompts, and the window server's own windows.
     @MainActor
     static func listedWindows() -> [Listed] {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -116,7 +116,7 @@ extension LivePacket {
 
     /// `listedWindows()` from `windows`, the window list's entries front to back.
     static func listed(_ windows: [[String: Any]], own: pid_t) -> [Listed] {
-        windows.filter { !SystemPrompts.isPrompt($0) }.compactMap { info in
+        windows.filter { !SystemPrompts.isPrompt($0) && !isWindowServers($0) }.compactMap { info in
             guard let id = info[kCGWindowNumber as String] as? CGWindowID,
                   let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own,
                   let layer = info[kCGWindowLayer as String] as? Int, layer < Int(CGWindowLevelForKey(.dockWindow)) || layer > menuBarLevel,
@@ -124,6 +124,13 @@ extension LivePacket {
                   let frame = WindowList.bounds(info) else { return nil }
             return Listed(id: id, pid: pid, layer: layer, frame: frame)
         }
+    }
+
+    /// The window server draws the window list's entry itself, such as the recording indicator
+    /// (`StatusIndicator`). That one is above every menu, and stays for about 4 s after any capture of
+    /// the screen, live ink's own included (measured on macOS 27).
+    private static func isWindowServers(_ info: [String: Any]) -> Bool {
+        info[kCGWindowOwnerName as String] as? String == "Window Server"
     }
 }
 

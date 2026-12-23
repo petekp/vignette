@@ -3,7 +3,7 @@ import Foundation
 /// Which agent session Send, or a live ink note, starts on before the person picks one, the order
 /// Send's menu lists the sessions in, and which answer a menu lists. Every rule for that pick is here, so a new one changes
 /// this file and its tests. It takes facts and answers the pick. Send's facts are the sessions listed
-/// so far, herdr's focus, the agent's app that was in front, the kept pick and the session that showed
+/// so far, herdr's focus, the agent's app that was in front, the image's unsent pick, the kept pick and the session that showed
 /// the image, and it marks why it
 /// starts where it does. A live ink note's are in `DestinationChoice+LiveNote.swift`.
 enum DestinationChoice {
@@ -12,8 +12,10 @@ enum DestinationChoice {
         /// Send, on the annotator's toolbar. `cameFrom` is the agent's own app that was in front
         /// before Vignette, such as the Codex app, and the thread it shows. `kept` is the session of
         /// the kept pick while it holds (`KeptPick`). `last` is the session the image last
-        /// exchanged with, the one its pin comments go to (`AppDelegate.lastSession`).
-        case send(cameFrom: (client: AgentClient, shown: String?)?, kept: AgentDestination? = nil, last: LastSession? = nil)
+        /// exchanged with, the one its pin comments go to (`AppDelegate.lastSession`). `unsentPick` is
+        /// the session picked by hand for this image's words that have not arrived (`ScreenshotRequests.unsentPick(of:)`).
+        case send(cameFrom: (client: AgentClient, shown: String?)?, kept: AgentDestination? = nil, last: LastSession? = nil,
+                  unsentPick: AgentAddress? = nil)
         /// The live ink note, with what it knows of the ink (`DestinationChoice+LiveNote.swift`).
         case liveNote(LiveNotePick, NoteFacts = NoteFacts())
     }
@@ -26,7 +28,7 @@ enum DestinationChoice {
     }
 
     /// A session the person picked by hand in Send's menu and then sent to. Send starts on it, before
-    /// every rule but the image's last session, until `lasts` passes with no send to it.
+    /// every rule but the image's unsent pick and its last session, until `lasts` passes with no send to it.
     struct KeptPick: Equatable {
         static let lasts: TimeInterval = 10 * 60
         let session: AgentDestination
@@ -72,6 +74,10 @@ enum DestinationChoice {
         /// Every client answered afresh, and its agent listed sessions without the kept pick's, so the
         /// kept pick has ended. An agent that listed none may have failed to answer.
         var keptIsGone = false
+        /// Every client answered afresh, the image's unsent pick is a Codex thread, and Codex listed
+        /// nothing. A failed listing answers none as well, so the thread may still run: nothing is
+        /// picked, and the bar asks for a session.
+        var asksForPick = false
         /// For a live ink note, the rule that picked `pick`; nil when none did and the note starts on a responder.
         var noteStart: NoteStart? = nil
 
@@ -128,8 +134,8 @@ enum DestinationChoice {
     /// The pick `asker` starts on from the candidates found so far.
     static func choose(_ candidates: Candidates, for asker: Asker) -> Answer {
         switch asker {
-        case .send(let cameFrom, let kept, let last):
-            return choose(forSend: candidates, cameFrom: cameFrom, kept: kept, last: last)
+        case .send(let cameFrom, let kept, let last, let unsentPick):
+            return choose(forSend: candidates, cameFrom: cameFrom, kept: kept, last: last, unsentPick: unsentPick)
         case .liveNote(let pick, let facts):
             return choose(forNote: candidates, pick: pick, facts: facts)
         }
@@ -145,9 +151,10 @@ enum DestinationChoice {
 
     /// Send's pick from the candidates found so far. `cameFrom` is the agent's own app that was in
     /// front before Vignette, such as the Codex app, and the thread it shows. `kept` is the kept
-    /// pick's session, and `last` the session the image last exchanged with.
+    /// pick's session, `last` the session the image last exchanged with, and `unsentPick` the one
+    /// picked by hand for this image's unsent words.
     private static func choose(forSend candidates: Candidates, cameFrom: (client: AgentClient, shown: String?)?,
-                               kept: AgentDestination?, last: LastSession?) -> Answer {
+                               kept: AgentDestination?, last: LastSession?, unsentPick: AgentAddress?) -> Answer {
         let unmarked = Self.unmarked(candidates)
         var complete = candidates.complete
         var list: [AgentDestination]
@@ -160,10 +167,17 @@ enum DestinationChoice {
             list = marked(unmarked, herdr: candidates.herdr)
         }
         let everyAnswerIsFresh = candidates.complete && candidates.fresh
+        let unsentPickIndex = unsentPick.flatMap { pick in list.firstIndex { $0.address == pick } }
+        if let unsentPickIndex {
+            list[unsentPickIndex].focus = .picked
+        } else if unsentPick != nil, !everyAnswerIsFresh {
+            // As for the kept pick below: a later answer may still list it.
+            return Answer(list: list, complete: false, decided: false, pick: nil, startable: candidates.startable)
+        }
         if let last {
             if let index = list.firstIndex(where: { $0.address == last.address }) {
-                list[index].focus = last.showedIt ? .showedIt : .last
-            } else if !everyAnswerIsFresh {
+                if index != unsentPickIndex { list[index].focus = last.showedIt ? .showedIt : .last }
+            } else if !everyAnswerIsFresh, unsentPickIndex == nil {
                 // As for the kept pick below: a later answer may still list it.
                 return Answer(list: list, complete: false, decided: false, pick: nil, startable: candidates.startable)
             }
@@ -171,26 +185,29 @@ enum DestinationChoice {
         var keptIsGone = false
         if let kept {
             if let index = list.firstIndex(where: { $0.id == kept.id }) {
-                if list[index].focus?.isImagesLast != true { list[index].focus = .kept }
+                if index != unsentPickIndex, list[index].focus?.isImagesLast != true { list[index].focus = .kept }
             } else if everyAnswerIsFresh {
                 keptIsGone = list.contains { $0.client == kept.client }
-            } else {
+            } else if unsentPickIndex == nil {
                 // A later answer may still list it, so nothing settles on another session meanwhile.
                 return Answer(list: list, complete: false, decided: false, pick: nil, startable: candidates.startable)
             }
         }
         let decided = complete || list.contains { $0.focus != nil }
-        return Answer(list: list, complete: complete, decided: decided, pick: decided ? pick(in: list) : nil,
-                      startable: candidates.startable, keptIsGone: keptIsGone)
+        let codexListedNothing = everyAnswerIsFresh && !list.contains { $0.client == .codex }
+        let asksForPick = unsentPick?.client == .codex && codexListedNothing
+        return Answer(list: list, complete: complete, decided: decided, pick: decided && !asksForPick ? pick(in: list) : nil,
+                      startable: candidates.startable, keptIsGone: keptIsGone, asksForPick: asksForPick)
     }
 
-    /// Where Send goes when nobody has chosen. The session the image last exchanged with first, since
+    /// Where Send goes when nobody has chosen since the image opened. The image's unsent pick first,
+    /// since its words were written for that session. Then the session the image last exchanged with, since
     /// the image's pin comments go there too. Then the kept pick, which says where the person has been sending. Then the session you came from,
     /// which is where a paste would have gone: the session an agent's app showed, then herdr's
     /// focused pane, then the one session beside it. Then the session used last. `list` is in Send's
     /// order, the session used last first.
     private static func pick(in list: [AgentDestination]) -> AgentDestination? {
-        list.first { $0.focus?.isImagesLast == true } ?? list.first { $0.focus == .kept } ?? list.first { $0.focus == .app } ?? list.first { $0.focus == .pane }
+        list.first { $0.focus == .picked } ?? list.first { $0.focus?.isImagesLast == true } ?? list.first { $0.focus == .kept } ?? list.first { $0.focus == .app } ?? list.first { $0.focus == .pane }
             ?? list.first { $0.focus == .tab } ?? list.first
     }
 
@@ -257,6 +274,9 @@ extension AgentDestination {
         /// The image last exchanged with it otherwise: it was sent there, answered there, or pushed
         /// from there (`DestinationChoice.LastSession`).
         case last
+        /// The person picked it by hand for the open image's words, and no send of the image has
+        /// arrived since (`ScreenshotRequests.unsentPick(of:)`).
+        case picked
         /// The person picked it by hand in Send's menu and sent to it in the last 10 minutes, or the
         /// image Send sent from opened on it before they passed (`DestinationChoice.KeptPick`).
         case kept
@@ -268,7 +288,7 @@ extension AgentDestination {
         /// (`DestinationChoice`, from `HerdrFocus`).
         case tab
 
-        /// The session the image last exchanged with, which Send starts on before every other.
+        /// The session the image last exchanged with, which Send starts on before all but an unsent pick.
         var isImagesLast: Bool { self == .showedIt || self == .last }
     }
 }

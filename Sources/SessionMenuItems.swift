@@ -96,10 +96,10 @@ extension SessionMenu {
     /// the field replaces everything the menu holds from here on with the sessions that match, the
     /// rows that start a session included. The returned search must stay alive while the menu is open.
     @MainActor
-    static func add(_ sessions: Menu, to menu: NSMenu, highlightingFirstRow: Bool = false,
+    static func add(_ sessions: Menu, to menu: NSMenu, highlightingFirstRow: Bool = false, typing: [NSEvent] = [],
                     make: @escaping (Row) -> NSMenuItem) -> SessionMenuSearch {
         let search = SessionMenuSearch(sessions: sessions, menu: menu, make: make)
-        search.install(highlightingFirstRow: highlightingFirstRow)
+        search.install(highlightingFirstRow: highlightingFirstRow, typing: typing)
         return search
     }
 
@@ -121,6 +121,13 @@ extension SessionMenu {
     }
 
     static let noMatch = "No session matches"
+
+    @MainActor
+    static func noMatchItem() -> NSMenuItem {
+        let item = NSMenuItem(title: noMatch, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        return item
+    }
 }
 
 /// The search row of the session menu and what it does to the rows below it. The field lives in a
@@ -145,8 +152,8 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
     }
 
     /// `highlightingFirstRow` highlights the first row once the field has the keys, the row
-    /// Return in the empty field picks.
-    func install(highlightingFirstRow: Bool = false) {
+    /// Return in the empty field picks. `typing`: keys the field takes then, instead.
+    func install(highlightingFirstRow: Bool = false, typing: [NSEvent] = []) {
         let holder = FieldHolder(frame: NSRect(x: 0, y: 0, width: 260, height: 34))
         holder.autoresizingMask = [.width]
         field.frame = NSRect(x: 10, y: 5, width: holder.frame.width - 20, height: 24)
@@ -166,18 +173,25 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         SessionMenu.addAll(sessions, to: menu, make: make)
         indicators.refresh()
         holder.field = field
-        if highlightingFirstRow { holder.hasKeys = Self.pressDown(in:) }
+        if !typing.isEmpty {
+            holder.hasKeys = { window in typing.forEach { Self.press($0.characters ?? "", code: $0.keyCode, $0.modifierFlags, in: window) } }
+        } else if highlightingFirstRow {
+            holder.hasKeys = Self.pressDown(in:)
+        }
     }
 
     /// One Down key to the menu's own window, which its tracking takes as a person's Down from the
     /// field: it highlights the row below. AppKit has no call that highlights a menu item.
     private static func pressDown(in window: NSWindow) {
-        guard window.isVisible else { return }
-        let down = "\u{F701}"   // NSDownArrowFunctionKey
-        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.numericPad, .function],
+        press("\u{F701}", code: 125, [.numericPad, .function], in: window)   // NSDownArrowFunctionKey
+    }
+
+    private static func press(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags, in window: NSWindow) {
+        guard window.isVisible,
+              let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                                           context: nil, characters: down, charactersIgnoringModifiers: down,
-                                           isARepeat: false, keyCode: 125) else { return }
+                                           context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                                           isARepeat: false, keyCode: code) else { return }
         NSApp.postEvent(event, atStart: false)
     }
 
@@ -207,9 +221,7 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         }
         let matches = SessionMenu.matching(query, in: sessions)
         if matches.isEmpty {
-            let none = NSMenuItem(title: SessionMenu.noMatch, action: nil, keyEquivalent: "")
-            none.isEnabled = false
-            menu.addItem(none)
+            menu.addItem(SessionMenu.noMatchItem())
         } else {
             SessionMenu.add(matches, to: menu, make: make)
         }

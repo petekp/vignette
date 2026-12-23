@@ -28,7 +28,8 @@ distance of the note, the note slides out of its way on a spring and keeps its s
 
 Ink that joins its note, once the pen holds still (`docs/live-ink-note.md`), moves the note to that
 ink, or opens it there when nothing has been heard yet. Words heard while ink is pending open
-nothing by the pointer: they wait for that note. The chord's release gives the note the keys. A menu still open waits for the release, which closes it first.
+nothing by the pointer: they wait for that note. The note takes the keys once it hangs from ink, or at the
+chord's release. A menu still open waits for the release, which closes it first.
 While it listens the words show at full strength, keys or not, and the empty note shows no prompt.
 Esc while the chord is held cancels the hold: the microphone stops, the words heard go, and a note
 opened in this hold closes with the ink drawn in it (`docs/live-ink-esc.md`).

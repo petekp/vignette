@@ -35,10 +35,20 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     var working: (client: AgentClient, row: NSView)?
     /// The comment that carries the ✓.
     weak var firstRow: CommentRow?
-    private var anchor = CGRect.null
+    /// The teardrop the popover hangs by, its pin's area and the room beside the stack, as last given.
+    private var hangs: (teardrop: CGRect, area: CGRect?, room: CGRect?)?
+    private var side = PinPopoverPlace.Side.right
+    private weak var host: NSView?
+    /// The edge AppKit was last asked for.
+    private var edge = NSRectEdge.maxX
+    /// How far the popover still is from its place after the stack came or changed beside it, whole at 1.
+    private var slideFrom = CGVector.zero
+    private lazy var slide = Tween(initial: 0) { [weak self] _ in
+        guard let self else { return }
+        place(at: popover.contentSize)
+    }
     /// When the popover opened: each comment's time is said as of then, and holds still while it is open.
     let opened = Date()
-    private var aroundArea = false
     /// One line of the field's words, and the field's height, which grows with them up to
     /// `ui.pinComposerLines` lines.
     var lineHeight: CGFloat = 0
@@ -92,7 +102,7 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         column.commandReturn = { [weak self] in self?.sendWords(.finish) }
         column.zoom = zoom
         column.onHeight = { [weak self] height in
-            self?.popover.contentSize = CGSize(width: Self.width, height: height)
+            self?.grow(to: CGSize(width: Self.width, height: height))
         }
         column.onSettle = { [weak self] in self?.commentRows.values.forEach { $0.readPointer() } }
         let size = ui.pinPostSize
@@ -119,16 +129,18 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
     }
 
     /// Opens by the pin's teardrop, `rect` in `view`, as `PinPopoverPlace` says from the pin's `area`
-    /// and the room on the screen. With `takesKeys` false the keys stay with `view`'s window until
-    /// the person acts on the popover.
-    func show(from rect: CGRect, area: CGRect?, of view: NSView) {
+    /// and the room on the screen, or in `room`, the part of it beside the stack. With `takesKeys` false
+    /// the keys stay with `view`'s window until the person acts on the popover.
+    func show(from rect: CGRect, area: CGRect?, room: CGRect? = nil, of view: NSView) {
         let onScreen = view.window.map { $0.convertToScreen(view.convert(rect, to: nil)) }
         let screen = view.window?.screen?.visibleFrame
-        let roomOnRight = onScreen.flatMap { drop in screen.map { drop.maxX + PinPopoverPlace.reach(width: Self.width) <= $0.maxX } } ?? true
-        let place = PinPopoverPlace(teardrop: rect, area: area, roomOnRight: roomOnRight)
-        anchor = place.rect
-        aroundArea = place.aroundArea
-        popover.show(relativeTo: place.rect, of: view, preferredEdge: place.edge)
+        let roomOnRight = onScreen.flatMap { drop in screen.map { drop.maxX + PinPopoverPlace.reach(popover.contentSize).width <= $0.maxX } } ?? true
+        side = PinPopoverPlace.side(teardrop: rect, area: area, size: popover.contentSize, room: room, roomOnRight: roomOnRight)
+        edge = side.edge
+        hangs = (rect, area, room)
+        host = view
+        let place = PinPopoverPlace(side, teardrop: rect, area: area, size: popover.contentSize, room: room)
+        popover.show(relativeTo: place.rect, of: view, preferredEdge: edge)
         field.window?.autorecalculatesKeyViewLoop = true
         guard takesKeys else {
             keepsKeys = view
@@ -166,13 +178,57 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
         editor.selectedRange = NSRange(location: location, length: min(kept.length, length - location))
     }
 
-    /// The pin's teardrop, and its area, moved with the zoom or a drag: the popover moves with them.
-    func follow(_ rect: CGRect?, area: CGRect?) {
+    /// The pin's teardrop, and its area, moved with the zoom or a drag: the popover moves with them, and
+    /// keeps to `room`. `sliding` when the stack came or changed beside it instead, and the popover moves
+    /// to its new place on the stack's spring.
+    func follow(_ rect: CGRect?, area: CGRect?, room: CGRect? = nil, sliding: Bool = false) {
         guard let rect, popover.isShown else { return }
-        let place = PinPopoverPlace(teardrop: rect, area: area, aroundArea: aroundArea)
-        guard place.rect != anchor else { return }
-        anchor = place.rect
-        popover.positioningRect = place.rect
+        if let hangs, hangs == (rect, area, room) { return }
+        // With no stack beside it, AppKit may have flipped the popover, and that side is the one to keep.
+        if room != nil, hangs?.room == nil { side = shownSide }
+        let before = side.tip(of: popover.positioningRect)
+        hangs = (rect, area, room)
+        if sliding {
+            let tip = PinPopoverPlace(side, teardrop: rect, area: area, size: popover.contentSize, room: room).tip
+            slideFrom = CGVector(dx: before.x - tip.x, dy: before.y - tip.y)
+            slide.set(1)
+            slide.animate(to: 0, duration: Settings.shared.motionUI.relayoutDuration)
+        } else {
+            place(at: popover.contentSize)
+        }
+    }
+
+    /// Hangs the popover, `size` large, where its pin, the room and the slide under way say.
+    private func place(at size: CGSize) {
+        guard let hangs, let host, popover.isShown else { return }
+        let place = PinPopoverPlace(side, teardrop: hangs.teardrop, area: hangs.area, size: size, room: hangs.room)
+        let rect = place.rect.offsetBy(dx: slideFrom.dx * slide.value, dy: slideFrom.dy * slide.value)
+        if edge != place.edge {
+            // AppKit takes another edge only by being shown again.
+            edge = place.edge
+            popover.show(relativeTo: rect, of: host, preferredEdge: edge)
+        } else if rect != popover.positioningRect {
+            popover.positioningRect = rect
+        }
+    }
+
+    /// The popover's height changed. A taller one moves first and a shorter one after, so at no step does it
+    /// lack the room on its side, where AppKit would flip it.
+    private func grow(to size: CGSize) {
+        let taller = size.height > popover.contentSize.height
+        if taller { place(at: size) }
+        popover.contentSize = size
+        if !taller { place(at: size) }
+    }
+
+    /// The side the popover is on as AppKit placed it.
+    private var shownSide: PinPopoverPlace.Side {
+        guard let host, let hostWindow = host.window, let window = controller.view.window else { return side }
+        let frame = host.convert(hostWindow.convertFromScreen(window.frame), from: nil), from = popover.positioningRect
+        let sides: [(PinPopoverPlace.Side, CGFloat)] = [(.right, frame.minX - from.maxX), (.left, from.minX - frame.maxX),
+                                                        (.under, frame.minY - from.maxY), (.over, from.minY - frame.maxY)]
+        guard let shown = sides.max(by: { $0.1 < $1.1 })?.0, shown.edge != side.edge else { return side }
+        return shown
     }
 
     func update(_ pin: Pin, composer: EditorCore.Composer, live: PinLiveComments) {
@@ -234,6 +290,7 @@ final class PinPopover: NSObject, NSPopoverDelegate, NSTextFieldDelegate {
 
     func close() {
         closing = true
+        slide.stop()
         popover.close()
     }
 

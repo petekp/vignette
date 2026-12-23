@@ -23,5 +23,10 @@ extension UITweaks {
         var agentTitleFade = 0.15        // in after the flight lands, out as it flies home
         var zoomEdgeBandPoints = 250.0   // how far from each edge of the picture a zoom holds that edge
         var zoomEdgePull = 0.6           // the part of that band in which the edge is held exactly
+        // The light on the picture while an option of a card's question is pointed at (`DecisionLight`)
+        var decisionDim = 0.55           // how dark the rest of the picture goes
+        var decisionLightMove = 0.3      // s for the lit part to move to the next option's
+        var decisionLightFade = 0.2      // s for the dimming to come and go
+        var decisionLightGrace = 0.1     // s off the options before the dimming clears
     }
 }

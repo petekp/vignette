@@ -219,6 +219,65 @@ final class ScreenshotRequestsQueueTests: XCTestCase {
         XCTAssertEqual(answers.count, 1)
     }
 
+    private let other = AgentDestination(id: "s2", name: "Another session", address: .claudeSession("session-2"))
+
+    private func start(_ source: URL) -> AgentAddress? {
+        let sessions = [AgentDestination(id: "s", name: "A session", address: .claudeSession("session-1")), other]
+        let last = Agent.sent(of: source).map { DestinationChoice.LastSession(address: $0.address, showedIt: false) }
+        return DestinationChoice.choose(.init(destinations: sessions, complete: true, fresh: true),
+                                        for: .send(cameFrom: nil, last: last, unsentPick: requests.unsentPick(of: source.screenshotKey))).pick?.address
+    }
+
+    func testACardReopensOnTheHandPickAfterDontSendAndAFailedDeliveryUntilASendArrives() async throws {
+        let first = try await queue(.accepted(detail: ""), events: GraceEvents())
+        let key = first.source.screenshotKey, png = try Data(contentsOf: first.source)
+        func send(to destination: AgentDestination, handPicked: Bool, grace: TimeInterval = 0) throws {
+            try requests.send(.drawing(png: png), source: key, to: destination, grace: grace, handPicked: handPicked)
+        }
+        XCTAssertEqual(start(first.source), first.record.address)
+
+        try send(to: other, handPicked: true, grace: 60)
+        XCTAssertEqual(requests.unsend(file: key).count, 1)
+        XCTAssertEqual(start(first.source), other.address)
+
+        first.connection.outcome = .notSubmitted(code: .sendFailed, detail: "", reason: "")
+        try send(to: other, handPicked: true)
+        try await first.answers.wait(for: 2)
+        XCTAssertEqual(start(first.source), other.address)
+
+        first.connection.outcome = .accepted(detail: "")
+        try send(to: other, handPicked: true)
+        try await first.answers.wait(for: 3)
+        XCTAssertNil(requests.unsentPick(of: key))
+        XCTAssertEqual(start(first.source), other.address)
+
+        Agent.record(sent: first.record.sent, on: first.source)
+        XCTAssertEqual(start(first.source), first.record.address)
+    }
+
+    func testEachCardKeepsItsOwnPickThroughARenameAndARelaunchAndTakesALaterOne() async throws {
+        let first = try await queue(.accepted(detail: ""), events: GraceEvents())
+        let second = folder.appendingPathComponent("Second.png"), renamed = folder.appendingPathComponent("Renamed.png")
+        try FileManager.default.copyItem(at: first.source, to: second)
+        let session = AgentDestination(id: "s", name: "A session", address: first.record.address)
+        for (source, pick) in [(first.source, other), (second, session)] {
+            try requests.send(.drawing(png: try Data(contentsOf: source)), source: source.screenshotKey, to: pick, grace: 60, handPicked: true)
+            requests.unsend(file: source.screenshotKey)
+        }
+        requests.renamed([(from: second.screenshotKey, to: renamed.screenshotKey)])
+        requests = ScreenshotRequests(root: root, connections: [:])
+        requests.callbacks.watchFolder = { [unowned self] in self.folder }
+        requests.load()
+        XCTAssertEqual(requests.unsentPick(of: first.source.screenshotKey), other.address)
+        XCTAssertEqual(requests.unsentPick(of: renamed.screenshotKey), session.address)
+        XCTAssertNil(requests.unsentPick(of: second.screenshotKey))
+
+        requests.repick(renamed.screenshotKey, to: other.address)
+        XCTAssertEqual(requests.unsentPick(of: renamed.screenshotKey), other.address)
+        requests.repick(second.screenshotKey, to: other.address)
+        XCTAssertNil(requests.unsentPick(of: second.screenshotKey))
+    }
+
     func testAClearEndsTheWatch() async throws {
         let events = GraceEvents()
         let (record, _, _, clock, answers) = try await queue(.queued(detail: "", reason: "r", line: line), events: events)

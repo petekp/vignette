@@ -9,8 +9,18 @@ extension AppDelegate {
             self.refreshDestinations(for: shot)
         }
         thumbnail.onAnnotatorRenamed = { [weak self] shot, opening in self?.annotator.renamed(to: shot, opening: opening) }
+        annotator.editor.pinUI.roomBesideStack = { [weak self] in self?.thumbnail.roomBesideStack }
+        thumbnail.decisionRailFrame = { [weak self] in self?.annotator.decisionRail.shownFrame }
+        // Published before the change, so read a turn later.
+        annotator.editor.pinUI.stackChanges = thumbnail.model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in
+            MainActor.assumeIsolated { self?.annotator.editor.stackChanged() }
+        }
         annotator.onFrame = { [weak self] frame in self?.thumbnail.annotatorFrameMoved(frame) }
-        thumbnail.onAnnotatorRefit = { [weak self] frame, room in self?.annotator.refit(in: frame, room: room) }
+        thumbnail.onAnnotatorRefit = { [weak self] frame, room in
+            // Before the refit's first step, which would move the open pin's popover to the new room in one frame.
+            self?.annotator.editor.stackChanged()
+            self?.annotator.refit(in: frame, room: room)
+        }
         annotator.onRefit = { [weak self] frame in self?.thumbnail.annotatorRefitted(frame) }
         thumbnail.onAnnotatorShow = { [weak self] watches in self?.annotator.show(watchesClickOutside: watches) }
         thumbnail.onAnnotatorLanded = { [weak self] in self?.annotator.landed() }

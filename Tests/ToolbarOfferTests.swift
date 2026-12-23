@@ -186,11 +186,43 @@ final class ToolbarOfferTests: XCTestCase {
         model.begin(replyTo: nil, carryingTarget: false)
         model.answered(answer([a, b], complete: true, kept: b, herdr: inPane("a")))
         XCTAssertFalse(model.isHandPick(b), "a start Vignette chose, the kept pick included, is not one")
+        XCTAssertNil(model.handPick)
+        var changes: [AgentAddress?] = []
+        model.onHandPickChanged = { changes.append(model.handPick) }
+        model.pick(b)
         model.pick(a)
+        XCTAssertEqual(changes, [b.address, a.address], "picking the session already shown makes it the hand pick")
         XCTAssertTrue(model.isHandPick(a))
         XCTAssertFalse(model.isHandPick(b))
         model.begin(replyTo: nil, carryingTarget: true)
         XCTAssertFalse(model.isHandPick(a), "a pick belongs to its own image")
+        XCTAssertNil(model.handPick)
+    }
+
+    func testAnImagesUnsentPickIsItsHandPickFromTheOpeningAndOnlyForThatImage() {
+        let model = AnnotatorToolbar.Model()
+        let a = session("a"), b = session("b")
+        func answer(_ list: [AgentDestination], complete: Bool = true) -> DestinationChoice.Answer {
+            DestinationChoice.choose(.init(destinations: list, complete: complete, fresh: true),
+                                     for: .send(cameFrom: nil, last: .init(address: a.address, showedIt: false), unsentPick: b.address))
+        }
+        model.begin(replyTo: nil, carryingTarget: false, unsentPick: b.address)
+        XCTAssertEqual(model.handPick, b.address)
+        model.answered(answer([a], complete: false))
+        XCTAssertNil(model.target)
+        XCTAssertEqual(model.handPick, b.address)
+        model.answered(answer([a, b]))
+        XCTAssertEqual(model.target?.id, "b")
+        XCTAssertTrue(model.isHandPick(b))
+
+        model.begin(replyTo: nil, carryingTarget: true)
+        XCTAssertNil(model.handPick)
+        XCTAssertFalse(model.isHandPick(b))
+        model.begin(replyTo: nil, carryingTarget: true, unsentPick: b.address)
+        XCTAssertNil(model.offer.destination)
+        model.answered(answer([a]))
+        XCTAssertEqual(model.target?.id, "a")
+        XCTAssertNil(model.handPick)
     }
 
     func testAKeptPickSettlesASwappedBarWithoutShowingAnotherSessionFirst() {

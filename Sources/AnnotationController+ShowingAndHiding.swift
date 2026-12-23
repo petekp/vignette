@@ -128,6 +128,7 @@ extension AnnotationController {
         revealTitle(.closed)
         outsideClick.stop()
         stopProbe()
+        toolbar.leaveSearch()
         current = nil
         park()
         hideWindows()
@@ -141,6 +142,7 @@ extension AnnotationController {
         revealTitle(.closed)
         outsideClick.stop()
         stopProbe()
+        toolbar.leaveSearch()
         current = nil
         park()
         fitBeforeHide { [weak self] in
@@ -190,6 +192,7 @@ extension AnnotationController {
         // of the run loop.
         toolbar.hideSoon()
         decisionRail.hide()
+        decisionLight.reset()
         editor.closePinList()
         // The flight home is added at this frame in this turn, above this window, and starts moving
         // on the next. The window server takes a window down at once, and ordered out here the
@@ -226,6 +229,7 @@ extension AnnotationController {
     /// The drawing in the editor, stored before the app quits. The editor parks for it.
     func storeForQuit() {
         guard current != nil else { return }
+        toolbar.leaveSearch()
         park()
     }
 }

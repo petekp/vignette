@@ -148,7 +148,8 @@
   (`ScreenshotRequests.Callbacks.replyFailed`). The card is found by the request record's
   `sourceKey`, the source's full path as the folder spelled it when the send was stored; a record
   from before that holds only the name, and its key is built in the current folder
-  (`ScreenshotRequests.sourceKey(of:)`). A rename after the send moves `sourceKey` with it.
+  (`ScreenshotRequests.sourceKey(of:)`). A rename after the send moves `sourceKey` with it, and a
+  cleared request's too while it holds the card's unsent pick (`handPick`, `send-start.md`).
   A published reply is its own card and nothing else
   says it arrived. `docs/send-confirmation-2026-09-26.md` has the frames.
 - A send that reaches its client, accepted or queued by Codex, is recorded on the screenshot it was

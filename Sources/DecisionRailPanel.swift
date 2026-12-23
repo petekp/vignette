@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The decision rail's panel beside the picture of a card that asks (ADR 0039): what it shows for
@@ -13,16 +14,25 @@ final class DecisionRailPanel {
     private(set) var model: DecisionRailModel?
     private var hosting: NSHostingView<DecisionRailView>?
     private var hideGeneration = 0
+    /// Where `place` last put the rail, so a change in its height places it again.
+    private var placed: (frame: NSRect, room: NSRect)?
+    private var heightWatch: AnyCancellable?
+    private var railFrame: NSRect?
+
+    /// The rail's frame on screen while it is shown, nil while it is hidden or the open card asks nothing.
+    var shownFrame: NSRect? { model?.shown == true ? railFrame : nil }
 
     var onStage: ((String) -> Void)?
+    var onPoint: ((String?) -> Void)?
+    var onType: (() -> Void)?
+    var onChooseSession: (() -> Void)?
     var onSend: (() -> Void)?
-    var onDismiss: (() -> Void)?
     var onReturn: (() -> Void)?
     var onMessageEnd: (() -> Void)?
     var onClose: (() -> Void)?
 
-    /// The rail is never shorter than this; a picture shorter still has the rail reach below it.
-    static let minimumHeight: CGFloat = 380
+    /// The rail's height before its content has been measured once.
+    static let unmeasuredHeight: CGFloat = 380
 
     init(panel: ToolbarPanel, bar: AnnotatorToolbar.Model) {
         self.panel = panel
@@ -37,6 +47,9 @@ final class DecisionRailPanel {
         guard let card else {
             if model != nil { hide() }
             model = nil
+            heightWatch = nil
+            placed = nil
+            railFrame = nil
             return
         }
         let model = DecisionRailModel(rail: DecisionRail(card: card, sent: sent))
@@ -44,11 +57,16 @@ final class DecisionRailPanel {
         self.model = model
         let view = DecisionRailView(model: model, bar: bar,
                                     onStage: { [weak self] in self?.onStage?($0) },
+                                    onPoint: { [weak self] in self?.onPoint?($0) },
                                     onSend: { [weak self] in self?.onSend?() },
-                                    onDismiss: { [weak self] in self?.onDismiss?() },
                                     onReturn: { [weak self] in self?.onReturn?() },
                                     onMessageEnd: { [weak self] in self?.onMessageEnd?() },
-                                    onClose: { [weak self] in self?.onClose?() })
+                                    onClose: { [weak self] in self?.onClose?() },
+                                    onType: { [weak self] in self?.onType?() },
+                                    onChooseSession: { [weak self] in self?.onChooseSession?() })
+        heightWatch = model.$naturalHeight.removeDuplicates().dropFirst().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.placeAgain() }
+        }
         if let hosting {
             hosting.rootView = view
         } else {
@@ -62,19 +80,33 @@ final class DecisionRailPanel {
         }
     }
 
-    /// Puts the rail beside `frame`, its top at the picture's top and its foot at the bar's, inside
-    /// `room`, the screen's visible frame. At once: the frame it follows is already on a spring.
-    func place(beside frame: NSRect, barBottom: CGFloat, in room: NSRect) {
-        guard model != nil else { return }
-        let ui = Settings.shared.data.ui
-        let margin = ui.annotationToolbarGap, pad = DecisionRailView.padding
-        let x = min(frame.maxX + margin, room.maxX - margin - DecisionRailView.width)
-        let top = min(frame.maxY, room.maxY - margin)
-        let bottom = max(room.minY + margin, min(barBottom, top - Self.minimumHeight))
-        let rail = NSRect(x: x, y: bottom, width: DecisionRailView.width, height: max(1, top - bottom))
-        let framed = rail.insetBy(dx: -pad, dy: -pad)
+    /// Puts the rail beside `frame`, the picture, inside `room`, the screen's visible frame: its top
+    /// at the picture's top and as tall as what it holds, past the picture's foot when it holds more.
+    /// It rises when the screen's foot would cut it, and scrolls only when the screen is shorter than
+    /// it. At once: the frame it follows is already on a spring.
+    func place(beside frame: NSRect, in room: NSRect) {
+        guard let model else { return }
+        placed = (frame, room)
+        let rail = Self.railFrame(beside: frame, height: model.naturalHeight > 0 ? model.naturalHeight : Self.unmeasuredHeight,
+                                  in: room, margin: Settings.shared.data.ui.annotationToolbarGap)
+        railFrame = rail
+        let framed = rail.insetBy(dx: -DecisionRailView.padding, dy: -DecisionRailView.padding)
         if panel.frame != framed { panel.setFrame(framed, display: true) }
         hosting?.frame = panel.contentView?.bounds ?? .zero
+    }
+
+    /// The rail's frame beside the picture `frame` for a rail of `height`, in screen points, y up.
+    static func railFrame(beside frame: NSRect, height: CGFloat, in room: NSRect, margin: CGFloat) -> NSRect {
+        let x = min(frame.maxX + margin, room.maxX - margin - DecisionRailView.width)
+        let roomTop = room.maxY - margin, roomFoot = room.minY + margin
+        let tall = min(height, roomTop - roomFoot)
+        let top = min(max(min(frame.maxY, roomTop), roomFoot + tall), roomTop)
+        return NSRect(x: x, y: top - tall, width: DecisionRailView.width, height: max(1, tall))
+    }
+
+    private func placeAgain() {
+        guard let placed else { return }
+        place(beside: placed.frame, in: placed.room)
     }
 
     /// Orders the panel in and lets the rail slide into place a turn later, so the entrance animates.

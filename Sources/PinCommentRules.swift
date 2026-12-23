@@ -115,7 +115,12 @@ enum CommentTarget {
     /// Where a change on `pin` goes: its own session, else `last`, whichever `running` lists first.
     /// Nil when neither runs: the comment stays on the pin, as before live comments.
     static func destination(for pin: Pin?, last: AgentAddress?, running: [AgentDestination]) -> AgentDestination? {
-        for session in candidates(for: pin, last: last) {
+        first(of: candidates(for: pin, last: last), running: running)
+    }
+
+    /// The first of `sessions` that `running` lists. A row Vignette would start is not running.
+    static func first(of sessions: [AgentAddress], running: [AgentDestination]) -> AgentDestination? {
+        for session in sessions {
             if let found = running.first(where: { $0.address == session && $0.start == nil }) { return found }
         }
         return nil
@@ -205,17 +210,17 @@ struct HeldChanges: Equatable {
         dropChangesHeldForATag(on: items[index].change.pin)
     }
 
-    /// Takes out the held edit or deletion of each comment that is an agent's own on `pins` again, as an
-    /// undo of the edit or the deletion makes it. `CommentChange.between` never reports an agent's comment,
+    /// Takes out the held change of `comment`.
+    mutating func takeOut(_ comment: UUID) {
+        items.removeAll { $0.change.comment == comment }
+    }
+
+    /// Takes out the held change of each comment that is an agent's own on `pins` again, as an undo of the
+    /// person's edit or deletion of it makes it. `CommentChange.between` never reports an agent's comment,
     /// so nothing else takes the change back, and a change the session never got needs no line.
     mutating func takeOutUndoneChanges(on pins: [Pin]) {
         let agents = Set(pins.flatMap(\.comments).filter(\.agent).map(\.id))
-        items.removeAll { item in
-            switch item.change {
-            case .edited(_, let id, _), .deleted(_, let id, _): return agents.contains(id)
-            default: return false
-            }
-        }
+        items.removeAll { $0.change.comment.map(agents.contains) == true }
     }
 
     /// Takes out the changes held only for `pin`'s tags once none of its tags is held.

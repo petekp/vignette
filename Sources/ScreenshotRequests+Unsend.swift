@@ -31,6 +31,32 @@ extension ScreenshotRequests {
         cancelInGrace(sends(of: file).map(\.id))
     }
 
+    /// The session the person picked by hand for words of `file` that have not arrived: a send taken
+    /// back, failed or still in its grace, or one that may not have arrived. Nil once a send arrives.
+    func unsentPick(of file: ScreenshotKey) -> AgentAddress? {
+        pickRecord(of: file).flatMap { $0.status == .submitted ? nil : $0.handPick }
+    }
+
+    /// The person picked another session on `file`'s card, which replaces the pick of its last send. A
+    /// card without one keeps none: a pick is kept from its first Send.
+    func repick(_ file: ScreenshotKey, to pick: AgentAddress) {
+        guard var record = pickRecord(of: file), record.handPick != pick else { return }
+        record.handPick = pick
+        store(record, orLog: "pick-not-recorded")
+    }
+
+    /// `arrived` reached its session, so the picks of the sends of its screenshot before it are over, and
+    /// its own when it was cleared meanwhile. A later send's pick stays.
+    func endPicks(before arrived: Record) {
+        for var record in sends(of: sourceKey(of: arrived)) where record.handPick != nil && record.created <= arrived.created {
+            guard record.id != arrived.id || record.status == .cleared else { continue }
+            record.handPick = nil
+            store(record, orLog: "pick-not-ended")
+        }
+    }
+
+    private func pickRecord(of file: ScreenshotKey) -> Record? { sends(of: file).last { $0.handPick != nil } }
+
     /// Every request sent of `file`, oldest first.
     private func sends(of file: ScreenshotKey) -> [Record] {
         requests.values.filter { sourceKey(of: $0) == file }.sorted { $0.created < $1.created }

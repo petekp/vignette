@@ -26,7 +26,7 @@ running). `ink` keeps every mark of the hold, pending or joined, for Esc.
 | Drawing | a lift (`strokeEnded`, the debug `take`) → `lifted(seconds > 0)` | Waiting | `holdTimer` set; `fillHeld` lights each pending mark's gel, one front through them all, newest first (`fillTimes`); even brightening when `motionScale == 0` |
 | Drawing | `lifted(seconds == 0)` | Empty | `commitHeldInk` at once |
 | Empty | a lift | Empty | nothing |
-| Waiting | `holdTimer` fires → `commitHeldInk` | Empty | `asks.reduce(.drew)` per mark; the picked agent marks `remove`d; fills finish and fade; `showNote(takingKeys: false)` while inking, unless a menu is open or a release is awaited |
+| Waiting | `holdTimer` fires → `commitHeldInk` | Empty | `asks.reduce(.drew)` per mark; the picked agent marks `remove`d; fills finish and fade; `showNote()`, with the keys, while inking, unless a menu is open or a release is awaited |
 | Drawing, Waiting | `.interrupted` → `finishInking` | Empty | `commitHeldInk(finishing: fillFinish)`, then the release as before |
 | Drawing, Waiting | `stopInking` (release, Esc, cut short, `standAside`, `setOn(false)`) → `takeBackHeldInk` | Empty | pending marks `remove`d; a pick's agent mark put back on its window or surface while `asks.isAnswer` still holds |
 | any | `remove` (erase, clear, an ask's end) → `removed` | same, Empty if nothing is left pending | the ids leave `ink`, `pending` and `picked` |

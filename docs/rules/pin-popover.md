@@ -51,8 +51,9 @@ the pins' rules are in `pins.md`.
   the accent colour is blended toward white by `ui.pinTagDarkLift`, since the plain one has too little
   contrast there (`CommentWords.tagColor`). The post button keeps the plain accent colour. An `@` that
   stops counting as the person types on loses its highlight. The person's posted comments show their
-  tags the same way, in the words' own muted colour on a resolved pin. With no session the comment
-  would go to (`PinLiveComments.agent` nil) nothing is highlighted or offered.
+  tags the same way, in the words' own muted colour on a resolved pin. The agent is the
+  one of the session picked by hand in the bar, else of the session the comment would go to
+  (`live-comments.md`). With neither (`PinLiveComments.agent` nil) nothing is highlighted or offered.
 - After an `@` that tags the agent, the field offers the rest of the agent's name, in the tag's look at
   `ui.pinTagOfferOpacity` of its colour (`CommentTarget.completion`, `ComposerEditor`). Typing the name matches
   along, in any case, and any other character drops the offer. Tab accepts it, with a space after it, and
@@ -62,6 +63,8 @@ the pins' rules are in `pins.md`.
   whatever closes the popover or edits another comment, since the `@` is highlighted. For those last the
   core holds the words with the name accepted (`EditorCore.Composer.offered`). The caret moving, the field
   losing the focus and an input method composing drop it. Deleting, undo and loading a comment to edit offer nothing.
+  A second after an `@` is typed, the log says what became of the name, without the person's words:
+  `[comments] typed @ agent=<client> offered=<bool> composing=<bool> shows=<bool> opacity=<n> went=<method> key=<bool>`.
 - The offered name is laid out in the field editor's text after the caret, so the field wraps and
   grows as it will once the name is accepted, but it is not one of the comment's words. Read the
   words from `ComposerField.words`, never `stringValue`, which holds the offer while the field is
@@ -157,4 +160,4 @@ the pins' rules are in `pins.md`.
   beside the editor, as the popover does. AppKit puts a window on whole points, so the panel's frame is
   rounded out to them and the card is laid out from it. Its teardrop then lands on the pixels the
   editor's teardrop is on, and does not jump when one hands it to the other. It grows the way the teardrop faces and turns back on an axis
-  only where the screen's visible frame has no room that way. The glass blurs what is behind the panel.
+  only where the screen's visible frame, or the part of it beside the stack (`pin-popover-place.md`), has no room that way. The glass blurs what is behind the panel.

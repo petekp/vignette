@@ -5,10 +5,14 @@ struct ToolbarView: View {
     @ObservedObject var model: AnnotatorToolbar.Model
     let onTool: (EditorCore.Tool) -> Void
     let onDone: () -> Void
-    let onSend: (AgentDestination) -> Void
+    let onSend: () -> Void
+    /// Return in the message field, when it sends (`Model.fieldReturn`).
+    let onReturn: () -> Void
     let onTargetMenu: () -> Void
     let onFocusMessage: () -> Void
     let onTargetFrame: (CGRect) -> Void
+    /// The message field's height as its text needs it, before its box springs to it.
+    let onFieldHeight: (CGFloat) -> Void
     let onPins: () -> Void
     let onCommentFrame: (CGRect) -> Void
     /// The bar's width changed. A control coming or going opens or closes in the row, so the
@@ -75,7 +79,9 @@ struct ToolbarView: View {
     var body: some View {
         HStack(spacing: Self.spacing) {
             ForEach(EditorCore.Tool.allCases, id: \.self) { toolButton($0) }
-            Divider().frame(height: 20).padding(.horizontal, 6)
+            // A card with a question sends from its rail, so its bar often holds only the tools.
+            let onlyTools = model.decides && !model.offer.offersTarget
+            if !onlyTools { Divider().frame(height: 20).padding(.horizontal, 6) }
             // One slot per control rather than one branch per offer, so a control two offers share
             // (Copy, the message field, the filled button) moves and restyles when the offer changes,
             // instead of fading out in one place while its twin fades in at another.
@@ -102,11 +108,11 @@ struct ToolbarView: View {
                     .transition(Self.slot)
             }
             if let destination = offer.destination, !model.decides {
-                messageField(sessionRoom: joined ? Self.targetWidth(nameWidth: targetNameWidth(offer.destination)) + Self.spacing : 0) { onSend(destination) }
+                messageField(sessionRoom: joined ? Self.targetWidth(nameWidth: targetNameWidth(offer.destination)) + Self.spacing : 0)
                     .modifier(Resting(while: model.sending))
                     .padding(.trailing, 4)
                 actionButton(offer.isSend ? "Send" : "Reply", key: offer.isSend ? "⌘↩" : "↩",
-                             logo: offer.isSend ? nil : destination.client) { onSend(destination) }
+                             logo: offer.isSend ? nil : destination.client, action: onSend)
                     .modifier(FocusRing(on: model.focus == .action))
                     .modifier(Resting(while: model.nothingToReply))
                     .contentShape(Rectangle())

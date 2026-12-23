@@ -59,17 +59,38 @@ final class DecisionRailTests: XCTestCase {
         XCTAssertEqual(after.staged, ["corner"], "the arrows pass over a locked option")
     }
 
-    func testAPickAfterAnEarlierSendIsANewAnswerThatSaysWhatItReplaces() throws {
+    func testAPickAfterAnEarlierSendGoesAgainAndSaysWhatItReplaces() throws {
         let first = Date(timeIntervalSince1970: 600)
         var rail = DecisionRail(card: try card(), sent: [.init(options: ["corner"], destructive: false, at: first)])
         rail.stage("pill")
-        XCTAssertEqual(rail.sendTitle, "Send Pill as a new answer")
+        XCTAssertEqual(rail.sendTitle, "Send again")
         let picked = try XCTUnwrap(rail.picked)
         XCTAssertEqual(picked.options, ["pill"])
         XCTAssertEqual(picked.replaces, ["corner"])
         XCTAssertEqual(picked.replacesSent, first)
         rail.stage("corner")
-        XCTAssertEqual(rail.sendTitle, "Send as a new answer")
+        XCTAssertEqual(rail.sendTitle, "Send again")
+    }
+
+    func testTheAgentsOwnLabelsLeadTheTitlesOnlyWhenEveryTitleHasOne() throws {
+        var lettered = DecisionRail(card: try card([["id": "out", "title": "A. Lit from outside"], ["id": "in", "title": "B) Lit from within"],
+                                                    ["id": "through", "title": "C. Light passes through the glass", "risk": "destructive"]]),
+                                    sent: [])
+        XCTAssertEqual(lettered.labels, [.init(label: "A", title: "Lit from outside", key: 1), .init(label: "B", title: "Lit from within", key: 2),
+                                         .init(label: "C", title: "Light passes through the glass", key: 3)])
+        lettered.stage("in")
+        XCTAssertEqual(lettered.sendTitle, "Send Lit from within", "Send names the title without its label")
+        XCTAssertEqual(lettered.picked?.titles, ["B) Lit from within"], "the line the session gets keeps the agent's own title")
+        lettered.stage("through")
+        XCTAssertEqual(lettered.sendTitle, "Light passes through the glass", "an option that can't be undone is named in full")
+
+        let numbered = DecisionRail(card: try card([["id": "a", "title": "1. Pill"], ["id": "b", "title": "2. Corner"]]), sent: [])
+        XCTAssertEqual(numbered.labels.map(\.key), [nil, nil], "a label that is its own digit needs no key beside it")
+        let mixed = DecisionRail(card: try card([["id": "a", "title": "A. Pill"], ["id": "b", "title": "Corner"], ["id": "c", "title": "I. e. this"]]), sent: [])
+        XCTAssertEqual(mixed.labels, [.init(label: "1", title: "A. Pill", key: nil), .init(label: "2", title: "Corner", key: nil),
+                                      .init(label: "3", title: "I. e. this", key: nil)])
+        let bare = DecisionRail(card: try card([["id": "a", "title": "A."], ["id": "b", "title": "B."]]), sent: [])
+        XCTAssertEqual(bare.labels.map(\.label), ["1", "2"], "a label with no words after it is the title")
     }
 
     func testAPickSentBeforeTheQuestionWasAskedAnsweredAnotherQuestion() throws {
@@ -138,5 +159,47 @@ final class DecisionRailTests: XCTestCase {
         XCTAssertEqual(catcher.lines, ["From the user: Picked \"Pill\" for \"Which flip style?\". in brand blue. "
             + "Pin 1: too much padding. Pin 2: this label wraps. Pin 3: the arrow is cut off. "
             + "[From Vignette: \"\(image)\". Decision \"flip-style\": picked \"pill\".]"])
+    }
+
+    @MainActor
+    func testTheRailIsAsTallAsWhatItHoldsAndRisesOnlyForTheScreensFoot() {
+        let room = NSRect(x: 0, y: 0, width: 1600, height: 1000)
+        let picture = NSRect(x: 200, y: 400, width: 800, height: 300)
+
+        let short = DecisionRailPanel.railFrame(beside: picture, height: 200, in: room, margin: 12)
+        XCTAssertEqual(short.maxY, picture.maxY, "its top is the picture's top")
+        XCTAssertEqual(short.height, 200, "no taller than it needs, though the picture is taller")
+        XCTAssertEqual(short.minX, picture.maxX + 12)
+
+        let tall = DecisionRailPanel.railFrame(beside: picture, height: 500, in: room, margin: 12)
+        XCTAssertEqual(tall.maxY, picture.maxY)
+        XCTAssertEqual(tall.height, 500, "it reaches past the picture's foot")
+
+        let low = NSRect(x: 200, y: 20, width: 800, height: 300)
+        let risen = DecisionRailPanel.railFrame(beside: low, height: 500, in: room, margin: 12)
+        XCTAssertEqual(risen.minY, 12, "the screen's foot lifts it")
+        XCTAssertEqual(risen.height, 500)
+
+        let crowded = DecisionRailPanel.railFrame(beside: picture, height: 2000, in: room, margin: 12)
+        XCTAssertEqual(crowded.height, 976, "only a screen shorter than it makes it scroll")
+        XCTAssertEqual(crowded.maxY, 988)
+    }
+
+    @MainActor
+    func testACommentsPopoverKeepsLeftOfTheRailWhileAQuestionIsOpen() {
+        let controller = ThumbnailController()
+        let screen = controller.screen.visibleFrame
+        let gap = Settings.shared.data.ui.annotationToolbarGap
+        controller.steppedAside = true
+        XCTAssertNil(controller.roomBesideStack, "with the stack aside and no rail, nothing bounds the popover")
+        let rail = NSRect(x: screen.minX + 900, y: screen.minY + 100, width: DecisionRailView.width, height: 400)
+        controller.decisionRailFrame = { rail }
+        guard let room = controller.roomBesideStack else { return XCTFail("no room beside the rail") }
+        XCTAssertEqual(room.minX, screen.minX)
+        XCTAssertEqual(room.maxX, rail.minX - gap)
+        XCTAssertEqual(room.minY, screen.minY)
+        XCTAssertEqual(room.height, screen.height)
+        controller.decisionRailFrame = { nil }
+        XCTAssertNil(controller.roomBesideStack, "a hidden rail bounds nothing")
     }
 }

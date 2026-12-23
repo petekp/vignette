@@ -112,6 +112,13 @@ final class LiveAskPictureTests: XCTestCase {
         }
     }
 
+    func testMacOSsRecordingIndicatorIsNotAnOpenMenu() {
+        let finder = info(id: 20, owner: "Finder", layer: 0, frame: terminal.frame)
+        let menu = info(id: 90, owner: "Finder", layer: Int(CGWindowLevelForKey(.popUpMenuWindow)), frame: CGRect(x: 102, y: 25, width: 246, height: 587))
+        let indicator = info(id: 99, owner: "Window Server", layer: 2_147_483_630, frame: CGRect(x: 1486, y: 1, width: 28, height: 28))
+        XCTAssertEqual(LivePacket.listed([indicator, menu, finder], own: 1).map(\.id), [90, 20])
+    }
+
     func testEveryPromptOwnerIsPassedOverAndAnAppsPanelIsNot() {
         let finder = info(id: 20, owner: "Finder", layer: 0, frame: terminal.frame)
         let point = CGPoint(x: 390, y: 320)

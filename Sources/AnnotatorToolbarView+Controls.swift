@@ -30,7 +30,7 @@ extension ToolbarView {
     /// Esc hands the keys back to the editor. In a field that took the keys on its own and is still
     /// empty, Return and Esc do what they do on the image (`Model.fieldReturn`).
     /// `sessionRoom` is how far the box reaches left past the field, under the target.
-    func messageField(sessionRoom: CGFloat, send: @escaping () -> Void) -> some View {
+    func messageField(sessionRoom: CGFloat) -> some View {
         let grown = typing && !model.message.isEmpty
         let outline = FieldOutline(tallWidth: Self.messageWidth + Self.spacing + TargetShade.hairlineWidth / 2)
         let boxWidth = Self.messageWidth + sessionRoom
@@ -40,15 +40,15 @@ extension ToolbarView {
             // caret, so while the box grew around it the text jumped up a line and back. The box
             // clips it instead (`FieldTextMask`).
             .overlay(alignment: .top) {
-                TextField("Add a message", text: $model.message, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(Font(FieldTextMask.font))
+                MessageTextField(placeholder: "Add a message", text: $model.message, font: Font(FieldTextMask.font), focused: focused)
                     .lineLimit(typing ? 1...Self.messageLines : 1...1)
                     .focused($focused)
+                    // Nil leaves it to the person's own setting. False would turn it on.
+                    .disableAutocorrection(model.searching ? true : nil)
                     .onSubmit {
                         switch model.fieldReturn {
                         case .done: onDone()
-                        case .send: if !model.sending { send() }
+                        case .send: onReturn()
                         }
                     }
                     .onExitCommand { if model.fieldEscCloses { onClose() } else { onMessageEnd() } }
@@ -61,6 +61,7 @@ extension ToolbarView {
                     .frame(minHeight: 30)
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        onFieldHeight(height)
                         withAnimation(Anim.spring(0.25 * Settings.shared.motionScale)) { fieldHeight = height }
                     }
             }
@@ -217,7 +218,7 @@ extension ToolbarView {
         .padding(Self.slop.negated)
         .fixedSize()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onTargetFrame($0) }
-        .modifier(TipSpot(control: .target, text: row?.tooltip ?? Self.chooseSessionTip, hover: tip))
+        .modifier(TipSpot(control: .target, text: row?.tooltip ?? (model.listing.asksForPick ? Self.unlistedPickTip : Self.chooseSessionTip), hover: tip))
     }
 
     func targetNameWidth(_ target: AgentDestination?) -> CGFloat {
@@ -232,4 +233,5 @@ extension ToolbarView {
 
     static let chooseSession = "Choose a session"
     static let chooseSessionTip = "No session is running. You can continue a past one or start a new one."
+    static let unlistedPickTip = "Codex didn't list the session you picked. Choose one."
 }

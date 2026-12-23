@@ -155,11 +155,6 @@ final class ScreenshotRequests {
         importNext()
     }
 
-    /// The agent answered `request` with a reply Vignette kept, whether or not its card is up yet.
-    func hasReply(to request: String) -> Bool {
-        replies.values.contains { $0.requestID == request && $0.stage != .failed && $0.stage != .cancelled }
-    }
-
     /// Files renamed inside the watch folder. A published reply's record follows its file, so its
     /// card keeps Reply. A request follows the screenshot it was sent from, so a reply that fails
     /// still finds that card, and a send still in its grace follows it, so Don't send still reaches it.
@@ -172,12 +167,16 @@ final class ScreenshotRequests {
                 do { try write(reply) } catch { Log.write("[reply] error rename-not-recorded \(reply.id): \(error)") }
                 Log.write("[reply] renamed \(reply.fileName) to \(rename.to.name)")
             }
-            for var record in requests.values where record.status != .cleared && sourceKey(of: record) == rename.from {
+            for var record in requests.values where (record.status != .cleared || record.handPick != nil) && sourceKey(of: record) == rename.from {
                 record.sourceKey = rename.to.path
-                requests[record.id] = record
-                do { try write(record) } catch { Log.write("[requests] error rename-not-recorded \(record.id): \(error)") }
+                store(record, orLog: "rename-not-recorded")
             }
         }
+    }
+
+    func store(_ record: Record, orLog failure: String) {
+        requests[record.id] = record
+        do { try write(record) } catch { Log.write("[requests] error \(failure) \(record.id): \(error)") }
     }
 
     // MARK: Sending
@@ -195,7 +194,8 @@ final class ScreenshotRequests {
     @discardableResult
     func send(_ picture: Picture, source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
               instructions: String = SettingsData.defaultSendInstructions, grace: TimeInterval = 0,
-              watchingTurn: Bool = false, cardTitle: String? = nil, picked: Decision.Picked? = nil) throws -> Record {
+              watchingTurn: Bool = false, cardTitle: String? = nil, picked: Decision.Picked? = nil,
+              handPicked: Bool = false) throws -> Record {
         let open = requests.values.filter { $0.status != .cleared }.sorted { $0.created < $1.created }
         guard open.count <= Self.maxLiveRequests else {
             Log.write("[send] error \(CommandError.writeFailed.rawValue) too many open requests: \(open.count)")
@@ -215,7 +215,7 @@ final class ScreenshotRequests {
                             addressGuard: address.guardTier, source: source.url.lastPathComponent,
                             sourceKey: source.path, status: .prepared, detail: "", start: destination.start,
                             unchanged: picture.isUnchanged ? true : nil, cardTitle: cardTitle, message: message,
-                            pins: Record.SentPin.carried(by: picture.pins), picked: picked)
+                            pins: Record.SentPin.carried(by: picture.pins), picked: picked, handPick: handPicked ? address : nil)
         let ticket = ReplyProtocol.Ticket(requestID: id, secret: ReplyProtocol.newSecret(),
                                           requestDirectory: directory.path, app: Bundle.main.bundlePath)
         do {
@@ -352,7 +352,10 @@ final class ScreenshotRequests {
             do { try write(record) }
             catch { Log.write("[send] error \(CommandError.writeFailed.rawValue) could not store submission \(id): \(error.localizedDescription)") }
         }
-        if outcome.isAccepted { Agent.record(sent: record.sent, on: sourceKey(of: record).url) }
+        if outcome.isAccepted {
+            Agent.record(sent: record.sent, on: sourceKey(of: record).url)
+            endPicks(before: record)
+        }
         switch outcome {
         case .accepted(let detail, _):
             Log.write("[send] ok \(id) \(record.destinationName) \(detail)")
@@ -730,8 +733,7 @@ final class ScreenshotRequests {
         guard var record = requests[id] else { return false }
         defer { if watched { callbacks.queueChanged(record) } }
         if record.status != .cleared {
-            record.status = .cleared
-            if takenBack { record.reachedClient = nil }
+            record.clear(takenBack: takenBack)
             try write(record)
             requests[id] = record
         }

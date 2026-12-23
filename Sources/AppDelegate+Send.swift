@@ -7,8 +7,8 @@ extension AppDelegate {
         annotator.onSend = { [weak self] shot, drawing, destination, title, message, picked in
             self?.sendDrawing(drawing, of: shot, to: destination, titled: title, message: message, picked: picked)
         }
+        annotator.onPick = { [weak self] key, pick in self?.requests.repick(key, to: pick) }
         annotator.decisionPicks = { [weak self] key in self?.requests.picks(of: key) ?? [] }
-        annotator.onQuestionDismissed = { [weak self] shot in self?.thumbnail.questionDismissed(shot) }
     }
 
     /// Send, from the annotator's toolbar. The drawing is rendered without closing anything; the
@@ -86,7 +86,8 @@ extension AppDelegate {
         do {
             record = try requests.send(picture, source: shot.key, to: destination, message: message,
                                        instructions: settings.data.sendInstructions,
-                                       grace: settings.data.ui.sendGraceSeconds, cardTitle: title, picked: picked)
+                                       grace: settings.data.ui.sendGraceSeconds, cardTitle: title, picked: picked,
+                                       handPicked: annotator.handPick == destination.address)
         } catch {
             annotator.sendFailed((error as? ScreenshotRequests.Refusal)?.reason ?? "Vignette couldn't send the drawing. The log has details.")
             return
@@ -115,15 +116,16 @@ extension AppDelegate {
     func refreshDestinations(for shot: Screenshot) {
         guard let opening = annotator.opening else { return }
         let capture = captureOrigin?.windows(of: shot.url)
-        let kept = annotator.beginDestinations(replyTo: requests.origin(of: shot.url), capture: capture)
+        let unsentPick = requests.unsentPick(of: shot.key)
+        let kept = annotator.beginDestinations(replyTo: requests.origin(of: shot.url), capture: capture, unsentPick: unsentPick)
         let asked = CACurrentMediaTime()
         let app = FocusReturn.shared.previousApp
         guard let client = AgentApp.client(of: app), let pid = app?.processIdentifier else {
-            return listDestinations(for: shot, opening: opening, asked: asked, cameFrom: nil, kept: kept)
+            return listDestinations(for: shot, opening: opening, asked: asked, cameFrom: nil, kept: kept, unsentPick: unsentPick)
         }
         if let bundleID = app?.bundleIdentifier, !DestinationChoice.appRuleApplies(app: bundleID, capture: capture) {
             Log.write("[send] came from the \(client.label) app, capture shows \(capture?.first?.app ?? "another app"): thread not read")
-            return listDestinations(for: shot, opening: opening, asked: asked, cameFrom: nil, kept: kept)
+            return listDestinations(for: shot, opening: opening, asked: asked, cameFrom: nil, kept: kept, unsentPick: unsentPick)
         }
         // The thread the agent's app shows is read before anything is listed: Claude Code's list
         // comes first and would settle the target on the session in herdr's focus, which you were not in.
@@ -133,21 +135,21 @@ extension AppDelegate {
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.annotator.opening == opening else { return }
                 Log.write("[send] came from the \(client.label) app, showing \(shown ?? "no thread") after=\(Int((CACurrentMediaTime() - asked) * 1000))ms")
-                self.listDestinations(for: shot, opening: opening, asked: asked, cameFrom: (client, shown), kept: kept)
+                self.listDestinations(for: shot, opening: opening, asked: asked, cameFrom: (client, shown), kept: kept, unsentPick: unsentPick)
             }
         }
     }
 
     private func listDestinations(for shot: Screenshot, opening: Opening, asked: CFTimeInterval,
-                                  cameFrom: (client: AgentClient, shown: String?)?, kept: AgentDestination?) {
+                                  cameFrom: (client: AgentClient, shown: String?)?, kept: AgentDestination?, unsentPick: AgentAddress?) {
         guard annotator.opening == opening, let current = annotator.current else { return }
         let last = lastSession(of: current.key, pins: annotator.editor.drawing(of: current.key)?.pins ?? [])
-        sessions.list(including: SessionListing.readByID(kept: kept, cameFrom: cameFrom, last: last?.address)) { [weak self] candidates in
+        sessions.list(including: SessionListing.readByID(kept: kept, cameFrom: cameFrom, last: last?.address, unsentPick: unsentPick)) { [weak self] candidates in
             guard let self else { return }
             Log.write("[send] sessions \(candidates.destinations.count)\(candidates.complete ? " complete" : "")\(candidates.fresh ? "" : " kept") after=\(Int((CACurrentMediaTime() - asked) * 1000))ms \(shot.url.lastPathComponent)")
             // A file can reopen while its earlier destination listing is still running.
             guard self.annotator.opening == opening else { return }
-            self.annotator.destinationsAnswered(DestinationChoice.choose(candidates, for: .send(cameFrom: cameFrom, kept: kept, last: last)))
+            self.annotator.destinationsAnswered(DestinationChoice.choose(candidates, for: .send(cameFrom: cameFrom, kept: kept, last: last, unsentPick: unsentPick)))
         }
     }
 

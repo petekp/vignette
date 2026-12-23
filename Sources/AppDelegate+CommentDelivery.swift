@@ -7,6 +7,8 @@ extension AppDelegate {
         annotator.onPinsChanged = { [weak self] shot, before, after in self?.pinsChanged(on: shot, from: before, to: after) }
         annotator.liveComments = { [weak self] key, pin in self?.liveComments(on: key, pin: pin) ?? PinLiveComments() }
         commentDeliveries.changed = { [weak self] key in self?.annotator.commentDeliveriesChanged(key) }
+        // A request old enough to be removed counts as arrived.
+        commentDeliveries.sendArrived = { [weak self] request in self?.requests.requests[request]?.arrived ?? true }
     }
 
     /// The session the screenshot last exchanged with (`CommentTarget.last`), from what the file, its
@@ -23,7 +25,8 @@ extension AppDelegate {
 
     private func pinsChanged(on shot: Screenshot, from before: Drawing, to after: Drawing) {
         commentDeliveries.update(on: shot.key, from: before.pins, to: after, running: annotator.runningSessions,
-                                 last: lastSession(of: shot.key, pins: after.pins)?.address, grace: settings.data.ui.sendGraceSeconds)
+                                 last: lastSession(of: shot.key, pins: after.pins)?.address, picked: annotator.handPick,
+                                 grace: settings.data.ui.sendGraceSeconds)
     }
 
     /// What pin `pin`'s popover says about its comments on the image `key`.
@@ -32,8 +35,9 @@ extension AppDelegate {
         for comment in pin.comments { live.shown[comment.id] = commentDeliveries.shown(comment: comment.id, on: key) }
         let pins = annotator.editor.core.drawing.pins
         let last = lastSession(of: key, pins: pins.contains { $0.id == pin.id } ? pins : pins + [pin])?.address
-        live.agent = CommentDeliveries.agent(for: pin, running: annotator.runningSessions, last: last)
-        live.offersTag = commentDeliveries.tag(for: pin, on: key, running: annotator.runningSessions, last: last) != nil
+        let running = annotator.runningSessions, picked = annotator.handPick
+        live.agent = commentDeliveries.agent(for: pin, on: key, running: running, last: last, picked: picked)
+        live.offersTag = commentDeliveries.tag(for: pin, on: key, running: running, last: last, picked: picked) != nil
         if let working = commentDeliveries.working(pin: pin.id, on: key) {
             // An answer on the pin since the line went ends the row, as the turn's end does.
             let since = Date(timeIntervalSince1970: working.since.timeIntervalSince1970.rounded(.down))

@@ -47,8 +47,8 @@ extension LiveInk {
 
     /// The pending ink joins the note: the wait ran out, or a key cut the chord short. The agent's
     /// marks its picks took go for good. While the chord is held, the note opens on the ink or moves
-    /// to it, without the keys, which the release gives it; a menu open now holds the note until the
-    /// release, which closes the menu first. `finishing` is how long the fill takes to reach the ink's
+    /// to it, with the keys; a menu open now holds the note until the release, which closes the menu
+    /// first. `finishing` is how long the fill takes to reach the ink's
     /// start, when the chord was cut short before it had.
     func commitHeldInk(finishing: CFTimeInterval = 0) {
         holdTimer?.invalidate()
@@ -66,7 +66,13 @@ extension LiveInk {
         if !picked.isEmpty { remove(picked) }
         Log.write("[live-ink] held ink joined the note marks=\(joined.count)")
         if let extent = newInk.last?.shapeExtent { prefetch(at: CGPoint(x: extent.midX, y: extent.midY)) }
-        if isInking, !chordInterrupted, releaseWatch == nil, LiveMenus.open().isEmpty { showNote(takingKeys: false) }
+        if isInking, !chordInterrupted, releaseWatch == nil {
+            let menus = LiveMenus.open()
+            if menus.isEmpty { showNote() } else {
+                let owners = menus.map { NSRunningApplication(processIdentifier: $0.pid)?.localizedName ?? "pid \($0.pid)" }
+                Log.write("[live-ink] note waits for the release: a menu is open owners=\(owners)")
+            }
+        }
         showMarks()
     }
 

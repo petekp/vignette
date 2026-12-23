@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The annotator's toolbar: a native panel that floats just below the image window, so it is
@@ -17,12 +18,14 @@ final class AnnotatorToolbar {
     var onDone: (() -> Void)?
     var onSend: ((AgentDestination) -> Void)?
     /// A session picked in the target's menu, before the bar applies it.
-    var onPick: (() -> Void)?
+    var onPick: ((AgentDestination) -> Void)?
     /// Esc in the message field: the keys go back to the editor.
     var onMessageEnd: (() -> Void)?
     /// A press on the bar, or the field losing the keys: typing in the message field next is a new
     /// undo step.
     var onMessageTypingEnded: (() -> Void)?
+    /// Whether the picture has the keys.
+    var editorHasKeys: (() -> Bool)?
     /// A press anywhere on the bar, its message field included.
     var onPress: (() -> Void)?
     /// Esc in a message field that took the keys on its own and is still empty: the editor closes.
@@ -38,7 +41,9 @@ final class AnnotatorToolbar {
     /// when it has no marks to take it, and the bar goes round its own controls.
     var onLeave: ((_ backward: Bool) -> Bool)?
     /// The target's frame in the hosting view, where its menu drops down from.
-    private(set) var targetFrame: CGRect?
+    private(set) var targetFrame: CGRect? { didSet { placeList() } }
+    /// The message field's height as its text needs it.
+    private(set) var fieldHeight: CGFloat = 0 { didSet { placeList() } }
     /// The pins are asked for, with the Comment tool's rect in `barView`: the editor lists every pin under it.
     var onPins: ((CGRect, NSView) -> Void)?
     /// The Comment tool's frame in the hosting view.
@@ -56,6 +61,21 @@ final class AnnotatorToolbar {
     private var keyObservers: [NSObjectProtocol] = []
     /// The key `model.toolLetter` holds, replayed into the field when a character follows it.
     var heldLetter: NSEvent?
+    /// The `@` in the message whose sessions are listed, while they are.
+    var atSearch: AtSearch?
+    let sessionList = SessionList()
+    /// The message's own changes, while an `@`'s words are read from it.
+    var searchObservers: [NSObjectProtocol] = []
+    var typingAsTyped: TypingAsTyped?
+    private var messageReader: AnyCancellable?
+    /// The `@`s of this message whose list closed, which an edit to their words may open again.
+    var closedSearches: [AtSearch] = []
+    /// The `@` after which the message names a session, while its pick waits (`pickNamedSession`).
+    var namePending: AtSearch?
+    /// The Return, Tab or Esc that closed the sessions' list, until another key comes.
+    var keyThatClosedList: EditorCore.Key?
+    /// An `@` typed on the image that waits for the message field (`keyOnImage`).
+    var keysForMessage: KeysForMessage?
     /// Where `place` last put the bar, so a bar whose contents change width can centre again.
     var placedBelow: (frame: NSRect, gap: CGFloat)?
     /// Where a zoom or re-fit put the middle of the bar's top edge (`follow`), nil at its place.
@@ -96,10 +116,12 @@ final class AnnotatorToolbar {
         railPanel = Self.makePanel()
         hosting = NSHostingView(rootView: ToolbarView(model: model, onTool: { [weak self] in self?.clicked($0) },
                                                       onDone: { [weak self] in self?.onDone?() },
-                                                      onSend: { [weak self] in self?.onSend?($0) },
+                                                      onSend: { [weak self] in self?.sendFromMessage() },
+                                                      onReturn: { [weak self] in self?.returnInMessage() },
                                                       onTargetMenu: { [weak self] in self?.showTargetMenu() },
                                                       onFocusMessage: { [weak self] in self?.focusMessage() },
                                                       onTargetFrame: { [weak self] in self?.targetFrame = $0 },
+                                                      onFieldHeight: { [weak self] in self?.fieldHeight = $0 },
                                                       onPins: { [weak self] in self?.showPins() },
                                                       onCommentFrame: { [weak self] in self?.commentFrame = $0 },
                                                       onWidth: { [weak self] in self?.refit() },
@@ -125,19 +147,29 @@ final class AnnotatorToolbar {
             openTargetMenuFromKeys()
             return true
         }
+        panel.onAt = { [weak self] place in self?.searchSessions(fromAt: place) }
+        panel.onSearchKey = { [weak self] event in
+            guard let self else { return false }
+            return keysForMessage != nil ? holdForMessage(event) : searchKeyDown(event)
+        }
+        sessionList.onClick = { [weak self] row in self?.pickClicked(row) }
+        model.onSessionsChanged = { [weak self] in self?.sessionsChanged() }
+        // Undo sets the words without the text view's own notice.
+        messageReader = model.$message.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.readSearch() }
         panel.onPress = { [weak self] onField in
             guard let self else { return }
             onPress?()
-            onMessageTypingEnded?()
+            let hasAtAlone = atSearch?.isAlone == true
+            if hasAtAlone, !onField { leaveSearch() }
+            // The press may take the caret off an `@` alone, whose leaving is part of the same typing.
+            if !hasAtAlone || !onField { onMessageTypingEnded?() }
             model.pressed()
             keepHeldTool()
+            keysForMessage = nil
             guard !onField, model.focus != .message else { return }
             model.focus = nil
         }
-        panel.onCommandReturn = { [weak self] in
-            guard let self, !model.sending, let destination = model.offer.destination else { return }
-            onSend?(destination)
-        }
+        panel.onCommandReturn = { [weak self] in self?.sendFromMessage() }
         railPanel.onTab = panel.onTab
         railPanel.onKey = panel.onKey
         railPanel.onPress = { [weak self] onField in
@@ -149,6 +181,13 @@ final class AnnotatorToolbar {
         }
         railPanel.onCommandReturn = { [weak self] in self?.onDecisionReturn?() }
         keyObservers = [panel, railPanel].flatMap(observeKeys)
+    }
+
+    /// Sends to the bar's session as it is now. SwiftUI keeps a text field's submit action from before
+    /// it took the caret, so an action that carried the session would send to the one before a pick.
+    func send() {
+        guard !model.sending, let destination = model.offer.destination else { return }
+        onSend?(destination)
     }
 
     /// A field keeps first responder in a panel that is not key, and AppKit makes it the panel's
@@ -165,10 +204,11 @@ final class AnnotatorToolbar {
             NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
                 MainActor.assumeIsolated {
                     self?.model.keyed = false
+                    self?.fieldLostKeys()
                     self?.onMessageTypingEnded?()
                     self?.keepHeldTool()
                     self?.model.tookKeysOnOpen = false
-                    panel?.caretToEnd = false
+                    panel?.caretOnFocus = nil
                     if self?.model.focus == .message { self?.model.focus = nil }
                     _ = panel?.makeFirstResponder(nil)
                 }
@@ -224,6 +264,8 @@ final class AnnotatorToolbar {
         hideGeneration += 1
         let gen = hideGeneration
         model.shown = false
+        keysForMessage = nil
+        endSearch()
         sliding = false
         slideX.stop(); slideY.stop()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2 * Settings.shared.motionScale) { [weak self] in

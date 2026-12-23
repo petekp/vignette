@@ -72,6 +72,45 @@ final class DecisionTests: XCTestCase {
                          "a question with many answers may recommend several")
     }
 
+    func testAnOptionsAreaIsReadKeptAndLitWithoutBecomingAMark() throws {
+        let asked: [String: Any] = ["id": "light", "prompt": "Which light?", "options": [
+            ["id": "outside", "title": "Lit from outside", "area": ["x": 0, "y": 0, "w": 1, "h": 0.33]],
+            ["id": "within", "title": "Lit from within", "area": ["x": 0.5, "y": 0.75, "w": 0.75, "h": 0.5], "marks": [0]],
+            ["id": "keep", "title": "Keep it"],
+        ]]
+        let decision = try Decision.parse(asked, marks: 1).decision
+        let options = decision.options
+        XCTAssertEqual(options[0].area, CGRect(x: 0, y: 0, width: 1, height: 0.33))
+        XCTAssertEqual(options[1].area, CGRect(x: 0.5, y: 0.75, width: 0.5, height: 0.25), "an area past the picture's edge is cut at it")
+        XCTAssertNil(options[2].area)
+        XCTAssertEqual(try Decision.parse(decision.json, marks: 1).decision, decision)
+        XCTAssertEqual(try JSONDecoder().decode(Decision.self, from: JSONEncoder().encode(decision)), decision)
+
+        let card = DecisionCard(decision: decision, areas: [CGRect(x: 0.25, y: 0.25, width: 0.25, height: 0.25)], asked: Date())
+        XCTAssertEqual(card.lit(options[0]), CGRect(x: 0, y: 0, width: 1, height: 0.33))
+        XCTAssertEqual(card.lit(options[1]), CGRect(x: 0.25, y: 0.25, width: 0.75, height: 0.75), "an area and a mark light the box around both")
+        XCTAssertNil(card.lit(options[2]), "an option with no place lights nothing")
+
+        for area: Any in [["x": 0, "y": 0, "w": 1], ["x": 0, "y": 0, "w": 1, "h": "1"], ["x": 0, "y": 0, "w": 1.5, "h": 1],
+                          ["x": 0, "y": 0, "w": 0, "h": 1], [0, 0, 1, 1], ["x": 0, "y": 0, "w": 1, "h": 1, "label": "A"]] {
+            var json = asked
+            json["options"] = [["id": "a", "title": "A", "area": area], ["id": "b", "title": "B"]]
+            XCTAssertThrowsError(try Decision.parse(json, marks: 0), "\(area)") { error in
+                XCTAssertTrue("\(error)".contains("option 1 of question \"light\"'s area"), "\(error)")
+            }
+        }
+    }
+
+    func testACardAskedBeforeAreasStillOpens() throws {
+        let stored = #"{"decision":{"id":"q","questions":[{"id":"q","prompt":"Which?","kind":"single","options":[{"id":"a","title":"A","marks":[0]},{"id":"b","title":"B"}]}]},"areas":[[[0.1,0.2],[0.3,0.4]]],"asked":"2026-12-20T10:00:00Z"}"#
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let card = try decoder.decode(DecisionCard.self, from: Data(stored.utf8))
+        XCTAssertEqual(card.decision.options.map(\.area), [nil, nil])
+        XCTAssertEqual(card.lit(card.decision.options[0]), CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4), "its marks' places still light")
+        XCTAssertNil(card.lit(card.decision.options[1]))
+    }
+
     func testAnAnswerCarriesADecisionOrItsActionsBecomeOne() throws {
         let marks = (0..<6).map { ["kind": "circle", "box": [0.1, 0.1 * Double($0), 0.1, 0.05]] as [String: Any] }
         let answer = try LiveAnswer(json: ["say": "Two ways to fix it.", "marks": marks, "decision": flip], strict: true)
@@ -140,10 +179,7 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(Agent.decision(of: file), card)
         XCTAssertEqual(card.areas(of: card.decision.options[0]), [CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2)])
         XCTAssertEqual(card.areas(of: card.decision.options[1]), [], "a mark the card could not draw has no place")
-        Agent.record(dismissed: Date(timeIntervalSince1970: 1_800_000_100), on: file)
-        XCTAssertEqual(Agent.dismissed(of: file), Date(timeIntervalSince1970: 1_800_000_100))
         Agent.record(agent: "claude", origin: nil, on: file)
         XCTAssertNil(Agent.decision(of: file), "a new push onto the file asks its own question, or none")
-        XCTAssertNil(Agent.dismissed(of: file))
     }
 }
