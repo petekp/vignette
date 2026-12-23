@@ -208,22 +208,9 @@ struct DecisionRailView: View {
         return dark ? Color.white.opacity(0.055) : .white
     }
 
-    private static let placeholder = "Add a message (optional)"
-
-    /// The placeholder is drawn here, in the system's placeholder colour: a plain SwiftUI text field
-    /// on macOS draws its own nearly as dark as typed text, and ignores a styled prompt.
     private var field: some View {
-        TextField("", text: $bar.message, axis: .vertical)
-            .textFieldStyle(.plain)
-            .font(.system(size: 13.5))
+        MessageTextField(placeholder: "Add a message (optional)", text: $bar.message, font: .system(size: 13.5), focused: focused)
             .lineLimit(1...6)
-            .accessibilityLabel(Self.placeholder)
-            .overlay(alignment: .topLeading) {
-                if bar.message.isEmpty {
-                    Text(Self.placeholder).font(.system(size: 13.5)).foregroundStyle(Color(nsColor: .placeholderTextColor))
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
             .focused($focused)
             .padding(.horizontal, 8).padding(.vertical, 7)
             .frame(minHeight: 34)

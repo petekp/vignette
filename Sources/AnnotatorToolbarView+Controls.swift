@@ -40,9 +40,7 @@ extension ToolbarView {
             // caret, so while the box grew around it the text jumped up a line and back. The box
             // clips it instead (`FieldTextMask`).
             .overlay(alignment: .top) {
-                TextField("Add a message", text: $model.message, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(Font(FieldTextMask.font))
+                MessageTextField(placeholder: "Add a message", text: $model.message, font: Font(FieldTextMask.font), focused: focused)
                     .lineLimit(typing ? 1...Self.messageLines : 1...1)
                     .focused($focused)
                     // Nil leaves it to the person's own setting. False would turn it on.

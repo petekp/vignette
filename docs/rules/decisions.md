@@ -81,9 +81,8 @@ A decision is a question an agent asks about its card, with the options the pers
 - With no session to send to, the foot offers "Choose a session", which opens the bar's session menu.
   Otherwise it holds only Send: the card came from its session, and the bar names one picked instead.
   The bar's divider is hidden while only the tools are on it.
-- The field says "Add a message (optional)". The rail draws that placeholder itself, in
-  `NSColor.placeholderTextColor`: a plain SwiftUI text field on macOS draws its own nearly as dark as
-  typed text, and ignores a styled prompt.
+- The field says "Add a message (optional)", in the bar's own field
+  (`MessageTextField`, `docs/rules/annotator-toolbar.md`).
 - A comment's popover and hover card keep left of the rail, less `ui.annotationToolbarGap`
   (`ThumbnailController.roomBesideStack`, `docs/rules/pin-popover-place.md`).
 - Earlier picks come from the send records whose lines reached their client
