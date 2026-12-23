@@ -11,11 +11,11 @@ struct AtSearch {
     /// The words after the `@`, as typed.
     private(set) var query = ""
     private(set) var groups: [SessionMenu.Group] = []
-    /// The row Return picks, by its place among `rows`. Nil when no session matches, or when the
-    /// highlighted one closed.
+    /// The row Return picks, by its place among `rows`. Nil with no word typed, when no session
+    /// matches, or when the highlighted one closed.
     private(set) var highlighted: Int?
-    /// Up or Down chose the highlighted row since the last letter.
-    private var chosenByArrow = false
+    /// The row Up or Down chose since the last letter, or before it when the words start with its title.
+    private(set) var arrowRow: SessionMenu.Row?
     /// The highlighted session closed since the last letter.
     private var highlightedClosed = false
 
@@ -68,14 +68,20 @@ struct AtSearch {
         return NSRange(location: start - 1, length: end - start + 1)
     }
 
-    /// The words changed: the best match is highlighted.
+    /// The words changed: the best match is highlighted, or the row an arrow chose while the words
+    /// start with its title.
     mutating func search(_ words: String, in menu: SessionMenu.Menu) {
         query = words
         groups = Self.groups(for: words, in: menu)
-        highlighted = rows.isEmpty ? nil : 0
-        chosenByArrow = false
+        if let chosen = arrowRow, SessionMenu.leadingTitle(of: words, in: menu)?.rows.contains(where: { $0.id == chosen.id }) != true {
+            arrowRow = nil
+        }
+        highlighted = arrowRow.flatMap { chosen in rows.firstIndex { $0.id == chosen.id } } ?? bestMatch
         highlightedClosed = false
     }
+
+    /// An `@` alone names nobody, so none of its rows is a match.
+    private var bestMatch: Int? { rows.isEmpty || SessionMenu.searchWords(in: query).isEmpty ? nil : 0 }
 
     /// The sessions on offer changed under the same words. The highlight stays on its session, since
     /// Return may already be on its way: a fresher match does not take it, and nothing does when that
@@ -88,16 +94,16 @@ struct AtSearch {
             highlighted = rows.firstIndex { $0.id == old.id }
             highlightedClosed = highlighted == nil
             let named = rows.first.map { SessionMenu.names($0, query) } == true && !SessionMenu.names(old, query)
-            if named, highlighted != nil, !chosenByArrow { highlighted = 0 }
-        } else if !highlightedClosed, !rows.isEmpty {
-            highlighted = 0
+            if named, highlighted != nil, arrowRow?.id != old.id { highlighted = 0 }
+        } else if !highlightedClosed {
+            highlighted = bestMatch
         }
     }
 
     mutating func moveHighlight(by step: Int) {
         guard !rows.isEmpty else { return }
         highlighted = highlighted.map { min(max($0 + step, 0), rows.count - 1) } ?? (step > 0 ? 0 : rows.count - 1)
-        chosenByArrow = true
+        arrowRow = highlightedRow
         highlightedClosed = false
     }
 
@@ -112,20 +118,20 @@ struct AtSearch {
 }
 
 extension AnnotatorToolbar {
-    private var canSearchFromMessage: Bool {
+    var canSearchFromMessage: Bool {
         model.shown && model.offer.offersTarget && model.controls.contains(.message) && !model.sending
             && targetFrame != nil
     }
 
-    private var searchableSessions: SessionMenu.Menu {
+    var searchableSessions: SessionMenu.Menu {
         SessionMenu.menu(model.listing.sessions, destination: model.offer.destination, targetNotFirst: true)
     }
 
     /// Nil while the field submits, when it has let go of its text view.
-    private var messageText: NSTextView? { panel.firstResponder as? NSTextView }
+    var messageText: NSTextView? { panel.firstResponder as? NSTextView }
 
     /// The message with a word being composed, which `Model.message` does not have yet.
-    private var message: String { messageText?.string ?? model.message }
+    var message: String { messageText?.string ?? model.message }
 
     /// An `@` was typed at `place`, where a word would start: the sessions it can name are listed under
     /// the target, and the field keeps the keyboard.
@@ -136,7 +142,7 @@ extension AnnotatorToolbar {
         if searchObservers.isEmpty {
             searchObservers = [NSText.didChangeNotification, NSTextView.didChangeSelectionNotification].map { name in
                 NotificationCenter.default.addObserver(forName: name, object: text, queue: nil) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.readSearch() }
+                    MainActor.assumeIsolated { self?.readSearch(edited: name == NSText.didChangeNotification) }
                 }
             }
         }
@@ -160,8 +166,9 @@ extension AnnotatorToolbar {
     }
 
     /// Reads the search's words from the message as it is now, and lists what they find. The list
-    /// closes once they are no longer a search, and opens again when an edit makes them one.
-    func readSearch() {
+    /// closes once they are no longer a search, and opens again when an edit makes them one. Words that
+    /// name a session pick it (`pickNamedSession`). `edited`: the words changed, not the caret alone.
+    func readSearch(edited: Bool = false) {
         guard atSearch != nil || !closedSearches.isEmpty else { return }
         guard canSearchFromMessage else { return endSearch() }
         guard message.count <= Model.messageLimit else {
@@ -175,15 +182,18 @@ extension AnnotatorToolbar {
             for index in closedSearches.indices.reversed() {
                 var closed = closedSearches[index]
                 guard closed.image == model.imageNumber, closed.holds(selection, in: text.string),
-                      let words = closed.words(in: text.string), !AtSearch.ends(words, in: menu) else { continue }
+                      let words = closed.words(in: text.string) else { continue }
+                if edited, closed.namedSession(in: text.string, menu: menu) != nil { return pickNamedSessionSoon() }
+                guard !AtSearch.ends(words, in: menu) else { continue }
                 closed.search(words, in: menu)
-                guard closed.highlighted != nil else { continue }
+                guard !closed.rows.isEmpty else { continue }
                 closedSearches.removeSubrange(index...)
                 return openSearch(closed, in: text)
             }
             return
         }
         guard model.imageNumber == at.image else { return endSearch() }
+        if at.namedSession(in: message, menu: menu) != nil { return pickNamedSessionSoon() }
         guard let words = at.words(in: message), !AtSearch.ends(words, in: menu) else { return closeSearch() }
         if !caretIsIn(at) {
             // A turn later: the field moves its selection as it submits, before it asks to send.
@@ -205,11 +215,13 @@ extension AnnotatorToolbar {
 
     /// The sessions on offer changed, or the image they are for.
     func sessionsChanged() {
-        guard var at = atSearch else { return }
-        guard canSearchFromMessage, model.imageNumber == at.image else { return endSearch() }
-        at.sessionsChanged(to: searchableSessions)
-        atSearch = at
-        showMatches()
+        if var at = atSearch {
+            guard canSearchFromMessage, model.imageNumber == at.image else { return endSearch() }
+            at.sessionsChanged(to: searchableSessions)
+            atSearch = at
+            showMatches()
+        }
+        if sessionNamedAtCaret != nil { pickNamedSessionSoon() }
     }
 
     /// The list closes, and the `@` and its words stay in the message. An edit there may open it again.
@@ -228,6 +240,7 @@ extension AnnotatorToolbar {
     func endSearch() {
         closeSearch()
         closedSearches = []
+        namePending = false
         searchObservers.forEach(NotificationCenter.default.removeObserver)
         searchObservers = []
     }
@@ -239,6 +252,7 @@ extension AnnotatorToolbar {
         // Tab held a moment too long would move on from the message it just picked for.
         if pickedByTab, event.isARepeat, key == .tab { return true }
         pickedByTab = false
+        if key != .escape { pickNamedSession() }
         guard atSearch != nil, event.modifierFlags.isDisjoint(with: [.control, .option, .command]) else { return false }
         let shift = event.modifierFlags.contains(.shift)
         guard !shift || key == .returnKey else { return false }
@@ -268,6 +282,10 @@ extension AnnotatorToolbar {
     /// not found, so it must not go to the one set before.
     func sendFromMessage() {
         readSearch()
+        if namePending {
+            guard let picked = pickNamedSession(composing: true), model.offer.destination?.id == picked.id else { return NSSound.beep() }
+            return send()
+        }
         guard let at = atSearch else { return send() }
         guard let picked = pickHighlighted(), model.offer.destination?.id == picked.id else {
             NSSound.beep()
@@ -285,23 +303,17 @@ extension AnnotatorToolbar {
     }
 
     /// Picks the highlighted session, takes the `@` and its words out of the message, and leaves the
-    /// caret where they were.
+    /// caret where they were. Words typed after a whole title are the message's, and stay.
     @discardableResult
     private func pickHighlighted() -> AgentDestination? {
         guard let at = atSearch, let row = at.highlightedRow else { return nil }
+        let named = sessionNamedAtCaret?.range
         let menuLine = TargetMenuActions.menuLine(top: searchableSessions.topRows.map(\.destination), list: "at",
                                                   rows: at.rows.map(\.destination), picked: row.destination)
         endSearch()
         messageText?.unmarkText()
-        guard let range = at.range(in: message) else { return nil }
-        let rest = (message as NSString).replacingCharacters(in: range, with: "")
-        if let text = messageText {
-            guard text.shouldChangeText(in: range, replacementString: "") else { return nil }
-            text.textStorage?.replaceCharacters(in: range, with: "")
-            text.didChangeText()
-        }
-        if model.message != rest { model.message = rest }
-        choose(row.destination, menuLine: menuLine, caretAt: range.location)
+        guard let range = named ?? at.range(in: message), takeOut(range) else { return nil }
+        choose(row.destination, menuLine: menuLine, caretAt: messageText?.selectedRange().location ?? range.location)
         return row.destination
     }
 
