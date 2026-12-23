@@ -32,6 +32,7 @@ struct PeelUniforms {
     float texel;        // half a texel of the shadow, along each side of its place up to 1
     float rim;          // how far the resting card's border reaches past its edge
     float rimWeight;
+    float backOpacity;
 };
 
 struct PeelVertex {
@@ -91,7 +92,6 @@ struct SheetFragment {
 
 constant float thickness = 0.9;
 constant float focal = 1100.0;
-constant float backOpacity = 0.86;
 constant float backPicture = 0.09;  // how much of the sheet's own picture shows on its back
 
 static SheetFragment sheetPoint(float2 at, float2 out, float down, constant PeelUniforms &u) {
@@ -189,7 +189,7 @@ fragment float4 peelBackFragment(SheetFragment f [[stage_in]], constant PeelUnif
     float lit = clamp(k / 1.2, 0.0, 1.0);
     float3 c = paper * (0.40 + 0.60 * pow(lit, 4.0)) * mix(0.66, 1.0, smoothstep(1.45, 2.5, f.angle));
     c += gloss(n, 60.0) * 0.30 * (1.0 - 0.86 * c);
-    return sheetColour(c, f, u) * backOpacity;
+    return sheetColour(c, f, u) * u.backOpacity;
 }
 
 fragment float4 peelEdgeFragment(SheetFragment f [[stage_in]], constant PeelUniforms &u [[buffer(1)]]) {

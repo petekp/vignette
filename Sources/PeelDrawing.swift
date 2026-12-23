@@ -62,6 +62,7 @@ struct PeelUniforms {
     var texel: Float = 0
     var rim: Float = 0
     var rimWeight: Float = 0
+    var backOpacity: Float = 1
 
     /// `area` is the part of the screen the frame shows.
     init(_ sheet: PeelDrawing, surround: PeelSurround, area: CGRect) {
@@ -87,6 +88,7 @@ struct PeelUniforms {
         shadowWeight = Float(surround.shadowWeight)
         rim = Float(surround.rim)
         rimWeight = Float(surround.rimWeight)
+        backOpacity = Float(surround.backOpacity)
         spread = Float(max(0.45, 0.032 * max(0, centre.z)))
         touching = sheet.touching ? 1 : 0
         loose = Float(min(max(sheet.loose, 0), 1))
@@ -95,13 +97,14 @@ struct PeelUniforms {
 }
 
 /// What a resting card has round it, which a sheet starts from and lands on: its shadow, and the half
-/// of its border that lies outside its edge.
+/// of its border that lies outside its edge. And how solid a sheet's back is.
 struct PeelSurround: Equatable, Sendable {
     var shadowSoft: Double
     var shadowDrop: Double
     var shadowWeight: Double
     var rim: Double
     var rimWeight: Double
+    var backOpacity: Double
 
     init(_ ui: UITweaks) {
         // The spread of the light that gives SwiftUI's shadow of this radius.
@@ -110,5 +113,6 @@ struct PeelSurround: Equatable, Sendable {
         shadowWeight = ui.cardShadowOpacity
         rim = ui.cardBorderWidth / 2
         rimWeight = ui.cardBorderOpacity
+        backOpacity = ui.peelBackOpacity
     }
 }
