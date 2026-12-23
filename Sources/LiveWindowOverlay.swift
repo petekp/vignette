@@ -47,7 +47,7 @@ final class WindowOverlay: NSPanel {
     /// window's top-left, `window`.
     func place(over window: CGRect, extent: CGRect) {
         let scale = screen?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        if marks.contentsScale != scale { marks.contentsScale = scale }
+        marks.setScale(scale)
         windowOffset = CGVector(dx: window.minX - extent.minX, dy: window.minY - extent.minY)
         setFrame(StateReport.fromTopLeft(extent, primaryHeight: StateReport.primaryHeight), display: false)
         CATransaction.begin()

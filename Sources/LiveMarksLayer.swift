@@ -17,6 +17,8 @@ final class LiveMarksLayer: CALayer {
         /// An agent's shape.
         var light: LightMarkLayer?
         var note: NoteLayer?
+        /// A person's pin.
+        var pin: LivePinLayer?
         /// An agent's focus, under every other mark.
         var focus: FocusLayer?
         var mark: Mark?
@@ -91,6 +93,10 @@ final class LiveMarksLayer: CALayer {
                     record.focus = focus
                 }
                 if drawingOn.contains(mark.id) { focus.appear(duration: Focus.fade * Settings.shared.motionScale) }
+            } else if let livePin = mark.livePin {
+                let pin = record.pin ?? LivePinLayer(scale: contentsScale, host: host, blooms: drawingOn.contains(mark.id))
+                if record.pin == nil { record.previewed.addSublayer(pin.root); record.pin = pin }
+                pin.show(livePin, id: mark.id, markStyle: markStyle)
             } else if case .text = mark.geometry {
                 let note = record.note ?? NoteLayer(scale: scale)
                 note.show(mark, textStyle: textStyle, markStyle: markStyle)
@@ -143,6 +149,18 @@ final class LiveMarksLayer: CALayer {
         guard note?.panel !== panel || note?.place != place else { return }
         note = (panel, place, takingKeys)
         placeNote()
+    }
+
+    /// The marks go to a screen of another scale. Only pins draw at it; other marks keep the scale they were made at.
+    func setScale(_ scale: CGFloat) {
+        guard contentsScale != scale else { return }
+        contentsScale = scale
+        for record in drawn.values { record.pin?.setScale(scale) }
+    }
+
+    /// The marks came to rest over something else: each pin takes the edge that stands out there.
+    func readScreenBehindPins() {
+        for record in drawn.values { record.pin?.readScreen() }
     }
 
     /// Puts every reply and the note where their marks are now, after the layer moved in its window.

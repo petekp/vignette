@@ -166,7 +166,7 @@ final class PinGel: CALayer, GelLayer {
     }
 
     /// How far past a shape its glow or its border reaches, pt.
-    private static var lightMargin: CGFloat {
+    static var lightMargin: CGFloat {
         let ui = Settings.shared.data.ui
         return max(ui.inkGelGlowRadius, ui.pinGelBorder) + 2
     }
@@ -203,7 +203,9 @@ final class PinGel: CALayer, GelLayer {
 
     // MARK: GelLayer
 
-    var readsScreen: Bool { false }
+    /// Called when the screen was read again, on a pin whose edge is chosen from the screen behind it.
+    var screenRead: (() -> Void)?
+    var readsScreen: Bool { screenRead != nil }
     var keepsDrifting: Bool { shown?.drifting == true && isVisible }
 
     var isVisible: Bool {
@@ -224,7 +226,7 @@ final class PinGel: CALayer, GelLayer {
         needsGel = true
     }
 
-    func backdropChanged() {}
+    func backdropChanged() { screenRead?() }
 
     func encode(at now: CFTimeInterval, time: CFTimeInterval) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
         guard now - movedAt >= Self.clockHold else {

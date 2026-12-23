@@ -69,6 +69,9 @@ In the editor a pin is live ink's gel. The rest of the pins' rules are in `pins.
   has none. Cards, Copy, Send and Stitch keep the flat pin. A
   rendering draws the area as a solid rectangle mark.
 
+- A pin on the live screen wears the same gel on its teardrop (`LivePinLayer`), its edge chosen from the
+  screen behind it (`docs/live-ink-pins.md`).
+
 - A white border runs outside every pin shape in the editor and in a flight: an area's outline and
   handles, a teardrop and a cluster. It is `ui.pinGelBorder` wide, 1 pt as it ships, chosen by eye as thinner than the measured 1.25 pt, at
   `ui.pinGelBorderOpacity`, and 0 turns it off. It is always white. The gel's edge and the white

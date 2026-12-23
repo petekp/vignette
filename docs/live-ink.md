@@ -19,6 +19,7 @@ The names in brackets are `// MARK:` sections.
 | Inking over an open menu: the event tap, closing the menu before the note | `LiveInkTap.swift`, `LiveMenus.swift`, `LiveInk+Inking.swift` |
 | What a stroke becomes, and erasing | `InkStroke.swift`, `LiveInk.swift` (Strokes) |
 | How the person's ink looks, its settling onto its shape, and its colour fading as what is behind it changes | `LiveInkHand.swift`, `InkSettle.swift`, `InkColourFade.swift` |
+| A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift` |
 | How an agent's shapes look | `LiveInkLight.swift` |
 | The note: opening, placing, sending, handing over to the conversation | `LiveInk.swift` (Asking), `LiveNotePopover.swift`, `LiveAnswerLayout.noteHang`, `WindowRemoval.swift` |
 | The wait before ink joins its note, the light along it, and taking pending ink back | `LiveInkHold.swift`, `LiveInk+Hold.swift`, `LiveInkHoldFill.swift` |
@@ -50,6 +51,7 @@ Live ink's rules are one file per topic. Read the ones for the part you change:
 
 - `docs/live-ink-surfaces.md`: the overlays that hold the ink on each screen and Space, the marks on windows, the event tap that takes the pointer while inking, and inking over menus.
 - `docs/live-ink-inking.md`: the chord, the pointer field, and how the person's ink and an agent's shapes are drawn and erased.
+- `docs/live-ink-pins.md`: a person's numbered pins on the live screen.
 - `docs/live-ink-esc.md`: how Esc backs out of live ink, one step per press.
 - `docs/live-ink-note.md`: the note that ink gets, where it hangs, speaking while drawing, and the numbers on the person's strokes.
 - `docs/live-ink-sessions.md`: a note sent to an agent session: its card, its turn, the session's answer and the result card.

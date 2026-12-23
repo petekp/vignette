@@ -60,6 +60,8 @@ final class LiveWindows {
         /// Accessibility calls for this window wait on its app, one at a time.
         let queue: DispatchQueue
         var reorders = 0
+        /// It moved since it last came to rest.
+        var moved = false
 
         init(id: CGWindowID, pid: pid_t, app: String?, frame: CGRect, host: NSWindow?) {
             self.id = id
@@ -259,9 +261,10 @@ final class LiveWindows {
     private static let unlitOpacity: Float = 0.2
 
     /// The point that says which window a mark goes on: a loop's or a box's centre, an arrow's head,
-    /// a note's tag.
+    /// a note's tag, a point pin's tip.
     nonisolated static func point(of mark: Mark) -> CGPoint {
-        switch mark.geometry {
+        if let pin = mark.livePin, pin.area == nil { return pin.tip }
+        return switch mark.geometry {
         case .rectangle(let frame), .ellipse(let frame): CGPoint(x: frame.midX, y: frame.midY)
         case .arrow(let arrow): arrow.end
         case .text(let text): text.origin
@@ -389,6 +392,7 @@ final class LiveWindows {
             moved.popover = mark.popover?.offsetBy(dx: offset.dx, dy: offset.dy)
         }
         moved.focus = mark.focus?.moved(by: offset)
+        moved.livePin = mark.livePin?.moved(by: offset)
         return moved
     }
 }

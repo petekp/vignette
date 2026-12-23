@@ -13,7 +13,7 @@ extension LiveMarksLayer {
         let shown = record.previewed.sublayers?.first(where: lit) ?? record.note?.sublayers?.first(where: lit)
         let fade = Self.thinkingFade * Settings.shared.motionScale
         let ui = Settings.shared.data.ui
-        let lineWidth = record.ink == nil ? markStyle.strokeWidth : CGFloat(ui.inkGelWidth)
+        let lineWidth = record.pin != nil ? markStyle.pin.gelRod : record.ink == nil ? markStyle.strokeWidth : CGFloat(ui.inkGelWidth)
         let look = ThinkingBand.Look(ui, lineWidth: lineWidth)
         let bandIsDark = record.note == nil && look.brightness <= 0
         guard on, !bandIsDark, let mark = record.mark else {
@@ -40,7 +40,7 @@ extension LiveMarksLayer {
         if let note = record.note {
             light = NoteSheen(over: note, still: still)
             note.addSublayer(light)
-        } else if let path = record.ink?.centreLine ?? mark.shape(pointScale: 1, markStyle: markStyle)?.stroked {
+        } else if let path = record.ink?.centreLine ?? record.pin?.teardropOutline(markStyle.pin) ?? mark.shape(pointScale: 1, markStyle: markStyle)?.stroked {
             let loops = switch mark.geometry {
             case .ellipse, .rectangle: true
             case .arrow, .text: false
@@ -105,6 +105,8 @@ extension LiveMarksLayer {
             let copy = NoteLayer(scale: scale)
             copy.show(mark, textStyle: textStyle, markStyle: green)
             twin = copy
+        } else if let pin = record.pin {
+            twin = pin.twin(in: Self.doneColor, markStyle: markStyle)
         } else if let ink = record.ink {
             twin = ink.twin(in: green)
         } else {
@@ -121,7 +123,7 @@ extension LiveMarksLayer {
         tint.fillMode = .backwards
         tint.timingFunction = CAMediaTimingFunction(name: .easeOut)
         twin.add(tint, forKey: "tint")
-        if check, let top = Self.topCentre(of: mark, textStyle: textStyle) {
+        if check, let top = Self.topCentre(of: mark, textStyle: textStyle, markStyle: markStyle) {
             let size = Self.checkSize
             let badge = Self.check(rising: CGPoint(x: top.x, y: top.y + size * 0.8), to: CGPoint(x: top.x, y: top.y - 6 - size / 2),
                                    size: size, markStyle: markStyle, now: now + 0.12 * motion, leaving: now + hold - 0.08 * motion, motion: motion)
@@ -130,7 +132,7 @@ extension LiveMarksLayer {
         }
     }
 
-    /// A note shrinks and fades, and a shape un-draws along its path and fades, after `hold`.
+    /// A note shrinks and fades, a pin fades, and a shape un-draws along its path and fades, after `hold`.
     private func leave(_ record: Drawn, now: CFTimeInterval, hold: CFTimeInterval, away: CFTimeInterval) {
         if record.note != nil {
             let shrink = CABasicAnimation(keyPath: "transform.scale")
@@ -142,7 +144,7 @@ extension LiveMarksLayer {
             shrink.isRemovedOnCompletion = false
             shrink.timingFunction = CAMediaTimingFunction(name: .easeIn)
             for layer in (record.previewed.sublayers ?? []) where layer is NoteLayer { layer.add(shrink, forKey: "done") }
-        } else {
+        } else if record.pin == nil {
             for shape in Self.shapeLayers(in: record.previewed) {
                 let undraw = CABasicAnimation(keyPath: "strokeStart")
                 undraw.fromValue = 0
@@ -158,19 +160,22 @@ extension LiveMarksLayer {
                 ink.undraw(at: now + hold * 0.8, duration: away)
             }
         }
+        // A shape un-draws first and fades as the last of it goes.
+        let undraws = record.note == nil && record.pin == nil
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 1
         fade.toValue = 0
-        fade.beginTime = now + hold + (record.note == nil ? away * 0.5 : 0)
-        fade.duration = record.note == nil ? away * 0.5 : away
+        fade.beginTime = now + hold + (undraws ? away * 0.5 : 0)
+        fade.duration = undraws ? away * 0.5 : away
         fade.fillMode = .forwards
         fade.isRemovedOnCompletion = false
         fade.timingFunction = CAMediaTimingFunction(name: .easeIn)
         record.previewed.add(fade, forKey: "done")
     }
 
-    /// The middle of the top edge of a note's tag, or of a shape's extent, where the check rises to.
-    private static func topCentre(of mark: Mark, textStyle: TextStyle) -> CGPoint? {
+    /// The middle of the top edge of a note's tag, of a pin's teardrop or of a shape's extent, where the check rises to.
+    private static func topCentre(of mark: Mark, textStyle: TextStyle, markStyle: MarkStyle) -> CGPoint? {
+        if let teardrop = mark.livePin?.teardrop(markStyle.pin).square { return CGPoint(x: teardrop.midX, y: teardrop.minY) }
         if case .text(let text) = mark.geometry {
             let box = TextLayout(text, imageWidth: .greatestFiniteMagnitude, pointScale: 1, style: textStyle.forMark(mark)).box
             return CGPoint(x: box.midX, y: box.minY)

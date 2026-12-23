@@ -10,6 +10,10 @@ extension LiveInk {
 
     /// The rect a shape draws in, its stroke, arrowhead, edge and shadows included, or nil for a note.
     static func shapeExtent(of mark: Mark, markStyle: MarkStyle) -> CGRect? {
+        if let pin = mark.livePin {
+            let reach = PinGel.lightMargin + markStyle.pin.gelRod
+            return pin.frame(markStyle.pin).insetBy(dx: -reach, dy: -reach)
+        }
         guard let shape = mark.shape(pointScale: 1, markStyle: markStyle) else { return nil }
         let ink = [shape.stroked, shape.filled].compactMap { $0?.boundingBoxOfPath }.reduce(CGRect.null) { $0.union($1) }
         let reach = shape.lineWidth / 2 + markStyle.edgeWidth + Mark.shadowSize

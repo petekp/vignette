@@ -7,7 +7,7 @@ extension LivePacket {
     /// answer's mark can be drawn for what is behind it.
     struct Luminance: Sendable {
         /// The capture's frame, in global top-left points.
-        let frame: CGRect
+        private(set) var frame: CGRect
         let columns: Int
         let rows: Int
         /// Row by row from the top, 0 for black and 255 for white.
@@ -31,6 +31,13 @@ extension LivePacket {
             self.columns = columns
             self.rows = rows
             self.cells = cells
+        }
+
+        /// The same capture for points moved by `offset` from the screen's.
+        func moved(by offset: CGVector) -> Luminance {
+            var moved = self
+            moved.frame = frame.offsetBy(dx: offset.dx, dy: offset.dy)
+            return moved
         }
 
         /// The luminance, 0 to 1, of the cell under `point`, in global top-left points, or nil when

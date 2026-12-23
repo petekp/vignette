@@ -27,6 +27,12 @@ final class EditorPins {
             if oldValue == nil { edges.forget() }
         }
     }
+    /// Called when the screen was read again, for pins on the live screen (`LivePinLayer`).
+    var screenRead: (() -> Void)? { didSet { gel.screenRead = screenRead } }
+    /// Whether a numbered pin blooms as it first shows, as a new one does.
+    var bloomsNumbered = false
+    /// Whether the gel stops at the host's edges.
+    private let clipped: Bool
     /// Called after each step of an edge's fade, once the editor's gel has drawn it.
     var edgesStepped: (() -> Void)?
     /// The areas' outlines and handles, a surface of their own under the teardrops, so a rod running
@@ -91,7 +97,8 @@ final class EditorPins {
         }
     }
 
-    init() {
+    init(clipped: Bool = true) {
+        self.clipped = clipped
         handleCores.shadowColor = CGColor(gray: 0, alpha: 1)
         handleCores.shadowOffset = .zero
         underRings.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
@@ -145,7 +152,7 @@ final class EditorPins {
     }
 
     private func bloomNewPins(in placement: PinPlacement) {
-        let new = Set(placement.drops.filter { $0.number == 0 }.map(\.id))
+        let new = Set(placement.drops.filter { $0.number == 0 || bloomsNumbered }.map(\.id))
         for id in Array(blooms.keys) where !new.contains(id) { blooms.removeValue(forKey: id)?.stop() }
         let ui = Settings.shared.motionUI
         let from = CGFloat(min(max(ui.pinBloomFrom, 0), 1))
@@ -301,9 +308,10 @@ final class EditorPins {
         shownTints = tints
         edges.drawn()
         let drifting = !what.drifting.isEmpty
-        areaGel.show(areaShapes, drifting: drifting, within: host?.bounds, moving: moving)
+        let clip = clipped ? host?.bounds : nil
+        areaGel.show(areaShapes, drifting: drifting, within: clip, moving: moving)
         hideUnderRings(rings, of: areaShapes)
-        gel.show(shapes, drifting: drifting, within: host?.bounds, moving: moving)
+        gel.show(shapes, drifting: drifting, within: clip, moving: moving)
         let layers = [areas, gel] + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
     }
@@ -324,16 +332,4 @@ final class EditorPins {
     /// Pin `id`'s teardrop as the editor last placed it, in the view's coordinates, and its gel's tint,
     /// drawn or covered by its card.
     func teardrop(of id: Pin.ID) -> (shape: PinTeardrop, tint: PinGel.Tint)? { shownTeardrops[id] }
-
-    /// A selected pin's ring over `rect` of the editor: its deep colour (`PinShading.ringDeepColor`) where that
-    /// stands out more from the picture there, and its own, white, elsewhere, so it stands apart from every
-    /// pin's colour on both.
-    private func ringTint(of drop: PinPlacement.Drop, over rect: CGRect, toImage: CGAffineTransform, markStyle: MarkStyle,
-                          wasDeep: Bool?) -> PinGel.Tint {
-        let style = markStyle.pin
-        let deep = PinShading.ringDeepColor(of: drop.maker, resolved: drop.resolved, markStyle: markStyle)
-        let deepness = PinGel.Tint.deepness(of: style.gelRingColor, deep: deep, over: rect.applying(toImage), backdrop: backdrop,
-                                            wasDeep: wasDeep, margin: style.gelDeepMargin)
-        return PinGel.Tint(color: style.gelRingColor, deepness: deepness, deep: deep)
-    }
 }

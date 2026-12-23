@@ -88,6 +88,12 @@ final class InkBackdrop {
         maps.lazy.compactMap { $0.luminance.value(at: point) }.first
     }
 
+    /// The brightness of the display holding `point`, in global top-left points, for coordinates that call
+    /// that point `local`, or nil with no map there.
+    func brightness(around point: CGPoint, reading local: CGPoint) -> LivePacket.Luminance? {
+        maps.first { $0.frame.contains(point) }?.luminance.moved(by: CGVector(dx: local.x - point.x, dy: local.y - point.y))
+    }
+
     /// The mean brightness, 0 to 1, under `rect` in global top-left points, or nil with no map there.
     func brightness(in rect: CGRect) -> CGFloat? {
         maps.lazy.compactMap { $0.luminance.mean(in: rect) }.first

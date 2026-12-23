@@ -87,6 +87,13 @@ struct PinPlacement: Equatable {
         self.init(Inputs(drawing, side: side, edge: edge, apart: apart, style: style))
     }
 
+    /// `drops` as they are, already turned, each on its own.
+    init(side: CGFloat, drops: [Drop]) {
+        self.side = side
+        self.drops = drops
+        clusters = []
+    }
+
     private init(_ drawing: Inputs) {
         let side = drawing.side, edge = drawing.edge, apart = drawing.apart, style = drawing.style
         self.side = side

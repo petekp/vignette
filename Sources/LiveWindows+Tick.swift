@@ -208,6 +208,10 @@ extension LiveWindows {
             } else {
                 window.overlay.move(over: frame)
             }
+            window.moved = true
+        } else if window.moved, now >= activeUntil, !buttonDown {
+            window.moved = false
+            window.overlay.marks.readScreenBehindPins()
         }
         keepInPlace(window, now: now)
         if let since = window.minimisingSince, now - since > 1 {
