@@ -235,9 +235,13 @@ extension UndoTimeline {
     }
 
     private func trashAgain(_ recorded: [TrackedFile], in run: Run) {
-        let shots = recorded.filter(hasItsName)
-        guard !shots.isEmpty else { return end(run) { refuse(.moveToTrash, "none of \(names(recorded)) is in the folder") } }
-        let lost = recorded.filter { !hasItsName($0) }.map { "\($0.key.name) is not in the folder" }
+        var shots: [TrackedFile] = [], lost: [String] = []
+        for file in recorded {
+            if !isInFolder(file) { lost.append("\(file.key.name) is not in the folder") }
+            else if hasChanged(file) { lost.append("\(file.key.name) has changed since") }
+            else { shots.append(file) }
+        }
+        guard !shots.isEmpty else { return end(run) { refuse(.moveToTrash, lost.joined(separator: "; ")) } }
         let column = columnBeforeMoves()
         moveToTrash(shots, column: column, deletes: true) { [self] removal in
             end(run) {

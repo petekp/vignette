@@ -79,6 +79,12 @@ extension UndoTimeline {
 
     func isInFolder(_ file: TrackedFile) -> Bool { hasItsName(file) && files.exists(file.shot) }
 
+    /// The file at the name `file` has is not as `file` was when it last went to the Trash.
+    func hasChanged(_ file: TrackedFile) -> Bool {
+        guard let was = file.trashedAs else { return false }
+        return files.identity(file.shot) != was
+    }
+
     /// The names of the files of `column`, without those whose name another file has now.
     func keys(_ column: [TrackedFile]) -> [ScreenshotKey] {
         column.filter { known($0.key) == nil || hasItsName($0) }.map(\.key)
