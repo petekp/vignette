@@ -52,7 +52,6 @@ final class AnnotationController {
     /// Left or Right asked for the screenshot beside this one.
     var onPage: ((EditorCore.Page, _ isRepeat: Bool) -> Void)?
     /// Dismiss on the decision rail set this card's question aside.
-    var onQuestionDismissed: ((Screenshot) -> Void)?
     /// The sends of a file that picked an option and reached their client (`ScreenshotRequests.picks(of:)`).
     var decisionPicks: ((ScreenshotKey) -> [DecisionRail.Sent])?
     lazy var decisionRail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)

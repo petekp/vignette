@@ -77,7 +77,9 @@ struct ToolbarView: View {
     var body: some View {
         HStack(spacing: Self.spacing) {
             ForEach(EditorCore.Tool.allCases, id: \.self) { toolButton($0) }
-            Divider().frame(height: 20).padding(.horizontal, 6)
+            // A card with a question sends from its rail, so its bar often holds only the tools.
+            let onlyTools = model.decides && !model.offer.offersTarget
+            if !onlyTools { Divider().frame(height: 20).padding(.horizontal, 6) }
             // One slot per control rather than one branch per offer, so a control two offers share
             // (Copy, the message field, the filled button) moves and restyles when the offer changes,
             // instead of fading out in one place while its twin fades in at another.

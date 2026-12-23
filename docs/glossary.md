@@ -228,8 +228,8 @@ then sends it.
 _Avoid_: Choice, button
 
 **Decision rail**:
-The panel beside the picture of a card with a decision: the question, its options, the message field,
-the ✕ that dismisses, and Send. Dismiss sets the question aside without sending, and the card stops wearing "Asks".
+The panel beside the picture of a card with a decision: the question, its options, the message field
+and Send.
 _Avoid_: Sidebar, drawer, decision panel
 
 **Destination**:

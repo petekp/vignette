@@ -13,8 +13,6 @@ enum RunEnding: Equatable {
     case finished
     /// Send: the drawing went to an agent session.
     case sent
-    /// Dismiss on a card that asks: the question is set aside unanswered.
-    case questionDismissed
 }
 
 /// Whether the corner shows lone thumbnails or the recent stack, who has the keys, and where they go

@@ -17,10 +17,10 @@ struct DecisionCard: Codable, Equatable {
     var areas: [CGRect?] = []
     var asked: Date
 
-    /// Whether the file at `url` holds a question nobody has answered or set aside yet: no Dismiss
-    /// and no send since it was asked. Its card wears "Asks" on its tab.
+    /// Whether the file at `url` holds a question nobody has answered yet: no send since it was
+    /// asked. Its card wears "Asks" on its tab.
     static func asks(at url: URL) -> Bool {
-        guard let card = Agent.decision(of: url), Agent.dismissed(of: url) == nil else { return false }
+        guard let card = Agent.decision(of: url) else { return false }
         return (Agent.sent(of: url)?.at).map { $0 < card.asked } ?? true
     }
 

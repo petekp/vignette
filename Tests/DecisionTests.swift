@@ -179,10 +179,7 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(Agent.decision(of: file), card)
         XCTAssertEqual(card.areas(of: card.decision.options[0]), [CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2)])
         XCTAssertEqual(card.areas(of: card.decision.options[1]), [], "a mark the card could not draw has no place")
-        Agent.record(dismissed: Date(timeIntervalSince1970: 1_800_000_100), on: file)
-        XCTAssertEqual(Agent.dismissed(of: file), Date(timeIntervalSince1970: 1_800_000_100))
         Agent.record(agent: "claude", origin: nil, on: file)
         XCTAssertNil(Agent.decision(of: file), "a new push onto the file asks its own question, or none")
-        XCTAssertNil(Agent.dismissed(of: file))
     }
 }

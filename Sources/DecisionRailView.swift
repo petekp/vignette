@@ -1,14 +1,14 @@
 import SwiftUI
 
-/// What the decision rail draws besides the rail's own rules (`DecisionRail`): who asks, what the
-/// person drew, and the moment's feedback on Return.
+/// What the decision rail draws besides the rail's own rules (`DecisionRail`): what the person
+/// drew, and the moment's feedback on Return.
 @MainActor
 final class DecisionRailModel: ObservableObject {
     @Published var rail: DecisionRail
     /// Drives the entrance and exit.
     @Published var shown = false
-    /// The session Send goes to, nil while the card names none.
-    @Published var session: Session?
+    /// Whether Send has a session to go to.
+    @Published var hasSession = false
     /// The person's own marks and comments on the picture, which go with Send.
     @Published var marks = 0
     @Published var comments = 0
@@ -20,12 +20,6 @@ final class DecisionRailModel: ObservableObject {
     /// this tall unless the screen is shorter (`DecisionRailPanel.place`).
     @Published var naturalHeight: CGFloat = 0
     private var hintGeneration = 0
-
-    struct Session: Equatable {
-        let client: AgentClient
-        let title: String
-        let folder: String
-    }
 
     init(rail: DecisionRail) { self.rail = rail }
 
@@ -51,7 +45,6 @@ struct DecisionRailView: View {
     /// The option the pointer is on, or nil once it is on none of them.
     let onPoint: (String?) -> Void
     let onSend: () -> Void
-    let onDismiss: () -> Void
     let onReturn: () -> Void
     let onMessageEnd: () -> Void
     let onClose: () -> Void
@@ -86,7 +79,6 @@ struct DecisionRailView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    // The words above the options keep clear of the ✕ in the corner.
                     VStack(alignment: .leading, spacing: 10) {
                         if let note = card.note {
                             Text("Your note: \(note)").font(.system(size: 12)).foregroundStyle(.secondary)
@@ -95,7 +87,6 @@ struct DecisionRailView: View {
                         Text(rail.question.prompt).font(.system(size: 14.5, weight: .semibold)).lineSpacing(1.5)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.trailing, 22)
                     options
                 }
                 .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 12 - Self.optionGap / 2)
@@ -120,7 +111,6 @@ struct DecisionRailView: View {
             .onPreferenceChange(RailHeight.self) { heights.foot = $0 }
         }
         .frame(width: Self.width)
-        .overlay(alignment: .topTrailing) { dismissButton }
         .background { glass }
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .shadow(color: .black.opacity(0.3), radius: 14, y: 6)
@@ -132,17 +122,6 @@ struct DecisionRailView: View {
         .animation(entrance, value: model.shown)
         .onChange(of: bar.messageAsks) { focused = true }
         .onChange(of: heights) { model.naturalHeight = heights.content + heights.foot + 1 }
-    }
-
-    private var dismissButton: some View {
-        Button(action: onDismiss) {
-            Image(systemName: "xmark").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-                .frame(width: 22, height: 22).contentShape(Circle())
-        }
-        .buttonStyle(DismissStyle())
-        .help("Dismiss")
-        .accessibilityLabel("Dismiss")
-        .padding(.top, 7).padding(.trailing, 8)
     }
 
     private func sayText(_ say: String) -> some View {
@@ -229,7 +208,7 @@ struct DecisionRailView: View {
         return dark ? Color.white.opacity(0.055) : .white
     }
 
-    private static let placeholder = "Add words, or just pick"
+    private static let placeholder = "Add a message (optional)"
 
     /// The placeholder is drawn here, in the system's placeholder colour: a plain SwiftUI text field
     /// on macOS draws its own nearly as dark as typed text, and ignores a styled prompt.
@@ -260,15 +239,15 @@ struct DecisionRailView: View {
 
     private var footer: some View {
         let destructive = rail.stagesDestructive
-        let canSend = model.session != nil && !bar.sending
+        let canSend = model.hasSession && !bar.sending
         let fill = bar.notSent || destructive ? Color(nsColor: .systemRed) : Color.accentColor
         return HStack(spacing: 8) {
-            if let session = model.session {
-                Text("to \(session.title)").font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-            } else if bar.offer.offersTarget {
-                Button("Choose a session", action: onChooseSession).buttonStyle(.link).font(.system(size: 12))
-            } else {
-                Text("No session to send to").font(.system(size: 12)).foregroundStyle(.secondary)
+            if !model.hasSession {
+                if bar.offer.offersTarget {
+                    Button("Choose a session", action: onChooseSession).buttonStyle(.link).font(.system(size: 12))
+                } else {
+                    Text("No session to send to").font(.system(size: 12)).foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 0)
             Button(action: onSend) {
@@ -300,23 +279,6 @@ struct DecisionRailView: View {
 
     private var entrance: Animation {
         model.shown ? Anim.spring(0.4 * motion, bounce: 0.15) : Anim.spring(0.18 * motion)
-    }
-}
-
-/// The ✕ in the rail's corner: quiet until pointed at, then on a faint circle.
-private struct DismissStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Hovered(pressed: configuration.isPressed) { configuration.label }
-    }
-
-    private struct Hovered<Label: View>: View {
-        let pressed: Bool
-        @ViewBuilder let label: () -> Label
-        @State private var hovered = false
-        var body: some View {
-            label().background(Circle().fill(Color.primary.opacity(pressed ? 0.14 : hovered ? 0.08 : 0)))
-                .onHover { hovered = $0 }
-        }
     }
 }
 

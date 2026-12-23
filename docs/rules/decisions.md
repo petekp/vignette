@@ -38,7 +38,6 @@ A decision is a question an agent asks about its card, with the options the pers
   marks' own fractions (`DecisionCard.areas(of:)`). A mark that was not drawn has no area. What an
   option lights is its own `area` with its marks' areas (`DecisionCard.lit`), and an option with
   neither lights nothing.
-- Dismiss is a second attribute, `Agent.record(dismissed:on:)`, removed with the question.
 - A card that asks leaves the answer's `say` off the picture (`LiveAnswer.cardMarks`), since the rail
   shows it.
 
@@ -63,11 +62,9 @@ A decision is a question an agent asks about its card, with the options the pers
   comment popover's ⌘Return included.
 - The rail counts the person's own marks and comments in its chip, "2 marks · 3 comments", from
   the drawing as it changes. They go in Send's line with the pick.
-- Dismiss records the dismissal and sends the run `questionDismissed`, which closes the card unsent
-  as Send does, and a queue goes on. The card keeps its question: it opens with the rail again.
-- A card whose question is open wears "Asks" on its tab (`Card.asks`, `DecisionCard.asks(at:)`):
-  no Dismiss, and no send since it was asked. `ThumbnailController.refreshAsks` reads it again
-  after Dismiss and after each send.
+- The rail has no close button. Esc and a click outside close the card and leave its question open.
+- A card whose question is open wears "Asks" on its tab until a send from it reaches a session
+  (`Card.asks`, `DecisionCard.asks(at:)`). `ThumbnailController.refreshAsks` reads it again after each send.
 - A card with a question fits and zooms within the visible frame less the rail's width and its gap
   (`ThumbnailController.annotatorRoom(for:)`). The stack slides off the screen's edge while such a
   card is open, keeping the open card's empty slot, and slides back when the editor lets go
@@ -80,9 +77,11 @@ A decision is a question an agent asks about its card, with the options the pers
   "Recommended" and "sent earlier", and its detail. The quiet words follow the title on its line,
   joined to its last word by no-break spaces, so they wrap with that word and never alone. When every title starts with a label such as
   `A.` or `1)`, the badge shows the agent's label and a faint digit names its key; otherwise the
-  badges number the options (`DecisionRail.labels`). The ✕ in the corner dismisses, as Esc does.
-  The foot says which session Send goes to, or offers "Choose a session", which opens the bar's
-  session menu. The field says "Add words, or just pick". The rail draws that placeholder itself, in
+  badges number the options (`DecisionRail.labels`).
+- With no session to send to, the foot offers "Choose a session", which opens the bar's session menu.
+  Otherwise it holds only Send: the card came from its session, and the bar names one picked instead.
+  The bar's divider is hidden while only the tools are on it.
+- The field says "Add a message (optional)". The rail draws that placeholder itself, in
   `NSColor.placeholderTextColor`: a plain SwiftUI text field on macOS draws its own nearly as dark as
   typed text, and ignores a styled prompt.
 - A comment's popover and hover card keep left of the rail, less `ui.annotationToolbarGap`

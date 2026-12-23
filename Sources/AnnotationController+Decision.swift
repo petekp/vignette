@@ -24,7 +24,6 @@ extension AnnotationController {
         }
         decisionRail.onSend = { [weak self] in self?.sendFromRail(by: .click) }
         decisionRail.onReturn = { [weak self] in self?.sendFromRail(by: .returnKey) }
-        decisionRail.onDismiss = { [weak self] in self?.dismissQuestion() }
         decisionRail.onMessageEnd = { [weak self] in self?.window?.makeKey() }
         decisionRail.onClose = { [weak self] in self?.cancel(via: .bar) }
         toolbar.onDecisionReturn = { [weak self] in self?.sendFromRail(by: .commandReturn) }
@@ -58,16 +57,13 @@ extension AnnotationController {
         decisionLight.draw()
     }
 
-    /// The session the rail's Send goes to, as the bar's offer names it.
+    /// The rail's Send goes where the bar's offer does.
     func decisionOfferChanged(_ offer: ToolbarOffer) {
         guard let decision else {
             editor.finishes = offer.finishes
             return
         }
-        decision.session = offer.destination.map { destination in
-            .init(client: destination.client, title: SessionMenu.cardTitle(of: toolbar.model.targetRow(for: destination)),
-                  folder: destination.project)
-        }
+        decision.hasSession = offer.destination != nil
         // Return goes through the rail's rules (`allowsSend`), whatever the bar offers.
         editor.finishes = .init(returnKey: .send, commandReturn: .send)
     }
@@ -170,13 +166,5 @@ extension AnnotationController {
             decision.pulse()
             return false
         }
-    }
-
-    /// Dismiss: the question is set aside unanswered, and the editor closes or opens the next card.
-    private func dismissQuestion() {
-        guard let shot = current, decision != nil else { return }
-        Agent.record(dismissed: Date(), on: shot.url)
-        Log.write("[decision] dismissed \(shot.key.name)")
-        onQuestionDismissed?(shot)
     }
 }

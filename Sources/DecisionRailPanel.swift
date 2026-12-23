@@ -27,7 +27,6 @@ final class DecisionRailPanel {
     var onType: (() -> Void)?
     var onChooseSession: (() -> Void)?
     var onSend: (() -> Void)?
-    var onDismiss: (() -> Void)?
     var onReturn: (() -> Void)?
     var onMessageEnd: (() -> Void)?
     var onClose: (() -> Void)?
@@ -60,7 +59,6 @@ final class DecisionRailPanel {
                                     onStage: { [weak self] in self?.onStage?($0) },
                                     onPoint: { [weak self] in self?.onPoint?($0) },
                                     onSend: { [weak self] in self?.onSend?() },
-                                    onDismiss: { [weak self] in self?.onDismiss?() },
                                     onReturn: { [weak self] in self?.onReturn?() },
                                     onMessageEnd: { [weak self] in self?.onMessageEnd?() },
                                     onClose: { [weak self] in self?.onClose?() },

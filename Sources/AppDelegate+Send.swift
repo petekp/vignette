@@ -9,7 +9,6 @@ extension AppDelegate {
         }
         annotator.onPick = { [weak self] key, pick in self?.requests.repick(key, to: pick) }
         annotator.decisionPicks = { [weak self] key in self?.requests.picks(of: key) ?? [] }
-        annotator.onQuestionDismissed = { [weak self] shot in self?.thumbnail.questionDismissed(shot) }
     }
 
     /// Send, from the annotator's toolbar. The drawing is rendered without closing anything; the
