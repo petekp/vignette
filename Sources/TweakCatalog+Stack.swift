@@ -89,6 +89,9 @@ extension TweakCatalog {
                 .number("peelUndoDuration", "Undo presses down", \.peelUndoDuration, 0.1...1.5, step: 0.01, unit: "s", safe: 0...60),
                 .number("peelRoomDuration", "Undo makes room", \.peelRoomDuration, 0...1, step: 0.01, unit: "s", safe: 0...60),
             ], caption: { _ in "Undo brings the picture back in from the right edge and presses it down." }),
+            TweakGroup(nil, [
+                .number("peelBackOpacity", "Back opacity", \.peelBackOpacity, 0.1...1, step: 0.05, safe: 0...1),
+            ], caption: { _ in "How solid the back of the sticker is. Lower shows more of what is under it." }),
         ]),
         TweakSection("Backdrop", [
             TweakGroup(nil, [
