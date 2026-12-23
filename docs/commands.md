@@ -204,6 +204,7 @@ row=<n>`, says where the pick was made:
 - `list=top` means the pick came from those rows, with no search typed.
 - `list=project` is the `submenu`-th project submenu, counted from the top.
 - `list=search` is the rows a search left, and `list=at` the rows an `@` in the message field listed.
+  A session named by its whole title after the `@` is picked without Tab, and is then the only row.
 - `rows` is that list when it is not `top`, and `row` is the picked row's place in it, from 1.
 - A row is a session id, `resume:<id>` for Continue last session, or `new` for New session.
 

@@ -27,7 +27,7 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 
 - The native toolbar shows the five tools, then one of four offers: Copy alone when there is no
   session to send to and none can be started; Copy and the target with nothing chosen when none runs
-  but some can be started; Copy, the target session, a message field and Send; or a message field
+  but some can be started, or when the card's unsent words were for a Codex session and Codex lists none; Copy, the target session, a message field and Send; or a message field
   and Reply on a card that names the session it came from. Copy copies the drawing and closes the
   editor.
   `docs/send-and-reply-2026-09-24.md` has the rules.
