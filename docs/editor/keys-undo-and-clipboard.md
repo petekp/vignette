@@ -17,6 +17,7 @@ Keys that act on a selection are in [section 4](select.md). The rest:
 | Cmd+Plus, Cmd+Minus, Cmd+0 | The host's zoom: in, out, back to fit |
 | Cmd+C, Cmd+X, Cmd+V | Section 8 |
 | M or P | Puts the keys in the toolbar's message field, when the toolbar has one |
+| @ | Puts the keys in the message field and lists the sessions there, or opens the target's menu when no session is chosen. Nothing on a card that replies |
 | Space | Presses the toolbar control that has the keyboard focus |
 | Plain wheel or two-finger scroll | Pans a zoomed-in image |
 | Cmd or Ctrl with a wheel or two-finger scroll | The host's zoom |

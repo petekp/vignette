@@ -13,6 +13,16 @@ extension EditorView {
         timeline.walk(redo: redo, repeated: repeated)
     }
 
+    /// The editor's own Undo, or Redo: the typing session's while a text is typed, where nothing is
+    /// undone past the session's start; the core's otherwise.
+    func step(redo: Bool) {
+        if let field = typingField {
+            if redo ? field.undo.canRedo : field.undo.canUndo { redo ? field.undo.redo() : field.undo.undo() }
+            return
+        }
+        handle(.keyDown(.character("z"), redo ? [.command, .shift] : .command, isRepeat: false))
+    }
+
     /// How many steps the drawing's history holds to undo and to redo, also once it is parked.
     var steps: (undo: Int, redo: Int) { (core.undoSteps.count, core.redoSteps.count) }
 

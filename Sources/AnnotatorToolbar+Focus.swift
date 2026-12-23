@@ -81,6 +81,7 @@ extension AnnotatorToolbar {
     /// panel gives up the keys.
     func clearFocus() {
         keepHeldTool()
+        keysForMessage = nil
         if model.focus != .message { model.focus = nil }
     }
 

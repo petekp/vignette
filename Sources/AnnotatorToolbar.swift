@@ -72,6 +72,8 @@ final class AnnotatorToolbar {
     var namePending: AtSearch?
     /// The key before was a Tab that picked a session.
     var pickedByTab = false
+    /// An `@` typed on the image that waits for the message field (`keyOnImage`).
+    var keysForMessage: KeysForMessage?
     /// Where `place` last put the bar, so a bar whose contents change width can centre again.
     var placedBelow: (frame: NSRect, gap: CGFloat)?
     /// Where a zoom or re-fit put the middle of the bar's top edge (`follow`), nil at its place.
@@ -143,7 +145,10 @@ final class AnnotatorToolbar {
             return true
         }
         panel.onAt = { [weak self] place in self?.searchSessions(fromAt: place) }
-        panel.onSearchKey = { [weak self] event in self?.searchKeyDown(event) ?? false }
+        panel.onSearchKey = { [weak self] event in
+            guard let self else { return false }
+            return keysForMessage != nil ? holdForMessage(event) : searchKeyDown(event)
+        }
         sessionList.onClick = { [weak self] row in self?.pickClicked(row) }
         model.onSessionsChanged = { [weak self] in self?.sessionsChanged() }
         // Undo sets the words without the text view's own notice.
@@ -154,6 +159,7 @@ final class AnnotatorToolbar {
             onMessageTypingEnded?()
             model.pressed()
             keepHeldTool()
+            keysForMessage = nil
             guard !onField, model.focus != .message else { return }
             model.focus = nil
         }
@@ -252,6 +258,7 @@ final class AnnotatorToolbar {
         hideGeneration += 1
         let gen = hideGeneration
         model.shown = false
+        keysForMessage = nil
         endSearch()
         sliding = false
         slideX.stop(); slideY.stop()

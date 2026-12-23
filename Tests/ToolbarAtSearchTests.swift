@@ -318,4 +318,48 @@ final class ToolbarAtSearchTests: XCTestCase {
         runTheMainQueue()
         XCTAssertEqual(sentTo, [b.id])
     }
+
+    private func key(_ character: String, code: UInt16 = 0) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                                       characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: code))
+    }
+
+    func testAnAtOnTheImageGoesAfterTheMessagesWordsAndListsTheSessionsForTheLettersTypedWithIt() throws {
+        let toolbar = AnnotatorToolbar(), model = toolbar.model
+        let editor = try typing([session("vignette"), session("Inbox"), session("munari")], in: toolbar)
+        editor.insertText("fix this", replacementRange: editor.selectedRange())
+        for letter in ["@", "i", "n"] {
+            XCTAssertTrue(toolbar.keyOnImage(try key(letter), startsNote: false), "\(letter) must not reach the editor, where a letter picks a tool")
+        }
+        runTimersDue(within: 0.2)
+        XCTAssertEqual(model.message, "fix this @in")
+        XCTAssertEqual(toolbar.atSearch?.highlightedRow?.id, "Inbox")
+        XCTAssertNil(toolbar.keysForMessage)
+    }
+
+    func testAnAtTypedBeforeTheSessionsAreListedWaitsForThemAndEscTakesItBack() throws {
+        let toolbar = AnnotatorToolbar(), model = toolbar.model
+        model.shown = true
+        model.begin(replyTo: nil, carryingTarget: false)
+        XCTAssertTrue(toolbar.keyOnImage(try key("@"), startsNote: false))
+        XCTAssertTrue(toolbar.keyOnImage(try key("a"), startsNote: false))
+        XCTAssertEqual(toolbar.keysForMessage?.keys.count, 2)
+        XCTAssertTrue(toolbar.keyOnImage(try key("\u{1B}", code: 53), startsNote: false))
+        XCTAssertNil(toolbar.keysForMessage)
+        XCTAssertFalse(toolbar.keyOnImage(try key("a"), startsNote: false), "the next letter is the editor's again")
+
+        XCTAssertTrue(toolbar.keyOnImage(try key("@"), startsNote: false))
+        model.answered(listing([]))
+        runTimersDue(within: 0.1)
+        XCTAssertNil(toolbar.keysForMessage, "no session to name, so the keys go back to the editor")
+    }
+
+    func testAnAtOnTheImageIsLeftToANoteAndToACardThatReplies() throws {
+        let toolbar = AnnotatorToolbar(), model = toolbar.model
+        model.shown = true
+        model.begin(replyTo: nil, carryingTarget: false)
+        XCTAssertFalse(toolbar.keyOnImage(try key("@"), startsNote: true))
+        model.begin(replyTo: session("vignette"), carryingTarget: false)
+        XCTAssertFalse(toolbar.keyOnImage(try key("@"), startsNote: false))
+    }
 }
