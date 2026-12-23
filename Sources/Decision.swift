@@ -48,6 +48,9 @@ struct Decision: Equatable {
         var detail: String?
         /// The marks it is about, as indexes into the marks that came with the decision.
         var marks: [Int] = []
+        /// The part of the picture it is about, in fractions from the top left. The editor lights it
+        /// while the option is pointed at; it is never drawn on the picture and never sent back.
+        var area: CGRect? = nil
         var recommended = false
         var risk: Risk = .normal
 
@@ -81,7 +84,7 @@ struct Decision: Equatable {
     /// silently ignored.
     private static let decisionKeys: Set<String> = ["id", "prompt", "kind", "options", "questions"]
     private static let questionKeys: Set<String> = ["id", "prompt", "kind", "options"]
-    private static let optionKeys: Set<String> = ["id", "title", "detail", "marks", "recommended", "risk", "image"]
+    private static let optionKeys: Set<String> = ["id", "title", "detail", "marks", "area", "recommended", "risk", "image"]
 
     /// Reads a decision from its JSON. Structure is refused with a message that says what to fix;
     /// a text over its limit is cut at a word, and `cut` names it, as `question.prompt` or
@@ -180,6 +183,7 @@ struct Decision: Equatable {
                 if !indexes.contains(index) { indexes.append(index) }
             }
         }
+        let area = try object["area"].map { try readArea($0, of: name) }
         var recommended = false
         if let value = object["recommended"] {
             guard let flag = value as? Bool else { throw Problem("\(name)'s recommended is true or false") }
@@ -192,7 +196,23 @@ struct Decision: Equatable {
             }
             risk = read
         }
-        return Option(id: id, title: clippedTitle.text ?? title, detail: detail, marks: indexes, recommended: recommended, risk: risk)
+        return Option(id: id, title: clippedTitle.text ?? title, detail: detail, marks: indexes, area: area,
+                      recommended: recommended, risk: risk)
+    }
+
+    /// An option's `area`: `{"x", "y", "w", "h"}`, fractions of the picture from its top left, as a
+    /// mark's are. One that runs past the picture's edge is cut at it.
+    private static func readArea(_ value: Any, of name: String) throws -> CGRect {
+        let shape = "\(name)'s area is {\"x\", \"y\", \"w\", \"h\"}, fractions of the picture from its top left, each 0 to 1"
+        guard let object = value as? [String: Any], Set(object.keys) == ["x", "y", "w", "h"] else { throw Problem(shape) }
+        let numbers = try ["x", "y", "w", "h"].map { key -> CGFloat in
+            guard let number = DrawingJSON.number(object[key]), number.isFinite, (0...1).contains(number) else { throw Problem(shape) }
+            return number
+        }
+        let area = CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3])
+            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard !area.isNull, area.width > 0, area.height > 0 else { throw Problem("\(name)'s area has no width or no height") }
+        return area
     }
 
     private static func identifier(_ value: Any?, of name: String) throws -> String {
@@ -255,6 +275,9 @@ extension Decision {
                 var object: [String: Any] = ["id": option.id, "title": option.title]
                 if let detail = option.detail { object["detail"] = detail }
                 if !option.marks.isEmpty { object["marks"] = option.marks }
+                if let area = option.area {
+                    object["area"] = ["x": Double(area.minX), "y": Double(area.minY), "w": Double(area.width), "h": Double(area.height)]
+                }
                 if option.recommended { object["recommended"] = true }
                 if option.isDestructive { object["risk"] = option.risk.rawValue }
                 return object
