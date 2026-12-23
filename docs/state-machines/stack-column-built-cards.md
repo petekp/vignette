@@ -8,13 +8,13 @@ Owner: `CardColumn` in `StackView.swift`, with `StackModel.keptBuilt` (`StackMod
 
 The column builds a card's view only while its slot is within one viewport of the view (`StackLayout.reach`, `StackLayout+Slots.swift`). Every other card is an empty frame of its drawn size in the `VStack`, so each card sits where a column of built cards would put it.
 
-**States**, per card: built or an empty slot. The inputs are `scroll`, `liftFraction` and `widthScale`, which `CardColumn` reads as its animatable data (`StackView.swift`), so SwiftUI hands it each frame's value while they spring, and `keptBuilt`. The selection strip's lift follows the first selected card's (`stripLift`, `StackView.swift`).
+**States**, per card: built or an empty slot. The inputs are `scroll`, `liftLeft` and `widthScale`, which `CardColumn` reads as its animatable data (`CardColumn.swift`), so SwiftUI hands it each frame's value while they spring, and `keptBuilt`. The selection strip's lift follows the first selected card's (`stripLift`, `StackView.swift`).
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| slot | a frame where the card's slot, drawn its lift below, meets the band `scroll - reach … scroll + viewport + reach` | built | `CardView` made in the slot with `.transition(.identity)`, drawn its lift times `liftFraction` below the slot |
+| slot | a frame where the card's slot, drawn its lift below, meets the band `scroll - reach … scroll + viewport + reach` | built | `CardView` made in the slot with `.transition(.identity)`, drawn its lift times `liftLeft` below the slot |
 | slot | the card enters `keptBuilt` | built | the same |
 | built | a frame where the slot is outside the band and the card is not in `keptBuilt` | slot | `CardView` removed with no transition, so a fade is not still running if a fling brings it back |
 | built | the card leaves `keptBuilt` while outside the band | slot | the same |
@@ -30,36 +30,30 @@ The column builds a card's view only while its slot is within one viewport of th
 
 **Late and concurrent answers**
 
-- A frame reads `scroll`, `liftFraction` and `widthScale` as drawn then, so a spring that carries the column far builds the cards on its way. A removal's relayout is a layout animation the column cannot read; `carried` covers it.
+- A frame reads `scroll`, `liftLeft` and `widthScale` as drawn then, so a spring that carries the column far builds the cards on its way. A removal's relayout is a layout animation the column cannot read; `carried` covers it.
 
-### StackModel.liftFraction (implicit)
+### StackModel.liftLeft (implicit)
 
-Owner: `StackModel.liftFraction` (`StackModel.swift`), `setLifts` (`StackModel.swift`), `ThumbnailController.springLifts` (`ThumbnailController.swift`), read in `CardColumn` (`StackView.swift`). Tests: none.
+Owner: `StackModel.addLifts` and `liftLeft` (`StackModel.swift`), `LiftParts` (`StackSlots.swift`), `ThumbnailController.lift(from:over:)` and `springLifts` (`ThumbnailController+Lifts.swift`), read in `CardColumn` (`CardColumn.swift`). Tests: none.
 
-A capture, or a column shown over another, lifts each card back to where it was drawn (`lift`, a distance below its slot) and springs the lifts to 0 on `ui.shiftUpDuration`. The lifts share one fraction. `CardColumn` draws each card its lift times the fraction below its slot, so a card the column builds in the middle of the spring is drawn where the others are.
+A change that moves cards to new slots lifts each back to where it was drawn and springs the lifts to 0: a capture, a column shown over another, a gap closing or opening. A lift has four parts, one a change, and every card shares what is left of each part, so a card the column builds in mid-spring is drawn where the others are.
 
-**States**: `liftFraction` (0 to 1), `lift` (per card), `ThumbnailController.shift` (`ThumbnailController.swift`, when the lifts last sprang and what they were).
+**States**: `liftLeft` (four values, 1 to 0), `lift` (four distances a card), `drawnLiftLeft` (`liftLeft` as last drawn), `liftDuration`.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `setLifts(lifts)` | `lift = lifts`; `liftFraction = 1`, or 0 when `lifts` is empty | set with animations off, from `shiftUp` and `present` |
-| `liftFraction == 1` | `springLifts`, next turn | `liftFraction` springs to 0 | `shift = (time, lift)`; `first()` runs before the spring and `alongside` inside it |
-| springing | `setLifts` again (a second card joins, or the column is shown again) | `liftFraction = 1`, `lift` = what is left of the old lifts plus the new rise (`liftLeft`, `ThumbnailController.swift`) | the new spring replaces the old |
-| 0 | a frame | — | `CardColumn` draws no lift (`StackView.swift`) |
-| any | `present` | `setLifts([:])`; then, when the cards are not the ones on screen, `setLifts(keptLift)` | `springLifts` when any lift is left |
+| any | `addLifts(lifts)`, some card moved | the next part of `lift` = `lifts`; that part of `liftLeft` = 1 | set with animations off |
+| any | `addLifts` with no lifts | — | — |
+| a part at 1 | the next turn (`springLifts`), or the next refresh (`closeGaps`, `reopen`) | `liftLeft` springs to 0 | the sheets in the air follow their slots (`followSlots`) |
+| springing | `addLifts` again | another part = 1 | the parts before run out under it |
 
 **Invariants**
 
-- A card is drawn `lift × liftFraction` below its slot, whether it was built before the spring or during it. Checked by: nothing.
-- `present` always calls `setLifts([:])`, but `shift` changes only in `springLifts`. When `present` reuses the cards during a running spring, the cards jump to their slots while `shift` still holds the old lifts, so a capture within `shiftUpDuration` adds a stale `liftLeft`. Checked by: nothing.
-- `lift` is not cleared when the spring ends: `liftFraction == 0` is what stops it drawing, and the next `setLifts` replaces it. Checked by: nothing.
-- `liftLeft` computes what is left with `Spring(duration: ui.shiftUpDuration, bounce: 0)`, and the column's fraction springs with `Anim.spring(ui.shiftUpDuration)`. A second lift starts where the first is drawn only while the two agree. Checked by: nothing.
-
-**Late and concurrent answers**
-
-- `springLifts` sets `shift` at once and starts the spring on the next turn (`ThumbnailController.swift`). Until then `liftFraction` is 1 and the lifts are drawn whole.
+- A card is drawn the sum of its parts, each times what is left of it, below its slot, so a change in the middle of another moves no card at once. Checked by: nothing.
+- `lift` is not cleared when a spring ends: `liftLeft` at 0 is what stops it drawing. Checked by: nothing.
+- A fifth change within one spring takes over the oldest part, whose rest is dropped. Checked by: nothing.
 
 ### StackModel.carried (implicit)
 

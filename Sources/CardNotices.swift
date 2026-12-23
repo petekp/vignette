@@ -61,6 +61,9 @@ struct SendNotice: Equatable {
 /// claim to that answer whatever the card shows meanwhile, so a failure is never lost behind a copy
 /// made while the send was out.
 struct CardNotices {
+    /// How dark the layer behind a copy's or a send's notice is.
+    static let veil = 0.55
+
     enum Notice: Equatable {
         case copied(label: String)
         case notCopied(reason: String)

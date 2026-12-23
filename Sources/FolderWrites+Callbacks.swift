@@ -26,6 +26,8 @@ extension FolderWrites {
         var removeCards: ([Screenshot]) -> Void = { _ in }
         var removeDrawings: ([ScreenshotKey], _ observedAt: TimeInterval) -> Void = { _, _ in }
         var fileRemoved: (Screenshot) -> Void = { _ in }
+        /// The screenshot was deleted and its file is on its way out: a send in its grace and held comments are cancelled.
+        var cancelHeld: (Screenshot) -> Void = { _ in }
         /// Files renamed inside the folder: their cards keep their place and selection and take the new file.
         var renameCards: ([Rename]) -> Void = { _ in }
         /// Files renamed inside the folder: their stored drawings, and the one open in the editor, follow.

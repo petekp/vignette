@@ -2,19 +2,16 @@ import SwiftUI
 
 struct CardView: View, Equatable {
     let card: Card
-    /// Where the card waits in the slide's stagger: its index from the newest, at the bottom, or
-    /// from the lowest card in view while the column slides out.
-    let place: Int
     let state: CardState
     let ui: UITweaks
     /// How wide the stack is drawn; see `StackLayout.widthScale`.
     let widthScale: CGFloat
     let motion: Double
-    /// For the card's actions, which read it when they run. Not observed.
+    /// For the card's actions and its slide's delay, which read it when they run. Not observed.
     let model: StackModel
 
     nonisolated static func == (a: CardView, b: CardView) -> Bool {
-        a.card == b.card && a.place == b.place && a.state == b.state && a.ui == b.ui
+        a.card == b.card && a.state == b.state && a.ui == b.ui
             && a.widthScale == b.widthScale && a.motion == b.motion && a.model === b.model
     }
 
@@ -38,9 +35,7 @@ struct CardView: View, Equatable {
     private var showsHover: Bool { hovered && inSlot }
     private var showsCircle: Bool { state.offersSelection && inSlot && (hovered || state.inSelectionMode || focused) }
     private var notice: CardNotices.Notice? { state.notice }
-    /// The dim and the buttons go as the card is pressed, so a drag that follows lifts a picture of
-    /// the card as it then looks: the drag image carries neither.
-    private var showsButtons: Bool { showsHover && !pressed && !state.dragged && !state.inSelectionMode && notice == nil }
+    private var showsButtons: Bool { state.showsButtons }
     /// The padding every corner control is given.
     nonisolated static let buttonPad: CGFloat = 6
     /// How far a corner control's hit area reaches past it into the card.
@@ -83,7 +78,8 @@ struct CardView: View, Equatable {
                                    onPress: { down in model.pressedCard = down ? card.id : (model.pressedCard == card.id ? nil : model.pressedCard) },
                                    onDrag: { model.drag(card.id, $0) },
                                    onClick: { model.onClickImage(card) },
-                                   marks: card.marks, picture: card.image?.size, corner: ui.cardCornerRadius, restSize: card.size)
+                                   marks: card.marks, picture: card.image?.size, corner: ui.cardCornerRadius, restSize: card.size,
+                                   onView: { model.cardViews.setObject($0, forKey: card.id as NSUUID) })
                     )
                     // The image itself never fades: a card landing from the annotator takes over
                     // from its flight in one frame, and what is drawn over it is what animates.
@@ -250,10 +246,19 @@ struct CardView: View, Equatable {
     /// Newest (bottom) card first, in and out: the cards nearest the cursor move at once, so a
     /// dismissal feels immediate even when the top of the column is still leaving. The per-card
     /// delay shrinks for tall stacks so the whole column is never slower than `staggerTotalMax`.
+    /// Read as the card starts to slide: as part of the card's state, it would run every card's body
+    /// again whenever one joins or leaves.
     private var slideDelay: Double {
         if state.entering { return insertLead }
-        let place = state.slidingOut ? self.place : state.entranceRank ?? self.place
-        return Double(max(0, place)) * StackView.staggerStep(count: state.cardCount)
+        return Double(max(0, slidePlace)) * StackView.staggerStep(count: model.cards.count)
+    }
+
+    /// Where the card waits in the slide's stagger: its index from the newest, at the bottom, or
+    /// from the lowest card in view while the column slides out.
+    private var slidePlace: Int {
+        if !state.slidingOut, let rank = state.entranceRank { return rank }
+        let index = model.slots.firstIndex { $0.id == card.id } ?? 0
+        return state.slidingOut ? index - model.lowestDrawn : index
     }
 
     private var slideAnimation: Animation {
@@ -288,7 +293,7 @@ private extension View {
 
 /// Empty while the card is only hovered or focused; once it is selected it carries the card's
 /// place in the selection, which is the number Stitch will draw on it.
-private struct SelectionCircle: View {
+struct SelectionCircle: View {
     let number: Int?
     let size: CGFloat
     var body: some View {
@@ -308,32 +313,5 @@ private struct SelectionCircle: View {
         }
         .frame(width: size, height: size)
         .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
-    }
-}
-
-/// Marks a card as a screen recording rather than a screenshot, since its poster frame alone looks
-/// like one, and a click on it opens it instead of drawing. Shows the length once it has been read.
-private struct RecordingBadge: View {
-    let duration: TimeInterval?
-    let size: CGFloat
-    var body: some View {
-        HStack(spacing: size * 0.2) {
-            Image(systemName: "video.fill").font(.system(size: size * 0.45, weight: .semibold))
-            if let duration { Text(RecordingBadge.format(duration)).font(.system(size: size * 0.55, weight: .semibold).monospacedDigit()) }
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, size * 0.35)
-        .frame(height: size)
-        .background(Capsule().fill(.black.opacity(0.7)))
-        .fixedSize()
-        .allowsHitTesting(false)
-    }
-
-    /// m:ss, or h:mm:ss past an hour, to the nearest second. Never 0:00: a clip under half a second
-    /// still recorded something.
-    static func format(_ seconds: TimeInterval) -> String {
-        let total = max(1, Int(seconds.rounded()))
-        let (h, m, s) = (total / 3600, total / 60 % 60, total % 60)
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 }

@@ -123,11 +123,12 @@
   motion: the scale and Reduce Motion never shorten it. When it ends the line goes through the
   same `submit` as before, so nothing written changes. Quitting hands every waiting line over at
   once and waits up to 2 s for the clients (`releaseHeld`, 0.5 s for comment deliveries and 1.5 s
-  for requests). Every hand-over records its request uncertain before the line leaves, so `prepared`
+  for requests, less when moves to the Trash used part of the 2 s first). Every hand-over records its request uncertain before the line leaves, so `prepared`
   means the line never went. When that record can't be written, the line does not go and the card
   says "Not sent". And a clear of the request, by `requests?clear=` or by the 50-request limit,
-  stops its waiting send. So does a file leaving the watch folder, which is how deleting a card
-  during the wait cancels its send (`ScreenshotRequests.fileRemoved`). A rename inside the folder
+  stops its waiting send. So does deleting the card, before its file has moved to the Trash
+  (`FolderWrites.Callbacks.cancelHeld`), also when the file then can't move and the card comes back.
+  So does a file leaving the watch folder another way (`ScreenshotRequests.fileRemoved`). A rename inside the folder
   carries its waiting sends to the new name, so Don't send on the renamed card still stops them. A
   crash during the wait loses the send, and the next launch clears the request it left prepared,
   unless that launch replaced a running copy, which may still be handing its lines over

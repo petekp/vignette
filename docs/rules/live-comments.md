@@ -84,7 +84,9 @@ and 0038 why it works this way.
   same pin cancel. An undo that makes a comment the agent's own again, by bringing it or its pin back
   or by taking back the person's edit of it, takes its held delete or edit out, since the diff never
   counts an agent's comment and the session never got that change (`HeldChanges.takeOutUndoneChanges`). A hold left with nothing is dropped (`[comments] held <id> went empty`). At quit
-  every hold goes at once, and Vignette waits at most 0.5 s for their answers.
+  every hold goes at once, and Vignette waits at most 0.5 s for their answers. Deleting the screenshot
+  cancels its holds before its file moves (`cancelHeld`), and they stay cancelled when the file could
+  not go to the Trash.
 - The hold becomes one line (`HeldChanges.line`): "From the user:", what changed, pin by pin,
   then where in brackets, with each pin's id, the comment's id and its place in percent. It names the
   screenshot's path and the skill's `references/live-comments.md`. It goes through the same

@@ -83,7 +83,9 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | OlderShots | `OlderShots`, `ThumbnailController` | [stack-column](state-machines/stack-column.md) |
 | CardPictures | `CardPictures`, `ThumbnailController` | [stack-column](state-machines/stack-column.md) |
 | CardColumn built cards | `CardColumn`, `StackModel`, `StackLayout` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
-| StackModel.liftFraction | `StackModel`, `ThumbnailController` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
+| StackModel.liftLeft | `StackModel`, `ThumbnailController` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
+| StackGap | `StackModel`, `ThumbnailController` | [peel](state-machines/peel.md) |
+| PeelSheets.Sheet | `PeelSheets`, `PeelStage` | [peel](state-machines/peel.md) |
 | StackModel.carried | `StackModel`, `ThumbnailController` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
 | EditorCore | `EditorCore` | [editor-core](state-machines/editor-core.md) |
 | HeldKey | `EditorCore`, `EditorView` | [editor-core](state-machines/editor-core.md) |
@@ -127,6 +129,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | Admission limit | `ScreenshotRequests` | [screenshots-folder](state-machines/screenshots-folder.md) |
 | FolderWrites pending adds | `FolderWrites` | [screenshots-folder](state-machines/screenshots-folder.md) |
 | FolderWrites held-back reports | `FolderWrites` | [screenshots-folder](state-machines/screenshots-folder.md) |
+| FolderWrites moves to and from the Trash | `FolderWrites` | [trash-moves](state-machines/trash-moves.md) |
 | ScreenshotWatcher | `ScreenshotWatcher` | [screenshots-folder](state-machines/screenshots-folder.md) |
 | Thumbnailer | `Thumbnailer` | [screenshots-folder](state-machines/screenshots-folder.md) |
 | CaptureOrigin | `CaptureOrigin` | [screenshots-folder](state-machines/screenshots-folder.md) |

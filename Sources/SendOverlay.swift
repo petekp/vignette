@@ -18,7 +18,9 @@ struct SendOverlay: View {
     /// Brings forward where the session waits on the person.
     var onShowSession: () -> Void = {}
     let onOverControl: (Bool) -> Void
-    @State private var landed = false
+    /// Drawn as it stands once landed, without its veil, over a deleted card's sheet (`PeelChrome`).
+    var overSheet = false
+    @State private var hasLanded = false
     @State private var shown: SendNotice.State?
     @State private var since = Date()
     /// The logo has been on screen for `sendBadgeDelay`, so its badge may grow in.
@@ -30,6 +32,7 @@ struct SendOverlay: View {
     private static let shortestCut: CGFloat = 40
 
     private var state: SendNotice.State { shown ?? notice.state }
+    private var landed: Bool { hasLanded || overSheet }
 
     private var words: String {
         switch state {
@@ -51,8 +54,10 @@ struct SendOverlay: View {
     var body: some View {
         let motion = Settings.shared.motionScale
         ZStack {
-            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.black.opacity(0.55))
-                .allowsHitTesting(false)
+            if !overSheet {
+                RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.black.opacity(CardNotices.veil))
+                    .allowsHitTesting(false)
+            }
             GeometryReader { geometry in
                 let stacked = geometry.size.height >= Self.stackedHeight
                 let layout = stacked ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: 6))
@@ -70,7 +75,7 @@ struct SendOverlay: View {
         .onAppear {
             shown = notice.state
             since = Date()
-            withAnimation(Anim.spring(0.4 * motion, bounce: 0.45)) { landed = true }
+            withAnimation(Anim.spring(0.4 * motion, bounce: 0.45)) { hasLanded = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + Settings.shared.motionUI.sendBadgeDelay) {
                 badgeMayShow = true
             }
@@ -296,7 +301,7 @@ struct SendOverlay: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if answered, badgeMayShow {
+                if answered, badgeMayShow || overSheet {
                     badge.offset(x: 5, y: 4).transition(entrance)
                 }
             }
@@ -327,7 +332,7 @@ struct SendOverlay: View {
                         // What shows through the coin (`checkClarity`) is a dark disc, not the white ring.
                         ZStack {
                             Circle().fill(Color(white: 0.18)).frame(width: 15, height: 15)
-                            CheckCoin(diameter: 15)
+                            CheckCoin(diameter: 15, spins: !overSheet)
                         }
                     case .clock:
                         // One layer, its hands cut out, so they show the white ring beneath.

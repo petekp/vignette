@@ -25,13 +25,18 @@ struct CardState: Equatable {
     var offersSelection: Bool
     var inSelectionMode: Bool
     var slidingOut: Bool
-    var cardCount: Int
+
+    /// The dim and the buttons go as the card is pressed, so a drag that follows lifts a picture of
+    /// the card as it then looks: the drag image carries neither. A slot whose image is in the
+    /// transition layer has no hover state.
+    var showsButtons: Bool { hovered && !isOut && !isForming && !pressed && !dragged && !inSelectionMode && notice == nil }
 
     @MainActor init(of card: Card, in model: StackModel) {
         hovered = model.hoveredCard == card.id
         pressed = model.pressedCard == card.id
         dragged = model.draggedCard == card.id
-        selectionNumber = model.selectionNumber(of: card.id)
+        let showsSelection = model.selectionEntrance?.cards.contains(card.id) ?? true
+        selectionNumber = showsSelection ? model.selectionNumber(of: card.id) : nil
         focused = model.focused == card.id
         isOut = model.outCards.contains(card.id)
         isForming = model.forming.contains(card.id)
@@ -42,8 +47,7 @@ struct CardState: Equatable {
         entering = model.entering == card.id
         entranceRank = model.entranceRanks[card.id]
         offersSelection = model.offersSelection
-        inSelectionMode = model.inSelectionMode
+        inSelectionMode = model.inSelectionMode && showsSelection
         slidingOut = model.slidingOut
-        cardCount = model.cards.count
     }
 }

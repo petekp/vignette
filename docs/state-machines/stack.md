@@ -68,14 +68,14 @@ Owner: `ThumbnailController.shiftUp`. Tests: none.
 
 Inserts a card into the open stack without animating the layout change; the new card slides in after the old ones are lifted back.
 
-**States**: `model.entering` (`StackModel.swift`), `model.lift`, `model.liftFraction` (`StackModel.swift`), `model.offscreen`, `shift` (`ThumbnailController.swift`), `model.scroll`.
+**States**: `model.entering` (`StackModel.swift`), `model.lift`, `model.liftLeft` (`StackModel.swift`), `model.offscreen`, `model.scroll`.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| visible stack | `shiftUp` | card inserted at 0, `setLifts`: `lift` set for every old card and `liftFraction = 1`, `scroll = 0` | synchronous |
-| next turn | `first` | card removed from `offscreen` | then `withAnimation`: `liftFraction = 0`, `removeOverflow()`, `relayout()`; `lift` keeps its values, drawn times 0 |
+| visible stack | `shiftUp` | card inserted at 0, `addLifts`: every old card gets a part of its `lift` for the move, and that part of `liftLeft` is 1; `scroll = 0` | synchronous |
+| next turn | `first` | card removed from `offscreen` | then `withAnimation`: `liftLeft = 0`, `removeOverflow()`, `relayout()`; `lift` keeps its values, drawn times 0 |
 | after `shiftUpDuration` | clear | `entering` cleared if still this card | — |
 
 **Invariants**
@@ -85,17 +85,27 @@ Inserts a card into the open stack without animating the layout change; the new 
 
 **Late and concurrent answers**
 
-- The `entering` clear compares ids. A second insert adds to the first's remaining lift through `liftLeft`. `present` recomputes lifts for kept cards.
+- The `entering` clear compares ids. A second insert takes a part of its own, and the first's runs out under it. `present` lifts kept cards the same way.
 
 ### UndoTimeline (explicit)
 
-Owner: `UndoTimeline.swift`, `UndoTimeline+Connections.swift`; `ThumbnailController.putBack` places the cards, `ThumbnailController+Timeline.swift` feeds it the run's effects and opens or closes the annotator for it. Tests: `UndoTimelineTests`, `AnnotationRunTests.testUndoingTheOpeningEndsTheRunWithNoHandSoTheKeysStayWithTheStack`, `FolderWritesTests.testAFilePutBackFromTheTrashIsNoCaptureAndHoldsBackOlderRemovals`.
+Owner: `UndoTimeline.swift`, `UndoTimeline+Moves.swift`, `UndoTimeline+Tracking.swift`, `UndoTimeline+Connections.swift`; `ThumbnailController.putBack` and `bringBack` place the cards, `ThumbnailController+Timeline.swift` feeds it the run's effects and opens or closes the annotator for it. Tests: `UndoTimelineTests` (`+Moves` for what waits, `+Renames` for names), `AnnotationRunTests.testUndoingTheOpeningEndsTheRunWithNoHandSoTheKeysStayWithTheStack`, `FolderWritesTests.testAFilePutBackFromTheTrashIsNoCaptureAndHoldsBackOlderRemovals`.
 
-Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `leftAt`, each screenshot's depth when it left; `renamed`.
+Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`, or `late`, which holds the place of a late run's opposite step), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `inFolder`, the files (`TrackedFile`) by their names now; `inTrash`, those in the Trash; `returning`, those coming back; `run`, the Undo or Redo under way, whose files may still be moving; `waiting`, the keys and steps behind it or behind a Delete still moving.
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `trash` (Delete) with a file trashed | `putBack` on the undo list, redo list cleared | files to the Trash, cards leave |
+| any | `trash` (Delete) | `putBack` on the undo list, its `Removal` moving, redo list cleared into `redoBefore` | cards leave, files on their way to the Trash |
+| a `Removal` moving | its files moved, some went | the step keeps the ones that went | cards of the others come back |
+| a `Removal` moving | none went | step gone; `redoBefore` back on the redo list, below what was undone since, or handed to a moving Delete just above; gone if another step is above | its cards come back |
+| `putBack` on top, its `Removal` moving | Cmd+Z | the key in `waiting`, bound to it | — |
+| `run` set (an Undo or Redo whose files move) or `waiting` not empty | Cmd+Z, Shift+Cmd+Z, or a new step | in `waiting` | — |
+| `waiting` not empty, `run` nil, not `asked` or `leaving` | files moved, a run ended, `editorOpened` or `editorEnded` | the first waiting key runs or step joins the undo list | a bound key whose Delete failed does nothing; an unbound one beeps when the editor shows another screenshot, or has made a step, since it was pressed or the key before it ran |
+| `run` set or `waiting` not empty, the editor has made a step since (`stepsEditorNow`) | Cmd+Z | unchanged | the editor's own step is undone at once |
+| a key in `waiting` | `patience` (2 s) passed | every key in `waiting` gone | one beep; `[undo] gave up …` |
+| `run` set, its files moving | `patience` passed | the run in `late`, `run` nil, a `late` step on the other list | what waited goes on; `[undo] … is late` |
+| `late` set | Cmd+Z or Shift+Cmd+Z whose step moves files, is the `late` one, or opens or closes a screenshot the run is moving | unchanged | beep |
+| `late` set | its files moved | `late` nil; its opposite step where the `late` step is, or that step gone when it had nothing to take back. A step made since has cleared it from the redo list | as the run would have ended |
 | any | `stitched` | `unstitch` on the undo list, redo list cleared | — |
 | `asked` nil | `editorOpened` (`prepare`), `leaving` nil | Open Drawing on the undo list, from nothing; redo cleared | — |
 | `asked` nil | `editorLeft` (`park`, `abandon`) then `editorOpened` | Open Drawing from the screenshot that left | — |
@@ -116,12 +126,14 @@ Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/un
 | a step of the timeline next | a held key's repeat | — | nothing |
 | either list empty | its key | — | beep |
 | any | a screenshot opens with fewer steps than `leftAt` (`editorLeft`, after the park) | every depth recorded for it moves down by as many | — |
-| any | a rename in the folder, while a list holds a step | `renamed` follows it | — |
+| any | a rename in the folder | the file by the old name takes the new one | — |
+| any | a file went to the Trash, or is back | `inTrash`, or `inFolder` | — |
 
 **Invariants**
 
 - A step that runs leaves its opposite on the other list, and one that cannot leaves nothing. Checked by: `UndoTimelineTests`.
 - Cmd+Z walks back through Delete, the opening, the editor's steps, the close and Stitch in the order they were made, and Shift+Cmd+Z forward the same way. Checked by: `UndoTimelineTests.testUndoWalksBackThroughDeleteOpenMarksCloseAndStitchInTheOrderTheyWereMade`.
+- A step acts on its own file, never on another that took its name by a rename. Checked by: `UndoTimelineTests+Renames.swift`.
 - An opening stops Cmd+Z at its own start. Checked by: `UndoTimelineTests.testASecondOpeningOfAnImageStopsAtItsOwnStartAndItsEarlierStepsWaitAtTheirPlace`.
 - A card comes back before the older card still in the column that followed it. Checked by: `UndoTimelineTests.testACardGoesBackBeforeTheOlderCardThatIsStillThereElseAfterTheNewerOne`.
 
@@ -239,22 +251,24 @@ Owner: `StackAreaReader.swift`. Tests: none.
 
 Reads where the Dock's tiles are, so the column steps around them. The read can fail while the Dock is starting.
 
-**States**: `dockTiles` (the last good read), `dockRetry`, `dockReadsLeft`.
+**States**: `dockTiles` (the last good read), `askedOn` (the screen the main thread last waited on), `isAsking` (a read off the main thread is out), `dockRetry`, `dockReadsLeft`.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `read` (every `layoutPanel`), read fails | `dockTiles` kept | schedule one retry in 0.5 s, at most 8 per presentation |
-| any | `read` succeeds | `dockTiles` updated | cancel the pending retry |
-| any | `presented` (when `visible` becomes true) | `dockReadsLeft` reset | — |
+| not visible, or `askedOn` is another screen | `read` (every `layoutPanel`) | `askedOn` = this screen | the Dock is read on the main thread |
+| visible, `askedOn` is this screen | `read` | `isAsking` | the last answer is used and the Dock is asked off the main thread |
+| `isAsking` | the answer, tiles moved | `dockTiles` updated | cancel the pending retry; `relayout` when visible |
+| any | a read fails | `dockTiles` kept | schedule one retry in 0.5 s, at most 8 per presentation |
+| any | a read succeeds | `dockTiles` updated | cancel the pending retry |
+| any | `presented` (when `visible` becomes true) | `dockReadsLeft` reset, `askedOn` nil | — |
 | retry fires | not visible | — | dropped |
-| retry fires | Dock answers | — | `relayout` |
-| retry fires | Dock silent | — | schedule again |
+| retry fires | visible | `isAsking` | the Dock is asked off the main thread |
 
 **Invariants**
 
-- At most one retry is pending (`dockRetry == nil` before scheduling). Checked by: nothing.
+- At most one retry is pending (`dockRetry == nil` before scheduling), and at most one read is out (`isAsking`). Checked by: nothing.
 
 **Late and concurrent answers**
 

@@ -7,7 +7,9 @@
   above the Dock, the newest card rests `ui.screenMargin` above its top edge, and the mask and the
   hair of alpha that catches clicks are lifted by the same number, so a click on a Dock icon under
   the column still reaches the Dock. The tiles' rect is Accessibility's (`Dock.tiles`, the Dock
-  process's one `AXList`): `CGWindowListCopyWindowInfo` reports the Dock's window as the whole
+  process's one `AXList`), which can take the Dock several milliseconds to answer. So only the first
+  layout of a presentation, and one on a changed screen, waits for it: the others use the last answer
+  and ask again off the main thread (`StackAreaReader`). `CGWindowListCopyWindowInfo` reports the Dock's window as the whole
   screen on macOS 15. Untrusted for Accessibility, the Dock is taken to span the whole edge.
   `annotatorRoom` and `annotationFrame` keep reading `visibleFrame`: the annotator must not go
   under the Dock. `docs/stack-dock-2026-09-18.md` has the numbers.
@@ -165,6 +167,8 @@
   stack showing gets the whole visible frame.
   `docs/stack-room-2026-09-17.md` has the numbers, and `docs/stack-narrowing-2026-09-23.md` what a
   frame of the narrowing costs and the options for making it cheaper.
+- A deleted card's picture peels off while a gap holds its place, so the drawn column is
+  `StackModel.slots`, not `StackModel.cards`. `docs/rules/peel.md` has its rules.
 - Cmd+Z and Shift+Cmd+Z in the stack undo and redo Delete and Stitch. `docs/rules/undo-timeline.md` has
   their rules.
 - The column reaching back past its first `recentCount` to older screenshots, and building only
@@ -173,8 +177,9 @@
   `ScreenshotWatcher+Older.swift`, `StackLayout+Slots.swift` or `ThumbnailController+Older.swift`.
 - A card joining the open stack is not animated as a layout change. `ThumbnailController.shiftUp`
   changes the layout and grows the panel with animations off, lifts every card that was there back
-  to where it was drawn (`StackModel.lift`), and springs the part of each lift still drawn
-  (`StackModel.liftFraction`) to 0 on the next turn. The panel
+  to where it was drawn (`StackModel.addLifts`), and springs what is left of the lifts
+  (`StackModel.liftLeft`) to 0 on the next turn. A change that comes while a lift still runs adds a
+  lift of its own on top, so no card jumps or loses its speed (`LiftParts`). The panel
   grows at its top edge at once, and SwiftUI animates in coordinates whose origin is that edge, so
   an animated insert moved the cards half a slot in one frame and carried the new card along with
   the column. The new card slides on the lone thumbnail's spring, after `CardView.insertLead`, so it

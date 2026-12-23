@@ -19,14 +19,32 @@ enum Dock {
     /// so only its left and right edges are worth reading; how far the Dock reaches up is AppKit's
     /// number, which magnification does not move.
     @MainActor
-    static func tiles() -> NSRect? {
-        guard let app = element() else { return nil }
+    static func tiles() -> NSRect? { element().flatMap { tiles(of: $0, primaryHeight: StateReport.primaryHeight) } }
+
+    /// The same, read away from the main thread, which the Dock can keep waiting for several milliseconds.
+    @MainActor
+    static func readTiles(_ then: @escaping @MainActor @Sendable (NSRect?) -> Void) {
+        let height = StateReport.primaryHeight
+        queue.async {
+            let tiles = process().flatMap { tiles(of: AXUIElementCreateApplication($0), primaryHeight: height) }
+            DispatchQueue.main.async { MainActor.assumeIsolated { then(tiles) } }
+        }
+    }
+
+    private static let queue = DispatchQueue(label: "\(Identity.bundleID).dock", qos: .userInitiated)
+
+    private static func process() -> pid_t? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
+    }
+
+    private static func tiles(of app: AXUIElement, primaryHeight: CGFloat) -> NSRect? {
+        AXUIElementSetMessagingTimeout(app, readTimeout)
         var children: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXChildrenAttribute as CFString, &children) == .success,
               let list = (children as? [AXUIElement])?.first(where: { role(of: $0) == kAXListRole }),
               let rect = frame(of: list) else { return nil }
         // Accessibility reports global top-left points; the rest of the layout is AppKit's.
-        return StateReport.fromTopLeft(rect, primaryHeight: StateReport.primaryHeight)
+        return StateReport.fromTopLeft(rect, primaryHeight: primaryHeight)
     }
 
     @MainActor
@@ -42,11 +60,9 @@ enum Dock {
 
     @MainActor
     private static func element() -> AXUIElement? {
-        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return nil }
-        let pid = dock.processIdentifier
+        guard let pid = process() else { return nil }
         if let cached, cached.pid == pid { return cached.element }
         let element = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(element, readTimeout)
         cached = (pid, element)
         return element
     }

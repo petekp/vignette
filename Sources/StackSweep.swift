@@ -5,7 +5,7 @@ import AppKit
 /// takes its ticks from a display link, which calls a target and a selector.
 @MainActor
 final class StackSweep: NSObject {
-    /// The column as it is drawn now: its layout at the stack's width, each card's drawn size, the
+    /// The column as it is drawn now: its layout at the stack's width, each slot's drawn size, the
     /// column's height, and how far it can scroll.
     struct Column {
         let layout: StackLayout
@@ -32,15 +32,19 @@ final class StackSweep: NSObject {
     /// The drag selected in the corner, which turns the corner into the stack.
     private let selected: () -> Void
     private let relayout: () -> Void
+    /// The auto-scroll moved the column this far.
+    private let scrolled: (CGFloat) -> Void
 
     init(model: StackModel, screen: @escaping () -> NSScreen, column: @escaping () -> Column,
-         isVisible: @escaping () -> Bool, selected: @escaping () -> Void, relayout: @escaping () -> Void) {
+         isVisible: @escaping () -> Bool, selected: @escaping () -> Void, relayout: @escaping () -> Void,
+         scrolled: @escaping (CGFloat) -> Void) {
         self.model = model
         self.screen = screen
         self.column = column
         self.isVisible = isVisible
         self.selected = selected
         self.relayout = relayout
+        self.scrolled = scrolled
     }
 
     /// The drag is over: it ended, or the column changed under it. The selection stays as it is.
@@ -64,7 +68,7 @@ final class StackSweep: NSObject {
     /// in the order the drag reached them. Backing up restores cards the drag passed over.
     private func select(toYFromTop y: CGFloat) {
         let column = self.column()
-        guard let index = column.layout.cardIndex(atYFromTop: y, cards: column.cards) else { return }
+        guard let slot = column.layout.cardIndex(atYFromTop: y, cards: column.cards), let index = model.slots[slot].index else { return }
         // A card that left the column ends the sweep it started, and the drag starts a new one here.
         let anchored = anchor.flatMap { anchor in model.cards.firstIndex { $0.id == anchor } }
         if anchored == nil {
@@ -113,6 +117,7 @@ final class StackSweep: NSObject {
         autoScrollTick = now
         let next = min(column.maxScroll, max(0, model.scroll + speed * dt))
         guard next != model.scroll else { return }
+        scrolled(next - model.scroll)
         model.scroll = next
         select(toYFromTop: fromTop + column.contentHeight - model.viewport - model.scroll)
     }

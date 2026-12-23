@@ -10,45 +10,69 @@ extension FolderWrites {
         return inTrash as URL
     }
 
-    /// Moves the files to the Trash, and answers the ones that went with where each went.
-    @discardableResult
-    func trash(_ shots: [Screenshot]) -> [Trashed] {
-        var trashed: [Trashed] = []
-        var failed: [String] = []
-        for shot in shots {
-            do {
-                trashed.append(Trashed(shot: shot, inTrash: try trashItem(shot.url)))
-            } catch {
-                failed.append("\(shot.url.lastPathComponent): \(error.localizedDescription)")
+    /// Moves the files to the Trash. Their cards leave and what is held to be sent from them is
+    /// cancelled at once, and the files follow in `moves`. Once
+    /// they have moved, their drawings and reply records go, and `done` gets the ones that went, with
+    /// where each went, and the ones that did not, which keep theirs.
+    func trash(_ shots: [Screenshot], done: @escaping (_ trashed: [Trashed], _ failed: [Screenshot]) -> Void = { _, _ in }) {
+        leaving += shots.map(\.key)
+        if !shots.isEmpty { callbacks.removeCards(shots) }
+        shots.forEach(callbacks.cancelHeld)
+        let trashItem = trashItem
+        moves.add(shots.map { shot in
+            { @Sendable () -> Result<Trashed, NotMoved> in
+                do { return .success(Trashed(shot: shot, inTrash: try trashItem(shot.url))) }
+                catch { return .failure(NotMoved(shot: shot, why: error.localizedDescription)) }
             }
+        }) { [self] results in
+            let (trashed, failed) = Self.sorted(results)
+            leaving.removeFirst(each: shots.map(\.key))
+            deferredRemovals.subtract(trashed.map(\.shot.key))
+            if !trashed.isEmpty { forget(trashed.map(\.shot), observedAt: .infinity) }
+            if !deferredRemovals.isDisjoint(with: failed.map(\.shot.key)) { callbacks.rescan("after a failed move to the Trash") }
+            if failed.isEmpty { Commands.ok("trash", trashed.map(\.shot.url.lastPathComponent).joined(separator: ", ")) }
+            else { Commands.error("trash", .writeFailed, "\(failed.map(\.named).joined(separator: "; ")); trashed \(trashed.count) of \(shots.count)") }
+            done(trashed, failed.map(\.shot))
         }
-        if !trashed.isEmpty { left(trashed.map(\.shot), observedAt: .infinity) }
-        if failed.isEmpty { Commands.ok("trash", trashed.map(\.shot.url.lastPathComponent).joined(separator: ", ")) }
-        else { Commands.error("trash", .writeFailed, "\(failed.joined(separator: "; ")); trashed \(trashed.count) of \(shots.count)") }
-        return trashed
     }
 
-    /// Moves files `trash` moved to the Trash back to where they were. A file
-    /// no longer in the Trash, or whose name in the folder is taken, stays where it is. Answers the
+    /// Moves files `trash` moved to the Trash back to where they were, in `moves`. A file
+    /// no longer in the Trash, or whose name in the folder is taken, stays where it is. `done` gets the
     /// files that came back, and why each other one did not.
-    func putBack(_ trashed: [Trashed]) -> (back: [Screenshot], failed: [String]) {
-        var back: [Screenshot] = []
-        var failed: [String] = []
-        for item in trashed {
-            let name = item.shot.url.lastPathComponent
-            guard !FileManager.default.fileExists(atPath: item.shot.url.path) else {
-                failed.append("\(name): a file by that name is in the folder"); continue
+    func putBack(_ trashed: [Trashed], done: @escaping (_ back: [Screenshot], _ failed: [String]) -> Void) {
+        let keys = trashed.map(\.shot.key)
+        returning += keys
+        pendingPutBacks.formUnion(keys)
+        moves.add(trashed.map { item in
+            { @Sendable () -> Result<Screenshot, NotMoved> in
+                guard !FileManager.default.fileExists(atPath: item.shot.url.path) else {
+                    return .failure(NotMoved(shot: item.shot, why: "a file by that name is in the folder"))
+                }
+                do { try FileManager.default.moveItem(at: item.inTrash, to: item.shot.url) }
+                catch { return .failure(NotMoved(shot: item.shot, why: error.localizedDescription)) }
+                return .success(item.shot)
             }
-            do {
-                try FileManager.default.moveItem(at: item.inTrash, to: item.shot.url)
-            } catch {
-                failed.append("\(name): \(error.localizedDescription)"); continue
+        }) { [self] results in
+            let (back, failed) = Self.sorted(results)
+            returning.removeFirst(each: keys)
+            for one in failed where pendingPutBacks.remove(one.shot.key) == nil && FileManager.default.fileExists(atPath: one.shot.url.path) {
+                // The arrival reported meanwhile was another file's, which took the name.
+                callbacks.present(one.shot, false)
             }
-            pendingPutBacks.insert(item.shot.key)
-            writtenAt = now()
-            back.append(item.shot)
+            if !back.isEmpty { writtenAt = now() }
+            done(back, failed.map(\.named))
         }
-        return (back, failed)
+    }
+
+    private static func sorted<Moved>(_ results: [Result<Moved, NotMoved>]) -> (moved: [Moved], failed: [NotMoved]) {
+        var moved: [Moved] = [], failed: [NotMoved] = []
+        for result in results {
+            switch result {
+            case .success(let one): moved.append(one)
+            case .failure(let one): failed.append(one)
+            }
+        }
+        return (moved, failed)
     }
 
     /// The watcher's report that `keys` left the folder, from `inventory`.
@@ -57,6 +81,10 @@ extension FolderWrites {
             deferredRemovals.formUnion(keys)
             return
         }
+        // What a move under way did is told once it is done.
+        let moving = keys.filter(isMoving)
+        deferredRemovals.formUnion(moving)
+        let keys = keys.filter { !moving.contains($0) }
         let removed = keys.filter { inventory.confirmsAbsence(of: $0.url) }
         if removed.count != keys.count {
             // The watcher already advanced its inventory. Keep suppressed removals until a
@@ -106,20 +134,36 @@ extension FolderWrites {
         rename(renames, observedAt: inventory.observedAt)
         callbacks.sweepDrawings(inventory)
         callbacks.reconcileRequests(inventory)
-        let deferred = deferredRemovals.filter { inventory.confirmsAbsence(of: $0.url) }
+        let deferred = deferredRemovals.filter { !isMoving($0) && inventory.confirmsAbsence(of: $0.url) }
         if !deferred.isEmpty { left(deferred.map(Screenshot.init(key:)), observedAt: inventory.observedAt) }
         let folder = inventory.folder.standardizedFileURL
         deferredRemovals = deferredRemovals.filter {
-            $0.url.deletingLastPathComponent().standardizedFileURL != folder
+            isMoving($0) || $0.url.deletingLastPathComponent().standardizedFileURL != folder
                 || (!inventory.names.contains($0.name) && !deferred.contains($0))
         }
     }
 
     /// Files gone from the folder: their cards, their drawings and any reply records go with them.
     func left(_ shots: [Screenshot], observedAt: TimeInterval) {
-        for shot in shots { pendingPutBacks.remove(shot.key) }
         callbacks.removeCards(shots)
+        forget(shots, observedAt: observedAt)
+    }
+
+    /// The drawings and any reply records of files gone from the folder. One that comes back later is a new arrival.
+    private func forget(_ shots: [Screenshot], observedAt: TimeInterval) {
+        pendingPutBacks.subtract(shots.map(\.key))
         callbacks.removeDrawings(shots.map(\.key), observedAt)
         for shot in shots { callbacks.fileRemoved(shot) }
+    }
+}
+
+private extension FolderWrites.NotMoved {
+    var named: String { "\(shot.url.lastPathComponent): \(why)" }
+}
+
+private extension Array where Element: Equatable {
+    /// Takes out one of each of `elements`.
+    mutating func removeFirst(each elements: [Element]) {
+        for element in elements { if let index = firstIndex(of: element) { remove(at: index) } }
     }
 }
