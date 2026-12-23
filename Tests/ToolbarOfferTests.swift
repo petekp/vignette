@@ -186,11 +186,17 @@ final class ToolbarOfferTests: XCTestCase {
         model.begin(replyTo: nil, carryingTarget: false)
         model.answered(answer([a, b], complete: true, kept: b, herdr: inPane("a")))
         XCTAssertFalse(model.isHandPick(b), "a start Vignette chose, the kept pick included, is not one")
+        XCTAssertNil(model.handPick)
+        var changes: [AgentAddress?] = []
+        model.onHandPickChanged = { changes.append(model.handPick) }
+        model.pick(b)
         model.pick(a)
+        XCTAssertEqual(changes, [b.address, a.address], "picking the session already shown makes it the hand pick")
         XCTAssertTrue(model.isHandPick(a))
         XCTAssertFalse(model.isHandPick(b))
         model.begin(replyTo: nil, carryingTarget: true)
         XCTAssertFalse(model.isHandPick(a), "a pick belongs to its own image")
+        XCTAssertNil(model.handPick)
     }
 
     func testAKeptPickSettlesASwappedBarWithoutShowingAnotherSessionFirst() {

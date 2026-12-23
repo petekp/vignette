@@ -17,14 +17,28 @@ and 0038 why it works this way.
   session has answered the pin since. `CommentDeliveries.update` matches the screenshot and
   comment id before looking for a destination. An edit keeps the deadline. Deleting a pending
   post removes it, even when its session has left the list.
-- For other changes, `CommentTarget.destination` chooses the pin's own session, the
-  newest agent comment on it that named one, or else the screenshot's last session
+- A post or edit that tags the agent of the session the person picked by hand in the bar goes to that
+  session (`AnnotatorToolbar.Model.handPick`, `CommentDeliveries.tagsPick`), whatever session the
+  screenshot or the pin was with (Pete, 2026-12-22: "The session I picked"). A start Vignette chose is
+  no hand pick. A picked session that has ended, or one Vignette would have to start, gets nothing and
+  neither does any other: the comment says "Not sent". A pick changes no comment already waiting, and an
+  undo that brings back a sent comment goes where the comment went. Edited so that it tags the pick, a
+  comment another session has goes to the pick as a new one, and the other session is not told. Taking
+  that tag back out in the wait takes the comment out of the pick's line (`takesBackPick`).
+- A comment that went to a hand pick stays with that session: its later edits and its deletion go there.
+  On a pin no agent has commented on, so do the comments, Resolve and Reopen that follow, until a Send or
+  Reply that carried the pin makes another session the screenshot's last. When that session has ended
+  they stay on the pin, and do not fall to the last session, which the person did not pick
+  (`CommentDeliveries.candidates`, `Delivery.picks`). On a pin an agent commented on, an untagged
+  comment goes to that agent's session, as below.
+- For other changes, `CommentTarget.candidates` gives the pin's own session, the
+  newest agent comment on it that named one, then the screenshot's last session
   (`AppDelegate.lastSession`, `CommentTarget.last`). That is the session showing it in this opening,
   then the newest of the sessions its comments, its sends and its reply came from, then the session
   that pushed it. It goes only while the annotator's session list holds that session running
   (`DestinationChoice.Answer.list`, a row with no `start`). Nothing starts a session for a
   comment. With no running session it stays on the pin, and the log says
-  `[comments] stay <name> changes=<n>: <session> is not running`.
+  `[comments] stay <name> changes=<n>: no session they go to is running`.
 - A pin is shared once an agent commented on it, a reply's `--comments` and `show --pins`
   included, or once a line that did not fail named it or holds one of its comments
   (`CommentTarget.isShared`, `CommentDeliveries.update`). Any other pin is a draft pin. A post on a
@@ -44,9 +58,12 @@ and 0038 why it works this way.
   the agent's name, "Claude", "Codex" or "Antigravity", at the start of any word, in any case.
   `CommentTarget.tags` (`PinCommentTags.swift`) is the one rule: the popover highlights what it finds (`pin-popover.md`), and
   `CommentTarget.tagged` sends by it. With no session the comment would go to, a bare `@` is plain text, while a
-  name still says the comment was not sent. A name tags only the agent of the session the comment would go
+  name still says the comment was not sent. A name tags only the agent of the hand pick, or with none, of the session the comment would go
   to, so `pete@claude.ai`, `@claude.ai` and `@Claudette` are no tag, and neither is another agent's
-  name. The tag stays in the words, and it chooses no session. Adding one while editing a draft
+  name. With a Codex session picked on a pin Claude is in, `@codex` goes to the pick, and `@claude` is
+  plain words in a reply to that Claude session. The popover's agent is the same one
+  (`CommentDeliveries.agent`), and a pick reaches the open popover (`Model.onHandPickChanged`). The tag
+  stays in the words, and it chooses no session by itself. Adding one while editing a draft
   comment posts the comment. A tag with no session of that agent running shows "Not sent" on the
   comment, with `CommentDeliveries.notRunningReason`, and logs `[comments] not sent <name>: it tags
   <client> and no session of it is running`. No delivery is stored for it, and the comment waits

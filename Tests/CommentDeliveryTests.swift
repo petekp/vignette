@@ -231,12 +231,15 @@ private final class Taker: AgentConnection, @unchecked Sendable {
 }
 
 final class CommentLineCatcher: AgentConnection, @unchecked Sendable {
-    let client = AgentClient.claude
+    let client: AgentClient
     private let lock = NSLock()
     private var sent: [(recipient: AgentAddress, line: String)] = []
     private let answer: SubmissionOutcome
 
-    init(answer: SubmissionOutcome = .accepted(detail: "")) { self.answer = answer }
+    init(_ client: AgentClient = .claude, answer: SubmissionOutcome = .accepted(detail: "")) {
+        self.client = client
+        self.answer = answer
+    }
 
     var lines: [String] { lock.withLock { sent.map(\.line) } }
     var recipients: [AgentAddress] { lock.withLock { sent.map(\.recipient) } }

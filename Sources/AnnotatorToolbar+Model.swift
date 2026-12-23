@@ -143,11 +143,18 @@ extension AnnotatorToolbar {
         /// Called with the offer each time it changes, whatever changed it: an answer, a new image or a pick.
         var onOfferChanged: ((ToolbarOffer) -> Void)?
         private var reportedOffer = ToolbarOffer.copy
+        /// Called when `handPick` changes.
+        var onHandPickChanged: (() -> Void)?
+        private var reportedHandPick: AgentAddress?
         /// The sessions on offer changed, or the target, or the image they are for.
         var onSessionsChanged: (() -> Void)?
 
         private func reportOffer() {
             onSessionsChanged?()
+            if handPick != reportedHandPick {
+                reportedHandPick = handPick
+                onHandPickChanged?()
+            }
             let offer = self.offer
             guard offer != reportedOffer else { return }
             reportedOffer = offer
@@ -192,12 +199,18 @@ extension AnnotatorToolbar {
 
         /// A hand pick, which also chooses to write to it: the field counts as pressed from here.
         func pick(_ destination: AgentDestination) {
-            target = destination
             picked = true
             carried = false
+            target = destination
             tookKeysOnOpen = false
         }
 
         func isHandPick(_ destination: AgentDestination) -> Bool { picked && target?.id == destination.id }
+
+        /// The session picked by hand that Send goes to, nil while the bar replies to the image's own.
+        var handPick: AgentAddress? {
+            guard case .send(let destination) = offer, isHandPick(destination) else { return nil }
+            return destination.address
+        }
     }
 }

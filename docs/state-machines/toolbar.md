@@ -14,7 +14,7 @@ Holds which session Send goes to for the open image. `AnnotationController.begin
 - `listing`: the last answer `DestinationChoice.replacesList` let in, which may be the image before's. Its `list` is the running sessions, its `startable` the rows Send would start, and its `sessions` both, the list every session menu and the target's words are built from. Its `complete`: every client answered it.
 - `listed`: every client has answered for this image.
 - `replyTo`: the session this image came from. `target`: the chosen destination.
-- `picked`: the person chose the target. `isHandPick(_:)` reads it, and a Send to a hand pick sets the kept pick (the next machine). `carried`: the target is the image before's and waits for this image's first deciding answer.
+- `picked`: the person chose the target. `isHandPick(_:)` reads it, and a Send to a hand pick sets the kept pick (the next machine). `handPick` is its address while the bar offers Send, and `onHandPickChanged` says when it changes: a comment that tags its agent goes there ([live-comments.md](live-comments.md)). `carried`: the target is the image before's and waits for this image's first deciding answer.
 - `offer` is derived (next machine) from `listing`. `reportOffer` calls `onOfferChanged` only when the offer changed.
 
 A `decided` answer is one `DestinationChoice` marks as settled: complete, or any session with a `focus` (`.showedIt`, `.last`, `.kept`, `.app`, `.pane` or `.tab`).

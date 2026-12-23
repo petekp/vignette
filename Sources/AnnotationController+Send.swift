@@ -82,6 +82,9 @@ extension AnnotationController {
     /// The sessions running now, as the image's session list last answered.
     var runningSessions: [AgentDestination] { toolbar.model.listing.list }
 
+    /// The session the person picked by hand for the open image, which a comment that tags its agent goes to.
+    var handPick: AgentAddress? { toolbar.model.handPick }
+
     /// A comment on the open image changed how it stands with its session.
     func commentDeliveriesChanged(_ key: ScreenshotKey) {
         guard current?.key == key else { return }

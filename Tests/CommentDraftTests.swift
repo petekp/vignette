@@ -249,8 +249,8 @@ final class CommentDraftTests: XCTestCase {
         let answered = Pin.Comment(text: "Fixed", agent: true, agentName: "claude", session: claude, at: Date())
         let shared = pin([answered], id: UUID())
         XCTAssertNil(deliveries.tag(for: shared, on: file, running: running, last: claude))
-        XCTAssertEqual(CommentDeliveries.agent(for: shared, running: running, last: claude), .claude, "though an @ still tags the agent there")
-        XCTAssertNil(CommentDeliveries.agent(for: draft, running: running, last: nil))
+        XCTAssertEqual(deliveries.agent(for: shared, on: file, running: running, last: claude), .claude, "though an @ still tags the agent there")
+        XCTAssertNil(deliveries.agent(for: draft, on: file, running: running, last: nil))
     }
 
     func testAddingTheTagWhileEditingADraftPostsIt() throws {
