@@ -45,6 +45,8 @@ extension ToolbarView {
                     .font(Font(FieldTextMask.font))
                     .lineLimit(typing ? 1...Self.messageLines : 1...1)
                     .focused($focused)
+                    // Nil leaves it to the person's own setting. False would turn it on.
+                    .disableAutocorrection(model.searching ? true : nil)
                     .onSubmit {
                         switch model.fieldReturn {
                         case .done: onDone()
@@ -61,6 +63,7 @@ extension ToolbarView {
                     .frame(minHeight: 30)
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        onFieldHeight(height)
                         withAnimation(Anim.spring(0.25 * Settings.shared.motionScale)) { fieldHeight = height }
                     }
             }

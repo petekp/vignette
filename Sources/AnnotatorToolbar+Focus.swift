@@ -26,7 +26,7 @@ extension AnnotatorToolbar {
         case .target?: openTargetMenuFromKeys()
         case .action?:
             guard !model.nothingToReply else { return }
-            send()
+            sendFromMessage()
         case .message?, nil: break
         }
     }
@@ -39,20 +39,13 @@ extension AnnotatorToolbar {
         if !fieldPanel.isKeyWindow { fieldPanel.caretOnFocus = nil }
     }
 
-    /// A pick in the target's menu chooses whom to write to, so the message field takes the keys as a
+    /// A pick chooses whom to write to, so the message field takes the keys as a
     /// press on it gives them: a letter types, Return sends, and Esc hands the keys to the image. The
     /// caret goes after the words, or to `place`, where the `@` was that the pick took out.
     func typeInMessage(caretAt place: Int = .max) {
         guard model.shown, model.controls.contains(.message) else { return }
         putCaret(at: place)
         focus(on: .message)
-    }
-
-    /// The message field lost the keys: the next typing in it is a new undo step, and it counts as
-    /// pressed.
-    func messageLostKeys() {
-        onMessageTypingEnded?()
-        model.tookKeysOnOpen = false
     }
 
     /// The caret goes to `place`, or after the field's words when `place` is past them, where typing goes

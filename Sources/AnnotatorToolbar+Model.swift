@@ -49,7 +49,7 @@ extension AnnotatorToolbar {
         /// for the 60 to 90 ms the listing takes. The first answer that settles a target replaces it.
         private var carried = false
         /// One more at each `begin`, so a menu pick lands only on the image whose menu it came from.
-        private(set) var imageNumber = 0
+        private(set) var imageNumber = 0 { didSet { onSessionsChanged?() } }
         /// The `imageNumber` the target menu last opened on, the image its picks belong to.
         private(set) var targetMenuImage: Int?
         func targetMenuOpened() { targetMenuImage = imageNumber }
@@ -89,6 +89,8 @@ extension AnnotatorToolbar {
             messageOnOpen = message
             self.message = message
         }
+        /// The words being typed in the message search for a session (`AtSearch`).
+        @Published var searching = false
         /// The bar's panel holds the keys, which it does only while the message field is typed in.
         @Published var keyed = false
         /// The message field took the keys on its own as the image opened, and has kept them since.
@@ -141,8 +143,11 @@ extension AnnotatorToolbar {
         /// Called with the offer each time it changes, whatever changed it: an answer, a new image or a pick.
         var onOfferChanged: ((ToolbarOffer) -> Void)?
         private var reportedOffer = ToolbarOffer.copy
+        /// The sessions on offer changed, or the target, or the image they are for.
+        var onSessionsChanged: (() -> Void)?
 
         private func reportOffer() {
+            onSessionsChanged?()
             let offer = self.offer
             guard offer != reportedOffer else { return }
             reportedOffer = offer

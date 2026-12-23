@@ -55,6 +55,26 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertEqual(SessionMenu.searchWords(in: " - _ "), [], "a query of only hyphens and underscores searches for nothing")
     }
 
+    func testASessionFoundByItsNameComesBeforeAFresherOneThatOnlyMentionsIt() {
+        let now = Date()
+        func titled(_ id: String, _ title: String, goal: String? = nil, used hours: Double, in name: String) -> AgentDestination {
+            var session = session(id, used: hours, place: repo(name), now: now)
+            session.hostLabel = title
+            session.goal = goal
+            return session
+        }
+        let list = [titled("mentions", "Triage", goal: "Clear the inbox", used: 1, in: "vignette"),
+                    titled("starts", "Inbox filters", used: 2, in: "vignette"),
+                    titled("within", "Fix inboxes", used: 3, in: "vignette"),
+                    titled("named", "Inbox", used: 9, in: "mods"),
+                    titled("beside", "Notes", used: 4, in: "mods")]
+        let menu = SessionMenu.menu(list, destination: nil, now: now)
+        func ids(_ query: String) -> [[String]] { SessionMenu.matching(query, in: menu).map { $0.rows.map(\.id) } }
+        XCTAssertEqual(ids("inbox"), [["named"], ["mentions", "starts", "within"]])
+        XCTAssertEqual(ids("inb"), [["mentions", "starts", "within"], ["named"]], "no title is the query, so the freshest leads")
+        XCTAssertEqual(ids("mods"), [["beside", "named"]], "a header's rows keep their order")
+    }
+
     func testAnAtOpensTheSearchOnlyWhereAWordWouldStart() {
         XCTAssertTrue(AtSearch.canStart(in: "", at: 0))
         XCTAssertTrue(AtSearch.canStart(in: "fix this", at: 0))
@@ -66,13 +86,54 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertTrue(AtSearch.canStart(in: "👍 ", at: 3))
     }
 
-    func testAnAtLeavesTheMessageWithAPickAndStaysWithTheSearchsWordsWithout() {
-        let at = AtSearch(place: 3, image: 1)
-        XCTAssertEqual(at.edit(.removed, in: "👍 @ this"), .init(range: NSRange(location: 3, length: 1), words: "", caret: 3))
-        XCTAssertEqual(at.edit(.kept(words: "2x 👍"), in: "👍 @ this"), .init(range: NSRange(location: 4, length: 0), words: "2x 👍", caret: 9))
-        XCTAssertEqual(at.edit(.kept(words: ""), in: "👍 @"), .init(range: NSRange(location: 4, length: 0), words: "", caret: 4))
-        XCTAssertNil(at.edit(.removed, in: "👍 this"))
-        XCTAssertNil(at.edit(.removed, in: "👍 "))
+    func testAnAtsSearchReadsTheWordsAfterItUntilTheMessageAroundThemChanges() throws {
+        let menu = SessionMenu.menu([session("a", used: 1, now: Date())], destination: nil)
+        let at = try XCTUnwrap(AtSearch(typedAt: 3, in: "👍 @ this", image: 1, menu: menu))
+        func caret(_ place: Int, _ length: Int = 0) -> NSRange { NSRange(location: place, length: length) }
+        XCTAssertEqual(at.words(in: "👍 @ this"), "")
+        XCTAssertEqual(at.words(in: "👍 @pdk 👍 this"), "pdk 👍")
+        XCTAssertTrue(at.holds(caret(10), in: "👍 @pdk 👍 this"))
+        XCTAssertEqual(at.range(in: "👍 @pdk 👍 this"), NSRange(location: 3, length: 7))
+        XCTAssertFalse(at.holds(caret(3), in: "👍 @pdk this"), "the caret is before the @")
+        XCTAssertFalse(at.holds(caret(5, 4), in: "👍 @pdk this"), "the selection reaches past the words")
+        XCTAssertNil(at.words(in: "👍  this"), "the @ is gone")
+        XCTAssertNil(at.words(in: "👍 @pdk that"), "the words after it changed")
+        XCTAssertNil(AtSearch(typedAt: 2, in: "👍 @", image: 1, menu: menu))
+    }
+
+    func testTheBestMatchIsHighlightedAfterEachLetterAndStaysWhenTheSessionsChange() throws {
+        let now = Date()
+        let one = session("pdk one", used: 1, now: now), two = session("pdk two", used: 2, now: now), late = session("pdk", used: 3, now: now)
+        func menu(_ list: AgentDestination...) -> SessionMenu.Menu { SessionMenu.menu(list, destination: nil, now: now) }
+        var at = try XCTUnwrap(AtSearch(typedAt: 0, in: "@", image: 1, menu: menu(one, two)))
+        XCTAssertEqual(at.highlightedRow?.id, one.id)
+        at.search("pdk", in: menu(one, two))
+        at.moveHighlight(by: -1)
+        XCTAssertEqual(at.highlightedRow?.id, one.id)
+        at.moveHighlight(by: 1)
+        at.moveHighlight(by: 1)
+        XCTAssertEqual(at.highlightedRow?.id, two.id)
+        at.sessionsChanged(to: menu(one, two, late))
+        XCTAssertEqual(at.highlightedRow?.id, two.id)
+        at.search("pdk ", in: menu(one, two, late))
+        XCTAssertEqual(at.highlightedRow?.id, late.id)
+        at.sessionsChanged(to: menu(one, two))
+        XCTAssertNil(at.highlightedRow, "the highlighted session closed, and no other takes its place")
+        at.sessionsChanged(to: menu())
+        at.sessionsChanged(to: menu(one, two))
+        XCTAssertNil(at.highlightedRow, "nor does one that comes later")
+        at.moveHighlight(by: 1)
+        XCTAssertEqual(at.highlightedRow?.id, one.id)
+        at.search("pdk o", in: menu(one, two))
+        at.search("pdk", in: menu(two))
+        at.sessionsChanged(to: menu(one, two))
+        XCTAssertEqual(at.highlightedRow?.id, two.id, "a fresher match does not take the highlight")
+        at.sessionsChanged(to: menu(one, two, late))
+        XCTAssertEqual(at.highlightedRow?.id, late.id, "the session with that name does")
+        at.search("zzz", in: menu(one, two))
+        XCTAssertNil(at.highlightedRow)
+        at.moveHighlight(by: 1)
+        XCTAssertNil(at.highlightedRow)
     }
 
     func testASpaceEndsAnAtsSearchOnlyWhenNoSessionMatches() {
@@ -82,44 +143,28 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertFalse(AtSearch.ends("2x", in: menu))
         XCTAssertFalse(AtSearch.ends("pdk ", in: menu))
         XCTAssertTrue(AtSearch.ends("pdk icons ", in: menu))
-        XCTAssertFalse(AtSearch.ends(" ", in: menu))
+        XCTAssertTrue(AtSearch.ends("hr ", in: menu), "the time at a row's right is no name")
+        XCTAssertTrue(AtSearch.ends(" ", in: menu), "the @ of \"meet @ 5pm\"")
+        XCTAssertTrue(AtSearch.ends("pdk\n", in: menu))
     }
 
     @MainActor
-    func testOnlyAnAtsSearchIsLeftByBackspaceInTheEmptyField() throws {
-        let menu = SessionMenu.menu([session("a", used: 1, now: Date())], destination: nil)
-        let backspace = #selector(NSResponder.deleteBackward(_:))
-        let text = NSTextView()
-        for fromAt in [true, false] {
-            let search = SessionMenu.add(menu, to: NSMenu(), fromAt: fromAt) { SessionMenu.item(for: $0, selected: false) }
-            text.string = "a"
-            XCTAssertFalse(search.control(NSSearchField(), textView: text, doCommandBy: backspace))
-            XCTAssertFalse(search.removesAt)
-            text.string = ""
-            XCTAssertEqual(search.control(NSSearchField(), textView: text, doCommandBy: backspace), fromAt)
-            XCTAssertEqual(search.removesAt, fromAt)
-        }
+    func testTheListHangsUnderTheMessageFieldsBoxAndOpensAboveTheTargetWhereThereIsMoreRoom() {
+        let screen = NSRect(x: 0, y: 60, width: 1000, height: 800), size = NSSize(width: 260, height: 300)
+        var place = SessionList.Place(target: NSRect(x: 300, y: 500, width: 140, height: 30), boxBelow: 0, visible: screen)
+        XCTAssertFalse(place.opensAbove(height: size.height))
+        XCTAssertEqual(place.frame(for: size, above: false), NSRect(x: 300, y: 196, width: 260, height: 300))
+        place.boxBelow = 40
+        XCTAssertEqual(place.frame(for: size, above: false).maxY, 456)
+
+        place.target.origin = NSPoint(x: 900, y: 200)
+        XCTAssertTrue(place.opensAbove(height: size.height))
+        XCTAssertEqual(place.frame(for: size, above: true), NSRect(x: 740, y: 234, width: 260, height: 300))
+        XCTAssertEqual(place.frame(for: NSSize(width: 260, height: 900), above: true).maxY, screen.maxY)
     }
 
     @MainActor
-    func testAnAtsMenuTakingTheKeysEndsNeitherTheTypingNorAnUntouchedField() {
-        let toolbar = AnnotatorToolbar()
-        var ended = 0
-        toolbar.onMessageTypingEnded = { ended += 1 }
-        toolbar.model.tookKeysOnOpen = true
-        toolbar.atSearch = AtSearch(place: 0, image: toolbar.model.imageNumber)
-        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: toolbar.panel)
-        XCTAssertEqual(ended, 0)
-        XCTAssertTrue(toolbar.model.tookKeysOnOpen)
-
-        toolbar.settleAtSearch()
-        XCTAssertNil(toolbar.atSearch)
-        XCTAssertEqual(ended, 1, "a panel that did not get the keys back has lost them")
-        XCTAssertFalse(toolbar.model.tookKeysOnOpen)
-    }
-
-    @MainActor
-    func testTheFieldReportsAnAtTypedWhereAWordStartsAndHoldsTheKeysAfterIt() {
+    func testTheFieldReportsAnAtTypedWhereAWordStarts() {
         let panel = AnnotatorToolbar.makePanel()
         let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 40))
         panel.contentView = text
@@ -140,12 +185,5 @@ final class SessionMenuSearchTests: XCTestCase {
         text.insertText(" @", replacementRange: text.selectedRange())
         XCTAssertEqual(places, [0, 5], "pasted and dictated words open nothing")
         XCTAssertEqual(text.string, "@a@b @ @")
-
-        panel.holdKeys()
-        type("vig")
-        XCTAssertEqual(text.string, "@a@b @ @")
-        XCTAssertEqual(panel.takeHeldKeys().compactMap(\.characters), ["v", "i", "g"])
-        type("x")
-        XCTAssertEqual(text.string, "@a@b @ @x")
     }
 }

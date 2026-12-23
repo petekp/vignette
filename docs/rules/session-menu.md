@@ -11,7 +11,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   the target always among them but not first when another session can be: it trades places with the second row, whose group
   then leads (`targetNotFirst`), so Return in the empty search picks the likeliest other session. They are grouped under a header for each repository with Other folders last, then, after a separator, one submenu per project, titled as its header, with its count at its right and every
   running session of that project in it, the top rows too (live ink's Tab steps through the five only).
-  The rows that start a session are in neither part unless no session is running (`docs/rules/send.md`). The menu's first row is a search field that has the keyboard: typing lists the matches, the project of the best-ranked one first, the rows that start one after the running ones (a query matches a row's details and the words at its right too; - and _ part words), Return picks the first, and Esc closes the menu (`SessionMenuSearch`). A row starts with its agent's logo, which macOS 27 shows only when the item asks for it (`SessionMenu.item`, `preferredImageVisibility`). A row's title is the name of the Herdr tab its terminal is in, unless Herdr numbered it, else
+  The rows that start a session are in neither part unless no session is running (`docs/rules/send.md`). The menu's first row is a search field that has the keyboard: typing lists the matches, a session whose title is the query first, then the project of the best-ranked one, the rows that start one after the running ones (a query matches a row's details and the words at its right too; - and _ part words), Return picks the first, and Esc closes the menu (`SessionMenuSearch`). A row starts with its agent's logo, which macOS 27 shows only when the item asks for it (`SessionMenu.item`, `preferredImageVisibility`). A row's title is the name of the Herdr tab its terminal is in, unless Herdr numbered it, else
   the session's name. A session's row is one line: its details, the worktree, the branch and the
   inbox mod's goal (`SessionMenu.Row.details`; `InboxModStore` reads the mod's private file and may
   find nothing), are in its tooltip, under its title. At its right the row says
@@ -62,26 +62,41 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   Up on the first line or Down on the last opens it the same way, as on a pop-up button, and the
   arrows then move through it (`ToolbarPanel.onMenuKey`). Opened from the keyboard, it opens with
   its first row highlighted, the row Return picks: once the search field has the keys, one Down key
-  goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:fromAt:typed:)`),
-  and another after each change to the search, which replaces the rows. A press highlights nothing,
-  as on a pop-up button.
-- An `@` typed in the message field opens the target's menu the same way, where a word would start:
+  goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:)`). Typing in the
+  search replaces the rows and leaves none highlighted, since AppKit has no call that highlights a
+  menu item while the search field keeps the keyboard. Return still picks the first. A press
+  highlights nothing, as on a pop-up button.
+- An `@` typed in the message field lists the sessions under the target, where a word would start:
   in an empty field, or after a space or a line break (`AtSearch`, `ToolbarPanel.onAt`; Pete,
   2026-12-22). It goes by the character typed, since layouts have it on different keys. Elsewhere in
   a word, pasted, dictated, or while an input method composes, it is a plain character. So it is
   where the bar has no target to pick: Copy alone, Reply, or while a send is under way. The rail's
-  message field on a card that asks does not open the menu, as its arrows do not.
-  The `@` stays in the field while the menu is open. A pick takes it out and leaves the caret where
-  it was. Closing the menu without a pick, by Esc or a press outside, puts the search's words after
-  the `@`, with the caret after them. Backspace in the empty search closes the menu and takes the
-  `@` out. A space typed when no session matches closes it and keeps the words and the space, so
-  "@2x icons" can be typed straight through (`AtSearch.ends`).
-  Keys typed after the `@` until its menu starts to open are held by the bar's panel, then posted
-  to the menu's window in order once the search field has the keyboard (`ToolbarPanel.holdKeys`,
-  `SessionMenuSearch.earlyKeys`). Keys still queued when the menu closes are typed in the message
-  once it has the caret (`queuedKeys`, `ToolbarPanel.type`). The menu opens from a run loop block,
-  not a main queue block: while one main queue block runs, no other does, and the search field
-  takes the keyboard in one. Until the `@` is settled (`settleAtSearch`), the panel losing the keys
-  neither ends the typing's undo step, so an `@` that leaves the message leaves no step, nor counts
-  as a press on the field, so Return after `@` and Backspace still copies. Closing the menu by
-  going to another app leaves the keyboard with that app.
+  message field on a card that asks lists nothing.
+- That list is Vignette's own window (`SessionList`), not the target's `NSMenu`, because a menu takes
+  the keyboard and highlights no row while its search is typed in. The field keeps the keyboard and
+  the words stay in the message. The best match is highlighted after every letter, and it is the row
+  Return picks. The list draws the menu's own items (`SessionMenu.item`) at the places AppKit gives
+  them, without the search field or the projects' submenus. With only an `@` it lists the menu's top rows.
+- While the list is open (`AnnotatorToolbar.searchKeyDown`):
+  - Return, with Shift or without, Cmd+Return and Send pick the highlighted session, take the `@` and its words out, and
+    send to it (`sendFromMessage`). With none highlighted they beep and send nothing.
+  - Tab, or a click on a row, picks and leaves the caret where the `@` was.
+  - Up and Down move the highlight until the next letter. The pointer only lightens a row, so Return
+    never follows it.
+  - Esc closes the list and keeps the words. So do a space straight after the `@`, a space typed when
+    no session matches, a line break, the caret leaving the words, and the panel losing the keys
+    (`AtSearch.ends`, `AtSearch.words`). "@2x icons" can be typed straight through.
+  - An edit that makes the words match a session again opens the list again, as when "@inbxo " is
+    corrected (`closedSearches`). After Esc, a pick or the panel losing the keys it stays closed.
+  - When the sessions change, the highlight stays on its session, since Return may be on its way. Only
+    a session whose title is the words takes it, and not from a row an arrow chose. When the
+    highlighted session closes, none is highlighted until the next letter or arrow
+    (`AtSearch.sessionsChanged`).
+  - The words at a row's right do not count, so "@5" does not find "5 min ago".
+  - The field's spelling correction (`Model.searching`), text replacement and inline prediction
+    (`TypingAsTyped`) are off.
+  - The field also submits on its own, as when an input method passes on the Return that ended a word.
+    It has let go of its text view by then, so the words are read from `Model.message`, and the search
+    outlasts the caret leaving its words by one turn (`closeSearchTheCaretLeft`).
+- The words are read from the text view again before a key acts, so a key typed fast acts on what is
+  in the field.

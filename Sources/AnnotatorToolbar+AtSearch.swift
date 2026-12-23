@@ -1,27 +1,35 @@
 import AppKit
 
-/// An `@` typed where a word would start in the message field, which opens the target's menu to
-/// search for a session (`docs/rules/session-menu.md`).
-struct AtSearch: Equatable {
-    /// Where the `@` is in the message, in UTF-16 units, as the field's text view counts.
-    let place: Int
+/// An `@` typed where a word would start in the message field, and the words after it, which search for
+/// a session (`docs/rules/session-menu.md`). The words stay in the message until a session is picked.
+struct AtSearch {
     /// The image whose message it is in (`Model.imageNumber`).
     let image: Int
-    /// A row was picked. The pick is applied a turn later, and takes the `@` out then.
-    var picked = false
+    /// The message up to the `@`, with it, and the message after the search's words.
+    private let before: String
+    private let after: String
+    /// The words after the `@`, as typed.
+    private(set) var query = ""
+    private(set) var groups: [SessionMenu.Group] = []
+    /// The row Return picks, by its place among `rows`. Nil when no session matches, or when the
+    /// highlighted one closed.
+    private(set) var highlighted: Int?
+    /// Up or Down chose the highlighted row since the last letter.
+    private var chosenByArrow = false
+    /// The highlighted session closed since the last letter.
+    private var highlightedClosed = false
 
-    enum End: Equatable {
-        /// The `@` leaves the message: a pick, or Backspace in the empty search.
-        case removed
-        /// The `@` stays, and the search's words follow it.
-        case kept(words: String)
-    }
+    var rows: [SessionMenu.Row] { groups.flatMap(\.rows) }
+    var highlightedRow: SessionMenu.Row? { highlighted.map { rows[$0] } }
 
-    /// A change to the message, and where the caret goes after it.
-    struct Edit: Equatable {
-        let range: NSRange
-        let words: String
-        let caret: Int
+    /// `message` has an `@` at `place`, in UTF-16 units, as the field's text view counts.
+    init?(typedAt place: Int, in message: String, image: Int, menu: SessionMenu.Menu) {
+        let text = message as NSString
+        guard place < text.length, text.substring(with: NSRange(location: place, length: 1)) == "@" else { return nil }
+        self.image = image
+        before = text.substring(to: place + 1)
+        after = text.substring(from: place + 1)
+        search("", in: menu)
     }
 
     /// Whether a word would start at `place`: the message's start, or after a space or a line break.
@@ -32,100 +40,317 @@ struct AtSearch: Equatable {
         return CharacterSet.whitespacesAndNewlines.contains(before)
     }
 
-    /// Whether `query` ends the search: a space was typed and no session matches, so the words are
-    /// the message's.
+    /// Whether `query` is the message's own words and no search: it starts with a space, holds a line
+    /// break, or a space was typed and no session matches.
     static func ends(_ query: String, in menu: SessionMenu.Menu) -> Bool {
-        query.last?.isWhitespace == true && SessionMenu.matching(query, in: menu).isEmpty
+        if query.first?.isWhitespace == true || query.contains(where: \.isNewline) { return true }
+        return query.last?.isWhitespace == true && groups(for: query, in: menu).isEmpty
     }
 
-    /// What `end` does to `message`, or nil when the `@` is no longer in its place.
-    func edit(_ end: End, in message: String) -> Edit? {
+    /// Whether the selection is within the words after the `@`.
+    func holds(_ selection: NSRange, in message: String) -> Bool {
+        guard let range = range(in: message) else { return false }
+        return selection.location > range.location && NSMaxRange(selection) <= NSMaxRange(range)
+    }
+
+    /// The words after the `@` in `message`, or nil once the `@` or the words around the search have changed.
+    func words(in message: String) -> String? {
+        guard let range = range(in: message) else { return nil }
+        return (message as NSString).substring(with: NSRange(location: range.location + 1, length: range.length - 1))
+    }
+
+    /// Where the `@` and its words are in `message`, which a pick takes out.
+    func range(in message: String) -> NSRange? {
         let text = message as NSString
-        guard place < text.length, text.substring(with: NSRange(location: place, length: 1)) == "@" else { return nil }
-        switch end {
-        case .removed: return Edit(range: NSRange(location: place, length: 1), words: "", caret: place)
-        case .kept(let words):
-            return Edit(range: NSRange(location: place + 1, length: 0), words: words, caret: place + 1 + (words as NSString).length)
+        let start = (before as NSString).length, end = text.length - (after as NSString).length
+        guard end >= start, text.substring(to: start) as NSString == before as NSString,
+              text.substring(from: end) as NSString == after as NSString else { return nil }
+        return NSRange(location: start - 1, length: end - start + 1)
+    }
+
+    /// The words changed: the best match is highlighted.
+    mutating func search(_ words: String, in menu: SessionMenu.Menu) {
+        query = words
+        groups = Self.groups(for: words, in: menu)
+        highlighted = rows.isEmpty ? nil : 0
+        chosenByArrow = false
+        highlightedClosed = false
+    }
+
+    /// The sessions on offer changed under the same words. The highlight stays on its session, since
+    /// Return may already be on its way: a fresher match does not take it, and nothing does when that
+    /// session closed. Only a session whose title is the words takes it, from one that is not and that
+    /// no arrow chose.
+    mutating func sessionsChanged(to menu: SessionMenu.Menu) {
+        let old = highlightedRow
+        groups = Self.groups(for: query, in: menu)
+        if let old {
+            highlighted = rows.firstIndex { $0.id == old.id }
+            highlightedClosed = highlighted == nil
+            let named = rows.first.map { SessionMenu.names($0, query) } == true && !SessionMenu.names(old, query)
+            if named, highlighted != nil, !chosenByArrow { highlighted = 0 }
+        } else if !highlightedClosed, !rows.isEmpty {
+            highlighted = 0
         }
+    }
+
+    mutating func moveHighlight(by step: Int) {
+        guard !rows.isEmpty else { return }
+        highlighted = highlighted.map { min(max($0 + step, 0), rows.count - 1) } ?? (step > 0 ? 0 : rows.count - 1)
+        chosenByArrow = true
+        highlightedClosed = false
+    }
+
+    /// A click on a row.
+    mutating func highlight(_ row: Int) {
+        highlighted = row
+    }
+
+    private static func groups(for query: String, in menu: SessionMenu.Menu) -> [SessionMenu.Group] {
+        SessionMenu.searchWords(in: query).isEmpty ? menu.top : SessionMenu.matching(query, in: menu, stateToo: false)
     }
 }
 
 extension AnnotatorToolbar {
-    /// A message past its limit is about to be cut, and the `@` with it.
     private var canSearchFromMessage: Bool {
-        model.shown && model.offer.offersTarget && !model.sending && targetFrame != nil && model.message.count <= Model.messageLimit
+        model.shown && model.offer.offersTarget && model.controls.contains(.message) && !model.sending
+            && targetFrame != nil
     }
 
-    /// An `@` was typed at `place`, where a word would start: the target's menu opens a turn later,
-    /// with the keys typed since in its search. The turn is the run loop's: while a block of the main
-    /// queue runs, no other does, and the search field takes the keyboard in one.
+    private var searchableSessions: SessionMenu.Menu {
+        SessionMenu.menu(model.listing.sessions, destination: model.offer.destination, targetNotFirst: true)
+    }
+
+    /// Nil while the field submits, when it has let go of its text view.
+    private var messageText: NSTextView? { panel.firstResponder as? NSTextView }
+
+    /// The message with a word being composed, which `Model.message` does not have yet.
+    private var message: String { messageText?.string ?? model.message }
+
+    /// An `@` was typed at `place`, where a word would start: the sessions it can name are listed under
+    /// the target, and the field keeps the keyboard.
     func searchSessions(fromAt place: Int) {
-        guard canSearchFromMessage else { return }
-        atSearch = AtSearch(place: place, image: model.imageNumber)
-        panel.holdKeys()
-        RunLoop.main.perform(inModes: [.default]) { [weak self] in
-            MainActor.assumeIsolated { self?.openAtSearch() }
+        closeSearch()
+        guard canSearchFromMessage, let text = messageText,
+              let at = AtSearch(typedAt: place, in: text.string, image: model.imageNumber, menu: searchableSessions) else { return }
+        if searchObservers.isEmpty {
+            searchObservers = [NSText.didChangeNotification, NSTextView.didChangeSelectionNotification].map { name in
+                NotificationCenter.default.addObserver(forName: name, object: text, queue: nil) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.readSearch() }
+                }
+            }
+        }
+        openSearch(at, in: text)
+    }
+
+    private func openSearch(_ at: AtSearch, in text: NSTextView) {
+        atSearch = at
+        publishSearching()
+        typingAsTyped = TypingAsTyped(in: text)
+        targetShade?.show(open: true)
+        showMatches()
+    }
+
+    /// A turn later: SwiftUI may be putting the message in the text view, which closes a search too.
+    private func publishSearching() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, model.searching != (atSearch != nil) else { return }
+            model.searching = atSearch != nil
         }
     }
 
-    private func openAtSearch() {
-        guard let at = atSearch, !at.picked else { return }
-        let keys = panel.takeHeldKeys() + queuedKeys()
-        guard isOpen(at) else { return settleAtSearch() }
-        guard canSearchFromMessage, at.edit(.removed, in: model.message) != nil else {
-            return settleAtSearch(typing: Self.withoutReturn(keys))
+    /// Reads the search's words from the message as it is now, and lists what they find. The list
+    /// closes once they are no longer a search, and opens again when an edit makes them one.
+    func readSearch() {
+        guard atSearch != nil || !closedSearches.isEmpty else { return }
+        guard canSearchFromMessage else { return endSearch() }
+        guard message.count <= Model.messageLimit else {
+            // The field cuts the message to its limit first.
+            return DispatchQueue.main.async { [weak self] in self?.readSearch() }
         }
-        let chosen = showTargetMenu(fromKeys: true, fromAt: true, typed: keys)
-        // A pick ends the search itself, a turn later (`takeTargetMenuPicks`).
-        guard !chosen, atSearch?.picked == false, let search = targetMenuActions.open?.search else { return }
-        let next = Self.withoutReturn(search.earlyKeys) + queuedKeys()
-        if isOpen(at) {
-            let caret = end(at, search.removesAt ? .removed : .kept(words: search.query))
-            // Another app that came forward and closed the menu keeps the keyboard.
-            if fieldPanel.isKeyWindow || NSApp.isActive { typeInMessage(caretAt: caret ?? .max) }
-            settleAtSearch(typing: next)
-        } else {
-            settleAtSearch()
+        let menu = searchableSessions
+        guard var at = atSearch else {
+            guard let text = messageText else { return }
+            let selection = text.selectedRange()
+            for index in closedSearches.indices.reversed() {
+                var closed = closedSearches[index]
+                guard closed.image == model.imageNumber, closed.holds(selection, in: text.string),
+                      let words = closed.words(in: text.string), !AtSearch.ends(words, in: menu) else { continue }
+                closed.search(words, in: menu)
+                guard closed.highlighted != nil else { continue }
+                closedSearches.removeSubrange(index...)
+                return openSearch(closed, in: text)
+            }
+            return
         }
+        guard model.imageNumber == at.image else { return endSearch() }
+        guard let words = at.words(in: message), !AtSearch.ends(words, in: menu) else { return closeSearch() }
+        if !caretIsIn(at) {
+            // A turn later: the field moves its selection as it submits, before it asks to send.
+            DispatchQueue.main.async { [weak self] in self?.closeSearchTheCaretLeft() }
+        }
+        guard words != at.query else { return }
+        at.search(words, in: menu)
+        atSearch = at
+        showMatches()
     }
 
-    private func isOpen(_ at: AtSearch) -> Bool { model.shown && model.imageNumber == at.image }
+    private func closeSearchTheCaretLeft() {
+        if let at = atSearch, !caretIsIn(at) { closeSearch() }
+    }
 
-    /// The `@` has left the message or stays in it as a plain character. A field that did not get the
-    /// keys back has lost them only now (`observeKeys`). `keys`, typed before the field had them, go
-    /// to it last, since an `@` among them starts another search.
-    func settleAtSearch(typing keys: [NSEvent] = []) {
+    private func caretIsIn(_ at: AtSearch) -> Bool {
+        messageText.map { at.holds($0.selectedRange(), in: $0.string) } ?? false
+    }
+
+    /// The sessions on offer changed, or the image they are for.
+    func sessionsChanged() {
+        guard var at = atSearch else { return }
+        guard canSearchFromMessage, model.imageNumber == at.image else { return endSearch() }
+        at.sessionsChanged(to: searchableSessions)
+        atSearch = at
+        showMatches()
+    }
+
+    /// The list closes, and the `@` and its words stay in the message. An edit there may open it again.
+    private func closeSearch() {
+        guard let at = atSearch else { return }
+        closedSearches.append(at)
         atSearch = nil
-        guard fieldPanel.isKeyWindow else { return messageLostKeys() }
-        if model.controls.contains(.message) { fieldPanel.type(keys) }
+        publishSearching()
+        typingAsTyped?.restore()
+        typingAsTyped = nil
+        targetShade?.show(open: false)
+        sessionList.close()
     }
 
-    /// The keys typed that no window has had yet, but for a Down, which may be the one that highlights
-    /// the menu's first row. A menu takes them before its search field has the keyboard, and those
-    /// posted to a menu that has closed reach nothing.
-    func queuedKeys() -> [NSEvent] {
-        var keys: [NSEvent] = []
-        while let key = NSApp.nextEvent(matching: .keyDown, until: nil, inMode: .default, dequeue: true) { keys.append(key) }
-        return keys.filter { EditorCore.Key(keyCode: $0.keyCode, characters: nil) != .down }
+    /// The list closes for good: the `@` and its words are plain words from here on.
+    func endSearch() {
+        closeSearch()
+        closedSearches = []
+        searchObservers.forEach(NotificationCenter.default.removeObserver)
+        searchObservers = []
     }
 
-    /// A Return typed to pick a session must not send the message when the search never had it.
-    private static func withoutReturn(_ keys: [NSEvent]) -> [NSEvent] {
-        keys.filter { EditorCore.Key(keyCode: $0.keyCode, characters: nil) != .returnKey }
-    }
-
-    /// Makes `end`'s change to the message, and returns where the caret goes. Through the field's text
-    /// view while it has the keys: a change to the model alone puts the caret after the last word.
-    func end(_ at: AtSearch, _ end: AtSearch.End) -> Int? {
-        let text = fieldPanel.isKeyWindow ? fieldPanel.firstResponder as? NSTextView : nil
-        guard let edit = at.edit(end, in: text?.string ?? model.message) else { return nil }
-        if let text {
-            guard text.shouldChangeText(in: edit.range, replacementString: edit.words) else { return nil }
-            text.textStorage?.replaceCharacters(in: edit.range, with: edit.words)
-            text.didChangeText()
-        } else {
-            model.message = (model.message as NSString).replacingCharacters(in: edit.range, with: edit.words)
+    /// A key in the message field while the sessions are listed. True when it was taken. The rest go to
+    /// the field, whose changes the search follows.
+    func searchKeyDown(_ event: NSEvent) -> Bool {
+        let key = EditorCore.Key(keyCode: event.keyCode, characters: nil)
+        // Tab held a moment too long would move on from the message it just picked for.
+        if pickedByTab, event.isARepeat, key == .tab { return true }
+        pickedByTab = false
+        guard atSearch != nil, event.modifierFlags.isDisjoint(with: [.control, .option, .command]) else { return false }
+        let shift = event.modifierFlags.contains(.shift)
+        guard !shift || key == .returnKey else { return false }
+        closeSearchTheCaretLeft()
+        readSearch()
+        guard atSearch != nil else { return false }
+        switch key {
+        case .returnKey?: sendFromMessage()
+        case .tab?:
+            pickedByTab = pickHighlighted() != nil
+            if !pickedByTab { NSSound.beep() }
+        case .escape?: endSearch()
+        case .up?: moveHighlight(by: -1)
+        case .down?: moveHighlight(by: 1)
+        default: return false
         }
-        return edit.caret
+        return true
+    }
+
+    private func moveHighlight(by step: Int) {
+        atSearch?.moveHighlight(by: step)
+        showMatches()
+    }
+
+    /// Return, Cmd+Return or a press on Send. While the sessions are listed, the highlighted one is
+    /// picked first, and with none highlighted nothing is sent: the message names a session that was
+    /// not found, so it must not go to the one set before.
+    func sendFromMessage() {
+        readSearch()
+        guard let at = atSearch else { return send() }
+        guard let picked = pickHighlighted(), model.offer.destination?.id == picked.id else {
+            NSSound.beep()
+            return DispatchQueue.main.async { [weak self] in self?.returnCaret(to: at) }
+        }
+        send()
+    }
+
+    /// The field selected its words as it submitted, and nothing was sent: the caret goes back to the
+    /// search's, with the list still open.
+    private func returnCaret(to at: AtSearch) {
+        guard canSearchFromMessage, model.imageNumber == at.image, let text = messageText, let range = at.range(in: text.string) else { return }
+        if !caretIsIn(at) { text.putCaret(at: NSMaxRange(range)) }
+        if atSearch == nil { openSearch(at, in: text) }
+    }
+
+    /// Picks the highlighted session, takes the `@` and its words out of the message, and leaves the
+    /// caret where they were.
+    @discardableResult
+    private func pickHighlighted() -> AgentDestination? {
+        guard let at = atSearch, let row = at.highlightedRow else { return nil }
+        let menuLine = TargetMenuActions.menuLine(top: searchableSessions.topRows.map(\.destination), list: "at",
+                                                  rows: at.rows.map(\.destination), picked: row.destination)
+        endSearch()
+        messageText?.unmarkText()
+        guard let range = at.range(in: message) else { return nil }
+        let rest = (message as NSString).replacingCharacters(in: range, with: "")
+        if let text = messageText {
+            guard text.shouldChangeText(in: range, replacementString: "") else { return nil }
+            text.textStorage?.replaceCharacters(in: range, with: "")
+            text.didChangeText()
+        }
+        if model.message != rest { model.message = rest }
+        choose(row.destination, menuLine: menuLine, caretAt: range.location)
+        return row.destination
+    }
+
+    /// A row of the list was clicked.
+    func pickClicked(_ row: Int) {
+        guard atSearch?.rows.indices.contains(row) == true else { return }
+        atSearch?.highlight(row)
+        pickHighlighted()
+    }
+
+    private func showMatches() {
+        guard let at = atSearch, let place = listPlace else { return }
+        sessionList.show(at.groups, highlighted: at.highlighted, target: model.offer.destination?.id, from: place, over: panel)
+    }
+
+    /// The target moved, or the message field's box grew: the list goes with them.
+    func placeList() {
+        guard atSearch != nil, let place = listPlace else { return }
+        sessionList.move(to: place)
+    }
+
+    private var listPlace: SessionList.Place? {
+        guard let frame = targetFrame else { return nil }
+        let local = barView.isFlipped ? frame : CGRect(x: frame.minX, y: barView.bounds.height - frame.maxY, width: frame.width, height: frame.height)
+        let target = panel.convertToScreen(barView.convert(local, to: nil))
+        let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: target.midX, y: target.midY)) } ?? NSScreen.main
+        return SessionList.Place(target: target, boxBelow: max(0, fieldHeight - target.height), visible: screen?.visibleFrame ?? .infinite)
+    }
+}
+
+/// The text view's replacements and predictions, off while the words typed in it are a search: a
+/// completion shown ahead of the caret would count as typed. `Model.searching` turns off its spelling
+/// correction, which SwiftUI sets again after each letter.
+@MainActor
+struct TypingAsTyped {
+    private weak var text: NSTextView?
+    private let replaces: Bool
+    private let predicts: NSTextInputTraitType
+
+    init(in text: NSTextView) {
+        self.text = text
+        replaces = text.isAutomaticTextReplacementEnabled
+        predicts = text.inlinePredictionType
+        text.isAutomaticTextReplacementEnabled = false
+        text.inlinePredictionType = .no
+    }
+
+    func restore() {
+        text?.isAutomaticTextReplacementEnabled = replaces
+        text?.inlinePredictionType = predicts
     }
 }
