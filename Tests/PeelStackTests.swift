@@ -64,6 +64,10 @@ final class PeelStackTests: XCTestCase {
         XCTAssertEqual(controller.model.cards.count, count)
     }
 
+    private func skipWithoutSheets() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so a deleted card fades and no sheet runs")
+    }
+
     private func run(_ seconds: Double, until done: () -> Bool = { false }) {
         let end = CACurrentMediaTime() + seconds
         while CACurrentMediaTime() < end, !done() {
@@ -86,6 +90,7 @@ final class PeelStackTests: XCTestCase {
     }
 
     func testADeletedCardPeelsAndItsPlaceStaysOpenUntilItHasLifted() throws {
+        try skipWithoutSheets()
         try open(4)
         delete(1)
         XCTAssertEqual(controller.model.cards.count, 3)
@@ -169,6 +174,7 @@ final class PeelStackTests: XCTestCase {
     }
 
     func testDeletesInARowDoNotHoldBackTheFirstOnesSheets() throws {
+        try skipWithoutSheets()
         try open(20)
         for _ in 0..<12 {
             delete(0)
