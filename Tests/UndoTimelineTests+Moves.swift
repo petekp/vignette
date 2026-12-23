@@ -405,14 +405,15 @@ extension UndoTimelineTests {
         stack("a.png", "b.png", "c.png")
         timeline.trash([shot("a.png")])
         holdsMoves = true
-        timeline.patience = 0.3
+        timeline.patience = 1
+        let pressed = Date()
         timeline.undo()
         timeline.trash([shot("b.png")])
         timeline.undo()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        RunLoop.main.run(until: pressed.addingTimeInterval(0.5))
         finishMove()
         XCTAssertEqual(beeps, 0)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+        RunLoop.main.run(until: pressed.addingTimeInterval(1.25))
         XCTAssertEqual(beeps, 1)
     }
 }
