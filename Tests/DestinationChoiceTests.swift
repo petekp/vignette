@@ -75,6 +75,14 @@ final class DestinationChoiceTests: XCTestCase {
         kept.answered(answer([a, b]))
         XCTAssertEqual(kept.offer, .choose, "the thread was on a list kept from before")
 
+        let typing = opened(with: "fix this")
+        typing.answered(answer([a, b, thread], fresh: false))
+        typing.message = "fix this and"
+        typing.answered(answer([a, b]))
+        XCTAssertEqual(typing.target?.id, "t", "its message field stays while the message is written")
+        typing.answered(answer([a, b, Self.codex("other")]))
+        XCTAssertEqual(typing.target?.id, "a", "it has ended")
+
         let empty = opened(with: "fix this")
         empty.answered(answer([]))
         XCTAssertEqual(empty.offer, .copy, "there is no session to choose")
