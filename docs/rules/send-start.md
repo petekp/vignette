@@ -15,7 +15,13 @@ A live ink note's target starts by its own rules, in `docs/live-ink-sessions.md`
   that offers Reply still does. It counts as a hand pick, so a comment that tags its agent goes there, from
   the opening on (`Model.handPick`). Until an answer lists it, nothing settles. Once every client has
   answered afresh without it, the rules below decide, so a New session row whose start never ran
-  leaves nothing to open on.
+  leaves nothing to open on. A Codex thread is the exception when Codex listed no thread at all. That
+  can be a failed listing, and Vignette cannot tell it from a thread that ended, so Send starts on no
+  session and the bar shows "Choose a session" (`Answer.asksForPick`; Pete, 2026-12-23: "Ask me to
+  pick"). The words stay with the card. When a list kept from before had put the thread on the bar and
+  the person is writing its message, the thread stays, because the message field leaves with it and
+  letters would be lost (`Model.answered`). A later answer that lists the thread takes it, unless the
+  person has picked another. When Codex listed other threads, this one has ended.
 - Next is the image's last session, the one its pin comments go to
   (`live-comments.md`, `AppDelegate.lastSession`), so the bar and the popover name the same
   session (Pete, 2026-11-27). It is the session that showed the image, when the image opened from a

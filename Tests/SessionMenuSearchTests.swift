@@ -106,8 +106,11 @@ final class SessionMenuSearchTests: XCTestCase {
         let one = session("pdk one", used: 1, now: now), two = session("pdk two", used: 2, now: now), late = session("pdk", used: 3, now: now)
         func menu(_ list: AgentDestination...) -> SessionMenu.Menu { SessionMenu.menu(list, destination: nil, now: now) }
         var at = try XCTUnwrap(AtSearch(typedAt: 0, in: "@", image: 1, menu: menu(one, two)))
-        XCTAssertEqual(at.highlightedRow?.id, one.id)
+        XCTAssertNil(at.highlightedRow, "an @ alone names nobody")
+        at.sessionsChanged(to: menu(one, two, late))
+        XCTAssertNil(at.highlightedRow)
         at.search("pdk", in: menu(one, two))
+        XCTAssertEqual(at.highlightedRow?.id, one.id)
         at.moveHighlight(by: -1)
         XCTAssertEqual(at.highlightedRow?.id, one.id)
         at.moveHighlight(by: 1)

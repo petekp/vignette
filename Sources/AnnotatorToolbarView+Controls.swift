@@ -220,7 +220,7 @@ extension ToolbarView {
         .padding(Self.slop.negated)
         .fixedSize()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onTargetFrame($0) }
-        .modifier(TipSpot(control: .target, text: row?.tooltip ?? Self.chooseSessionTip, hover: tip))
+        .modifier(TipSpot(control: .target, text: row?.tooltip ?? (model.listing.list.isEmpty ? Self.chooseSessionTip : nil), hover: tip))
     }
 
     func targetNameWidth(_ target: AgentDestination?) -> CGFloat {

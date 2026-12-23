@@ -38,8 +38,46 @@ extension SessionMenu {
 
     /// The words search looks for in `query`, folded: hyphens and underscores part them as spaces do.
     /// None means the query searches for nothing, and the menu shows its usual rows.
-    static func searchWords(in query: String) -> [String] {
-        fold(query).split { $0.isWhitespace || $0 == "-" || $0 == "_" }.map(String.init)
+    static func searchWords(in query: String) -> [String] { wordsAsTyped(in: query).map { fold(String($0)) } }
+
+    private static func wordsAsTyped(in query: String) -> [Substring] {
+        query.split { $0.isWhitespace || $0 == "-" || $0 == "_" }
+    }
+
+    /// A whole session title that a query starts with.
+    struct LeadingTitle {
+        /// The running sessions with that title, the one Return picks for it first.
+        let rows: [Row]
+        /// Where the title ends in the query.
+        let end: String.Index
+        /// The query is still the start of a longer title.
+        let mayGoOn: Bool
+    }
+
+    /// The longest title that `query` starts with at its first character, or nil when it starts with
+    /// none. A space or a line break follows the title, or nothing does. A row that starts a session has no title of its own.
+    static func leadingTitle(of query: String, in menu: Menu) -> LeadingTitle? {
+        let typed = wordsAsTyped(in: query), folded = typed.map { fold(String($0)) }
+        guard typed.first?.startIndex == query.startIndex else { return nil }
+        let everyone = menu.everyone.flatMap(\.rows)
+        let whole = everyone.filter { !$0.destination.startsProcess }.flatMap(titles(of:)).filter { title in
+            guard !title.isEmpty, folded.starts(with: title) else { return false }
+            let end = typed[title.count - 1].endIndex
+            return end == query.endIndex || query[end].isWhitespace
+        }
+        guard let title = whole.max(by: { $0.count < $1.count }) else { return nil }
+        let rows = matching(title.joined(separator: " "), in: menu, stateToo: false).flatMap(\.rows)
+            .filter { !$0.destination.startsProcess && titles(of: $0).contains(title) }
+        let mayGoOn = everyone.flatMap(titles(of:)).contains { longer in
+            longer.count > title.count && longer.count >= folded.count && longer.starts(with: folded.dropLast())
+                && longer[folded.count - 1].hasPrefix(folded[folded.count - 1])
+        }
+        return LeadingTitle(rows: rows, end: typed[title.count - 1].endIndex, mayGoOn: mayGoOn)
+    }
+
+    /// The words of a row's title, and of its title without the suffix that tells equal titles apart.
+    private static func titles(of row: Row) -> [[String]] {
+        [searchWords(in: row.title), searchWords(in: Filer.titleParts(of: row.destination).title)]
     }
 
     /// The words a row shows at its right edge, or nil when it shows none.

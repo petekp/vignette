@@ -14,7 +14,8 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   destination and goes where the bar's filled button sends. The bar is tools, one divider, then what
   `ToolbarOffer` says the image offers: Copy alone when there is no session to send to and none can
   be started; Copy and the target with nothing chosen, whose menu lists the sessions that can be
-  started, when none runs; Copy, the target, a message field and Send; or the message field and
+  started, when none runs, or when Codex
+  listed nothing and the card's unsent words were for a Codex thread (`send-start.md`); Copy, the target, a message field and Send; or the message field and
   Reply on a card that names the session it came from (an agent's reply, or a push with `session=`).
   Reply is unavailable while there is no message and the drawing is exactly what the agent sent
   (`Model.nothingToReply`, `Model.drawingAsSent`, which the editor's `onChange` updates on every

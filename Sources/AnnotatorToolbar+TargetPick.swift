@@ -22,13 +22,15 @@ extension AnnotatorToolbar {
     }
 
     /// Send goes to `destination` from here on, and the message field has the keys, with its caret at
-    /// `place`, or after the words.
-    func choose(_ destination: AgentDestination, menuLine: String?, caretAt place: Int = .max) {
+    /// `place`, or after the words. With nil the field keeps its keys and caret as they are.
+    func choose(_ destination: AgentDestination, menuLine: String?, caretAt place: Int? = .max) {
         Log.write("[send] picked \(destination.address.description) project=\(destination.detail) role=\(destination.role ?? "none")")
         if let menuLine { Log.write(menuLine) }
+        // A session listed later must not take this pick's place because an earlier `@` names it.
+        endSearch()
         // Before the pick changes the offer, which may offer the field the keys as on open.
         onPick?(destination)
         withAnimation(Anim.spring(0.35 * Settings.shared.motionScale)) { model.pick(destination) }
-        typeInMessage(caretAt: place)
+        if let place { typeInMessage(caretAt: place) }
     }
 }

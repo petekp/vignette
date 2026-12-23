@@ -75,19 +75,38 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
 - That list is Vignette's own window (`SessionList`), not the target's `NSMenu`, because a menu takes
   the keyboard and highlights no row while its search is typed in. The field keeps the keyboard and
   the words stay in the message. The best match is highlighted after every letter, and it is the row
-  Return picks. The list draws the menu's own items (`SessionMenu.item`) at the places AppKit gives
+  Return picks. After an `@` alone no row is highlighted until a letter or an arrow (Pete, 2026-12-23). The list draws the menu's own items (`SessionMenu.item`) at the places AppKit gives
   them, without the search field or the projects' submenus. With only an `@` it lists the menu's top rows.
 - While the list is open (`AnnotatorToolbar.searchKeyDown`):
   - Return, with Shift or without, Cmd+Return and Send pick the highlighted session, take the `@` and its words out, and
     send to it (`sendFromMessage`). With none highlighted they beep and send nothing.
   - Tab, or a click on a row, picks and leaves the caret where the `@` was.
-  - Up and Down move the highlight until the next letter. The pointer only lightens a row, so Return
-    never follows it.
+  - Up and Down move the highlight until the next letter, or for as long as the words start with the
+    title of the row they chose. The pointer only lightens a row, so Return never follows it.
   - Esc closes the list and keeps the words. So do a space straight after the `@`, a space typed when
     no session matches, a line break, the caret leaving the words, and the panel losing the keys
     (`AtSearch.ends`, `AtSearch.words`). "@2x icons" can be typed straight through.
   - An edit that makes the words match a session again opens the list again, as when "@inbxo " is
-    corrected (`closedSearches`). After Esc, a pick or the panel losing the keys it stays closed.
+    corrected (`closedSearches`). After Esc, a pick or the panel losing the keys it stays closed,
+    and its words name nobody.
+  - A session's whole title, a space and the message's first letter pick that session without Tab
+    (`AtSearch.namedSession`; Pete, 2026-12-23). The bar shows it, the `@`, the title and the space
+    leave the message, and every other letter and the caret stay. "@inbox please fix this" goes to
+    Inbox. So does a line break after the title.
+    - Only a whole title straight after the `@` names a session, and the longest one that fits, so "@media query" stays plain
+      words. The pick waits while the words may still become a longer title: "@inbox mo" with a
+      session called "Inbox mods". A match in a row's details or header does not hold it back, or
+      "@inbox fix" and Return could go to a session whose details mention both words.
+    - The suffix that tells equal titles apart need not be typed. Of the sessions with one title, the
+      pick is the one an arrow chose, else the highlighted one, else the one Return picks for the title alone.
+    - A row that starts a session is never named, since only a person's pick starts one.
+    - The pick waits a turn, or for the next key, because the text view may be part way through an
+      insertion. It waits for a composed word to end, and for the caret to leave the
+      title, which may still be under correction. Return makes a waiting pick before it sends
+      (`pickNamedSession`).
+    - Words typed before their session is listed pick it once it is, while the caret is still in them.
+      A session picked another way in between stays (`choose` ends the search).
+    - Undo after the pick brings the `@` and the title back as plain words. The target stays.
   - When the sessions change, the highlight stays on its session, since Return may be on its way. Only
     a session whose title is the words takes it, and not from a row an arrow chose. When the
     highlighted session closes, none is highlighted until the next letter or arrow

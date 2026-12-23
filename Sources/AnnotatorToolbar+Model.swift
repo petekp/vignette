@@ -92,6 +92,8 @@ extension AnnotatorToolbar {
             messageOnOpen = message
             self.message = message
         }
+        /// The person changed the message since the image opened, or put the keys in its field.
+        private var isWritingMessage: Bool { message != messageOnOpen || keyed && !tookKeysOnOpen }
         /// The words being typed in the message search for a session (`AtSearch`).
         @Published var searching = false
         /// The bar's panel holds the keys, which it does only while the message field is typed in.
@@ -140,7 +142,8 @@ extension AnnotatorToolbar {
 
 
         var offer: ToolbarOffer {
-            ToolbarOffer(replyTo: replyTo, destinations: listing.list, listed: listing.complete, target: target, startable: listing.startable)
+            ToolbarOffer(replyTo: replyTo, destinations: listing.list, listed: listing.complete, target: target, startable: listing.startable,
+                         asksForPick: listing.asksForPick)
         }
 
         /// Called with the offer each time it changes, whatever changed it: an answer, a new image or a pick.
@@ -198,7 +201,9 @@ extension AnnotatorToolbar {
                 target = answer.pick
                 return
             }
-            let gone = answer.complete && target.map { current in !list.contains { $0.id == current.id } } == true
+            // The bar has no message field without a target, and the letters typed next would be lost.
+            let keepsForTyping = answer.asksForPick && target?.address == unsentPick && isWritingMessage
+            let gone = answer.complete && !keepsForTyping && target.map { current in !list.contains { $0.id == current.id } } == true
             guard target == nil || gone, answer.decided else { return }
             target = answer.pick
         }

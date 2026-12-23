@@ -99,7 +99,7 @@ The offer is recomputed whenever `replyTo`, `listing` or `target` changes. `Tool
 |---|---|
 | `replyTo` is set, and not (`listed`, Claude, and absent from the list) | `reply(replyTo)` |
 | `target` is set | `send(target)` |
-| `listed` and `startable` is not empty | `choose` |
+| `listed`, and `startable` is not empty, or `listing.asksForPick` and the list is not empty | `choose` |
 | otherwise | `copy` |
 
 **Invariants**

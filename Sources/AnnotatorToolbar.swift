@@ -68,6 +68,8 @@ final class AnnotatorToolbar {
     private var messageReader: AnyCancellable?
     /// The `@`s of this message whose list closed, which an edit to their words may open again.
     var closedSearches: [AtSearch] = []
+    /// The `@` after which the message names a session, while its pick waits (`pickNamedSession`).
+    var namePending: AtSearch?
     /// The key before was a Tab that picked a session.
     var pickedByTab = false
     /// Where `place` last put the bar, so a bar whose contents change width can centre again.
