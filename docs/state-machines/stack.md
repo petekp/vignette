@@ -68,14 +68,14 @@ Owner: `ThumbnailController.shiftUp`. Tests: none.
 
 Inserts a card into the open stack without animating the layout change; the new card slides in after the old ones are lifted back.
 
-**States**: `model.entering` (`StackModel.swift`), `model.lift`, `model.liftFraction` (`StackModel.swift`), `model.offscreen`, `shift` (`ThumbnailController.swift`), `model.scroll`.
+**States**: `model.entering` (`StackModel.swift`), `model.lift`, `model.liftLeft` (`StackModel.swift`), `model.offscreen`, `model.scroll`.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| visible stack | `shiftUp` | card inserted at 0, `setLifts`: `lift` set for every old card and `liftFraction = 1`, `scroll = 0` | synchronous |
-| next turn | `first` | card removed from `offscreen` | then `withAnimation`: `liftFraction = 0`, `removeOverflow()`, `relayout()`; `lift` keeps its values, drawn times 0 |
+| visible stack | `shiftUp` | card inserted at 0, `addLifts`: every old card gets a part of its `lift` for the move, and that part of `liftLeft` is 1; `scroll = 0` | synchronous |
+| next turn | `first` | card removed from `offscreen` | then `withAnimation`: `liftLeft = 0`, `removeOverflow()`, `relayout()`; `lift` keeps its values, drawn times 0 |
 | after `shiftUpDuration` | clear | `entering` cleared if still this card | — |
 
 **Invariants**
@@ -85,7 +85,7 @@ Inserts a card into the open stack without animating the layout change; the new 
 
 **Late and concurrent answers**
 
-- The `entering` clear compares ids. A second insert adds to the first's remaining lift through `liftLeft`. `present` recomputes lifts for kept cards.
+- The `entering` clear compares ids. A second insert takes a part of its own, and the first's runs out under it. `present` lifts kept cards the same way.
 
 ### UndoTimeline (explicit)
 
@@ -249,22 +249,24 @@ Owner: `StackAreaReader.swift`. Tests: none.
 
 Reads where the Dock's tiles are, so the column steps around them. The read can fail while the Dock is starting.
 
-**States**: `dockTiles` (the last good read), `dockRetry`, `dockReadsLeft`.
+**States**: `dockTiles` (the last good read), `askedOn` (the screen the main thread last waited on), `isAsking` (a read off the main thread is out), `dockRetry`, `dockReadsLeft`.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `read` (every `layoutPanel`), read fails | `dockTiles` kept | schedule one retry in 0.5 s, at most 8 per presentation |
-| any | `read` succeeds | `dockTiles` updated | cancel the pending retry |
-| any | `presented` (when `visible` becomes true) | `dockReadsLeft` reset | — |
+| not visible, or `askedOn` is another screen | `read` (every `layoutPanel`) | `askedOn` = this screen | the Dock is read on the main thread |
+| visible, `askedOn` is this screen | `read` | `isAsking` | the last answer is used and the Dock is asked off the main thread |
+| `isAsking` | the answer, tiles moved | `dockTiles` updated | cancel the pending retry; `relayout` when visible |
+| any | a read fails | `dockTiles` kept | schedule one retry in 0.5 s, at most 8 per presentation |
+| any | a read succeeds | `dockTiles` updated | cancel the pending retry |
+| any | `presented` (when `visible` becomes true) | `dockReadsLeft` reset, `askedOn` nil | — |
 | retry fires | not visible | — | dropped |
-| retry fires | Dock answers | — | `relayout` |
-| retry fires | Dock silent | — | schedule again |
+| retry fires | visible | `isAsking` | the Dock is asked off the main thread |
 
 **Invariants**
 
-- At most one retry is pending (`dockRetry == nil` before scheduling). Checked by: nothing.
+- At most one retry is pending (`dockRetry == nil` before scheduling), and at most one read is out (`isAsking`). Checked by: nothing.
 
 **Late and concurrent answers**
 

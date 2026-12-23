@@ -43,14 +43,16 @@ final class ThumbnailController {
         set { model.drags = newValue }
     }
 
-    private let panel = ThumbnailPanel()
+    let panel = ThumbnailPanel()
     /// Who has the keys, the backdrop, the watch for a click outside and the focus going back: only
     /// through events sent here (`CornerPresentation`).
     lazy var keys = CornerKeys(panel: panel, screen: { [unowned self] in self.screen })
     private let dim = DimPanel()
-    private let flights = TransitionLayer()
+    let flights = TransitionLayer()
     let model = StackModel()
     let timeline = UndoTimeline()
+    /// The pictures of deleted cards on their way off the stack and back (`ThumbnailController+Peel.swift`).
+    let peels = PeelStage()
     let older = OlderShots()
     let pictures = CardPictures()
     private var hosting: NSHostingView<StackView>!
@@ -69,16 +71,17 @@ final class ThumbnailController {
             else { areaReader.presented() }
         }
     }
-    private var dismissGeneration = 0
+    var dismissGeneration = 0
     private var shrinkGeneration = 0
     private var stitchGeneration = 0
-    private lazy var sweep = StackSweep(
+    lazy var sweep = StackSweep(
         model: model, screen: { [unowned self] in self.screen },
         column: { [unowned self] in
-            StackSweep.Column(layout: self.layout, cards: self.cardSizes, contentHeight: self.drawnContentHeight, maxScroll: self.maxScroll)
+            StackSweep.Column(layout: self.layout, cards: self.slotSizes, contentHeight: self.drawnContentHeight, maxScroll: self.maxScroll)
         },
         isVisible: { [unowned self] in self.visible }, selected: { [unowned self] in self.keys.send(.selected) },
-        relayout: { [unowned self] in self.relayout() })
+        relayout: { [unowned self] in self.relayout() },
+        scrolled: { [unowned self] step in peels.scroll(by: step, Set(model.slots.map(\.id))) })
     private lazy var swipe = StackSwipeDriver(model: model, screen: { [unowned self] in self.screen }) { [unowned self] in self.dismiss(by: .swipe) }
     /// The one owner of the annotation run, its queue included. Only `handle` writes it; see AnnotationRun.
     private(set) var run = AnnotationRun()
@@ -110,6 +113,7 @@ final class ThumbnailController {
         panel.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         panel.timeline = timeline
         connectTimeline()
+        connectPeels()
         keys.perform = { [weak self] effect in self?.perform(effect) }
         keys.changed = { [weak self] old, new in self?.presentationChanged(from: old, to: new) }
         flights.onPress = { [weak self] id, event in self?.flightPressed(id, event) }
@@ -129,7 +133,7 @@ final class ThumbnailController {
                 return
             }
             // Where the card is now, before opening it narrows the stack or takes it out of the column.
-            let slot = self.cardFrame(of: card)
+            let slot = self.drawnFrame(of: card)
             // A click picks the next image by hand, so it replaces whatever the queue had left.
             if self.run.isActive { self.send(.annotate([card.shot.key])); self.swallowSecondClick(on: slot); return }
             if self.model.inSelectionMode { self.toggle(card) }
@@ -177,16 +181,20 @@ final class ThumbnailController {
         guard visible else { return }
         if pinnedDisplay != nil { pinnedDisplay = screen.displayNumber }
         Log.write("[screen] changed; relayout on \(screen.localizedName)")
+        settlePeels()
+        peels.ready(over: panel, on: screen)
         relayout()
         keys.refreshBackdrop(on: screen)
     }
 
     private lazy var areaReader = StackAreaReader(isVisible: { [unowned self] in self.visible },
                                                   relayout: { [unowned self] in self.relayout() })
-    private var area: StackArea { areaReader.area }
+    var area: StackArea { areaReader.area }
 
     /// The cards as they are drawn now: at the stack's full width, or narrowed for the annotator.
     var cardSizes: [NSSize] { model.cardSizes(in: layout) }
+    /// The drawn column's slots, the gaps deleted cards hold open included.
+    var slotSizes: [NSSize] { model.slotSizes(in: layout) }
     var ui: UITweaks { Settings.shared.motionUI }
     var layout: StackLayout { StackLayout.current.at(widthScale: model.widthScale) }
     private var showsStrip: Bool { model.isStack && model.inSelectionMode }
@@ -196,8 +204,8 @@ final class ThumbnailController {
     /// the panel's window must not be resized while a session is running.
     private var stripFrame: NSRect? {
         guard !model.annotating else { return nil }
-        guard showsStrip, let strip = layout.stripPlacement(rows: Config.stripRows.count, selection: model.selectedIndices(),
-                                                            cards: cardSizes,
+        guard showsStrip, let strip = layout.stripPlacement(rows: Config.stripRows.count, selection: model.selectedSlots(),
+                                                            cards: slotSizes,
                                                             scroll: model.scroll, viewport: model.viewport) else { return nil }
         let reveal = layout.stripReveal(rows: StackLayout.stripRows)
         return layout.stripFrame(strip, panelFrame: panel.frame, scroll: model.scroll, reveal: reveal, safeBottom: area.safeBottom)
@@ -226,7 +234,7 @@ final class ThumbnailController {
                              "shown": model.shown[card.id].map(Self.shownJSON) as Any]
                 },
                 "selected": model.selectedCards().map(\.shot.key.path),
-                "queue": run.queue.map(\.path), "showsWaiting": showQueue.waiting.count, "dimsUnshown": model.dimsUnshown,
+                "queue": run.queue.map(\.path), "showsWaiting": showQueue.waiting.count, "dimsUnshown": model.dimsUnshown, "gaps": model.gaps.count,
                 "focused": model.cards.first { $0.id == model.focused }?.shot.key.path as Any,
                 "hovered": model.cards.first { $0.id == model.hoveredCard }?.shot.key.path as Any,
                 "key": panel.isKeyWindow,
@@ -460,7 +468,7 @@ final class ThumbnailController {
             let marks = marks(drawing, on: cards[index])
             if marks !== cards[index].marks { cards[index].marks = marks; changed = true }
         }
-        if changed { model.cards = cards }
+        if changed { model.cards = cards; redrawPeels(drawings.keys) }
         guard let card = sessionCard, let drawing = drawings[card.shot.key] else { return }
         sessionCard?.marks = model.cards.first { $0.id == card.id }.map(\.marks) ?? marks(drawing, on: card)
     }
@@ -521,6 +529,7 @@ final class ThumbnailController {
         send(.remove(shots.map(\.key).sorted()))
         for card in model.cards where urls.contains(card.shot.url) { flights.end(id: card.id) }
         sweep.end()
+        if peel(urls) { return }
         // When no card would be left, they slide out with the panel rather than vanish, and the
         // slide-out's end takes them out. A panel already sliding out is left to that end too.
         if !visible || model.cards.allSatisfy({ urls.contains($0.shot.url) }) { dismiss(by: .removed); return }
@@ -592,7 +601,7 @@ final class ThumbnailController {
             let drawing = card.marks?.drawing
             let scale = drawing.map { max(cardTextScale(card.size, $0.pixels), cardTextScale(result.size, $0.pixels)) } ?? 0
             return (id: card.id, image: flightImages.image(for: card), marks: flightMarks(drawing, scale: scale, adopting: [card.marks]),
-                    from: cardFrame(of: card))
+                    from: drawnFrame(of: card))
         }
         let ids = Set(cards.map(\.id))
         model.forming.formUnion(ids)
@@ -689,10 +698,9 @@ final class ThumbnailController {
         leaveTimer?.invalidate()
         // A stitch still converging ends with the stack: its pieces stop where they are, and the
         // new card, an empty slot while its image was in the layer, slides out with the column.
-        if !model.forming.isEmpty {
-            for id in model.forming { flights.end(id: id) }
-            model.forming = []
-        }
+        let peeling = peels.turnAway()
+        for id in model.forming.subtracting(peeling) { flights.end(id: id) }
+        if model.forming != peeling { model.forming = peeling }
         // An image still flying home from the editor leaves too.
         for card in model.cards where card.id != annotating?.id && model.outCards.contains(card.id) && flights.isFlying(card.id) {
             leaveWithColumn(card, to: layout.offscreen(cardFrame(of: card)), marks: flights.marks(of: card.id))
@@ -712,14 +720,18 @@ final class ThumbnailController {
             guard let self, self.dismissGeneration == gen, !self.visible else { return }
             self.panel.orderOut(nil)
             self.model.removeCards { _ in true }
+            self.model.dropGaps()
             self.model.clearSelection()
             self.model.offscreen = []
             self.model.outCards = []
             self.model.forming = []
+            self.model.unbuilt = []
+            self.model.selectionEntrance = nil
             self.model.slidingOut = false
             self.model.scroll = 0
             self.swipe.reset()
             self.pinnedDisplay = nil
+            self.peels.stackGone()
             self.keys.send(.slidOut)
         }
     }
@@ -755,7 +767,7 @@ final class ThumbnailController {
         // the next one. The card leaving is still drawn at the width the stack had, so it flies from
         // the slot it has now.
         let leaving = preparedCard(in: effects)
-        let slot = leaving.map { cardFrame(of: $0) }
+        let slot = leaving.map { drawnFrame(of: $0) }
         if leaving != nil || releasesRoom(effects) { makeRoom(for: leaving) }
         for effect in effects { follow(effect) { perform(effect, leaving: slot) } }
         // A press held for, or handed to, an image that is no longer on its way in or in the editor.
@@ -818,8 +830,8 @@ final class ThumbnailController {
             flights.annotatorStoppedDrawing()   // it draws this image from here, so not the one leaving
             shownCardOpens(card, opening: opening)
             onAnnotatorPrepare?(card.shot, opening, target, annotatorRoom(for: card))
-            var from = slot ?? cardFrame(of: card)
-            if model.offscreen.contains(card.id) { from = layout.offscreen(from) }
+            var from = slot ?? drawnFrame(of: card)
+            if stopsPeel(of: card) || model.offscreen.contains(card.id) { from = layout.offscreen(from) }
             // A capture starts where it was taken, looking like the screen there. The flight is
             // drawn on one screen, so a capture on another one starts at its card. A window's
             // shadow may run past the screen's edge, where the flight is cut off as the shadow was.
@@ -979,9 +991,9 @@ final class ThumbnailController {
     /// Hovers the card that has just landed when the pointer is on it, and only then. Its flight
     /// covered the slot, and a pointer that moved over the flight gave the stack a hover exit
     /// wherever the pointer was, so the stack's own hover state says nothing about this card.
-    private func hover(landing card: Card) {
+    func hover(landing card: Card) {
         let point = NSEvent.mouseLocation
-        let over = cardFrame(of: card).contains(point)
+        let over = drawnFrame(of: card).contains(point)
             && NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)) != nil
         if over { model.hoveredCard = card.id } else if model.hoveredCard == card.id { model.hoveredCard = nil }
     }
@@ -1014,7 +1026,7 @@ final class ThumbnailController {
         editor.adopt(from: flying)
     }
 
-    private func cardFrame(of card: Card) -> NSRect {
+    func cardFrame(of card: Card) -> NSRect {
         guard let index = model.cards.firstIndex(where: { $0.id == card.id }) else { return annotationFrame }
         return cardFrame(index)
     }
@@ -1028,7 +1040,7 @@ final class ThumbnailController {
 
     /// The column's height as it is drawn now, at the stack's width scale. `layoutPanel` sizes the
     /// panel from the full-width height instead, so a narrowed stack keeps the panel it comes back to.
-    var drawnContentHeight: CGFloat { layout.contentHeight(cards: cardSizes) }
+    var drawnContentHeight: CGFloat { layout.contentHeight(cards: slotSizes) }
 
     var maxScroll: CGFloat { max(0, drawnContentHeight - model.viewport) }
 
@@ -1045,6 +1057,7 @@ final class ThumbnailController {
         let next = min(maxScroll, max(0, model.scroll + delta))
         guard next != model.scroll else { return columnMoved(towardOlder: delta > 0) }
         holdHover()
+        peels.scroll(by: next - model.scroll, Set(model.slots.map(\.id)))
         model.scroll = next
     }
 
@@ -1074,9 +1087,9 @@ final class ThumbnailController {
         guard visible else { return }
         let point = NSEvent.mouseLocation
         let overThisApp = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)) != nil
-        let under = overThisApp ? layout.cardIndex(at: point, sizes: cardSizes, panelFrame: panel.frame,
+        let under = overThisApp ? layout.cardIndex(at: point, sizes: slotSizes, panelFrame: panel.frame,
                                                     scroll: model.scroll, safeBottom: area.safeBottom) : nil
-        let id = under.map { model.cards[$0].id }
+        let id = under.flatMap { model.slots[$0].index }.map { model.cards[$0].id }
         if model.hoveredCard != id { model.hoveredCard = id }
     }
 
@@ -1092,13 +1105,14 @@ final class ThumbnailController {
 
     private func replaceImage(of card: Card, with image: NSImage?) {
         model.cards = model.cards.map { $0.id == card.id ? $0.with(image: image) : $0 }
+        redrawPeels([card.shot.key])
     }
 
     /// A card appears at once; if its thumbnail is not cached yet it arrives a moment later. A file
     /// that is not downloaded is never read here: its card takes the shape kept for it, or the
     /// screen's until iCloud's thumbnail arrives, and a screenshot is downloaded in the background
     /// for the editor. A recording is not downloaded, and its badge shows no length.
-    func makeCard(_ shot: Screenshot, lookup: Thumbnailer.Lookup? = nil, caches: Bool = true) -> Card? {
+    func makeCard(_ shot: Screenshot, id: UUID = UUID(), lookup: Thumbnailer.Lookup? = nil, caches: Bool = true) -> Card? {
         guard !isLeaving(shot.key) else { return nil }
         let header: Thumbnailer.Header
         var notDownloaded = false
@@ -1112,7 +1126,7 @@ final class ThumbnailController {
         let size = layout.cardSize(for: header.size)
         let maxPixel = notDownloaded ? cloudThumbnailPixels : thumbnailPixels(size: size, pointSize: header.size)
         let space = screenSpace
-        let card = Card(id: UUID(), shot: shot, image: Thumbnailer.cached(at: shot.url, maxPixel: maxPixel, space: space),
+        let card = Card(id: id, shot: shot, image: Thumbnailer.cached(at: shot.url, maxPixel: maxPixel, space: space),
                         pointSize: header.size, size: size, agent: Agent.of(shot.url), sender: Agent.sender(of: shot.url), duration: header.duration,
                         sent: sent(of: shot.url), asks: DecisionCard.asks(at: shot.url))
         if card.image == nil {
@@ -1173,16 +1187,20 @@ final class ThumbnailController {
         // panel's top edge moved at once while the cards sprang, and the cards on screen jumped.
         var still = Transaction()
         still.disablesAnimations = true
+        let before = slotBottoms().filter { kept.contains($0.key) }
+        peels.drop(keepsLoose: true)
         withTransaction(still) {
             flights.endAll(except: kept)
+            model.dropGaps()
             model.entering = nil
             if let hovered = model.hoveredCard, !kept.contains(hovered) { model.hoveredCard = nil }
             model.clearSelection()
             model.outCards.formIntersection(kept)
             model.forming = []
+            model.unbuilt = []
+            model.selectionEntrance = nil
             model.focused = nil
             model.entranceRanks = [:]
-            model.setLifts([:])
             sweep.end()
             model.sweepCard = nil
             model.slidingOut = false
@@ -1197,8 +1215,6 @@ final class ThumbnailController {
         if !reusing {
             let ids = entranceOver?.kept ?? cards.map { _ in nil }
             let next = zip(cards, ids).map { card, id in id.flatMap { id in model.cards.first { $0.id == id } } ?? card }
-            let now = CACurrentMediaTime()
-            let lift = keptLift(to: next, kept: kept, at: now)
             withTransaction(still) {
                 model.removeCards { card in !next.contains { $0.id == card.id } }
                 model.cards = next
@@ -1206,14 +1222,14 @@ final class ThumbnailController {
                 if let entranceOver {
                     for (card, rank) in zip(next, entranceOver.ranks) { model.entranceRanks[card.id] = rank }
                 }
-                model.setLifts(lift)
+                lift(from: before, over: ui.shiftUpDuration)
             }
-            if !lift.isEmpty { springLifts(lift, from: now) }
+            springLifts(over: ui.shiftUpDuration)
         }
         visible = true
         layoutPanel(shrinkLater: false, animated: false)
         keepPictures()
-        if ordersPanel { flights.orderIn(panel) }
+        if ordersPanel { flights.orderIn(panel); peels.ready(over: panel, on: screen) }
         // The offscreen state must be committed before it is cleared, or nothing animates: next run loop turn.
         if entrance == .slide {
             DispatchQueue.main.async { [weak self] in
@@ -1223,26 +1239,6 @@ final class ThumbnailController {
         }
     }
 
-    /// Cards of files put back in the folder come back to the open stack where they were in
-    /// `column`, on `shiftUp`'s motion (`docs/rules/undo-timeline.md`).
-    func putBack(_ shots: [Screenshot], in column: [ScreenshotKey]) {
-        guard visible, model.isStack else { return }
-        let returning = shots.filter { card(for: $0) == nil }.compactMap { makeCard($0) }
-        guard !returning.isEmpty else { return }
-        var next = model.cards
-        for card in returning { next.insert(card, at: UndoTimeline.place(of: card.shot.key, in: column, among: next.map(\.shot.key))) }
-        let ids = returning.map(\.id)
-        dismissGeneration += 1
-        sweep.end()
-        shiftUp(to: next, entering: ids, scrollsHome: false)
-        keepPictures()
-        if ids.count > 1 || model.inSelectionMode { model.setSelection(next.reversed().map(\.id).filter(ids.contains)) }
-        model.focused = next.first { ids.contains($0.id) }?.id
-        relayout()
-        revealFocused()
-        Log.write("[stack] put back cards=\(ids.count)")
-    }
-
     /// A card joins the bottom of the visible column and slides in.
     func insert(_ card: Card, entrance: Entrance = .slide) {
         guard !model.cards.contains(where: { $0.shot.url == card.shot.url }) else { return }
@@ -1250,7 +1246,7 @@ final class ThumbnailController {
         sweep.end()
         if entrance != .inPlace { _ = model.offscreen.insert(card.id) }
         model.slidingOut = false
-        if visible && !model.cards.isEmpty && entrance == .slide { return shiftUp(for: card) }
+        if visible && !model.slots.isEmpty && entrance == .slide { return shiftUp(for: card) }
         model.cards.insert(card, at: 0)
         removeOverflow()
         withAnimation(Anim.spring(ui.relayoutDuration)) { model.scroll = 0 }
@@ -1262,90 +1258,14 @@ final class ThumbnailController {
     /// Puts the panel on screen, under the flight layer, while the corner shows cards and the panel
     /// is not up yet: from a lone card's return until its flight home covers its slot (`returnCard`).
     /// Ordered after the layout, since a window shows at its current frame the moment it is ordered in.
-    private func orderPanelIn() {
+    func orderPanelIn() {
         guard visible, !panel.isVisible else { return }
         flights.orderBelow(panel)
-    }
-
-    /// How far below its slot in `new` each card in `kept` is drawn at `time`, so it starts where it
-    /// is: a card that stays changes slot only when a newer screenshot enters below it, and one
-    /// still rising from an insert carries on from there.
-    private func keptLift(to new: [Card], kept: Set<UUID>, at time: CFTimeInterval) -> [UUID: CGFloat] {
-        let newSizes = new.map { layout.drawn($0.size) }
-        var lift: [UUID: CGFloat] = [:]
-        for (index, card) in new.enumerated() where kept.contains(card.id) {
-            guard let was = model.cards.firstIndex(where: { $0.id == card.id }) else { continue }
-            let rise = layout.cardSpan(index: index, cards: newSizes).bottom - layout.cardSpan(index: was, cards: cardSizes).bottom
-            let drawn = liftLeft(card.id, at: time) + rise
-            if abs(drawn) > 0.5 { lift[card.id] = drawn }
-        }
-        return lift
-    }
-
-    /// The lifts just set spring to 0 on the next turn, on `ui.shiftUpDuration`'s spring. `first`
-    /// runs before the spring starts and `alongside` inside it.
-    private func springLifts(_ lift: [UUID: CGFloat], from time: CFTimeInterval,
-                             first: @escaping () -> Void = {}, alongside: @escaping () -> Void = {}) {
-        shift = (time, lift)
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            first()
-            withAnimation(Anim.spring(self.ui.shiftUpDuration)) {
-                self.model.liftFraction = 0
-                alongside()
-            }
-        }
-    }
-
-    /// When the lifts last sprang to 0, and what they were then, so a card joining while the others
-    /// are still shifting up adds to where they are drawn.
-    private var shift: (start: CFTimeInterval, lift: [UUID: CGFloat])?
-
-    /// One card joining a visible column. The others shift up on `ui.shiftUpDuration`'s spring, and
-    /// the card slides in as a lone thumbnail does once its slot is clear (`CardView.insertLead`).
-    /// The layout changes in one update with no animation, the panel's growth included, and every
-    /// card that was there is lifted back to where it was drawn; the lifts spring to 0 on the next
-    /// turn. Animated as a layout change instead, the panel's top edge moved at once while the
-    /// column's height sprang, so the cards jumped half a slot in one frame and the new card rode
-    /// the column's motion (`docs/stack-insert-2026-09-26.md`).
-    private func shiftUp(for card: Card) { shiftUp(to: [card] + model.cards, entering: [card.id], scrollsHome: true) }
-
-    /// `entering` join the column as `next`; with `scrollsHome` the column drops back from its scroll too.
-    private func shiftUp(to next: [Card], entering ids: [UUID], scrollsHome: Bool) {
-        let now = CACurrentMediaTime()
-        var lift = keptLift(to: next, kept: Set(model.cards.map(\.id)), at: now)
-        if scrollsHome { for old in model.cards { lift[old.id, default: 0] += model.scroll } }
-        layoutPanel(shrinkLater: false, animated: false) {
-            model.slidingOut = false
-            model.offscreen.formUnion(ids)
-            model.entering = ids.count == 1 ? ids[0] : nil
-            model.cards = next
-            model.setLifts(lift)
-            if scrollsHome { model.scroll = 0 }
-        }
-        orderPanelIn()
-        springLifts(lift, from: now, first: { [weak self] in if self?.steppedAside == false { self?.model.offscreen.subtract(ids) } }) { [weak self] in
-            // The oldest card leaves the top with its transition, once the column is moving.
-            guard let self else { return }
-            if self.removeOverflow() { self.relayout() }
-        }
-        // The card's slide reads `entering` when it starts, on the next turn.
-        DispatchQueue.main.asyncAfter(deadline: .now() + ui.shiftUpDuration) { [weak self] in
-            guard let self, let entering = self.model.entering, ids.contains(entering) else { return }
-            self.model.entering = nil
-        }
-    }
-
-    /// Where the lift of card `id` is drawn at `time`: what it was when the lifts last sprang, less
-    /// what `ui.shiftUpDuration`'s spring has covered since.
-    private func liftLeft(_ id: UUID, at time: CFTimeInterval) -> CGFloat {
-        guard let shift, let lift = shift.lift[id], ui.shiftUpDuration > 0 else { return 0 }
-        let covered = Spring(duration: ui.shiftUpDuration, bounce: 0).value(target: 1.0, time: time - shift.start)
-        return lift * CGFloat(max(0, 1 - covered))
+        peels.ready(over: panel, on: screen)
     }
 
     @discardableResult
-    private func removeOverflow() -> Bool { model.removeOverflow(over: older.columnLimit) }
+    func removeOverflow() -> Bool { model.removeOverflow(over: older.columnLimit) }
 
     func relayout() {
         guard visible else { return }
@@ -1357,7 +1277,7 @@ final class ThumbnailController {
     /// A fresh presentation applies the viewport at once: animated, its change overlaps the cards'
     /// entrance and bends their path, since the column frame's height and the slide land in the
     /// same transaction.
-    func layoutPanel(shrinkLater: Bool, animated: Bool, duration: Double? = nil, _ changes: () -> Void = {}) {
+    func layoutPanel(shrinkLater: Bool, animated: Bool, duration: Double? = nil, followsSlots: Bool = true, _ changes: () -> Void = {}) {
         var transaction = Transaction(animation: animated ? Anim.spring(duration ?? ui.relayoutDuration) : nil)
         transaction.disablesAnimations = !animated
         var viewport: CGFloat = 0
@@ -1365,20 +1285,23 @@ final class ThumbnailController {
             changes()
             // At the stack's full width, so a stack narrowed for the annotator keeps the panel it
             // will need when it comes back. The panel is transparent outside the column either way.
-            let content = layout.contentHeight(cards: model.cards.map(\.size))
+            let content = layout.contentHeight(cards: model.slots.map(\.card.size))
             areaReader.read(on: screen, layout: layout)
             viewport = layout.viewportHeight(content: content, area: area)
-            model.viewport = viewport
-            model.safeBottom = area.safeBottom
-            model.scroll = min(model.scroll, max(0, content - viewport))
+            // Each assignment has the column read again, even one of the same value.
+            let scroll = min(model.scroll, max(0, content - viewport))
+            if model.viewport != viewport { model.viewport = viewport }
+            if model.safeBottom != area.safeBottom { model.safeBottom = area.safeBottom }
+            if model.scroll != scroll { model.scroll = scroll }
         }
+        if followsSlots { followSlots(over: animated ? duration ?? ui.relayoutDuration : 0) }
         // The strip's room includes the reveal, so the labels coming out never resize the window.
         let target = layout.panelFrame(viewport: viewport, area: area, showsStrip: showsStrip,
                                        reveal: layout.stripReveal(rows: StackLayout.stripRows))
         shrinkGeneration += 1
         let grows = target.height >= panel.frame.height && target.width >= panel.frame.width
         if grows || !panel.isVisible || !shrinkLater {
-            panel.setFrame(target, display: true)
+            if target != panel.frame || !panel.isVisible { panel.setFrame(target, display: true) }
         } else {
             let gen = shrinkGeneration
             DispatchQueue.main.asyncAfter(deadline: .now() + ui.relayoutDuration + 0.1) { [weak self] in
@@ -1386,6 +1309,14 @@ final class ThumbnailController {
                 self.panel.setFrame(target, display: true)
             }
         }
+    }
+
+    /// Makes the panel as wide as the selection strip needs, before it shows one.
+    func widenForStrip() {
+        let wide = layout.panelFrame(viewport: model.viewport, area: area, showsStrip: true, reveal: layout.stripReveal(rows: StackLayout.stripRows))
+        guard wide.width > panel.frame.width else { return }
+        shrinkGeneration += 1
+        panel.setFrame(NSRect(x: wide.minX, y: panel.frame.minY, width: wide.width, height: panel.frame.height), display: true)
     }
 
     /// A lone thumbnail leaves the corner `seconds` from now. The newest news sets the time, so

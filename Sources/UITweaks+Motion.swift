@@ -11,6 +11,7 @@ extension UITweaks {
         u.relayoutDuration *= scale; u.shiftUpDuration *= scale; u.expandDuration *= scale; u.hoverRevealDuration *= scale
         u.shownDimFade *= scale
         u.dropDuration *= scale
+        u.peelDuration *= scale; u.peelUndoDuration *= scale; u.peelCloseDuration *= scale; u.peelRoomDuration *= scale
         u.introDuration *= scale
         u.checkSpinDuration *= scale; u.checkSpinDelay *= scale
         u.sendBadgeDelay *= scale

@@ -40,6 +40,9 @@ final class UndoTimeline {
     var movedEditor: Run?
     /// The files last sent to the Trash, while a step still holds them.
     weak var lastRemoval: Removal?
+    /// A Delete, its Undo or its Redo is changing the cards now, which peel (`docs/rules/peel.md`).
+    /// Stitch's changes to them do not.
+    private(set) var isDeleting = false
     /// How many steps each screenshot's history held to undo when it last left the editor. A file
     /// keeps at most `EditorHistory.maxSteps`, dropping the oldest, so one that opens with fewer
     /// moves every depth recorded for it down by as many.
@@ -74,7 +77,7 @@ final class UndoTimeline {
     /// away when none did.
     func trash(_ shots: [Screenshot]) {
         let column = columnBeforeMoves()
-        let removal = moveToTrash(shots, column: column) { [weak self] in self?.settled($0) }
+        let removal = moveToTrash(shots, column: column, deletes: true) { [weak self] in self?.settled($0) }
         guard removal.isMoving || !removal.gone.isEmpty else { return }
         record(.moveToTrash, .putBack(removal, column: column))
     }
@@ -145,6 +148,13 @@ final class UndoTimeline {
         push(Step(name: .closeDrawing, action: .draw, editor: nil, then: left))
     }
 
+    func changeCards(deletes: Bool, _ change: () -> Void) {
+        let was = isDeleting
+        isDeleting = deletes
+        change()
+        isDeleting = was
+    }
+
     // MARK: Keys and menu
 
     /// Cmd+Z. With nothing to undo, it beeps, as a disabled menu item's shortcut does.
@@ -170,7 +180,8 @@ final class UndoTimeline {
         step(redo: redo, repeated: repeated)
     }
 
-    func step(redo: Bool, repeated: Bool) {
+    /// `number` is the key's own when it has waited before.
+    func step(redo: Bool, repeated: Bool, waited number: Int? = nil) {
         look()
         switch next(redo: redo) {
         case .editor:
@@ -182,7 +193,7 @@ final class UndoTimeline {
             guard !repeated else { return }
             guard canRunNow(step) else { return beep() }
             let open = editor.open()
-            if case .putBack(let removal, _) = step.action, removal.isMoving { return wait(redo: redo, over: open, for: removal) }
+            if case .putBack(let removal, _) = step.action, removal.isMoving { return wait(redo: redo, over: open, for: removal, number: number) }
             if redo { take(&redoSteps, open) } else { take(&undoSteps, open) }
             begin(Run(step: step, redoing: redo, editor: open))
         case .nothing:
@@ -303,7 +314,9 @@ final class UndoTimeline {
             return push(Step(name: name, action: action, editor: shown, then: shown))
         }
         let back = Step(name: name, action: action, editor: run.step.then, then: run.step.editor)
-        if run.redoing { undoSteps.append(back) } else if !run.redoEnded { redoSteps.append(back) }
+        if run.redoing { undoSteps.append(back) }
+        else if !run.redoEnded { redoSteps.append(back) }
+        else { run.redoEndedBy?.redoBefore.append(back) }
     }
 
     /// A new step. While a key waits or its step is under way, the new step waits behind it.
@@ -313,15 +326,19 @@ final class UndoTimeline {
     }
 
     func add(_ step: Step) {
-        if case .putBack(let removal, _) = step.action, removal.isMoving { removal.redoBefore = redoSteps }
         undoSteps.append(step)
-        endRedo()
+        guard case .putBack(let removal, _) = step.action, removal.isMoving else { return endRedo() }
+        removal.redoBefore = redoSteps
+        endRedo(by: removal)
     }
 
-    /// A new step ends what could be redone, and what a late Undo would have left to redo.
-    private func endRedo() {
+    /// A new step ends what could be redone, and what a late Undo would have left to redo. A Delete
+    /// whose files are moving, `removal`, gives both back when none of them goes.
+    private func endRedo(by removal: Removal? = nil) {
         redoSteps = []
-        late?.redoEnded = true
+        guard let late else { return }
+        if removal == nil || !late.redoEnded { late.redoEndedBy = removal }
+        late.redoEnded = true
     }
 
     /// Opens the screenshot `step` leaves in the editor, or closes the one there.

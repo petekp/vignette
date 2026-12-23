@@ -27,6 +27,8 @@ extension UndoTimeline {
         var refused = false
         /// A step was made while its files moved, late, so what it undid can't be redone.
         var redoEnded = false
+        /// The Delete that ended it, while its files may still stay.
+        weak var redoEndedBy: Removal?
 
         init(step: Step, redoing: Bool, editor: EditorPlace?) {
             (self.step, self.redoing, self.editor) = (step, redoing, editor)
@@ -43,11 +45,12 @@ extension UndoTimeline {
     // MARK: Waiting
 
     /// Keeps a key until files have moved, those of `removal` when it undoes that Delete.
-    func wait(redo: Bool, over place: EditorPlace?, for removal: Removal? = nil) {
-        keysWaited += 1
-        let number = keysWaited
-        waiting.insert(.key(redo: redo, editor: place, after: removal, number: number), at: removal == nil ? waiting.count : 0)
-        afterPatience { $0.giveUp(on: number) }
+    /// A key that waits again keeps its `number`, and with it the time it gives up.
+    func wait(redo: Bool, over place: EditorPlace?, for removal: Removal? = nil, number: Int? = nil) {
+        if number == nil { keysWaited += 1 }
+        let own = number ?? keysWaited
+        waiting.insert(.key(redo: redo, editor: place, after: removal, number: own), at: removal == nil ? waiting.count : 0)
+        if number == nil { afterPatience { $0.giveUp(on: own) } }
     }
 
     /// Key `number` has waited too long for the person to expect it still. It goes with the keys pressed
@@ -101,10 +104,10 @@ extension UndoTimeline {
                 let step = undoSteps[index]
                 undoSteps.removeSubrange(index...)
                 begin(Run(step: step, redoing: false, editor: pressedOver))
-            case .key(let redo, let pressedOver, nil, _):
+            case .key(let redo, let pressedOver, nil, let number):
                 waiting.removeFirst()
                 guard isAsItWas(pressedOver, for: redo) else { beep(); continue }
-                step(redo: redo, repeated: false)
+                step(redo: redo, repeated: false, waited: number)
             }
         }
         if waiting.isEmpty { movedEditor = nil }
@@ -205,7 +208,7 @@ extension UndoTimeline {
             end(run) {
                 guard !back.isEmpty else { return refuse(.moveToTrash, failed.joined(separator: "; ")) }
                 log(.moveToTrash, "put back \(names(back))", failed)
-                cards.putBack(back, column.map(current))
+                changeCards(deletes: true) { cards.putBack(back, column.map(current)) }
                 record(.moveToTrash, .trashAgain(back))
             }
         }
@@ -213,7 +216,7 @@ extension UndoTimeline {
 
     private func trashAgain(_ shots: [Screenshot], in run: Run) {
         let column = columnBeforeMoves()
-        moveToTrash(shots, column: column) { [self] removal in
+        moveToTrash(shots, column: column, deletes: true) { [self] removal in
             end(run) {
                 guard !removal.gone.isEmpty else { return refuse(.moveToTrash, "none of \(names(shots)) is in the folder") }
                 log(.moveToTrash, names(removal.gone.map(\.file.shot)), [])
@@ -241,7 +244,7 @@ extension UndoTimeline {
             }
         }
         guard files.exists(stitch) else { return finish(nil) }
-        moveToTrash([stitch], column: column) { finish($0.gone.first) }
+        moveToTrash([stitch], column: column, deletes: false) { finish($0.gone.first) }
     }
 
     private func restitch(_ trashed: Gone, pieces recordedPieces: [Screenshot], column recordedColumn: [ScreenshotKey], in run: Run) {
@@ -274,17 +277,19 @@ extension UndoTimeline {
     /// Each drawing is read before its file goes, since the drawing is forgotten once the file has
     /// left. A file that stays has its card, if `column` had one, brought back.
     @discardableResult
-    func moveToTrash(_ shots: [Screenshot], column: [ScreenshotKey], then: @escaping (Removal) -> Void) -> Removal {
+    func moveToTrash(_ shots: [Screenshot], column: [ScreenshotKey], deletes: Bool, then: @escaping (Removal) -> Void) -> Removal {
         var saved: [ScreenshotKey: Drawings.Saved] = [:]
         for shot in shots { saved[shot.key] = files.saved(shot) }
         let removal = Removal(column: column)
         lastRemoval = removal
-        files.trash(shots) { [self, saved] trashed, failed in
-            removal.gone = trashed.map { Gone(file: $0, saved: saved[$0.shot.key]) }
-            removal.isMoving = false
-            let staying = failed.filter { column.contains($0.key) }.map(current).filter(files.exists)
-            if !staying.isEmpty { cards.bringBack(staying, column.map(current)) }
-            then(removal)
+        changeCards(deletes: deletes) {
+            files.trash(shots) { [self, saved] trashed, failed in
+                removal.gone = trashed.map { Gone(file: $0, saved: saved[$0.shot.key]) }
+                removal.isMoving = false
+                let staying = failed.filter { column.contains($0.key) }.map(current).filter(files.exists)
+                if !staying.isEmpty { changeCards(deletes: deletes) { cards.bringBack(staying, column.map(current)) } }
+                then(removal)
+            }
         }
         return removal
     }

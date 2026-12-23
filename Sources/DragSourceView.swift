@@ -19,6 +19,7 @@ struct DragSource: NSViewRepresentable {
     var corner: CGFloat = 0
     /// The card's size at rest, which the marks are drawn at however narrow the stack is.
     var restSize: CGSize? = nil
+    var onView: (NSView) -> Void = { _ in }
 
     func makeNSView(context: Context) -> DragSourceView { DragSourceView() }
     func updateNSView(_ view: DragSourceView, context: Context) {
@@ -27,6 +28,7 @@ struct DragSource: NSViewRepresentable {
         view.onPress = onPress
         view.onDrag = onDrag
         view.onClick = onClick
+        onView(view)
         view.show(marks, picture: picture, corner: corner, restSize: restSize)
     }
 }

@@ -6,7 +6,7 @@
   between those the editor's own steps on the screenshot open then. Delete and Stitch make a step whatever asked for them: the stack's
   hand, or a `vignette://trash` or `vignette://stitch` from a script. Undoing Delete puts each file
   back from the Trash with its drawing, its message and its history, which the Trash does not keep, and its card back where it
-  was in the column. Its agent, its title and its Sent tab are extended attributes, so they travel
+  was in the column, as its picture comes back in and lies down there (`docs/rules/peel.md`). Its agent, its title and its Sent tab are extended attributes, so they travel
   with the file. A send still in its grace when the file went stays cancelled, and an agent reply's
   record stays marked removed. Undoing Stitch moves the stitched file to the Trash and brings back
   the cards it took out of the column; redoing it puts the file back and takes them out again.

@@ -1,15 +1,19 @@
 import SwiftUI
 
 extension ThumbnailController {
-    /// Scrolls the column, on a spring, just far enough that card `index` is in view.
+    /// Scrolls the column, on a spring, just far enough that card `index` is in view, where it is
+    /// now and where it will be once the gaps of deleted cards have closed.
     func scrollToReveal(_ index: Int) {
-        let span = layout.cardSpan(index: index, cards: cardSizes)
+        let slot = model.slots.firstIndex { $0.index == index } ?? index
         var target = model.scroll
-        if span.top - model.scroll > model.viewport { target = span.top - model.viewport }
-        if span.bottom - model.scroll < 0 { target = span.bottom }
+        for span in [layout.cardSpan(index: slot, cards: slotSizes), layout.cardSpan(index: index, cards: cardSizes)] {
+            if span.top - target > model.viewport { target = span.top - model.viewport }
+            if span.bottom - target < 0 { target = span.bottom }
+        }
         target = min(maxScroll, max(0, target))
         guard target != model.scroll else { return }
         withAnimation(Anim.spring(ui.relayoutDuration)) { model.scroll = target }
+        followSlots(over: ui.relayoutDuration)
     }
 
     /// Takes cards out of the visible column. The cards above them slide down by their height,

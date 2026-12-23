@@ -10,35 +10,75 @@ final class StackModel: ObservableObject {
     @Published var cards: [Card] = [] {
         didSet {
             measured = nil
-            slots = nil
+            woven = nil
             cardsWithNotices = nil
+        }
+    }
+    /// The places deleted cards still hold, newest first (`StackGap`).
+    @Published var gaps: [StackGap] = [] {
+        didSet {
+            measured = nil
+            woven = nil
         }
     }
 
     private var measured: (width: CGFloat, sizes: [NSSize])?
-    private var slots: [(index: Int, id: UUID)]?
+    private var woven: (slots: [StackSlot], column: [(index: Int, id: UUID)])?
     private var cardsWithNotices: Set<UUID>?
 
-    func cardSizes(in layout: StackLayout) -> [NSSize] {
+    /// The drawn size of each of `slots`.
+    func slotSizes(in layout: StackLayout) -> [NSSize] {
         if let measured, measured.width == layout.widthScale { return measured.sizes }
-        let sizes = cards.map { layout.drawn($0.size) }
+        let sizes = slots.map { layout.drawn($0.card.size) }
         measured = (layout.widthScale, sizes)
         return sizes
     }
 
-    var columnSlots: [(index: Int, id: UUID)] {
-        if let slots { return slots }
-        let ordered = cards.indices.reversed().map { (index: $0, id: cards[$0].id) }
-        slots = ordered
-        return ordered
+    /// The drawn size of each of `cards`.
+    func cardSizes(in layout: StackLayout) -> [NSSize] {
+        gaps.isEmpty ? slotSizes(in: layout) : cards.map { layout.drawn($0.size) }
+    }
+
+    private var weave: (slots: [StackSlot], column: [(index: Int, id: UUID)]) {
+        if let woven { return woven }
+        let slots = Self.weave(cards, gaps)
+        let made = (slots, slots.indices.reversed().map { (index: $0, id: slots[$0].id) })
+        woven = made
+        return made
+    }
+    /// The drawn column, newest first: the cards, and the gaps deleted ones hold open.
+    var slots: [StackSlot] { weave.slots }
+    /// `slots` from the top of the column down.
+    var columnSlots: [(index: Int, id: UUID)] { weave.column }
+    /// The view each card on screen takes its presses in, which says where the card is drawn.
+    let cardViews = NSMapTable<NSUUID, NSView>(keyOptions: .strongMemory, valueOptions: .weakMemory)
+    /// Cards drawn as nothing on the way in or out, where a fade stands in for a sheet.
+    @Published var faded: Set<UUID> = []
+    /// Cards on their way back whose slots are still empty frames. They are built one a frame while their
+    /// sheets come in.
+    @Published var unbuilt: Set<UUID> = []
+    /// A selection that is drawn piece by piece, one a frame; nil once all of it shows.
+    @Published var selectionEntrance: SelectionEntrance?
+    struct SelectionEntrance {
+        /// The cards that show it.
+        var cards: Set<UUID>
+        /// How many of the strip's rows are built. They stay out of sight until the entrance ends.
+        var rows = 0
     }
 
     @Published var offscreen: Set<UUID> = []   // cards parked past the right screen edge
     @Published var entering: UUID? = nil       // the one card joining a visible column, for the length of its entrance
-    @Published var lift: [UUID: CGFloat] = [:] // how far below its slot a card shifting up starts, drawn times `liftFraction`
-    /// The part of each card's `lift` still drawn: 1 when the lifts are set, springing to 0. Every
-    /// card shares it, so a card the column builds in mid-spring is drawn where the spring is (`CardColumn`).
-    @Published var liftFraction: CGFloat = 0
+    /// How far below its slot each part of a card's lift starts (`LiftParts`).
+    @Published private(set) var lift: [UUID: SIMD4<Double>] = [:]
+    /// What is left of each part, springing to nothing over `liftDuration`. Every card shares it, so a
+    /// card the column builds in mid-spring is drawn where the spring is (`CardColumn`).
+    @Published var liftLeft = LiftParts()
+    private(set) var liftDuration = 0.0
+    /// The `liftLeft` of the last frame the column drew, which says where a card is on its way.
+    var drawnLiftLeft = LiftParts()
+    /// The lowest slot in view when the column was last drawn, which the first card to slide out is counted from.
+    var lowestDrawn = 0
+    private var liftPart = 0
     /// Where each card entering a column that already shows cards falls in the slide-in's stagger,
     /// so the first to enter goes at once rather than after the cards that stayed (`StackEntrance`).
     @Published var entranceRanks: [UUID: Int] = [:]
@@ -107,10 +147,24 @@ final class StackModel: ObservableObject {
         return outCards.union(forming).union(carried).union(shown)
             .union([pressedCard, draggedCard, hoveredCard, focused, entering, sweepCard].compactMap { $0 })
     }
-    /// Sets each card's lift, drawn whole until `liftFraction` springs.
-    func setLifts(_ lifts: [UUID: CGFloat]) {
-        lift = lifts
-        liftFraction = lifts.isEmpty ? 0 : 1
+    /// Draws each card `lifts` below its slot, on top of what is left of the lifts before, until
+    /// `liftLeft` springs over `duration`.
+    func addLifts(_ lifts: [UUID: CGFloat], over duration: Double) {
+        guard !lifts.isEmpty else { return }
+        liftPart = (liftPart + 1) % LiftParts.count
+        lift = Dictionary(uniqueKeysWithValues: slots.map { slot in
+            var parts = lift[slot.id] ?? SIMD4(repeating: 0)
+            parts[liftPart] = Double(lifts[slot.id] ?? 0)
+            return (slot.id, parts)
+        })
+        liftDuration = duration
+        liftLeft.left[liftPart] = 1
+        drawnLiftLeft.left[liftPart] = 1
+    }
+    /// How far below its slot `id` was drawn in the last frame, and how fast it moved down.
+    func drawnLift(_ id: UUID) -> (distance: CGFloat, speed: CGFloat) {
+        guard let lift = lift[id] else { return (0, 0) }
+        return (drawnLiftLeft.drawn(lift), drawnLiftLeft.speed(lift, over: liftDuration))
     }
     /// How far a two-finger swipe moves the column toward the screen's edge (`StackSwipe`).
     @Published var swipe: CGFloat = 0
@@ -159,16 +213,24 @@ final class StackModel: ObservableObject {
     /// Takes cards out of the column for good and lets their marks go, with every text still being
     /// drawn for them. A lone thumbnail that leaves for the annotator comes back, and does not come here.
     /// The focused card is where keys act; when it leaves, the newest card takes the focus.
-    func removeCards(where leaves: (Card) -> Bool) {
+    /// With `keepsMarks` the marks stay, for a card still drawn in the gap it leaves.
+    func removeCards(keepsMarks: Bool = false, where leaves: (Card) -> Bool) {
         for card in cards where leaves(card) {
-            card.marks?.clear()
+            if !keepsMarks { card.marks?.clear() }
             if shown.removeValue(forKey: card.id) != nil {
                 _ = notices.post(.unshown, on: card.shot.key, seen: false, noticeHold: 0)
                 Log.write("[show] ended \(card.shot.url.lastPathComponent) by=left")
             }
         }
         if shown.isEmpty { dimsUnshown = false }
+        let column = gaps.isEmpty ? [] : slots.map(\.id)
+        if !forming.isEmpty || !unbuilt.isEmpty {
+            let left = Set(cards.filter(leaves).map(\.id))
+            forming.subtract(left)
+            unbuilt.subtract(left)
+        }
         cards.removeAll(where: leaves)
+        if !gaps.isEmpty { gaps = Self.anchored(gaps, in: column, among: Set(cards.map(\.id))) }
         if let focused, !cards.contains(where: { $0.id == focused }) { self.focused = cards.first?.id }
     }
 
@@ -216,8 +278,6 @@ final class StackModel: ObservableObject {
 
     /// Cards for a bulk action, in the order they were selected.
     func selectedCards() -> [Card] { selection.compactMap { id in cards.first { $0.id == id } } }
-    /// Where the selected cards sit in the column; 0 is the newest, at the bottom.
-    func selectedIndices() -> [Int] { cards.indices.filter { isSelected(cards[$0].id) } }
 
     /// A selected card's place in `selectedCards()`, counting from 1: the first card selected is 1,
     /// which is the order every action receives them and the badge `Stitch` draws on each one.

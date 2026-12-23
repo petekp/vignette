@@ -21,11 +21,13 @@ How every animation moves, and where a display link comes from.
   the card slide-in's eased choices for `ui.slideInCurve` (`Anim.swiftUI`).
   A fade that moves nothing may keep its duration under Reduce Motion, as Apple's guidance gives a
   crossfade in place of motion: it scales by `Settings.fadeScale`, which `ui.motion` still sets and
-  Reduce Motion leaves alone. Live ink's hold light fades out that way (`LiveInk+Hold.swift`).
+  Reduce Motion leaves alone. Live ink's hold light fades out that way (`LiveInk+Hold.swift`), and so
+  does a deleted card, whose picture otherwise peels off (`docs/rules/peel.md`).
   `scripts/check-animations.py`, run by `build.sh --test`, fails any other eased curve
   (`docs/rules/flights-and-presses.md`). `Tween.spring` is the closed form of a critically damped
   spring, so a late tick lands where the spring really is by then. Do not step it forward by hand:
   integrating it overshoots by hundreds of points after one late tick.
-- A display link comes from `ScreenLink`, which moves it to the main screen when the screens change.
+- A display link comes from `ScreenLink`, which moves it to the main screen, or to the one it was
+  given, when the screens change.
   A link made on one display stops when that display is unplugged, and what it drives freezes.
   `scripts/check-display-links.py` fails any other `displayLink(target:)`.

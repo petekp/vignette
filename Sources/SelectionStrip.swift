@@ -13,6 +13,8 @@ struct SelectionStrip: View, Equatable {
     let reveal: CGFloat     // how far the labels put the strip's left edge out
     let ui: UITweaks
     let motion: Double
+    /// Rows past this many are not built yet (`StackModel.selectionEntrance`).
+    let builtRows: Int
     /// For the rows' actions. Not observed, so a scroll step does not run the strip's body.
     let model: StackModel
     /// The greyed row under the pointer. Its reason is drawn here rather than left to `.help`:
@@ -21,7 +23,7 @@ struct SelectionStrip: View, Equatable {
     @State private var explained: String? = nil
 
     nonisolated static func == (a: SelectionStrip, b: SelectionStrip) -> Bool {
-        a.cards == b.cards && a.size == b.size && a.reveal == b.reveal && a.ui == b.ui && a.motion == b.motion
+        a.cards == b.cards && a.size == b.size && a.reveal == b.reveal && a.ui == b.ui && a.motion == b.motion && a.builtRows == b.builtRows
             && a.model === b.model
     }
 
@@ -35,7 +37,7 @@ struct SelectionStrip: View, Equatable {
         VStack(spacing: ui.buttonSpacing) {
             // A row keeps its identity when it changes what it shows (Draw and Open share one), so it
             // moves with the strip; as two identities, the old one faded out where it had been.
-            ForEach(Config.stripRows, id: \.[0].id) { row in
+            ForEach(Config.stripRows.prefix(builtRows), id: \.[0].id) { row in
                 let action = Config.stripAction(in: row, for: shots)
                 let reason = action.unavailableReason(for: shots)
                 Button { model.onAction(action, cards) } label: {

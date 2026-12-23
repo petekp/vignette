@@ -288,4 +288,36 @@ extension UndoTimelineTests {
             XCTAssertEqual(timeline.canRun(UndoTimeline.redoAction), !makesStep)
         }
     }
+
+    func testADeleteTheTrashRefusesGivesBackTheRedoOfALateUndo() {
+        stack("a.png", "b.png")
+        timeline.trash([shot("a.png")])
+        holdsMoves = true
+        timeline.patience = 0.03
+        timeline.undo()
+        waitOutPatience()
+        staysPut = ["b.png"]
+        timeline.trash([shot("b.png")])
+        finishMove()
+        XCTAssertFalse(timeline.canRun(UndoTimeline.redoAction))
+        finishMove()
+        XCTAssertEqual(folder, ["a.png", "b.png"])
+        XCTAssertEqual(column.count, 2)
+        XCTAssertTrue(timeline.canRun(UndoTimeline.redoAction))
+    }
+
+    func testAKeyThatWaitsForOneMoveAndThenAnotherGivesUpInTheTimeOfOne() {
+        stack("a.png", "b.png", "c.png")
+        timeline.trash([shot("a.png")])
+        holdsMoves = true
+        timeline.patience = 0.3
+        timeline.undo()
+        timeline.trash([shot("b.png")])
+        timeline.undo()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        finishMove()
+        XCTAssertEqual(beeps, 0)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+        XCTAssertEqual(beeps, 1)
+    }
 }

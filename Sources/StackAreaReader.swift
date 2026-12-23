@@ -13,6 +13,12 @@ final class StackAreaReader {
     /// layout pass, so it would stay lifted until something unrelated laid the panel out again. The
     /// last rect is the better guess: a restart puts the same Dock back.
     private var dockTiles: NSRect?
+    /// The screen's frame and visible frame when the main thread last waited for the Dock, since the
+    /// stack was presented.
+    private var askedOn: [NSRect]?
+    private var isAsking = false
+    /// How many times the main thread has waited for the Dock. An answer asked for before the last time is old.
+    private var waits = 0
     private var dockRetry: DispatchWorkItem?
     private var dockReadsLeft = StackAreaReader.dockReadAttempts
     /// How often, and how many times, a failed Dock read is tried again. In code: a cadence for a
@@ -30,13 +36,17 @@ final class StackAreaReader {
         self.relayout = relayout
     }
 
+    /// The first layout of a presentation, and one on a changed screen, waits for the Dock, whether or
+    /// not it answers. The others use the last answer and ask again meanwhile, since they come while
+    /// cards move.
     func read(on screen: NSScreen, layout: StackLayout) {
-        if let tiles = Dock.tiles() {
-            dockTiles = tiles
-            dockRetry?.cancel()
-            dockRetry = nil
+        let place = [screen.frame, screen.visibleFrame]
+        if isVisible(), askedOn == place {
+            askAgain()
         } else {
-            scheduleDockRead()
+            askedOn = place
+            waits += 1
+            if let tiles = Dock.tiles() { took(tiles) } else { scheduleDockRead() }
         }
         area = layout.area(visibleFrame: screen.visibleFrame, screenFrame: screen.frame, dock: dockTiles)
     }
@@ -44,6 +54,29 @@ final class StackAreaReader {
     /// A presentation asks the Dock afresh: one that did not answer last time may answer now.
     func presented() {
         dockReadsLeft = Self.dockReadAttempts
+        askedOn = nil
+    }
+
+    private func took(_ tiles: NSRect) {
+        dockTiles = tiles
+        dockRetry?.cancel()
+        dockRetry = nil
+    }
+
+    /// Lays out again when the Dock has moved since the last answer.
+    private func askAgain() {
+        guard !isAsking else { return }
+        isAsking = true
+        let asked = waits
+        Dock.readTiles { [weak self] tiles in
+            guard let self else { return }
+            isAsking = false
+            guard asked == waits else { return }
+            guard let tiles else { return scheduleDockRead() }
+            let hasMoved = tiles.minX != dockTiles?.minX || tiles.maxX != dockTiles?.maxX
+            took(tiles)
+            if hasMoved, isVisible() { relayout() }
+        }
     }
 
     /// Asks again after a failed read, and lays out once the Dock answers, so a stack opened while
@@ -56,8 +89,7 @@ final class StackAreaReader {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.dockRetry = nil
-            guard self.isVisible() else { return }
-            if Dock.tiles() != nil { self.relayout() } else { self.scheduleDockRead() }
+            if self.isVisible() { self.askAgain() }
         }
         dockRetry = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.dockReadDelay, execute: work)

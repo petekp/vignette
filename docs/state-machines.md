@@ -82,7 +82,9 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | OlderShots | `OlderShots`, `ThumbnailController` | [stack-column](state-machines/stack-column.md) |
 | CardPictures | `CardPictures`, `ThumbnailController` | [stack-column](state-machines/stack-column.md) |
 | CardColumn built cards | `CardColumn`, `StackModel`, `StackLayout` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
-| StackModel.liftFraction | `StackModel`, `ThumbnailController` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
+| StackModel.liftLeft | `StackModel`, `ThumbnailController` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
+| StackGap | `StackModel`, `ThumbnailController` | [peel](state-machines/peel.md) |
+| PeelSheets.Sheet | `PeelSheets`, `PeelStage` | [peel](state-machines/peel.md) |
 | StackModel.carried | `StackModel`, `ThumbnailController` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
 | EditorCore | `EditorCore` | [editor-core](state-machines/editor-core.md) |
 | HeldKey | `EditorCore`, `EditorView` | [editor-core](state-machines/editor-core.md) |
