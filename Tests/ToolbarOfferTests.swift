@@ -330,4 +330,37 @@ final class ToolbarOfferTests: XCTestCase {
         XCTAssertEqual(model.message, "ask @")
         XCTAssertNil(toolbar.atSearch)
     }
+
+    func testReturnInTheMessageFieldSendsToASessionPickedWhileTheFieldKeptTheCaret() throws {
+        let toolbar = AnnotatorToolbar()
+        let model = toolbar.model
+        let a = session("a"), b = session("b")
+        var sentTo: [String] = []
+        toolbar.onSend = { sentTo.append($0.id) }
+        model.shown = true
+        model.begin(replyTo: nil, carryingTarget: false)
+        model.answered(answer([a, b], complete: true, herdr: inPane("a")))
+        XCTAssertEqual(model.target?.id, a.id)
+        toolbar.place(below: NSRect(x: 60, y: 373, width: 1257, height: 333), gap: 9)
+        toolbar.panel.contentView?.layoutSubtreeIfNeeded()
+        runTheMainQueue()
+
+        func field(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.isEditable { return field }
+            return view.subviews.lazy.compactMap(field(in:)).first
+        }
+        let message = try XCTUnwrap(toolbar.panel.contentView.flatMap(field(in:)))
+        XCTAssertTrue(toolbar.panel.makeFirstResponder(message))
+        let editor = try XCTUnwrap(message.currentEditor() as? NSTextView)
+        editor.insertText("fix this", replacementRange: editor.selectedRange())
+        runTheMainQueue()
+
+        model.targetMenuOpened()
+        toolbar.targetMenuActions.onPick?(b, nil)
+        runTheMainQueue()
+        XCTAssertEqual(model.target?.id, b.id)
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        runTheMainQueue()
+        XCTAssertEqual(sentTo, [b.id])
+    }
 }

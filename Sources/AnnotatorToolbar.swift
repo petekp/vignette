@@ -98,7 +98,7 @@ final class AnnotatorToolbar {
         railPanel = Self.makePanel()
         hosting = NSHostingView(rootView: ToolbarView(model: model, onTool: { [weak self] in self?.clicked($0) },
                                                       onDone: { [weak self] in self?.onDone?() },
-                                                      onSend: { [weak self] in self?.onSend?($0) },
+                                                      onSend: { [weak self] in self?.send() },
                                                       onTargetMenu: { [weak self] in self?.showTargetMenu() },
                                                       onFocusMessage: { [weak self] in self?.focusMessage() },
                                                       onTargetFrame: { [weak self] in self?.targetFrame = $0 },
@@ -137,10 +137,7 @@ final class AnnotatorToolbar {
             guard !onField, model.focus != .message else { return }
             model.focus = nil
         }
-        panel.onCommandReturn = { [weak self] in
-            guard let self, !model.sending, let destination = model.offer.destination else { return }
-            onSend?(destination)
-        }
+        panel.onCommandReturn = { [weak self] in self?.send() }
         railPanel.onTab = panel.onTab
         railPanel.onKey = panel.onKey
         railPanel.onPress = { [weak self] onField in
@@ -152,6 +149,13 @@ final class AnnotatorToolbar {
         }
         railPanel.onCommandReturn = { [weak self] in self?.onDecisionReturn?() }
         keyObservers = [panel, railPanel].flatMap(observeKeys)
+    }
+
+    /// Sends to the bar's session as it is now. SwiftUI keeps a text field's submit action from before
+    /// it took the caret, so an action that carried the session would send to the one before a pick.
+    func send() {
+        guard !model.sending, let destination = model.offer.destination else { return }
+        onSend?(destination)
     }
 
     /// A field keeps first responder in a panel that is not key, and AppKit makes it the panel's
