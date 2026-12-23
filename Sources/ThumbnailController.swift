@@ -26,6 +26,8 @@ final class ThumbnailController {
     var onAnnotatorAbandon: (() -> Void)?
     /// Space the annotator needs below its window, for the toolbar.
     var annotatorBelow: () -> CGFloat = { 0 }
+    /// The decision rail's frame while it is shown, which a comment's popover keeps clear of.
+    var decisionRailFrame: (() -> NSRect?)?
     /// Space the annotator needs above its window for this screenshot when its title wraps at a
     /// width: its agent's title, or nothing.
     var annotatorAbove: (Screenshot, _ wrap: CGFloat) -> CGFloat = { _, _ in 0 }

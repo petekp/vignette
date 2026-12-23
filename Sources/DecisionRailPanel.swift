@@ -17,6 +17,10 @@ final class DecisionRailPanel {
     /// Where `place` last put the rail, so a change in its height places it again.
     private var placed: (frame: NSRect, room: NSRect)?
     private var heightWatch: AnyCancellable?
+    private var railFrame: NSRect?
+
+    /// The rail's frame on screen while it is shown, nil while it is hidden or the open card asks nothing.
+    var shownFrame: NSRect? { model?.shown == true ? railFrame : nil }
 
     var onStage: ((String) -> Void)?
     var onPoint: ((String?) -> Void)?
@@ -46,6 +50,7 @@ final class DecisionRailPanel {
             model = nil
             heightWatch = nil
             placed = nil
+            railFrame = nil
             return
         }
         let model = DecisionRailModel(rail: DecisionRail(card: card, sent: sent))
@@ -86,6 +91,7 @@ final class DecisionRailPanel {
         placed = (frame, room)
         let rail = Self.railFrame(beside: frame, height: model.naturalHeight > 0 ? model.naturalHeight : Self.unmeasuredHeight,
                                   in: room, margin: Settings.shared.data.ui.annotationToolbarGap)
+        railFrame = rail
         let framed = rail.insetBy(dx: -DecisionRailView.padding, dy: -DecisionRailView.padding)
         if panel.frame != framed { panel.setFrame(framed, display: true) }
         hosting?.frame = panel.contentView?.bounds ?? .zero

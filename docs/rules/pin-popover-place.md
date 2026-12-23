@@ -4,8 +4,10 @@
   screen beside the column as it is drawn, less `ui.annotationToolbarGap`
   (`ThumbnailController.roomBesideStack`, which `EditorPinUI.roomBesideStack` hands the editor). That
   room is narrower than `annotatorRoom` whenever the editor's frame leaves the column wider than
-  its narrowest, so `annotatorRoom` cannot stand in for it. It is nil with no stack, with lone
-  thumbnails, and while the stack has stepped aside for a question, and the popover then keeps to the screen as AppKit does.
+  its narrowest, so `annotatorRoom` cannot stand in for it. While the decision rail is shown, the
+  room is the screen left of the rail, less the same gap (`DecisionRailPanel.shownFrame`), so neither
+  opens over the rail. It is nil with no stack and no rail, and with lone thumbnails, and the
+  popover then keeps to the screen as AppKit does.
 - `NSPopover` centres itself on its arrow. It slides off that centre, or takes another side, only at the
   edge of the screen's visible frame, and no public API moves the two apart (measured on macOS 27.2). So beside the stack the
   rect it hangs from moves instead (`PinPopoverPlace`), and the arrow points as near the teardrop as leaves the
