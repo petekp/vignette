@@ -55,6 +55,7 @@ extension AnnotationController {
         let center = NSPoint(x: frame.midX, y: frame.midY)
         guard decision != nil, let room = (NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main)?.visibleFrame else { return }
         decisionRail.place(beside: frame, in: room)
+        decisionLight.draw()
     }
 
     /// The session the rail's Send goes to, as the bar's offer names it.

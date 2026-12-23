@@ -52,6 +52,8 @@ struct DecisionLight: Equatable {
         settle(to: now)
         offAt = nil
         self.source = source
+        let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let area = area.map { $0.standardized.intersection(unit) }.flatMap { $0.isNull || $0.isEmpty ? nil : $0 }
         aim = area
         guard let area else { return }
         self.destructive = destructive

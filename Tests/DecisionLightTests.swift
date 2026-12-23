@@ -143,11 +143,11 @@ final class DecisionLightTests: XCTestCase {
     func testWithReduceMotionTheOpeningMovesAtOnceAndOnlyTheDimmingFades() {
         var list = List([Self.area(0), Self.area(3)], moveSeconds: 0)
         list.move(from: nil, to: list.center(of: 0), seconds: Self.frame)
-        XCTAssertEqual(list.light.opening, Self.area(0))
+        Self.assertNear(list.light.opening, Self.area(0))
         XCTAssertLessThan(list.light.strength, 0.5, "the dimming fades in")
         list.hold(list.center(of: 0), seconds: 0.5)
         list.move(from: list.center(of: 0), to: list.center(of: 1), seconds: Self.frame)
-        XCTAssertEqual(list.light.opening, Self.area(3))
+        Self.assertNear(list.light.opening, Self.area(3))
         XCTAssertEqual(list.light.strength, 1)
     }
 
@@ -181,5 +181,23 @@ final class DecisionLightTests: XCTestCase {
         var fresh = DecisionLight(moveSeconds: 0.3, fadeSeconds: 0.2)
         fresh.show(Self.area(1), destructive: true, by: .key, at: 0)
         XCTAssertEqual(fresh.danger, 1, "a light that comes up on such an option is red from its first frame")
+    }
+
+    func testAPartIsKeptInsideThePicture() {
+        var light = DecisionLight(moveSeconds: 0.3, fadeSeconds: 0.2)
+        light.show(CGRect(x: 0.8, y: -0.1, width: 0.5, height: 0.3), by: .pointer, at: 0)
+        Self.assertNear(light.opening, CGRect(x: 0.8, y: 0, width: 0.2, height: 0.2))
+        light.show(CGRect(x: 0.5, y: 0.5, width: -0.25, height: 0.25), by: .pointer, at: 0)
+        light.step(to: 1)
+        XCTAssertEqual(light.opening.minX, 0.25, accuracy: 0.001, "a rect with a negative width is read the right way round")
+        light.show(CGRect(x: 1.5, y: 0.2, width: 0.25, height: 0.25), by: .pointer, at: 1)
+        light.step(to: 2)
+        XCTAssertEqual(light.strength, 0, "a part wholly outside the picture lights nothing")
+    }
+
+    private static func assertNear(_ rect: CGRect, _ expected: CGRect, file: StaticString = #filePath, line: UInt = #line) {
+        for (value, want) in zip([rect.minX, rect.minY, rect.width, rect.height], [expected.minX, expected.minY, expected.width, expected.height]) {
+            XCTAssertEqual(value, want, accuracy: 1e-9, "\(rect) is not \(expected)", file: file, line: line)
+        }
     }
 }

@@ -106,7 +106,8 @@ final class DecisionLightLayer {
         if !light.isMoving(at: time) { stopTicking() }
     }
 
-    private func draw() { render(light) }
+    /// Draws the light again as it stands, for a zoom step that changed the pt per image px.
+    func draw() { render(light) }
 
     /// Draws `light` as it stands, for a picture of the size `attach` was given.
     func render(_ light: DecisionLight) {
