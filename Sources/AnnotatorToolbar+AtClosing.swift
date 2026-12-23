@@ -3,22 +3,42 @@ import AppKit
 // MARK: What an `@` leaves behind when its list closes
 
 extension AnnotatorToolbar {
-    /// The person went elsewhere with the list open: the message keeps no `@` alone, a session named
-    /// by its whole title is picked, and any other words stay as plain words.
+    /// The card closes, or the keys leave the field: the message keeps no `@` alone, and any other
+    /// words stay.
     func leaveSearch() {
-        if let at = atSearch, settle(at) { return }
+        let at = atSearch
         endSearch()
+        if let at, at.range(in: message)?.length == 1 { settle(at) }
+    }
+
+    /// The field lost the keys. A session the `@` names in full is picked once the picture has them,
+    /// a turn later. When they went to another app the card may be closing, and it keeps no pick, so
+    /// the title stays in the message.
+    func fieldLostKeys() {
+        let at = atSearch
+        leaveSearch()
+        guard let at else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, model.shown, atSearch == nil, editorHasKeys?() == true else { return }
+            settle(at)
+        }
     }
 
     /// Takes the `@` out when it is alone or names a session in full, which is picked. The keys stay
     /// where they are. False when its words stay.
+    @discardableResult
     func settle(_ at: AtSearch) -> Bool {
         guard at.image == model.imageNumber, let range = at.range(in: message) else { return false }
-        let named = at.sessionNamedInFull
+        // Words an input method is composing are not in the search's yet.
+        let named = at.words(in: message) == at.query ? at.sessionNamedInFull : nil
         guard range.length == 1 || named != nil else { return false }
-        endSearch()
+        if atSearch != nil {
+            closeSearch()
+            closedSearches.removeLast()
+        }
         if named != nil { onMessageTypingEnded?() }
         guard takeOut(range) else { return true }
+        onMessageTypingEnded?()
         if let named { choose(named.destination, menuLine: nil, caretAt: nil) }
         return true
     }
@@ -29,8 +49,11 @@ extension AnnotatorToolbar {
         endSearch()
         messageText?.unmarkText()
         guard let range = at.range(in: message) else { return }
-        if range.length > 1 { onMessageTypingEnded?() }
+        guard range.length > 1 else { _ = takeOut(range); return }
+        // A step of its own, which Undo takes back without the words typed next.
+        onMessageTypingEnded?()
         _ = takeOut(range)
+        onMessageTypingEnded?()
     }
 
     /// Return or Tab after an `@` alone: the session on the bar is the one wanted, and the message

@@ -24,6 +24,8 @@ final class AnnotatorToolbar {
     /// A press on the bar, or the field losing the keys: typing in the message field next is a new
     /// undo step.
     var onMessageTypingEnded: (() -> Void)?
+    /// Whether the picture has the keys.
+    var editorHasKeys: (() -> Bool)?
     /// A press anywhere on the bar, its message field included.
     var onPress: (() -> Void)?
     /// Esc in a message field that took the keys on its own and is still empty: the editor closes.
@@ -157,8 +159,10 @@ final class AnnotatorToolbar {
         panel.onPress = { [weak self] onField in
             guard let self else { return }
             onPress?()
-            if !onField, atSearch?.isAlone == true { leaveSearch() }
-            onMessageTypingEnded?()
+            let hasAtAlone = atSearch?.isAlone == true
+            if hasAtAlone, !onField { leaveSearch() }
+            // The press may take the caret off an `@` alone, whose leaving is part of the same typing.
+            if !hasAtAlone || !onField { onMessageTypingEnded?() }
             model.pressed()
             keepHeldTool()
             keysForMessage = nil
@@ -200,7 +204,7 @@ final class AnnotatorToolbar {
             NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
                 MainActor.assumeIsolated {
                     self?.model.keyed = false
-                    self?.leaveSearch()
+                    self?.fieldLostKeys()
                     self?.onMessageTypingEnded?()
                     self?.keepHeldTool()
                     self?.model.tookKeysOnOpen = false

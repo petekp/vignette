@@ -241,7 +241,7 @@ extension AnnotatorToolbar {
     }
 
     /// The list closes, and the `@` and its words stay in the message. An edit there may open it again.
-    private func closeSearch() {
+    func closeSearch() {
         guard let at = atSearch else { return }
         closedSearches.append(at)
         atSearch = nil

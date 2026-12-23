@@ -87,7 +87,8 @@ final class ToolbarPanel: NSPanel {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.type == .keyDown, EditorCore.Key(keyCode: event.keyCode, characters: nil) == .returnKey,
            event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
-            onCommandReturn?()
+            // Held a moment too long, it would send again after the one that closed the sessions' list.
+            if !event.isARepeat { onCommandReturn?() }
             return true
         }
         if event.type == .keyDown, onCommandKey?(event) == true { return true }

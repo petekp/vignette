@@ -100,8 +100,10 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   - Esc puts the message back as it was before the `@`, and Undo brings back letters typed after it.
     Return and Esc then do what they did before the `@`, so Esc and Return never send to a
     session Vignette picked. Letters and arrows are the message's from the `@` on (`Model.typedAt`).
-  - When the caret leaves the words, the panel loses the keys or the card closes (`leaveSearch`), a
-    session's whole title picks that session, and other letters stay.
+  - When the caret leaves the words, or a press on the picture takes the keys, a session's whole title
+    picks that session, and other letters stay (`settle`). When another app takes the keys or the card
+    closes, the title stays too: a card with nothing sent keeps no pick, so it would reopen on another
+    session with the name gone.
   - A space typed when no session matches, or a line break, closes the list and keeps the words
     (`AtSearch.ends`). "@2x icons" can be typed straight through.
   - Repeats of the Return, Tab or Esc that closed the list do nothing (`repeatsKeyThatClosedList`): a

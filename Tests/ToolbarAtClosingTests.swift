@@ -77,12 +77,15 @@ final class ToolbarAtClosingTests: AtSearchTestCase {
         }
     }
 
-    func testLeavingPicksASessionNamedInFullAndKeepsOtherLetters() throws {
-        for (typed, target, message) in [("fix @inbox", "Inbox", "fix "), ("fix @inb", "vignette", "fix @inb"), ("fix @zzz", "vignette", "fix @zzz")] {
+    func testTheKeysGoingToThePicturePickASessionNamedInFullAndAnythingElseKeepsTheLetters() throws {
+        for (typed, toPicture, target, message) in [("fix @inbox", true, "Inbox", "fix "), ("fix @inbox", false, "vignette", "fix @inbox"),
+                                                    ("fix @inb", true, "vignette", "fix @inb"), ("fix @zzz", true, "vignette", "fix @zzz")] {
             let toolbar = AnnotatorToolbar(), model = toolbar.model
             let editor = try typing([session("vignette"), session("Inbox")], in: toolbar)
+            toolbar.editorHasKeys = { toPicture }
             try type(typed, in: toolbar)
-            toolbar.leaveSearch()
+            toolbar.fieldLostKeys()
+            runTheMainQueue()
             XCTAssertNil(toolbar.atSearch)
             XCTAssertEqual(model.target?.id, target, typed)
             XCTAssertEqual(editor.string, message)
@@ -123,5 +126,46 @@ final class ToolbarAtClosingTests: AtSearchTestCase {
             XCTAssertEqual(model.message, "fix this ")
             XCTAssertEqual(model.fieldReturn == .send, sends)
         }
+    }
+
+    func testAWordBeingComposedAfterATitleIsNeverTakenOut() throws {
+        let toolbar = AnnotatorToolbar(), model = toolbar.model
+        let editor = try typing([session("vignette"), session("Inbox")], in: toolbar)
+        toolbar.editorHasKeys = { true }
+        try type("@inbox ", in: toolbar)
+        editor.setMarkedText("なお", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        toolbar.fieldLostKeys()
+        runTheMainQueue()
+        XCTAssertTrue(toolbar.message.contains("なお"), toolbar.message)
+        XCTAssertTrue(model.target?.id == "Inbox" || toolbar.message.contains("@inbox"), "the name is picked or still there to read")
+    }
+
+    func testUndoAfterEscBringsBackTheLettersAloneAndNeverAnAtAlone() throws {
+        for (typed, steps) in [("fix @inb\u{1B}now", ["fix ", "fix @inb", ""]), ("fix @\u{1B}now", [""])] {
+            let toolbar = AnnotatorToolbar(), model = toolbar.model
+            _ = try typing([session("vignette"), session("Inbox")], in: toolbar)
+            var core = EditorCore()
+            _ = core.reduce(.open(Drawing(key: "/tmp/shot.png", pixels: PixelSize(width: 1000, height: 600), pointScale: 1, marks: []),
+                                  style: .standard, metrics: .standard, markStyle: .standard))
+            model.onMessageChanged = { _ = core.reduce(.messageChanged(model.message, .typing)) }
+            toolbar.onMessageTypingEnded = { _ = core.reduce(.messageTypingEnded) }
+            try type(typed, in: toolbar)
+            XCTAssertEqual(core.message, "fix now")
+            for step in steps {
+                core.key(.character("z"), .command)
+                XCTAssertEqual(core.message, step)
+            }
+        }
+    }
+
+    func testAHeldCmdReturnActsOnce() throws {
+        let toolbar = AnnotatorToolbar()
+        var sent = 0
+        toolbar.onSend = { _ in sent += 1 }
+        _ = try typing([session("vignette"), session("Inbox")], in: toolbar)
+        XCTAssertTrue(toolbar.panel.performKeyEquivalent(with: try key("\r", code: 36, .command, isRepeat: true)))
+        XCTAssertEqual(sent, 0)
+        XCTAssertTrue(toolbar.panel.performKeyEquivalent(with: try key("\r", code: 36, .command)))
+        XCTAssertEqual(sent, 1)
     }
 }
