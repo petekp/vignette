@@ -25,6 +25,8 @@ final class CommentDeliveries {
     let schedule: (TimeInterval, @escaping @MainActor @Sendable () -> Void) -> Void
     /// Called with the screenshot whose comments' deliveries changed.
     var changed: (ScreenshotKey) -> Void = { _ in }
+    /// Whether a Send or Reply, by its request, reached its session, which Send's records say.
+    var sendArrived: (String) -> Bool = { _ in true }
 
     var deliveries: [Delivery] = []
     /// The words each Send or Reply carried, which `heard` reads, apart from the live lines.

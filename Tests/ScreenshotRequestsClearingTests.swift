@@ -54,6 +54,31 @@ final class ScreenshotRequestsClearingTests: XCTestCase {
         return replies.first { $0["request"] as? String == record.id }?["stage"] as? String
     }
 
+    func testAClearKeepsThePickOfAnUnconfirmedSendAndASendThatArrivedEndsItForGood() throws {
+        let png = try Data(contentsOf: ReplyProtocol.requestDirectory(root: root, requestID: makeRequest().id).appendingPathComponent("image.png"))
+        let card = folder.appendingPathComponent("Screenshot.png").screenshotKey, renamed = folder.appendingPathComponent("Renamed.png").screenshotKey
+        let first = AgentDestination(id: "s", name: "A session", address: .claudeSession("session-1"))
+        let other = AgentDestination(id: "s2", name: "Another session", address: .claudeSession("session-2"))
+        func send(to destination: AgentDestination, handPicked: Bool, _ outcome: SubmissionOutcome? = nil) throws -> String {
+            let id = try requests.send(.drawing(png: png), source: card, to: destination, grace: 60, handPicked: handPicked).id
+            if let outcome { _ = requests.recordOutcome(outcome, for: id) }
+            return id
+        }
+        requests.run(clear: try send(to: other, handPicked: true, .uncertain(detail: "", reason: "")))
+        XCTAssertEqual(requests.unsentPick(of: card), other.address)
+
+        requests.run(clear: try send(to: first, handPicked: false, .accepted(detail: "")))
+        XCTAssertNil(requests.unsentPick(of: card))
+        requests.renamed([(from: card, to: renamed)])
+        XCTAssertNil(requests.unsentPick(of: renamed))
+
+        let clearedOnItsWay = try send(to: other, handPicked: true)
+        requests.run(clear: clearedOnItsWay)
+        XCTAssertEqual(requests.unsentPick(of: card), other.address)
+        _ = requests.recordOutcome(.accepted(detail: ""), for: clearedOnItsWay)
+        XCTAssertNil(requests.unsentPick(of: card))
+    }
+
     func testAClearedRequestWhoseAnswerLiveInkDrewStaysDrawnAndIsPrunedAfterAWeek() throws {
         let record = try makeRequest()
         try requests.receiveReply(envelope: stageAnswer(to: record))

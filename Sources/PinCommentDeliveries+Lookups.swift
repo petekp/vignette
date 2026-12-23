@@ -43,7 +43,7 @@ extension CommentDeliveries {
     /// agent commented on, and neither falls to a session the person did not pick when it has ended.
     func candidates(for pin: Pin, comment: UUID? = nil, on file: ScreenshotKey, last: AgentAddress?) -> [AgentAddress] {
         if let comment, let session = pickedSession(of: comment, on: pin.id, in: file) { return [session] }
-        if CommentTarget.session(of: pin) == nil, let session = pickedSession(of: pin.id, on: file, last: last) { return [session] }
+        if CommentTarget.session(of: pin) == nil, let session = pickedSession(of: pin.id, on: file) { return [session] }
         return CommentTarget.candidates(for: pin, last: last)
     }
 
@@ -54,16 +54,20 @@ extension CommentDeliveries {
         return session
     }
 
-    /// The session a comment on `pin` last tagged as the person's hand pick. A later Send or Reply that
-    /// carried the pin ends it once its session is `last`, the one the screenshot last exchanged with.
-    private func pickedSession(of pin: Pin.ID, on file: ScreenshotKey, last: AgentAddress?) -> AgentAddress? {
+    /// The session a comment on `pin` last tagged as the person's hand pick, until a later Send or Reply
+    /// that carried the pin reaches another session.
+    private func pickedSession(of pin: Pin.ID, on file: ScreenshotKey) -> AgentAddress? {
         let held = holds.values.filter { $0.file == file && $0.changes.items.contains { $0.change.pin == pin } }
             .compactMap { hold in hold.picks[pin].map { (session: hold.destination.address, at: $0) } }
         let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }
             .compactMap { delivery in delivery.picks?[pin].map { (session: delivery.address, at: $0) } }
         guard let newest = (sent + held).max(by: { $0.at < $1.at }) else { return nil }
-        let sentSince = sends.contains { $0.file == file.path && $0.pins.contains(pin) && $0.address == last && $0.at > newest.at }
-        return sentSince ? nil : newest.session
+        let sentElsewhere = arrivedSends(of: file).contains { $0.pins.contains(pin) && $0.address != newest.session && $0.at > newest.at }
+        return sentElsewhere ? nil : newest.session
+    }
+
+    private func arrivedSends(of file: ScreenshotKey) -> [Delivery] {
+        sends.filter { $0.file == file.path && $0.request.map(sendArrived) != false }
     }
 
     /// Whether `change` posts or edits a comment whose words tag the agent of `picked`, the hand pick. An
@@ -81,9 +85,9 @@ extension CommentDeliveries {
         return change.words.map { CommentTarget.tagged($0, agent: held.destination.address.client) == nil } ?? true
     }
 
-    /// Whether a live line, a failed one aside, or a Send or Reply carried `comment` to any session.
+    /// Whether a live line, a failed one aside, or a Send or Reply that arrived carried `comment` to any session.
     private func wasSent(_ comment: UUID, on file: ScreenshotKey) -> Bool {
-        (deliveries.filter { $0.status != .failed } + sends).contains { $0.file == file.path && $0.carries(comment) }
+        (deliveries.filter { $0.file == file.path && $0.status != .failed } + arrivedSends(of: file)).contains { $0.carries(comment) }
     }
 
     /// The agent an `@` in a comment on `pin` tags: the hand pick's, or else the agent of the session the

@@ -27,7 +27,7 @@ and 0038 why it works this way.
   that tag back out in the wait takes the comment out of the pick's line (`takesBackPick`).
 - A comment that went to a hand pick stays with that session: its later edits and its deletion go there.
   On a pin no agent has commented on, so do the comments, Resolve and Reopen that follow, until a Send or
-  Reply that carried the pin makes another session the screenshot's last. When that session has ended
+  Reply that carried the pin reaches another session (`CommentDeliveries.sendArrived`). When that session has ended
   they stay on the pin, and do not fall to the last session, which the person did not pick
   (`CommentDeliveries.candidates`, `Delivery.picks`). On a pin an agent commented on, an untagged
   comment goes to that agent's session, as below.

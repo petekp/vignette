@@ -7,10 +7,11 @@ extension AnnotationController {
     /// of sessions is on its way. Read once per image: the list comes from subprocesses, and a menu
     /// that re-read it on every click would stall the bar. Answers the kept pick's session, which
     /// this image's listing starts on while it holds. `capture` is the apps whose windows the
-    /// capture showed, when the image opened from one, which every target line logs.
-    func beginDestinations(replyTo: AgentDestination?, capture: [CaptureRect.Owner]?) -> AgentDestination? {
+    /// capture showed, when the image opened from one, which every target line logs. `unsentPick` is
+    /// the session picked by hand for the image's unsent words.
+    func beginDestinations(replyTo: AgentDestination?, capture: [CaptureRect.Owner]?, unsentPick: AgentAddress?) -> AgentDestination? {
         captured = capture
-        toolbar.model.begin(replyTo: replyTo, carryingTarget: toolbar.model.shown)
+        toolbar.model.begin(replyTo: replyTo, carryingTarget: toolbar.model.shown, unsentPick: unsentPick)
         logOffer(was: nil)
         if keptPick?.holds(at: Date()) == false { endKeptPick("time") }
         return keptPick?.session

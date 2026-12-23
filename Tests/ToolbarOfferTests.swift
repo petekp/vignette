@@ -199,6 +199,32 @@ final class ToolbarOfferTests: XCTestCase {
         XCTAssertNil(model.handPick)
     }
 
+    func testAnImagesUnsentPickIsItsHandPickFromTheOpeningAndOnlyForThatImage() {
+        let model = AnnotatorToolbar.Model()
+        let a = session("a"), b = session("b")
+        func answer(_ list: [AgentDestination], complete: Bool = true) -> DestinationChoice.Answer {
+            DestinationChoice.choose(.init(destinations: list, complete: complete, fresh: true),
+                                     for: .send(cameFrom: nil, last: .init(address: a.address, showedIt: false), unsentPick: b.address))
+        }
+        model.begin(replyTo: nil, carryingTarget: false, unsentPick: b.address)
+        XCTAssertEqual(model.handPick, b.address)
+        model.answered(answer([a], complete: false))
+        XCTAssertNil(model.target)
+        XCTAssertEqual(model.handPick, b.address)
+        model.answered(answer([a, b]))
+        XCTAssertEqual(model.target?.id, "b")
+        XCTAssertTrue(model.isHandPick(b))
+
+        model.begin(replyTo: nil, carryingTarget: true)
+        XCTAssertNil(model.handPick)
+        XCTAssertFalse(model.isHandPick(b))
+        model.begin(replyTo: nil, carryingTarget: true, unsentPick: b.address)
+        XCTAssertNil(model.offer.destination)
+        model.answered(answer([a]))
+        XCTAssertEqual(model.target?.id, "a")
+        XCTAssertNil(model.handPick)
+    }
+
     func testAKeptPickSettlesASwappedBarWithoutShowingAnotherSessionFirst() {
         let model = AnnotatorToolbar.Model()
         let before = session("before"), focused = session("focused"), kept = session("kept", .codex)

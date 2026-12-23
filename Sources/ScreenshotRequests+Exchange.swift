@@ -1,6 +1,11 @@
 import Foundation
 
 extension ScreenshotRequests {
+    /// The agent answered `request` with a reply Vignette kept, whether or not its card is up yet.
+    func hasReply(to request: String) -> Bool {
+        replies.values.contains { $0.requestID == request && $0.stage != .failed && $0.stage != .cancelled }
+    }
+
     /// The session a reply card's request went to, and when Vignette accepted the reply: one of the
     /// screenshot's exchanges (`CommentTarget.last`).
     func replyExchange(of url: URL) -> CommentTarget.Exchange? {

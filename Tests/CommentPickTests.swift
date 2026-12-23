@@ -88,6 +88,27 @@ final class CommentPickTests: XCTestCase {
         XCTAssertEqual(connection.lines.count, 5)
     }
 
+    func testASendThatNeverArrivedLeavesAPinWithItsPickedSessionAndIsNoSendOfItsComments() {
+        let connection = CommentLineCatcher()
+        let deliveries = deliveries(connection)
+        deliveries.sendArrived = { _ in false }
+        let id = UUID()
+        let tagged = Pin.Comment(text: "@Claude which font is this?"), later = Pin.Comment(text: "And the size")
+        let start = pin([tagged], id: id), more = pin([tagged, later], id: id)
+        deliveries.update(on: file, from: [], to: drawing([start]), running: both, last: claude, picked: picked, grace: 0)
+        runTheMainQueue()
+        deliveries.sendCarried([start], on: file, request: "r", to: running[0])
+        deliveries.update(on: file, from: [start], to: drawing([more]), running: both, last: claude, grace: 0)
+        runTheMainQueue()
+        XCTAssertEqual(connection.recipients, [picked, picked])
+
+        let refused = pin([Pin.Comment(text: "@Claude and here")], id: UUID())
+        deliveries.sendCarried([refused], on: file, request: "s", to: running[0])
+        deliveries.update(on: file, from: [], to: drawing([refused]), running: both, last: claude, picked: picked, grace: 0)
+        runTheMainQueue()
+        XCTAssertEqual(connection.recipients, [picked, picked, picked])
+    }
+
     func testOnAnAgentsPinOnlyTheTaggedCommentGoesToThePickedSession() {
         let connection = CommentLineCatcher()
         let deliveries = deliveries(connection)

@@ -3,7 +3,20 @@
 This file says which session the toolbar's target starts on. The bar is in `annotator-toolbar.md`.
 A live ink note's target starts by its own rules, in `docs/live-ink-sessions.md`.
 
-- Send starts first on the image's last session, the one its pin comments go to
+- Send starts first on the image's unsent pick: the session the person picked by hand for words of
+  this image that have not arrived (`ScreenshotRequests.unsentPick(of:)`). Don't send, a failed
+  delivery, one that may not have arrived and a send still in its grace all leave one (Pete,
+  2026-12-22: "I would keep the pick for that card until it is sent"). It is `handPick` in the send's
+  `request.json`, so each image has its own, and a relaunch or a rename keeps it. A cleared request
+  keeps it as long as its folder stays, 7 days from the last write to its record. It ends when a send of
+  the image arrives, to any session (`endPicks(before:)`). Another pick on that image replaces it, sent
+  or not (`repick`); an image without one keeps no pick until its first Send. An image with one takes no
+  target from the image before while its sessions are listed, so the bar offers Copy until then. A card
+  that offers Reply still does. It counts as a hand pick, so a comment that tags its agent goes there, from
+  the opening on (`Model.handPick`). Until an answer lists it, nothing settles. Once every client has
+  answered afresh without it, the rules below decide, so a New session row whose start never ran
+  leaves nothing to open on.
+- Next is the image's last session, the one its pin comments go to
   (`live-comments.md`, `AppDelegate.lastSession`), so the bar and the popover name the same
   session (Pete, 2026-11-27). It is the session that showed the image, when the image opened from a
   card an agent showed with `vignette://show` and that call named its session (`session=`). The
