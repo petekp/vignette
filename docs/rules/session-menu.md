@@ -62,5 +62,26 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   Up on the first line or Down on the last opens it the same way, as on a pop-up button, and the
   arrows then move through it (`ToolbarPanel.onMenuKey`). Opened from the keyboard, it opens with
   its first row highlighted, the row Return picks: once the search field has the keys, one Down key
-  goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:)`). A press
-  highlights nothing, as on a pop-up button.
+  goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:fromAt:typed:)`),
+  and another after each change to the search, which replaces the rows. A press highlights nothing,
+  as on a pop-up button.
+- An `@` typed in the message field opens the target's menu the same way, where a word would start:
+  in an empty field, or after a space or a line break (`AtSearch`, `ToolbarPanel.onAt`; Pete,
+  2026-12-22). It goes by the character typed, since layouts have it on different keys. Elsewhere in
+  a word, pasted, dictated, or while an input method composes, it is a plain character. So it is
+  where the bar has no target to pick: Copy alone, Reply, or while a send is under way. The rail's
+  message field on a card that asks does not open the menu, as its arrows do not.
+  The `@` stays in the field while the menu is open. A pick takes it out and leaves the caret where
+  it was. Closing the menu without a pick, by Esc or a press outside, puts the search's words after
+  the `@`, with the caret after them. Backspace in the empty search closes the menu and takes the
+  `@` out. A space typed when no session matches closes it and keeps the words and the space, so
+  "@2x icons" can be typed straight through (`AtSearch.ends`).
+  Keys typed after the `@` until its menu starts to open are held by the bar's panel, then posted
+  to the menu's window in order once the search field has the keyboard (`ToolbarPanel.holdKeys`,
+  `SessionMenuSearch.earlyKeys`). Keys still queued when the menu closes are typed in the message
+  once it has the caret (`queuedKeys`, `ToolbarPanel.type`). The menu opens from a run loop block,
+  not a main queue block: while one main queue block runs, no other does, and the search field
+  takes the keyboard in one. Until the `@` is settled (`settleAtSearch`), the panel losing the keys
+  neither ends the typing's undo step, so an `@` that leaves the message leaves no step, nor counts
+  as a press on the field, so Return after `@` and Backspace still copies. Closing the menu by
+  going to another app leaves the keyboard with that app.

@@ -54,4 +54,98 @@ final class SessionMenuSearchTests: XCTestCase {
                        [["stale", "resume"]], "in one group too, the running session comes before the row that starts one")
         XCTAssertEqual(SessionMenu.searchWords(in: " - _ "), [], "a query of only hyphens and underscores searches for nothing")
     }
+
+    func testAnAtOpensTheSearchOnlyWhereAWordWouldStart() {
+        XCTAssertTrue(AtSearch.canStart(in: "", at: 0))
+        XCTAssertTrue(AtSearch.canStart(in: "fix this", at: 0))
+        XCTAssertTrue(AtSearch.canStart(in: "fix this", at: 4))
+        XCTAssertTrue(AtSearch.canStart(in: "fix\n", at: 4))
+        XCTAssertFalse(AtSearch.canStart(in: "pete", at: 4))
+        XCTAssertFalse(AtSearch.canStart(in: "(", at: 1))
+        XCTAssertFalse(AtSearch.canStart(in: "👍", at: 2))
+        XCTAssertTrue(AtSearch.canStart(in: "👍 ", at: 3))
+    }
+
+    func testAnAtLeavesTheMessageWithAPickAndStaysWithTheSearchsWordsWithout() {
+        let at = AtSearch(place: 3, image: 1)
+        XCTAssertEqual(at.edit(.removed, in: "👍 @ this"), .init(range: NSRange(location: 3, length: 1), words: "", caret: 3))
+        XCTAssertEqual(at.edit(.kept(words: "2x 👍"), in: "👍 @ this"), .init(range: NSRange(location: 4, length: 0), words: "2x 👍", caret: 9))
+        XCTAssertEqual(at.edit(.kept(words: ""), in: "👍 @"), .init(range: NSRange(location: 4, length: 0), words: "", caret: 4))
+        XCTAssertNil(at.edit(.removed, in: "👍 this"))
+        XCTAssertNil(at.edit(.removed, in: "👍 "))
+    }
+
+    func testASpaceEndsAnAtsSearchOnlyWhenNoSessionMatches() {
+        let now = Date()
+        let menu = SessionMenu.menu([session("pdk lead", used: 1, place: repo("vignette"), now: now)], destination: nil, now: now)
+        XCTAssertTrue(AtSearch.ends("2x ", in: menu))
+        XCTAssertFalse(AtSearch.ends("2x", in: menu))
+        XCTAssertFalse(AtSearch.ends("pdk ", in: menu))
+        XCTAssertTrue(AtSearch.ends("pdk icons ", in: menu))
+        XCTAssertFalse(AtSearch.ends(" ", in: menu))
+    }
+
+    @MainActor
+    func testOnlyAnAtsSearchIsLeftByBackspaceInTheEmptyField() throws {
+        let menu = SessionMenu.menu([session("a", used: 1, now: Date())], destination: nil)
+        let backspace = #selector(NSResponder.deleteBackward(_:))
+        let text = NSTextView()
+        for fromAt in [true, false] {
+            let search = SessionMenu.add(menu, to: NSMenu(), fromAt: fromAt) { SessionMenu.item(for: $0, selected: false) }
+            text.string = "a"
+            XCTAssertFalse(search.control(NSSearchField(), textView: text, doCommandBy: backspace))
+            XCTAssertFalse(search.removesAt)
+            text.string = ""
+            XCTAssertEqual(search.control(NSSearchField(), textView: text, doCommandBy: backspace), fromAt)
+            XCTAssertEqual(search.removesAt, fromAt)
+        }
+    }
+
+    @MainActor
+    func testAnAtsMenuTakingTheKeysEndsNeitherTheTypingNorAnUntouchedField() {
+        let toolbar = AnnotatorToolbar()
+        var ended = 0
+        toolbar.onMessageTypingEnded = { ended += 1 }
+        toolbar.model.tookKeysOnOpen = true
+        toolbar.atSearch = AtSearch(place: 0, image: toolbar.model.imageNumber)
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: toolbar.panel)
+        XCTAssertEqual(ended, 0)
+        XCTAssertTrue(toolbar.model.tookKeysOnOpen)
+
+        toolbar.settleAtSearch()
+        XCTAssertNil(toolbar.atSearch)
+        XCTAssertEqual(ended, 1, "a panel that did not get the keys back has lost them")
+        XCTAssertFalse(toolbar.model.tookKeysOnOpen)
+    }
+
+    @MainActor
+    func testTheFieldReportsAnAtTypedWhereAWordStartsAndHoldsTheKeysAfterIt() {
+        let panel = AnnotatorToolbar.makePanel()
+        let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 40))
+        panel.contentView = text
+        XCTAssertTrue(panel.makeFirstResponder(text))
+        var places: [Int] = []
+        panel.onAt = { places.append($0) }
+        func type(_ words: String, _ flags: NSEvent.ModifierFlags = []) {
+            for character in words.map(String.init) {
+                panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: panel.windowNumber,
+                                                 context: nil, characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: 0)!)
+            }
+        }
+        type("@")
+        type("a@b ")
+        XCTAssertEqual(places, [0])
+        type("@", .option)
+        XCTAssertEqual(places, [0, 5], "a layout may type it with Option")
+        text.insertText(" @", replacementRange: text.selectedRange())
+        XCTAssertEqual(places, [0, 5], "pasted and dictated words open nothing")
+        XCTAssertEqual(text.string, "@a@b @ @")
+
+        panel.holdKeys()
+        type("vig")
+        XCTAssertEqual(text.string, "@a@b @ @")
+        XCTAssertEqual(panel.takeHeldKeys().compactMap(\.characters), ["v", "i", "g"])
+        type("x")
+        XCTAssertEqual(text.string, "@a@b @ @x")
+    }
 }

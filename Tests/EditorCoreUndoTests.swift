@@ -121,5 +121,9 @@ final class EditorCoreUndoTests: XCTestCase {
         _ = core.reduce(.messageChanged("then", .typing))
         XCTAssertTrue(core.redoSteps.isEmpty, "a new change ends what could be redone")
         XCTAssertEqual(core.undoSteps.map(\.name), [.rectangle, .typing, .typing])
+
+        _ = core.reduce(.messageTypingEnded)
+        for words in ["then @", "then"] { _ = core.reduce(.messageChanged(words, .typing)) }
+        XCTAssertEqual(core.undoSteps.map(\.name), [.rectangle, .typing, .typing], "typing that is taken back leaves no step")
     }
 }

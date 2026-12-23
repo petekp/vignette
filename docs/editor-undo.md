@@ -26,7 +26,7 @@ How the drawing editor's undo and redo behave. It is section 7 of [the drawing e
 | A new pin's first comment, or adding, editing or deleting a comment on a pin | Comment |
 | Resolving a pin, with or without a reply | Resolve |
 | Reopening a resolved pin | Reopen |
-| Typing in the message field, until the field loses the keys, the bar is pressed, or another step comes | Typing |
+| Typing in the message field, until the field loses the keys other than to an `@`'s menu, the bar is pressed, or another step comes | Typing |
 | A paste or a cut in the message field | Paste, Cut |
 
 - Selecting is never a step. Undo and redo put back the selection that belonged to the step.
