@@ -132,7 +132,7 @@ final class DecisionLightTests: XCTestCase {
         list.hold(list.center(of: 1), seconds: 0.3)
         XCTAssertEqual(list.samples[start...].map(\.strength).min(), 1, "back within the grace, nothing changes")
 
-        list.hold(-20, seconds: DecisionLight.grace - Self.frame)
+        list.hold(-20, seconds: list.light.graceSeconds - Self.frame)
         XCTAssertEqual(list.light.strength, 1)
         list.hold(-20, seconds: 0.6)
         XCTAssertEqual(list.light.strength, 0)

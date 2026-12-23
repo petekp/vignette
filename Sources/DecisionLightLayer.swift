@@ -19,7 +19,6 @@ final class DecisionLightLayer {
     private var keyedAt: NSPoint?
     private var pointerWatch: Any?
 
-    static let dimming: CGFloat = 0.5
     static let edgeWidth: CGFloat = 2
     static let cornerRadius: CGFloat = 6
     /// How far the pointer moves, in pt, before a key's light gives way to it.
@@ -31,7 +30,6 @@ final class DecisionLightLayer {
         layer.zPosition = 1000
         layer.isHidden = true
         dim.fillRule = .evenOdd
-        dim.fillColor = NSColor.black.withAlphaComponent(Self.dimming).cgColor
         edge.fillColor = nil
         layer.addSublayer(dim)
         layer.addSublayer(edge)
@@ -57,7 +55,7 @@ final class DecisionLightLayer {
 
     /// An option pointed at, or moved to by a key: `area` is its part of the picture, nil for none.
     func show(_ area: CGRect?, destructive: Bool, by source: DecisionLight.Source) {
-        refreshDurations()
+        readTweaks()
         light.show(area, destructive: destructive, by: source, at: CACurrentMediaTime())
         if source == .key { watchPointer() } else { stopWatchingPointer() }
         startTicking()
@@ -82,9 +80,12 @@ final class DecisionLightLayer {
         if light.source == .key { clear() }
     }
 
-    private func refreshDurations() {
-        light.moveSeconds = 0.3 * Settings.shared.motionScale
-        light.fadeSeconds = 0.2 * Settings.shared.fadeScale
+    private func readTweaks() {
+        let settings = Settings.shared
+        light.moveSeconds = settings.motionUI.decisionLightMove
+        light.fadeSeconds = settings.data.ui.decisionLightFade * settings.fadeScale
+        light.graceSeconds = settings.data.ui.decisionLightGrace
+        dim.fillColor = NSColor.black.withAlphaComponent(settings.data.ui.decisionDim).cgColor
     }
 
     private func startTicking() {

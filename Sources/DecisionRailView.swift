@@ -171,6 +171,9 @@ struct DecisionRailView: View {
         }
     }
 
+    /// Two no-break spaces, so the quiet words wrap with the title's last word and never sit alone on a line.
+    private static let quietJoin = "\u{00A0}\u{00A0}"
+
     private func optionRow(_ option: Decision.Option, label: DecisionRail.Label) -> some View {
         let staged = rail.staged.contains(option.id)
         let locked = rail.isLocked(option)
@@ -186,7 +189,7 @@ struct DecisionRailView: View {
                     .padding(.top, -1)
                 VStack(alignment: .leading, spacing: 2) {
                     (Text(label.title).font(.system(size: 13.5, weight: .medium)).foregroundColor(option.isDestructive ? tint : .primary)
-                     + Text(quiet.isEmpty ? "" : "  " + quiet.joined(separator: " · ")).font(.system(size: 11.5)).foregroundColor(.secondary))
+                     + Text(quiet.isEmpty ? "" : Self.quietJoin + quiet.joined(separator: " · ")).font(.system(size: 11.5)).foregroundColor(.secondary))
                         .fixedSize(horizontal: false, vertical: true)
                     if let detail = option.detail {
                         Text(detail).font(.system(size: 12)).foregroundStyle(.secondary).lineSpacing(1.5)
@@ -226,11 +229,22 @@ struct DecisionRailView: View {
         return dark ? Color.white.opacity(0.055) : .white
     }
 
+    private static let placeholder = "Add words, or just pick"
+
+    /// The placeholder is drawn here, in the system's placeholder colour: a plain SwiftUI text field
+    /// on macOS draws its own nearly as dark as typed text, and ignores a styled prompt.
     private var field: some View {
-        TextField("Add a message", text: $bar.message, axis: .vertical)
+        TextField("", text: $bar.message, axis: .vertical)
             .textFieldStyle(.plain)
             .font(.system(size: 13.5))
             .lineLimit(1...6)
+            .accessibilityLabel(Self.placeholder)
+            .overlay(alignment: .topLeading) {
+                if bar.message.isEmpty {
+                    Text(Self.placeholder).font(.system(size: 13.5)).foregroundStyle(Color(nsColor: .placeholderTextColor))
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .focused($focused)
             .padding(.horizontal, 8).padding(.vertical, 7)
             .frame(minHeight: 34)

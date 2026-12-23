@@ -77,11 +77,16 @@ A decision is a question an agent asks about its card, with the options the pers
   screen's foot would cut it. Only a screen shorter than it makes it scroll
   (`DecisionRailPanel.railFrame`).
 - The rail has no header. Each option's card holds its label, its title, the quiet grey words
-  "Recommended" and "sent earlier", and its detail. When every title starts with a label such as
+  "Recommended" and "sent earlier", and its detail. The quiet words follow the title on its line,
+  joined to its last word by no-break spaces, so they wrap with that word and never alone. When every title starts with a label such as
   `A.` or `1)`, the badge shows the agent's label and a faint digit names its key; otherwise the
   badges number the options (`DecisionRail.labels`). The ✕ in the corner dismisses, as Esc does.
   The foot says which session Send goes to, or offers "Choose a session", which opens the bar's
-  session menu.
+  session menu. The field says "Add words, or just pick". The rail draws that placeholder itself, in
+  `NSColor.placeholderTextColor`: a plain SwiftUI text field on macOS draws its own nearly as dark as
+  typed text, and ignores a styled prompt.
+- A comment's popover and hover card keep left of the rail, less `ui.annotationToolbarGap`
+  (`ThumbnailController.roomBesideStack`, `docs/rules/pin-popover-place.md`).
 - Earlier picks come from the send records whose lines reached their client
   (`ScreenshotRequests.picks(of:)`). `DecisionRail` counts only those sent since the card's question was
   asked, since a file can be asked a second one. The rail marks each option an earlier send picked "sent earlier", and
@@ -99,7 +104,7 @@ A decision is a question an agent asks about its card, with the options the pers
 - From one option to the next the dimming holds its strength, and only the opening moves, on
   springs a new target redirects from where they are at the speed they have. Each option's card
   owns half the gap to the next, so the pointer is always on one of them. The dimming clears only
-  once the pointer has left the list for `DecisionLight.grace`, 0.1 s; coming back within it changes
+  once the pointer has left the list for the tweak `decisionLightGrace`, 0.1 s; coming back within it changes
   nothing. An option with no part lets the dimming ease out, and the next option with one brings it
   back. Below `DecisionLight.unseen` the opening goes straight to its next part, since nobody sees it move.
 - A key's light stays when the pointer is off the list. Moving the pointer, a press on the picture,
@@ -107,6 +112,10 @@ A decision is a question an agent asks about its card, with the options the pers
 - The springs step on live ink's clock (`InkClock.onTick`), with the time the frame shows, and stop
   once they rest. With Reduce Motion the opening moves at once and only the dimming fades
   (`Settings.fadeScale`). `DecisionLightTests` walks scripted pointer paths at 120 frames a second.
+- The dimming's strength, 0.55, and the move, the fade and the grace are tweaks in the Annotator
+  section's Decision light group (`decisionDim`, `decisionLightMove`, `decisionLightFade`,
+  `decisionLightGrace`), read each time an option is lit. The move scales with motion; the fade with
+  `fadeScale`.
 
 ## Pushing a question
 

@@ -24,7 +24,7 @@ above 0 and falling).
 |---|---|---|---|
 | any | `show` with a part | Lit | `offAt` cleared; below `unseen` the opening and the edge's colour go straight to the new part, otherwise they spring there from where they are |
 | any | `show` with no part | Unlit option | `offAt` cleared; the dimming eases to 0 and the opening stays |
-| Lit, Unlit option, by the pointer | `leave` | Leaving | `offAt = now + grace` |
+| Lit, Unlit option, by the pointer | `leave` | Leaving | `offAt = now + graceSeconds` (the tweak `decisionLightGrace`) |
 | Lit, Unlit option, by a key | `leave` | unchanged | a key's light outlasts the pointer |
 | Leaving | `step` past `offAt` | Fading | `source` and `aim` cleared at `offAt` itself, even between frames |
 | Leaving | `show` | Lit or Unlit option | the grace is cancelled; the dimming never dipped |

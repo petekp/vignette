@@ -8,7 +8,7 @@ import QuartzCore
 /// From one option to the next the dimming holds its strength and only the opening moves, on
 /// springs a new target redirects from where they are at the speed they have, so a sweep across the
 /// list goes straight to the last option. The dimming clears once the pointer has left the list for
-/// `grace`, so passing between two options, or brushing the list's edge, does not blink. An option
+/// `graceSeconds`, so passing between two options, or brushing the list's edge, does not blink. An option
 /// with no part lights nothing, and the dimming eases out and back over it.
 struct DecisionLight: Equatable {
     /// Seconds the springs take to settle. A move of 0 puts the opening on its target at once, as
@@ -16,7 +16,7 @@ struct DecisionLight: Equatable {
     var moveSeconds: Double
     var fadeSeconds: Double
     /// How long the pointer may be off the list before the dimming clears.
-    static let grace: CFTimeInterval = 0.1
+    var graceSeconds: CFTimeInterval = 0.1
     /// Below this strength the opening is not seen, so a new target puts it there at once instead of
     /// moving it in from a place nobody saw.
     static let unseen: CGFloat = 0.02
@@ -71,7 +71,7 @@ struct DecisionLight: Equatable {
     mutating func leave(at now: CFTimeInterval) {
         settle(to: now)
         guard source == .pointer, offAt == nil else { return }
-        offAt = now + Self.grace
+        offAt = now + graceSeconds
     }
 
     /// Clears at once, without a grace: the person moved on to the picture, the field or another card.
