@@ -67,16 +67,8 @@ extension UndoTimeline {
         var title: (_ redo: Bool) -> String = { $0 ? "Redo" : "Undo" }
     }
 
-    /// A screenshot in the editor at one point in the timeline: how many of its history's steps
-    /// there were to undo then, and which file it was.
-    struct Shown: Equatable {
-        var key: ScreenshotKey
-        var depth: Int
-        var file: FileIdentity?
-    }
-
     /// A screenshot open in the editor, and how many steps its history holds to undo and to redo.
-    struct EditorPlace: Equatable {
+    struct EditorPlace {
         var key: ScreenshotKey
         var undo: Int
         var redo: Int

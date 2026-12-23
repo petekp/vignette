@@ -14,6 +14,12 @@
   change no file the stack owns, so they make no step, and Don't send is already the undo of a
   send. No stack action renames a file. A rename in Finder is Finder's to undo, and the steps follow
   it to the new name.
+- A step acts on the file it was recorded for, and never on another that has taken a name it had. So a
+  step holds the file (`UndoTimeline.TrackedFile`), whose name a rename changes, and never a name to look
+  up later. A file in the Trash keeps the name it left with, whatever happens to a file of that name in
+  the folder. Its size and date when it went tell it from that file, so one that Finder puts back is
+  met again with its steps. The timeline hears of renames only. When another app deletes a file and a
+  new one takes its name, only opening it again tells the two apart (`FileIdentity`).
 - The timeline keeps its own two lists of steps, since choosing between the editor's step and its
   own needs the next step's screenshot, which an `UndoManager` does not show. `validateMenuItem`
   on the stack's panel and on the editor names the step ("Undo Move to Trash", "Undo Close

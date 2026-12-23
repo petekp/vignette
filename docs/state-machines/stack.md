@@ -89,9 +89,9 @@ Inserts a card into the open stack without animating the layout change; the new 
 
 ### UndoTimeline (explicit)
 
-Owner: `UndoTimeline.swift`, `UndoTimeline+Moves.swift`, `UndoTimeline+Connections.swift`; `ThumbnailController.putBack` and `bringBack` place the cards, `ThumbnailController+Timeline.swift` feeds it the run's effects and opens or closes the annotator for it. Tests: `UndoTimelineTests` (`UndoTimelineTests+Moves.swift` for what waits), `AnnotationRunTests.testUndoingTheOpeningEndsTheRunWithNoHandSoTheKeysStayWithTheStack`, `FolderWritesTests.testAFilePutBackFromTheTrashIsNoCaptureAndHoldsBackOlderRemovals`.
+Owner: `UndoTimeline.swift`, `UndoTimeline+Moves.swift`, `UndoTimeline+Tracking.swift`, `UndoTimeline+Connections.swift`; `ThumbnailController.putBack` and `bringBack` place the cards, `ThumbnailController+Timeline.swift` feeds it the run's effects and opens or closes the annotator for it. Tests: `UndoTimelineTests` (`+Moves` for what waits, `+Renames` for names), `AnnotationRunTests.testUndoingTheOpeningEndsTheRunWithNoHandSoTheKeysStayWithTheStack`, `FolderWritesTests.testAFilePutBackFromTheTrashIsNoCaptureAndHoldsBackOlderRemovals`.
 
-Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`, or `late`, which holds the place of a late run's opposite step), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `leftAt`, each screenshot's depth when it left; `renamed`; `run`, the Undo or Redo under way, whose files may still be moving; `waiting`, the keys and steps behind it or behind a Delete still moving.
+Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`, or `late`, which holds the place of a late run's opposite step), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `inFolder`, the files (`TrackedFile`) by their names now; `inTrash`, those in the Trash; `returning`, those coming back; `run`, the Undo or Redo under way, whose files may still be moving; `waiting`, the keys and steps behind it or behind a Delete still moving.
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
@@ -126,12 +126,14 @@ Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/un
 | a step of the timeline next | a held key's repeat | — | nothing |
 | either list empty | its key | — | beep |
 | any | a screenshot opens with fewer steps than `leftAt` (`editorLeft`, after the park) | every depth recorded for it moves down by as many | — |
-| any | a rename in the folder, while a list holds a step | `renamed` follows it | — |
+| any | a rename in the folder | the file by the old name takes the new one | — |
+| any | a file went to the Trash, or is back | `inTrash`, or `inFolder` | — |
 
 **Invariants**
 
 - A step that runs leaves its opposite on the other list, and one that cannot leaves nothing. Checked by: `UndoTimelineTests`.
 - Cmd+Z walks back through Delete, the opening, the editor's steps, the close and Stitch in the order they were made, and Shift+Cmd+Z forward the same way. Checked by: `UndoTimelineTests.testUndoWalksBackThroughDeleteOpenMarksCloseAndStitchInTheOrderTheyWereMade`.
+- A step acts on its own file, never on another that took its name by a rename. Checked by: `UndoTimelineTests+Renames.swift`.
 - An opening stops Cmd+Z at its own start. Checked by: `UndoTimelineTests.testASecondOpeningOfAnImageStopsAtItsOwnStartAndItsEarlierStepsWaitAtTheirPlace`.
 - A card comes back before the older card still in the column that followed it. Checked by: `UndoTimelineTests.testACardGoesBackBeforeTheOlderCardThatIsStillThereElseAfterTheNewerOne`.
 

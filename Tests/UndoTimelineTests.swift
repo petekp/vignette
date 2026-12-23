@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class UndoTimelineTests: XCTestCase {
     var folder: Set<String> = []
-    private var trash: [String: URL] = [:]
+    var trash: [String: URL] = [:]
     var column: [String] = []
     var holdsMoves = false
     var held: [() -> Void] = []
@@ -17,7 +17,7 @@ final class UndoTimelineTests: XCTestCase {
     private var parked: String?
     private var corner = true
     var steps: [String: (undo: Int, redo: Int)] = [:]
-    private var changed: Set<String> = []
+    var changed: Set<String> = []
 
     func shot(_ name: String) -> Screenshot { Screenshot(key: key(name)) }
     func key(_ name: String) -> ScreenshotKey { ScreenshotKey(folder: URL(fileURLWithPath: "/shots"), name: name) }

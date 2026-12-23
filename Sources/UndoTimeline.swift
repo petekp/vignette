@@ -43,25 +43,24 @@ final class UndoTimeline {
     /// A Delete, its Undo or its Redo is changing the cards now, which peel (`docs/rules/peel.md`).
     /// Stitch's changes to them do not.
     private(set) var isDeleting = false
-    /// How many steps each screenshot's history held to undo when it last left the editor. A file
-    /// keeps at most `EditorHistory.maxSteps`, dropping the oldest, so one that opens with fewer
-    /// moves every depth recorded for it down by as many.
-    var leftAt: [ScreenshotKey: Int] = [:]
-    /// The name each file had when a step recorded it, to its name now, for the files Finder or
-    /// another app renamed in the folder since.
-    private var renamed: [ScreenshotKey: ScreenshotKey] = [:]
+    /// The files in the folder the timeline has met, by their names now (`UndoTimeline+Tracking.swift`).
+    var inFolder: [ScreenshotKey: TrackedFile] = [:]
+    /// Files a step moved to the Trash, by the names they left with.
+    var inTrash: [TrackedFile] = []
+    /// The ones of `inTrash` on their way back.
+    var returning: [TrackedFile] = []
     /// The screenshot the run took out of the editor, until it opens the next one, which makes the
     /// two one step, or ends, which makes it a close.
     private var leaving: Shown?
     /// The editor's steps when the timeline last looked. A change since is a new step of the
     /// editor's, which ends what the timeline could redo.
-    var seen: EditorPlace?
+    var seen: EditorState?
     /// What an Undo or a Redo asked the annotator for, until the run has done it: that is the step
     /// running, not a new one.
     private var asked: Asked?
-    private enum Asked: Equatable { case open(ScreenshotKey), close }
+    private enum Asked { case open(TrackedFile), close }
     /// The screenshot the timeline saw open in the editor, until the run takes it out.
-    private var inEditor: ScreenshotKey?
+    private(set) var inEditor: TrackedFile?
     /// The annotator is still carrying out an opening or a close, as behind a zoom springing back to
     /// the fit, and the timeline's next step is not known yet.
     var busy: Bool { asked != nil || leaving != nil }
@@ -77,7 +76,7 @@ final class UndoTimeline {
     /// away when none did.
     func trash(_ shots: [Screenshot]) {
         let column = columnBeforeMoves()
-        let removal = moveToTrash(shots, column: column, deletes: true) { [weak self] in self?.settled($0) }
+        let removal = moveToTrash(shots.map { file(named: $0.key) }, column: column, deletes: true) { [weak self] in self?.settled($0) }
         guard removal.isMoving || !removal.gone.isEmpty else { return }
         record(.moveToTrash, .putBack(removal, column: column))
     }
@@ -85,19 +84,8 @@ final class UndoTimeline {
     /// A stitch was written. `takenOut` are the pieces whose cards it took out of the column, and
     /// `column` the stack as it was before.
     func stitched(_ stitch: Screenshot, takenOut: [Screenshot], column: [ScreenshotKey]) {
-        record(.stitch, .unstitch(stitch: stitch, pieces: takenOut, column: column))
-    }
-
-    /// Files renamed in the folder: the steps that name them follow.
-    func rename(_ pairs: [(from: ScreenshotKey, to: ScreenshotKey)]) {
-        guard !undoSteps.isEmpty || !redoSteps.isEmpty || !waiting.isEmpty || run != nil || late != nil else {
-            renamed = [:]
-            return
-        }
-        for (old, new) in pairs where old != new {
-            for (recorded, now) in renamed where now == old { renamed[recorded] = new }
-            if renamed[old] == nil { renamed[old] = new }
-        }
+        let column = column.map(file(named:)), pieces = takenOut.map { file(named: $0.key) }
+        record(.stitch, .unstitch(stitch: newFile(stitch.key), pieces: pieces, column: column))
     }
 
     // MARK: The annotator
@@ -105,31 +93,32 @@ final class UndoTimeline {
     /// The run took `key` out of the editor, by a park or an abandon. The editor keeps the history
     /// it parked, with a text being typed ended, until it opens the next screenshot.
     func editorLeft(_ key: ScreenshotKey) {
-        guard let inEditor, current(inEditor) == key else { return }
-        self.inEditor = nil
+        guard let file = inEditor, file.key == key else { return }
+        inEditor = nil
         let depth = editor.depth()
-        leftAt[key] = depth
+        file.leftAt = depth
         guard asked == nil else { return }
-        leaving = Shown(key: key, depth: depth, file: files.identity(Screenshot(key: key)))
+        leaving = Shown(file: file, depth: depth, identity: files.identity(file.shot))
     }
 
     /// The run opened `key` in the editor. After another screenshot left it, the two are one step.
     func editorOpened(_ key: ScreenshotKey) {
         defer { runWaiting() }
-        guard let open = editor.open(), open.key == key else { return }
-        inEditor = key
+        guard editor.open()?.key == key else { return }
+        inEditor = file(named: key)
+        guard let open else { return }
         // Agents' marks join a closed screenshot's history on top, which leaves the depths below.
-        if let (recorded, depth) = leftAt.first(where: { current($0.key) == key }) {
-            leftAt[recorded] = nil
-            if open.undo < depth { rebase(key, by: open.undo - depth) }
+        if let depth = open.file.leftAt {
+            open.file.leftAt = nil
+            if open.undo < depth { rebase(open.file, by: open.undo - depth) }
         }
         // An image whose file left the folder as it closed went with the step that took the file.
-        let before = leaving.flatMap { files.exists(Screenshot(key: current($0.key))) ? $0 : nil }
+        let before = leaving.flatMap { isInFolder($0.file) ? $0 : nil }
         leaving = nil
         seen = open
         if let asked {
             self.asked = nil
-            if asked == .open(key) { return }
+            if case .open(let file) = asked, file === open.file { return }
         }
         push(Step(name: .openDrawing, action: .draw, editor: shown(open), then: before))
     }
@@ -144,7 +133,7 @@ final class UndoTimeline {
             asked = nil
             inEditor = nil
         }
-        guard asked == nil, let left = leaving, files.exists(Screenshot(key: current(left.key))) else { return }
+        guard asked == nil, let left = leaving, isInFolder(left.file) else { return }
         push(Step(name: .closeDrawing, action: .draw, editor: nil, then: left))
     }
 
@@ -173,7 +162,7 @@ final class UndoTimeline {
             if stepsEditorNow(redo: redo) {
                 editor.step(redo)
             } else if !repeated {
-                wait(redo: redo, over: editor.open())
+                wait(redo: redo, over: open)
             }
             return
         }
@@ -185,14 +174,14 @@ final class UndoTimeline {
         look()
         switch next(redo: redo) {
         case .editor:
-            let before = editor.open()
+            let before = open
             editor.step(redo)
-            seen = editor.open()
+            seen = open
             follow(from: before)
         case .step(let step):
             guard !repeated else { return }
             guard canRunNow(step) else { return beep() }
-            let open = editor.open()
+            let open = open
             if case .putBack(let removal, _) = step.action, removal.isMoving { return wait(redo: redo, over: open, for: removal, number: number) }
             if redo { take(&redoSteps, open) } else { take(&undoSteps, open) }
             begin(Run(step: step, redoing: redo, editor: open))
@@ -239,10 +228,10 @@ final class UndoTimeline {
 
     /// What a step does when it runs.
     enum Action {
-        case putBack(Removal, column: [ScreenshotKey])
-        case trashAgain([Screenshot])
-        case unstitch(stitch: Screenshot, pieces: [Screenshot], column: [ScreenshotKey])
-        case restitch(trashed: Gone, pieces: [Screenshot], column: [ScreenshotKey])
+        case putBack(Removal, column: [TrackedFile])
+        case trashAgain([TrackedFile])
+        case unstitch(stitch: TrackedFile, pieces: [TrackedFile], column: [TrackedFile])
+        case restitch(trashed: Gone, pieces: [TrackedFile], column: [TrackedFile])
         /// Opens, closes or swaps the screenshot in the annotator, to what `then` says.
         case draw
         /// Holds the place of the step that takes back a late run, until its files have moved.
@@ -251,7 +240,8 @@ final class UndoTimeline {
 
     /// A file a step moved to the Trash, with its drawing, message and history as they were then.
     struct Gone {
-        let file: FolderWrites.Trashed
+        let file: TrackedFile
+        let trashed: FolderWrites.Trashed
         let saved: Drawings.Saved?
     }
 
@@ -265,12 +255,12 @@ final class UndoTimeline {
     /// steps come first, as far as the timeline's next step left its history. Over lone thumbnails a
     /// step that closes the annotator is out of reach, since nothing would have the keys after it.
     private func next(redo: Bool) -> Next {
-        let open = editor.open()
+        let open = open
         let steps = redo ? (editorStepped ? [] : redoSteps) : undoSteps
         let index = steps.lastIndex { !shows($0, open) }
         let step = index.map { steps[$0] }
         if let open {
-            var mark = step?.editor.flatMap { current($0.key) == open.key ? $0.depth : nil }
+            var mark = step?.editor.flatMap { $0.file === open.file ? $0.depth : nil }
             // With nothing older left in the timeline, as after a relaunch, the screenshot's stored
             // steps are the oldest, so they come before its opening.
             if !redo, let index, case .draw = steps[index].action, !steps[..<index].contains(where: { !shows($0, open) }) { mark = 0 }
@@ -283,20 +273,20 @@ final class UndoTimeline {
 
     /// An opening or a close whose result the editor already shows, as after the step above it was
     /// used up, has nothing left to do: Cmd+Z passes over it.
-    private func shows(_ step: Step, _ open: EditorPlace?) -> Bool {
+    private func shows(_ step: Step, _ open: EditorState?) -> Bool {
         guard case .draw = step.action, !isMovedByLate(step) else { return false }
-        return open?.key == step.then.map { current($0.key) }
+        return open?.file === step.then?.file
     }
 
     /// Takes off the step `next` chose, with the steps above it it passed over.
-    private func take(_ steps: inout [Step], _ open: EditorPlace?) {
+    private func take(_ steps: inout [Step], _ open: EditorState?) {
         while let last = steps.last, shows(last, open) { steps.removeLast() }
         steps.removeLast()
     }
 
     /// The editor made a step since the timeline last looked, which ends what the timeline could redo.
     private var editorStepped: Bool {
-        guard let open = editor.open(), let seen, current(seen.key) == open.key else { return false }
+        guard let open, let seen, seen.file === open.file else { return false }
         return (seen.undo, seen.redo) != (open.undo, open.redo)
     }
 
@@ -304,14 +294,14 @@ final class UndoTimeline {
         if editorStepped {
             endRedo()
         }
-        seen = editor.open()
+        seen = open
     }
 
     /// Inside an Undo or a Redo, files the step that takes it back, on the other side. Outside one,
     /// a new step, which ends what could be redone and leaves the editor as it is.
     func record(_ name: Name, _ action: Action) {
         guard changing, let run else {
-            let shown = editor.open().map(shown)
+            let shown = open.map(shown)
             return push(Step(name: name, action: action, editor: shown, then: shown))
         }
         let back = Step(name: name, action: action, editor: run.step.then, then: run.step.editor)
@@ -341,19 +331,18 @@ final class UndoTimeline {
 
     /// Opens the screenshot `step` leaves in the editor, or closes the one there.
     func draw(_ step: Step) {
-        let open = editor.open()
         if let then = step.then {
-            let key = current(then.key)
+            let name = then.file.key.name
             if let why = reopen(then) { return refuse(step.name, why) }
-            log(step.name, "opened \(key.name)", [])
+            log(step.name, "opened \(name)", [])
         } else {
             guard let open else { return refuse(step.name, "no screenshot is in the editor") }
             asked = .close
             guard cards.draw(nil) else {
                 asked = nil
-                return refuse(step.name, "\(open.key.name) can't close")
+                return refuse(step.name, "\(open.file.key.name) can't close")
             }
-            log(step.name, "closed \(open.key.name)", [])
+            log(step.name, "closed \(open.file.key.name)", [])
         }
         record(step.name, .draw)
     }
@@ -361,20 +350,20 @@ final class UndoTimeline {
     /// Asks the annotator to open `shown`'s screenshot. Answers why not when its file has moved or
     /// changed since, or it can't open.
     func reopen(_ shown: Shown) -> String? {
-        let shot = Screenshot(key: current(shown.key))
-        guard files.exists(shot) else { return "\(shot.key.name) is not in the folder" }
-        guard shown.file == nil || files.identity(shot) == shown.file else { return "\(shot.key.name) has changed since" }
-        asked = .open(shot.key)
-        guard cards.draw(shot.key) else {
+        let file = shown.file, name = file.key.name
+        guard isInFolder(file) else { return "\(name) is not in the folder" }
+        guard shown.identity == nil || files.identity(file.shot) == shown.identity else { return "\(name) has changed since" }
+        asked = .open(file)
+        guard cards.draw(file.key) else {
             asked = nil
-            return "\(shot.key.name) can't open"
+            return "\(name) can't open"
         }
         return nil
     }
 
-    private func rebase(_ key: ScreenshotKey, by offset: Int) {
+    private func rebase(_ file: TrackedFile, by offset: Int) {
         func moved(_ shown: Shown?) -> Shown? {
-            guard var shown, current(shown.key) == key else { return shown }
+            guard var shown, shown.file === file else { return shown }
             shown.depth = max(0, shown.depth + offset)
             return shown
         }
@@ -384,13 +373,6 @@ final class UndoTimeline {
         waiting = waiting.map { if case .step(let step) = $0 { .step(moved(step)) } else { $0 } }
         for run in [run, late].compactMap({ $0 }) { run.step = moved(run.step) }
     }
-
-    func shown(_ place: EditorPlace) -> Shown {
-        Shown(key: place.key, depth: place.undo, file: files.identity(Screenshot(key: place.key)))
-    }
-
-    func current(_ shot: Screenshot) -> Screenshot { renamed[shot.key].map(Screenshot.init(key:)) ?? shot }
-    func current(_ key: ScreenshotKey) -> ScreenshotKey { renamed[key] ?? key }
 
     private var redoing: Bool { run?.redoing == true }
 
@@ -405,5 +387,5 @@ final class UndoTimeline {
         beep()
     }
 
-    func names(_ shots: [Screenshot]) -> String { shots.map(\.url.lastPathComponent).joined(separator: ", ") }
+    func names(_ files: [TrackedFile]) -> String { files.map(\.key.name).joined(separator: ", ") }
 }
