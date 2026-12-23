@@ -54,10 +54,11 @@ extension SessionMenu {
         let mayGoOn: Bool
     }
 
-    /// The longest title that `query` starts with, or nil when it starts with none. A space or a line
-    /// break follows the title, or nothing does. A row that starts a session has no title of its own.
+    /// The longest title that `query` starts with at its first character, or nil when it starts with
+    /// none. A space or a line break follows the title, or nothing does. A row that starts a session has no title of its own.
     static func leadingTitle(of query: String, in menu: Menu) -> LeadingTitle? {
         let typed = wordsAsTyped(in: query), folded = typed.map { fold(String($0)) }
+        guard typed.first?.startIndex == query.startIndex else { return nil }
         let everyone = menu.everyone.flatMap(\.rows)
         let whole = everyone.filter { !$0.destination.startsProcess }.flatMap(titles(of:)).filter { title in
             guard !title.isEmpty, folded.starts(with: title) else { return false }

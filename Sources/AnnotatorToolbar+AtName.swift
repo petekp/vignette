@@ -1,59 +1,87 @@
 import AppKit
 
 extension AtSearch {
-    /// The session that `message` names after the `@` by its whole title, with words of the message
-    /// typed after it, and the range a pick takes out: the `@`, the title and the space after it. Nil
-    /// while the words may still become a longer title. Of the sessions with that title it is the one
-    /// an arrow chose, else the one Return picks for the title alone.
-    func namedSession(in message: String, menu: SessionMenu.Menu) -> (row: SessionMenu.Row, range: NSRange)? {
+    /// A session that a message names after the `@` by its whole title, with words of the message after it.
+    struct NamedSession {
+        let row: SessionMenu.Row
+        /// The `@` and the title, in the message.
+        let title: NSRange
+        /// What a pick takes out: the `@`, the title and the space after it.
+        let taken: NSRange
+    }
+
+    /// The session `message` names, or nil while the words may still become a longer title. Of the
+    /// sessions with that title it is the one an arrow chose, else the highlighted one, else the one
+    /// Return picks for the title alone.
+    func namedSession(in message: String, menu: SessionMenu.Menu) -> NamedSession? {
         guard let words = words(in: message), let range = range(in: message),
-              let title = SessionMenu.leadingTitle(of: words, in: menu),
-              let row = title.rows.first(where: { $0.id == arrowRow?.id }) ?? title.rows.first else { return nil }
+              let title = SessionMenu.leadingTitle(of: words, in: menu) else { return nil }
+        let seen = [arrowRow, highlightedRow].lazy.compactMap { row in title.rows.first { $0.id == row?.id } }.first
         let rest = words[title.end...]
         let messageGoesOn = rest.contains { !$0.isWhitespace } && !title.mayGoOn
-        guard messageGoesOn || rest.contains(where: \.isNewline), let parting = rest.first else { return nil }
+        guard messageGoesOn || rest.contains(where: \.isNewline), let row = seen ?? title.rows.first,
+              let parting = rest.first else { return nil }
+        let titled = (("@" + words[..<title.end]) as NSString).length
         let keepsParting = parting.isNewline && range.location > 0
-        let taken = "@" + words[..<title.end] + (keepsParting ? "" : String(parting))
-        return (row, NSRange(location: range.location, length: (taken as NSString).length))
+        let partingLength = keepsParting ? 0 : (String(parting) as NSString).length
+        return NamedSession(row: row, title: NSRange(location: range.location, length: titled),
+                            taken: NSRange(location: range.location, length: titled + partingLength))
     }
 }
 
 extension AnnotatorToolbar {
-    /// The session named after the open `@`, or after one whose list closed and whose words hold the caret.
-    var sessionNamedAtCaret: (row: SessionMenu.Row, range: NSRange)? {
+    /// The open `@`, or one whose list closed and whose words hold the caret, when a session is named after it.
+    var searchNamingASession: AtSearch? {
         guard canSearchFromMessage else { return nil }
         let menu = searchableSessions
-        if let at = atSearch { return at.namedSession(in: message, menu: menu) }
+        if let at = atSearch { return at.namedSession(in: message, menu: menu) == nil ? nil : at }
         guard let text = messageText else { return nil }
-        return closedSearches.reversed().lazy
-            .filter { $0.image == self.model.imageNumber && $0.holds(text.selectedRange(), in: text.string) }
-            .compactMap { $0.namedSession(in: text.string, menu: menu) }.first
+        return closedSearches.last {
+            $0.image == model.imageNumber && $0.holds(text.selectedRange(), in: text.string)
+                && $0.namedSession(in: text.string, menu: menu) != nil
+        }
     }
 
     /// A turn later, or at the next key: the text view may be part way through an insertion.
-    func pickNamedSessionSoon() {
-        namePending = true
+    func pickSoon(namedAfter at: AtSearch) {
+        namePending = at
         DispatchQueue.main.async { [weak self] in self?.pickNamedSession() }
     }
 
+    /// The session a waiting pick is for, as the message is now.
+    var pendingSession: AtSearch.NamedSession? {
+        guard canSearchFromMessage, let at = namePending, at.image == model.imageNumber else { return nil }
+        return at.namedSession(in: message, menu: searchableSessions)
+    }
+
     /// Picks the session the message names, and takes the `@` and its title out from behind the caret,
-    /// which stays among the letters it was among. Undo brings the words back, as plain words.
-    /// A word being composed waits for its end, unless `composing`: the message is being sent as it is.
+    /// which stays among the letters it was among. Undo brings the words back, as plain words. The pick
+    /// waits for a word being composed to end, and for the caret to leave the title, which may still be
+    /// under correction. `atOnce`: the message is being sent, or Tab was pressed.
     @discardableResult
-    func pickNamedSession(composing: Bool = false) -> AgentDestination? {
-        guard namePending else { return nil }
-        namePending = false
-        // An undo's words reach the text view later than the model.
-        let fieldIsSettled = messageText.map { !$0.hasMarkedText() && $0.string == model.message } ?? true
-        guard composing || fieldIsSettled, let (row, range) = sessionNamedAtCaret else { return nil }
+    func pickNamedSession(atOnce: Bool = false) -> AgentDestination? {
+        guard let named = pendingSession else {
+            namePending = nil
+            return nil
+        }
+        guard atOnce || fieldIsPast(named.title) else { return nil }
+        let destination = named.row.destination
         let menuLine = TargetMenuActions.menuLine(top: searchableSessions.topRows.map(\.destination), list: "at",
-                                                  rows: [row.destination], picked: row.destination)
+                                                  rows: [destination], picked: destination)
         endSearch()
         messageText?.unmarkText()
         onMessageTypingEnded?()
-        guard takeOut(range) else { return nil }
-        choose(row.destination, menuLine: menuLine, caretAt: nil)
-        return row.destination
+        guard takeOut(named.taken) else { return nil }
+        choose(destination, menuLine: menuLine, caretAt: nil)
+        return destination
+    }
+
+    private func fieldIsPast(_ title: NSRange) -> Bool {
+        guard let text = messageText else { return true }
+        let caret = text.selectedRange().location
+        let caretIsInTitle = caret > title.location && caret <= NSMaxRange(title)
+        // An undo's words reach the text view later than the model.
+        return !text.hasMarkedText() && text.string == model.message && !caretIsInTitle
     }
 
     /// Takes `range` out of the message. The caret stays among the letters it was among.

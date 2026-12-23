@@ -178,13 +178,13 @@ extension AnnotatorToolbar {
         let menu = searchableSessions
         guard var at = atSearch else {
             guard let text = messageText else { return }
+            let naming = (edited ? searchNamingASession : nil) ?? (pendingSession == nil ? nil : namePending)
+            if let naming { return pickSoon(namedAfter: naming) }
             let selection = text.selectedRange()
             for index in closedSearches.indices.reversed() {
                 var closed = closedSearches[index]
                 guard closed.image == model.imageNumber, closed.holds(selection, in: text.string),
-                      let words = closed.words(in: text.string) else { continue }
-                if edited, closed.namedSession(in: text.string, menu: menu) != nil { return pickNamedSessionSoon() }
-                guard !AtSearch.ends(words, in: menu) else { continue }
+                      let words = closed.words(in: text.string), !AtSearch.ends(words, in: menu) else { continue }
                 closed.search(words, in: menu)
                 guard !closed.rows.isEmpty else { continue }
                 closedSearches.removeSubrange(index...)
@@ -193,7 +193,7 @@ extension AnnotatorToolbar {
             return
         }
         guard model.imageNumber == at.image else { return endSearch() }
-        if at.namedSession(in: message, menu: menu) != nil { return pickNamedSessionSoon() }
+        if at.namedSession(in: message, menu: menu) != nil { return pickSoon(namedAfter: at) }
         guard let words = at.words(in: message), !AtSearch.ends(words, in: menu) else { return closeSearch() }
         if !caretIsIn(at) {
             // A turn later: the field moves its selection as it submits, before it asks to send.
@@ -221,7 +221,7 @@ extension AnnotatorToolbar {
             atSearch = at
             showMatches()
         }
-        if sessionNamedAtCaret != nil { pickNamedSessionSoon() }
+        if let naming = searchNamingASession { pickSoon(namedAfter: naming) }
     }
 
     /// The list closes, and the `@` and its words stay in the message. An edit there may open it again.
@@ -240,7 +240,7 @@ extension AnnotatorToolbar {
     func endSearch() {
         closeSearch()
         closedSearches = []
-        namePending = false
+        namePending = nil
         searchObservers.forEach(NotificationCenter.default.removeObserver)
         searchObservers = []
     }
@@ -262,7 +262,7 @@ extension AnnotatorToolbar {
         switch key {
         case .returnKey?: sendFromMessage()
         case .tab?:
-            pickedByTab = pickHighlighted() != nil
+            pickedByTab = (pickNamedSession(atOnce: true) ?? pickHighlighted()) != nil
             if !pickedByTab { NSSound.beep() }
         case .escape?: endSearch()
         case .up?: moveHighlight(by: -1)
@@ -282,8 +282,8 @@ extension AnnotatorToolbar {
     /// not found, so it must not go to the one set before.
     func sendFromMessage() {
         readSearch()
-        if namePending {
-            guard let picked = pickNamedSession(composing: true), model.offer.destination?.id == picked.id else { return NSSound.beep() }
+        if pendingSession != nil {
+            guard let picked = pickNamedSession(atOnce: true), model.offer.destination?.id == picked.id else { return NSSound.beep() }
             return send()
         }
         guard let at = atSearch else { return send() }
@@ -307,7 +307,7 @@ extension AnnotatorToolbar {
     @discardableResult
     private func pickHighlighted() -> AgentDestination? {
         guard let at = atSearch, let row = at.highlightedRow else { return nil }
-        let named = sessionNamedAtCaret?.range
+        let named = at.namedSession(in: message, menu: searchableSessions)?.taken
         let menuLine = TargetMenuActions.menuLine(top: searchableSessions.topRows.map(\.destination), list: "at",
                                                   rows: at.rows.map(\.destination), picked: row.destination)
         endSearch()

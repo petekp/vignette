@@ -25,6 +25,10 @@ final class ToolbarAtSearchTests: XCTestCase {
         return try XCTUnwrap(message.currentEditor() as? NSTextView)
     }
 
+    private func listing(_ list: [AgentDestination]) -> DestinationChoice.Answer {
+        DestinationChoice.choose(.init(destinations: list, complete: true, fresh: true), for: .send(cameFrom: nil))
+    }
+
     private func type(_ keys: String, in toolbar: AnnotatorToolbar) throws {
         for key in keys {
             let codes: [Character: UInt16] = ["\r": 36, "\t": 48, "\u{1B}": 53, "\u{F701}": 125]
@@ -132,7 +136,8 @@ final class ToolbarAtSearchTests: XCTestCase {
     func testAPartOfATitleAndTheWordsAfterEscStayPlainWords() throws {
         for (typed, message) in [("@2x icons look off", "@2x icons look off"), ("@media query for this", "@media query for this"),
                                  ("@inb please", "@inb please"), ("@inbox-old please", "@inbox-old please"),
-                                 ("@inbox\u{1B} please fix", "@inbox please fix")] {
+                                 ("@inbox\u{1B} please fix", "@inbox please fix"), ("look @ inbox review", "look @ inbox review"),
+                                 ("@- inbox fix", "@- inbox fix")] {
             let toolbar = AnnotatorToolbar()
             let editor = try typing([session("vignette"), session("Inbox"), session("Media library")], in: toolbar)
             try type(typed, in: toolbar)
@@ -163,6 +168,70 @@ final class ToolbarAtSearchTests: XCTestCase {
         let twins = [session("vignette"), newer, older]
         XCTAssertEqual(try target(after: "@inbox fix", among: twins), "newer: fix")
         XCTAssertEqual(try target(after: "@inbox\u{F701} fix", among: twins), "older: fix")
+
+        let toolbar = AnnotatorToolbar()
+        _ = try typing([session("vignette"), older], in: toolbar)
+        try type("@inbox ", in: toolbar)
+        toolbar.model.answered(listing(twins))
+        try type("fix", in: toolbar)
+        runTheMainQueue()
+        XCTAssertEqual(toolbar.model.target?.id, "older", "the row that was highlighted, though a newer one was listed")
+    }
+
+    func testANameBeingCorrectedIsPickedWhenTheCaretLeavesItOrTheMessageIsSent() throws {
+        for leaves in [true, false] {
+            let toolbar = AnnotatorToolbar(), model = toolbar.model
+            var sent: [String] = []
+            toolbar.onSend = { sent.append("\($0.id): \(model.message)") }
+            let editor = try typing([session("vignette"), session("Inbox"), session("Inbox3")], in: toolbar)
+            try type("@inbox2 please fix", in: toolbar)
+            editor.setSelectedRange(NSRange(location: 7, length: 0))
+            editor.deleteBackward(nil)
+            runTheMainQueue()
+            XCTAssertEqual(editor.string, "@inbox please fix")
+            XCTAssertEqual(model.target?.id, "vignette")
+            try type("3", in: toolbar)
+            runTheMainQueue()
+            XCTAssertEqual(editor.string, "@inbox3 please fix")
+            if leaves {
+                editor.setSelectedRange(NSRange(location: 14, length: 0))
+                runTheMainQueue()
+                XCTAssertEqual(model.target?.id, "Inbox3")
+                XCTAssertEqual(editor.selectedRange(), NSRange(location: 6, length: 0))
+            }
+            toolbar.sendFromMessage()
+            XCTAssertEqual(sent, ["Inbox3: please fix"])
+        }
+    }
+
+    func testAnInputMethodsOwnSubmitSendsToTheSessionListedWhileItComposed() throws {
+        let toolbar = AnnotatorToolbar(), model = toolbar.model
+        var sent: [String] = []
+        toolbar.onSend = { sent.append("\($0.id): \(model.message)") }
+        let list = [session("vignette"), session("Inbox")]
+        let editor = try typing(list, in: toolbar)
+        try type("@munari ", in: toolbar)
+        editor.setMarkedText("なお", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        model.answered(listing(list + [session("munari")]))
+        runTheMainQueue()
+        XCTAssertEqual(model.target?.id, "vignette")
+        editor.insertText("直して", replacementRange: NSRange(location: NSNotFound, length: 0))
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        XCTAssertEqual(sent, ["munari: 直して"])
+    }
+
+    func testASessionListedLaterDoesNotTakeThePlaceOfOnePickedInTheMenu() throws {
+        let toolbar = AnnotatorToolbar(), model = toolbar.model
+        let list = [session("vignette"), session("Inbox")]
+        let editor = try typing(list, in: toolbar)
+        try type("@munari about this", in: toolbar)
+        model.targetMenuOpened()
+        toolbar.targetMenuActions.onPick?(list[1], nil)
+        runTheMainQueue()
+        model.answered(listing(list + [session("munari")]))
+        runTheMainQueue()
+        XCTAssertEqual(model.target?.id, "Inbox")
+        XCTAssertEqual(editor.string, "@munari about this")
     }
 
     func testANameWaitsForTheWordBeingComposedAndForItsSessionToBeListed() throws {
@@ -182,7 +251,7 @@ final class ToolbarAtSearchTests: XCTestCase {
         try type(" @munari look here", in: toolbar)
         runTheMainQueue()
         XCTAssertEqual(model.target?.id, "Inbox")
-        model.answered(DestinationChoice.choose(.init(destinations: list + [session("munari")], complete: true, fresh: true), for: .send(cameFrom: nil)))
+        model.answered(listing(list + [session("munari")]))
         runTheMainQueue()
         XCTAssertEqual(model.target?.id, "munari")
         XCTAssertEqual(editor.string, "é look here")
@@ -220,7 +289,7 @@ final class ToolbarAtSearchTests: XCTestCase {
         runTheMainQueue()
         XCTAssertNotNil(toolbar.atSearch)
         XCTAssertEqual(toolbar.atSearch?.rows.isEmpty, false)
-        model.answered(DestinationChoice.choose(.init(destinations: list + [session("munari")], complete: true, fresh: true), for: .send(cameFrom: nil)))
+        model.answered(listing(list + [session("munari")]))
         XCTAssertNil(toolbar.atSearch?.highlightedRow)
         try type("\r", in: toolbar)
         XCTAssertEqual(sent, [])

@@ -93,17 +93,19 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
     (`AtSearch.namedSession`; Pete, 2026-12-23). The bar shows it, the `@`, the title and the space
     leave the message, and every other letter and the caret stay. "@inbox please fix this" goes to
     Inbox. So does a line break after the title.
-    - Only a whole title names a session, and the longest one that fits, so "@media query" stays plain
+    - Only a whole title straight after the `@` names a session, and the longest one that fits, so "@media query" stays plain
       words. The pick waits while the words may still become a longer title: "@inbox mo" with a
       session called "Inbox mods". A match in a row's details or header does not hold it back, or
       "@inbox fix" and Return could go to a session whose details mention both words.
     - The suffix that tells equal titles apart need not be typed. Of the sessions with one title, the
-      pick is the one an arrow chose, else the one Return picks for the title alone.
+      pick is the one an arrow chose, else the highlighted one, else the one Return picks for the title alone.
     - A row that starts a session is never named, since only a person's pick starts one.
     - The pick waits a turn, or for the next key, because the text view may be part way through an
-      insertion. It waits for a composed word to end. Return makes a waiting pick before it sends
+      insertion. It waits for a composed word to end, and for the caret to leave the
+      title, which may still be under correction. Return makes a waiting pick before it sends
       (`pickNamedSession`).
     - Words typed before their session is listed pick it once it is, while the caret is still in them.
+      A session picked another way in between stays (`choose` ends the search).
     - Undo after the pick brings the `@` and the title back as plain words. The target stays.
   - When the sessions change, the highlight stays on its session, since Return may be on its way. Only
     a session whose title is the words takes it, and not from a row an arrow chose. When the
