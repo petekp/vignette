@@ -8,6 +8,20 @@ extension AnnotationController {
 
     func wireDecisionRail() {
         decisionRail.onStage = { [weak self] id in self?.stage { $0.stage(id) } }
+        decisionRail.onPoint = { [weak self] id in self?.point(at: id) }
+        decisionRail.onType = { [weak self] in self?.decisionLight.clearKeyLight() }
+        decisionRail.onChooseSession = { [weak self] in self?.toolbar.showTargetMenu() }
+        // Drawing on the picture or a key the rail does not take puts a key's light out.
+        let press = editor.onPress
+        editor.onPress = { [weak self] in
+            self?.decisionLight.clear()
+            press?()
+        }
+        let key = editor.onKey
+        editor.onKey = { [weak self] in
+            self?.decisionLight.clearKeyLight()
+            key?()
+        }
         decisionRail.onSend = { [weak self] in self?.sendFromRail(by: .click) }
         decisionRail.onReturn = { [weak self] in self?.sendFromRail(by: .returnKey) }
         decisionRail.onDismiss = { [weak self] in self?.dismissQuestion() }
@@ -30,6 +44,7 @@ extension AnnotationController {
     /// Opens the rail for `shot` when its card asks a question, or takes it away.
     func openDecision(of shot: Screenshot) {
         let card = Agent.decision(of: shot.url)
+        decisionLight.reset()
         toolbar.model.decides = card != nil
         decisionRail.open(card, sent: card == nil ? [] : decisionPicks?(shot.key) ?? [])
         decisionOfferChanged(toolbar.model.offer)
@@ -39,7 +54,7 @@ extension AnnotationController {
     func placeDecision(beside frame: NSRect) {
         let center = NSPoint(x: frame.midX, y: frame.midY)
         guard decision != nil, let room = (NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main)?.visibleFrame else { return }
-        decisionRail.place(beside: frame, barBottom: frame.minY - bar.margin - bar.height, in: room)
+        decisionRail.place(beside: frame, in: room)
     }
 
     /// The session the rail's Send goes to, as the bar's offer names it.
@@ -72,24 +87,47 @@ extension AnnotationController {
         case .character(let character):
             guard let number = character.wholeNumberValue, number >= 1 else { return false }
             if onPicture, let note = editor.core.noteMark, editor.core.selection == [note.id] { return false }
-            stage { $0.stage(number: number) }
+            if stage({ $0.stage(number: number) }), let options = decision?.rail.question.options, options.indices.contains(number - 1) {
+                light(options[number - 1], by: .key)
+            }
             return true
         case .up, .down:
             if onPicture, !editor.core.selection.isEmpty { return false }
-            stage { $0.move(by: key == .down ? 1 : -1) }
+            if stage({ $0.move(by: key == .down ? 1 : -1) }), let staged = decision?.rail.stagedOptions.first {
+                light(staged, by: .key)
+            }
             return true
         default:
             return false
         }
     }
 
-    private func stage(_ change: (inout DecisionRail) -> Bool) {
-        guard let decision else { return }
+    @discardableResult
+    private func stage(_ change: (inout DecisionRail) -> Bool) -> Bool {
+        guard let decision else { return false }
         var rail = decision.rail
-        guard change(&rail) else { return }
+        guard change(&rail) else { return false }
         decision.rail = rail
         editorUntouched = false
         Log.write("[decision] staged \(rail.staged.joined(separator: ",").isEmpty ? "none" : rail.staged.joined(separator: ","))")
+        return true
+    }
+
+    /// The pointer on an option's card in the rail, or off them all with nil.
+    private func point(at id: String?) {
+        guard let decision else { return }
+        guard let id, let option = decision.rail.question.options.first(where: { $0.id == id }) else {
+            decisionLight.leave()
+            return
+        }
+        light(option, by: .pointer)
+    }
+
+    /// Lights `option`'s part of the picture, or for an option with none lets the dimming go.
+    private func light(_ option: Decision.Option, by source: DecisionLight.Source) {
+        guard let decision else { return }
+        decisionLight.attach(to: editor.picture.layer, pixels: editor.core.drawing.pixels)
+        decisionLight.show(decision.rail.card.lit(option), destructive: option.isDestructive, by: source)
     }
 
     /// What sends from a card with a question: Send's button, Return, or Cmd+Return, which is also

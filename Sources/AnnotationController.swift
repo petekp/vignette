@@ -56,6 +56,8 @@ final class AnnotationController {
     /// The sends of a file that picked an option and reached their client (`ScreenshotRequests.picks(of:)`).
     var decisionPicks: ((ScreenshotKey) -> [DecisionRail.Sent])?
     lazy var decisionRail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
+    /// The light on the picture while an option is pointed at (`DecisionLight`).
+    lazy var decisionLight = DecisionLightLayer { [weak self] in self?.editor.zoom ?? 1 }
     /// What pressed for the send the editor is handing over (`allowsSend`).
     var decisionPress = DecisionPress.commandReturn
 

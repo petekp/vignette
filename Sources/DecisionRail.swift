@@ -18,8 +18,8 @@ struct DecisionRail: Equatable {
         let at: Date
     }
 
-    /// A staged option's title names Send only up to this many characters; a longer one counts.
-    static let namedSendLimit = 18
+    /// A staged option's title names Send only up to this many characters; past it Send says "Send".
+    static let namedSendLimit = 20
 
     /// `sent` is every pick sent from the card's file. One sent before this question was asked answered
     /// an earlier question on the same file.
@@ -32,6 +32,38 @@ struct DecisionRail: Equatable {
     var stagedOptions: [Decision.Option] { question.options.filter { staged.contains($0.id) } }
     var stagesDestructive: Bool { stagedOptions.contains(where: \.isDestructive) }
     private var picksSeveral: Bool { question.kind == .multi }
+
+    /// What an option's card in the rail shows: its label, the title after it, and the digit that stages
+    /// it when the label is not that digit.
+    struct Label: Equatable {
+        let label: String
+        let title: String
+        let key: Int?
+    }
+
+    /// The options' labels. When every title starts with a label of its own, "A. Lit from outside" or
+    /// "2) Pill", the agent's labels lead and leave the titles; otherwise each is numbered from 1.
+    var labels: [Label] {
+        let options = question.options
+        let lead = options.map { Self.leadingLabel(of: $0.title) }
+        return options.indices.map { index in
+            let digit = index + 1
+            guard lead.allSatisfy({ $0 != nil }), let (label, title) = lead[index] else {
+                return Label(label: "\(digit)", title: options[index].title, key: nil)
+            }
+            return Label(label: label, title: title, key: label == "\(digit)" ? nil : digit)
+        }
+    }
+
+    /// A capital letter or a number of up to two digits, then "." or ")" and a space, before words.
+    private static func leadingLabel(of title: String) -> (String, String)? {
+        guard let match = title.firstMatch(of: #/^([A-Z]|[0-9]{1,2})[.)]\s+(\S.*)$/#) else { return nil }
+        return (String(match.1), String(match.2))
+    }
+
+    func label(of option: Decision.Option) -> Label? {
+        question.options.firstIndex { $0.id == option.id }.map { labels[$0] }
+    }
 
     /// When the newest send from this card that picked `option` went.
     func sentAt(_ option: Decision.Option) -> Date? {
@@ -83,16 +115,18 @@ struct DecisionRail: Equatable {
 
     // MARK: Send and Return
 
-    /// Send's words: "Send", "Send Pill" when the one staged title fits, "Send 3 choices", "Send Solid
-    /// as a new answer" after an earlier pick went, and an option that can't be undone by its own title.
+    /// Send's words: "Send", "Send Pill" when the one staged title fits, "Send 3 choices", "Send again"
+    /// after an earlier pick went, and an option that can't be undone by its own title. A title is
+    /// named without the label the rail shows beside it.
     var sendTitle: String {
         let picked = stagedOptions
-        if let destructive = picked.first(where: \.isDestructive) { return destructive.title }
+        let title = { (option: Decision.Option) in label(of: option)?.title ?? option.title }
+        if let destructive = picked.first(where: \.isDestructive) { return title(destructive) }
         guard !picked.isEmpty else { return "Send" }
-        let named = picked.count == 1 && picked[0].title.count <= Self.namedSendLimit ? picked[0].title : nil
-        if !sent.isEmpty { return named.map { "Send \($0) as a new answer" } ?? "Send as a new answer" }
-        if let named { return "Send \(named)" }
-        return picked.count > 1 ? "Send \(picked.count) choices" : "Send"
+        if !sent.isEmpty { return "Send again" }
+        if picked.count > 1 { return "Send \(picked.count) choices" }
+        let named = title(picked[0])
+        return named.count <= Self.namedSendLimit ? "Send \(named)" : "Send"
     }
 
     enum ReturnPress: Equatable {
