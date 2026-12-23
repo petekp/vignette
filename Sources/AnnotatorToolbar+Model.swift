@@ -98,8 +98,12 @@ extension AnnotatorToolbar {
         @Published var searching = false
         /// The bar's panel holds the keys, which it does only while the message field is typed in.
         @Published var keyed = false
-        /// The message field took the keys on its own as the image opened, and has kept them since.
+        /// The message field took the keys on its own as the image opened, or for an `@` typed on the
+        /// image, and has kept them since.
         var tookKeysOnOpen = false
+        /// An `@` listed the sessions since the image opened, so a letter or an arrow in the field is
+        /// the message's, and picks no tool and pages nowhere.
+        var typedAt = false
         /// A tool letter typed first into that field, waiting to learn whether it began a word.
         var toolLetter = HeldToolLetter()
 
@@ -177,6 +181,7 @@ extension AnnotatorToolbar {
             imageNumber += 1
             focus = nil
             tookKeysOnOpen = false
+            typedAt = false
             toolLetter = HeldToolLetter()
             listed = false
             picked = false

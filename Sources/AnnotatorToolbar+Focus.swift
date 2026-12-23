@@ -92,7 +92,7 @@ extension AnnotatorToolbar {
         let character = HeldToolLetter.character(EditorCore.Key(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers),
                                                  EditorCore.Modifiers(eventFlags: event.modifierFlags.rawValue))
         let composing = (fieldPanel.firstResponder as? NSTextView)?.hasMarkedText() == true
-        let untouched = model.tookKeysOnOpen && model.messageAsOpened && !composing
+        let untouched = model.tookKeysOnOpen && !model.typedAt && model.messageAsOpened && !composing
         let plain = modifiers.isDisjoint(with: [.shift, .control, .option, .command])
         if untouched, plain, let key = EditorCore.Key(keyCode: event.keyCode, characters: nil), let page = EditorCore.Page(key) {
             onPage?(page, event.isARepeat)

@@ -128,6 +128,7 @@ extension AnnotationController {
         revealTitle(.closed)
         outsideClick.stop()
         stopProbe()
+        toolbar.leaveSearch()
         current = nil
         park()
         hideWindows()
@@ -141,6 +142,7 @@ extension AnnotationController {
         revealTitle(.closed)
         outsideClick.stop()
         stopProbe()
+        toolbar.leaveSearch()
         current = nil
         park()
         fitBeforeHide { [weak self] in
@@ -227,6 +229,7 @@ extension AnnotationController {
     /// The drawing in the editor, stored before the app quits. The editor parks for it.
     func storeForQuit() {
         guard current != nil else { return }
+        toolbar.leaveSearch()
         park()
     }
 }

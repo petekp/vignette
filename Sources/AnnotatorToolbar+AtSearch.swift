@@ -18,15 +18,24 @@ struct AtSearch {
     private(set) var arrowRow: SessionMenu.Row?
     /// The highlighted session closed since the last letter.
     private var highlightedClosed = false
+    /// The session on the bar, which is highlighted ahead of others with its title.
+    private let target: String?
 
     var rows: [SessionMenu.Row] { groups.flatMap(\.rows) }
     var highlightedRow: SessionMenu.Row? { highlighted.map { rows[$0] } }
+    /// Only the `@` was typed, and no row was chosen: it asks for no other session than the bar's.
+    var isAlone: Bool { query.isEmpty && highlighted == nil && !highlightedClosed }
+    /// The highlighted session, when the words are its whole title.
+    var sessionNamedInFull: SessionMenu.Row? {
+        highlightedRow.flatMap { !$0.destination.startsProcess && SessionMenu.isTitled($0, query) ? $0 : nil }
+    }
 
     /// `message` has an `@` at `place`, in UTF-16 units, as the field's text view counts.
-    init?(typedAt place: Int, in message: String, image: Int, menu: SessionMenu.Menu) {
+    init?(typedAt place: Int, in message: String, image: Int, menu: SessionMenu.Menu, target: String? = nil) {
         let text = message as NSString
         guard place < text.length, text.substring(with: NSRange(location: place, length: 1)) == "@" else { return nil }
         self.image = image
+        self.target = target
         before = text.substring(to: place + 1)
         after = text.substring(from: place + 1)
         search("", in: menu)
@@ -80,8 +89,13 @@ struct AtSearch {
         highlightedClosed = false
     }
 
-    /// An `@` alone names nobody, so none of its rows is a match.
-    private var bestMatch: Int? { rows.isEmpty || SessionMenu.searchWords(in: query).isEmpty ? nil : 0 }
+    /// An `@` alone names nobody, so none of its rows is a match. When the words are the title of
+    /// several sessions, the one on the bar is the match.
+    private var bestMatch: Int? {
+        guard !rows.isEmpty, !SessionMenu.searchWords(in: query).isEmpty else { return nil }
+        guard SessionMenu.isTitled(rows[0], query) else { return 0 }
+        return rows.firstIndex { $0.id == target && SessionMenu.isTitled($0, query) } ?? 0
+    }
 
     /// The sessions on offer changed under the same words. The highlight stays on its session, since
     /// Return may already be on its way: a fresher match does not take it, and nothing does when that
@@ -94,7 +108,7 @@ struct AtSearch {
             highlighted = rows.firstIndex { $0.id == old.id }
             highlightedClosed = highlighted == nil
             let named = rows.first.map { SessionMenu.names($0, query) } == true && !SessionMenu.names(old, query)
-            if named, highlighted != nil, arrowRow?.id != old.id { highlighted = 0 }
+            if named, highlighted != nil, arrowRow?.id != old.id { highlighted = bestMatch }
         } else if !highlightedClosed {
             highlighted = bestMatch
         }
@@ -138,7 +152,9 @@ extension AnnotatorToolbar {
     func searchSessions(fromAt place: Int) {
         closeSearch()
         guard canSearchFromMessage, let text = messageText,
-              let at = AtSearch(typedAt: place, in: text.string, image: model.imageNumber, menu: searchableSessions) else { return }
+              let at = AtSearch(typedAt: place, in: text.string, image: model.imageNumber, menu: searchableSessions,
+                              target: model.offer.destination?.id) else { return }
+        model.typedAt = true
         if searchObservers.isEmpty {
             searchObservers = [NSText.didChangeNotification, NSTextView.didChangeSelectionNotification].map { name in
                 NotificationCenter.default.addObserver(forName: name, object: text, queue: nil) { [weak self] _ in
@@ -206,7 +222,7 @@ extension AnnotatorToolbar {
     }
 
     private func closeSearchTheCaretLeft() {
-        if let at = atSearch, !caretIsIn(at) { closeSearch() }
+        if let at = atSearch, !caretIsIn(at), !settle(at) { closeSearch() }
     }
 
     private func caretIsIn(_ at: AtSearch) -> Bool {
@@ -225,7 +241,7 @@ extension AnnotatorToolbar {
     }
 
     /// The list closes, and the `@` and its words stay in the message. An edit there may open it again.
-    private func closeSearch() {
+    func closeSearch() {
         guard let at = atSearch else { return }
         closedSearches.append(at)
         atSearch = nil
@@ -249,9 +265,8 @@ extension AnnotatorToolbar {
     /// the field, whose changes the search follows.
     func searchKeyDown(_ event: NSEvent) -> Bool {
         let key = EditorCore.Key(keyCode: event.keyCode, characters: nil)
-        // Tab held a moment too long would move on from the message it just picked for.
-        if pickedByTab, event.isARepeat, key == .tab { return true }
-        pickedByTab = false
+        if repeatsKeyThatClosedList(event) { return true }
+        if event.isARepeat, event.characters == "@", atSearch?.isAlone == true { return true }
         if key != .escape { pickNamedSession() }
         guard atSearch != nil, event.modifierFlags.isDisjoint(with: [.control, .option, .command]) else { return false }
         let shift = event.modifierFlags.contains(.shift)
@@ -260,15 +275,19 @@ extension AnnotatorToolbar {
         readSearch()
         guard atSearch != nil else { return false }
         switch key {
-        case .returnKey?: sendFromMessage()
+        case .returnKey?: returnInMessage()
         case .tab?:
-            pickedByTab = (pickNamedSession(atOnce: true) ?? pickHighlighted()) != nil
-            if !pickedByTab { NSSound.beep() }
-        case .escape?: endSearch()
+            if atSearch?.isAlone == true {
+                keepTarget()
+            } else if pickNamedSession(atOnce: true) ?? pickHighlighted() == nil {
+                NSSound.beep()
+            }
+        case .escape?: cancelSearch()
         case .up?: moveHighlight(by: -1)
         case .down?: moveHighlight(by: 1)
         default: return false
         }
+        if atSearch == nil { keyThatClosedList = key }
         return true
     }
 
@@ -279,7 +298,8 @@ extension AnnotatorToolbar {
 
     /// Return, Cmd+Return or a press on Send. While the sessions are listed, the highlighted one is
     /// picked first, and with none highlighted nothing is sent: the message names a session that was
-    /// not found, so it must not go to the one set before.
+    /// not found, so it must not go to the one set before. An `@` alone names none: it goes, and the
+    /// message is sent to the session on the bar.
     func sendFromMessage() {
         if keysForMessage != nil {
             keysForMessage?.thenSends = true
@@ -291,6 +311,10 @@ extension AnnotatorToolbar {
             return send()
         }
         guard let at = atSearch else { return send() }
+        if at.isAlone {
+            leaveSearch()
+            return send()
+        }
         guard let picked = pickHighlighted(), model.offer.destination?.id == picked.id else {
             NSSound.beep()
             return DispatchQueue.main.async { [weak self] in self?.returnCaret(to: at) }

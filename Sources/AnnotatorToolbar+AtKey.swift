@@ -8,7 +8,8 @@ struct KeysForMessage {
     let deadline: CFTimeInterval
     var keys: [NSEvent]
     var askedForField = false
-    /// Cmd+Return came after them: the message is sent once they are in it.
+    /// Cmd+Return came after them: the message is sent once they are in it. After an `@` alone nothing
+    /// is, since the bar had not shown yet which session it would go to.
     var thenSends = false
     /// The app was active while they waited, so once it is not, the person went to another app.
     var sawAppActive = false
@@ -24,6 +25,7 @@ extension AnnotatorToolbar {
     /// an arrow just drawn.
     func keyOnImage(_ event: NSEvent, startsNote: Bool) -> Bool {
         if keysForMessage != nil { return holdForMessage(event) }
+        if repeatsKeyThatClosedList(event) { return true }
         guard !startsNote, !event.isARepeat, event.characters == "@", event.modifierFlags.isDisjoint(with: [.command, .control]),
               canNameASession else { return false }
         keysForMessage = KeysForMessage(image: model.imageNumber, deadline: CACurrentMediaTime() + Self.keysForMessageWait, keys: [event])
@@ -40,8 +42,10 @@ extension AnnotatorToolbar {
             keysForMessage = nil
             return false
         }
+        if event.isARepeat, event.characters == "@" { return true }
         if key == .escape {
             keysForMessage = nil
+            keyThatClosedList = key
         } else if command {
             keysForMessage?.thenSends = true
         } else if keysForMessage?.thenSends == false {
@@ -73,7 +77,9 @@ extension AnnotatorToolbar {
         if canSearchFromMessage {
             if !waiting.askedForField {
                 keysForMessage?.askedForField = true
+                let tookKeys = !panel.isKeyWindow
                 typeInMessage()
+                if tookKeys { model.tookKeysOnOpen = true }
             } else if let text = messageText {
                 keysForMessage = nil
                 text.putCaret(at: .max)
@@ -81,7 +87,7 @@ extension AnnotatorToolbar {
                     text.insertText(" ", replacementRange: text.selectedRange())
                 }
                 waiting.keys.forEach(panel.sendEvent)
-                if waiting.thenSends { sendFromMessage() }
+                if waiting.thenSends { returnInMessage() }
                 return
             }
         }

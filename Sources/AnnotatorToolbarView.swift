@@ -6,6 +6,8 @@ struct ToolbarView: View {
     let onTool: (EditorCore.Tool) -> Void
     let onDone: () -> Void
     let onSend: () -> Void
+    /// Return in the message field, when it sends (`Model.fieldReturn`).
+    let onReturn: () -> Void
     let onTargetMenu: () -> Void
     let onFocusMessage: () -> Void
     let onTargetFrame: (CGRect) -> Void

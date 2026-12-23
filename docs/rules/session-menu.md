@@ -76,23 +76,38 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   after its words, and the sessions are listed (`AnnotatorToolbar.keyOnImage`; Pete, 2026-12-23). The
   field comes with the session list, over half a second after the image opens, so the `@` and the keys after it
   wait for it up to 3 s (`KeysForMessage`): on the image the letters would pick tools. Esc, a press, a
-  Command key or leaving the app drops them, and Cmd+Return sends once they are typed, never before. With no session chosen
+  Command key or leaving the app drops them, and Cmd+Return sends once they are typed, never before,
+  and not at all after an `@` alone, whose session had not been shown yet. With no session chosen
   there is no field, so the target's menu opens and its search takes the letters. Right after a box or an arrow is drawn the
   `@` starts its note, and on a card that replies or asks it does nothing.
 - That list is Vignette's own window (`SessionList`), not the target's `NSMenu`, because a menu takes
   the keyboard and highlights no row while its search is typed in. The field keeps the keyboard and
   the words stay in the message. The best match is highlighted after every letter, and it is the row
-  Return picks. After an `@` alone no row is highlighted until a letter or an arrow (Pete, 2026-12-23). The list draws the menu's own items (`SessionMenu.item`) at the places AppKit gives
+  Return picks. After an `@` alone no row is highlighted until a letter or an arrow (Pete, 2026-12-23). Of
+  sessions with one title, the bar's own is highlighted. The list draws the menu's own items (`SessionMenu.item`) at the places AppKit gives
   them, without the search field or the projects' submenus. With only an `@` it lists the menu's top rows.
 - While the list is open (`AnnotatorToolbar.searchKeyDown`):
   - Return, with Shift or without, Cmd+Return and Send pick the highlighted session, take the `@` and its words out, and
-    send to it (`sendFromMessage`). With none highlighted they beep and send nothing.
+    send to it (`sendFromMessage`). With words that match nothing they beep and send nothing.
   - Tab, or a click on a row, picks and leaves the caret where the `@` was.
+  - After an `@` alone, Return and Tab keep the bar's session, as a pick of it, and send nothing
+    (`keepTarget`). Cmd+Return and Send send to it.
   - Up and Down move the highlight until the next letter, or for as long as the words start with the
     title of the row they chose. The pointer only lightens a row, so Return never follows it.
-  - Esc closes the list and keeps the words. So do a space straight after the `@`, a space typed when
-    no session matches, a line break, the caret leaving the words, and the panel losing the keys
-    (`AtSearch.ends`, `AtSearch.words`). "@2x icons" can be typed straight through.
+  - An `@` alone never stays in the message, however its list closes (Pete, 2026-12-23: "we should
+    also be removing the orphaned @ symbol left behind in the input"). Only `@` and a space is plain
+    words.
+  - Esc puts the message back as it was before the `@`, and Undo brings back letters typed after it.
+    Return and Esc then do what they did before the `@`, so Esc and Return never send to a
+    session Vignette picked. Letters and arrows are the message's from the `@` on (`Model.typedAt`).
+  - When the caret leaves the words, or a press on the picture takes the keys, a session's whole title
+    picks that session, and other letters stay (`settle`). When another app takes the keys or the card
+    closes, the title stays too: a card with nothing sent keeps no pick, so it would reopen on another
+    session with the name gone.
+  - A space typed when no session matches, or a line break, closes the list and keeps the words
+    (`AtSearch.ends`). "@2x icons" can be typed straight through.
+  - Repeats of the Return, Tab or Esc that closed the list do nothing (`repeatsKeyThatClosedList`): a
+    key held a moment too long would send, or close the annotator.
   - An edit that makes the words match a session again opens the list again, as when "@inbxo " is
     corrected (`closedSearches`). After Esc, a pick or the panel losing the keys it stays closed,
     and its words name nobody.

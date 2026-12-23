@@ -9,7 +9,7 @@ extension AnnotatorToolbar.Model {
     /// The message field took the keys on its own and is still empty, or holds only the words the
     /// image opened with, so nothing typed now asks to send: Return and Esc do what they do on
     /// the image.
-    var fieldUntouched: Bool { tookKeysOnOpen && (fieldEmpty || messageAsOpened) }
+    var fieldUntouched: Bool { tookKeysOnOpen && (fieldEmpty || message.asOneLine == messageOnOpen.asOneLine) }
 
     /// What Return in the message field does. In an untouched field, what it does on the image,
     /// which never sends to a session Vignette picked.

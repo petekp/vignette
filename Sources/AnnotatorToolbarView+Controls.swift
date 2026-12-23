@@ -48,7 +48,7 @@ extension ToolbarView {
                     .onSubmit {
                         switch model.fieldReturn {
                         case .done: onDone()
-                        case .send: onSend()
+                        case .send: onReturn()
                         }
                     }
                     .onExitCommand { if model.fieldEscCloses { onClose() } else { onMessageEnd() } }

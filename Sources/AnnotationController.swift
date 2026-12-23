@@ -149,6 +149,7 @@ final class AnnotationController {
         toolbar.onTool = { [weak self] tool in self?.editor.setTool(tool) }
         toolbar.onDone = { [weak self] in self?.editor.done() }
         toolbar.onMessageEnd = { [weak self] in self?.window?.makeKey() }
+        toolbar.editorHasKeys = { [weak self] in self.map { $0.current != nil && $0.window?.isKeyWindow == true } ?? false }
         toolbar.onMessageTypingEnded = { [weak self] in self?.editor.message(.messageTypingEnded) }
         toolbar.onPress = { [weak self] in self?.editor.toolbarPressed() }
         editor.onMessageRestored = { [weak self] words in self?.toolbar.model.message = words }
