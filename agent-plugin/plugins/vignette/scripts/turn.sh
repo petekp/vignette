@@ -5,6 +5,17 @@
 # StopFailure), `asking` (Notification: a permission prompt or a question has waited about 6 s with
 # no typing) or `on` (PostToolUse, PostToolUseFailure: a tool call finished, so the session went on).
 # A hook's input is one line of JSON on stdin.
+
+# `on` runs after every tool call, and the session waits for it, so it takes no more than it needs:
+# the input holds the tool's whole output.
+if [ "$1" = on ]; then
+    cat > /dev/null
+    read -r root 2>/dev/null < "${0%/*}/inbox-root"
+    asking="$root/$CLAUDE_PID/asking"
+    [ -n "$root" ] && [ -n "$CLAUDE_PID" ] && [ -e "$asking" ] && rm -f "$asking"
+    exit 0
+fi
+
 input=$(cat)
 root=$(cat "$(dirname "$0")/inbox-root" 2>/dev/null)
 [ -n "$root" ] && [ -n "$CLAUDE_PID" ] || exit 0
@@ -13,10 +24,7 @@ mkdir -p "$box" 2>/dev/null && chmod 700 "$box" || exit 0
 
 # `asking` sits beside `turn`, which keeps saying busy: an inbox.sh from before it reads anything but
 # busy as between turns, and would hand a request over while the session waits on the person.
-case "$1" in
-    asking) : > "$box/asking"; exit 0 ;;
-    on) rm -f "$box/asking"; exit 0 ;;
-esac
+[ "$1" = asking ] && { : > "$box/asking"; exit 0; }
 rm -f "$box/asking"
 
 field() { printf '%s' "$input" | sed -n "s/.*\"$1\" *: *\"\([^\"]*\)\".*/\1/p" | head -n 1; }

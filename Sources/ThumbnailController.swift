@@ -479,27 +479,24 @@ final class ThumbnailController {
 
     /// The file's sender changed after its card was made: the card's tab says the one it has now.
     func refreshSender(of shot: Screenshot) {
-        let sender = Agent.sender(of: shot.url)
-        guard model.cards.contains(where: { $0.shot.url == shot.url && $0.sender != sender }) else { return }
-        model.cards = model.cards.map { card in
-            guard card.shot.url == shot.url else { return card }
-            var card = card
-            card.sender = sender
-            return card
-        }
+        setCards(of: shot, \.sender, to: Agent.sender(of: shot.url))
     }
 
     /// Sets what the tabs of `shot`'s cards say about its last send, the editor's card included.
     func setSent(_ sent: Card.Sent?, of shot: Screenshot) {
-        if model.cards.contains(where: { $0.shot.url == shot.url && $0.sent != sent }) {
-            model.cards = model.cards.map { card in
-                guard card.shot.url == shot.url else { return card }
-                var card = card
-                card.sent = sent
-                return card
-            }
-        }
+        setCards(of: shot, \.sent, to: sent)
         if sessionCard?.shot.url == shot.url { sessionCard?.sent = sent }
+    }
+
+    /// Sets one field of `shot`'s cards in the column, and publishes the cards only when it changes one.
+    func setCards<Value: Equatable>(of shot: Screenshot, _ field: WritableKeyPath<Card, Value>, to value: Value) {
+        guard model.cards.contains(where: { $0.shot.url == shot.url && $0[keyPath: field] != value }) else { return }
+        model.cards = model.cards.map { card in
+            guard card.shot.url == shot.url else { return card }
+            var card = card
+            card[keyPath: field] = value
+            return card
+        }
     }
 
     /// Reads the drawings of the cards made since the last read, together.

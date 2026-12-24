@@ -61,11 +61,11 @@ final class CommentChangeTests: XCTestCase {
         let theirs = AgentDestination(id: other.id, name: "docs", address: other)
         let answered = pin(1, [Pin.Comment(text: "Why?"), answer("Because", from: other)])
         let fresh = pin(2, [Pin.Comment(text: "And this")])
-        XCTAssertEqual(CommentTarget.destination(for: answered, last: claude, running: [mine, theirs]), theirs)
-        XCTAssertEqual(CommentTarget.destination(for: answered, last: claude, running: [mine]), mine)
-        XCTAssertEqual(CommentTarget.destination(for: fresh, last: claude, running: [mine, theirs]), mine)
-        XCTAssertNil(CommentTarget.destination(for: fresh, last: claude, running: [theirs]))
-        XCTAssertNil(CommentTarget.destination(for: fresh, last: nil, running: [mine, theirs]))
+        XCTAssertEqual(CommentTarget.first(of: CommentTarget.candidates(for: answered, last: claude), running: [mine, theirs]), theirs)
+        XCTAssertEqual(CommentTarget.first(of: CommentTarget.candidates(for: answered, last: claude), running: [mine]), mine)
+        XCTAssertEqual(CommentTarget.first(of: CommentTarget.candidates(for: fresh, last: claude), running: [mine, theirs]), mine)
+        XCTAssertNil(CommentTarget.first(of: CommentTarget.candidates(for: fresh, last: claude), running: [theirs]))
+        XCTAssertNil(CommentTarget.first(of: CommentTarget.candidates(for: fresh, last: nil), running: [mine, theirs]))
     }
 
     func testTheLastSessionIsTheShowingSessionThenTheNewestExchangeThenTheOrigin() {
