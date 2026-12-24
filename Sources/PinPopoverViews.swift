@@ -268,7 +268,10 @@ final class CommentRow: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated { self?.readPointer(over: 0) }
+            MainActor.assumeIsolated {
+                self?.window?.layoutIfNeeded()
+                self?.readPointer(over: 0)
+            }
         }
     }
 

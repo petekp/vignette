@@ -26,6 +26,9 @@
 - `PinPopoverWindow` moves it. The arrow follows the pin in the same step. The body slides on a `relayoutDuration`
   spring when its place moves further in one step than its pin and what it avoids did. While it slides it may pass
   over the bar. To change sides it fades out where it was and in on the other side.
+- The panel is laid out and drawn once a step, with the rest of the refresh (`PinPopoverPanel.draw`). A Core
+  Animation transaction of its own there, or `setFrame(_:display: true)`, lays the glass out two or three times in
+  that step. A step that changes the panel's size also makes AppKit redraw every comment's labels, so prefer a move.
 - A popover whose pin's point is panned or zoomed out of the picture's frame fades out, and comes back with the pin,
   with its words, its caret and, when the person was typing, the keys. The core still has it open.
   `HiddenPopoverKey` says what a key does meanwhile. No key reaches words nobody can see. While the person was typing, a

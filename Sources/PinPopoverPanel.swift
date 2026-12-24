@@ -95,16 +95,14 @@ final class PinPopoverPanel: NSPanel {
             setFrameOrigin(frame.origin)
             return
         }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         if reshaped {
             glass.cut(to: next.outline)
             body.layer?.cornerRadius = min(next.outline.corner, next.outline.body.height / 2)
             body.frame = next.outline.bodyInPanel
         }
         held?.frame = next.content
-        setFrame(frame, display: true)
-        CATransaction.commit()
+        // Laid out and drawn once, with the rest of the refresh.
+        setFrame(frame, display: false)
         guard reshaped else { return }
         glass.layoutSubtreeIfNeeded()
         invalidateShadow()

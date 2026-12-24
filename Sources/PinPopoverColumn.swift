@@ -133,6 +133,7 @@ final class PinPopoverColumn: CommandKeyView {
         scroll.setAccessibilityLabel("Comments")
         addSubview(scroll)
         topFade.colors = [NSColor.clear.cgColor, NSColor.black.cgColor]
+        topFade.actions = ["bounds": NSNull(), "position": NSNull(), "startPoint": NSNull(), "endPoint": NSNull()]
         rowsView.isLeaving = { [weak self] view in self?.places.values.contains { $0.leaving && ($0.view === view || view.isDescendant(of: $0.view)) } ?? false }
         scrolled = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { self?.rowsScrolled() }
@@ -312,9 +313,6 @@ final class PinPopoverColumn: CommandKeyView {
     /// The rows fade out at the top while some are scrolled out there.
     private func fadeTop() {
         let height = scroll.bounds.height, fade = min(Self.fadeHeight, scroll.contentView.bounds.minY)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
         guard fade > 1, height > fade else {
             scroll.layer?.mask = nil
             return
