@@ -101,42 +101,101 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertNil(AtSearch(typedAt: 2, in: "👍 @", image: 1, menu: menu))
     }
 
-    func testTheBestMatchIsHighlightedAfterEachLetterAndStaysWhenTheSessionsChange() throws {
+    func testTheBestMatchIsHighlightedAfterEachLetterAndStaysWhenTheSessionsChange() {
         let now = Date()
         let one = session("pdk one", used: 1, now: now), two = session("pdk two", used: 2, now: now), late = session("pdk", used: 3, now: now)
         func menu(_ list: AgentDestination...) -> SessionMenu.Menu { SessionMenu.menu(list, destination: nil, now: now) }
-        var at = try XCTUnwrap(AtSearch(typedAt: 0, in: "@", image: 1, menu: menu(one, two)))
-        XCTAssertNil(at.highlightedRow, "an @ alone names nobody")
-        at.sessionsChanged(to: menu(one, two, late))
-        XCTAssertNil(at.highlightedRow)
-        at.search("pdk", in: menu(one, two))
-        XCTAssertEqual(at.highlightedRow?.id, one.id)
-        at.moveHighlight(by: -1)
-        XCTAssertEqual(at.highlightedRow?.id, one.id)
-        at.moveHighlight(by: 1)
-        at.moveHighlight(by: 1)
-        XCTAssertEqual(at.highlightedRow?.id, two.id)
-        at.sessionsChanged(to: menu(one, two, late))
-        XCTAssertEqual(at.highlightedRow?.id, two.id)
-        at.search("pdk ", in: menu(one, two, late))
-        XCTAssertEqual(at.highlightedRow?.id, late.id)
-        at.sessionsChanged(to: menu(one, two))
-        XCTAssertNil(at.highlightedRow, "the highlighted session closed, and no other takes its place")
-        at.sessionsChanged(to: menu())
-        at.sessionsChanged(to: menu(one, two))
-        XCTAssertNil(at.highlightedRow, "nor does one that comes later")
-        at.moveHighlight(by: 1)
-        XCTAssertEqual(at.highlightedRow?.id, one.id)
-        at.search("pdk o", in: menu(one, two))
-        at.search("pdk", in: menu(two))
-        at.sessionsChanged(to: menu(one, two))
-        XCTAssertEqual(at.highlightedRow?.id, two.id, "a fresher match does not take the highlight")
-        at.sessionsChanged(to: menu(one, two, late))
-        XCTAssertEqual(at.highlightedRow?.id, late.id, "the session with that name does")
-        at.search("zzz", in: menu(one, two))
-        XCTAssertNil(at.highlightedRow)
-        at.moveHighlight(by: 1)
-        XCTAssertNil(at.highlightedRow)
+        var matches = SessionMenu.Matches(in: menu(one, two), stateToo: false, target: nil)
+        XCTAssertNil(matches.highlightedRow, "no word finds nobody")
+        matches.sessionsChanged(to: menu(one, two, late))
+        XCTAssertNil(matches.highlightedRow)
+        matches.search("pdk", in: menu(one, two))
+        XCTAssertEqual(matches.highlightedRow?.id, one.id)
+        matches.moveHighlight(by: -1)
+        XCTAssertEqual(matches.highlightedRow?.id, one.id)
+        matches.moveHighlight(by: 1)
+        matches.moveHighlight(by: 1)
+        XCTAssertEqual(matches.highlightedRow?.id, two.id)
+        matches.sessionsChanged(to: menu(one, two, late))
+        XCTAssertEqual(matches.highlightedRow?.id, two.id)
+        matches.search("pdk ", in: menu(one, two, late))
+        XCTAssertEqual(matches.highlightedRow?.id, late.id)
+        matches.sessionsChanged(to: menu(one, two))
+        XCTAssertNil(matches.highlightedRow, "the highlighted session closed, and no other takes its place")
+        matches.sessionsChanged(to: menu())
+        matches.sessionsChanged(to: menu(one, two))
+        XCTAssertNil(matches.highlightedRow, "nor does one that comes later")
+        matches.moveHighlight(by: 1)
+        XCTAssertEqual(matches.highlightedRow?.id, one.id)
+        matches.search("pdk o", in: menu(one, two))
+        matches.search("pdk", in: menu(two))
+        matches.sessionsChanged(to: menu(one, two))
+        XCTAssertEqual(matches.highlightedRow?.id, two.id, "a fresher match does not take the highlight")
+        matches.sessionsChanged(to: menu(one, two, late))
+        XCTAssertEqual(matches.highlightedRow?.id, late.id, "the session with that name does")
+        matches.search("zzz", in: menu(one, two))
+        XCTAssertNil(matches.highlightedRow)
+        matches.moveHighlight(by: 1)
+        XCTAssertNil(matches.highlightedRow)
+    }
+
+    @MainActor
+    func testTheTargetsMenuHighlightsTheRowReturnPicksAfterEachLetterAndLiveInksDoesNot() throws {
+        final class Actions: NSObject {
+            var picked: [String] = []
+            @objc func pick(_ item: NSMenuItem) { picked.append(item.toolTip ?? "") }
+        }
+        final class OpenMenu: NSMenu {
+            var highlighted: NSMenuItem?
+            override var highlightedItem: NSMenuItem? { highlighted.flatMap { items.contains($0) ? $0 : nil } }
+            @objc(highlightItem:) func record(_ item: NSMenuItem?) { highlighted = item }
+        }
+        let now = Date(), actions = Actions()
+        var fresher = session("fresher", used: 1, now: now), onBar = session("bar", used: 2, now: now)
+        fresher.hostLabel = "Inbox"
+        onBar.hostLabel = "Inbox"
+        let sessions = SessionMenu.menu([fresher, onBar, session("inbox mods", used: 3, now: now)], destination: onBar, targetNotFirst: true, now: now)
+        func open(highlightsMatch: Bool) throws -> (menu: OpenMenu, search: SessionMenuSearch, type: (String) -> Void) {
+            let menu = OpenMenu()
+            menu.autoenablesItems = false
+            let search = SessionMenu.add(sessions, to: menu, highlightsMatch: highlightsMatch, target: onBar.id) { row in
+                let item = SessionMenu.item(for: row, selected: false)
+                item.target = actions
+                item.action = #selector(Actions.pick(_:))
+                item.toolTip = row.id
+                return item
+            }
+            let field = try XCTUnwrap(menu.items[0].view?.subviews.first as? NSSearchField)
+            return (menu, search, { words in
+                field.stringValue = words
+                search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            })
+        }
+        func pressReturn(in search: SessionMenuSearch) {
+            XCTAssertTrue(search.control(NSSearchField(), textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:))))
+        }
+
+        let target = try open(highlightsMatch: true)
+        XCTAssertNil(target.menu.highlightedItem)
+        target.type("in")
+        XCTAssertEqual(target.menu.highlightedItem?.toolTip, "fresher")
+        target.type("inbox")
+        XCTAssertEqual(target.menu.highlightedItem?.toolTip, "bar", "of sessions with one title, the bar's own")
+        pressReturn(in: target.search)
+        target.type("inbox m")
+        XCTAssertEqual(target.menu.highlightedItem?.toolTip, "inbox mods")
+        target.type("inbox x")
+        XCTAssertNil(target.menu.highlightedItem)
+        pressReturn(in: target.search)
+        XCTAssertEqual(actions.picked, ["bar"], "nothing matched, so Return picks nothing")
+        target.type("")
+        XCTAssertNil(target.menu.highlightedItem)
+
+        let note = try open(highlightsMatch: false)
+        note.type("inbox")
+        XCTAssertNil(note.menu.highlightedItem)
+        pressReturn(in: note.search)
+        XCTAssertEqual(actions.picked, ["bar", "fresher"])
     }
 
     func testASpaceEndsAnAtsSearchOnlyWhenNoSessionMatches() {

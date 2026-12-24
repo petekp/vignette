@@ -30,7 +30,7 @@ extension AnnotatorToolbar {
     func settle(_ at: AtSearch) -> Bool {
         guard at.image == model.imageNumber, let range = at.range(in: message) else { return false }
         // Words an input method is composing are not in the search's yet.
-        let named = at.words(in: message) == at.query ? at.sessionNamedInFull : nil
+        let named = at.words(in: message) == at.matches.query ? at.sessionNamedInFull : nil
         guard range.length == 1 || named != nil else { return false }
         closeSearch(remembering: false)
         if named != nil { onMessageTypingEnded?() }
