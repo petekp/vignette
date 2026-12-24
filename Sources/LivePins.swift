@@ -154,18 +154,23 @@ struct LivePins: Equatable {
     }
 
     /// Of `ids`, whose window closed or whose display went, the pins that stay on the screen: the unsent ones with
-    /// words, and the one the field is on.
-    func staying(of ids: Set<Mark.ID>) -> Set<Mark.ID> {
-        Set(unsent.filter { ids.contains($0.id) && ($0.hasWords || $0.id == open) }.map(\.id))
+    /// words, the one the field is on, and those an ask under way, `asking`, may give back.
+    func staying(of ids: Set<Mark.ID>, asking: Set<Mark.ID>) -> Set<Mark.ID> {
+        let kept = unsent.filter { $0.hasWords || $0.id == open } + sent.filter { asking.contains($0.id) }
+        return ids.intersection(kept.map(\.id))
     }
 
     /// The answer marks these pins took are gone with their window, so none comes back. Answers those marks.
     mutating func forgetTaken(by ids: Set<Mark.ID>) -> Set<Mark.ID> {
         var forgotten: Set<Mark.ID> = []
-        for index in unsent.indices where ids.contains(unsent[index].id) {
-            if let taken = unsent[index].taken { forgotten.insert(taken.mark.id) }
-            unsent[index].taken = nil
+        func forget(_ entries: inout [Entry]) {
+            for index in entries.indices where ids.contains(entries[index].id) {
+                if let taken = entries[index].taken { forgotten.insert(taken.mark.id) }
+                entries[index].taken = nil
+            }
         }
+        forget(&unsent)
+        forget(&sent)
         return forgotten
     }
 

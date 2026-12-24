@@ -60,18 +60,19 @@ extension LiveInk {
         showMarks()
     }
 
-    /// An unsent pin with words, and the one the field is on, stay where they stood when their window closes,
-    /// or on the nearest screen when their display goes, and the field keeps the keys. Answers which stayed.
+    /// The pins `LivePins.staying` keeps stay where they stood when their window closes, or on the nearest screen
+    /// when their display goes, and the field keeps the keys. Answers which stayed.
     private func keepOnScreen(_ marks: [Mark]) -> Set<Mark.ID> {
         keepWords()
-        let staying = pins.staying(of: Set(marks.map(\.id)))
+        let staying = pins.staying(of: Set(marks.map(\.id)), asking: asks.askingFirst)
         guard !staying.isEmpty else { return [] }
-        dropPrepared()
+        var moved = false
         let hadKeys = note?.hasKeys == true
         let among = inking.isEmpty ? activeSurfaces() : inking
         for mark in marks where staying.contains(mark.id) {
             let extent = Self.drawnExtent(of: mark, sizes: answerSizes) ?? .zero
             let offset = Self.offset(moving: extent, ontoNearestOf: StateReport.screenFrames)
+            if offset != .zero { moved = true }
             let mark = LiveWindows.translated(mark, by: offset)
             if var place = notePlace, place.anchor == mark.id {
                 // The field's place was taken before its window moved.
@@ -81,10 +82,11 @@ extension LiveInk {
             }
             if let home = home(of: mark, among: among) { add(mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle) }
         }
+        if moved { dropPrepared() } else { keepLastPicture(under: staying) }
         showMarks()
         hangNote(takingKeys: hadKeys)
         if hadKeys { note?.takeKeys() }
-        Log.write("[live-ink] kept \(staying.count) unsent pins on the screen")
+        Log.write("[live-ink] kept \(staying.count) pins on the screen")
         return staying
     }
 

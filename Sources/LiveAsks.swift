@@ -94,6 +94,11 @@ struct LiveAsks: Equatable {
         }
     }
 
+    /// The pins an ask under way is the first to be about, which it gives back when it fails or is stopped.
+    var askingFirst: Set<Mark.ID> {
+        asks.filter(\.isUnderWay).reduce(into: Set()) { $0.formUnion($1.fresh) }
+    }
+
     var isUnderWay: Bool { asks.contains(where: \.isUnderWay) }
 
     /// The asks to the responder that wait for an earlier one, in the order sent.
@@ -125,11 +130,13 @@ struct LiveAsks: Equatable {
         return fresh.isEmpty ? askedInk(among: shown) : fresh
     }
 
-    /// The ink `asker` was about, or, with none of it left, all the ink asked about.
-    private func askedInk(among shown: [Mark], by asker: Ask? = nil) -> [Mark] {
+    /// The ink asked about, or for a follow-up to `answered`, the ink that answer was about. With none of it
+    /// left, the ink asked about that no ask under way is about.
+    private func askedInk(among shown: [Mark], answered: Ask? = nil) -> [Mark] {
         let asked = ink(among: shown).filter { isAsked($0.id) }
-        let own = asked.filter { asker?.about.contains($0.id) == true }
-        return own.isEmpty ? asked : own
+        guard let answered else { return asked }
+        let own = asked.filter { answered.about.contains($0.id) }
+        return own.isEmpty ? asked.filter { !pulsing.contains($0.id) } : own
     }
 
     /// The ink leads, not the person's note: the answer goes on the window the ink is on.
@@ -156,7 +163,7 @@ struct LiveAsks: Equatable {
         let before = asks.map(\.id)
         let answered = following.flatMap { ask(withReply: $0.reply.id) }
         let about = following == nil ? (pointer == nil ? about(among: shown) : [])
-            : answered?.spot == nil ? askedInk(among: shown, by: answered) : []
+            : answered?.spot == nil ? askedInk(among: shown, answered: answered) : []
         let spot = about.isEmpty ? answered?.spot ?? pointer : nil
         guard let point = about.last?.shapeExtent.map({ CGPoint(x: $0.midX, y: $0.midY) }) ?? spot else {
             return refuse(.noInk, following: following)

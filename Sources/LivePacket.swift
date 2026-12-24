@@ -205,19 +205,21 @@ struct LivePacket: @unchecked Sendable {
         try Task.checkCancellation()
         // Each Accessibility call may wait out its 0.1 s timeout, and a web page takes many, so the
         // page is looked for while the text is read.
-        let found = Task.detached(priority: .userInitiated) { () -> (page: Page?, at: Date) in
-            (pid.flatMap { Self.page(pid: $0, frame: frame) }, Date())
+        let found = Task { [frame] in
+            await withCheckedContinuation { (continuation: CheckedContinuation<(page: Page?, at: Date), Never>) in
+                Self.pageQueue.async { continuation.resume(returning: (pid.flatMap { Self.page(pid: $0, frame: frame) }, Date())) }
+            }
         }
         // The glance first: run beside the full read, it took 360 to 450 ms rather than 15 to 25.
         if let glanced {
-            let text = try await reading { textFrames(capture, in: frame) }
+            let text = try await reading { textFrames(capture, in: frame, reading: $0) }
             let read = Date()
             let page = await found.value.page
             Log.write("[live-ink] glanced ms capture=\(Int(captured.timeIntervalSince(started) * 1000)) text=\(Int(read.timeIntervalSince(started) * 1000)) page=\(Int(Date().timeIntervalSince(started) * 1000)) lines=\(text.count)")
             glanced(Glance(frame: frame, page: page, text: text))
         }
-        let assembled = try await reading { [seen] in
-            try assemble(capture, seen: seen, frame: frame, ink: ink, style: style, markStyle: markStyle)
+        let assembled = try await reading { [seen] reading in
+            try assemble(capture, seen: seen, frame: frame, ink: ink, style: style, markStyle: markStyle, in: reading)
         }
         let page = await found.value
         var alone: [Alone] = []
@@ -324,8 +326,8 @@ struct LivePacket: @unchecked Sendable {
 
     /// Off the main thread: reads the text, draws the ink in, and sizes the picture for the reader.
     private static func assemble(_ capture: CGImage, seen: CGImage?, frame: CGRect, ink: [Mark], style: TextStyle,
-                                 markStyle: MarkStyle) throws -> Assembled {
-        let lines = read(capture)
+                                 markStyle: MarkStyle, in reading: Reading) throws -> Assembled {
+        let lines = read(capture, in: reading)
         let pixels = CGSize(width: capture.width, height: capture.height)
         guard let inked = draw(ink, on: capture, frame: frame, style: style, markStyle: markStyle) else {
             throw Failure(reason: "Vignette couldn't draw the ink into the picture.", detail: "bitmap")

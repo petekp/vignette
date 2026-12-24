@@ -361,6 +361,7 @@ extension LiveInk {
     func takeBackPins(openingField: Bool) {
         keepWords()
         pins.giveBack(asks.noteInk, openingField: openingField)
+        takeBackPicture()
         if openingField { showNote() } else { showReturn() }
         Log.write("[live-ink] \(openingField ? "note reopened" : "pins back") pins=\(pins.unsent.count)")
     }

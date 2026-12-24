@@ -17,7 +17,7 @@ One overlay window per screen per Space holds the marks and the pointer field. `
 | none for a screen and Space | `activeSurfaces` | created | overlay made |
 | surface | `closeEmpty` | closed | removed from `surfaces` at once; the window closes after `fade` and the field's fade-out (`close(after:)`, `LiveInkOverlay.swift`) |
 | surface | `screensChanged` | refitted | `fit(to:)` |
-| surface | its display gone | closed with its marks, except the pins `LivePins.staying(of:)` keeps, which move to the nearest screen | `LiveInk.swift` |
+| surface | its display gone | closed with its marks, except the pins `LivePins.staying(of:asking:)` keeps, which move to the nearest screen | `LiveInk.swift` |
 
 **Invariants**
 
@@ -214,13 +214,13 @@ Pins marks to the windows they were drawn on, so marks move, fade and leave with
 | any | frame size changed | same | `fitMarks`, `fitOverlay`; pin `outside` toggles |
 | any | frame origin changed | same | overlay `move(over:)` |
 | any | its app activated, or the keys go back to it while it is frontmost (front window only) | lifted | level 1 until `Lift.ends` (`keepInPlace`) |
-| any | id missing from the window list | gone | overlay closed at once, `onGone(marks)` → `LiveInk.windowClosed`, which keeps the unsent pins with words and the open one on the screen |
+| any | id missing from the window list | gone | overlay closed at once, `onGone(marks)` → `LiveInk.windowClosed`, which keeps the unsent pins with words, the open one and those of an ask under way on the screen |
 | any | `pin` of a mark for a moved window before the next tick | same | uses the old `frame`, so the mark is displaced for good ([hand-8](plausible-findings-requests-to-live-ink.md#hand-8)) |
 | last window gone | | link stopped | `stop()` |
 
 **Invariants**
 
-- Marks move with the window, fade as it minimises, go when it closes unless `LivePins.staying(of:)` keeps them, and hide when the window shrinks past the point. Checked by: `fits` tests only; tracking itself has no test (`LiveWindowsLiftTests` covers the lift only).
+- Marks move with the window, fade as it minimises, go when it closes unless `LivePins.staying(of:asking:)` keeps them, and hide when the window shrinks past the point. Checked by: `fits` tests only; tracking itself has no test (`LiveWindowsLiftTests` covers the lift only).
 
 **Late and concurrent answers**
 

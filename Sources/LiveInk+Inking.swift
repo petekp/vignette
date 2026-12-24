@@ -30,7 +30,10 @@ extension LiveInk {
         let began = Date()
         keysDown = began
         // Pressed again before the button came up, the hold goes on.
-        if !isInking { holdUsesNote = false }
+        if !isInking {
+            holdUsesNote = false
+            menusStayOpen = false
+        }
         isInking = true
         escapeAfterRelease = nil
         inkings += 1
@@ -89,9 +92,9 @@ extension LiveInk {
         let fieldGetsItsKeysBack = note?.isShown == true && !chordInterrupted
         let opensNote = pins.open == nil ? noteHangsAtPointer || heardWordsForNoPin : holdUsesNote || fieldGetsItsKeysBack
         let menus = opensNote ? LiveMenus.open() : []
-        guard menus.isEmpty else { return openNoteOnceClosed(menus) }
+        guard menus.isEmpty || menusStayOpen else { return openNoteOnceClosed(menus) }
         pinOverMenus()
-        settleInking(opensNote: opensNote, listensOn: pins.open == nil && !chordInterrupted)
+        settleInking(opensNote: opensNote, takingKeys: menus.isEmpty, listensOn: pins.open == nil && !chordInterrupted)
     }
 
     /// Closes `menus` (`LiveMenus`), and then opens the comment field: a menu still open would take its
@@ -100,6 +103,7 @@ extension LiveInk {
     func openNoteOnceClosed(_ menus: [LiveMenus.Window]) {
         let wait = MenusWait(isForPin: pins.open != nil, noteWasUp: note != nil)
         menusWaiting = wait
+        menusStayOpen = false
         if let glance = prepared?.glance {
             Task { @MainActor [weak self] in
                 _ = await glance.value
@@ -137,12 +141,18 @@ extension LiveInk {
     /// The field goes to `pins.open` once a menu has closed, and is on another pin or on none until then.
     var pinWaitsForMenu: Bool { menusWaiting != nil && pins.open != nil && pins.open != notePlace?.anchor }
 
-    /// Esc while a pin waits for a menu: the field stays where it is, and the pin goes when it has no words.
+    /// Esc while a pin waits for a menu: the menu stays open, the field stays where it is, and the pin goes when
+    /// it has no words.
     func dropWaitingPin() {
+        menusWaiting = nil
+        menusStayOpen = true
         let gone = pins.closeField()
         pins.open(notePlace?.anchor)
         drop(gone.map { [$0] } ?? [])
+        pinOverMenus()
         showReturn()
+        // Letting the chord go left the rest to the menu's closing.
+        if !isInking { settleInking(opensNote: false) }
     }
 
     /// The menus closing before the comment field opens.

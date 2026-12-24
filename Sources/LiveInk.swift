@@ -56,6 +56,8 @@ final class LiveInk {
     var replyWatch: NSObjectProtocol?
     var focusRun: FocusRun?
     var prepared: Prepared?
+    /// The capture each ask about new pins went with, until the ask ends.
+    var captures: [LiveAsks.Ask.ID: Prepared] = [:]
     /// A key or another modifier cut the chord short, as the start of a shortcut.
     var chordInterrupted = false
     /// The comment field: on the pin `pins.open` names, or by the pointer for words heard before any pin.
@@ -485,36 +487,44 @@ final class LiveInk {
         showMarks()
         let started = Date()
         let ui = Settings.shared.data.ui
+        let isNew = reply == nil && pointer == nil
+        let newIDs = Set(fresh.map(\.id))
         // The pins were planned and captured as the last one was placed, while a menu under one was still
         // open; planned now, the menu would be gone from the picture.
-        let captured = reply == nil && pointer == nil ? prepared.flatMap { prepared in
-            prepared.of.marks(for: asking, windows: windowFrames(of: asking)).map { (ink: $0, plan: prepared.plan, packet: prepared.packet) }
+        let captured = isNew ? prepared.flatMap { prepared in
+            prepared.of.marks(for: asking, fresh: newIDs, windows: windowFrames(of: asking)).map { (ink: $0, prepared: prepared) }
         } : nil
         // Where they are in the picture, which the message says and the card draws.
         let person = captured?.ink ?? asking
-        let plan = captured?.plan ?? picturePlan(for: about)
+        let plan = captured?.prepared.plan ?? picturePlan(for: about)
         Log.write("[live-ink] asking id=\(id) new=\(fresh.count) about=\(about.count) words=\(trimmed.split(whereSeparator: \.isWhitespace).count) queued=\(asks.queued.count) picture=\(plan.forLog)")
-        let early = captured?.packet
-        if reply == nil { prepared = nil }
+        if isNew {
+            // Its reading would hold up this ask's own.
+            if captured == nil { dropPrepared() }
+            prepared = nil
+        }
         let inkWindows = inkWindows(of: person)
+        let picture = captured?.prepared.packet ?? Task { @MainActor in
+            try await LivePacket.build(plan, at: point, ink: person, inkWindows: inkWindows, style: ui.textStyle, markStyle: ui.markStyle)
+        }
+        if isNew {
+            let of = LiveCapturedInk(ink: asking, new: newIDs, windows: windowFrames(of: asking), showsMenu: false)
+            captures[id] = captured?.prepared ?? Prepared(of: of, plan: plan, packet: picture)
+        }
         Task { @MainActor [weak self] in
             do {
-                let packet: LivePacket
-                if let early {
-                    packet = try await early.value
-                } else {
-                    packet = try await LivePacket.build(plan, at: point, ink: person, inkWindows: inkWindows, style: ui.textStyle,
-                                                        markStyle: ui.markStyle)
-                }
+                let packet = try await picture.value
                 if let session {
                     self?.share(packet, words: words, pins: person, with: session.destination, titled: session.title, from: spot, for: id)
                 } else {
-                    self?.send(packet, words: words, about: about, ink: person, new: Set(fresh.map(\.id)), started: started, to: agent, for: id)
+                    self?.send(packet, words: words, about: about, ink: person, new: newIDs, started: started, to: agent, for: id)
                 }
             } catch let failure as LivePacket.Failure {
+                self?.captures[id] = nil
                 Log.write("[live-ink] error packet \(failure.detail)")
                 self?.failed(LiveResponder.Failure(reason: failure.reason, detail: failure.detail), for: id)
             } catch {
+                self?.captures[id] = nil
                 self?.failed(LiveResponder.Failure(reason: "Vignette couldn't see the screen.", detail: "\(error)"), for: id)
             }
         }
@@ -676,6 +686,7 @@ final class LiveInk {
         guard let agent = answerers[id]?.agent else { return nil }
         let effects = asks.reduce(.arrived(.answerCame, for: id))
         guard effects.contains(.drawAnswer) else { return nil }
+        captures[id] = nil
         run(effects)
         let targets = answer.marks.map { packet.target(of: $0, sent: sent) }
         let layout = LiveAnswerLayout.placed(for: answer, targets: targets, asked: asked,
@@ -805,6 +816,8 @@ final class LiveInk {
             case .showReply, .drawAnswer, .share, .withdraw: break
             }
         }
+        // Last, since the pins an ended ask gives back may take its capture with them.
+        for case .ended(let id) in effects { captures.removeValue(forKey: id)?.packet.cancel() }
     }
 
     /// Ask `id` is over (`LiveAsks.Effect.ended`): what it would have sent and who it went to are
@@ -955,8 +968,7 @@ final class LiveInk {
         letGoOfTour(because: "cleared")
         run(asks.reduce(.cleared))
         responders.stop()
-        prepared?.packet.cancel()
-        prepared = nil
+        dropPrepared()
     }
 
     var listing: LiveInkHoldListing?
@@ -965,6 +977,8 @@ final class LiveInk {
     var inkings = 0
     /// The menus closing before the field opens.
     var menusWaiting: MenusWait?
+    /// Esc left the menus under a waiting pin open, so letting the chord go does not close them.
+    var menusStayOpen = false
 
     // MARK: Surfaces
 

@@ -52,11 +52,12 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   takes no keys, since the person may be typing elsewhere by then. A click on a pin opens it, and closing the
   failure leaves the pins.
 - When a window closes or its display goes, an unsent pin with words stays where it stood on the screen, or
-  on the nearest screen, and so does the pin the field is on. The field keeps the keys if it had them. The
-  window's other pins go.
+  on the nearest screen. So does the pin the field is on, and a pin whose ask is under way, since the ask may
+  give it back. The field keeps the keys if it had them. The window's other pins go.
 - The picture sent shows the pins where they were as it was taken. One taken as a pin was placed is sent only
   while the pins' windows stand where they stood then. A picture that shows a menu is sent even after a window
-  moved, with the pins' places from that moment (`LiveCapturedInk`).
+  moved, with the pins' places from that moment (`LiveCapturedInk`). So is the picture of a window that has closed
+  since, as long as the pins stayed where they stood.
 - Placing a pin reads the text of the page again. The reads run one at a time and off Swift's thread pool
   (`LivePacket.reading`). When they ran in the pool, four pins placed fast on a Mac with four cores took
   every thread. Vision then never finished, and Return sent nothing and said nothing (2026-12-24).

@@ -9,6 +9,7 @@ extension LiveAsksTests {
         let other = begin(&a, on: [first, second, reply])
         let follow = begin(&a, on: [first, second, reply], following: reply, picked: .reply)
         XCTAssertEqual(a.ask(follow)?.about, [first.id, reply.id])
+        XCTAssertEqual(a.askingFirst, [second.id], "the follow-up's own pin was answered before")
         _ = reduce(&a, .arrived(.failed(reason: "Claude stopped.", shown: [first.id, second.id, reply.id]), for: other))
         XCTAssertEqual(a.newInk(among: [first, second]).map(\.id), [second.id])
         XCTAssertEqual(a.noteInk, [second.id])
@@ -20,7 +21,13 @@ extension LiveAsksTests {
         answer(&a, on: [first], reply: reply)
         begin(&a, on: [first, second, reply])
         let follow = begin(&a, on: [second, reply], following: reply, picked: .reply)
-        XCTAssertEqual(a.ask(follow)?.about.contains(second.id), true)
+        XCTAssertEqual(a.ask(follow)?.about.contains(second.id), false, "the other ask is under way, so its pin is its own")
+
+        var ended = A()
+        answer(&ended, on: [first], reply: reply)
+        answer(&ended, on: [first, second, reply], reply: text("It's a link.", agent: true))
+        let later = begin(&ended, on: [second, reply], following: reply, picked: .reply)
+        XCTAssertEqual(ended.ask(later)?.about.contains(second.id), true)
     }
 
     func testStoppingAFollowUpPutsTheAnswerBackWithNoSentence() {

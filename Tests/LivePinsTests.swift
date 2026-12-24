@@ -117,13 +117,13 @@ final class LivePinsTests: XCTestCase {
 
     func testAPinWithWordsAndTheFieldsPinStayWhenTheirWindowCloses() {
         var pins = placed([(a, "first"), (b, ""), (c, "")])
-        XCTAssertEqual(pins.staying(of: [a, b, c]), [a, c])
-        XCTAssertEqual(pins.staying(of: [b]), [])
+        XCTAssertEqual(pins.staying(of: [a, b, c], asking: []), [a, c])
+        XCTAssertEqual(pins.staying(of: [b], asking: []), [])
         pins.write("third", on: c)
         pins.open(b)
-        XCTAssertEqual(pins.staying(of: [a, b, c]), [a, b, c])
+        XCTAssertEqual(pins.staying(of: [a, b, c], asking: []), [a, b, c])
         _ = pins.pressCommandReturn()
-        XCTAssertEqual(pins.staying(of: [a, b, c]), [], "a sent pin goes with its window")
+        XCTAssertEqual(pins.staying(of: [a, b, c], asking: [a]), [a], "only a pin whose ask is under way can come back unsent")
     }
 
     func testAPinKeptPastItsWindowForgetsTheAnswerMarkItTook() {

@@ -8,7 +8,7 @@ final class LivePacketReadingTests: XCTestCase {
         let done = try await withThrowingTaskGroup(of: Int.self) { group in
             for index in 0..<count {
                 group.addTask {
-                    try await LivePacket.reading {
+                    try await LivePacket.reading { _ in
                         running.withLock { $0.now += 1; $0.most = max($0.most, $0.now) }
                         let needsThePool = DispatchSemaphore(value: 0)
                         Task.detached { needsThePool.signal() }
@@ -26,10 +26,10 @@ final class LivePacketReadingTests: XCTestCase {
 
     func testACancelledReadingNeverStarts() async throws {
         let (gate, started) = (DispatchSemaphore(value: 0), expectation(description: "the first reading runs"))
-        let first = Task { try await LivePacket.reading { started.fulfill(); gate.wait() } }
+        let first = Task { try await LivePacket.reading { _ in started.fulfill(); gate.wait() } }
         await fulfillment(of: [started], timeout: 5)
         let ran = OSAllocatedUnfairLock(initialState: false)
-        let second = Task { try await LivePacket.reading { ran.withLock { $0 = true } } }
+        let second = Task { try await LivePacket.reading { _ in ran.withLock { $0 = true } } }
         second.cancel()
         gate.signal()
         try await first.value
