@@ -36,11 +36,11 @@ extension LiveAsks {
         case replyRedrawn(Mark)
         /// More of ask `for`'s answer, or its failure's note, came on the screen.
         case answerShown(Set<Mark.ID>, for: Ask.ID)
-        /// An answer's × or the Esc that closes it. It finishes the answer's marks, and the marks the ask is about, removed or
-        /// not, that no other ask is about. The ask ends, and the responder's turn stops when it was
-        /// this ask's.
+        /// The × or the Esc that closes an answer or a failure, or the × on an ask to a session that Esc
+        /// can't stop (`isCancellable`). It finishes the answer's marks, and the marks the ask is about, removed or
+        /// not, that no other ask is about. The ask ends.
         case dismissed(Ask.ID)
-        /// Esc on ask `id`, under way: it stops, and its ink is as it was before it began: ink that was
+        /// Esc or the × on ask `id`, under way: it stops, and its ink is as it was before it began: ink that was
         /// new is the note's again, and the note opens on it with the ask's words. Ink new to an ask sent
         /// on release goes instead. A reply to put back must be among `shown`. Nothing is said, since the
         /// person stopped it. A session's note stored after this is withdrawn.

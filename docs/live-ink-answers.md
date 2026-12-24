@@ -55,8 +55,7 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   quotes the person's words and carries the thinking light with the answer's marks. The responder
   takes them as a follow-up ask. The next answer takes the reply's place where it hangs, with
   buttons of its own. While the next reply streams, the earlier answer's other marks are set aside
-  (`LiveAsks.Effect.setAside`, `LiveWindows.setAside`): they are hidden where they are. They go once the next answer is drawn, and the × finishes them
-  with the rest. A follow-up that fails or is stopped before then puts the answer back as it was
+  (`LiveAsks.Effect.setAside`, `LiveWindows.setAside`): they are hidden where they are. They go once the next answer is drawn. A follow-up that fails or is stopped before then puts the answer back as it was
   (`Effect.restore`, `LiveInk.restoreAnswer`): the set-aside marks show again,
   the buttons come back, typed words wait in Reply again, and the reply's row gives the reason
   (`Mark.notice`), wrapped so all of it shows. A failure after the next answer

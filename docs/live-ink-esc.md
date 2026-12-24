@@ -13,13 +13,13 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
      the 0.3 s after the release.
   4. Take the unsent pins in sight off the screen (`discard-pins`), once the field is closed, while the
      chord is held, right after the release, or with the pointer on one of them. An answer's marks they
-     took come back. With the chord up, Esc passes over a pin that a failed ask gave back until the person opens
+     took come back. With the chord up, Esc passes over a pin that a failed ask gave back, or that the × gave back with no field opening, until the person opens
      it (`LivePins.givenBack`), even with the pointer still on its tip: the Esc is likely meant for their app.
   5. End the hold (`cancel-hold`), while the chord is held or a press outlives it. Listening stops and
      words heard for no pin go.
   6. Close Reply's field, keeping its draft (`close-reply-field`).
   7. Stop the newest ask under way or waiting its turn (`LiveInk.cancelAsk`, `LiveAsks.cancellable`),
-     one per press, with its note and any reply. After an ask sent with Return (`cancel-ask`) its pins are
+     one per press, with its note and any reply. The × on an ask under way stops that one the same way. After an ask sent with Return (`cancel-ask`) its pins are
      unsent again with their words, and the field opens on the newest. An ask `liveInkSendWhenQuiet` sent
      (`discard-ask`, `LiveAsks.Ask.sentOnRelease`) takes its pins and words with it, and no field opens. A
      follow-up from a button puts the earlier answer back, even once its reply streams.
@@ -28,7 +28,7 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
      send grace, until its send is stored: one stored after all is withdrawn
      (`LiveNoteCards.unsend`). Once stored, the card's Don't send takes it back.
   8. End the tour (`end-tour`): the focus run, and the steps still to show.
-  9. Close the newest answer in sight (`close-answer`), one per press, as its × does
+  9. Close the newest answer in sight (`close-answer`), one per press, as the × on an answer does
      (`LiveAsks.newestAnswerToClose(inSight:)`, then `dismissed`): its reply, buttons, marks and the
      pins only it was about leave. An answer on another Space stays. A failure's reply counts.
   10. Clear what is left (`clear-ink`, `clear()`), ending the conversation. Never while a pin is unsent, in

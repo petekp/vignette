@@ -45,8 +45,10 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   its mark as it is sent (`LivePin.words`). Until then they are in `LivePins` alone.
 - A pin on a minimized window or on another Space waits. Return, ⌘Return and Esc pass over it, and it keeps
   its words.
-- Stopping an ask gives its pins back with their words, and the field opens on the newest
-  (`LiveInk.takeBackPins`). An ask that went by itself as the person stopped talking takes its pins with it
+- Stopping an ask, with Esc or its ×, gives its pins back with their words, and the field opens on the newest
+  (`LiveInk.takeBackPins`). A field up already, as when the × is clicked while typing, stays where it is
+  (`LiveInk.fieldMayOpen`). A pin that came back with no field on it never sends itself again: the ask that goes as
+  the person stops talking passes over it (`LiveInk.doneListening`). An ask that went by itself as the person stopped talking takes its pins with it
   (`docs/live-ink-esc.md`).
 - An ask that fails gives its pins back too, and its failure hangs beside them. The field stays where it is and
   takes no keys, since the person may be typing elsewhere by then. A click on a pin opens it, and closing the

@@ -5,8 +5,8 @@ import Foundation
 /// asks under way and waiting their turn, and each answer on the screen with the marks that are its
 /// own. Every ask takes its packet as it is sent. Asks to the responder then go to it one at a time,
 /// in the order sent, each once the one before it has answered, failed or stopped. Asks to a session
-/// do not wait for them. Each answer stays until its own × or Esc closes it: the × finishes the answer
-/// and the ink only it was about. Removing a mark takes away its roles and its finish, but not its place
+/// do not wait for them. Each answer stays until its own × or Esc closes it, which finishes the answer
+/// and the ink only it was about. On an ask under way both stop it (`cancelled`). Removing a mark takes away its roles and its finish, but not its place
 /// in what an ask is about. A clear forgets every ask. What comes back for an ask is matched by its
 /// id, and only an ask still under way takes it. `LiveInk` sends what happened and runs the effects
 /// (docs/adr/0003-pure-reducers-decide.md).
@@ -49,7 +49,7 @@ struct LiveAsks: Equatable {
     private var records: [Mark.ID: Record] = [:]
     /// The id given last, above every ask's, whatever order they are in.
     private(set) var lastID: Ask.ID = 0
-    /// The asks to a session that Esc stopped before their send was stored.
+    /// The asks to a session that Esc or the × stopped before their send was stored.
     private var withdrawn = Set<Ask.ID>()
 
     // MARK: Reads
@@ -107,7 +107,13 @@ struct LiveAsks: Equatable {
     /// The ask Esc stops next: the newest under way that can be, begun after ask `first`. One to a
     /// session only when `sendsWait`, since what stops it is taking the send back in its grace.
     func cancellable(sendsWait: Bool, after first: Ask.ID = 0) -> Ask.ID? {
-        asks.last { $0.id > first && $0.isUnderWay && (!$0.toSession || sendsWait) }?.id
+        asks.last { $0.id > first && isCancellable($0.id, sendsWait: sendsWait) }?.id
+    }
+
+    /// Whether ask `id` is one that Esc, or its ×, stops: under way, and to a session only when `sendsWait`.
+    func isCancellable(_ id: Ask.ID, sendsWait: Bool) -> Bool {
+        guard let ask = ask(id), ask.isUnderWay else { return false }
+        return !ask.toSession || sendsWait
     }
 
     /// Not while the ask from one of the answer's buttons is under way, unless its send was queued or
@@ -282,10 +288,9 @@ struct LiveAsks: Equatable {
             own(ids, by: id)
         case .dismissed(let id):
             guard let ask = ask(id) else { break }
-            let ids = answerMarks(of: id).union(ask.about.subtracting(aboutOfOtherAsks(than: id))).union(picks[id]?.aside ?? [])
-            let interrupt: [Effect] = ask.phase == .asking ? [.interrupt] : []
+            let ids = answerMarks(of: id).union(ask.about.subtracting(aboutOfOtherAsks(than: id)))
             end(id)
-            return interrupt + (ids.isEmpty ? [] : finish(ids, .dismissed))
+            return ids.isEmpty ? [] : finish(ids, .dismissed)
         case .cancelled(let id, let shown):
             guard let current = ask(id), current.isUnderWay else { break }
             if current.toSession { withdrawn.insert(id) }

@@ -101,7 +101,8 @@ extension LiveInk {
     var heardWordsForNoPin: Bool { spokenTurns.isEmpty && (listening?.words.isEmpty == false || heardBeforeNote?.isEmpty == false) }
 
     /// Listening ended: the final words replace the partial ones, and with `liveInkSendWhenQuiet` the
-    /// ask goes once the chord is let go, when every pin has words and none were typed. Words heard before
+    /// ask goes once the chord is let go, when every pin has words and none were typed, but for those an ask
+    /// gave back, which only the person sends again. Words heard before
     /// the note opened wait for it. With `listensAgain`, a pin was placed or a hold began while they were
     /// finishing, and it listens once they are in place. With no note for them, it does not: listening
     /// again would drop the words waiting for one.
@@ -120,7 +121,8 @@ extension LiveInk {
         if !words.isEmpty { heard(words) }
         note?.stopListening()
         let sendsNow = Settings.shared.data.liveInkSendWhenQuiet && !isInking && note != nil
-        if sendsNow, !words.isEmpty, pins.isAllSaid(waiting: waitingPins) { sendSaidPins() }
+        let passedOver = waitingPins.union(pins.givenBack)
+        if sendsNow, !words.isEmpty, pins.isAllSaid(waiting: passedOver) { sendSaidPins(passingOver: passedOver) }
     }
 
     /// A key typed in the note takes over from speech: listening ends, and the words stay the

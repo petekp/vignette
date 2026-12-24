@@ -239,7 +239,7 @@ extension LiveInk {
     }
 
     /// The unsent pins Esc leaves where they are: those out of sight, and while the chord is up, those an ask
-    /// that failed gave back and the person has not opened since.
+    /// gave back with no field opening on them, and the person has not opened since.
     var pinsEscPassesOver: Set<Mark.ID> {
         isInking ? waitingPins : waitingPins.union(pins.givenBack.intersection(pins.unsent.map(\.id)))
     }
@@ -279,10 +279,10 @@ extension LiveInk {
         drop(turn.removed)
     }
 
-    /// Sends every pin in sight, as the person stopped talking.
-    func sendSaidPins() {
+    /// Sends every pin but `passedOver`, as the person stopped talking.
+    func sendSaidPins(passingOver passedOver: Set<Mark.ID>) {
         sendingOnRelease = true
-        take(pins.pressCommandReturn(waiting: waitingPins))
+        take(pins.pressCommandReturn(waiting: passedOver))
         sendingOnRelease = false
     }
 
@@ -362,6 +362,13 @@ extension LiveInk {
         }
     }
 
+    /// Whether the field may open on the pins of an ask the person stopped. Esc closes any field and ends the
+    /// listening first, but the × can be clicked with one up, and what is typed or said there stays where it is.
+    var fieldMayOpen: Bool {
+        let isTypingReply = actionsPanels.values.contains(where: \.isTyping)
+        return mayInk() && note == nil && listening == nil && !isTypingReply
+    }
+
     /// An ask was stopped or failed: its pins are unsent again. With `openingField`, the field opens on the
     /// newest of them.
     func takeBackPins(openingField: Bool) {
@@ -372,7 +379,6 @@ extension LiveInk {
             showNote()
         } else {
             showReturn()
-            endEscapeAfterRelease(because: "its ask failed")
         }
         Log.write("[live-ink] \(openingField ? "note reopened" : "pins back") pins=\(pins.unsent.count)")
     }

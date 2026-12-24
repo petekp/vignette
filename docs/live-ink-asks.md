@@ -8,9 +8,15 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   ask before it has answered, failed or been stopped (`[live-ink] waiting`, then `sending`). `LiveInk.held`
   holds what each waiting ask will send. A note to a session waits for none of them.
   Every answer stays beside its own pins until its × or an Esc closes it, and a new ask takes none
-  off. The × finishes its answer and the pins only it was about: a pin another answer on the screen is
-  about stays. On the ask the responder is answering, the × also stops the responder's turn, so the
-  next ask goes at once, wasting no turn on an answer nobody will see. A new reply, its marks
+  off. The × on an answer or a failure finishes it and the pins only it was about: a pin another answer on the
+  screen is about stays. The × on a question still running stops it as Esc does (`LiveInk.closeAnswer`,
+  `cancelAsk`): its pins are unsent again with their words, and the field opens on the newest. No field opens while a comment
+  field or Reply's field is up, words are still being heard, or the stack or the annotator is up
+  (`LiveInk.fieldMayOpen`): the pins wait unsent. An ask that sent itself as the person stopped talking takes its
+  pins with it, as with Esc. The responder's
+  turn stops when it was this ask's, so the next ask goes at once. A follow-up still running shows no ×
+  (`LiveAsks.offersDismiss`); Esc stops it. Esc can't stop a note to a session with no send grace, so its ×
+  only closes it, and its pins go. A new reply, its marks
   and the next note keep clear of the answers already up, which `LiveInk.scene` adds to the
   person's notes as things to avoid. Only one answer's focus or steps run at a time: a newer
   answer's take over. However an ask ends, `LiveAsks` says so first (`Effect.ended`; a follow-up's `restore`).

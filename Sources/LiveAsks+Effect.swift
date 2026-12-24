@@ -6,7 +6,7 @@ extension LiveAsks {
         case ended(Ask.ID)
         /// Ask the responder, with ask `id`'s packet. Every ask before it to the responder has ended.
         case send(Ask.ID)
-        /// Stop the responder's turn: the ask it was answering was stopped or dismissed.
+        /// Stop the responder's turn: the ask it was answering was stopped.
         case interrupt
         /// Send the note to the session, as a card of the ink `about`.
         case share(about: Set<Mark.ID>)
@@ -29,12 +29,12 @@ extension LiveAsks {
         /// Take these marks off the screen.
         case remove(Set<Mark.ID>)
         /// The pins of an ask the person stopped are the note's again, each with its words: open the field
-        /// on one, or give the keys to the field up already.
+        /// on one, unless a field is up already.
         case reopenNote
         /// The pins of an ask that failed are unsent again, each with its words. The field stays where it is: the
         /// person may be typing in another app by now.
         case returnPins
-        /// The note of an ask Esc stopped was stored after all: take the send back.
+        /// The note of an ask Esc or the × stopped was stored after all: take the send back.
         case withdraw
         /// Let go of ask `id`'s steps, focus and buttons, then take these marks off. The ask has already
         /// taken their part as its answer. May be empty.

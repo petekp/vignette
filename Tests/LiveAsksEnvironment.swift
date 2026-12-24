@@ -97,8 +97,7 @@ final class LiveAsksEnvironment {
         case 17: letGoOfFocus()
         case 18: clear()
         case 19: cancel()
-        case 20: closeAnswer()
-        default: break
+        default: closeAnswer()
         }
     }
 

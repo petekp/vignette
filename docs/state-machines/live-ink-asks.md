@@ -4,7 +4,7 @@ An ask is one question a person puts to an agent about their screen: the pins wi
 
 ### LiveAsks (explicit)
 
-Owner: `LiveAsks.swift`, a value held as `LiveInk.asks` (`LiveInk.swift`) and driven only by `reduce` (`LiveAsks.swift`). Tests: `LiveAsksTests.testRandomSequencesKeepTheInvariants`, `testAReplyAndAnAnswerFromADismissedAskAreDropped`, `testAPacketFromAClearedAskIsDroppedAndTheNextAskTakesItsOwn`, `testEscStopsTheNewestAskFirstAndTheResponderOnlyForTheOneItHas`, `testStoppingASessionAskWithdrawsItsNoteIfItIsStoredAfterAll`, `testStoppingASessionAskBeforeItsPacketSendsNothing`, `testAnErasedMarkLosesItsRolesAndItsFinish`, `testAnOverlappingFinishIsEndedByTheFirstTimer`, `testAFinishAfterAClearDoesNothing`.
+Owner: `LiveAsks.swift`, a value held as `LiveInk.asks` (`LiveInk.swift`) and driven only by `reduce` (`LiveAsks.swift`). Tests: `LiveAsksTests.testRandomSequencesKeepTheInvariants`, `testAReplyAndAnAnswerFromAStoppedAskAreDropped`, `testAPacketFromAClearedAskIsDroppedAndTheNextAskTakesItsOwn`, `testEscStopsTheNewestAskFirstAndTheResponderOnlyForTheOneItHas`, `testStoppingASessionAskWithdrawsItsNoteIfItIsStoredAfterAll`, `testStoppingASessionAskBeforeItsPacketSendsNothing`, `testAnErasedMarkLosesItsRolesAndItsFinish`, `testAnOverlappingFinishIsEndedByTheFirstTimer`, `testAFinishAfterAClearDoesNothing`.
 
 Tracks every ask from the moment pins are sent until its answer is closed. `LiveInk` sends it events and runs the effects it returns. An ask goes either to a responder (an agent process Vignette runs) or, for a `toSession` ask, to a session through Send.
 
@@ -24,7 +24,7 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 - `removed`: `LiveInk.remove` (pins discarded or taken by a session, a pick, `removeAnswer`, `dropFocus`, step advance, `finished`). `windowGone`: `windowClosed`.
 - `arrived(.packetCame)`: `send`, `share`. `.replyCame`: `showSay`. `.answerCame`: `answered`. `.failed`: `failed`. `.sentToSession`: the `sendNote` completion.
 - `pictureSent`: the responder's `content` closure. `conversed`: `ask`, `say`. `streamed`: `showSay`. `answered`: `answered`. `drafted`: the actions panel. `replyRedrawn`: `restoreAnswer`, `notice`. `answerShown`: `clicked`, focus code.
-- `dismissed`: the ×. `cancelled`: `cancelAsk` (`LiveInk+Escape.swift`). Esc sends `dismissed` for `newestAnswerToClose(inSight:)`: the newest settled ask with a non-leaving answer mark among `LiveInk.marksInSight`, the marks on the active Space. `finished`: the finish timer. `cleared`: `endConversation`.
+- `cancelled`: `cancelAsk` (`LiveInk+Escape.swift`), from Esc or from the × on an ask `isCancellable` allows. `dismissed`: the × on any other ask. Esc sends `dismissed` for `newestAnswerToClose(inSight:)`: the newest settled ask with a non-leaving answer mark among `LiveInk.marksInSight`, the marks on the active Space. `finished`: the finish timer. `cleared`: `endConversation`.
 
 **Transitions**
 
@@ -42,7 +42,7 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 | under way, follow-up | `failed` | `answered` (old answer put back) | `restore` |
 | under way, not a follow-up | `failed` | `failed`, about the pins of other asks alone | `removeAnswer`, `notice` or `say`; `returnPins` if its pins are given back |
 | session `looking` | `sentToSession` | ended | `finish(about ∪ ink − otherAsks ∪ answer, .dismissed)` |
-| any present ask | `dismissed` | ended | `interrupt` only if `asking`; `finish(answer ∪ about − others ∪ aside)` |
+| settled, or under way to a session with no send grace | `dismissed` | ended | `finish(answer ∪ about − others)` |
 | under way | `cancelled` | ended, or restored | `interrupt` only if `asking`; `removeAnswer`; `reopenNote` if its pins are given back, or `remove` of those pins when `sentOnRelease`; session ask: id into `withdrawn` |
 | settled | `cancelled`, `failed`, `replyCame`, `answerCame`, `packetCame` | — (ignored) | — |
 | any | `removed`, `windowGone`, `finished` | marks lose roles; settled asks with no answer mark left end (`endAnswersWithNoMarks`); asks under way stay | — |
@@ -52,7 +52,7 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 
 - Each ask that leaves the list says `ended` first, oldest first, but a follow-up an answer is put back in place of: its `restore` names it (`followUp`) and ends it. Checked by: `LiveAsksTests.testRandomSequencesKeepTheInvariants`.
 - Asks go to the responder one at a time, in order, each only when `waiting`. Checked by: the same test.
-- What comes back for an ask no longer under way changes nothing. Checked by: the same test, `testAReplyAndAnAnswerFromADismissedAskAreDropped`, `testAPacketFromAClearedAskIsDroppedAndTheNextAskTakesItsOwn`.
+- What comes back for an ask no longer under way changes nothing. Checked by: the same test, `testAReplyAndAnAnswerFromAStoppedAskAreDropped`, `testAPacketFromAClearedAskIsDroppedAndTheNextAskTakesItsOwn`.
 - `interrupt` is emitted only for the ask the responder has. Checked by: the same test, `testEscStopsTheNewestAskFirstAndTheResponderOnlyForTheOneItHas`.
 - Esc on an ask sent on release gives no pins back: its new pins are removed. Checked by: `LiveAsksSentOnReleaseTests`.
 - An ask with no pin has a `spot`, the point its picture is taken under, and an ask following its answer keeps it and takes no pins, even with other pins asked about on screen. `drawnInk` gives its picture and message none of the person's pins, which `LiveInk.ask`, `send` and `share` all go through. Esc on it opens no note. Without a pointer, an ask with no pin is still refused. Checked by: `LiveAsksWithoutInkTests`.
@@ -111,7 +111,7 @@ Runs the effects `LiveAsks` returns and keeps per-ask tables that must agree wit
 - A packet for an ask no longer `looking`: `send` guard; `share` takes `.share` only if the reducer still has the ask.
 - A reply or answer after dismissal: every callback starts with `guard answerers[id]` (`showSay`, `answered`, `say`, `sendHeld`), then the reducer's guard.
 - The handover closure after the ask ended or failed: `handingTo[id] == reply.id` and `asks.ask(id)?.say` checks.
-- A second click on ×: the second `.dismissed(id)` finds no ask.
+- A second click on ×: the second `.dismissed(id)` or `.cancelled(id)` finds no ask.
 - `respond` after the answer was replaced: `asks.ask(id)` is nil.
 - Clear: `endConversation` runs `letGoOfTour`, `.cleared`, `responders.stop()`, and cancels `prepared`.
 

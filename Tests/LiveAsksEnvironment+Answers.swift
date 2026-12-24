@@ -174,7 +174,8 @@ extension LiveAsksEnvironment {
         }
         guard let ask = replies.randomElement(using: &rng) else { return }
         if ask.phase == .asking { owed.removeAll { $0.owed.heldBy == ask.id } }
-        run(send(.dismissed(ask.id)))
+        let stops = asks.isCancellable(ask.id, sendsWait: chance(2))
+        run(send(stops ? .cancelled(ask.id, shown: shown) : .dismissed(ask.id)))
     }
 
     /// Esc with no ask to stop, on a Space that shows all the marks or only some.

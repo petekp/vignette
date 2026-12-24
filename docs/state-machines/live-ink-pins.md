@@ -61,9 +61,9 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | unsent | `discardUnsent` | gone | `taken` comes back |
 | unsent, sent | `left`: it was cleared or finished, or its window closed and it is not in `staying(of:asking:)` (unsent with words, open, or in an ask under way) | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
 | sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
-| sent | `giveBack`: its ask failed | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
+| sent | `giveBack`: its ask failed, or its × stopped it while the field could not open | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
 
-Pins out of sight (`waitingPins`: on a minimized window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardUnsent`, `button` and `isAllSaid`. With the chord up, `discardUnsent` passes over those in `givenBack` as well (`LiveInk.pinsEscPassesOver`).
+Pins out of sight (`waitingPins`: on a minimized window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardUnsent`, `button` and `isAllSaid`. With the chord up, `discardUnsent` passes over those in `givenBack` as well (`LiveInk.pinsEscPassesOver`), and so does the ask that sends itself as the person stops talking (`sendSaidPins`).
 
 **Who owns a pin's words**
 

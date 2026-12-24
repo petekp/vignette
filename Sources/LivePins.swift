@@ -49,7 +49,8 @@ struct LivePins: Equatable {
     private(set) var open: Mark.ID? {
         didSet { if let open { givenBack.remove(open) } }
     }
-    /// Pins an ask that failed gave back, until the field opens on them. The person may have gone on in another
+    /// Pins given back with no field opening on them, by an ask that failed or that the × stopped while the field
+    /// could not open (`LiveInk.fieldMayOpen`), until it opens on them. The person may have gone on in another
     /// app, so Esc there never takes them.
     private(set) var givenBack: Set<Mark.ID> = []
     private var lastNumber = 0

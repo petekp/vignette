@@ -94,6 +94,17 @@ final class LivePinsTests: XCTestCase {
         XCTAssertFalse(LivePins().isAllSaid())
     }
 
+    func testAPinGivenBackWithNoFieldOnItIsNotSentWithTheSaidOnes() {
+        var pins = placed([(a, "one")])
+        _ = pins.pressReturn()
+        pins.place(b)
+        pins.write("two", on: b)
+        pins.giveBack([a], openingField: false)
+        XCTAssertTrue(pins.isAllSaid(waiting: pins.givenBack))
+        XCTAssertEqual(pins.pressCommandReturn(waiting: pins.givenBack).step, .send([b]))
+        XCTAssertEqual(pins.entry(a)?.words, "one")
+    }
+
     func testPinsSentTogetherAreQuotedAfterTheirNumbers() {
         XCTAssertEqual(placed([(a, " one ")]).quote([a]), "one")
         XCTAssertEqual(placed([(a, "one"), (b, "two")]).quote([a, b]), "1. one\n2. two")

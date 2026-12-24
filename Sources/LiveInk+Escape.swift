@@ -116,7 +116,7 @@ extension LiveInk {
         case .closeReplyField:
             actionsPanels.values.first(where: \.isTyping)?.closeField()
         case .cancelAsk, .discardAsk:
-            cancelAsk()
+            if let id = asks.cancellable(sendsWait: sendsWait) { cancelAsk(id) }
         case .endTour:
             letGoOfTour(because: "escape")
         case .closeAnswer:
@@ -126,15 +126,14 @@ extension LiveInk {
         }
     }
 
-    /// Whether a note to a session waits out a grace before it goes, which is what lets Esc stop it.
+    /// Whether a note to a session waits out a grace before it goes, which is what lets Esc or its × stop it.
     var sendsWait: Bool { Settings.shared.data.ui.sendGraceSeconds > 0 }
 
-    /// Stops the newest ask under way: its sent note and any reply leave, the follow-up from a button
+    /// Esc or the × on ask `id`, under way: its sent note and any reply leave, the follow-up from a button
     /// puts its answer back, and its ink can be asked about again, or goes when the ask was sent on
     /// release. The responder's turn is stopped when it was this ask's, and the next ask waiting goes.
     /// A session's note is withdrawn if its send is stored before the answer to this comes.
-    func cancelAsk() {
-        guard let id = asks.cancellable(sendsWait: sendsWait) else { return }
+    func cancelAsk(_ id: LiveAsks.Ask.ID) {
         Log.write("[live-ink] stopping id=\(id)")
         run(asks.reduce(.cancelled(id, shown: shownIDs)))
         showMarks()

@@ -631,9 +631,11 @@ final class LiveInk {
         }
     }
 
-    /// Closes ask `id`'s answer, by its × or by Esc: its marks leave, with the ink only it was about.
+    /// The × on ask `id`'s reply, or Esc on its answer. An ask still under way stops as Esc stops it. Of any
+    /// other, the marks leave, with the ink only it was about.
     func closeAnswer(_ id: LiveAsks.Ask.ID) {
         hideDismissButton()
+        if asks.isCancellable(id, sendsWait: sendsWait) { return cancelAsk(id) }
         run(asks.reduce(.dismissed(id)))
     }
 
@@ -811,8 +813,10 @@ final class LiveInk {
             case .say(let id, let reason): say(reason, for: id)
             case .notice(let reply, let reason): notice(reason, in: reply)
             case .remove(let ids): remove(ids)
-            case .reopenNote: takeBackPins(openingField: true)
-            case .returnPins: takeBackPins(openingField: false)
+            case .reopenNote: takeBackPins(openingField: fieldMayOpen)
+            case .returnPins:
+                takeBackPins(openingField: false)
+                endEscapeAfterRelease(because: "its ask failed")
             case .finish(let ids, let how): finish(ids, how)
             case .showReply, .drawAnswer, .share, .withdraw: break
             }
