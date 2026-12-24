@@ -30,7 +30,10 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   points at. That mark's label is placed with the reply, so neither covers the other. An answer that
   points at nothing, an answer in steps, and a reply that streams in hang it from the person's first pin.
   A reply already up, a conversation or a streamed reply, stays where it hangs as it grows
-  (`LiveAnswerLayout.grown`). It is tried below, above, right and left of what it hangs from, and
+  (`LiveAnswerLayout.grown`). It grows and shrinks on a spring in the time AppKit takes for the same
+  change (`ReplyPopover.grow`), with the popover's own animation off: that one holds the main thread
+  until the window has its new size. The answer's marks and words are drawn first, and its buttons are
+  made as the reply takes its first step (`isAboutToGrow`). It is tried below, above, right and left of what it hangs from, and
   may hang past the window onto the visible screen (`Scene.screen`). The reply is still a text
   `Mark`, with where it hangs in `Mark.popover`, so it follows its window, and
   Esc clears it. Its window lets every click through, as a note on the overlay does. The answer's

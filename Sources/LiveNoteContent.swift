@@ -142,6 +142,22 @@ final class NoteContent: NSView {
 }
 
 extension NoteContent {
+    /// The next field's views, made while no field opens: the first one's fonts and symbols take 10 ms.
+    private static var ready: NoteContent?
+    private static let refill: TimeInterval = 1
+
+    static func makeReady() {
+        if ready == nil { ready = NoteContent() }
+    }
+
+    /// A field's views, made ahead when they are ready. The next ones follow once this field has opened.
+    static func take() -> NoteContent {
+        defer { DispatchQueue.main.asyncAfter(deadline: .now() + refill) { makeReady() } }
+        guard let content = ready else { return NoteContent() }
+        ready = nil
+        return content
+    }
+
     static let askPlaceholder = "Ask about this"
     /// Until the first ask to a responder, the prompt says what it sees (`SetupInkCopy.costNote`).
     static func firstAskPlaceholder(_ name: String) -> String { "Ask about this. \(name) sees each window you comment on, with its title and URL." }

@@ -53,7 +53,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
 
     let hanging = HangingPopover(alpha: 0)
     private var popover: NSPopover { hanging.popover }
-    let content = NoteContent()
+    let content = NoteContent.take()
     /// The words heard and the waveform, while live ink listens into the note.
     var voice: NoteVoice?
     private var place: PopoverPlace
@@ -263,9 +263,14 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// Asks with `words`, which it shows from then on, or with the field's own.
     func send(_ words: String? = nil) {
         guard !sent, !closing else { return }
-        if let words, words != content.field.stringValue { put(words) }
-        let words = content.field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shown = words ?? content.field.stringValue
+        let words = shown.trimmingCharacters(in: .whitespacesAndNewlines)
         guard words.isEmpty || mayAsk?() != false else { return NSSound.beep() }
+        if shown != content.field.stringValue {
+            // Without its editor, the field lays the words out once, not once for the editor too.
+            content.field.abortEditing()
+            put(shown)
+        }
         let (target, title) = (target, targetTitle)
         logStart()
         if words.isEmpty { dismiss() } else { showSent() }

@@ -22,7 +22,8 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   fades as the pin fades with a minimised window (`LiveNotePopover.follow`). The note and the reply
   are both a `HangingPopover`, which owns where a popover hangs: its host view, edge and mark, the
   slide, the fade with its mark, and showing it again when its window comes back. It follows the system's
-  appearance. Its window is a non-activating panel, so its field takes the keys while the app the
+  appearance. Its views are made ahead (`NoteContent.makeReady`), as live ink turns on and 1 s after
+  each field opens, so the first pin does not also load their fonts. Its window is a non-activating panel, so its field takes the keys while the app the
   person was in stays in front. Closing it while it has them gives the keys back at once
   (`letGoOfKeys`), because AppKit counts Vignette as active while the field has them. A press with
   Control held makes Vignette the frontmost app even on a non-activating panel (measured on macOS 15:

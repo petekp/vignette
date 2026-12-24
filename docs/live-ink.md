@@ -33,7 +33,7 @@ The names in brackets are `// MARK:` sections.
 | Claude and Codex on the screen (`docs/live-ink-responders.md`) | `LiveResponders.swift`, `LiveResponder.swift`, `ClaudeDriver.swift`, `CodexDriver.swift`, `CodexIsolation.swift`, `CodexSignIn.swift` |
 | Esc: which step is next, the hotkey that holds it | `LiveEscape.swift`, `LiveInk+Escape.swift`, `HotKey.swift` |
 | The answer: reading it, drawing it, steps | `LiveAnswer.swift`, `LiveInk.swift` (Answering) |
-| The reply's popover, the conversation: its question, its row, its words, what it is laid over | `LiveReplyPopover.swift`, `LiveMarksLayer.swift` (`showPopover`) |
+| The reply's popover, the conversation: its question, its row, its words, what it is laid over | `LiveReplyPopover.swift`, `LiveReplyView.swift`, `LiveMarksLayer.swift` (`showPopover`) |
 | The thinking light on the pins, the note and a popover's rim (`docs/live-ink-thinking-light.md`) | `LiveThinkingLight.swift`, `LiveRimLight.swift`, `LiveMarksLayer+Finish.swift` (`think`) |
 | Where the person's note, the reply, labels and pointing marks go | `LiveAnswerLayout.swift` (Pointing, Notes) |
 | The agent pulling focus: rack focus, the tour, the loupe | `LiveFocus.swift`, `LiveInk+Focus.swift` |

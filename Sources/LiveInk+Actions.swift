@@ -96,6 +96,8 @@ extension LiveInk {
                 panel.place(at: corner, width: width)
                 continue
             }
+            // They come with the reply's first step, so one pass does not make them and draw the answer too.
+            guard !reply.isAboutToGrow else { continue }
             let id = ask.id
             let panel = LiveAnswerActions(ask.actions, answerer: NoteBadge.label(for: ask.say?.agentName), at: corner, width: width,
                                           over: reply, draft: ask.draft)
