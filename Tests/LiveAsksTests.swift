@@ -1022,7 +1022,8 @@ final class LiveAsksTests: XCTestCase {
                     let askedInk = before.ink(among: shown).filter { !before.newInk(among: shown).contains($0) }
                     let answered = reply.flatMap { before.ask(withReply: $0) }
                     let ownInk = askedInk.filter { answered?.about.contains($0.id) == true }
-                    let about = window != nil ? [] : following ? (ownInk.isEmpty ? askedInk : ownInk) : before.about(among: shown)
+                    let freeInk = askedInk.filter { !before.pulsing.contains($0.id) }
+                    let about = window != nil ? [] : following ? (ownInk.isEmpty ? freeInk : ownInk) : before.about(among: shown)
                     switch begun {
                     case .refused(let refusal, let effects):
                         refused += 1

@@ -15,13 +15,14 @@ extension LiveAsksTests {
         XCTAssertEqual(a.noteInk, [second.id])
     }
 
-    func testAFollowUpOnAnAnswerWhosePinsAreGoneIsAboutTheOtherAskedPins() {
+    func testAFollowUpOnAnAnswerWhosePinsAreGoneIsAboutTheOtherAnsweredPins() {
         var a = A()
         let first = ink(), second = ink(50), reply = text("It's a button.", agent: true)
         answer(&a, on: [first], reply: reply)
         begin(&a, on: [first, second, reply])
-        let follow = begin(&a, on: [second, reply], following: reply, picked: .reply)
-        XCTAssertEqual(a.ask(follow)?.about.contains(second.id), false, "the other ask is under way, so its pin is its own")
+        guard case .refused(.noInk, _) = a.begin(among: [second, reply], following: .init(reply: reply, pick: .reply, words: "and this?"))
+        else { return XCTFail("the other ask is under way, so its pin is its own") }
+        XCTAssertEqual(a.ask(withReply: reply.id)?.draft, "and this?", "the words wait in Reply")
 
         var ended = A()
         answer(&ended, on: [first], reply: reply)
