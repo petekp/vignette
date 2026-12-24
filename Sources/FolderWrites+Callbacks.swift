@@ -23,9 +23,10 @@ extension FolderWrites {
         var storedDrawing: (ScreenshotKey) -> Drawing? = { _ in nil }
         /// A screenshot's drawing as it is now: the editor's when it is open there (`Drawings.current`).
         var currentDrawing: (ScreenshotKey) -> Drawing? = { _ in nil }
-        var removeCards: ([Screenshot]) -> Void = { _ in }
+        /// The cards of files that left. With `peels`, a Delete took them (`docs/rules/peel.md`).
+        var removeCards: ([Screenshot], _ peels: Bool) -> Void = { _, _ in }
         var removeDrawings: ([ScreenshotKey], _ observedAt: TimeInterval) -> Void = { _, _ in }
-        var fileRemoved: (Screenshot) -> Void = { _ in }
+        var filesRemoved: ([Screenshot]) -> Void = { _ in }
         /// The screenshot was deleted and its file is on its way out: a send in its grace and held comments are cancelled.
         var cancelHeld: (Screenshot) -> Void = { _ in }
         /// Files renamed inside the folder: their cards keep their place and selection and take the new file.

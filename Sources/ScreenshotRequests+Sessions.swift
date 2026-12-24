@@ -16,6 +16,14 @@ extension ScreenshotRequests {
         return AgentDestination(id: request.destinationID, name: request.destinationName, address: request.address)
     }
 
+    /// The reply whose file is at `url` and was not deleted. Only a renamed reply's file has a name
+    /// that does not say which reply it is.
+    func keptReply(at url: URL) -> Reply? {
+        let named = ReplyProtocol.replyID(fromFileName: url.lastPathComponent).flatMap { replies[$0] }
+        return ([named].compactMap { $0 } + replies.values.filter { $0.renamedTo != nil })
+            .first { $0.stage == .published && !$0.deleted && $0.publishedURL == url }
+    }
+
     /// For each session, when its newest request was handed to it. A request cancelled in its grace
     /// period never was, and a request cleared afterwards still was.
     func sendHistory() -> [String: Date] {

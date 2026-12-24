@@ -14,7 +14,6 @@ struct DecisionRail: Equatable {
 
     struct Sent: Equatable {
         let options: [String]
-        let destructive: Bool
         let at: Date
     }
 

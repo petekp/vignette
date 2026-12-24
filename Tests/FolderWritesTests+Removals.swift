@@ -92,8 +92,8 @@ extension FolderWritesTests {
         let b = try source("b.png", in: folder)
         trashFailsFor = "b.png"
         var failed: [Screenshot] = []
-        writes.trash([Screenshot(key: a.screenshotKey), Screenshot(key: b.screenshotKey)]) { failed = $1 }
-        XCTAssertEqual(events, [.removeCards([a, b]), .removeDrawings([a.screenshotKey], .infinity), .fileRemoved(a)])
+        writes.trash([Screenshot(key: a.screenshotKey), Screenshot(key: b.screenshotKey)], peels: true) { failed = $1 }
+        XCTAssertEqual(events, [.removeCards([a, b], peels: true), .removeDrawings([a.screenshotKey], .infinity), .fileRemoved(a)])
         XCTAssertEqual(failed.map(\.url), [b])
         XCTAssertTrue(FileManager.default.fileExists(atPath: b.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: a.path))

@@ -5,7 +5,7 @@ or one that tags the agent. Its rules are in `docs/rules/live-comments.md`. The 
 
 ### A delivery (implicit)
 
-Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `fileRemoved`); `PinCommentDeliveries+Store.swift` (`load`, `save`); `PinCommentDeliveries+Lookups.swift` (`sharedPins`, `known`, `heardComments`, `shown`, and the session a change goes to: `candidates`, `tagsPick`, `takesBackPick`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`, `sessionHas`, `remember`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentChangeTests`, `CommentDeliveryTests`, `CommentDraftTests`, `CommentPickTests`.
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reaches the private `add`, `release`, `finish`, `record`, `releaseHeld`, `renamed`, `filesRemoved`); `PinCommentDeliveries+Store.swift` (`load`, `save`); `PinCommentDeliveries+Lookups.swift` (`sharedPins`, `known`, `heardComments`, `shown`, and the session a change goes to: `candidates`, `tagsPick`, `takesBackPick`); `PinCommentDeliveries+Records.swift` (`Delivery`, `heard`, `sessionHas`, `remember`); `PinCommentDeliveries+Watches.swift` (`watchQueue`, `lookAgain`, `lookedAtQueue`, `watchTurn`); `PinCommentRules.swift` (`HeldChanges`, `CommentTurnWatch`). Tests: `CommentChangeTests`, `CommentDeliveryTests`, `CommentDraftTests`, `CommentPickTests`.
 
 One line of comment changes for one screenshot and one session, from its first change to its last answer. A comment on a draft pin that tags no agent never gets a hold: it stays on the pin for Send or Reply (`docs/adr/0038-a-draft-pins-comments-wait-for-send.md`).
 
@@ -39,7 +39,7 @@ One line of comment changes for one screenshot and one session, from its first c
 | sent | idle after 10 s with no busy turn, or no turn read (nil) at any time | sent | the watch ends |
 | sent and working | idle or nil, or 30 min | sent | `[comments] turn ended`; the row goes |
 | any stored | a rename | the same | the delivery's file follows (`renamed`) |
-| any stored | the file leaves the folder | none | dropped (`fileRemoved`) |
+| any stored | the file leaves the folder | none | dropped (`filesRemoved`) |
 
 Every change of state calls `changed`, which reaches an open popover on that screenshot.
 
@@ -63,7 +63,7 @@ Every change of state calls `changed`, which reaches an open popover on that scr
 
 ### A refusal (implicit)
 
-Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `refusals`, `update`, `refuse`, `add`, `sendCarried`, `renamed`, `fileRemoved`); `PinCommentDeliveries+Lookups.swift` (`shown`); `PinCommentDeliveries+Records.swift` (`Refusal`, `notRunningReason`). Tests: `CommentDraftTests`.
+Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `refusals`, `update`, `refuse`, `add`, `sendCarried`, `renamed`, `filesRemoved`); `PinCommentDeliveries+Lookups.swift` (`shown`); `PinCommentDeliveries+Records.swift` (`Refusal`, `notRunningReason`). Tests: `CommentDraftTests`.
 
 A comment that tags an agent while no session of that agent is running. It is kept in memory only, so a relaunch forgets it.
 
@@ -78,5 +78,5 @@ A comment that tags an agent while no session of that agent is running. It is ke
 | refused | a hold takes the comment (`add`) | none | the hold's state shows |
 | refused | Send or Reply stores a request that carries it (`sendCarried`) | none | `changed`; the words it carried are kept for `heard` (`remember`). A Send that fails before the request is stored leaves it. |
 | refused | a rename | refused | the refusal's file follows (`renamed`) |
-| refused | the file leaves the folder | none | dropped (`fileRemoved`) |
+| refused | the file leaves the folder | none | dropped (`filesRemoved`) |
 | refused | the app quits | none | nothing is stored, so the next launch has no refusal |

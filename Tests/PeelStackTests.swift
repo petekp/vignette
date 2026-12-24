@@ -17,9 +17,9 @@ final class PeelStackTests: XCTestCase {
         trashFailsAfter = nil
         controller = ThumbnailController()
         controller.timeline.files = UndoTimeline.Files(
-            trash: { [unowned self] shots, done in
+            trash: { [unowned self] shots, peels, done in
                 onDisk.removeAll { key in shots.contains { $0.key == key } }
-                controller.remove(shots)
+                controller.remove(shots, peels: peels)
                 if let delay = trashFailsAfter {
                     DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                         self.onDisk += shots.map(\.key)
@@ -100,6 +100,24 @@ final class PeelStackTests: XCTestCase {
         XCTAssertFalse(controller.peels.holdsSlots)
         XCTAssertTrue(controller.peels.isBusy)
         run(1)
+        assertAtRest(3)
+    }
+
+    func testTheCardsThatCloseThreeGapsDoNotJumpTheLastOfTheWay() throws {
+        try skipWithoutSheets()
+        try open(6)
+        delete(1, 2, 3)
+        run(1) { controller.model.gaps.isEmpty }
+        let card = try XCTUnwrap(controller.model.cards.dropFirst().first)
+        var heights = [controller.drawnFrame(of: card).minY]
+        run(1) {
+            let height = controller.drawnFrame(of: card).minY
+            if height != heights.last { heights.append(height) }
+            return false
+        }
+        XCTAssertGreaterThan(heights.count, 3)
+        let landing = try XCTUnwrap(zip(heights, heights.dropFirst()).map { abs($1 - $0) }.last)
+        XCTAssertLessThan(landing, 1)
         assertAtRest(3)
     }
 

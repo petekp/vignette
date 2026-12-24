@@ -96,6 +96,14 @@ struct DrawingStore: Sendable {
         return Restored(drawing: drawing, message: stored.message, history: history(in: stored, marks: drawing.marks, pins: drawing.pins))
     }
 
+    /// All that the file of the screenshot at `key`, whose size is `pixels`, keeps, read once. One with
+    /// no marks and no pins gives an empty drawing with its scales and numbering.
+    func readAll(key: String, pixels: PixelSize, style: TextStyle) -> Restored? {
+        guard let stored = matching(key: key, pixels: pixels) else { return nil }
+        let drawing = drawing(in: stored, style: style) ?? stored.unmarked
+        return Restored(drawing: drawing, message: stored.message, history: history(in: stored, marks: drawing.marks, pins: drawing.pins))
+    }
+
     func readMessage(key: String, pixels: PixelSize) -> String {
         guard case .stored(let stored) = contents(of: url(for: key)), stored.key == key, stored.pixels == pixels else { return "" }
         return stored.message
