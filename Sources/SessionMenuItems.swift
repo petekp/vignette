@@ -193,24 +193,25 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
     }
 
     /// One Down key to the menu's own window, which its tracking takes as a person's Down from the
-    /// field: it highlights the row below.
+    /// field: it highlights the row below. It goes ahead of letters already typed, which highlight
+    /// their own match.
     private static func pressDown(in window: NSWindow) {
-        press("\u{F701}", code: 125, [.numericPad, .function], in: window)   // NSDownArrowFunctionKey
+        press("\u{F701}", code: 125, [.numericPad, .function], in: window, ahead: true)   // NSDownArrowFunctionKey
     }
 
-    private static func press(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags, in window: NSWindow) {
+    private static func press(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags, in window: NSWindow, ahead: Bool = false) {
         guard window.isVisible,
               let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                            context: nil, characters: characters, charactersIgnoringModifiers: characters,
                                            isARepeat: false, keyCode: code) else { return }
-        NSApp.postEvent(event, atStart: false)
+        NSApp.postEvent(event, atStart: ahead)
     }
 
-    /// The highlighted match, or the first row where none is highlighted.
     private func pickMatch() {
+        let highlighted = matchItems.first { $0 === menu.highlightedItem } ?? matches.highlighted.map { matchItems[$0] }
         let first = menu.items.dropFirst(start).first { $0.action != nil }
-        guard let item = matchItems.first(where: { $0 === menu.highlightedItem }) ?? first else { return }
+        guard let item = (highlightsMatch ? highlighted : nil) ?? first else { return }
         menu.cancelTracking()
         menu.performActionForItem(at: menu.index(of: item))
     }

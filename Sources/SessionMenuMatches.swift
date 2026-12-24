@@ -90,18 +90,22 @@ extension SessionMenu {
 }
 
 extension NSMenu {
-    /// `highlightItem:` is AppKit's own and undocumented; no public call highlights an item.
-    private static let highlightCall = NSSelectorFromString("highlightItem:")
-    private static let canHighlight: Bool = {
-        let can = instancesRespond(to: highlightCall)
-        if !can { Log.write("[send] session menu highlight skipped: no highlightItem:") }
-        return can
-    }()
+    /// AppKit's own object behind the menu, or nil when this macOS has none.
+    var implementation: NSObject? {
+        let implementation = NSSelectorFromString("_menuImpl")
+        guard responds(to: implementation) else { return nil }
+        return perform(implementation)?.takeUnretainedValue() as? NSObject
+    }
 
-    /// Highlights `item` while the menu is open, as an arrow key would. On a macOS without the call
-    /// nothing is highlighted.
+    /// Highlights `item` while the menu is open, and leaves the keyboard with the field in its search row.
+    /// No public call highlights an item, so this makes two of AppKit's own, undocumented. `highlightItem:`
+    /// alone takes the keyboard from the search row when that row was the highlighted one. On a macOS
+    /// without both nothing is highlighted.
     func highlight(_ item: NSMenuItem) {
-        guard Self.canHighlight else { return }
-        perform(Self.highlightCall, with: item)
+        let highlight = NSSelectorFromString("highlightItem:")
+        let unhighlight = NSSelectorFromString("unhighlightItemIfNeededWithoutResigningFirstResponder")
+        guard responds(to: highlight), let implementation, implementation.responds(to: unhighlight) else { return }
+        implementation.perform(unhighlight)
+        perform(highlight, with: item)
     }
 }

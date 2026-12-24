@@ -62,10 +62,21 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   Up on the first line or Down on the last opens it the same way, as on a pop-up button, and the
   arrows then move through it (`ToolbarPanel.onMenuKey`). Opened from the keyboard, it opens with
   its first row highlighted, the row Return picks: once the search field has the keys, one Down key
-  goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:)`). Typing in the
-  search replaces the rows and leaves none highlighted, since AppKit has no call that highlights a
-  menu item while the search field keeps the keyboard. Return still picks the first. A press
+  goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:)`). A press
   highlights nothing, as on a pop-up button.
+- Typing in the menu's search highlights the best match after every letter, by the `@` list's rules
+  (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no word typed, or no match,
+  nothing is highlighted. Only the target's menu does this (`highlightsMatch`); in live ink's note Return picks
+  the first match with none highlighted.
+  - The highlight is two undocumented calls of AppKit's own, since no public call highlights an item
+    (`NSMenu.highlight(_:)`): `unhighlightItemIfNeededWithoutResigningFirstResponder` on the menu's
+    implementation object, then `highlightItem:` on the menu. In macOS 27.2's code the second alone
+    takes the keyboard from the search field when the search row was highlighted, as it is with the pointer on it.
+    The guard checks that both exist. On a macOS without them nothing is highlighted after a
+    letter, and Return still picks the best match.
+  - A row chosen with Up or Down after a letter keeps the highlight while the words start with its title, as in the
+    `@` list. The menu says which row that is through its delegate, during the arrow's key event
+    (`SessionMenuIndicators.onArrow`).
 - An `@` typed in the message field lists the sessions under the target, where a word would start:
   in an empty field, or after a space or a line break (`AtSearch`, `ToolbarPanel.onAt`; Pete,
   2026-12-22). It goes by the character typed, since layouts have it on different keys. Elsewhere in
@@ -82,7 +93,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   the `@` lists the sessions too (Pete, 2026-12-23: "List sessions"), unless a letter typed before it is held as
   the start of a note (`EditorCore.holdsKey`). On a card that replies or asks it lists nothing.
 - That list is Vignette's own window (`SessionList`), not the target's `NSMenu`, because a menu takes
-  the keyboard and highlights no row while its search is typed in. The field keeps the keyboard and
+  the keyboard. The field keeps the keyboard and
   the words stay in the message. The best match is highlighted after every letter, and it is the row
   Return picks. After an `@` alone no row is highlighted until a letter or an arrow (Pete, 2026-12-23). Of
   sessions with one title, the bar's own is highlighted. The list draws the menu's own items (`SessionMenu.item`) at the places AppKit gives
@@ -133,7 +144,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   - When the sessions change, the highlight stays on its session, since Return may be on its way. Only
     a session whose title is the words takes it, and not from a row an arrow chose. When the
     highlighted session closes, none is highlighted until the next letter or arrow
-    (`AtSearch.sessionsChanged`).
+    (`SessionMenu.Matches.sessionsChanged`).
   - The words at a row's right do not count, so "@5" does not find "5 min ago".
   - The field's spelling correction (`Model.searching`), text replacement and inline prediction
     (`TypingAsTyped`) are off.

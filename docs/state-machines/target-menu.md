@@ -19,6 +19,8 @@ A press opens the target menu at once and the keys open it a turn later. A pick 
 | closed | Space on the focused target, or Up on the message field's first line or Down on its last | open, one turn later | `openTargetMenuFromKeys` queues `showTargetMenu(fromKeys: true)`, which highlights the first row, the row Return picks |
 | closed | `showTargetMenu` with no target offer or `targetFrame == nil` | closed | refused (`AnnotatorToolbar+TargetMenu.swift`) |
 | closed | `showTargetMenu` passes its guard | open | builds an `NSMenu` from `model.listing.sessions`; `model.targetMenuOpened()` records `imageNumber` as `targetMenuImage`; `TargetShade.show(open: true)` darkens the target; `popUp` |
+| open | the words in the menu's search change | open | `SessionMenuSearch` rebuilds the rows and highlights the best match, or the row an arrow chose while the words start with its title (`SessionMenu.Matches`); none with no word typed or no match |
+| open | Return in the search | pick queued, or open when no row matches | the highlighted match is chosen, or the best match when the pointer cleared the highlight; the first row with no word typed |
 | open | item chosen | pick queued | `TargetMenuActions.pick` (`SessionMenuPicks.swift`) calls `onPick`, which reads `targetMenuImage` and queues a run loop block in the default mode, which runs only after the menu's own event loop |
 | open | the menu closes, with a pick or without | closed, or pick queued | `popUp` returns and `TargetShade.show(open: false)` lightens the target |
 | pick queued | the block runs | closed | `model.pick(destination)` under `withAnimation`, if `shown` and `imageNumber` still equals the `targetMenuImage` read at the pick; else `[send] pick dropped` |
@@ -35,7 +37,7 @@ A press opens the target menu at once and the keys open it a turn later. A pick 
 
 ### The `@` search
 
-Owner: `AnnotatorToolbar.atSearch` (`AnnotatorToolbar+AtSearch.swift`); `SessionList` (`SessionMenuList.swift`) shows it. `AnnotatorToolbar+AtName.swift` picks a session the message names. Tests: `SessionMenuSearchTests` for `AtSearch` and the list's place; `ToolbarAtSearchTests.testReturnAfterAnAtsWordsSendsToTheHighlightedSessionAndToNoneWhenNothingMatches`, `testTabPicksTheHighlightedSessionAndStaysInTheMessageOnlyOnTheImageTheAtWasTypedOn`.
+Owner: `AnnotatorToolbar.atSearch` (`AnnotatorToolbar+AtSearch.swift`); `SessionList` (`SessionMenuList.swift`) shows it. `AnnotatorToolbar+AtName.swift` picks a session the message names. Tests: `SessionMenuSearchTests` for `AtSearch`, `SessionMenu.Matches` and the list's place; `ToolbarAtSearchTests.testReturnAfterAnAtsWordsSendsToTheHighlightedSessionAndToNoneWhenNothingMatches`, `testTabPicksTheHighlightedSessionAndStaysInTheMessageOnlyOnTheImageTheAtWasTypedOn`.
 
 **States**: closed (`atSearch` is nil); a row highlighted; none highlighted. Beside them, `namePending`: the message names a session and its pick waits for the next turn or key. It holds that `@`'s search.
 

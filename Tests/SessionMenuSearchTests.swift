@@ -181,10 +181,11 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertEqual(target.menu.highlightedItem?.toolTip, "fresher")
         target.type("inbox")
         XCTAssertEqual(target.menu.highlightedItem?.toolTip, "bar", "of sessions with one title, the bar's own")
+        target.menu.highlighted = nil
         pressReturn(in: target.search)
         target.type("inbox m")
         XCTAssertEqual(target.menu.highlightedItem?.toolTip, "inbox mods")
-        target.type("inbox x")
+        target.type("zzz")
         XCTAssertNil(target.menu.highlightedItem)
         pressReturn(in: target.search)
         XCTAssertEqual(actions.picked, ["bar"], "nothing matched, so Return picks nothing")
