@@ -41,13 +41,13 @@ enum SetupInkCopy {
     @MainActor static var liveInkAccessibilityReason: String {
         "Lets Vignette notice \(Settings.shared.data.liveInkChordChoice.glyphs) held down in any app."
     }
-    static let liveInkSpeechReason = "Lets Vignette hear what you say while you draw. The words are made on this Mac."
-    static let liveInkScreenRecordingReason = "Lets Vignette see the window under your ink when you ask about it. macOS may ask you to reopen Vignette after you allow it."
+    static let liveInkSpeechReason = "Lets Vignette hear what you say while you comment. The words are made on this Mac."
+    static let liveInkScreenRecordingReason = "Lets Vignette see the window under your pin when you ask about it. macOS may ask you to reopen Vignette after you allow it."
 
     /// The one-time offer to an install that finished setup before live ink had a page, naming the
     /// agent that will answer (`ResponderStatus.namedAgent`).
     static func offer(pair: String, agent: AgentClient) -> String {
-        "Try Live Ink. Holding \(pair) lets you draw over any app and ask \(name(agent)) about what you drew."
+        "Try Live Ink. Holding \(pair) lets you pin comments on any app and ask \(name(agent)) about them."
     }
 
     /// What a note calls `agent`.

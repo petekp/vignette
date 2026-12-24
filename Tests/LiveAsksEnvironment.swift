@@ -97,8 +97,7 @@ final class LiveAsksEnvironment {
         case 17: letGoOfFocus()
         case 18: clear()
         case 19: cancel()
-        case 20: closeAnswer()
-        default: break
+        default: closeAnswer()
         }
     }
 
@@ -204,7 +203,7 @@ final class LiveAsksEnvironment {
     }
 
     func discardNote() {
-        run(send(.noteDiscarded))
+        remove(Set(asks.noteInk))
     }
 
     // MARK: Asking

@@ -4,7 +4,8 @@
 A gel layer shows what was last presented to it. `InkClock` presents every gel's drawing on its
 tick, in one transaction. A second presenter drawing the same layer made the pin gel's outline
 show another zoom step than the picture's (`docs/pin-zoom-jitter-2026-12-06.md`). A drawable is
-presented with `drawable.present()` or `commands.present(drawable)`.
+presented with `drawable.present()`, `commands.present(drawable)` or `GelDrawable.show(...)`, which
+`InkClock.swift` holds.
 
 `ALLOWED` names the files that present on their own, each with why. A file there that no longer
 presents fails too, so the list stays true. Comments and strings are not read.
@@ -22,7 +23,7 @@ agent_folders = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(agent_folders)
 
 THE_ONE_PLACE = "InkClock.swift"
-PRESENT = re.compile(r"\bdrawable\s*\.\s*present\s*\(|\.\s*present\s*\(\s*(?:\w+\.)*\w*[dD]rawable\b")
+PRESENT = re.compile(r"\bdrawable\s*\.\s*present\s*\(|\.\s*present\s*\(\s*(?:\w+\.)*\w*[dD]rawable\b|\bGelDrawable\s*\.\s*show\s*\(")
 
 ALLOWED = {
     "PinGel.swift":

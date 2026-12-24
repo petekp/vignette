@@ -37,10 +37,18 @@ extension LiveNotePopover {
         voice = nil
     }
 
+    /// The field goes to another pin: the waveform goes at once, since what it still shows is the last pin's.
+    func dropWaveform() {
+        guard voice != nil else { return }
+        dropVoice()
+        content.showsListening(false, duration: 0)
+    }
+
     /// Puts `words` in the field, the caret after them.
     func put(_ words: String) {
         guard !sent, !closing else { return }
         content.field.stringValue = words
+        caret = nil
         // The caret follows the words, so typing after them adds to the end.
         (content.field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: (words as NSString).length, length: 0))
         refit()

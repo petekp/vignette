@@ -17,10 +17,35 @@ protocol GelLayer: AnyObject {
     var keepsDrifting: Bool { get }
     /// Whether it eases at `now`, and so must draw every frame.
     func isEasing(at now: CFTimeInterval) -> Bool
-    /// Encodes a drawing at `now`, its material at `time`, for the clock to commit and present.
-    func encode(at now: CFTimeInterval, time: CFTimeInterval) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)?
+    /// Encodes a drawing at `now`, its material at `time`, into `commands`, for the clock to commit and present.
+    func encode(at now: CFTimeInterval, time: CFTimeInterval, into commands: MTLCommandBuffer) -> GelDrawable?
     func settingsChanged()
     func backdropChanged()
+}
+
+/// What a gel layer draws into: its Metal layer's next picture, or a pin gel's pieces.
+@MainActor
+enum GelDrawable {
+    case metal(CAMetalDrawable), pieces(PinGelPieces)
+
+    /// Commits `commands` and shows the `drawables` they draw, all in one transaction. A layer that presents
+    /// with its transaction shows a drawable only once it is scheduled. A gel kept in pieces changes several
+    /// layers, and in a transaction of its own each gel would cost a commit to the window server.
+    static func show(_ drawables: [GelDrawable], drawnBy commands: MTLCommandBuffer) {
+        commands.commit()
+        commands.waitUntilScheduled()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        drawables.forEach { $0.present() }
+        CATransaction.commit()
+    }
+
+    private func present() {
+        switch self {
+        case .metal(let drawable): drawable.present()
+        case .pieces(let pieces): pieces.present()
+        }
+    }
 }
 
 /// The clock every gel layer draws from: one display link, running while a layer moves. The light
@@ -131,20 +156,19 @@ final class InkClock: NSObject {
         let pointer = LiveInkTap.pointer
         let pointerMoved = ui.inkGelPointerLight > 0 && pointer != lastPointer
         lastPointer = pointer
-        var drawn: [(commands: MTLCommandBuffer, drawable: CAMetalDrawable)] = []
+        var commands: MTLCommandBuffer?, drawn: [GelDrawable] = []
         var moving = pointerMoved
         for layer in shown {
             let easing = layer.isEasing(at: now)
             moving = moving || easing
             let needsFrame = pointerMoved || idle || easing || layer.needsGel
-            guard needsFrame else { continue }
-            if let frame = layer.encode(at: now, time: time) { drawn.append(frame) }
+            guard needsFrame, let shared = commands ?? InkGel.metal?.queue.makeCommandBuffer() else { continue }
+            commands = shared
+            if let drawable = layer.encode(at: now, time: time, into: shared) { drawn.append(drawable) }
         }
         // A drawing can start an ease, as a new colour does, so the link must not rest after it.
         let easing = shown.contains { $0.isEasing(at: now) }
-        drawn.forEach { $0.commands.commit() }
-        // A layer that presents with its transaction shows a drawable only once it is scheduled.
-        drawn.forEach { $0.commands.waitUntilScheduled(); $0.drawable.present() }
+        if let commands, !drawn.isEmpty { GelDrawable.show(drawn, drawnBy: commands) }
         // Nothing drifts at motion 0, so the link rests until a layer changes. With no layer showing,
         // it rests and looks again twice a second, since a holder fading back in says nothing here.
         if layers.isEmpty { stopWatchingPointer() }

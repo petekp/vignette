@@ -9,25 +9,25 @@ import QuartzCore
 /// when it closes.
 @MainActor
 final class LiveWindows {
-    /// Marks that went with their window when it closed.
-    var onGone: ((Set<Mark.ID>) -> Void)?
+    /// Marks whose window closed, given where they stood on the screen.
+    var onGone: (([Mark]) -> Void)?
     /// The rect a mark draws in, its stroke, edge and shadows included, in the mark's own coordinates.
     var drawnExtent: ((Mark) -> CGRect?)?
 
-    private var windows: [CGWindowID: Tracked] = [:]
-    private var link: ScreenLink?
-    private var monitors: [Any] = []
-    private var observers: [(NotificationCenter, Any)] = []
+    var windows: [CGWindowID: Tracked] = [:]
+    var link: ScreenLink?
+    var monitors: [Any] = []
+    var observers: [(NotificationCenter, Any)] = []
     /// One per app with marked windows: says when one of them starts to move or resize, which
     /// the window list alone would see only at the next tick, a tenth of a second later at rest.
-    private var watchers: [pid_t: AXObserver] = [:]
+    var watchers: [pid_t: AXObserver] = [:]
     /// Until when the tick runs at the display's rate: something may be moving a window.
-    private var activeUntil: CFTimeInterval = 0
-    private var lastIdleTick: CFTimeInterval = 0
-    private var buttonDown = false
+    var activeUntil: CFTimeInterval = 0
+    var lastIdleTick: CFTimeInterval = 0
+    var buttonDown = false
     /// The apps whose page tree has been asked for, or that need none: an app keeps its tree until it
     /// quits.
-    private var askedForTree = Set<pid_t>()
+    var askedForTree = Set<pid_t>()
 
     /// How long a window back on the screen, from the Dock, another Space or a hidden app, is let land
     /// before its marks show. Not motion: the motion setting leaves it as it is.
@@ -37,7 +37,7 @@ final class LiveWindows {
 
     /// One window with marks.
     @MainActor
-    private final class Tracked {
+    final class Tracked {
         let id: CGWindowID
         let pid: pid_t
         let app: String?
@@ -47,7 +47,7 @@ final class LiveWindows {
         /// Vignette's own window the overlay hangs from as a child window, so AppKit keeps the overlay
         /// just above it, at its level, whenever it is ordered. Nil for another app's window.
         weak var host: NSWindow?
-        var pins: [Pin] = []
+        var pins: [Placed] = []
         var onScreen = true
         /// When its hidden marks show again: the window is back on the screen and has landed.
         var showFrom: CFTimeInterval?
@@ -60,6 +60,8 @@ final class LiveWindows {
         /// Accessibility calls for this window wait on its app, one at a time.
         let queue: DispatchQueue
         var reorders = 0
+        /// It moved since it last came to rest.
+        var moved = false
 
         init(id: CGWindowID, pid: pid_t, app: String?, frame: CGRect, host: NSWindow?) {
             self.id = id
@@ -73,7 +75,7 @@ final class LiveWindows {
     }
 
     /// One mark on a window.
-    private struct Pin {
+    struct Placed {
         /// In points from the window's top-left.
         var mark: Mark
         /// The rect it draws in (`drawnExtent`), in the same coordinates, which the overlay covers.
@@ -91,9 +93,9 @@ final class LiveWindows {
 
     /// Whether a pin is drawn: its window is not away and covers its point. Set aside, it is drawn at
     /// no opacity.
-    private static func isDrawn(_ pin: Pin, on window: Tracked) -> Bool { !window.isAway && !pin.outside }
+    private static func isDrawn(_ pin: Placed, on window: Tracked) -> Bool { !window.isAway && !pin.outside }
 
-    private static func shows(_ pin: Pin, on window: Tracked) -> Bool { isDrawn(pin, on: window) && !pin.aside }
+    private static func shows(_ pin: Placed, on window: Tracked) -> Bool { isDrawn(pin, on: window) && !pin.aside }
 
     // MARK: Marks
 
@@ -119,7 +121,7 @@ final class LiveWindows {
             let origin = window.frame.origin
             window.pins.removeAll { $0.mark.id == mark.id }
             let local = Self.translated(mark, by: CGVector(dx: -origin.x, dy: -origin.y))
-            window.pins.append(Pin(mark: local, extent: drawnExtent?(local), outside: !Self.fits(local, in: window.frame.size)))
+            window.pins.append(Placed(mark: local, extent: drawnExtent?(local), outside: !Self.fits(local, in: window.frame.size)))
             askForTree(of: window, at: Self.point(of: mark))
             pinned[window.id] = window
         }
@@ -211,6 +213,12 @@ final class LiveWindows {
     /// Shows set-aside marks again.
     func bringBack(_ ids: Set<Mark.ID>) { changeAside(ids, to: false) }
 
+    func changeMark(_ id: Mark.ID, _ change: (inout Mark) -> Void) {
+        for window in windows.values {
+            for index in window.pins.indices where window.pins[index].mark.id == id { change(&window.pins[index].mark) }
+        }
+    }
+
     private func changeAside(_ ids: Set<Mark.ID>, to aside: Bool) {
         let duration = aside ? Settings.shared.motionUI.liveInkHideFade : Settings.shared.motionUI.liveInkShowFade
         for window in windows.values {
@@ -223,10 +231,10 @@ final class LiveWindows {
     var marksLayers: [LiveMarksLayer] { windows.values.map(\.overlay.marks) }
 
     func show(markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, pulsing: Set<Mark.ID>,
-              finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = [], hands: [Mark.ID: InkHand] = [:]) {
+              finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
         for window in windows.values {
             window.overlay.marks.show(window.pins.map(\.mark), markStyle: markStyle, textStyle: textStyle,
-                                      drawingOn: drawingOn, pulsing: pulsing, finishing: finishing, overDark: overDark, hands: hands)
+                                      drawingOn: drawingOn, pulsing: pulsing, finishing: finishing, overDark: overDark)
             fadeOutUndrawn(window)
         }
     }
@@ -259,9 +267,10 @@ final class LiveWindows {
     private static let unlitOpacity: Float = 0.2
 
     /// The point that says which window a mark goes on: a loop's or a box's centre, an arrow's head,
-    /// a note's tag.
+    /// a note's tag, a point pin's tip.
     nonisolated static func point(of mark: Mark) -> CGPoint {
-        switch mark.geometry {
+        if let pin = mark.livePin, pin.area == nil { return pin.tip }
+        return switch mark.geometry {
         case .rectangle(let frame), .ellipse(let frame): CGPoint(x: frame.midX, y: frame.midY)
         case .arrow(let arrow): arrow.end
         case .text(let text): text.origin
@@ -278,19 +287,19 @@ final class LiveWindows {
 
     /// Fades the drawn pins of `window` that pass `test` to their opacity. A pin that is not drawn takes
     /// its opacity when it shows again.
-    private func fadeToOpacity(_ window: Tracked, duration: CFTimeInterval, where test: (Pin) -> Bool = { _ in true }) {
+    private func fadeToOpacity(_ window: Tracked, duration: CFTimeInterval, where test: (Placed) -> Bool = { _ in true }) {
         for pin in window.pins where Self.isDrawn(pin, on: window) && test(pin) {
             window.overlay.marks.fade(pin.mark.id, to: pin.opacity, duration: duration)
         }
     }
 
     /// Fades every mark on the window out, as the window goes away.
-    private func fadeOut(_ window: Tracked, duration: CFTimeInterval) {
+    func fadeOut(_ window: Tracked, duration: CFTimeInterval) {
         for pin in window.pins { window.overlay.marks.fade(pin.mark.id, shown: false, duration: duration) }
     }
 
     /// Shows the window's marks again once it is on the screen, not minimising, and has landed.
-    private func showAgain(_ window: Tracked, now: CFTimeInterval) {
+    func showAgain(_ window: Tracked, now: CFTimeInterval) {
         guard window.onScreen, window.minimisingSince == nil, let from = window.showFrom, now >= from else { return }
         window.showFrom = nil
         fadeToOpacity(window, duration: Settings.shared.motionUI.liveInkShowFade)
@@ -299,7 +308,7 @@ final class LiveWindows {
 
     /// After a resize, hides the marks whose point the window no longer covers and shows those it
     /// covers again.
-    private func fitMarks(_ window: Tracked) {
+    func fitMarks(_ window: Tracked) {
         var hid = Set<Mark.ID>(), back = Set<Mark.ID>()
         for index in window.pins.indices {
             let outside = !Self.fits(window.pins[index].mark, in: window.frame.size)
@@ -332,7 +341,7 @@ final class LiveWindows {
 
     /// Puts the overlay just above its window, at the normal level, or back on its own window as its
     /// child.
-    private func orderAbove(_ window: Tracked) {
+    func orderAbove(_ window: Tracked) {
         if let host = window.host {
             if window.overlay.parent !== host { host.addChildWindow(window.overlay, ordered: .above) }
             return
@@ -342,7 +351,7 @@ final class LiveWindows {
     }
 
     /// The overlay covers the window and every mark that reaches past its edge.
-    private func fitOverlay(_ window: Tracked) {
+    func fitOverlay(_ window: Tracked) {
         var extent = window.frame
         for pin in window.pins {
             guard let drawn = pin.extent else { continue }
@@ -373,253 +382,6 @@ final class LiveWindows {
         if windows.isEmpty { stop() }
     }
 
-    // MARK: The tick
-
-    private func start() {
-        guard link == nil, !NSScreen.screens.isEmpty else { return }
-        link = ScreenLink(self, #selector(tick))
-        activeUntil = CACurrentMediaTime() + 1
-        monitors = [
-            NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .keyDown]) { [weak self] event in
-                MainActor.assumeIsolated { self?.input(event) }
-            },
-        ].compactMap { $0 }
-        let workspace = NSWorkspace.shared.notificationCenter
-        observers = [
-            (workspace, workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
-                let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
-                MainActor.assumeIsolated { self?.activated(pid) }
-            }),
-            (NotificationCenter.default, NotificationCenter.default.addObserver(forName: FocusReturn.handingBack, object: nil, queue: nil) { [weak self] note in
-                guard let app = note.object as? NSRunningApplication else { return }
-                MainActor.assumeIsolated { self?.keysGoingBack(to: app) }
-            }),
-            (workspace, workspace.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
-                guard let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier else { return }
-                MainActor.assumeIsolated { _ = self?.askedForTree.remove(pid) }
-            }),
-        ]
-    }
-
-    private func stop() {
-        link?.invalidate()
-        link = nil
-        for observer in watchers.values {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
-        }
-        watchers = [:]
-        monitors.forEach(NSEvent.removeMonitor)
-        monitors = []
-        for (center, observer) in observers { center.removeObserver(observer) }
-        observers = []
-        askedForTree = []
-    }
-
-    /// Asks the window's app to say when the window moves or changes size. The notifications arrive
-    /// on the main run loop; registering waits on the app, so it runs on the window's queue.
-    private func watch(_ window: Tracked) {
-        let pid = window.pid, id = window.id
-        let observer: AXObserver
-        if let existing = watchers[pid] {
-            observer = existing
-        } else {
-            var created: AXObserver?
-            let callback: AXObserverCallback = { _, _, _, refcon in
-                guard let refcon else { return }
-                let owner = Unmanaged<LiveWindows>.fromOpaque(refcon).takeUnretainedValue()
-                MainActor.assumeIsolated { owner.activeUntil = max(owner.activeUntil, CACurrentMediaTime() + 0.6) }
-            }
-            guard AXObserverCreate(pid, callback, &created) == .success, let created else { return }
-            CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .defaultMode)
-            watchers[pid] = created
-            observer = created
-        }
-        let refcon = Unmanaged.passUnretained(self).toOpaque()
-        nonisolated(unsafe) let box = observer
-        window.queue.async {
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.25)
-            let elements = (WindowAccessibility.attribute(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
-            guard let element = elements.first(where: { WindowAccessibility.windowID($0) == id }) else { return }
-            for name in [kAXMovedNotification, kAXResizedNotification] {
-                AXObserverAddNotification(box, element, name as CFString, refcon)
-            }
-        }
-    }
-
-    private func input(_ event: NSEvent) {
-        switch event.type {
-        case .leftMouseDown: buttonDown = true
-        case .leftMouseUp:
-            buttonDown = false
-            minimiseButtonReleased()
-        case .keyDown:
-            let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function, .numericPad])
-            // A key without ⌘ moves no window; one that moves it through its app is heard by `watch`.
-            guard modifiers.contains(.command) else { return }
-            if event.keyCode == 46, modifiers == .command { minimising(NSWorkspace.shared.frontmostApplication?.processIdentifier) }
-        default: break
-        }
-        activeUntil = max(activeUntil, CACurrentMediaTime() + 0.6)
-    }
-
-    /// The window's app is about to raise its windows over their overlays: they float until it has,
-    /// so the marks are not missing for a frame.
-    private func activated(_ pid: pid_t?) { lift(pid, .activating) }
-
-    /// The keys are going back to `app`. Already frontmost, it is not activated, so the overlay of its
-    /// front window floats until the app has had time to bring that window forward. Its windows behind
-    /// keep covering their marks.
-    private func keysGoingBack(to app: NSRunningApplication) {
-        guard NSWorkspace.shared.frontmostApplication == app else { return }
-        let pid = app.processIdentifier
-        guard let front = WindowList.front(of: pid) else { return }
-        lift(pid, .keysBack) { $0.id == front }
-    }
-
-    private func lift(_ pid: pid_t?, _ cause: Lift.Cause, only: (Tracked) -> Bool = { _ in true }) {
-        let now = CACurrentMediaTime()
-        activeUntil = now + 1
-        for window in windows.values where window.pid == pid && window.host == nil && window.onScreen && only(window) {
-            window.overlay.level = Lift.level
-            window.lift = Lift(cause: cause, since: now)
-        }
-    }
-
-    /// ⌘M: the frontmost app's front window goes to the Dock, and its marks fade at once rather than
-    /// trail the genie.
-    private func minimising(_ pid: pid_t?) {
-        guard let pid, let id = WindowList.front(of: pid), let window = windows[id] else { return }
-        fadeForMinimise(window)
-    }
-
-    /// A release on a window's minimise button, which Accessibility names.
-    private func minimiseButtonReleased() {
-        let mouse = NSEvent.mouseLocation
-        let point = CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y)
-        guard let window = windows.values.first(where: { $0.onScreen && $0.frame.contains(point) && point.y - $0.frame.minY < 60 }) else { return }
-        let pid = window.pid, id = window.id
-        window.queue.async { [weak self] in
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.25)
-            var hit: AXUIElement?
-            guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success, let element = hit,
-                  WindowAccessibility.attribute(element, kAXSubroleAttribute) as? String == kAXMinimizeButtonSubrole as String else { return }
-            let owner = self
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self = owner, let window = self.windows[id] else { return }
-                    self.fadeForMinimise(window)
-                }
-            }
-        }
-    }
-
-    private func fadeForMinimise(_ window: Tracked) {
-        window.minimisingSince = CACurrentMediaTime()
-        fadeOut(window, duration: Settings.shared.motionUI.liveInkHideFade)
-        Log.write("[live-ink] window=\(window.id) minimising")
-    }
-
-    @objc private func tick(_ link: CADisplayLink) {
-        let now = CACurrentMediaTime()
-        // Marks waiting for their window to land are let back as soon as it has. A window off the
-        // screen is waited on at the idle rate.
-        if windows.values.contains(where: { $0.onScreen && $0.isAway }) { activeUntil = max(activeUntil, now + 0.1) }
-        let active = buttonDown || now < activeUntil
-        // At rest the windows are looked at ten times a second, which still catches one moved by a
-        // script or another app.
-        guard active || now - lastIdleTick >= 0.1 else { return }
-        lastIdleTick = now
-        link.preferredFrameRateRange = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
-        let infos = WindowList.describe(Array(windows.keys))
-        var seen = Set<CGWindowID>()
-        for info in infos {
-            guard let id = info[kCGWindowNumber as String] as? CGWindowID, let window = windows[id] else { continue }
-            seen.insert(id)
-            update(window, info: info, now: now)
-        }
-        var gone = Set<Mark.ID>()
-        for (id, window) in windows where !seen.contains(id) {
-            gone.formUnion(window.pins.map(\.mark.id))
-            window.overlay.close()
-            windows[id] = nil
-            Log.write("[live-ink] window=\(id) closed marks=\(window.pins.count)")
-        }
-        if !gone.isEmpty { onGone?(gone) }
-        if windows.isEmpty { stop() }
-    }
-
-    private func update(_ window: Tracked, info: [String: Any], now: CFTimeInterval) {
-        let onScreen = info[kCGWindowIsOnscreen as String] as? Bool ?? false
-        if onScreen != window.onScreen {
-            window.onScreen = onScreen
-            if onScreen {
-                // Back from the Dock, another Space or a hidden app: the marks come back once the
-                // window has landed.
-                orderAbove(window)
-                window.minimisingSince = nil
-                window.showFrom = now + Self.landing
-                fadeOut(window, duration: 0)
-                activeUntil = max(activeUntil, now + 0.6)
-            } else if window.host == nil {
-                // A child is ordered out with its window, and back in with it.
-                window.overlay.orderOut(nil)
-            }
-            Log.write("[live-ink] window=\(window.id) \(onScreen ? "back" : "away")")
-        }
-        guard onScreen, let frame = WindowList.bounds(info) else { return }
-        if frame != window.frame {
-            let resized = frame.size != window.frame.size
-            window.frame = frame
-            if resized {
-                activeUntil = max(activeUntil, now + 0.6)
-                fitMarks(window)
-                fitOverlay(window)
-            } else {
-                window.overlay.move(over: frame)
-            }
-        }
-        keepInPlace(window, now: now)
-        if let since = window.minimisingSince, now - since > 1 {
-            // Still on screen a second after ⌘M: the app did not minimise it.
-            window.minimisingSince = nil
-            window.showFrom = now
-        }
-        showAgain(window, now: now)
-    }
-
-    /// Orders the overlay back above its window when another app's window, or the window's own app
-    /// raising it, came between them. Only the window's own app's windows may sit between the two:
-    /// a titled window has a small window of its own over its title bar, and a sheet is a window too.
-    private func keepInPlace(_ window: Tracked, now: CFTimeInterval) {
-        guard window.host == nil else { return }
-        let above = WindowList.ids(above: window.id)
-        let mine = CGWindowID(window.overlay.windowNumber)
-        if let lift = window.lift {
-            // Vignette's own panels at the normal level, such as the answer's dismiss button, are not
-            // another app's windows.
-            let own = ProcessInfo.processInfo.processIdentifier
-            let covered = WindowList.describe(above.filter { $0 != mine }).contains {
-                let owner = $0[kCGWindowOwnerPID as String] as? pid_t
-                return ($0[kCGWindowLayer as String] as? Int) == 0 && owner != window.pid && owner != own
-                    && WindowList.bounds($0).map { $0.intersects(window.frame) } == true
-            }
-            guard lift.ends(coveredByAnotherApp: covered, at: now) else { return }
-            orderAbove(window)
-            window.lift = nil
-            return
-        }
-        var inPlace = false
-        if let index = above.lastIndex(of: mine) {
-            let between = Array(above[(index + 1)...])
-            inPlace = between.isEmpty || WindowList.describe(between).allSatisfy { ($0[kCGWindowOwnerPID as String] as? pid_t) == window.pid }
-        }
-        guard !inPlace else { return }
-        window.overlay.order(.above, relativeTo: Int(window.id))
-        window.reorders += 1
-    }
-
     static func translated(_ mark: Mark, by offset: CGVector) -> Mark {
         var moved = mark
         switch mark.geometry {
@@ -636,74 +398,7 @@ final class LiveWindows {
             moved.popover = mark.popover?.offsetBy(dx: offset.dx, dy: offset.dy)
         }
         moved.focus = mark.focus?.moved(by: offset)
+        moved.livePin = mark.livePin?.moved(by: offset)
         return moved
-    }
-}
-
-/// The overlay of one window with marks: clear, borderless, at the normal level, ordered just above
-/// its window, never taking a press, and shown in captures as the screen's overlay is.
-@MainActor
-final class WindowOverlay: NSPanel {
-    let marks: LiveMarksLayer
-    private let content: FlippedView
-    /// The window's top-left in the overlay, where the marks' coordinates start.
-    private var windowOffset = CGVector.zero
-
-    init(target: CGWindowID) {
-        let scale = NSScreen.main?.backingScaleFactor ?? 2
-        marks = LiveMarksLayer(scale: scale)
-        content = FlippedView(frame: .zero)
-        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = false
-        level = .normal
-        ignoresMouseEvents = true
-        isReleasedWhenClosed = false
-        hidesOnDeactivate = false
-        animationBehavior = .none
-        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient, .ignoresCycle]
-        content.wantsLayer = true
-        contentView = content
-        content.layer?.addSublayer(marks)
-        marks.host = content
-    }
-
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-
-    /// Leaves its window first: a window orders its children back in whenever it is ordered in.
-    override func close() {
-        parent?.removeChildWindow(self)
-        super.close()
-    }
-
-    /// The marks are laid out from the frame `place` asks for, so the overlay takes it as asked. AppKit
-    /// would move a frame that reaches above the menu bar down below it, and the marks with it.
-    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
-
-    /// Covers `extent`, in global top-left points, with the marks' coordinates starting at the
-    /// window's top-left, `window`.
-    func place(over window: CGRect, extent: CGRect) {
-        let scale = screen?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        if marks.contentsScale != scale { marks.contentsScale = scale }
-        windowOffset = CGVector(dx: window.minX - extent.minX, dy: window.minY - extent.minY)
-        setFrame(StateReport.fromTopLeft(extent, primaryHeight: StateReport.primaryHeight), display: false)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        marks.position = CGPoint(x: windowOffset.dx, y: windowOffset.dy)
-        CATransaction.commit()
-        marks.placePopovers()
-    }
-
-    /// Moves with the window, keeping its size and the marks where they are in it.
-    func move(over window: CGRect) {
-        let origin = CGPoint(x: window.minX - windowOffset.dx, y: window.minY - windowOffset.dy)
-        let appKit = StateReport.fromTopLeft(CGRect(origin: origin, size: frame.size), primaryHeight: StateReport.primaryHeight)
-        setFrameOrigin(appKit.origin)
-    }
-
-    private final class FlippedView: NSView {
-        override var isFlipped: Bool { true }
     }
 }

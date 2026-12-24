@@ -7,14 +7,6 @@ import AppKit
 /// when its host's window comes back, since AppKit closes a popover whose host window went.
 @MainActor
 final class HangingPopover {
-    /// What it does to hang from another host view, or another edge, which AppKit takes only by
-    /// showing the popover again, in one frame.
-    enum Reshow {
-        case atOnce
-        /// Fades out, shows again there, and fades back in.
-        case fadingThrough
-    }
-
     /// What `hang` did.
     enum Hung {
         /// The popover came up, for the first time or after AppKit closed it.
@@ -33,15 +25,13 @@ final class HangingPopover {
     private var rect: CGRect = .zero
     /// The alpha its window shows at, once it is up.
     private(set) var alpha: CGFloat
-    private let reshow: Reshow
     private var stopped = false
     /// Where it is sliding to, in the host's coordinates.
     private var target: CGRect?
     private lazy var x = Tween(initial: 0) { [weak self] _ in self?.applySlide() }
     private lazy var y = Tween(initial: 0) { [weak self] _ in self?.applySlide() }
 
-    init(reshow: Reshow, alpha: CGFloat = 1) {
-        self.reshow = reshow
+    init(alpha: CGFloat = 1) {
         self.alpha = alpha
         popover.behavior = .applicationDefined
     }
@@ -65,7 +55,8 @@ final class HangingPopover {
 
     /// Hangs it from `rect` in `host`, which is `place` in the marks' coordinates. Up already, it
     /// slides there when `animated` and its mark or the rect on it changed, and else goes there at
-    /// once, as when the layer moved in its window.
+    /// once, as when the layer moved in its window. To hang from another host view, or another edge,
+    /// AppKit shows it again, in one frame.
     @discardableResult
     func hang(from host: NSView, at rect: CGRect, place: PopoverPlace, animated: Bool) -> Hung {
         guard !stopped else { return .waiting }
@@ -80,10 +71,7 @@ final class HangingPopover {
         let motion = animated ? Settings.shared.motionScale : 0
         if reshown {
             stopSlide()
-            switch reshow {
-            case .atOnce: showAgain()
-            case .fadingThrough: fadeThrough(motion: motion)
-            }
+            showAgain()
         } else if motion > 0, moved || isSliding {
             slide(to: rect, duration: Self.slideDuration * motion)
         } else if !isSliding, popover.positioningRect != rect {
@@ -130,24 +118,6 @@ final class HangingPopover {
         guard let host, let edge else { return }
         popover.show(relativeTo: rect, of: host, preferredEdge: edge.rectEdge(flipped: host.isFlipped))
         window?.ignoresMouseEvents = ignoresPointer
-    }
-
-    private func fadeThrough(motion: CGFloat) {
-        guard motion > 0, let window, window.alphaValue > 0 else { return showAgain() }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.fadeOut * motion
-            window.animator().alphaValue = 0
-        } completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, !self.stopped else { return }
-                self.showAgain()
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = Self.fadeIn * motion
-                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    window.animator().alphaValue = self.alpha
-                }
-            }
-        }
     }
 
     private func slide(to rect: CGRect, duration: CFTimeInterval) {

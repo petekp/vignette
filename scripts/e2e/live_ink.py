@@ -1,10 +1,9 @@
-"""Live ink's end-to-end scenarios. Each draws on a window of known text (`probe window`), through the
+"""Live ink's end-to-end scenarios. Each places a pin on a window of known text (`probe window`), through the
 debug commands a script reaches the note with (`live-ink-chord-down`, `live-ink-stroke`,
 `live-ink-chord-up`, `live-ink-ask`), and posts no keys or clicks. Claude is `fake_claude.py`, which
 `VIGNETTE_CLAUDE` names. They read `state?section=liveInk`, since the whole report runs to tens of KB
 and polled it rotates the log the waits read (docs/live-ink-asks.md)."""
 import json
-import math
 import os
 import random
 import re
@@ -56,8 +55,8 @@ def wait_ink(app, test, what, timeout=15):
 
 
 def launch(app, **env):
-    """Live ink on, Send with no grace, and ink that joins its note as the pen lifts."""
-    app.write_settings(liveInk=True, debug=True, ui={'sendGraceSeconds': 0, 'liveInkHoldSeconds': 0})
+    """Live ink on, Send with no grace."""
+    app.write_settings(liveInk=True, debug=True, ui={'sendGraceSeconds': 0})
     start(app, **env)
 
 
@@ -109,23 +108,25 @@ def page(app):
     return number, frames
 
 
-def loop_around(rect, pad=16, count=48):
-    """A closed stroke round `rect`, as a hand draws a loop, in the `points=` form."""
+def drag_across(rect, pad=16):
+    """A drag from the top left of `rect` to its bottom right, in the `points=` form."""
     x, y, w, h = rect
-    cx, cy, rx, ry = x + w / 2, y + h / 2, w / 2 + pad, h / 2 + pad
-    points = [(cx + rx * math.cos(2 * math.pi * i / count), cy + ry * math.sin(2 * math.pi * i / count)) for i in range(count + 1)]
+    points = [(x - pad + (w + 2 * pad) * i / 8, y - pad + (h + 2 * pad) * i / 8) for i in range(9)]
     return ';'.join(f'{px:.0f},{py:.0f}' for px, py in points)
 
 
-def draw_note(app, rect):
-    """Holds the chord, loops `rect` and lets go, as a hand does: the note opens on the ink."""
+def place_pin(app, rect):
+    """Holds the chord, drags an area round `rect` and lets go, as a hand does: the comment field opens
+    on the area's pin as the drag ends, with the chord still held, and stays."""
     app.command('live-ink-chord-down')
-    detail = app.command('live-ink-stroke', 'points=' + urllib.parse.quote(loop_around(rect), safe=''))
-    if not detail.startswith('drew ellipse'):
-        raise Failed(f'the loop drew {detail}, not an ellipse')
+    detail = app.command('live-ink-stroke', 'points=' + urllib.parse.quote(drag_across(rect), safe=''))
+    if not detail.startswith('placed area'):
+        raise Failed(f'the drag was {detail}, not an area')
+    wait_ink(app, lambda ink: ink['note'] is not None and ink['new'] == 1, 'the comment field opening on the pin')
     app.command('live-ink-chord-up')
-    ink = wait_ink(app, lambda ink: ink['note'] is not None and ink['new'] == 1, 'the note opening on the ink')
-    app.report.step('the loop is ink and its note opened', detail=f"target={ink['noteTarget']}")
+    ink = wait_ink(app, lambda ink: ink['note'] is not None and [p['open'] for p in ink['pins']] == [True],
+                   'the field staying on the pin once the chord is up')
+    app.report.step('the drag placed a pin and its comment field opened', detail=f"target={ink['noteTarget']}")
     return ink
 
 
@@ -169,7 +170,7 @@ def capture_reply(app, ink, name):
 
 
 def ink_answered(app):
-    """Live ink: a loop round a line of a window, asked about, is answered on that window. Claude is
+    """Live ink: an area pinned round a line of a window, asked about, is answered on that window. Claude is
     sent the window's picture and its text, and its circle lands on the words it names."""
     claude, env = fake_claude(app)
     with open(os.path.join(claude, 'answer.json'), 'w') as f:
@@ -177,7 +178,7 @@ def ink_answered(app):
     launch(app, **env)
     require_screen_recording(app, True)
     window, lines = page(app)
-    ink = draw_note(app, lines[1])
+    ink = place_pin(app, lines[1])
     if ink['noteTarget'] != 'responder claude':
         raise Failed(f"the note is aimed at {ink['noteTarget']}, not Claude on the screen")
     offset = app.log_size()
@@ -208,15 +209,15 @@ def ink_answered(app):
 
 
 def ink_to_session(app):
-    """Live ink: a note sent to a Claude Code session leaves the window as a card, puts one line in the
-    session's inbox and starts no responder. The session's answer is a result card from it."""
+    """Live ink: a pin sent to a Claude Code session leaves the window as a card, puts one line in the
+    session's inbox and tells no responder. The session's answer is a result card from it."""
     session, inbox = app.fake_session('e2e-ink-project')
     claude, env = fake_claude(app)
     launch(app, **env)
     require_screen_recording(app, True)
     _, lines = page(app)
     app.touch_alive(inbox)
-    draw_note(app, lines[2])
+    place_pin(app, lines[2])
     app.touch_alive(inbox)
     offset = app.log_size()
     ask(app, session=session)
@@ -228,18 +229,20 @@ def ink_to_session(app):
     if len(app.lines_in(inbox)) != 1:
         raise Failed(f'the inbox has {app.lines_in(inbox)}')
     line = open(os.path.join(inbox, app.lines_in(inbox)[0])).read()
-    if not line.startswith(f'From the user: {WORDS}') or "Drawn with Vignette's live ink on" not in line:
+    if not line.startswith("From the user: Pinned with Vignette's live ink on") or f'Pin 1: {WORDS}' not in line:
         raise Failed(f'the request line does not carry the words and the place: {line[:200]}')
-    app.report.step('one line in the inbox with the words and where they were drawn', detail=line.strip()[:160])
+    app.report.step('one line in the inbox with the words and where they were pinned', detail=line.strip()[:160])
     wait_ink(app, lambda ink: not person_marks(ink) and ink['note'] is None, 'the ink leaving the window')
     app.report.step('the ink left the window')
     s = app.wait_state(lambda s: any(os.path.basename(c['file']).startswith('Live ink note') and c['drawing']
-                                     for c in s['stack']['cards']), 'the note card with its drawing in the corner')
+                                     for c in s['stack']['cards']), 'the note card with its pin in the corner')
     card = next(c for c in s['stack']['cards'] if os.path.basename(c['file']).startswith('Live ink note'))
-    app.report.step('the note is a card with the ink as its drawing', detail=os.path.basename(card['file']))
-    if claude_messages(claude):
-        raise Failed(f'a responder was sent {claude_messages(claude)}')
-    app.report.step('no responder was started')
+    app.report.step('the note is a card with the pin on it', detail=os.path.basename(card['file']))
+    # The press starts Claude, which the field is aimed at until the ask names the session.
+    told = [m for m in claude_messages(claude) if 'starting you up' not in m['text']]
+    if told:
+        raise Failed(f'a responder was sent {told}')
+    app.report.step('no responder was told of the pin')
 
     image = re.search(r'"([^"]+/image\.png)"', line)
     if not image:
@@ -271,7 +274,7 @@ def ink_to_session(app):
 
 @on_fresh_copy
 def ink_no_recording(app):
-    """Live ink without Screen Recording: the chord says so beside the pointer, the ink still draws,
+    """Live ink without Screen Recording: the chord says so beside the pointer, a pin still drops,
     and an ask fails with the reason beside the ink, having sent Claude nothing of the screen."""
     claude, env = fake_claude(app)
     launch(app, **env)
@@ -282,12 +285,8 @@ def ink_no_recording(app):
     time.sleep(0.8)
     # The notice is drawn beside the pointer and is not in the state, so it is evidence for a reader.
     app.capture(screen, 'chord-notice')
-    detail = app.command('live-ink-stroke', 'points=' + urllib.parse.quote(loop_around(lines[1]), safe=''))
-    if not detail.startswith('drew ellipse'):
-        raise Failed(f'the loop drew {detail}, not an ellipse')
     app.command('live-ink-chord-up')
-    wait_ink(app, lambda ink: ink['note'] is not None and ink['new'] == 1, 'the note opening on the ink')
-    app.report.step('the ink drew and its note opened')
+    place_pin(app, lines[1])
     offset = app.log_size()
     ask(app)
     app.wait_log('[live-ink] error packet screen-recording', offset)
@@ -308,14 +307,14 @@ def ink_no_claude(app):
     require_screen_recording(app, True)
     app.wait_log('[live-ink] responder notInstalled agent=claude', 0)
     _, lines = page(app)
-    ink = draw_note(app, lines[1])
+    ink = place_pin(app, lines[1])
     if ink['noteTarget'] != 'responder claude' or ink['responders']['claude']['availability'] != 'notInstalled':
         raise Failed(f"the note is aimed at {ink['noteTarget']} with Claude {ink['responders']['claude']}")
     app.report.step('the note is aimed at Claude, which is not installed')
     offset = app.log_size()
     ask(app)
     app.wait_log('[live-ink] not asking: claude cannot answer', offset)
-    ink = failed_ask(app, "Vignette couldn't find Claude Code. You can send your ink to a session.")
+    ink = failed_ask(app, "Vignette couldn't find Claude Code. You can send your comments to a session.")
     time.sleep(1)
     capture_reply(app, ink, 'failure')
     app.command('live-ink-clear')
@@ -330,9 +329,9 @@ def ink_claude_shows_no_tools(app):
     launch(app, **env)
     require_screen_recording(app, True)
     _, lines = page(app)
-    # The first stroke starts Claude, so its refusal may come before the ask.
+    # The first press starts Claude, so its refusal may come before the ask.
     offset = app.log_size()
-    draw_note(app, lines[1])
+    place_pin(app, lines[1])
     ask(app)
     app.wait_log('[live-ink] responder error not-isolated', offset, timeout=20)
     ink = failed_ask(app, 'Live ink stopped Claude, which started with tools.')

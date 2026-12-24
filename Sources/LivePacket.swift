@@ -3,10 +3,10 @@ import ScreenCaptureKit
 import Vision
 
 /// What an ask sends about the screen (docs/live-ink-integration-2026-10-04.md, "The packet"): a
-/// capture of the whole window under the new ink with the ink drawn in, the window's text lines from
-/// Vision with ids a mark can name, the ink as boxes, and where it is.
+/// capture of the whole window under the new pins with the pins drawn in, the window's text lines from
+/// Vision with ids a mark can name, the pins with their places and words, and where it is.
 ///
-/// The text is read from the capture before the ink is drawn in, since ink across a line garbled
+/// The text is read from the capture before the pins are drawn in, since a mark across a line garbled
 /// what Vision read of it. Accurate recognition only: the fast level read code as `swif t` and
 /// `rnarkz` (docs/live-ink-step2-spike-2026-10-04.md).
 struct LivePacket: @unchecked Sendable {
@@ -48,9 +48,6 @@ struct LivePacket: @unchecked Sendable {
     let lines: [Line]
     /// The capture with the ink drawn in, sized for the reader.
     let picture: Data
-    /// The number drawn beside each of the person's strokes in the picture, from 1 in the order they
-    /// were drawn. The ink in `message` and a spoken note's `[n]` use the same numbers.
-    let numbers: [Mark.ID: Int]
     /// A part of the window round the ink at full detail, for a window too large to read whole after
     /// the reader's resize, with its rect in fractions of the picture.
     let detail: (png: Data, box: CGRect)?
@@ -71,6 +68,8 @@ struct LivePacket: @unchecked Sendable {
     /// For a picture of the screen, the parts it shows, in global top-left points: the windows the ink
     /// is on, a menu it is over, and the screen round ink on no window. Nil for a picture of one window.
     let shownRegions: [CGRect]?
+    /// Pins on a floating panel or an alert, which a picture of the screen leaves out.
+    var onPanels: Set<Mark.ID> = []
 
     /// Where an answer's mark points, in global top-left points, or nil when it is not found or points
     /// at a part of the screen the picture left out, which the model saw only as wallpaper.
@@ -89,8 +88,7 @@ struct LivePacket: @unchecked Sendable {
         let frame: CGRect
     }
 
-    /// One window captured alone, with its ink drawn in and numbered as in the area's picture,
-    /// sized for the reader. `ink` is the ink asked about on it; on the screen, `covered` is under a
+    /// One window captured alone, with its pins drawn in, sized for the reader. `ink` is the ink asked about on it; on the screen, `covered` is under a
     /// window in front and `outside` is past the area's picture.
     struct Alone {
         let window: CGWindowID
@@ -108,36 +106,6 @@ struct LivePacket: @unchecked Sendable {
     }
 
     var isArea: Bool { if case .area = subject { true } else { false } }
-
-    /// Whether one of the packet's pictures shows `mark`: the main one, or that of a window alone.
-    func holds(_ mark: Mark) -> Bool { numbers[mark.id] != nil || frame.intersects(mark.shapeExtent ?? .null) }
-
-    /// `marks`, in global top-left points, as a drawing of `capture` holds them: in its pixels, with
-    /// sizes in points of `scale`. Each is a new mark with the same geometry and author, so what
-    /// only live ink keeps on a mark, such as its notice or its popover, stays behind.
-    func drawingMarks(_ marks: [Mark]) -> [Mark] {
-        let scale = scale
-        func point(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - frame.minX) * scale, y: (p.y - frame.minY) * scale) }
-        func rect(_ r: CGRect) -> CGRect { CGRect(origin: point(r.origin), size: CGSize(width: r.width * scale, height: r.height * scale)) }
-        return marks.map { mark in
-            let geometry: Mark.Geometry
-            switch mark.geometry {
-            case .rectangle(let box): geometry = .rectangle(rect(box))
-            case .ellipse(let box): geometry = .ellipse(rect(box))
-            case .arrow(var arrow):
-                arrow.start = point(arrow.start)
-                arrow.end = point(arrow.end)
-                arrow.bend *= scale
-                arrow.via = arrow.via.map(point)
-                geometry = .arrow(arrow)
-            case .text(var text):
-                text.origin = point(text.origin)
-                text.wrap = text.wrap.map { $0 * scale }
-                geometry = .text(text)
-            }
-            return Mark(geometry: geometry, agent: mark.agent, agentName: mark.agentName)
-        }
-    }
 
     /// Where a window's text is, found before its text is read, in global top-left points: what a
     /// note keeps clear of. Vision finds the boxes in a tenth of the time it takes to read them well.
@@ -192,6 +160,7 @@ struct LivePacket: @unchecked Sendable {
         var source: CGRect?
         var asSeen: SCContentFilter?
         var shownRegions: [CGRect]?
+        var onPanels: Set<Mark.ID> = []
         var app: String?, title: String?, pid: pid_t?
         if let target, let window = content.windows.first(where: { $0.windowID == target.id }) {
             filter = SCContentFilter(desktopIndependentWindow: window)
@@ -205,12 +174,14 @@ struct LivePacket: @unchecked Sendable {
             asSeen = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
             // The desktop shows too: `shareableContent` never lists it.
             let showing = shownInArea(content.windows.map(Listed.init), holders: Set((area?.windows ?? []) + (area?.alone ?? []).map(\.window)),
-                                    prompts: SystemPrompts.windowIDs(), ink: ink.map { $0.shapeExtent ?? .null },
+                                    prompts: SystemPrompts.windowIDs(), ink: ink.map { $0.askedExtent() ?? .null },
                                     own: ProcessInfo.processInfo.processIdentifier)
             let kept = content.windows.filter { showing.contains($0.windowID) }
             filter = SCContentFilter(display: display, excludingWindows: content.windows.filter { !kept.contains($0) })
+            onPanels = Self.onPanels(ink.filter { inkWindows[$0.id] == nil }, windows: content.windows.map(Listed.init), shown: showing,
+                                     screens: content.displays.map(\.frame), own: ProcessInfo.processInfo.processIdentifier)
             let margin = -Self.screenInkMargin
-            shownRegions = kept.map(\.frame) + ink.filter { inkWindows[$0.id] == nil }.compactMap { $0.shapeExtent?.insetBy(dx: margin, dy: margin) }
+            shownRegions = kept.map(\.frame) + ink.filter { inkWindows[$0.id] == nil && !onPanels.contains($0.id) }.compactMap { $0.askedExtent()?.insetBy(dx: margin, dy: margin) }
             if let area {
                 frame = area.rect.intersection(display.frame)
                 source = frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
@@ -234,32 +205,30 @@ struct LivePacket: @unchecked Sendable {
         try Task.checkCancellation()
         // Each Accessibility call may wait out its 0.1 s timeout, and a web page takes many, so the
         // page is looked for while the text is read.
-        // Ink an area's picture does not show is numbered with the rest, for the pictures of its windows.
-        let outside = Set((area?.alone ?? []).flatMap(\.outside))
-        let found = Task.detached(priority: .userInitiated) { () -> (page: Page?, at: Date) in
-            (pid.flatMap { Self.page(pid: $0, frame: frame) }, Date())
+        let found = Task { [frame] in
+            await withCheckedContinuation { (continuation: CheckedContinuation<(page: Page?, at: Date), Never>) in
+                Self.pageQueue.async { continuation.resume(returning: (pid.flatMap { Self.page(pid: $0, frame: frame) }, Date())) }
+            }
         }
         // The glance first: run beside the full read, it took 360 to 450 ms rather than 15 to 25.
-        let assembled = try await Task.detached(priority: .userInitiated) {
-            if let glanced {
-                let text = textBoxes(capture).map {
-                    CGRect(x: frame.minX + $0.minX * frame.width, y: frame.minY + $0.minY * frame.height,
-                           width: $0.width * frame.width, height: $0.height * frame.height)
-                }
-                let read = Date()
-                let page = await found.value.page
-                Log.write("[live-ink] glanced ms capture=\(Int(captured.timeIntervalSince(started) * 1000)) text=\(Int(read.timeIntervalSince(started) * 1000)) page=\(Int(Date().timeIntervalSince(started) * 1000)) lines=\(text.count)")
-                glanced(Glance(frame: frame, page: page, text: text))
-            }
-            return try assemble(capture, seen: seen, frame: frame, ink: ink, also: outside, style: style, markStyle: markStyle)
-        }.value
+        if let glanced {
+            let text = try await reading { textFrames(capture, in: frame, reading: $0) }
+            let read = Date()
+            let page = await found.value.page
+            Log.write("[live-ink] glanced ms capture=\(Int(captured.timeIntervalSince(started) * 1000)) text=\(Int(read.timeIntervalSince(started) * 1000)) page=\(Int(Date().timeIntervalSince(started) * 1000)) lines=\(text.count)")
+            glanced(Glance(frame: frame, page: page, text: text))
+        }
+        let drawn = ink.filter { !onPanels.contains($0.id) }
+        let assembled = try await reading { [seen] reading in
+            try assemble(capture, seen: seen, frame: frame, ink: drawn, style: style, markStyle: markStyle, in: reading)
+        }
         let page = await found.value
         var alone: [Alone] = []
         for each in area?.alone ?? [] {
             try Task.checkCancellation()
             guard let window = content.windows.first(where: { $0.windowID == each.window }) else { continue }
             let own = ink.filter { inkWindows[$0.id] == each.window }
-            alone.append(try await picture(of: window, ink: own, numbers: assembled.numbers, plan: each, style: style, markStyle: markStyle))
+            alone.append(try await picture(of: window, ink: own, plan: each, style: style, markStyle: markStyle))
         }
         let shown = (area?.windows ?? []).compactMap { id in
             content.windows.first { $0.windowID == id }.map { Shown(app: $0.owningApplication?.applicationName, title: $0.title, frame: $0.frame) }
@@ -269,15 +238,14 @@ struct LivePacket: @unchecked Sendable {
                   + (area == nil ? "" : " alone=\(alone.count) done=\(ms(Date()))"))
         let subject: Subject = area == nil ? .window(target?.id) : .area(frame, alone: alone.map(\.window))
         return LivePacket(frame: frame, windowID: target?.id, app: app, title: title, location: page.page?.location, page: page.page?.area,
-                          lines: assembled.lines, picture: assembled.picture, numbers: assembled.numbers, detail: assembled.detail,
+                          lines: assembled.lines, picture: assembled.picture, detail: assembled.detail,
                           luminance: assembled.luminance, capture: capture, windows: shown, alone: alone, subject: subject,
-                          shownRegions: shownRegions)
+                          shownRegions: shownRegions, onPanels: onPanels)
     }
 
-    /// `window` captured alone with `ink` drawn in, each stroke numbered as `numbers` says, sized for
-    /// the reader.
+    /// `window` captured alone with `ink` drawn in, sized for the reader.
     @MainActor
-    private static func picture(of window: SCWindow, ink: [Mark], numbers: [Mark.ID: Int], plan: Plan.Alone, style: TextStyle,
+    private static func picture(of window: SCWindow, ink: [Mark], plan: Plan.Alone, style: TextStyle,
                                 markStyle: MarkStyle) async throws -> Alone {
         let frame = window.frame
         let capture: CGImage
@@ -288,7 +256,7 @@ struct LivePacket: @unchecked Sendable {
             throw captureFailed(error)
         }
         let picture = try await Task.detached(priority: .userInitiated) { () throws -> Data in
-            guard let inked = draw(ink, numbers: numbers, on: capture, frame: frame, style: style, markStyle: markStyle),
+            guard let inked = draw(ink, on: capture, frame: frame, style: style, markStyle: markStyle),
                   let data = png(inked, scale: Stitch.readerScale(CGSize(width: inked.width, height: inked.height))) else {
                 throw Failure(reason: "Vignette couldn't draw the ink into the picture.", detail: "alone")
             }
@@ -352,19 +320,17 @@ struct LivePacket: @unchecked Sendable {
     private struct Assembled: @unchecked Sendable {
         let lines: [Line]
         let picture: Data
-        let numbers: [Mark.ID: Int]
         let detail: (png: Data, box: CGRect)?
         let luminance: Luminance?
         let at: Date
     }
 
     /// Off the main thread: reads the text, draws the ink in, and sizes the picture for the reader.
-    private static func assemble(_ capture: CGImage, seen: CGImage?, frame: CGRect, ink: [Mark], also: Set<Mark.ID>, style: TextStyle,
-                                 markStyle: MarkStyle) throws -> Assembled {
-        let lines = read(capture)
+    private static func assemble(_ capture: CGImage, seen: CGImage?, frame: CGRect, ink: [Mark], style: TextStyle,
+                                 markStyle: MarkStyle, in reading: Reading) throws -> Assembled {
+        let lines = read(capture, in: reading)
         let pixels = CGSize(width: capture.width, height: capture.height)
-        let numbers = numbered(ink, in: frame, also: also)
-        guard let inked = draw(ink, numbers: numbers, on: capture, frame: frame, style: style, markStyle: markStyle) else {
+        guard let inked = draw(ink, on: capture, frame: frame, style: style, markStyle: markStyle) else {
             throw Failure(reason: "Vignette couldn't draw the ink into the picture.", detail: "bitmap")
         }
         let readerScale = Stitch.readerScale(pixels)
@@ -380,7 +346,7 @@ struct LivePacket: @unchecked Sendable {
            let png = png(crop, scale: Stitch.readerScale(CGSize(width: crop.width, height: crop.height))) {
             detail = (png, box)
         }
-        return Assembled(lines: lines, picture: picture, numbers: numbers, detail: detail,
+        return Assembled(lines: lines, picture: picture, detail: detail,
                          luminance: Luminance(seen ?? capture, frame: frame), at: Date())
     }
 
@@ -443,174 +409,5 @@ struct LivePacket: @unchecked Sendable {
 
     static func thousandths(_ fraction: CGFloat) -> Int {
         Int((fraction * 1000).rounded())
-    }
-
-    // MARK: Pieces
-
-    /// Vision's lines, in reading order: top to bottom, and left to right within a row.
-    static func read(_ image: CGImage) -> [Line] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        let handler = VNImageRequestHandler(cgImage: image)
-        try? handler.perform([request])
-        let found = (request.results ?? []).compactMap { observation -> (VNRecognizedText, CGRect)? in
-            guard let text = observation.topCandidates(1).first, text.confidence > 0.3 else { return nil }
-            let box = observation.boundingBox
-            return (text, CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height))
-        }
-        let rowHeight = (found.map(\.1.height).sorted().dropFirst(found.count / 2).first ?? 0.01) / 2
-        let ordered = found.sorted { a, b in
-            let rowA = (a.1.midY / rowHeight).rounded(), rowB = (b.1.midY / rowHeight).rounded()
-            return rowA == rowB ? a.1.minX < b.1.minX : rowA < rowB
-        }
-        return ordered.enumerated().map { index, item in
-            let text = item.0
-            return Line(id: "t\(index + 1)", read: text.string, box: item.1) { range in
-                (try? text.boundingBox(for: range)?.boundingBox).map { CGRect(x: $0.minX, y: 1 - $0.maxY, width: $0.width, height: $0.height) }
-            }
-        }
-    }
-
-    /// Where the image's lines of text are, in fractions from its top-left. Vision's fast level
-    /// without language correction: on a window of the demo it found 53 of the 55 lines the accurate
-    /// level read, in 19 ms rather than 218, where text rectangle detection found 23.
-    static func textBoxes(_ image: CGImage) -> [CGRect] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .fast
-        request.usesLanguageCorrection = false
-        try? VNImageRequestHandler(cgImage: image).perform([request])
-        return (request.results ?? []).map { CGRect(x: $0.boundingBox.minX, y: 1 - $0.boundingBox.maxY, width: $0.boundingBox.width,
-                                                    height: $0.boundingBox.height) }
-    }
-
-    /// Vision on a small blank image, so both levels' models are loaded before the first ink: the
-    /// accurate level's first call took 300 to 480 ms, and later ones 100 to 170 ms for a window, and
-    /// the fast level's first glance took 250 to 300 ms against 20 ms after.
-    static func warmUp() {
-        Task.detached(priority: .utility) {
-            guard let context = CGContext(data: nil, width: 240, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
-                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
-            context.setFillColor(CGColor(gray: 1, alpha: 1))
-            context.fill(CGRect(x: 0, y: 0, width: 240, height: 48))
-            // A word to find: on a blank image Vision skips the recognizer, which stays unloaded.
-            let words = NSAttributedString(string: "Ask about this", attributes: [
-                .font: CTFontCreateUIFontForLanguage(.system, 22, nil)!, .foregroundColor: CGColor(gray: 0, alpha: 1),
-            ])
-            context.textPosition = CGPoint(x: 12, y: 16)
-            CTLineDraw(CTLineCreateWithAttributedString(words), context)
-            if let image = context.makeImage() {
-                _ = read(image)
-                _ = textBoxes(image)
-            }
-        }
-    }
-
-    /// The person's strokes on the window, and those of `also`, numbered from 1 in the order they were drawn.
-    static func numbered(_ ink: [Mark], in frame: CGRect, also: Set<Mark.ID> = []) -> [Mark.ID: Int] {
-        let strokes = ink.filter { also.contains($0.id) || $0.shapeExtent?.intersects(frame) ?? false }
-        return Dictionary(uniqueKeysWithValues: strokes.enumerated().map { ($1.id, $0 + 1) })
-    }
-
-    /// The capture with `ink` drawn over it, and each stroke's number beside it, at the capture's own size.
-    private static func draw(_ ink: [Mark], numbers: [Mark.ID: Int], on capture: CGImage, frame: CGRect, style: TextStyle,
-                             markStyle: MarkStyle) -> CGImage? {
-        let space = capture.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let context = CGContext(data: nil, width: capture.width, height: capture.height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.draw(capture, in: CGRect(x: 0, y: 0, width: capture.width, height: capture.height))
-        // From here on the units are the marks' own: global top-left points.
-        let scale = CGFloat(capture.width) / frame.width
-        context.translateBy(x: 0, y: CGFloat(capture.height))
-        context.scaleBy(x: scale, y: -scale)
-        context.translateBy(x: -frame.minX, y: -frame.minY)
-        for mark in ink { mark.draw(in: context, pointScale: 1, imageWidth: frame.maxX, style: style, markStyle: markStyle) }
-        // Ink numbered for another picture has its badge there.
-        for mark in ink where mark.shapeExtent?.intersects(frame) == true {
-            if let number = numbers[mark.id] { drawNumber(number, beside: mark, in: context, frame: frame, markStyle: markStyle) }
-        }
-        return context.makeImage()
-    }
-
-    /// A badge's radius, in points.
-    private static let badgeRadius: CGFloat = 9
-
-    /// A round badge in the person's colour with `number` in white, outside the stroke where a hand
-    /// would write it: past an arrow's tail, or off a loop's top-left. `context` is in global top-left
-    /// points.
-    private static func drawNumber(_ number: Int, beside mark: Mark, in context: CGContext, frame: CGRect, markStyle: MarkStyle) {
-        let r = badgeRadius
-        var center: CGPoint
-        switch mark.geometry {
-        case .arrow(let arrow):
-            let dx = arrow.start.x - arrow.end.x, dy = arrow.start.y - arrow.end.y
-            let length = max(1, hypot(dx, dy))
-            center = CGPoint(x: arrow.start.x + dx / length * (r + 4), y: arrow.start.y + dy / length * (r + 4))
-        case .ellipse(let box):
-            let edge = CGPoint(x: box.midX - box.width / 2 * 0.7071, y: box.midY - box.height / 2 * 0.7071)
-            center = CGPoint(x: edge.x - (r + 3) * 0.7071, y: edge.y - (r + 3) * 0.7071)
-        case .rectangle(let box):
-            center = CGPoint(x: box.minX - r - 2, y: box.minY - r - 2)
-        case .text:
-            return
-        }
-        center.x = min(max(center.x, frame.minX + r + 1), frame.maxX - r - 1)
-        center.y = min(max(center.y, frame.minY + r + 1), frame.maxY - r - 1)
-        let badge = CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)
-        context.setFillColor(markStyle.color(.person))
-        context.fillEllipse(in: badge)
-        context.setStrokeColor(markStyle.edgeColor.cgColor)
-        context.setLineWidth(1.5)
-        context.strokeEllipse(in: badge)
-        let font = NSFont.systemFont(ofSize: number < 10 ? 11 : 9, weight: .bold)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "\(number)", attributes: [.font: font, .foregroundColor: NSColor.white]))
-        let bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-        context.saveGState()
-        // The context runs y down; text is drawn y up, so it is flipped about its own baseline.
-        context.textMatrix = .identity
-        context.translateBy(x: center.x - bounds.midX, y: center.y + bounds.midY)
-        context.scaleBy(x: 1, y: -1)
-        CTLineDraw(line, context)
-        context.restoreGState()
-    }
-
-    /// `image` as a PNG whose DPI says `pointScale` pixels per point, as a macOS screenshot's does,
-    /// so its card and its copies show it at the window's size.
-    static func screenshotPNG(_ image: CGImage, pointScale: CGFloat) -> Data? {
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else { return nil }
-        let dpi = 72 * pointScale
-        CGImageDestinationAddImage(destination, image, [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi] as CFDictionary)
-        return CGImageDestinationFinalize(destination) ? data as Data : nil
-    }
-
-    private static func png(_ image: CGImage, scale: CGFloat) -> Data? {
-        var image = image
-        if scale < 1 {
-            let width = max(1, Int((CGFloat(image.width) * scale).rounded())), height = max(1, Int((CGFloat(image.height) * scale).rounded()))
-            guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                          space: image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-            context.interpolationQuality = .high
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            guard let scaled = context.makeImage() else { return nil }
-            image = scaled
-        }
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, image, nil)
-        return CGImageDestinationFinalize(destination) ? data as Data : nil
-    }
-
-    /// The part of the window round the new ink sent at full detail: as large as a reader takes
-    /// without resizing at 2x, centred on the ink and kept inside the window, in fractions of it.
-    private static func detailBox(around ink: [Mark], in frame: CGRect) -> CGRect? {
-        let extent = ink.compactMap(\.shapeExtent).reduce(CGRect.null) { $0.union($1) }
-        guard !extent.isNull else { return nil }
-        let size = CGSize(width: min(frame.width, 784), height: min(frame.height, 560))
-        var origin = CGPoint(x: extent.midX - size.width / 2, y: extent.midY - size.height / 2)
-        origin.x = min(max(origin.x, frame.minX), frame.maxX - size.width)
-        origin.y = min(max(origin.y, frame.minY), frame.maxY - size.height)
-        return CGRect(x: (origin.x - frame.minX) / frame.width, y: (origin.y - frame.minY) / frame.height,
-                      width: size.width / frame.width, height: size.height / frame.height)
     }
 }

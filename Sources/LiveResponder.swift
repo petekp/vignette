@@ -7,7 +7,7 @@ import Foundation
 /// This is the rest, the same for both: one ask at a time, the time limits, the idle stop and the
 /// conversation's length.
 ///
-/// It starts at the first stroke, since an idle process costs memory, and stops `idleLimit` after
+/// It starts at the first press, since an idle process costs memory, and stops `idleLimit` after
 /// its last request. Starting runs the driver's warm-up, which checks that the process has no tools
 /// before any screen content is sent, and warms the agent's cache for the first real ask.
 @MainActor
@@ -42,6 +42,8 @@ final class LiveResponder {
     /// its answer goes. `onSay` gets the reply so far while it streams; `onAnswer` gets the whole
     /// answer or why there is none, once.
     struct Ask {
+        /// The most sentences of the reply that are shown.
+        var sentences = LiveAnswer.maxSentences
         let content: (_ conversation: Int) -> [Part]
         let onSay: (String) -> Void
         let onAnswer: (Result<LiveAnswer, Failure>) -> Void
@@ -303,14 +305,14 @@ final class LiveResponder {
         case .output:
             if current != nil, firstToken == nil { firstToken = Date() }
         case .answerSoFar(let json):
-            guard let current, !interrupting, let say = LiveAnswer.partialSay(in: json), say != lastSay else { return }
+            guard let current, !interrupting, let say = LiveAnswer.partialSay(in: json, sentences: current.sentences), say != lastSay else { return }
             if firstWord == nil { firstWord = Date() }
             lastSay = say
             current.onSay(say)
         case .answered(let output, let usage):
             turnEnded { ask in
                 do {
-                    let answer = try LiveAnswer(responder: output)
+                    let answer = try LiveAnswer(responder: output, sentences: ask.sentences)
                     answered += 1
                     // A mark that points at nothing, such as a box in pixels rather than thousandths, is
                     // thrown out as the answer is read, before `drew answer` could count it.

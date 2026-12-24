@@ -1,0 +1,103 @@
+# Live ink: the person's pins
+
+A press on the live screen places a numbered pin, and the comment field moves between the pins until they
+are sent. The rules are in `docs/live-ink-pins.md`. The chord and the inking lifecycle that let a press
+reach this machine are in [live-ink-inking](live-ink-inking.md), and what becomes of a sent pin's ask in
+[live-ink-asks](live-ink-asks.md).
+
+### LivePinPress (explicit)
+
+Owner: `LivePinPress.swift`, held as `LiveInk.press` and driven by `LiveInk+Pins.swift` (`pressed`, `dragged`, `released`, `cancelPress`). Tests: `LivePinsTests`.
+
+One press of the pointer while inking.
+
+**States**: none (`LiveInk.press` nil), click (`isDrag` false), drag (`isDrag` true, with `area`).
+
+**Transitions**
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| none | press on the comment field | none | the field takes the keys; `holdUsesNote` |
+| none | press on a reply | none | nothing |
+| none | any other press | click | `prepareResponder`; `turnedAt` set |
+| click, drag | a press, as the release before never came | click | `released()` for the old press first |
+| click | a move past `dragDistance` | drag | the area is drawn on the screens' surfaces, above every window |
+| drag | a move | drag | the area is drawn again on the screens it is on |
+| click | release | none | opens an unsent pin, picks an answer's mark, or places a point pin (`hit`) |
+| drag | release | none | places an area pin, or a point pin when it is under `smallestRectangle` |
+| click, drag | Esc, `stopInking` | none | `cancelPress`: the area goes, and no pin is placed |
+
+**Invariants**
+
+- A press is never both a click and an area: `isDrag` does not go back to false. Checked by: `LivePinsTests`.
+- A press cut short places nothing. Checked by: `cancelPress`, nothing tests it.
+
+**Late and concurrent answers**
+
+- A release after the chord came up: `releaseWatch` is set, so `pointerActed(.released)` also ends the inking.
+- A release the tap never saw: the 50 ms `watchRelease` ends the press once the chord is up, and the next press ends it while the chord is held ([hand-3](plausible-findings-requests-to-live-ink.md#hand-3)).
+
+### LivePins (explicit)
+
+Owner: `LivePins.swift`, held as `LiveInk.pins` and driven by `LiveInk+Pins.swift`, `LiveInk+Note.swift` and `LiveInk+Listening.swift`. Tests: `LivePinsTests`.
+
+A pure value: the pins no ask has taken, the ones an ask took that are still on the screen, and the one the field is on.
+
+**States**: `unsent` (each with `number`, `words`, `typed`, `taken`), `sent`, `open` (an unsent pin's id, or nil), `lastNumber`. Of one pin: unsent without words, unsent with words, sent, gone.
+
+**Transitions**
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| gone | `place` | unsent without words, open | the next number; `taken` is the answer's mark a click picked |
+| gone, 99 pins up | `place` | unchanged | `placePin` beeps before it gets here |
+| unsent | `open(id)` | open | the pin it leaves keeps its words, or stays without any |
+| unsent | `write`, `type` | with or without words | `type` also marks the words the person's, which speech no longer replaces |
+| open, with words | `pressReturn`, another pin has none | the other pin open | `.open` |
+| open, with words | `pressReturn`, no pin is without words | all sent, none open | `.send(ids)` |
+| open, without words | `pressReturn` | gone; the first without words, else the newest, open | `.open`, or `.close` with none left |
+| unsent | `pressCommandReturn`, some pin has words | those with words sent, the rest gone | `.send(ids)` |
+| open | `closeField` | with words: unsent, not open. Without: gone | `taken` comes back |
+| unsent | `discardUnsent` | gone | `taken` comes back |
+| unsent, sent | `left`: it was cleared or finished, or its window closed and it is not in `staying(of:asking:)` (unsent with words, open, or in an ask under way) | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
+| sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
+| sent | `giveBack`: its ask failed, or its × stopped it while the field could not open | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
+
+Pins out of sight (`waitingPins`: on a minimized window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardUnsent`, `button` and `isAllSaid`. With the chord up, `discardUnsent` passes over those in `givenBack` as well (`LiveInk.pinsEscPassesOver`), and so does the ask that sends itself as the person stops talking (`sendSaidPins`).
+
+**Who owns a pin's words**
+
+`LivePins` owns them from the first letter, in the pin's entry, first in `unsent` and then in `sent`. The copy on
+the mark (`LivePin.words`) and the one in the ask's message are never read back. Three things end that:
+
+1. The person takes the pin away: Esc, Return on it with no words, or clearing the screen.
+2. Its ask is answered, or a session takes it. Its window closing then takes the pin.
+3. Its ask went by itself as the person stopped talking, and they stop it.
+
+Nothing else does. A window that closes, a display that goes and an ask that fails or is stopped leave the words
+in their entry, so `staying(of:asking:)` keeps the pins each ask under way was the first to be about
+(`LiveAsks.askingFirst`). A pin in an ask under way belongs to that ask alone: a follow-up on another answer is not
+about it (`LiveAsks.askedInk`).
+
+The picture of what a pin is on goes with the pin in the same way. `LiveInk.prepared` has it until the pins are
+sent, `LiveInk.captures` until their ask is answered, and `takeBackPicture` puts it back when the ask gives the pins
+back. `LiveCapturedInk.isOf` decides whether a picture is of the pins being sent. There is one picture for all the
+unsent pins, so a pin placed after another pin's window closed starts a new one, and the closed window's is lost.
+
+**Invariants**
+
+- `open` is nil or an unsent pin. Checked by: `open(_:)` and `go(to:)`; `LivePinsTests`.
+- A number is used again only once `unsent` and `sent` are both empty. Checked by: `nextNumber`; `LivePinsTests`.
+- An empty pin is never sent. Checked by: `pressReturn`, `pressCommandReturn`; `LivePinsTests`.
+- Every pin in `unsent` or `sent` has its mark on a surface or a window. Checked by: `remove` and `windowClosed` both reach `pinsLeft`; nothing tests it.
+- A pin's words are on its mark only once it is sent. Checked by: `stamp`.
+- Every new pin's words are in its ask's message, whether or not a picture shows the pin. Checked by: `LivePacket.named(in:new:)`, `sessionLine(pins:)`; `LivePacketPinsTests`.
+- A pin with words leaves only by one of the three ends above. Checked by: `staying(of:asking:)`, `LivePinsTests`; and `askedInk`, `LiveAsksTests+FollowUps`.
+- A picture planned for some of the pins being sent is not used for all of them. Checked by: `LiveCapturedInk.isOf`; `LiveCapturedInkTests`.
+
+**Late and concurrent answers**
+
+- Words heard after the field moved: `SpokenTurns` gives each word to the pin the field was on when the word began. A turn starts at the press that placed or opened its pin, so words said before the field got there move to the new pin (`heard` in `showWords`).
+- Esc after a pin is placed over a menu, before its field opens: `dropWaitingPin` takes that pin off, and a field up on another pin stays. It ends the wait too, so the menu stays open, also when the chord is let go after it (`menusStayOpen`).
+- An answer that ended while a pin held its mark: `drop` puts the mark back only while `asks.isAnswer` still holds.
+- Return while the field has not moved to the newest pin yet, as a menu closes: `pressReturn` does nothing (`notePlace?.anchor == open`).

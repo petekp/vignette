@@ -75,7 +75,7 @@ struct StageWriting {
             stroke.points.append(tip)
             stroke.widths.append(width)
         }
-        pen.showPen(stroke, settled: writer.settled.points.count, longest: .greatestFiniteMagnitude, markStyle: markStyle, byClock: true)
+        pen.showPen(stroke, settled: writer.settled.points.count, markStyle: markStyle, byClock: true)
         return elapsed >= hand.duration
     }
 }

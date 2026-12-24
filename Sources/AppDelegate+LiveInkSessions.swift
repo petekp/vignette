@@ -3,10 +3,15 @@ import AppKit
 // MARK: Live ink's sessions
 
 extension AppDelegate {
-    /// Gives `liveInk` the sessions Send lists and Send's kept pick while it holds. Codex and
+    /// Gives `liveInk` the sessions Send lists, Send's kept pick while it holds, and the way a note reaches
+    /// a session. Codex and
     /// Antigravity list only the sessions used last, so the kept pick and the session the note before
     /// went to are each asked for by id (`SessionListing.readByID`).
     func connectSessions(to liveInk: LiveInk) {
+        liveInk.cardFrames = { [weak self] in
+            guard let thumbnail = self?.thumbnail, thumbnail.visible else { return [] }
+            return thumbnail.model.cards.map { StateReport.flipped(thumbnail.cardFrame(of: $0)) }
+        }
         liveInk.keptPick = { [weak self] in
             self?.annotator.keptPick.flatMap { $0.holds(at: Date()) ? $0 : nil }
         }
@@ -16,6 +21,11 @@ extension AppDelegate {
             let including = SessionListing.readByID(kept: kept, cameFrom: nil, last: liveInk.lastTarget?.target.session?.address)
             sessions.list(including: including, answer)
         }
+        liveInk.sendNote = { [weak self] note, destination, title, message, done in
+            guard let self else { return done(.failure(ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason))) }
+            noteCards.send(note, to: destination, titled: title, message: message, done: done)
+        }
+        liveInk.unsendNote = { [weak self] request in self?.noteCards.unsend(request: request) }
     }
 
     func showSession(_ shots: [Screenshot]) {

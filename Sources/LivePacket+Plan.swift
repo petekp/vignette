@@ -106,6 +106,23 @@ extension LivePacket {
         }.map(\.id))
     }
 
+    /// Of `ink`, all of it on no window, the marks on a floating panel or an alert, with no menu that is
+    /// `shown` over it. A picture of the screen leaves the panel out and shows what is behind it. One as large as a screen tells nothing about
+    /// where the ink is, as in `plan`.
+    static func onPanels(_ ink: [Mark], windows: [Listed], shown: Set<CGWindowID>, screens: [CGRect], own: pid_t) -> Set<Mark.ID> {
+        let smaller = windows.filter { window in !screens.contains { window.frame.contains($0) } }
+        let panels = smaller.filter { window in
+            let floats = window.layer > 0 && window.layer < Int(CGWindowLevelForKey(.dockWindow))
+            return floats && window.pid != own && !shown.contains(window.id)
+        }
+        let menus = smaller.filter { $0.layer > menuBarLevel && shown.contains($0.id) }
+        return Set(ink.filter { mark in
+            guard let box = mark.askedExtent() else { return false }
+            let point = CGPoint(x: box.midX, y: box.midY)
+            return panels.contains { $0.frame.contains(point) } && !menus.contains { $0.frame.contains(point) }
+        }.map(\.id))
+    }
+
     /// The app windows on the screen, front to back, but Vignette's, the Dock's, the menu bar's and
     /// its items', macOS's own prompts, and the window server's own windows.
     @MainActor

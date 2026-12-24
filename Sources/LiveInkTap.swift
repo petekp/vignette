@@ -6,8 +6,8 @@ import os
 /// session level, which drops each event it takes.
 ///
 /// An open menu holds an event capture, so it hears every press on the screen, whatever window is
-/// under the pointer. With the overlay taking the presses, the first press of a stroke closed a menu
-/// being drawn on. With this tap the menu stays open and highlights nothing as the pen passes over its
+/// under the pointer. With the overlay taking the presses, the first press closed a menu
+/// being pinned. With this tap the menu stays open and highlights nothing as the pointer passes over its
 /// items, and the pointer still moves (measured 2026-10-26 in a VM, on Finder's File menu). The same
 /// holds for anything else that closes when a press lands elsewhere.
 ///

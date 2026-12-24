@@ -7,7 +7,7 @@ final class LiveAsksSentOnReleaseTests: XCTestCase {
     private func ink(_ x: CGFloat = 0) -> Mark { Mark(geometry: .ellipse(CGRect(x: x, y: 0, width: 40, height: 30))) }
 
     private func begin(_ a: inout A, on shown: [Mark], toSession: Bool = false, sentOnRelease: Bool) -> A.Ask.ID {
-        guard case .began(let id, _, _, _) = a.begin(among: shown, following: nil, words: "what is this", toSession: toSession,
+        guard case .began(let id, _, _, _) = a.begin(among: shown, following: nil, toSession: toSession,
                                                     sentOnRelease: sentOnRelease)
         else { XCTFail("the ask was refused"); return 0 }
         return id

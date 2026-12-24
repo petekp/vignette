@@ -145,6 +145,17 @@ final class LiveAskPictureTests: XCTestCase {
         }
     }
 
+    func testATeardropPastItsWindowsEdgeTakesAClickUntilAWindowCoversIt() {
+        let front = info(id: 20, owner: "Finder", layer: 0, frame: CGRect(x: 100, y: 100, width: 300, height: 300))
+        let back = info(id: 30, owner: "Notes", layer: 0, frame: CGRect(x: 0, y: 0, width: 1000, height: 800))
+        let panel = info(id: 98, owner: "Xcode", layer: Int(CGWindowLevelForKey(.modalPanelWindow)), frame: CGRect(x: 390, y: 190, width: 200, height: 200))
+        let pastTheEdge = CGPoint(x: 410, y: 200)
+        XCTAssertEqual(LiveWindows.windows(showingAt: pastTheEdge, in: [front, back], own: 1), [20, 30])
+        XCTAssertEqual(LiveWindows.windows(showingAt: pastTheEdge, in: [back, front], own: 1), [30])
+        XCTAssertEqual(LiveWindows.windows(showingAt: pastTheEdge, in: [panel, front, back], own: 1), [98])
+        XCTAssertEqual(LiveWindows.windows(showingAt: CGPoint(x: 1200, y: 200), in: [front, back], own: 1), [20, 30], "over the desktop")
+    }
+
     func testVignettesAlertTakesNoMark() {
         let finder = info(id: 20, owner: "Finder", layer: 0, frame: terminal.frame)
         let alert = info(id: 30, owner: "Vignette", layer: Int(CGWindowLevelForKey(.modalPanelWindow)),
@@ -163,6 +174,22 @@ final class LiveAskPictureTests: XCTestCase {
         let shown = LivePacket.shownInArea([inkingOverlay, windowOverlay, menu, prompt, offInk, browser, terminal],
                                            holders: [terminal.id, windowOverlay.id], prompts: [prompt.id], ink: [ink], own: 500)
         XCTAssertEqual(shown, [terminal.id, menu.id])
+    }
+
+    func testInkOnAFloatingPanelIsNotInThePictureAndInkOnTheDesktopIs() {
+        let style = UITweaks().markStyle
+        let mark = { (at: CGPoint) in Mark(LivePin(number: 1, at: .point(at), on: self.screen, markStyle: style), markStyle: style) }
+        let onPanel = mark(CGPoint(x: 1000, y: 100)), onDesktop = mark(CGPoint(x: 1400, y: 100))
+        let floating = Int(CGWindowLevelForKey(.floatingWindow))
+        let panel = LivePacket.Listed(id: 40, pid: 400, layer: floating, frame: CGRect(x: 950, y: 50, width: 200, height: 100))
+        let dimmer = LivePacket.Listed(id: 41, pid: 410, layer: floating, frame: screen)
+        let ours = LivePacket.Listed(id: 42, pid: 500, layer: floating, frame: CGRect(x: 1350, y: 50, width: 100, height: 100))
+        XCTAssertEqual(LivePacket.onPanels([onPanel, onDesktop], windows: [ours, dimmer, panel, terminal], shown: [], screens: [screen], own: 500), [onPanel.id])
+        let menu = LivePacket.Listed(id: 43, pid: 400, layer: Int(CGWindowLevelForKey(.popUpMenuWindow)), frame: CGRect(x: 980, y: 80, width: 80, height: 90))
+        XCTAssertEqual(LivePacket.onPanels([onPanel], windows: [menu, panel], shown: [menu.id], screens: [screen], own: 500), [],
+                       "the picture shows the menu")
+        let overlay = LivePacket.Listed(id: 44, pid: 410, layer: menu.layer, frame: screen)
+        XCTAssertEqual(LivePacket.onPanels([onPanel], windows: [overlay, panel], shown: [overlay.id], screens: [screen], own: 500), [onPanel.id])
     }
 
     private func info(id: CGWindowID, owner: String, layer: Int, frame: CGRect, pid: pid_t? = nil) -> [String: Any] {

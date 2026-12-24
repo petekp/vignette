@@ -5,61 +5,12 @@ import Foundation
 /// asks under way and waiting their turn, and each answer on the screen with the marks that are its
 /// own. Every ask takes its packet as it is sent. Asks to the responder then go to it one at a time,
 /// in the order sent, each once the one before it has answered, failed or stopped. Asks to a session
-/// do not wait for them. Each answer stays until its own × or Esc closes it: the × finishes the answer
-/// and the ink only it was about. Erasing a mark takes away its roles and its finish, but not its place
+/// do not wait for them. Each answer stays until its own × or Esc closes it, which finishes the answer
+/// and the ink only it was about. On an ask under way both stop it (`cancelled`). Removing a mark takes away its roles and its finish, but not its place
 /// in what an ask is about. A clear forgets every ask. What comes back for an ask is matched by its
 /// id, and only an ask still under way takes it. `LiveInk` sends what happened and runs the effects
 /// (docs/adr/0003-pure-reducers-decide.md).
 struct LiveAsks: Equatable {
-    /// What `[state]` says about an ask.
-    struct Ask: Equatable {
-        typealias ID = Int
-        enum Phase: String {
-            /// Its packet is being taken.
-            case looking
-            /// It has its packet and waits for the responder to answer the asks before it.
-            case waiting
-            case asking, answered, failed
-        }
-        /// Higher for each ask than for the one before. An answer put back after a failure keeps its
-        /// own, earlier id.
-        let id: ID
-        var phase: Phase
-        /// The person's marks it is about, which pulse while it is under way.
-        var about: Set<Mark.ID>
-        /// The marks of `about` that were new ink when the ask began, which stopping the ask makes new again.
-        var fresh: Set<Mark.ID> = []
-        /// It goes to a session as a note, not to the responder.
-        var toSession = false
-        /// The words asked with, which the note opens with again when Esc stops the ask.
-        var words = ""
-        /// It went by itself when the person stopped talking (`liveInkSendWhenQuiet`), so Esc takes its
-        /// ink and words away rather than opening the note on them again.
-        var sentOnRelease = false
-        /// Where the pointer was, for an ask with no ink: it is about the window under that point, and
-        /// so is an ask that follows its answer.
-        var spot: CGPoint?
-        var reason: String?
-        var picture = false
-        /// The reply as it streams in, and once it is whole. An ask from one of an answer's buttons
-        /// starts with that answer's reply, which the next answer's words replace where it hangs.
-        var say: Mark?
-        /// The newest mark asked about, whose window the answer goes on.
-        var leader: Mark.ID?
-        /// The answer's actions, shown as buttons under its reply.
-        var actions: [LiveAnswer.Action] = []
-        /// The button of the answer this ask follows that the person used to ask it, until this ask
-        /// is answered. `offersDismiss` reads it.
-        var picked: LiveAnswerActions.Pick?
-        /// Words typed in Reply's field and not sent, which the field opens with again, even after
-        /// its panel was rebuilt while the reply was out of sight.
-        var draft = ""
-        /// For each of the answer's marks, the marks drawn for it, which an action names by index.
-        var findings: [[Mark.ID]] = []
-
-        var isUnderWay: Bool { [.looking, .waiting, .asking].contains(phase) }
-    }
-
     /// The answer whose button the person picked, and the words sent, which a failure of the ask that
     /// follows, or Esc, puts back. Gone once that ask's answer comes.
     private struct ButtonPick: Equatable {
@@ -98,7 +49,7 @@ struct LiveAsks: Equatable {
     private var records: [Mark.ID: Record] = [:]
     /// The id given last, above every ask's, whatever order they are in.
     private(set) var lastID: Ask.ID = 0
-    /// The asks to a session that Esc stopped before their send was stored.
+    /// The asks to a session that Esc or the × stopped before their send was stored.
     private var withdrawn = Set<Ask.ID>()
 
     // MARK: Reads
@@ -143,6 +94,11 @@ struct LiveAsks: Equatable {
         }
     }
 
+    /// The pins an ask under way is the first to be about, which it gives back when it fails or is stopped.
+    var askingFirst: Set<Mark.ID> {
+        asks.filter(\.isUnderWay).reduce(into: Set()) { $0.formUnion($1.fresh) }
+    }
+
     var isUnderWay: Bool { asks.contains(where: \.isUnderWay) }
 
     /// The asks to the responder that wait for an earlier one, in the order sent.
@@ -151,7 +107,13 @@ struct LiveAsks: Equatable {
     /// The ask Esc stops next: the newest under way that can be, begun after ask `first`. One to a
     /// session only when `sendsWait`, since what stops it is taking the send back in its grace.
     func cancellable(sendsWait: Bool, after first: Ask.ID = 0) -> Ask.ID? {
-        asks.last { $0.id > first && $0.isUnderWay && (!$0.toSession || sendsWait) }?.id
+        asks.last { $0.id > first && isCancellable($0.id, sendsWait: sendsWait) }?.id
+    }
+
+    /// Whether ask `id` is one that Esc, or its ×, stops: under way, and to a session only when `sendsWait`.
+    func isCancellable(_ id: Ask.ID, sendsWait: Bool) -> Bool {
+        guard let ask = ask(id), ask.isUnderWay else { return false }
+        return !ask.toSession || sendsWait
     }
 
     /// Not while the ask from one of the answer's buttons is under way, unless its send was queued or
@@ -174,7 +136,14 @@ struct LiveAsks: Equatable {
         return fresh.isEmpty ? askedInk(among: shown) : fresh
     }
 
-    private func askedInk(among shown: [Mark]) -> [Mark] { ink(among: shown).filter { isAsked($0.id) } }
+    /// The ink asked about, or for a follow-up to `answered`, the ink that answer was about. With none of it
+    /// left, the ink asked about that no ask under way is about.
+    private func askedInk(among shown: [Mark], answered: Ask? = nil) -> [Mark] {
+        let asked = ink(among: shown).filter { isAsked($0.id) }
+        guard let answered else { return asked }
+        let own = asked.filter { answered.about.contains($0.id) }
+        return own.isEmpty ? asked.filter { !pulsing.contains($0.id) } : own
+    }
 
     /// The ink leads, not the person's note: the answer goes on the window the ink is on.
     static func leader(of about: [Mark]) -> Mark.ID? { about.last { $0.kind != .text }?.id ?? about.last?.id }
@@ -194,13 +163,13 @@ struct LiveAsks: Equatable {
     /// Begins an ask about the new ink among `shown`, or, with none, about the ink asked about,
     /// looking for its packet. With `pointer`, it is about the window under it, with no ink.
     /// `following` is the reply whose button the person picked: the ask takes that answer's place and
-    /// is about its marks and the ink asked about, or its ask's window, never the new ink.
-    mutating func begin(among shown: [Mark], following: Following?, words: String = "", toSession: Bool = false,
+    /// is about its marks and that answer's ink, or its ask's window, never the new ink.
+    mutating func begin(among shown: [Mark], following: Following?, toSession: Bool = false,
                         sentOnRelease: Bool = false, at pointer: CGPoint? = nil) -> Begun {
         let before = asks.map(\.id)
         let answered = following.flatMap { ask(withReply: $0.reply.id) }
         let about = following == nil ? (pointer == nil ? about(among: shown) : [])
-            : answered?.spot == nil ? askedInk(among: shown) : []
+            : answered?.spot == nil ? askedInk(among: shown, answered: answered) : []
         let spot = about.isEmpty ? answered?.spot ?? pointer : nil
         guard let point = about.last?.shapeExtent.map({ CGPoint(x: $0.midX, y: $0.midY) }) ?? spot else {
             return refuse(.noInk, following: following)
@@ -211,7 +180,7 @@ struct LiveAsks: Equatable {
         take(.noteInk, from: ids)
         lastID += 1
         let leader = Self.leader(of: about)
-        var new = Ask(id: lastID, phase: .looking, about: ids, fresh: fresh, toSession: toSession, words: words,
+        var new = Ask(id: lastID, phase: .looking, about: ids, fresh: fresh, toSession: toSession,
                       sentOnRelease: sentOnRelease && following == nil, spot: spot, leader: leader)
         if let following {
             new.say = following.reply
@@ -251,11 +220,6 @@ struct LiveAsks: Equatable {
         switch event {
         case .drew(let id):
             add(.noteInk, to: [id])
-        case .noteDiscarded:
-            let ink = noteInk
-            guard !ink.isEmpty else { break }
-            take(.noteInk, from: ink)
-            return [.remove(ink)]
         case .removed(let ids):
             for id in ids { records[id] = nil }
             forgetAside(ids)
@@ -324,23 +288,19 @@ struct LiveAsks: Equatable {
             own(ids, by: id)
         case .dismissed(let id):
             guard let ask = ask(id) else { break }
-            let ids = answerMarks(of: id).union(ask.about.subtracting(aboutOfOtherAsks(than: id))).union(picks[id]?.aside ?? [])
-            let interrupt: [Effect] = ask.phase == .asking ? [.interrupt] : []
+            let ids = answerMarks(of: id).union(ask.about.subtracting(aboutOfOtherAsks(than: id)))
             end(id)
-            return interrupt + (ids.isEmpty ? [] : finish(ids, .dismissed))
+            return ids.isEmpty ? [] : finish(ids, .dismissed)
         case .cancelled(let id, let shown):
             guard let current = ask(id), current.isUnderWay else { break }
             if current.toSession { withdrawn.insert(id) }
-            // Ink another ask is about stays asked. An erased mark has no record left, and is the note's no more.
-            let new = current.fresh.subtracting(aboutOfOtherAsks(than: id))
-            let present = new.filter { records[$0] != nil }
-            take(.asked, from: new)
+            let present = unask(current)
             if !current.sentOnRelease { add(.noteInk, to: present) }
             let interrupt: [Effect] = current.phase == .asking ? [.interrupt] : []
             if let restored = restore(id, saying: nil, shown: shown) { return interrupt + [restored] }
             let removal = removeAnswer(of: id)
             end(id)
-            let ink: [Effect] = present.isEmpty ? [] : [current.sentOnRelease ? .remove(present) : .reopenNote(words: current.words)]
+            let ink: [Effect] = present.isEmpty ? [] : [current.sentOnRelease ? .remove(present) : .reopenNote]
             return interrupt + [removal] + ink
         case .finished(let ids):
             // A clear, or an earlier timer for the same marks, has ended it already.
@@ -407,8 +367,18 @@ struct LiveAsks: Equatable {
         return [removal]
     }
 
+    /// The pins only `ask` was about are asked about no more. A pin another ask is about stays asked. Answers
+    /// those still there: a removed one has no record left.
+    private mutating func unask(_ ask: Ask) -> Set<Mark.ID> {
+        let new = ask.fresh.subtracting(aboutOfOtherAsks(than: ask.id))
+        let present = new.filter { records[$0] != nil }
+        take(.asked, from: new)
+        return present
+    }
+
     /// The answer a button was picked under comes back, or else the ask fails, saying why in the
-    /// conversation's row when it is on the screen, and else in a reply of its own beside its ink.
+    /// conversation's row when it is on the screen, and else in a reply of its own beside its ink. Its pins
+    /// are unsent again, so closing the failure leaves them.
     private mutating func fail(_ id: Ask.ID, saying reason: String, shown: Set<Mark.ID>) -> [Effect] {
         if let restored = restore(id, saying: reason, shown: shown) { return [restored] }
         guard let at = index(of: id) else { return [] }
@@ -417,7 +387,10 @@ struct LiveAsks: Equatable {
         let kept = asks[at].say.flatMap { shown.contains($0.id) ? $0.id : nil }
         let removal = removeAnswer(of: id, keeping: kept)
         picks[id] = nil
-        return [removal, kept.map { .notice(reply: $0, reason: reason) } ?? .say(id, reason)]
+        let back = unask(asks[at])
+        asks[at].about.subtract(back)
+        add(.noteInk, to: back)
+        return [removal, kept.map { .notice(reply: $0, reason: reason) } ?? .say(id, reason)] + (back.isEmpty ? [] : [.returnPins])
     }
 
     /// Ask `id`'s answer leaves, all but `kept`, and with it what is set aside of the answer its button

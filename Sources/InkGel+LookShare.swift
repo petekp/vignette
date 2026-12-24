@@ -13,7 +13,7 @@ extension InkGel {
 
     /// A line's colour, 0 the ice and 1 the deep blue, as the share of the way between them its look has
     /// gone, so a fade that moves evenly in the share changes the look evenly. The deep sheath
-    /// (`sheathOver` in InkGel.metal) shows at the line's edge from `0.12 / sheathDepth` and covers its
+    /// (`sheathOver` in InkGelLight.h) shows at the line's edge from `0.12 / sheathDepth` and covers its
     /// middle from `1.28 / sheathDepth`, and outside those only the glow changes.
     static func lookShare(of deepness: CGFloat, sheathDepth: Double) -> CGFloat {
         let knots = lookKnots(sheathDepth: sheathDepth)

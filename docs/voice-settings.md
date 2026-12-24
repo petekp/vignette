@@ -10,22 +10,22 @@ to turn it on.
 | Claude Code may open sent drawings (`ClaudeReadRule`), in the Agents tab | Let Claude Code open drawings without asking | Otherwise Claude Code stops to ask you in its terminal each time you send one. This adds a permission to Claude Code's settings for these drawings only. |
 | Under setup's agents while Claude Code is on (`ClaudeReadRule.setupNote`) | | Claude Code will open the drawings you send without asking you first. You can change this in Settings. |
 | Naming the apps a screenshot shows (`sendCaptureApps`), in the Agents tab | Tell agents which app a screenshot shows | Send names the apps in screenshots you take from now on, such as Safari or Xcode. Vignette keeps the names with each screenshot, never a window's title. |
-| Live ink (`liveInk`), in the Live Ink tab | Live ink | Hold *pair* to draw anywhere on your screen. You can also share your drawings with an agent session. (`LiveInkSettings.switchLine`) |
-| Speaking while drawing (`liveInkSpeech`), under Live ink | Speak while you draw | What you say goes into the note beside your ink. Your voice stays on this Mac. |
+| Live ink (`liveInk`), in the Live Ink tab | Live ink | Hold *pair* to pin comments anywhere on your screen. You can also send them to an agent session. (`LiveInkSettings.switchLine`) |
+| Speaking while the pair is held (`liveInkSpeech`), under Live ink | Speak while you comment | What you say goes into the comment. Your voice stays on this Mac. |
 | When the ask goes (`liveInkSendWhenQuiet`), an experiment | Ask when you let go | |
 
 *pair* is the live ink chord as glyphs, ⌃⌥ unless another is chosen (`LiveInkChord.glyphs`).
 
 | Where | Words |
 | --- | --- |
-| The pop-up that picks the pair (`liveInkChord`), under the Live ink switch | Hold to draw; its choices ⌃⌥, ⌃⇧, ⌥⇧, ⌃⌘, ⌥⌘ |
+| The pop-up that picks the pair (`liveInkChord`), under the Live ink switch | Hold to comment; its choices ⌃⌥, ⌃⇧, ⌥⇧, ⌃⌘, ⌥⌘ |
 | Under it, when the stack's key combination holds the pair picked (`LiveInkChord.refusal(against:)`) | *shortcut*, the stack's shortcut, starts with these keys. You can pick another pair. |
 | Under the stack's Keys box, when the combination pressed holds live ink's pair (`LiveInkChord.refusal(ofStackShortcut:)`) | Live ink uses *pair*. You can pick another combination. |
 | Under the stack's Keys box, for ⌘ with one key (`HotKeySpec.refusal`) | *keys* is a command in every app. You can add ⌥ or ⌃. |
 | The same, for ⌘⇧3, ⌘⇧4 or ⌘⇧5 | *keys* takes screenshots. You can pick another combination. |
 | The same, for ⌃ with Space or an arrow | macOS uses *keys*. You can pick another combination. |
-| Live ink's one-time offer, at the top of the Live Ink tab | Try Live Ink. Holding *pair* lets you draw over any app and ask Claude about what you drew. Buttons: Not Now, Turn On |
-| The same, where Codex is installed and Claude Code can't answer (`ResponderStatus.namedAgent`) | Try Live Ink. Holding *pair* lets you draw over any app and ask Codex about what you drew. Buttons: Not Now, Turn On |
+| Live ink's one-time offer, at the top of the Live Ink tab | Try Live Ink. Holding *pair* lets you pin comments on any app and ask Claude about them. Buttons: Not Now, Turn On |
+| The same, where Codex is installed and Claude Code can't answer (`ResponderStatus.namedAgent`) | Try Live Ink. Holding *pair* lets you pin comments on any app and ask Codex about them. Buttons: Not Now, Turn On |
 
 What leaves the Mac (`SetupInkCopy.costNote`) is a line on setup's live ink permissions page and in
 the note's prompt until the first ask. It names the agents that can answer.

@@ -3,11 +3,9 @@ import Foundation
 
 extension LiveAsks {
     enum Event: Equatable {
-        /// The person drew a mark, or picked one of an answer's: it is the note's ink.
+        /// The person placed a pin: it is the note's ink.
         case drew(Mark.ID)
-        /// Esc in the note.
-        case noteDiscarded
-        /// The marks were taken off the screen: erased, picked, a step or a focus stop done, the
+        /// The marks were taken off the screen: picked, a step or a focus stop done, the
         /// marks of a display unplugged, or anything else that leaves. Each loses its roles and its
         /// finish. The asks, and the marks they are about, stay as they are, but an answer with no
         /// marks left ends.
@@ -38,11 +36,11 @@ extension LiveAsks {
         case replyRedrawn(Mark)
         /// More of ask `for`'s answer, or its failure's note, came on the screen.
         case answerShown(Set<Mark.ID>, for: Ask.ID)
-        /// An answer's × or the Esc that closes it. It finishes the answer's marks, and the marks the ask is about, erased or
-        /// not, that no other ask is about. The ask ends, and the responder's turn stops when it was
-        /// this ask's.
+        /// The × or the Esc that closes an answer or a failure, or the × on an ask to a session that Esc
+        /// can't stop (`isCancellable`). It finishes the answer's marks, and the marks the ask is about, removed or
+        /// not, that no other ask is about. The ask ends.
         case dismissed(Ask.ID)
-        /// Esc on ask `id`, under way: it stops, and its ink is as it was before it began: ink that was
+        /// Esc or the × on ask `id`, under way: it stops, and its ink is as it was before it began: ink that was
         /// new is the note's again, and the note opens on it with the ask's words. Ink new to an ask sent
         /// on release goes instead. A reply to put back must be among `shown`. Nothing is said, since the
         /// person stopped it. A session's note stored after this is withdrawn.

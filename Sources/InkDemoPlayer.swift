@@ -177,7 +177,6 @@ final class InkDemoPlayer: ObservableObject {
         case .lift:
             if let circling { lift(circling.writing.hand.points) }
         case .openNote:
-            holdEnds()
             openNote()
         case .type(let words):
             note?.put(words)
@@ -199,7 +198,7 @@ final class InkDemoPlayer: ObservableObject {
     }
 
     /// The pen lifts with the chord held: the loop becomes the ellipse live ink makes of it, and the
-    /// hold before the note runs.
+    /// wait before the note runs.
     private func lift(_ raw: [CGPoint]) {
         guard let pen = circling?.writing.pen else { return }
         circling = nil
@@ -214,18 +213,6 @@ final class InkDemoPlayer: ObservableObject {
         show([mark], drawingOn: [mark.id])
         pen.isHidden = true
         CATransaction.commit()
-        holdBegins(mark)
-    }
-
-    /// The hold: live ink's light fills the loop back from where the pen lifted until the note opens.
-    private func holdBegins(_ loop: Mark) {
-        let even = Settings.shared.motionScale == 0
-        stage.marks.fillHeld([loop.id: (CACurrentMediaTime(), InkDemoScript.holding)], look: HoldFillBand.Look(Settings.shared.data.ui), even: even)
-    }
-
-    /// The loop joined its note: the light fades, as live ink's does.
-    private func holdEnds() {
-        stage.marks.commitHeldFills(finishing: 0, fade: LiveInk.fillSettle * Settings.shared.fadeScale)
     }
 
     /// The note opens from the loop where live ink would hang it, inside the screen when it fits there.

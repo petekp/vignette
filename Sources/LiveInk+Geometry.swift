@@ -10,6 +10,10 @@ extension LiveInk {
 
     /// The rect a shape draws in, its stroke, arrowhead, edge and shadows included, or nil for a note.
     static func shapeExtent(of mark: Mark, markStyle: MarkStyle) -> CGRect? {
+        if let pin = mark.livePin {
+            let reach = PinGel.lightMargin + markStyle.pin.gelRod
+            return pin.frame(markStyle.pin).insetBy(dx: -reach, dy: -reach)
+        }
         guard let shape = mark.shape(pointScale: 1, markStyle: markStyle) else { return nil }
         let ink = [shape.stroked, shape.filled].compactMap { $0?.boundingBoxOfPath }.reduce(CGRect.null) { $0.union($1) }
         let reach = shape.lineWidth / 2 + markStyle.edgeWidth + Mark.shadowSize
@@ -44,12 +48,6 @@ extension LiveInk {
         default:
             return (mark.shapeExtent ?? .null).insetBy(dx: -6, dy: -6)
         }
-    }
-
-    /// The diagonal of the screen holding `point`, in points.
-    static func screenDiagonal(at point: CGPoint) -> CGFloat {
-        guard let screen = (StateReport.screen(at: point) ?? NSScreen.screens.first)?.frame else { return 0 }
-        return hypot(screen.width, screen.height)
     }
 
     static func display(of screen: NSScreen) -> CGDirectDisplayID? {
