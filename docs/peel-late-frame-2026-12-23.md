@@ -74,7 +74,7 @@ every run after. The median met it in three of the seven and missed it by up to 
   through every reply, and built a file address for each before it looked for the name in the listing. It now
   sorts the replies by request once and looks for the name first. Which folders it removes did not change.
 - The sheets are drawn without the main thread
-  (`docs/adr/0043-a-peeling-cards-frames-do-not-wait-for-the-main-thread.md`).
+  (`docs/adr/0045-a-peeling-cards-frames-do-not-wait-for-the-main-thread.md`).
 - A refresh that found all three of the layer's drawings under way was given up. In the one late delete that was
   traced, the display reported two of them within 0.1 ms after that. The refresh is now drawn as soon as one is
   reported. Without this, 4 of 80 deletes in the two runs that were kept had a late step. With it, 0 of 200 did,

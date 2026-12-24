@@ -47,7 +47,7 @@
 - Everything is read from the time a frame will be on screen: the sheet's shape (`PeelRun`), its place
   over a moving slot (`PeelPlace`), and how far others have moved. A late frame then shows where the
   sheet should be, not where a late start left it. Do not step any of it forward by hand.
-- The sheets' frames do not wait for the main thread (`docs/adr/0043-a-peeling-cards-frames-do-not-wait-for-the-main-thread.md`).
+- The sheets' frames do not wait for the main thread (`docs/adr/0045-a-peeling-cards-frames-do-not-wait-for-the-main-thread.md`).
   `PeelPlayer` draws them on `PeelRenderer.frames`, asked by a display link on a thread of its own, from
   the last `PeelScene` the main thread gave it. So whatever changes a sheet, its picture, the column's fade or the
   layer's area must end in `PeelStage.play` or `tell`, or the frames go on showing what was there before.

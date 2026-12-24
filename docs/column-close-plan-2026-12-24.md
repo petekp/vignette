@@ -6,7 +6,7 @@ which plays an animation in the window server once it has been handed over.
 
 ## Whether to do it
 
-Wait for the person's own log from a build with the change of ADR 0043. In the last log one late frame of five
+Wait for the person's own log from a build with the change of ADR 0045. In the last log one late frame of five
 came while the cards could be seen to move, of 13.5 ms, where 8.3 ms is due and 12.5 ms is the limit
 (`docs/peel-late-frame-2026-12-23.md`). Another, of 12.6 ms, came as the close began and may be a wait in which
 nothing moves. The folder's report is 3 ms shorter since.
