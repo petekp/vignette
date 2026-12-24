@@ -44,3 +44,51 @@ A flat outline takes no surface of its own. With it the median of ten pins is in
 the slowest frames in a hundred are up to 1.7 ms over it. A gel outline is 4.5 pt wide and mostly one colour:
 the flat one leaves out its glint, its glow over dark content and its light from the pointer. Four
 strips would keep those, at four surfaces for each area, which ten areas could not afford.
+
+# Making the gel light: the method
+
+A person asked for the gel to stay round an area, so its cost has to come down. This part was written
+before anything was measured.
+
+## The cases
+
+Each case is measured for today's gel, the control, and for each change, in one run of one temporary unit
+test on the M2. The control and the changed gel take turns, so other work on the Mac falls on both.
+
+- Ten areas of 230 x 300 pt, one `EditorPins` each, laid out as in the first part.
+- Ten points, one `EditorPins` each.
+- One area of 1500 x 1000 pt, at one size, and dragged out to that size in 120 steps.
+- Two areas of 230 x 300 pt side by side, and the same two in opposite corners of a 5K display
+  (2560 x 1440 pt at 2x).
+
+## What is measured
+
+- Main thread time. One frame does what `InkClock.tick` does when every gel is drawn: encode, commit, wait
+  until scheduled, present, flush the transaction. A case is 580 frames at 60 a second, after 20 left out.
+  A drag is its 120 steps, each one `show` and a flush. The result is the 99th percentile over a case's
+  frames, by nearest rank.
+- Memory, as the rise over the empty window, three ways: what Metal reports (`currentAllocatedSize`), the
+  process's footprint (`phys_footprint`), and the bytes of every picture the gel holds, added up from their
+  sizes. An IOSurface may be missing from Metal's number. The largest of the three counts.
+- New textures made at each step of a drag.
+- The picture. The changed gel and the control draw the same shapes at the same time and pointer, over
+  light, dark and mixed content, at rest, with the pointer near, and at sizes along a drag. Each pixel of
+  the gel's own picture is compared, and then of Core Animation's composite of it (`CARenderer`). The
+  result is the largest difference in any channel, of 255, and how many pixels differ. A seam would show
+  in the composite, also with the layers half a pixel off the display's grid.
+
+## What passes
+
+| Case | Memory | Main thread, 99th percentile |
+|---|---|---|
+| Ten areas of 230 x 300 pt | at most 20 MB | at most 4 ms |
+| One area of 1500 x 1000 pt | at most 12 MB | at most 4 ms a step of the drag, with no new texture at each step |
+
+Two areas in opposite corners of a 5K display take no more than two side by side. The picture is the same
+as today's.
+
+## What this cannot show
+
+The window is never shown, so the window server takes nothing and holds no picture back. A gel that keeps
+two pictures here may keep a third on a display, so the memory with a third is worked out too. Whether a
+picture tears needs a display.
