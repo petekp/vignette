@@ -813,7 +813,11 @@ final class LiveInk {
             case .say(let id, let reason): say(reason, for: id)
             case .notice(let reply, let reason): notice(reason, in: reply)
             case .remove(let ids): remove(ids)
-            case .reopenNote: takeBackPins(openingField: fieldMayOpen)
+            case .reopenNote:
+                let opensField = fieldMayOpen
+                // A silent listening that hears a late word would send the pins again.
+                if opensField { stopListening() }
+                takeBackPins(openingField: opensField)
             case .returnPins:
                 takeBackPins(openingField: false)
                 endEscapeAfterRelease(because: "its ask failed")

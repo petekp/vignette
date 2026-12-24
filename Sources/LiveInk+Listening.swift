@@ -102,7 +102,7 @@ extension LiveInk {
 
     /// Listening ended: the final words replace the partial ones, and with `liveInkSendWhenQuiet` the
     /// ask goes once the chord is let go, when every pin has words and none were typed, but for those an ask
-    /// gave back, which only the person sends again. Words heard before
+    /// gave back with no field opening on them since. Words heard before
     /// the note opened wait for it. With `listensAgain`, a pin was placed or a hold began while they were
     /// finishing, and it listens once they are in place. With no note for them, it does not: listening
     /// again would drop the words waiting for one.

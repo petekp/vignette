@@ -11,7 +11,7 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   off. The × on an answer or a failure finishes it and the pins only it was about: a pin another answer on the
   screen is about stays. The × on a question still running stops it as Esc does (`LiveInk.closeAnswer`,
   `cancelAsk`): its pins are unsent again with their words, and the field opens on the newest. No field opens while a comment
-  field or Reply's field is up, words are still being heard, or the stack or the annotator is up
+  field or Reply's field is up, words have been heard and are still settling, or the stack or the annotator is up
   (`LiveInk.fieldMayOpen`): the pins wait unsent. An ask that sent itself as the person stopped talking takes its
   pins with it, as with Esc. The responder's
   turn stops when it was this ask's, so the next ask goes at once. A follow-up still running shows no ×

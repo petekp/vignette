@@ -362,11 +362,12 @@ extension LiveInk {
         }
     }
 
-    /// Whether the field may open on the pins of an ask the person stopped. Esc closes any field and ends the
-    /// listening first, but the × can be clicked with one up, and what is typed or said there stays where it is.
+    /// Whether the field may open on the pins of an ask the person stopped. Esc closes any field, and drops words
+    /// heard for no pin, first. The × can be clicked with either there, and what is typed or said stays where it is.
     var fieldMayOpen: Bool {
         let isTypingReply = actionsPanels.values.contains(where: \.isTyping)
-        return mayInk() && note == nil && listening == nil && !isTypingReply
+        let hasHeardWords = listening?.words.isEmpty == false
+        return mayInk() && note == nil && !hasHeardWords && !isTypingReply
     }
 
     /// An ask was stopped or failed: its pins are unsent again. With `openingField`, the field opens on the
