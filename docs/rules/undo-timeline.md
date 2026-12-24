@@ -19,7 +19,7 @@
   up later. A file in the Trash keeps the name it left with, whatever happens to a file of that name in
   the folder. Its size and date when it went tell it from that file, so one that Finder puts back is
   met again with its steps. The timeline hears of renames only. When another app deletes a file and a
-  new one takes its name, only opening it again and redoing its Delete tell the two apart (`FileIdentity`).
+  new one takes its name, only opening it again, redoing its Delete and undoing its Stitch tell the two apart (`FileIdentity`).
 - The timeline keeps its own two lists of steps, since choosing between the editor's step and its
   own needs the next step's screenshot, which an `UndoManager` does not show. `validateMenuItem`
   on the stack's panel and on the editor names the step ("Undo Move to Trash", "Undo Close
@@ -79,7 +79,7 @@
 - Undo and Redo wait while the annotator opens or closes a screenshot, as behind a zoom springing
   back to the fit, and beep until it has, since the next step is not known before.
 - A step whose file has moved since (the Trash was emptied, a new file took the name, the stitched
-  file is gone, the screenshot to open again or to delete again was deleted or replaced) is used up with a beep, as a disabled menu item's shortcut beeps. It also logs an
+  file is gone or replaced, the screenshot to open again or to delete again was deleted or replaced) is used up with a beep, as a disabled menu item's shortcut beeps. It also logs an
   `[undo] can't …` line, since its card is not on screen to say so. A step that can run in part
   does that part and logs the rest.
 - A card comes back as a card joins the open stack (`ThumbnailController.putBack`, through

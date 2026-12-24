@@ -15,7 +15,7 @@ final class DecisionTests: XCTestCase {
         let (decision, cut) = try Decision.parse(flip, marks: 2)
         XCTAssertEqual(cut, [])
         XCTAssertEqual(decision.id, "flip-style")
-        XCTAssertTrue(decision.isSingleQuestion)
+        XCTAssertEqual(decision.questions.count, 1)
         let question = try XCTUnwrap(decision.questions.first)
         XCTAssertEqual(question.id, "flip-style", "a decision of one question names it with its own id")
         XCTAssertEqual(question.kind, .single)

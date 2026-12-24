@@ -166,8 +166,15 @@ final class SessionListRows: NSView {
         let row: Int?
     }
 
+    /// What `list` last drew, nil once the list has closed.
+    private struct Listed: Equatable {
+        let groups: [SessionMenu.Group]
+        let target: String?
+    }
+
     var onClick: ((Int) -> Void)?
     private var lines: [Line] = []
+    private var listed: Listed?
     /// The items the lines draw, whose words `indicators` renders.
     private var items = NSMenu()
     private var indicators: SessionMenuIndicators?
@@ -180,12 +187,18 @@ final class SessionListRows: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     func list(_ groups: [SessionMenu.Group], target: String?, narrowest: CGFloat) {
+        hovered = nil
+        pressed = nil
+        // Moving the highlight lists the same rows again.
+        let asked = Listed(groups: groups, target: target)
+        guard asked != listed else { return }
+        listed = asked
         items = NSMenu()
         SessionMenu.add(groups, to: items) { SessionMenu.item(for: $0, selected: $0.id == target) }
         if groups.isEmpty { items.addItem(SessionMenu.noMatchItem()) }
         let indicators = SessionMenuIndicators(menu: items)
         indicators.refresh()
-        indicators.onTick = { [weak self] in self?.needsDisplay = true }
+        indicators.onTick = { [weak self] in self?.redrawWorkingRows() }
         self.indicators = indicators
 
         let sessions = groups.flatMap(\.rows)
@@ -195,8 +208,6 @@ final class SessionListRows: NSView {
             defer { row += 1 }
             return Line(item: item, row: row)
         }
-        hovered = nil
-        pressed = nil
         let needed = lines.map { line in
             let right = line.item is SessionMenu.IndicatorItem ? 0 : Self.titleRight
             return left(of: line) + ceil(title(of: line, lit: false).size().width) + right
@@ -232,6 +243,13 @@ final class SessionListRows: NSView {
     /// The list has closed: nothing in it moves.
     func rest() {
         indicators = nil
+        listed = nil
+    }
+
+    private func redrawWorkingRows() {
+        for (index, line) in lines.enumerated() where (line.item as? SessionMenu.IndicatorItem)?.indicator == .working {
+            setNeedsDisplay(frame(ofLine: index))
+        }
     }
 
     private func drawHighlight() {

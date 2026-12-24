@@ -68,8 +68,6 @@ struct Decision: Equatable {
         init(_ description: String) { self.description = description }
     }
 
-    var isSingleQuestion: Bool { questions.count == 1 }
-
     /// Unlinks each option from a mark at or past `count`: one the card could not draw.
     mutating func dropMarks(outside count: Int) {
         for q in questions.indices {

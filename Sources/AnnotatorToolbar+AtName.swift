@@ -33,7 +33,7 @@ extension AnnotatorToolbar {
     /// The open `@`, or one whose list closed and whose words hold the caret, when a session is named after it.
     var searchNamingASession: AtSearch? {
         guard canSearchFromMessage else { return nil }
-        let menu = searchableSessions
+        lazy var menu = searchableSessions
         if let at = atSearch { return at.namedSession(in: message, menu: menu) == nil ? nil : at }
         guard let text = messageText else { return nil }
         return closedSearches.last {
