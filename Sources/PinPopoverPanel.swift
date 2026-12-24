@@ -61,10 +61,12 @@ final class PinPopoverPanel: NSPanel {
     /// A comment that Tab reaches scrolls into view.
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let made = super.makeFirstResponder(responder)
-        if made, let view = firstResponder as? NSView, let row = sequence(first: view, next: \.superview).lazy.compactMap({ $0 as? CommentRow }).first {
-            row.scrollToVisible(view.convert(view.bounds, to: row))
-        }
-        return made
+        guard made else { return false }
+        let view = firstResponder as? NSView
+        let row = view.flatMap { sequence(first: $0, next: \.superview).lazy.compactMap { $0 as? CommentRow }.first }
+        (held as? PinPopoverColumn)?.focused = row
+        if let view, let row { row.scrollToVisible(view.convert(view.bounds, to: row)) }
+        return true
     }
 
     /// What VoiceOver calls it.

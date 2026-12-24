@@ -54,6 +54,42 @@ final class PinPopoverTests: XCTestCase {
 
         XCTAssertTrue(popover.window.panel.makeFirstResponder(try trash(0)))
         XCTAssertTrue(isShown(try trash(0)))
+        for index in [20, 10] {
+            XCTAssertTrue(popover.window.panel.makeFirstResponder(try trash(index)))
+            XCTAssertTrue(isClearOfTheFade(try trash(index), in: popover.column))
+        }
+    }
+
+    func testTheCommentTheKeyboardIsOnStaysInViewAsItsThreadIsCutShorter() throws {
+        let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 10, y: 10)), comments: (0..<40).map { Pin.Comment(text: "Comment \($0)") })
+        let popover = PinPopover(pin: pin, composer: EditorCore.Composer(pin: pin.id, draft: "", takesKeys: false),
+                                 live: PinLiveComments(), send: { _ in }, zoom: { _ in })
+        let host = NSWindow(contentRect: NSRect(x: 100, y: 60, width: 1200, height: 760), styleMask: .borderless, backing: .buffered, defer: false)
+        host.isReleasedWhenClosed = false
+        let view = FlippedView()
+        host.contentView = view
+        defer { host.close() }
+        func around(toolbarHeight: CGFloat) -> PinPopoverPlace.Surroundings {
+            .init(screen: view.bounds, frame: view.bounds, teardrop: CGRect(x: 1100, y: 466, width: 34, height: 34), orientation: .upRight,
+                  pin: CGPoint(x: 1100, y: 500), blocks: [CGRect(x: 0, y: 0, width: 1200, height: toolbarHeight)])
+        }
+        popover.window.animates = false
+        popover.open(around(toolbarHeight: 100), over: view)
+        defer { popover.close() }
+        popover.column.layoutSubtreeIfNeeded()
+        let cut = popover.column.cutTop
+        let row = try XCTUnwrap(pin.comments.lazy.compactMap { popover.commentRows[$0.id] }.first { self.isClearOfTheFade($0, in: popover.column) })
+        XCTAssertTrue(popover.window.panel.makeFirstResponder(try XCTUnwrap(row.subviews.compactMap { $0 as? RowButton }.last)))
+
+        popover.window.follow(around(toolbarHeight: 320), slides: false)
+        popover.column.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(popover.column.cutTop, cut)
+        XCTAssertTrue(isClearOfTheFade(row, in: popover.column))
+    }
+
+    private func isClearOfTheFade(_ view: NSView, in column: PinPopoverColumn) -> Bool {
+        let shown = view.convert(view.bounds, to: nil)
+        return column.shows(CGPoint(x: shown.midX, y: shown.maxY + PinPopoverColumn.fadeHeight))
     }
 
     func testAClickOnACommentInAPopoverOpenedWithoutTheKeysGivesTheFieldTheKeys() throws {

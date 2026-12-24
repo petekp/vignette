@@ -79,7 +79,8 @@ the pins' rules are in `pins.md`.
   goes folds its slot away as it fades out. The rows after them follow, and the popover's height is
   its slots', so it grows and shrinks round its arrow. Where the popover is shorter than its rows, they scroll
   behind the field, which stays at the bottom (`PinPopoverColumn`). The newest comment is in view as it opens and as
-  one comes, until the person scrolls up. The field growing or losing a line eases out
+  one comes, until the person scrolls up. The comment the keyboard is on, whose keys delete and edit it, stays in view
+  whatever changes, clear of the fade at the top. The field growing or losing a line eases out
   instead, over `ui.pinFieldGrowDuration`, which the motion setting scales, so it starts at once,
   covers most of the line early and stops without a spring's slow settle, and the popover's height
   follows it. `ui.pinFieldGrowEase` is the power of the ease-out, `1 - (1 - t)^power`: 1 is linear

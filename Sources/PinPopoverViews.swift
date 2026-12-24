@@ -273,13 +273,13 @@ final class CommentRow: NSView {
         showButtons(over: duration)
     }
 
-    /// VoiceOver and the keyboard scroll to a comment.
+    /// VoiceOver and the keyboard scroll to a comment, clear of the fade over the rows.
     override func scrollToVisible(_ rect: NSRect) -> Bool {
         column?.letScrollToFirst()
-        return super.scrollToVisible(rect)
+        return super.scrollToVisible(NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + PinPopoverColumn.fadeHeight))
     }
 
-    private var column: PinPopoverColumn? { sequence(first: superview, next: { $0?.superview }).lazy.compactMap { $0 as? PinPopoverColumn }.first }
+    private var column: PinPopoverColumn? { sequence(first: self as NSView, next: \.superview).lazy.compactMap { $0 as? PinPopoverColumn }.first }
 
     /// A popover that opens under the pointer shows the buttons of the comment it is on.
     override func viewDidMoveToWindow() {
@@ -344,6 +344,11 @@ final class CommentRow: NSView {
 /// buttons while it has the focus.
 final class RowButton: NSButton {
     var focusChanged: (() -> Void)?
+
+    /// AppKit scrolls to a button without asking its comment, which knows what is cut away.
+    override func scrollToVisible(_ rect: NSRect) -> Bool {
+        superview?.scrollToVisible(convert(rect, to: superview)) ?? false
+    }
 
     override func becomeFirstResponder() -> Bool {
         let took = super.becomeFirstResponder()

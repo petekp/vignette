@@ -38,8 +38,11 @@ final class PinPopoverColumn: CommandKeyView {
     private var foot: ObjectIdentifier?
     /// The height of all the rows over the foot.
     private var rowsHeight: CGFloat = 0
-    /// The rows are scrolled to the newest, and stay there as they change.
-    private var showsNewest = true
+    /// How far down the rows the person has scrolled: the place in them that is at the top of what shows. Nil while they
+    /// show the newest, and stay there as they change.
+    private var readFrom: CGFloat?
+    /// The comment the keyboard is on. Its keys delete it and edit it, so it stays in view as the column is cut and its rows change.
+    weak var focused: CommentRow?
     private var isPlacing = false
     /// How much of the column's top the popover cuts away, being shorter than it. The rows scroll in what is left.
     private(set) var cutTop: CGFloat = 0
@@ -47,7 +50,7 @@ final class PinPopoverColumn: CommandKeyView {
     private var pointerArea: NSTrackingArea?
     private var scrolled: NSObjectProtocol?
     /// How far from the top the rows fade out under it while they are scrolled.
-    private static let fadeHeight: CGFloat = 22
+    static let fadeHeight: CGFloat = 22
 
     /// How the foot's slot eases out: over `duration`, covering `1 - (1 - t)^power` of the way at
     /// `t` of the duration. A power of 1 is linear, and each one above it starts faster and slows more
@@ -216,17 +219,14 @@ final class PinPopoverColumn: CommandKeyView {
 
     /// Scrolls to the newest comment, and keeps it in view as the rows change.
     func showNewest() {
-        showsNewest = true
+        readFrom = nil
         placeRows()
     }
 
     /// The popover is shorter than the column by `top`, which keeps its own height.
     func cut(top: CGFloat) {
         if cutTop != top {
-            let clip = scroll.contentView, moved = cutTop - top
             cutTop = top
-            // Where the person has scrolled up, the comment at the top stays there.
-            if !showsNewest { quietly { clip.scroll(to: CGPoint(x: 0, y: clip.bounds.minY + moved)) } }
             placeRows()
             insetTimer?.invalidate()
             insetTimer = nil
@@ -245,11 +245,10 @@ final class PinPopoverColumn: CommandKeyView {
     /// the labels again, so it waits for the keyboard, VoiceOver, or the pointer over a cut that holds still.
     func letScrollToFirst() {
         guard scroll.contentInsets.top != cutTop else { return }
-        let clip = scroll.contentView, at = clip.bounds.minY
-        quietly {
-            scroll.contentInsets.top = cutTop
-            clip.scroll(to: CGPoint(x: 0, y: at))
-        }
+        // AppKit scrolls the rows by the change, which is not the person's own scroll.
+        isPlacing = true
+        scroll.contentInsets.top = cutTop
+        isPlacing = false
         placeRows()
     }
 
@@ -266,19 +265,13 @@ final class PinPopoverColumn: CommandKeyView {
         if insetTimer == nil { letScrollToFirst() }
     }
 
-    /// Moves the rows without taking it for the person's own scroll.
-    private func quietly(_ move: () -> Void) {
-        isPlacing = true
-        defer { isPlacing = false }
-        move()
-    }
-
     /// Whether `point`, in the window, is on the part of the column that shows.
     func shows(_ point: CGPoint) -> Bool { bounds.height - convert(point, from: nil).y >= cutTop }
 
     private func rowsScrolled() {
         guard !isPlacing else { return }
-        showsNewest = scroll.contentView.bounds.maxY >= rowsHeight - 1
+        let shown = scroll.contentView.bounds
+        readFrom = shown.maxY >= rowsHeight - 1 ? nil : shown.minY + cutTop
         fadeTop()
     }
 
@@ -363,13 +356,22 @@ final class PinPopoverColumn: CommandKeyView {
             scroll.hasVerticalScroller = scrolls
             scroll.verticalScrollElasticity = scrolls ? .automatic : .none
         }
-        let top = -cutTop, end = max(top, rowsHeight - footTop), at = scroll.contentView.bounds.minY
-        let next = !scrolls || showsNewest ? end : min(max(at, top), end)
-        if at != next {
+        let top = -cutTop, end = max(top, rowsHeight - footTop)
+        var next = end
+        if scrolls, let readFrom { next = min(max(readFrom - cutTop, top), end) }
+        if scrolls, let focused { next = bringing(focused, into: footTop, from: next) }
+        if scroll.contentView.bounds.minY != next {
             scroll.contentView.scroll(to: CGPoint(x: 0, y: next))
             scroll.reflectScrolledClipView(scroll.contentView)
         }
         fadeTop()
+    }
+
+    /// The scroll nearest to `next` that shows `row` clear of the fade, or its top where it is taller than the room for it.
+    private func bringing(_ row: CommentRow, into footTop: CGFloat, from next: CGFloat) -> CGFloat {
+        guard let place = places[ObjectIdentifier(row)], !place.leaving else { return next }
+        let rowTop = place.top.constant
+        return min(max(next, rowTop + place.rowHeight - footTop), max(0, rowTop - Self.fadeHeight) - cutTop)
     }
 
     /// The rows fade out at the top while some are scrolled out there.

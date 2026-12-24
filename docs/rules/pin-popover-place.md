@@ -33,7 +33,7 @@
   place has. A shorter place cuts the top away with a layer's mask, and the glass and the shadow are drawn round what is
   left (`PinPopoverPanel.Drawn`, `PinPopoverColumn.cut`). AppKit draws every comment's labels again whenever a view that
   clips them changes size, scrolls or gets another content inset, so avoid all three in a step. Only a list the person
-  has scrolled up scrolls with the cut. The scroll view's inset, which lets the rows scroll until the first comment is
+  has scrolled up, or one with the keyboard on a comment, scrolls with the cut. The scroll view's inset, which lets the rows scroll until the first comment is
   clear of the cut, waits for the pointer, the keyboard or VoiceOver (`letScrollToFirst`). The part cut away is clear, so
   presses there reach the picture, and a comment there shows no buttons and no tooltips.
 - A popover that opens, closes or changes sides grows from its arrow's tip, or shrinks to it (`ui.pinPopoverOpenFrom`).
