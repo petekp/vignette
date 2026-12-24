@@ -191,18 +191,17 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         if !typing.isEmpty {
             holder.hasKeys = { window in typing.forEach { Self.press($0.characters ?? "", code: $0.keyCode, $0.modifierFlags, in: window) } }
         } else if highlightingFirstRow {
-            holder.hasKeys = { [weak self] window in self?.pressDown(in: window) }
+            holder.hasKeys = { [weak self] _ in self?.highlightFirstRow() }
         }
     }
 
-    /// One Down key to the menu's own window, which its tracking takes as a person's Down from the
-    /// field: it highlights the row below, and takes the keyboard from the field. So a key already
-    /// typed, which would miss the field after it, goes without it.
-    private func pressDown(in window: NSWindow) {
-        let keyWaits = NSApp.nextEvent(matching: .keyDown, until: .distantPast, inMode: .eventTracking, dequeue: false) != nil
-        guard !keyWaits, field.stringValue.isEmpty else { return }
-        Self.press("\u{F701}", code: 125, [.numericPad, .function], in: window)   // NSDownArrowFunctionKey
+    /// The keyboard stays with the field, so a letter typed next is searched for.
+    private func highlightFirstRow() {
+        guard field.stringValue.isEmpty, let first = firstRow else { return }
+        menu.highlight(first)
     }
+
+    private var firstRow: NSMenuItem? { menu.items.dropFirst(start).first { $0.action != nil } }
 
     private static func press(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags, in window: NSWindow) {
         guard window.isVisible,
@@ -216,8 +215,7 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
     private func pickMatch() {
         noteArrowsChoice()
         let highlighted = matchItems.first { $0 === menu.highlightedItem } ?? matches.highlighted.map { matchItems[$0] }
-        let first = menu.items.dropFirst(start).first { $0.action != nil }
-        guard let item = (highlightsMatch ? highlighted : nil) ?? first else { return }
+        guard let item = (highlightsMatch ? highlighted : nil) ?? firstRow else { return }
         menu.cancelTracking()
         menu.performActionForItem(at: menu.index(of: item))
     }

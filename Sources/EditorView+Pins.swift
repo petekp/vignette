@@ -199,7 +199,7 @@ extension EditorView {
         }
         pinUI.listActions.pick = { [weak self] id in DispatchQueue.main.async { self?.openInView(id) } }
         pinUI.list = menu
-        DispatchQueue.main.async { [weak self, weak view] in
+        NSMenu.openATurnLater { [weak self, weak view] in
             guard let self, let view, pinUI.list === menu else { return }
             menu.popUp(positioning: nil, at: NSPoint(x: rect.minX, y: view.isFlipped ? rect.maxY : rect.minY), in: view)
             if pinUI.list === menu { pinUI.list = nil }
