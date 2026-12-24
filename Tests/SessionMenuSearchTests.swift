@@ -155,6 +155,9 @@ final class SessionMenuSearchTests: XCTestCase {
         fresher.hostLabel = "Inbox"
         onBar.hostLabel = "Inbox"
         let sessions = SessionMenu.menu([fresher, onBar, session("inbox mods", used: 3, now: now)], destination: onBar, targetNotFirst: true, now: now)
+        func changed(_ field: NSSearchField, in search: SessionMenuSearch) {
+            search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        }
         func open(highlightsMatch: Bool) throws -> (menu: OpenMenu, search: SessionMenuSearch, type: (String) -> Void) {
             let menu = OpenMenu()
             menu.autoenablesItems = false
@@ -168,7 +171,7 @@ final class SessionMenuSearchTests: XCTestCase {
             let field = try XCTUnwrap(menu.items[0].view?.subviews.first as? NSSearchField)
             return (menu, search, { words in
                 field.stringValue = words
-                search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+                changed(field, in: search)
             })
         }
         func pressReturn(in search: SessionMenuSearch) {
@@ -178,17 +181,31 @@ final class SessionMenuSearchTests: XCTestCase {
         func fieldLeavesUpToTheMenu(_ search: SessionMenuSearch) -> Bool {
             search.control(NSSearchField(), textView: NSTextView(), doCommandBy: #selector(NSResponder.moveUp(_:)))
         }
+        func letTheKeyFinish() { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
 
         let target = try open(highlightsMatch: true)
         XCTAssertNil(target.menu.highlightedItem)
-        XCTAssertTrue(fieldLeavesUpToTheMenu(target.search), "so the next letter goes after the words")
+        XCTAssertFalse(fieldLeavesUpToTheMenu(target.search), "an empty field has no caret to keep")
         target.type("in")
         XCTAssertEqual(target.menu.highlightedItem?.toolTip, "fresher")
         target.type("inbox")
         XCTAssertEqual(target.menu.highlightedItem?.toolTip, "bar", "of sessions with one title, the bar's own")
+        let fresherRow = target.menu.items.first { $0.toolTip == "fresher" }
+        XCTAssertTrue(fieldLeavesUpToTheMenu(target.search), "so the next letter goes after the words")
+        target.menu.highlighted = fresherRow
+        target.type("inbox ")
+        XCTAssertEqual(target.menu.highlightedItem?.toolTip, "fresher", "an arrow chose it, and the menu moved after the field had the key")
+        target.type("inbo")
+        target.type("inbox")
         target.menu.highlighted = target.menu.items.first { $0.toolTip == "fresher" }
         target.type("inbox ")
-        XCTAssertEqual(target.menu.highlightedItem?.toolTip, "fresher", "an arrow chose it")
+        XCTAssertEqual(target.menu.highlightedItem?.toolTip, "bar", "the pointer chooses nothing")
+        target.menu.highlighted = target.menu.items[0]
+        XCTAssertTrue(fieldLeavesUpToTheMenu(target.search))
+        letTheKeyFinish()
+        XCTAssertEqual(target.menu.highlightedItem?.toolTip, "fresher", "Up stops at the first match")
+        target.menu.highlighted = nil
+        pressReturn(in: target.search)
         target.type("inbo")
         target.type("inbox")
         target.menu.highlighted = nil
@@ -198,16 +215,29 @@ final class SessionMenuSearchTests: XCTestCase {
         target.type("zzz")
         XCTAssertNil(target.menu.highlightedItem)
         pressReturn(in: target.search)
-        XCTAssertEqual(actions.picked, ["bar"], "nothing matched, so Return picks nothing")
+        XCTAssertEqual(actions.picked, ["fresher", "bar"], "an arrow's choice outlasts the pointer, and nothing is picked when nothing matched")
         target.type("")
         XCTAssertTrue(target.menu.highlightedItem === target.menu.items[0], "the search's row, as when the menu opens")
+
+        let holder = try XCTUnwrap(target.menu.items[0].view), field = try XCTUnwrap(holder.subviews.first as? NSSearchField)
+        let window = NSWindow(contentRect: holder.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(holder)
+        XCTAssertTrue(window.makeFirstResponder(field))
+        let editor = try XCTUnwrap(field.currentEditor() as? NSTextView), end = NSRange(location: NSNotFound, length: 0)
+        editor.setMarkedText("inbox", selectedRange: NSRange(location: 5, length: 0), replacementRange: end)
+        changed(field, in: target.search)
+        XCTAssertTrue(target.menu.highlightedItem === target.menu.items[0], "Return ends the word being composed")
+        editor.insertText("inbox", replacementRange: end)
+        changed(field, in: target.search)
+        XCTAssertEqual(target.menu.highlightedItem?.toolTip, "bar")
 
         let note = try open(highlightsMatch: false)
         note.type("inbox")
         XCTAssertNil(note.menu.highlightedItem)
         XCTAssertFalse(fieldLeavesUpToTheMenu(note.search))
         pressReturn(in: note.search)
-        XCTAssertEqual(actions.picked, ["bar", "fresher"])
+        XCTAssertEqual(actions.picked, ["fresher", "bar", "fresher"])
     }
 
     func testASpaceEndsAnAtsSearchOnlyWhenNoSessionMatches() {

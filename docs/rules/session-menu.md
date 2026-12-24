@@ -62,13 +62,16 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   Up on the first line or Down on the last opens it the same way, as on a pop-up button, and the
   arrows then move through it (`ToolbarPanel.onMenuKey`). Opened from the keyboard, it opens with
   its first row highlighted, the row Return picks: once the search field has the keys, one Down key
-  goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:)`). A press
+  goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:)`). None goes when a key is
+  already waiting, since the Down takes the keyboard from the field and the letters would be lost. A press
   highlights nothing, as on a pop-up button.
 - Typing in the menu's search highlights the best match after every letter, by the `@` list's rules
   (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no match nothing is highlighted.
   With the words deleted the highlight goes back to the search's own row, where it is when the menu opens: with none
   highlighted, Right after an arrow moves the caret in the field and opens no submenu. Only the target's menu does this (`highlightsMatch`); in live ink's note Return picks
   the first match with none highlighted.
+  - While an input method composes a word, the search's own row is highlighted, so Return ends the word. With a match
+    highlighted, macOS 27.2.1 performs that row before the field gets the key.
   - The highlight is two undocumented calls of AppKit's own, since no public call highlights an item
     (`NSMenu.highlight(_:)`): `unhighlightItemIfNeededWithoutResigningFirstResponder` on the menu's
     implementation object, then `highlightItem:` on the menu. The second alone
@@ -76,9 +79,10 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
     macOS 15.7.7, it lost most letters, and the two together lost none. The guard checks that both exist. On a macOS without them nothing is highlighted after a
     letter, and Return still picks the best match.
   - A row chosen with Up or Down after a letter keeps the highlight while the words start with its title, as in the
-    `@` list. A match that took the highlight since the last letter, with the pointer still, counts as chosen
-    (`SessionMenuSearch.noteArrowsChoice`). The field ignores Up and Down, since it would move its caret to the start of
-    the words, where the next letter would land.
+    `@` list, and it is what Return picks after the pointer clears the highlight. Up stops at the first match. The menu
+    moves its highlight with the same key, before the field gets it or after, so the row is read once the key is handled
+    (`SessionMenuSearch.noteArrowsChoice`). With words typed the field ignores Up and Down, since it would move its caret
+    to the start of the words, where the next letter would land.
 - An `@` typed in the message field lists the sessions under the target, where a word would start:
   in an empty field, or after a space or a line break (`AtSearch`, `ToolbarPanel.onAt`; Pete,
   2026-12-22). It goes by the character typed, since layouts have it on different keys. Elsewhere in
