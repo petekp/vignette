@@ -213,6 +213,12 @@ final class LiveWindows {
     /// Shows set-aside marks again.
     func bringBack(_ ids: Set<Mark.ID>) { changeAside(ids, to: false) }
 
+    func changeMark(_ id: Mark.ID, _ change: (inout Mark) -> Void) {
+        for window in windows.values {
+            for index in window.pins.indices where window.pins[index].mark.id == id { change(&window.pins[index].mark) }
+        }
+    }
+
     private func changeAside(_ ids: Set<Mark.ID>, to aside: Bool) {
         let duration = aside ? Settings.shared.motionUI.liveInkHideFade : Settings.shared.motionUI.liveInkShowFade
         for window in windows.values {
@@ -225,10 +231,10 @@ final class LiveWindows {
     var marksLayers: [LiveMarksLayer] { windows.values.map(\.overlay.marks) }
 
     func show(markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, pulsing: Set<Mark.ID>,
-              finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = [], hands: [Mark.ID: InkHand] = [:]) {
+              finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
         for window in windows.values {
             window.overlay.marks.show(window.pins.map(\.mark), markStyle: markStyle, textStyle: textStyle,
-                                      drawingOn: drawingOn, pulsing: pulsing, finishing: finishing, overDark: overDark, hands: hands)
+                                      drawingOn: drawingOn, pulsing: pulsing, finishing: finishing, overDark: overDark)
             fadeOutUndrawn(window)
         }
     }

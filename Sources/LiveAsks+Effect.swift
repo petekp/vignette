@@ -28,9 +28,9 @@ extension LiveAsks {
         case notice(reply: Mark.ID, reason: String)
         /// Take these marks off the screen.
         case remove(Set<Mark.ID>)
-        /// Ink is the note's again: open the note on it, with the keys and with `words`, or give the keys
-        /// to the note up already, which keeps its own words.
-        case reopenNote(words: String)
+        /// The pins of an ask the person stopped are the note's again, each with its words: open the field
+        /// on one, or give the keys to the field up already.
+        case reopenNote
         /// The note of an ask Esc stopped was stored after all: take the send back.
         case withdraw
         /// Let go of ask `id`'s steps, focus and buttons, then take these marks off. The ask has already

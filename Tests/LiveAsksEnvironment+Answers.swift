@@ -214,7 +214,6 @@ extension LiveAsksEnvironment {
     func describe(_ event: LiveAsks.Event) -> String {
         switch event {
         case .drew(let id): "drew \(name(id))"
-        case .noteDiscarded: "noteDiscarded"
         case .removed(let ids): "removed \(list(ids))"
         case .windowGone(let ids): "windowGone \(list(ids))"
         case .arrived(let arrival, let id): "\(describe(arrival)) #\(id)"
@@ -255,7 +254,7 @@ extension LiveAsksEnvironment {
         case .notice(let reply, _): "notice \(name(reply))"
         case .remove(let ids): "remove \(list(ids))"
         case .withdraw: "withdraw"
-        case .reopenNote(let words): "reopenNote \"\(words)\""
+        case .reopenNote: "reopenNote"
         case .removeAnswer(let id, let gone): "removeAnswer #\(id) \(list(gone))"
         case .setAside(let id, let ids): "setAside #\(id) \(list(ids))"
         case .finish(let ids, let how): "finish \(list(ids)) \(how)"

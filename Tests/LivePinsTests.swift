@@ -1,0 +1,142 @@
+import XCTest
+
+final class LivePinsTests: XCTestCase {
+    private let a = UUID(), b = UUID(), c = UUID()
+
+    private func placed(_ words: [(Mark.ID, String)]) -> LivePins {
+        var pins = LivePins()
+        for (id, text) in words {
+            pins.place(id)
+            pins.write(text, on: id)
+        }
+        return pins
+    }
+
+    func testEachPinTakesTheNextNumberAndTheField() {
+        var pins = LivePins()
+        pins.place(a)
+        pins.write("wider", on: a)
+        pins.place(b)
+        XCTAssertEqual(pins.unsent.map(\.number), [1, 2])
+        XCTAssertEqual(pins.open, b)
+        XCTAssertEqual(pins.entry(a)?.words, "wider")
+    }
+
+    func testANumberIsUsedAgainOnlyOnceNoPinIsLeft() {
+        var pins = placed([(a, "one"), (b, "")])
+        _ = pins.pressReturn()
+        XCTAssertEqual(pins.nextNumber, 3)
+        _ = pins.pressReturn()
+        XCTAssertEqual(pins.nextNumber, 3, "pin 1 is on the screen, sent")
+        _ = pins.left([a])
+        XCTAssertEqual(pins.nextNumber, 1)
+    }
+
+    func testThereIsNoPinPastTheMostThereMayBe() {
+        var pins = LivePins()
+        for _ in 0..<Pin.maxCount { pins.place(UUID()) }
+        XCTAssertNil(pins.nextNumber)
+        pins.place(a)
+        XCTAssertEqual(pins.unsent.count, Pin.maxCount)
+        XCTAssertNil(pins.entry(a))
+    }
+
+    func testReturnVisitsThePinsWithoutWordsThenSendsThemAll() {
+        var pins = placed([(a, ""), (b, ""), (c, "third")])
+        XCTAssertEqual(pins.pressReturn(), LivePins.Turn(step: .open(a)))
+        pins.write("first", on: a)
+        XCTAssertEqual(pins.pressReturn().step, .open(b))
+        pins.write("second", on: b)
+        XCTAssertEqual(pins.pressReturn().step, .send([a, b, c]))
+        XCTAssertNil(pins.open)
+        XCTAssertTrue(pins.unsent.isEmpty)
+    }
+
+    func testReturnWithoutWordsTakesThePinAndSendsNothing() {
+        var pins = placed([(a, "first"), (b, "second"), (c, "  ")])
+        let turn = pins.pressReturn()
+        XCTAssertEqual(turn.removed.map(\.id), [c])
+        XCTAssertEqual(turn.step, .open(b))
+        var lone = placed([(a, "")])
+        XCTAssertEqual(lone.pressReturn().step, .close)
+        XCTAssertTrue(lone.unsent.isEmpty)
+    }
+
+    func testCommandReturnSendsThePinsWithWordsAndTheOthersGo() {
+        var pins = placed([(a, "first"), (b, ""), (c, "third")])
+        let turn = pins.pressCommandReturn()
+        XCTAssertEqual(turn.removed.map(\.id), [b])
+        XCTAssertEqual(turn.step, .send([a, c]))
+        var empty = placed([(a, ""), (b, "")])
+        XCTAssertEqual(empty.pressCommandReturn().step, .open(a))
+    }
+
+    func testPinsOutOfSightAreNeitherVisitedNorSent() {
+        var pins = placed([(a, ""), (b, "second")])
+        XCTAssertEqual(pins.button(waiting: [a]), .plain)
+        XCTAssertTrue(pins.isAllSaid(waiting: [a]))
+        XCTAssertEqual(pins.pressReturn(waiting: [a]).step, .send([b]))
+        XCTAssertEqual(pins.unsent.map(\.id), [a])
+    }
+
+    func testTheButtonSaysWhatReturnDoes() {
+        XCTAssertEqual(placed([(a, "one")]).button(), .plain)
+        XCTAssertEqual(placed([(a, ""), (b, "two")]).button(), .next)
+        XCTAssertEqual(placed([(a, "one"), (b, "two")]).button(), .send(2))
+        XCTAssertEqual(placed([(a, "one"), (b, "")]).button(), .plain)
+    }
+
+    func testOnlyPinsWhoseWordsWereAllSaidGoAsThePersonStopsTalking() {
+        var pins = placed([(a, "one"), (b, "two")])
+        XCTAssertTrue(pins.isAllSaid())
+        pins.type("two, wider", on: b)
+        XCTAssertFalse(pins.isAllSaid())
+        XCTAssertFalse(LivePins().isAllSaid())
+    }
+
+    func testPinsSentTogetherAreQuotedAfterTheirNumbers() {
+        XCTAssertEqual(placed([(a, " one ")]).quote([a]), "one")
+        XCTAssertEqual(placed([(a, "one"), (b, "two")]).quote([a, b]), "1. one\n2. two")
+    }
+
+    func testClosingTheFieldTakesOnlyAPinWithoutWords() {
+        var pins = placed([(a, "first"), (b, "")])
+        XCTAssertEqual(pins.closeField()?.id, b)
+        pins.open(a)
+        XCTAssertNil(pins.closeField())
+        XCTAssertEqual(pins.unsent.map(\.id), [a])
+        XCTAssertNil(pins.open)
+    }
+
+    func testTheFieldGoesToTheNewestPinLeftWhenItsPinLeaves() {
+        var pins = placed([(a, "first"), (b, "second"), (c, "")])
+        XCTAssertEqual(pins.left([c]).step, .open(b))
+        XCTAssertNil(pins.left([a]).step, "the field's pin stayed")
+        XCTAssertEqual(pins.left([b]).step, .close)
+    }
+
+    func testAStoppedAskGivesItsPinsBackWithTheirWordsAndWhatTheyTook() {
+        let taken = LivePins.Taken(mark: Mark(geometry: .ellipse(CGRect(x: 0, y: 0, width: 40, height: 20))), window: 42)
+        var pins = LivePins()
+        pins.place(a, taking: taken)
+        pins.write("first", on: a)
+        _ = pins.pressReturn()
+        pins.place(b)
+        pins.giveBack([a])
+        XCTAssertEqual(pins.unsent.map(\.id), [a, b])
+        XCTAssertEqual(pins.openWords, "first")
+        XCTAssertEqual(pins.discardUnsent().first?.taken, taken)
+        XCTAssertEqual(pins.nextNumber, 1)
+    }
+
+    func testAPressIsAClickUntilItHasGoneAsFarAsADrag() {
+        var press = LivePinPress(at: CGPoint(x: 100, y: 100))
+        press.move(to: CGPoint(x: 103, y: 102), dragDistance: 4)
+        XCTAssertNil(press.area)
+        press.move(to: CGPoint(x: 60, y: 130), dragDistance: 4)
+        XCTAssertEqual(press.area, .area(CGRect(x: 60, y: 100, width: 40, height: 30), tip: .bottomLeft))
+        press.move(to: CGPoint(x: 101, y: 130), dragDistance: 4)
+        XCTAssertEqual(press.area, .area(CGRect(x: 100, y: 100, width: 1, height: 30), tip: .bottomLeft), "a tremor keeps the corner")
+        XCTAssertEqual(press.placed(smallest: 4), .point(CGPoint(x: 100, y: 100)))
+    }
+}

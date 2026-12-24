@@ -65,7 +65,7 @@ ALLOWED = {
     "LiveAnswerActions.swift": (2,
         "live ink's Core Animation layers: the buttons dropping into place on their layer; and the "
         "panel that holds an answer's buttons fading in with that drop"),
-    "HangingPopover.swift": (2, "live ink's popovers' fades: a popover fading with its mark, and back in"),
+    "HangingPopover.swift": (1, "live ink's popovers' fades: a popover fading with its mark"),
     "LiveNotePopover.swift": (1, "live ink's popovers' fades: `fadeAway`, a closing popover (ADR 0027)"),
     "LiveReplyPopover.swift": (1, "live ink's popovers' fades: `close`, a closing popover (ADR 0027)"),
     "PinPopoverColumn.swift": (4,

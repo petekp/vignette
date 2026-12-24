@@ -12,18 +12,18 @@ final class LiveInkSessionLineTests: XCTestCase {
     }
 
     func testAnAskWithoutInkGivesThePointerInPercentagesOfThePicture() throws {
-        XCTAssertEqual(try packet().sessionLine(note: "What is this", numbered: false, pointer: CGPoint(x: 396, y: 296)),
+        XCTAssertEqual(try packet().sessionLine(note: "What is this", pointer: CGPoint(x: 396, y: 296)),
                        "What is this. Asked with Vignette's live ink, without drawing, about Google Chrome, \"Postcard\". "
                        + "The pointer was at 74% across and 32% down the picture.")
     }
 
     func testAPointerOffThePictureIsLeftOut() throws {
-        XCTAssertEqual(try packet().sessionLine(note: "What is this", numbered: false, pointer: CGPoint(x: 50, y: 296)),
+        XCTAssertEqual(try packet().sessionLine(note: "What is this", pointer: CGPoint(x: 50, y: 296)),
                        "What is this. Asked with Vignette's live ink, without drawing, about Google Chrome, \"Postcard\".")
     }
 
     func testAnAskWithInkSaysNothingOfThePointer() throws {
-        XCTAssertEqual(try packet().sessionLine(note: "Move these up", numbered: false, pointer: nil),
+        XCTAssertEqual(try packet().sessionLine(note: "Move these up", pointer: nil),
                        "Move these up. Drawn with Vignette's live ink on Google Chrome, \"Postcard\".")
     }
 }

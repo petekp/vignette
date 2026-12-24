@@ -1,16 +1,15 @@
 import AppKit
 
-/// Where the person types what they ask about their live ink: a popover hung from the newest ink no
-/// ask has been about, opened when they let go of the chord after drawing. There is one note for all
-/// of that ink, and it stays while the ink does. Drawing more moves it, words, target and caret, to
-/// hang from the newest ink (`hang`). Return asks, with or without words; Esc closes it and takes back
-/// its ink. A click anywhere else takes the keys and leaves the note where it hangs, inactive
-/// (`showsKeys`); a click on it, or the chord, gives them back. Once asked, the person's words are
-/// drawn as their note in its place (`settle`).
+/// The comment field: where the person types the comment on their live ink pin, a popover hung beside
+/// the pin's teardrop. There is one, which moves from pin to pin (`hang`) with the target it has, and
+/// `LivePins` holds the words of the pins it is not on. Return goes on to the next pin or asks, and Esc
+/// closes it. A click anywhere else takes the keys and leaves it where it hangs, inactive
+/// (`showsKeys`); a click on it gives them back. Once asked, the person's words are drawn as their
+/// note in its place (`settle`).
 ///
-/// It hangs from a view of the overlay its ink is drawn on (`LiveMarksLayer.hang`), as a reply does, so
-/// it moves with its ink's window, the windows in front of that window cover it, and it fades as its
-/// ink fades (`follow`). While the stack or the annotator holds the screen it hides, and it comes back
+/// It hangs from a view of the overlay its pin is drawn on (`LiveMarksLayer.hang`), as a reply does, so
+/// it moves with its pin's window, the windows in front of that window cover it, and it fades as its
+/// pin fades (`follow`). While the stack or the annotator holds the screen it hides, and it comes back
 /// as it was once they are gone (`standAside`).
 ///
 /// Under the words, the target (`DestinationChoice.noteTarget`): a responder answers on the screen,
@@ -23,9 +22,10 @@ import AppKit
 /// `FocusReturn` at once (`letGoOfKeys`) rather than when AppKit's fade ends.
 @MainActor
 final class LiveNotePopover: NSObject, NSTextFieldDelegate {
-    /// The words typed, trimmed, the target, and the title a card sent to it shows, when the person
-    /// presses Return.
+    /// The words asked with, trimmed, the target, and the title a card sent to it shows (`send`).
     var onAsk: ((String, Target, _ title: String) -> Void)?
+    /// Return in the field, or ⌘Return with `command`.
+    var onReturn: ((_ command: Bool) -> Void)?
     /// The note has the keys again, after a click elsewhere took them.
     var onKeysBack: (() -> Void)?
     /// The keys are about to leave its window, before any other app has them.
@@ -36,7 +36,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     var onEscape: (() -> Void)?
     /// The person typed in the note, which takes over from what they say.
     var onTyped: (() -> Void)?
-    /// Whether Return may ask with words: false while there is nothing to ask about.
+    /// Whether it may ask with words: false while there is nothing to ask about.
     var mayAsk: (() -> Bool)?
     private(set) var target: Target
     /// The agents that answer on the screen (`offer`). A note aimed at one that cannot answer says why
@@ -51,7 +51,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     var targetTitle = ""
     var choice: TargetChoice
 
-    let hanging = HangingPopover(reshow: .fadingThrough, alpha: 0)
+    let hanging = HangingPopover(alpha: 0)
     private var popover: NSPopover { hanging.popover }
     let content = NoteContent()
     /// The words heard and the waveform, while live ink listens into the note.
@@ -63,7 +63,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     private(set) var standsAside = false
     private var opacity: CGFloat { standsAside ? 0 : inkOpacity }
     /// Where the caret was when the note lost the keys, which it takes back with them.
-    private var caret: NSRange?
+    var caret: NSRange?
     var sessions: [AgentDestination] = []
     private(set) var closing = false
     var promptWaiting: Task<Void, Never>?
@@ -80,8 +80,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// what it was placed clear of.
     static var placementSize: CGSize { NoteLayout.size(lines: 3) }
 
-    /// A note for `place`, in global top-left points, which shows once hung (`hang`): out of sight until
-    /// `reveal`, but with the keys, so what the person types meanwhile is in it when it shows.
+    /// A note for `place`, in global top-left points, which shows once hung (`hang`) and revealed (`reveal`).
     init(at place: PopoverPlace, target: Target = .responder(.claude), facts: DestinationChoice.NoteFacts = .init()) {
         self.place = place
         self.target = target
@@ -92,6 +91,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         popover.contentViewController = controller
         popover.animates = false
         content.field.delegate = self
+        content.onCommandReturn = { [weak self] in self?.onReturn?(true) }
         content.session.onClick = { [weak self] in self?.showTargets() }
         show(target)
         popover.contentSize = content.layOut()
@@ -100,8 +100,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// Hangs it from `rect` in `host`, which is `place` on the screen. The first time, it opens there
     /// with the keys when `takingKeys`, unless it stands aside; without them, the window that had the
     /// keys keeps them. After that, a new place slides it there on a spring, and the same place with its
-    /// layer moved in the window puts it there at once. Into another window, or onto another edge, it
-    /// fades out and back in, since AppKit moves a popover shown again in one frame.
+    /// layer moved in the window puts it there at once, as does another window or another edge.
     func hang(from host: NSView, at rect: CGRect, place: PopoverPlace, takingKeys: Bool = true) {
         guard !closing else { return }
         self.place = place
@@ -261,9 +260,10 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         onTyped?()
     }
 
-    /// Asks as Return does.
-    func send() {
+    /// Asks with `words`, which it shows from then on, or with the field's own.
+    func send(_ words: String? = nil) {
         guard !sent, !closing else { return }
+        if let words, words != content.field.stringValue { put(words) }
         let words = content.field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard words.isEmpty || mayAsk?() != false else { return NSSound.beep() }
         let (target, title) = (target, targetTitle)

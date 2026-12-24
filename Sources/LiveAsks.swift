@@ -146,7 +146,7 @@ struct LiveAsks: Equatable {
     /// looking for its packet. With `pointer`, it is about the window under it, with no ink.
     /// `following` is the reply whose button the person picked: the ask takes that answer's place and
     /// is about its marks and the ink asked about, or its ask's window, never the new ink.
-    mutating func begin(among shown: [Mark], following: Following?, words: String = "", toSession: Bool = false,
+    mutating func begin(among shown: [Mark], following: Following?, toSession: Bool = false,
                         sentOnRelease: Bool = false, at pointer: CGPoint? = nil) -> Begun {
         let before = asks.map(\.id)
         let answered = following.flatMap { ask(withReply: $0.reply.id) }
@@ -162,7 +162,7 @@ struct LiveAsks: Equatable {
         take(.noteInk, from: ids)
         lastID += 1
         let leader = Self.leader(of: about)
-        var new = Ask(id: lastID, phase: .looking, about: ids, fresh: fresh, toSession: toSession, words: words,
+        var new = Ask(id: lastID, phase: .looking, about: ids, fresh: fresh, toSession: toSession,
                       sentOnRelease: sentOnRelease && following == nil, spot: spot, leader: leader)
         if let following {
             new.say = following.reply
@@ -202,11 +202,6 @@ struct LiveAsks: Equatable {
         switch event {
         case .drew(let id):
             add(.noteInk, to: [id])
-        case .noteDiscarded:
-            let ink = noteInk
-            guard !ink.isEmpty else { break }
-            take(.noteInk, from: ink)
-            return [.remove(ink)]
         case .removed(let ids):
             for id in ids { records[id] = nil }
             forgetAside(ids)
@@ -291,7 +286,7 @@ struct LiveAsks: Equatable {
             if let restored = restore(id, saying: nil, shown: shown) { return interrupt + [restored] }
             let removal = removeAnswer(of: id)
             end(id)
-            let ink: [Effect] = present.isEmpty ? [] : [current.sentOnRelease ? .remove(present) : .reopenNote(words: current.words)]
+            let ink: [Effect] = present.isEmpty ? [] : [current.sentOnRelease ? .remove(present) : .reopenNote]
             return interrupt + [removal] + ink
         case .finished(let ids):
             // A clear, or an earlier timer for the same marks, has ended it already.

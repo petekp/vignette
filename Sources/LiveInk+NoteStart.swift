@@ -3,13 +3,13 @@ import AppKit
 // MARK: Where the note starts
 
 extension LiveInk {
-    /// Starts the responder the note this ink goes to will be aimed at, so its first answer does not
-    /// wait for a cold start. A note to a session starts no process, and a tap starts none. Called on
-    /// every move of a stroke; `prepare` starts the process only once. With no note open, it is the
+    /// Starts the responder the note this pin goes to will be aimed at, so its first answer does not
+    /// wait for a cold start. A note to a session starts no process. Called on every press; `prepare`
+    /// starts the process only once. With no note open, it is the
     /// one the next note will start on, which needs the sessions listed: once a chord hold, while a
     /// responder a note could start on has no process, and decided on the first complete answer. The
     /// note opens with that listing, and gets its later answers.
-    func prepareResponderForStroke() {
+    func prepareResponder() {
         if let note {
             if let client = note.target.responder { responders.prepare(client) }
             return
@@ -38,9 +38,9 @@ extension LiveInk {
         return DestinationChoice.NoteFacts(rememberedAt: beforeCounts ? lastTarget?.at : nil, kept: keptPick?())
     }
 
-    /// Tells `panel` about the window its ink, the mark `anchor`, is on: whether it is Herdr's, and
+    /// Tells `panel` about the window its pin, the mark `anchor`, is on: whether it is Herdr's, and
     /// the checkout serving its page, which is looked up off the main thread. A lookup that ends after
-    /// the note has moved to other ink is dropped.
+    /// the note has moved to another pin is dropped.
     func learn(_ page: LivePacket.Page?, for panel: LiveNotePopover, on anchor: Mark.ID) {
         let app = page.flatMap { NSRunningApplication(processIdentifier: $0.owner)?.bundleIdentifier }
         panel.facts.onHerdr = app == HerdrFocus.bundleID

@@ -232,11 +232,11 @@ extension LiveInk {
     /// note as it takes the keys. The note turns the tap off itself before it gives them back. One that
     /// ended itself, or whose hold Esc cancelled, stays off until the chord is pressed again.
     ///
-    /// A note from before the hold takes no key until the hold has drawn: until then a key pressed with the
+    /// A note from before the hold takes no key until the hold has placed or opened a pin, or the person pressed on the note: until then a key pressed with the
     /// chord is a shortcut's, as a window manager's Control-Option-arrow is.
     func holdKeyTap() {
         let fieldHasKeys = note.map { $0.menuOpen || $0.hasKeys && NSApp.keyWindow === $0.content.window } ?? false
-        let isHoldsNote = keyTap != nil || note !== noteBeforeHold?.note || !hold.ink.isEmpty
+        let isHoldsNote = keyTap != nil || holdUsesNote
         let isWanted = fieldHasKeys && isHoldsNote && chord?.isAnyDown == true && !keyTapEnded
         keyTap?.setEscapeKeepsChord(escapeKey.map { $0.modifiers != 0 } ?? false)
         guard isWanted != (keyTap != nil) else { return }

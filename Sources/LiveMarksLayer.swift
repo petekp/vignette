@@ -12,7 +12,7 @@ final class LiveMarksLayer: CALayer {
         let holder = CALayer()
         /// Inside the holder: dimmed for a tap's preview.
         let previewed = CALayer()
-        /// A person's shape, or an agent's shown as the person's while a tap would pick it.
+        /// A person's shape, or an agent's shown as the person's while a click would pick it.
         var ink: InkMarkLayer?
         /// An agent's shape.
         var light: LightMarkLayer?
@@ -27,7 +27,7 @@ final class LiveMarksLayer: CALayer {
     }
 
     private(set) var drawn: [Mark.ID: Drawn] = [:]
-    private var previewing: Preview?
+    private var previewing: Mark.ID?
     private var markStyle: MarkStyle?
     let scale: CGFloat
     /// An answer's reply is a popover from this view, the one whose layer holds the marks, rather
@@ -192,47 +192,39 @@ final class LiveMarksLayer: CALayer {
 
     func popover(of id: Mark.ID) -> ReplyPopover? { popovers[id] }
 
-    /// Shows what a tap would do to one mark, and puts the last one back, over a short fade.
-    func preview(_ preview: Preview?) {
-        guard preview != previewing else { return }
+    /// Shows an answer's mark in the person's colour, as a click where the pointer is would make it, and
+    /// puts the last one back, over a short fade.
+    func preview(_ picked: Mark.ID?) {
+        guard picked != previewing else { return }
         let old = previewing
-        previewing = preview
+        previewing = picked
         CATransaction.begin()
         CATransaction.setAnimationDuration(Settings.shared.motionUI.liveInkHideFade)
-        if let old { apply(old, on: false) }
-        if let preview { apply(preview, on: true) }
+        if let old { showPicked(old, false) }
+        if let picked { showPicked(picked, true) }
         CATransaction.commit()
     }
 
-    private func apply(_ preview: Preview, on: Bool) {
-        guard let record = drawn[preview.id] else { return }
-        switch preview {
-        case .erase:
-            record.previewed.opacity = on ? 0.35 : 1
-            showPopover(of: preview.id, fade: CATransaction.animationDuration())
-            if preview.id == note?.place.anchor { placeNote(fade: CATransaction.animationDuration()) }
-        case .pick:
-            guard let mark = record.mark, let markStyle, let light = record.light else { return }
-            // The light gives way to the person's ink, which is what a tap would make it.
-            let ink: InkMarkLayer
-            if let shown = record.ink {
-                ink = shown
-            } else {
-                ink = InkMarkLayer(scale: scale)
-                ink.show(Self.persons(mark), hand: nil, markStyle: markStyle)
-                record.previewed.addSublayer(ink)
-                var record = record
-                record.ink = ink
-                drawn[preview.id] = record
-                // A layer added in this transaction takes its first opacity without animating.
-                let appear = CABasicAnimation(keyPath: "opacity")
-                appear.fromValue = 0
-                appear.duration = CATransaction.animationDuration()
-                ink.add(appear, forKey: "pick")
-            }
-            ink.opacity = on ? 1 : 0
-            light.root.opacity = on ? 0 : 1
+    private func showPicked(_ id: Mark.ID, _ picked: Bool) {
+        guard var record = drawn[id], let mark = record.mark, let markStyle, let light = record.light else { return }
+        // The light gives way to the person's ink.
+        let ink: InkMarkLayer
+        if let shown = record.ink {
+            ink = shown
+        } else {
+            ink = InkMarkLayer(scale: scale)
+            ink.show(Self.persons(mark), hand: nil, markStyle: markStyle)
+            record.previewed.addSublayer(ink)
+            record.ink = ink
+            drawn[id] = record
+            // A layer added in this transaction takes its first opacity without animating.
+            let appear = CABasicAnimation(keyPath: "opacity")
+            appear.fromValue = 0
+            appear.duration = CATransaction.animationDuration()
+            ink.add(appear, forKey: "pick")
         }
+        ink.opacity = picked ? 1 : 0
+        light.root.opacity = picked ? 0 : 1
     }
 
     /// An answer's mark drawn as the person's.
@@ -259,7 +251,7 @@ final class LiveMarksLayer: CALayer {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for id in ids {
-            if previewing?.id == id { previewing = nil }
+            if previewing == id { previewing = nil }
             popovers.removeValue(forKey: id)?.close(fade: 0)
             drawn.removeValue(forKey: id)?.holder.removeFromSuperlayer()
         }
@@ -268,7 +260,7 @@ final class LiveMarksLayer: CALayer {
 
     /// Fades a mark out and lets it go, rather than taking it off in a frame.
     private func remove(_ id: Mark.ID) {
-        if previewing?.id == id { previewing = nil }
+        if previewing == id { previewing = nil }
         popovers.removeValue(forKey: id)?.close(fade: Self.removalFade)
         guard let holder = drawn.removeValue(forKey: id)?.holder else { return }
         Self.fadeOut(holder)

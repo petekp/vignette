@@ -27,7 +27,7 @@ extension LiveInk {
         listening.onLevels = { [weak self] levels in self?.hearLevels(levels) }
         listening.onFinished = { [weak self, weak listening] words in
             guard let self, let listening, self.listening === listening else { return }
-            self.doneListening(words, began: listening.began, listensAgain: listening.pressedWhileFinishing)
+            self.doneListening(words, listensAgain: listening.pressedWhileFinishing)
         }
         listening.start { [weak self, weak listening] failure in
             Log.write("[speech] error \(failure.detail)")
@@ -39,14 +39,28 @@ extension LiveInk {
         }
         self.listening = listening
         typedOver = note.map { !$0.isEmpty } ?? false
+        spokenTurns = SpokenTurns()
+        if note != nil, let id = notePlace?.anchor { spokenTurns.turn(to: typedOver ? nil : id, at: 0) }
         if !typedOver { note?.startListening() }
     }
 
-    /// A note opened while live ink listens shows what was said so far, with the waveform.
+    /// A pin placed or opened with the keys held is listened to, though typing ended the listening before.
+    func listenForNextPin() {
+        guard isInking, chordShowsField else { return }
+        if let listening {
+            if listening.finishing { listening.pressedAgain() }
+        } else {
+            listen()
+        }
+    }
+
+    /// The field shows what was said so far on its pin, or before any pin, with the waveform.
     func listen(into panel: LiveNotePopover) {
         guard let listening, !typedOver else { return }
         panel.startListening()
-        if !listening.words.isEmpty { panel.hear(listening.text) }
+        let onPin = notePlace?.anchor.flatMap { spokenTurns.texts(of: listening.words)[$0] } ?? ""
+        let heard = spokenTurns.isEmpty ? listening.text : onPin
+        if !heard.isEmpty { panel.hear(heard) }
     }
 
     /// The chord was let go and the note settled: what is said goes into the note. With no note,
@@ -54,15 +68,25 @@ extension LiveInk {
     func listenOnceLetGo(keepingTail: Bool = false) {
         tailMayOpenNote = note == nil && keepingTail && listening != nil
         if note != nil || tailMayOpenNote { listening?.released() } else { stopListening() }
-        if note != nil, let heard = heardBeforeNote { doneListening(heard.words, began: heard.began) }
+        if note != nil, let heard = heardBeforeNote { doneListening(heard) }
     }
 
-    /// Words heard: the first opens the note by the pointer while the chord is held and no note is up.
-    /// With ink pending, they wait for its note, which opens on the ink once it joins.
+    /// Words heard: each goes to the pin the field was on when it was said. Before any pin, the first opens
+    /// the note by the pointer while the chord is held and no note is up.
     func heard(_ words: [SpokenWord]) {
-        guard !typedOver else { return }
-        if note == nil, !words.isEmpty, hold.pending.isEmpty { showNoteOnTheVoice() }
-        note?.hear(LiveListening.text(of: words))
+        guard !spokenTurns.isEmpty else {
+            guard !typedOver else { return }
+            if !words.isEmpty { showNoteOnTheVoice() }
+            note?.hear(LiveListening.text(of: words))
+            return
+        }
+        for (id, text) in spokenTurns.texts(of: words) where pins.entry(id)?.typed == false {
+            let isInField = id == notePlace?.anchor
+            guard !isInField || !typedOver else { continue }
+            pins.write(text, on: id)
+            if isInField { note?.hear(text) }
+        }
+        showReturn()
     }
 
     /// The input's level, for the note's waveform and for the pointer field, which shows the voice
@@ -74,40 +98,36 @@ extension LiveInk {
 
     /// Words were heard since listening began: in the listening under way, or in one that ended
     /// before the note opened.
-    var heardWords: Bool { !(listening?.words.isEmpty ?? true) || !(heardBeforeNote?.words.isEmpty ?? true) }
+    var heardWords: Bool { !(listening?.words.isEmpty ?? true) || !(heardBeforeNote?.isEmpty ?? true) }
 
     /// Listening ended: the final words replace the partial ones, and with `liveInkSendWhenQuiet` the
-    /// ask goes, when the note has ink to ask about. Words heard before the note opened wait for it.
-    /// With `listensAgain`, a hold began while they were finishing, and it listens once they are in the
-    /// note. With no note, it does not: listening again would drop the words waiting for one.
-    func doneListening(_ words: [SpokenWord], began: Date, listensAgain: Bool = false) {
+    /// ask goes once the chord is let go, when every pin has words and none were typed. Words heard before
+    /// the note opened wait for it. With `listensAgain`, a pin was placed or a hold began while they were
+    /// finishing, and it listens once they are in place. With no note for them, it does not: listening
+    /// again would drop the words waiting for one.
+    func doneListening(_ words: [SpokenWord], listensAgain: Bool = false) {
         listening = nil
         heardBeforeNote = nil
         let opensNote = tailMayOpenNote && !isInking && !words.isEmpty
         tailMayOpenNote = false
-        guard let note else {
-            heardBeforeNote = (words, began)
+        guard note != nil || !spokenTurns.isEmpty else {
+            heardBeforeNote = words
             if opensNote { settleInking(opensNote: true) }
             return
         }
-        defer {
-            note.stopListening()
-            if listensAgain, isInking, chordShowsField { listen() }
-        }
-        let text = LiveListening.text(of: words)
-        guard !typedOver, !text.isEmpty else { return }
-        spoken = (words, began)
-        note.hear(text)
-        guard Settings.shared.data.liveInkSendWhenQuiet, !asks.noteInk.isEmpty else { return }
-        sendingOnRelease = true
-        note.send()
-        sendingOnRelease = false
+        defer { if listensAgain, isInking, chordShowsField { listen() } }
+        if spokenTurns.isEmpty, let id = notePlace?.anchor { spokenTurns.turn(to: typedOver ? nil : id, at: 0) }
+        if !words.isEmpty { heard(words) }
+        note?.stopListening()
+        let sendsNow = Settings.shared.data.liveInkSendWhenQuiet && !isInking && note != nil
+        if sendsNow, !words.isEmpty, pins.isAllSaid(waiting: waitingPins) { sendSaidPins() }
     }
 
     /// A key typed in the note takes over from speech: listening ends, and the words stay the
     /// person's to edit.
     func typedInNote() {
-        spoken = nil
+        if let note { pins.type(note.content.field.stringValue, on: notePlace?.anchor) }
+        showReturn()
         guard let listening, !typedOver else { return }
         typedOver = true
         listening.finish()

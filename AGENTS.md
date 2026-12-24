@@ -104,7 +104,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `CodexRollout.swift`, `CodexSignIn.swift`, `Microphone*.swift`, `*Transcriber.swift`,
   `HandStroke.swift`, `PointerField*`, `HangingPopover.swift`, `PopoverPlace.swift`,
   `ScreenRecording.swift`, `ScreenSpots.swift`, `ScreenLink.swift`, `ResultCard.swift`,
-  `VoiceCaret.swift`, `AppDelegate+LiveInkOffer.swift`), read `docs/live-ink.md`.
+  `SpokenTurns.swift`, `VoiceCaret.swift`, `AppDelegate+LiveInkOffer.swift`), read `docs/live-ink.md`.
 
 These files hold code for several areas. Read the file for the part you change:
 

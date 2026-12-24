@@ -11,7 +11,7 @@ extension LiveInk {
 
     /// Inking ends with no release to come, so listening, which a release would end, ends too.
     func cutInkingShort(because reason: String) {
-        // A note by the pointer waits for the release; with none coming, it has no ink to stay with.
+        // A note by the pointer waits for the release; with none coming, it has no pin to stay with.
         if noteHangsAtPointer { closeNote() }
         stopListening()
         stopInking(because: reason)
@@ -37,7 +37,7 @@ extension LiveInk {
         }
         // A mark that reaches onto a screen still here stays, with its part in the asks.
         let gone = dropped.subtracting(marks.map(\.id))
-        if !gone.isEmpty { run(asks.reduce(.removed(gone))) }
+        if !gone.isEmpty { run(asks.reduce(.removed(gone))); pinsLeft(gone) }
         bringOntoScreens()
         closeEmpty(fade: 0)
         showMarks()
@@ -61,7 +61,7 @@ extension LiveInk {
         Log.write("[live-ink] moved \(moves.count) onto the screen")
     }
 
-    /// A surface with no marks closes, unless it is taking ink, so an idle live ink puts no
+    /// A surface with no marks closes, unless it takes presses, so an idle live ink puts no
     /// full-screen window over every app.
     func closeEmpty(fade: TimeInterval) {
         let empty = surfaces.filter { surface in

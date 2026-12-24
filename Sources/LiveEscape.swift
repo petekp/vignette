@@ -2,7 +2,8 @@ import Foundation
 
 /// What Esc does next while live ink is up: one step back out of it per press, the first that applies
 /// (docs/live-ink-esc.md). `LiveInk` holds Esc as a hotkey only while `next` has a step, so with
-/// nothing to back out of the key is the frontmost app's. While the chord is held Esc cancels the hold.
+/// nothing to back out of the key is the frontmost app's. While the chord is held Esc takes the step it
+/// would take after, and with none left ends the hold.
 /// Right after the chord is let go, Esc is live ink's wherever the pointer is: the person has not gone
 /// anywhere else. Later, past the note and Reply's field, which have the keys, a step applies only
 /// while the pointer is on live ink: otherwise the person is typing in another app, where Esc stops a
@@ -12,12 +13,15 @@ enum LiveEscape {
     static let keyCode: UInt32 = 53
 
     enum Step: String, Equatable {
-        /// The chord is held, or a stroke outlives it: inking stops, and the ink drawn and the words
-        /// heard in this hold go, with the note opened in it. Nothing is sent.
+        /// The area being drawn goes, and the hold goes on.
+        case cancelArea = "cancel-area"
+        /// The comment field closes, and a pin without words goes with it. While the field has the keys, or
+        /// right after the chord is let go. Words heard after the release for no pin go too.
+        case closeField = "close-field"
+        /// Every unsent pin in sight goes, and an answer's marks they took come back.
+        case discardPins = "discard-pins"
+        /// The chord is held, or a press outlives it: inking stops, and words heard for no pin go.
         case cancelHold = "cancel-hold"
-        /// The note closes, listening stops, and its ink, all the ink no ask has been about, goes.
-        /// While the note has the keys, or right after the chord is let go.
-        case discardNote = "discard-note"
         /// Reply's field closes and keeps what was typed.
         case closeReplyField = "close-reply-field"
         /// The newest ask under way or waiting its turn is stopped, and its ink can be asked about again.
@@ -41,12 +45,16 @@ enum LiveEscape {
         var screenIsFree = true
         /// The note's target menu is up. It closes on Esc, which the held key would take from it.
         var menuOpen = false
-        /// The chord is held, or a stroke that outlived it is still going.
+        /// The chord is held, or a press that outlived it is still down.
         var inking = false
-        /// The chord was let go and the person has not gone anywhere since: no press off the ink, no
+        /// A drag is drawing an area.
+        var drawingArea = false
+        /// An unsent pin is in sight.
+        var pinsUnsent = false
+        /// The chord was let go and the person has not gone anywhere since: no press off the marks, no
         /// switch to another app, and the answer has not come (`LiveEscapeAfterRelease`).
         var justLetGo = false
-        /// The chord was let go with no ink and no note, and listening goes on for the last words, and
+        /// The chord was let go with no pin and no note, and listening goes on for the last words, and
         /// has heard some. A silent release leaves Esc to the app the keys went back to.
         var listeningAfterRelease = false
         var note: Note = .none
@@ -63,6 +71,8 @@ enum LiveEscape {
         var answerShown = false
         /// Some mark shows that is not already leaving.
         var marksShown = false
+        /// The pointer is on an unsent pin. Read only when a step needs it (`needsPointer`).
+        var pointerOnPin = false
         /// The pointer is on a mark or a reply that shows on the active Space. Read only when a step
         /// needs it (`needsPointer`).
         var pointerOnInk = false
@@ -71,16 +81,23 @@ enum LiveEscape {
     enum Note: Equatable {
         case none
         case hasKeys
-        /// Up, shown or hidden with its ink, while the person is in another app. Esc is that app's, so
+        /// Up, shown or hidden with its pin, while the person is in another app. Esc is that app's, so
         /// a press meant there never takes the note's words, nor anything else live ink shows.
         case withoutKeys
     }
 
     static func next(_ state: Snapshot) -> Step? {
         guard state.isOn, state.screenIsFree, !state.menuOpen else { return nil }
+        if state.drawingArea { return .cancelArea }
+        let fieldIsNext = switch state.note {
+        case .hasKeys: true
+        case .withoutKeys: state.justLetGo
+        case .none: state.listeningAfterRelease
+        }
+        if fieldIsNext { return .closeField }
+        let pinsAreNext = state.note == .none && state.pinsUnsent && (state.inking || state.justLetGo || state.pointerOnPin)
+        if pinsAreNext { return .discardPins }
         if state.inking { return .cancelHold }
-        if state.note == .hasKeys || (state.note == .withoutKeys && state.justLetGo) { return .discardNote }
-        if state.note == .none, state.listeningAfterRelease { return .discardNote }
         guard state.note == .none else { return nil }
         if state.replyFieldOpen { return .closeReplyField }
         if state.askCanBeCancelled, state.pointerOnInk || state.justLetGo {
@@ -93,11 +110,15 @@ enum LiveEscape {
         return nil
     }
 
-    /// Whether `next` reads `pointerOnInk`: where the pointer is changes the step.
+    /// Whether `next` reads where the pointer is, which changes the step.
     static func needsPointer(_ state: Snapshot) -> Bool {
         var pointed = state, away = state
-        pointed.pointerOnInk = true
         away.pointerOnInk = false
-        return next(pointed) != next(away)
+        away.pointerOnPin = false
+        pointed.pointerOnInk = true
+        pointed.pointerOnPin = false
+        let onMark = next(pointed)
+        pointed.pointerOnPin = true
+        return onMark != next(away) || next(pointed) != next(away)
     }
 }

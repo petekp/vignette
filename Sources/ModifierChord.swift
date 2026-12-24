@@ -178,6 +178,12 @@ final class ModifierChord {
         if let change = chord.keyDown() { apply(change) }
     }
 
+    /// The keys pressed so far were live ink's Esc, which does not end the chord as a shortcut's key does.
+    func ignoreKeysUntilNow() {
+        beganAt = max(beganAt, ProcessInfo.processInfo.systemUptime)
+        keyRead = false
+    }
+
     private func checkKeys() {
         let held = NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.hidSystemState).rawValue))
         if keyWentDown {

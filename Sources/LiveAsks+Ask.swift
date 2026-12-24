@@ -22,8 +22,6 @@ extension LiveAsks {
         var fresh: Set<Mark.ID> = []
         /// It goes to a session as a note, not to the responder.
         var toSession = false
-        /// The words asked with, which the note opens with again when Esc stops the ask.
-        var words = ""
         /// It went by itself when the person stopped talking (`liveInkSendWhenQuiet`), so Esc takes its
         /// ink and words away rather than opening the note on them again.
         var sentOnRelease = false

@@ -204,7 +204,7 @@ final class LiveAsksEnvironment {
     }
 
     func discardNote() {
-        run(send(.noteDiscarded))
+        remove(Set(asks.noteInk))
     }
 
     // MARK: Asking

@@ -219,7 +219,7 @@ extension Notification.Name {
 /// macOS 15 (docs/live-ink-look-2026-10-07.md, plan step 6).
 @MainActor
 final class ReplyPopover {
-    private let hanging = HangingPopover(reshow: .atOnce)
+    private let hanging = HangingPopover()
     private var popover: NSPopover { hanging.popover }
     private let view = ReplyView(frame: .zero)
     private weak var host: NSView?

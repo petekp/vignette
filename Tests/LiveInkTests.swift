@@ -104,31 +104,6 @@ final class LiveInkTests: XCTestCase {
         XCTAssertEqual(watch.read(.idle, at: t0 + 1801), .ended)
     }
 
-    // MARK: Tying spoken words to strokes
-
-    private func words(_ spoken: [(String, TimeInterval)]) -> [SpokenWord] {
-        spoken.map { SpokenWord(text: $0.0, start: $0.1, duration: 0.2) }
-    }
-
-    func testAStrokeIsNumberedAfterThePointingWordSaidAsItWasDrawn() {
-        let said = words([("Make", 0), ("this", 0.3), ("one", 0.5), ("the", 0.7), ("same", 0.8), ("size", 1.1), ("as", 1.4), ("that", 1.6), ("one", 1.8)])
-        let strokes = [SpokenNote.Stroke(number: 1, start: 0.1, end: 0.9), SpokenNote.Stroke(number: 2, start: 1.5, end: 2.4)]
-        XCTAssertEqual(SpokenNote.marked(said, strokes: strokes), "Make this [1] one the same size as that [2] one")
-    }
-
-    func testAStrokeWithNoPointingWordNearIsNumberedWhereItBegan() {
-        let said = words([("Bigger", 0), ("please", 0.4)])
-        XCTAssertEqual(SpokenNote.marked(said, strokes: [SpokenNote.Stroke(number: 1, start: 0.5, end: 0.8)]), "Bigger please [1]")
-        XCTAssertEqual(SpokenNote.marked(said, strokes: [SpokenNote.Stroke(number: 1, start: -0.5, end: -0.1)]), "[1] Bigger please",
-                       "a stroke drawn before the first word goes before it")
-    }
-
-    func testTwoStrokesNearOnePointingWordDoNotShareIt() {
-        let said = words([("this", 0.2), ("and", 0.5), ("this", 1.4)])
-        let strokes = [SpokenNote.Stroke(number: 1, start: 0, end: 0.6), SpokenNote.Stroke(number: 2, start: 0.7, end: 1.2)]
-        XCTAssertEqual(SpokenNote.marked(said, strokes: strokes), "this [1] and this [2]")
-    }
-
     // MARK: The chord
 
     func testBeginsOnExactlyControlAndOptionInEitherOrder() {
@@ -264,20 +239,34 @@ final class LiveInkTests: XCTestCase {
         XCTAssertFalse(arrow.via.isEmpty)
     }
 
-    // MARK: Erasing
+    // MARK: What a click lands on
 
-    func testATapErasesTheTopmostMarkItIsNearOrElseTheSmallestEllipseRoundIt() {
+    func testAClickPicksTheTopmostOfAnAnswersMarksItIsNearOrElseTheSmallestLoopRoundIt() {
         let style = UITweaks().markStyle
         let big = Mark(geometry: .ellipse(CGRect(x: 0, y: 0, width: 600, height: 400)))
         let low = Mark(geometry: .ellipse(CGRect(x: 100, y: 100, width: 200, height: 100)))
         let high = Mark(geometry: .arrow(Mark.Arrow(start: CGPoint(x: 100, y: 150), end: CGPoint(x: 400, y: 150))))
         let marks = [big, low, high]
-        XCTAssertEqual(LiveInk.markToErase(at: CGPoint(x: 100, y: 150), in: marks, markStyle: style), 2)
-        XCTAssertEqual(LiveInk.markToErase(at: CGPoint(x: 350, y: 160), in: marks, markStyle: style), 2, "a little off the arrow")
-        XCTAssertEqual(LiveInk.markToErase(at: CGPoint(x: 200, y: 105), in: marks, markStyle: style), 1)
-        XCTAssertEqual(LiveInk.markToErase(at: CGPoint(x: 200, y: 125), in: marks, markStyle: style), 1, "inside two ellipses: the smaller")
-        XCTAssertEqual(LiveInk.markToErase(at: CGPoint(x: 500, y: 300), in: marks, markStyle: style), 0)
-        XCTAssertNil(LiveInk.markToErase(at: CGPoint(x: 900, y: 900), in: marks, markStyle: style))
+        XCTAssertEqual(LiveInk.answerHit(at: CGPoint(x: 100, y: 150), in: marks, markStyle: style), 2)
+        XCTAssertEqual(LiveInk.answerHit(at: CGPoint(x: 350, y: 160), in: marks, markStyle: style), 2, "a little off the arrow")
+        XCTAssertEqual(LiveInk.answerHit(at: CGPoint(x: 200, y: 105), in: marks, markStyle: style), 1)
+        XCTAssertEqual(LiveInk.answerHit(at: CGPoint(x: 200, y: 125), in: marks, markStyle: style), 1, "inside two loops: the smaller")
+        XCTAssertEqual(LiveInk.answerHit(at: CGPoint(x: 500, y: 300), in: marks, markStyle: style), 0)
+        XCTAssertNil(LiveInk.answerHit(at: CGPoint(x: 900, y: 900), in: marks, markStyle: style))
+    }
+
+    func testAClickOpensAPinFromItsTeardropOrItsAreasOutlineAndNotFromInsideTheArea() {
+        let style = UITweaks().markStyle
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let area = Mark(LivePin(number: 1, at: .area(CGRect(x: 200, y: 200, width: 300, height: 200), tip: .bottomRight), on: screen, markStyle: style),
+                        markStyle: style)
+        let point = Mark(LivePin(number: 2, at: .point(CGPoint(x: 800, y: 500)), on: screen, markStyle: style), markStyle: style)
+        let marks = [area, point]
+        XCTAssertEqual(LiveInk.pinHit(at: CGPoint(x: 200, y: 300), in: marks, markStyle: style), 0)
+        XCTAssertNil(LiveInk.pinHit(at: CGPoint(x: 300, y: 300), in: marks, markStyle: style))
+        XCTAssertNil(LiveInk.pinHit(at: CGPoint(x: 190, y: 300), in: marks, markStyle: style))
+        let teardrop = point.livePin?.square(style.pin) ?? .null
+        XCTAssertEqual(LiveInk.pinHit(at: CGPoint(x: teardrop.midX, y: teardrop.midY), in: marks, markStyle: style), 1)
     }
 
     // MARK: Placing an answer

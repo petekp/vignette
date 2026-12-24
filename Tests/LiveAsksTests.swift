@@ -22,7 +22,7 @@ final class LiveAsksTests: XCTestCase {
     func begin(_ a: inout A, on shown: [Mark], following reply: Mark? = nil, picked: LiveAnswerActions.Pick? = nil,
                words: String = "and this?", toSession: Bool = false, file: StaticString = #filePath,
                line: UInt = #line) -> A.Ask.ID {
-        switch a.begin(among: shown, following: following(reply, picked: picked, words: words), words: words, toSession: toSession) {
+        switch a.begin(among: shown, following: following(reply, picked: picked, words: words), toSession: toSession) {
         case .began(let id, _, _, _):
             return id
         case .refused(let refusal, _):
@@ -646,7 +646,7 @@ final class LiveAsksTests: XCTestCase {
         _ = reduce(&note, .drew(first.id))
         _ = reduce(&note, .drew(second.id))
         _ = reduce(&note, .removed([first.id]))
-        XCTAssertEqual(reduce(&note, .noteDiscarded), [.remove([second.id])], "Esc takes back only the note's ink still there")
+        XCTAssertEqual(note.noteInk, [second.id])
 
         var leaving = A()
         let left = answer(&leaving, on: [mark], reply: reply, shapes: [loop])
@@ -664,8 +664,6 @@ final class LiveAsksTests: XCTestCase {
         _ = reduce(&a, .drew(first.id))
         _ = reduce(&a, .drew(second.id))
         XCTAssertEqual(a.noteInk, [first.id, second.id], "one note for all the new ink, however many holds drew it")
-        XCTAssertEqual(reduce(&a, .noteDiscarded), [.remove([first.id, second.id])], "ink an earlier ask was about stays")
-        XCTAssertEqual(a.noteInk, [])
     }
 
     func testStoppingAnAskGivesItsNewInkBackToTheNote() {
@@ -675,11 +673,11 @@ final class LiveAsksTests: XCTestCase {
         begin(&a, on: [asked])
         _ = reduce(&a, .drew(fresh.id))
         _ = reduce(&a, .drew(erased.id))
-        let id = begin(&a, on: [asked, fresh, erased], words: "make it bigger")
+        let id = begin(&a, on: [asked, fresh, erased])
         XCTAssertEqual(a.noteInk, [])
         _ = reduce(&a, .removed([erased.id]))
-        XCTAssertEqual(reduce(&a, .cancelled(id, shown: [asked.id, fresh.id])), [.ended(id), .removeAnswer(id, []), .reopenNote(words: "make it bigger")],
-                       "the note opens again on it, with the words it was asked with")
+        XCTAssertEqual(reduce(&a, .cancelled(id, shown: [asked.id, fresh.id])), [.ended(id), .removeAnswer(id, []), .reopenNote],
+                       "the note opens again on it")
         XCTAssertEqual(a.noteInk, [fresh.id], "the ink that was new is the note's again, but not ink erased meanwhile")
 
         var two = A()
@@ -801,7 +799,7 @@ final class LiveAsksTests: XCTestCase {
         XCTAssertTrue(a.newInk(among: [mark]).isEmpty)
         XCTAssertEqual(a.cancellable(sendsWait: false), id)
         XCTAssertEqual(reduce(&a, .cancelled(id, shown: [mark.id, conversation.id])),
-                       [.ended(id), .removeAnswer(id, [conversation.id]), .reopenNote(words: "and this?")],
+                       [.ended(id), .removeAnswer(id, [conversation.id]), .reopenNote],
                        "an ask still looking has nothing at the responder to stop")
         XCTAssertNil(a.ask(id))
         XCTAssertFalse(a.isUnderWay)
@@ -835,12 +833,12 @@ final class LiveAsksTests: XCTestCase {
         _ = reduce(&a, .arrived(.packetCame, for: two))
         let three = begin(&a, on: [first, second, third])
         XCTAssertEqual(a.cancellable(sendsWait: false), three, "the newest goes first")
-        XCTAssertEqual(reduce(&a, .cancelled(three, shown: [])), [.ended(three), .removeAnswer(three, []), .reopenNote(words: "and this?")],
+        XCTAssertEqual(reduce(&a, .cancelled(three, shown: [])), [.ended(three), .removeAnswer(three, []), .reopenNote],
                        "a waiting ask was never sent")
         XCTAssertEqual(a.cancellable(sendsWait: false), two)
-        XCTAssertEqual(reduce(&a, .cancelled(two, shown: [])), [.ended(two), .removeAnswer(two, []), .reopenNote(words: "and this?")])
+        XCTAssertEqual(reduce(&a, .cancelled(two, shown: [])), [.ended(two), .removeAnswer(two, []), .reopenNote])
         XCTAssertEqual(a.newInk(among: [first, second, third]).map(\.id), [second.id, third.id])
-        XCTAssertEqual(reduce(&a, .cancelled(one, shown: [])), [.ended(one), .interrupt, .removeAnswer(one, []), .reopenNote(words: "and this?")],
+        XCTAssertEqual(reduce(&a, .cancelled(one, shown: [])), [.ended(one), .interrupt, .removeAnswer(one, []), .reopenNote],
                        "the one the responder has is interrupted")
 
         var b = A()
@@ -848,7 +846,7 @@ final class LiveAsksTests: XCTestCase {
         _ = reduce(&b, .arrived(.packetCame, for: asking))
         let waiting = begin(&b, on: [first, second])
         _ = reduce(&b, .arrived(.packetCame, for: waiting))
-        XCTAssertEqual(reduce(&b, .cancelled(asking, shown: [])), [.ended(asking), .interrupt, .removeAnswer(asking, []), .reopenNote(words: "and this?"), .send(waiting)],
+        XCTAssertEqual(reduce(&b, .cancelled(asking, shown: [])), [.ended(asking), .interrupt, .removeAnswer(asking, []), .reopenNote, .send(waiting)],
                        "stopping the one the responder has lets the next go")
     }
 
@@ -926,7 +924,7 @@ final class LiveAsksTests: XCTestCase {
 
         var stopped = A()
         let stop = begin(&stopped, on: [mark])
-        XCTAssertEqual(reduce(&stopped, .cancelled(stop, shown: [mark.id])), [.ended(stop), .removeAnswer(stop, []), .reopenNote(words: "and this?")],
+        XCTAssertEqual(reduce(&stopped, .cancelled(stop, shown: [mark.id])), [.ended(stop), .removeAnswer(stop, []), .reopenNote],
                        "Esc on an ask under way")
 
         var shared = A()
@@ -1219,14 +1217,11 @@ final class LiveAsksTests: XCTestCase {
                         let reopens = !after.noteInk.subtracting(before.noteInk).isEmpty
                         XCTAssertFalse(reopens && ask.spot != nil, fail("Esc on an ask about a window opens no note"))
                         XCTAssertEqual(ending, [.removeAnswer(id, before.answerMarks(of: id).union(env.aside(of: id)))]
-                                           + (reopens ? [.reopenNote(words: ask.words)] : []),
+                                           + (reopens ? [.reopenNote] : []),
                                        fail("Esc takes its reply off, with what was set aside, and the note opens on ink given back to it"))
                         XCTAssertNil(after.ask(id), fail("and ends the ask"))
                     }
                     othersKept(but: id)
-                case .noteDiscarded:
-                    XCTAssertEqual(effects, before.noteInk.isEmpty ? [] : [.remove(before.noteInk)], fail("Esc takes back the note's ink"))
-                    XCTAssertEqual(after.noteInk, [], fail("and the note has no ink left"))
                 case .removed(let ids):
                     XCTAssertEqual(effects, [], fail("a mark taken off answers nothing"))
                     XCTAssertEqual(after.asks.filter(\.isUnderWay), before.asks.filter(\.isUnderWay), fail("and leaves the asks under way as they were"))

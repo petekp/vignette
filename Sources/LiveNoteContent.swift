@@ -12,6 +12,11 @@ final class NoteContent: NSView {
     let field = VibrantField()
     let session = SessionButton()
     private let key = NSTextField(labelWithString: "↩")
+    /// What Return does now, which the key says.
+    var returnDoes: LivePins.Button = .plain {
+        didSet { if returnDoes != oldValue { wordKey() } }
+    }
+    var onCommandReturn: (() -> Void)?
     let light = RimLight()
     /// The waveform caret, over the words while live ink listens (`NoteVoice`).
     let voiceView = VoiceCaretView()
@@ -38,6 +43,23 @@ final class NoteContent: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let isCommandReturn = event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command) && [36, 76].contains(event.keyCode)
+        guard isCommandReturn, let onCommandReturn else { return super.performKeyEquivalent(with: event) }
+        onCommandReturn()
+        return true
+    }
+
+    private func wordKey() {
+        key.stringValue = switch returnDoes {
+        case .plain: "↩"
+        case .next: "Next ↩"
+        case .send(let count): "Send \(count) ↩"
+        }
+        key.sizeToFit()
+        key.setFrameOrigin(CGPoint(x: NoteLayout.width - NoteLayout.inset - key.frame.width, y: key.frame.minY))
+    }
 
     /// How long the popover takes to grow or shrink to the words, at full motion.
     static let resize: TimeInterval = 0.2

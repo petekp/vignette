@@ -50,12 +50,6 @@ extension LiveInk {
         }
     }
 
-    /// The diagonal of the screen holding `point`, in points.
-    static func screenDiagonal(at point: CGPoint) -> CGFloat {
-        guard let screen = (StateReport.screen(at: point) ?? NSScreen.screens.first)?.frame else { return 0 }
-        return hypot(screen.width, screen.height)
-    }
-
     static func display(of screen: NSScreen) -> CGDirectDisplayID? {
         (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
     }

@@ -3,11 +3,9 @@ import Foundation
 
 extension LiveAsks {
     enum Event: Equatable {
-        /// The person drew a mark, or picked one of an answer's: it is the note's ink.
+        /// The person placed a pin: it is the note's ink.
         case drew(Mark.ID)
-        /// Esc in the note.
-        case noteDiscarded
-        /// The marks were taken off the screen: erased, picked, a step or a focus stop done, the
+        /// The marks were taken off the screen: picked, a step or a focus stop done, the
         /// marks of a display unplugged, or anything else that leaves. Each loses its roles and its
         /// finish. The asks, and the marks they are about, stay as they are, but an answer with no
         /// marks left ends.

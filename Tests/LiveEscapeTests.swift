@@ -8,8 +8,15 @@ final class LiveEscapeTests: XCTestCase {
 
     func testEscBacksOutOneStepAtATimeInOrder() {
         var state = everything()
-        XCTAssertEqual(LiveEscape.next(state), .discardNote)
+        state.drawingArea = true
+        XCTAssertEqual(LiveEscape.next(state), .cancelArea)
+        state.drawingArea = false
+        XCTAssertEqual(LiveEscape.next(state), .closeField)
         state.note = .none
+        state.pinsUnsent = true
+        state.pointerOnPin = true
+        XCTAssertEqual(LiveEscape.next(state), .discardPins)
+        state.pinsUnsent = false
         let steps: [(LiveEscape.Step, WritableKeyPath<LiveEscape.Snapshot, Bool>)] = [
             (.closeReplyField, \.replyFieldOpen), (.cancelAsk, \.askCanBeCancelled),
             (.endTour, \.tourRunning), (.closeAnswer, \.answerShown), (.clearInk, \.marksShown),
@@ -44,7 +51,7 @@ final class LiveEscapeTests: XCTestCase {
         XCTAssertFalse(LiveEscape.needsPointer(state))
         state.replyFieldOpen = false
         state.note = .hasKeys
-        XCTAssertEqual(LiveEscape.next(state), .discardNote)
+        XCTAssertEqual(LiveEscape.next(state), .closeField)
         XCTAssertFalse(LiveEscape.needsPointer(state))
     }
 
@@ -60,22 +67,47 @@ final class LiveEscapeTests: XCTestCase {
         XCTAssertNil(LiveEscape.next(state))
     }
 
-    func testEscDuringTheHoldCancelsItWhateverElseIsUp() {
+    func testEscDuringTheHoldTakesTheAreaTheFieldAndThePinsBeforeItEndsTheHold() {
         var state = everything()
         state.inking = true
+        state.pinsUnsent = true
         state.pointerOnInk = false
+        state.drawingArea = true
+        XCTAssertEqual(LiveEscape.next(state), .cancelArea)
+        state.drawingArea = false
+        XCTAssertEqual(LiveEscape.next(state), .closeField)
+        state.note = .none
+        XCTAssertEqual(LiveEscape.next(state), .discardPins)
+        state.pinsUnsent = false
         XCTAssertEqual(LiveEscape.next(state), .cancelHold)
         state.note = .withoutKeys
-        XCTAssertEqual(LiveEscape.next(state), .cancelHold, "the early note opened while the chord is held goes with the hold")
+        XCTAssertEqual(LiveEscape.next(state), .cancelHold)
         XCTAssertFalse(LiveEscape.needsPointer(state))
         state.menuOpen = true
+        XCTAssertNil(LiveEscape.next(state))
+    }
+
+    func testUnsentPinsGoOnlyWithThePointerOnOneOnceThePersonHasGoneElsewhere() {
+        var state = LiveEscape.Snapshot(isOn: true, pinsUnsent: true, marksShown: true, pointerOnInk: true)
+        XCTAssertTrue(LiveEscape.needsPointer(state))
+        XCTAssertEqual(LiveEscape.next(state), .clearInk)
+        state.pointerOnPin = true
+        XCTAssertEqual(LiveEscape.next(state), .discardPins)
+        state.pointerOnInk = false
+        state.pointerOnPin = false
+        XCTAssertNil(LiveEscape.next(state))
+        state.justLetGo = true
+        XCTAssertEqual(LiveEscape.next(state), .discardPins)
+        state.note = .withoutKeys
+        state.justLetGo = false
+        state.pointerOnPin = true
         XCTAssertNil(LiveEscape.next(state))
     }
 
     func testRightAfterTheReleaseEscStopsTheNoteOrTheAskWhereverThePointerIs() {
         var state = LiveEscape.Snapshot(isOn: true, justLetGo: true, note: .withoutKeys, askCanBeCancelled: true, tourRunning: true,
                                         answerShown: true, marksShown: true)
-        XCTAssertEqual(LiveEscape.next(state), .discardNote, "a note a menu kept the keys from")
+        XCTAssertEqual(LiveEscape.next(state), .closeField, "a note a menu kept the keys from")
         state.note = .none
         XCTAssertEqual(LiveEscape.next(state), .cancelAsk)
         XCTAssertFalse(LiveEscape.needsPointer(state))
@@ -90,12 +122,12 @@ final class LiveEscapeTests: XCTestCase {
 
     func testWhileListeningGoesOnAfterAReleaseWithNoNoteEscStopsItWhereverThePointerIs() {
         var state = LiveEscape.Snapshot(isOn: true, listeningAfterRelease: true, askCanBeCancelled: true, answerShown: true, marksShown: true)
-        XCTAssertEqual(LiveEscape.next(state), .discardNote)
+        XCTAssertEqual(LiveEscape.next(state), .closeField)
         XCTAssertFalse(LiveEscape.needsPointer(state))
+        state.listeningAfterRelease = false
         state.inking = true
         XCTAssertEqual(LiveEscape.next(state), .cancelHold)
         state.inking = false
-        state.listeningAfterRelease = false
         XCTAssertNil(LiveEscape.next(state))
     }
 

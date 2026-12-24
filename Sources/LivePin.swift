@@ -47,17 +47,19 @@ struct LivePin: Equatable {
         PinTeardrop(number: number, agent: false, tip: tip, orientation: orientation, side: style.side, style: style)
     }
 
+    /// The square the teardrop covers.
+    func square(_ style: PinStyle) -> CGRect { PinTeardrop.square(tip: tip, orientation: orientation, side: style.side) }
+
     /// The rect the teardrop and the area cover, without their light.
     func frame(_ style: PinStyle) -> CGRect {
-        let square = PinTeardrop.square(tip: tip, orientation: orientation, side: style.side)
+        let square = square(style)
         return area.map(square.union) ?? square
     }
 
     /// The pin as `EditorPins` places it.
     func placement(id: Pin.ID, _ style: PinStyle) -> PinPlacement {
-        let square = PinTeardrop.square(tip: tip, orientation: orientation, side: style.side)
-        return PinPlacement(side: style.side, drops: [PinPlacement.Drop(id: id, number: number, maker: .person, resolved: false, answeringAgent: nil,
-                                                                        tip: tip, orientation: orientation, square: square, area: area)])
+        PinPlacement(side: style.side, drops: [PinPlacement.Drop(id: id, number: number, maker: .person, resolved: false, answeringAgent: nil,
+                                                                        tip: tip, orientation: orientation, square: square(style), area: area)])
     }
 }
 

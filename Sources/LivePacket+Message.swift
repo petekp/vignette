@@ -62,10 +62,9 @@ extension LivePacket {
         [app, title.flatMap { $0.isEmpty ? nil : "\"\($0)\"" }].compactMap { $0 }.joined(separator: " ")
     }
 
-    /// The message a session is sent with a live ink note: the person's words, `numbered` when they
-    /// carry the ink's `[n]`, then where they drew. For an ask with no ink, `pointer` is where they
+    /// The message a session is sent with a live ink note: the person's words, then where they drew. For an ask with no ink, `pointer` is where they
     /// asked, given in whole percentages of the picture when it is on it.
-    func sessionLine(note: String, numbered: Bool, pointer: CGPoint?) -> String {
+    func sessionLine(note: String, pointer: CGPoint?) -> String {
         // One line: the plugin's monitor makes each line it prints a message of its own.
         var said = note.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }.joined(separator: " ")
@@ -77,7 +76,6 @@ extension LivePacket {
             let across = percent((pointer.x - frame.minX) / frame.width), down = percent((pointer.y - frame.minY) / frame.height)
             message += " The pointer was at \(across)% across and \(down)% down the picture."
         }
-        if numbered { message += " Each [n] in the words is where the ink numbered n in the picture was drawn as they were said." }
         let covered = alone.flatMap(\.covered).compactMap { numbers[$0] }.sorted()
         if !covered.isEmpty {
             message += " On the screen, a window in front covers the ink numbered \(covered.map(String.init).joined(separator: ", "))."

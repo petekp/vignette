@@ -3,36 +3,41 @@ import AppKit
 // MARK: The note
 
 extension LiveInk {
-    /// Where a note hangs from `mark` before the window's text is known.
+    /// Where the field hangs from the pin on `mark`, clear of the other pins, the answers and the cards in
+    /// Vignette's own stack.
     func firstPlace(beside mark: Mark) -> PopoverPlace? {
         guard let extent = mark.shapeExtent else { return nil }
-        return LiveAnswerLayout.noteHang(LiveNotePopover.placementSize, for: mark, scene: scene(frame: extent, page: nil, text: []))
+        var scene = scene(frame: extent, page: nil, text: [])
+        scene.notes += cardFrames?() ?? []
+        return LiveAnswerLayout.fieldHang(LiveNotePopover.placementSize, for: mark, style: Settings.shared.data.ui.markStyle.pin, scene: scene)
     }
 
-    /// The note hangs by the pointer: it opened on the voice before any ink, and no ink has been
-    /// drawn for it since.
+    /// The note hangs by the pointer: it opened on the voice before any pin, and no pin has been
+    /// placed for it since.
     var noteHangsAtPointer: Bool { note != nil && notePlace != nil && notePlace?.anchor == nil }
 
-    /// Gives the new ink its note, with the keys unless `takingKeys` is false, or, with no new ink,
-    /// opens it by the pointer. A note up already keeps its words, its target and its caret, and moves
-    /// to hang from the newest ink. Answers whether the note took the keys.
+    /// Opens the field on the pin `pins.open` names, with its words and with the keys unless `takingKeys` is
+    /// false, or by the pointer with none. A field up already moves there and keeps its target. Words
+    /// in a note by the pointer become the pin's. Answers whether the field took the keys.
     @discardableResult
     func showNote(takingKeys: Bool = true) -> Bool {
         defer { holdKeyTap() }
-        let mark = newInk.last(where: { $0.shapeExtent != nil })
-        guard let first = mark.map(firstPlace(beside:)) ?? pointerNotePlace() else { return false }
+        let mark = pins.open.flatMap { id in marks.first { $0.id == id } }
+        guard pins.open == nil || mark != nil, let first = mark.map(firstPlace(beside:)) ?? pointerNotePlace() else { return false }
         if let note {
-            // With no new ink, a note on ink of its own stays where it hangs.
             if let mark, notePlace?.anchor != mark.id {
+                let byThePointer = noteHangsAtPointer
                 hang(note, from: mark, at: first, takingKeys: takingKeys)
-                prepare(beside: mark, panel: note)
-                Log.write("[live-ink] note moved to the newest ink")
+                showWords(of: mark.id, in: note, keeping: byThePointer)
+                learnWindow(under: mark, for: note)
+                Log.write("[live-ink] note moved to pin \(pins.entry(mark.id)?.number ?? 0)")
             }
             guard takingKeys else { return false }
             // Taking the keys back lists the targets again (`onKeysBack`).
             note.takeKeys()
             return true
         }
+        holdUsesNote = true
         let offered = lastTarget?.target ?? .responder(noteAgent)
         let panel = LiveNotePopover(at: first, target: offered, facts: noteFacts())
         panel.offer(responders.offers, conversing: responders.conversing)
@@ -44,17 +49,17 @@ extension LiveInk {
         if !responders.unable.isEmpty { checkResponder(responders.unable) }
         // Words by the pointer ask about the window under the point the note hangs from.
         panel.mayAsk = { [weak self] in self.map { !$0.asks.noteInk.isEmpty || $0.noteHangsAtPointer } ?? false }
+        panel.onReturn = { [weak self] command in self?.pressReturn(command: command) }
         panel.onAsk = { [weak self, weak panel] words, target, title in
             guard let self else { return }
-            // Ink drawn while a menu held the note by the pointer is what the note asks about.
-            let byThePointer = self.noteHangsAtPointer && self.asks.noteInk.isEmpty
+            let byThePointer = self.noteHangsAtPointer
+            // A note by the pointer with no words has nothing to ask, and only closes.
+            let pointer = byThePointer ? self.notePlace.map(LiveNotePopover.pointer(hungFrom:)) : nil
             self.stopListening()
             self.letGoOfNotePanel()
             self.lastTarget = LiveNotePopover.Sent(target: target, at: Date())
             let session = target.session.map { (destination: $0, title: title) }
             let note = panel.flatMap { panel in panel.shownPlace.map { (panel: panel, place: $0, tag: panel.tagFrame) } }
-            // A note by the pointer with no words has nothing to ask, and only closes.
-            let pointer = byThePointer ? self.notePlace.map(LiveNotePopover.pointer(hungFrom:)) : nil
             if !(byThePointer && words.isEmpty),
                case .failure = self.ask(words, to: target.agent, sendingTo: session, from: note, at: pointer) { panel?.fadeAway() }
             if byThePointer { self.closeEmpty(fade: LiveMarksLayer.removalFade) }
@@ -70,13 +75,33 @@ extension LiveInk {
         panel.onTyped = { [weak self] in self?.typedInNote() }
         note = panel
         hang(panel, from: mark, at: first, takingKeys: takingKeys)
-        if let mark { prepare(beside: mark, panel: panel) } else { panel.reveal() }
+        panel.reveal()
+        if let mark { learnWindow(under: mark, for: panel) }
         if held == nil { refreshTargets(of: panel) }
-        listen(into: panel)
-        let why = isInking ? (mark == nil ? "the first word was heard" : "the chord is held") : "a menu is still open"
+        if let mark { showWords(of: mark.id, in: panel) } else { listen(into: panel) }
+        let why = mark == nil && isInking ? "the first word was heard" : "a menu is still open"
         Log.write("[live-ink] note open\(mark == nil ? " by the pointer" : "")\(takingKeys ? "" : " without the keys: " + why)")
         return panel.hasKeys
     }
+
+    /// Shows pin `id`'s words in the field that just came to it, and what is said goes there from now, unless
+    /// it has words already. With `keeping`, the field's own words, from by the pointer, become the pin's.
+    private func showWords(of id: Mark.ID, in panel: LiveNotePopover, keeping: Bool = false) {
+        if keeping {
+            let words = panel.content.field.stringValue
+            if typedOver { pins.type(words, on: id) } else { pins.write(words, on: id) }
+        } else {
+            panel.stopListening()
+            panel.put(pins.entry(id)?.words ?? "")
+            typedOver = pins.entry(id)?.hasWords == true
+        }
+        if let listening { spokenTurns.turn(to: typedOver ? nil : id, at: turnedAt.timeIntervalSince(listening.began)) }
+        listen(into: panel)
+        showReturn()
+    }
+
+    /// Says on the field's button what Return does now.
+    func showReturn() { note?.content.returnDoes = pins.button(waiting: waitingPins) }
 
     /// Lists the sessions for the note's target again, so one started since shows up. A target the
     /// person picked by hand stays (`DestinationChoice`).
@@ -114,21 +139,12 @@ extension LiveInk {
         windows.hang(anchor == nil ? nil : note, place: notePlace, takingKeys: takingKeys)
     }
 
-    /// The note goes when its ink does: asked about, taken back, erased, or gone with its window. When
-    /// the ink it hangs from went and other ink of its is left, it moves to hang from the newest of that,
-    /// once the chord is let go. A note by the pointer has no ink yet, and stays.
+    /// The field goes once the pin it was on has gone and none takes its place. A note by the pointer has
+    /// no pin yet, and stays.
     func keepNoteWithItsInk() {
-        guard let note, !noteHangsAtPointer else { return }
-        let ink = noteInk
-        guard let newest = ink.last(where: { $0.shapeExtent != nil }) else {
-            closeNote()
-            Log.write("[live-ink] note closed: its ink is gone")
-            return
-        }
-        guard !isInking, !ink.contains(where: { $0.id == notePlace?.anchor }), let place = firstPlace(beside: newest)
-        else { return }
-        hang(note, from: newest, at: place)
-        Log.write("[live-ink] note moved: the ink it hung from went")
+        guard note != nil, !noteHangsAtPointer, pins.open == nil else { return }
+        closeNote()
+        Log.write("[live-ink] note closed: its pin is gone")
     }
 
     /// The note is no longer this one's to place: it was asked in, and hands over or fades where it is.
@@ -147,37 +163,27 @@ extension LiveInk {
         if byThePointer { closeEmpty(fade: LiveMarksLayer.removalFade) }
     }
 
-    /// Esc stopped an ask, and its ink is the note's again (`LiveAsks.Effect.reopenNote`): the note
-    /// opens on it with the keys and the words the ask carried, or the note up already takes the keys
-    /// and keeps its own words.
-    func reopenNote(_ words: String) {
-        let opening = note == nil
-        showNote()
-        guard let note else { return }
-        if opening || note.isEmpty {
-            note.put(words)
-            typedOver = true
+    /// Esc in the field: it closes, and a pin without words goes with it. While the chord is held, what is
+    /// said next waits for the next pin.
+    func closeField() {
+        keepWords()
+        let isOnPin = pins.open != nil
+        let gone = pins.closeField()
+        if isInking, isOnPin, let listening {
+            spokenTurns.turn(to: nil, at: Date().timeIntervalSince(listening.began))
+        } else {
+            stopListening()
         }
-        Log.write("[live-ink] note reopened words=\(words.split(whereSeparator: \.isWhitespace).count)")
-    }
-
-    /// Esc in the note: the note goes, with what was said for it and its ink, all the ink no ask has
-    /// been about. Ink an ask was about stays.
-    func discardNote() {
         closeNote()
-        stopListening()
-        let before = marks.count
-        run(asks.reduce(.noteDiscarded))
-        showMarks()
+        drop(gone.map { [$0] } ?? [])
         closeEmpty(fade: LiveMarksLayer.removalFade)
-        Log.write("[live-ink] note discarded marks=\(before - marks.count)")
     }
 
-    /// The stack or the annotator is coming up under the raised overlays: inking stops, the stroke
-    /// under way is dropped, and the chord must be pressed again to ink. The note hides, with its words,
+    /// The stack or the annotator is coming up under the raised overlays: inking stops, the area
+    /// being drawn goes, and the chord must be pressed again to ink. The note hides, with its words,
     /// until they are gone (`bringNoteBack`); a note by the pointer closes.
     func standAside() {
-        // A note by the pointer has no ink to come back with, and would come back without the keys.
+        // A note by the pointer has no pin to come back with, and would come back without the keys.
         if noteHangsAtPointer { closeNote() }
         if let note, !note.standsAside {
             note.standAside(true)
@@ -214,13 +220,13 @@ extension LiveInk {
     /// pointer, without the keys, so the words show as they are said. A menu still open waits for the
     /// release, which closes it first.
     func showNoteOnTheVoice() {
-        guard note == nil, isInking, listening != nil, releaseWatch == nil, LiveMenus.open().isEmpty else { return }
+        guard note == nil, pins.open == nil, isInking, listening != nil, releaseWatch == nil, LiveMenus.open().isEmpty else { return }
         showNote(takingKeys: false)
     }
 
-    /// The pointer moved to `pointer` while the chord is held, or the pen did. A note by the pointer
+    /// The pointer moved to `pointer` while the chord is held. A note by the pointer
     /// that it comes near moves out of its way, on a spring, so it never sits where the person is
-    /// about to draw.
+    /// about to place a pin.
     func noteMayMove(from pointer: CGPoint) {
         guard isInking, noteHangsAtPointer, let note, let place = notePlace else { return }
         let clearance = Settings.shared.data.ui.liveInkNoteClearance

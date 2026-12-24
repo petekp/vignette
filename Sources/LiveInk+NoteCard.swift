@@ -24,7 +24,7 @@ extension LiveInk {
     }
 
     /// The card for ask `id`, the message its session is sent, and the marks that leave the window with it.
-    func noteCard(_ packet: LivePacket, words: String, spoken: (words: [SpokenWord], began: Date)?, about: Set<Mark.ID>, at spot: CGRect?,
+    func noteCard(_ packet: LivePacket, words: String, about: Set<Mark.ID>, at spot: CGRect?,
                   for id: LiveAsks.Ask.ID) -> (card: NoteCard, message: String, placed: Set<Mark.ID>) {
         let pins = marks.filter { about.contains($0.id) && $0.livePin != nil }
         if !pins.isEmpty {
@@ -36,9 +36,8 @@ extension LiveInk {
                                 window: packet.windowID, ink: box, before: LiveNoteCards.before(packet, ink: box))
             return (card, packet.sessionLine(pins: pins), Set(pins.map(\.id)))
         }
-        let numbered = numberedNote(spoken, packet: packet)
         let pointer = asks.ask(id)?.spot
-        let message = packet.sessionLine(note: numbered ?? words, numbered: numbered != nil, pointer: pointer)
+        let message = packet.sessionLine(note: words, pointer: pointer)
         // The same ink the picture has, so the card holds what the session sees and what leaves the window.
         let person = asks.drawnInk(ink.filter { packet.frame.intersects($0.shapeExtent ?? .null) }, for: id)
         let note = noteMark(words, about: about, packet: packet, at: spot)
