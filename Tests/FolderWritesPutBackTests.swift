@@ -15,7 +15,7 @@ final class FolderWritesPutBackTests: XCTestCase {
         writes = FolderWrites(trash: { $0 }, moves: FolderWrites.Moves(run: { $0() }), now: { 10 })
         writes.callbacks = FolderWrites.Callbacks(
             folder: { [unowned self] in folder },
-            removeCards: { [unowned self] in removedCards += $0.map(\.url) })
+            removeCards: { [unowned self] shots, _ in removedCards += shots.map(\.url) })
     }
 
     override func tearDown() async throws {

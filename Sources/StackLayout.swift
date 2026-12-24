@@ -177,10 +177,12 @@ struct StackLayout {
     /// the newest card rests on the Dock's top edge plus the margin, the way it rests on the
     /// screen's bottom edge plus the margin without one.
     func cardFrame(index: Int, cards: [NSSize], panelFrame: NSRect, scroll: CGFloat, safeBottom: CGFloat) -> NSRect {
-        var y = panelFrame.minY + inset + safeBottom - scroll
-        for i in 0..<index { y += cards[i].height + spacing }
-        let size = cards[index]
-        return NSRect(x: panelFrame.maxX - inset - size.width, y: y, width: size.width, height: size.height)
+        cardFrame(cards[index], bottom: cardSpan(index: index, cards: cards).bottom, panelFrame: panelFrame, scroll: scroll, safeBottom: safeBottom)
+    }
+
+    /// The same for a card of `size` whose span (`cardSpans`) starts at `bottom`.
+    func cardFrame(_ size: NSSize, bottom: CGFloat, panelFrame: NSRect, scroll: CGFloat, safeBottom: CGFloat) -> NSRect {
+        NSRect(x: panelFrame.maxX - inset - size.width, y: panelFrame.minY + inset + safeBottom - scroll + bottom, width: size.width, height: size.height)
     }
 
     /// Where a card of `size` rests as the lone thumbnail, whether or not the panel is up.
@@ -223,9 +225,17 @@ struct StackLayout {
 
     /// Distance from the column bottom to the bottom and top of card `index`.
     func cardSpan(index: Int, cards: [NSSize]) -> (bottom: CGFloat, top: CGFloat) {
-        var y: CGFloat = 0
-        for i in 0..<index { y += cards[i].height + spacing }
-        return (y, y + cards[index].height)
+        let bottom = cards[..<index].reduce(0) { $0 + $1.height + spacing }
+        return (bottom, bottom + cards[index].height)
+    }
+
+    /// `cardSpan` of every card, found in one walk up the column.
+    func cardSpans(_ cards: [NSSize]) -> [(bottom: CGFloat, top: CGFloat)] {
+        var next: CGFloat = 0
+        return cards.map { card in
+            defer { next += card.height + spacing }
+            return (next, next + card.height)
+        }
     }
 
     /// Where the selection strip sits. Distances are measured from the column's bottom-right

@@ -50,7 +50,7 @@ final class DecisionRailTests: XCTestCase {
         XCTAssertEqual(rail.picked?.destructive, true)
 
         let sentAt = Date(timeIntervalSince1970: 600)
-        var after = DecisionRail(card: try card(), sent: [.init(options: ["none"], destructive: true, at: sentAt)])
+        var after = DecisionRail(card: try card(), sent: [.init(options: ["none"], at: sentAt)])
         let none = try XCTUnwrap(after.question.options.last)
         XCTAssertTrue(after.isLocked(none))
         XCTAssertEqual(after.sentAt(none), sentAt)
@@ -61,7 +61,7 @@ final class DecisionRailTests: XCTestCase {
 
     func testAPickAfterAnEarlierSendGoesAgainAndSaysWhatItReplaces() throws {
         let first = Date(timeIntervalSince1970: 600)
-        var rail = DecisionRail(card: try card(), sent: [.init(options: ["corner"], destructive: false, at: first)])
+        var rail = DecisionRail(card: try card(), sent: [.init(options: ["corner"], at: first)])
         rail.stage("pill")
         XCTAssertEqual(rail.sendTitle, "Send again")
         let picked = try XCTUnwrap(rail.picked)
@@ -96,7 +96,7 @@ final class DecisionRailTests: XCTestCase {
     func testAPickSentBeforeTheQuestionWasAskedAnsweredAnotherQuestion() throws {
         var asked = try card()
         asked.asked = Date(timeIntervalSince1970: 1000)
-        var rail = DecisionRail(card: asked, sent: [.init(options: ["none"], destructive: true, at: Date(timeIntervalSince1970: 600))])
+        var rail = DecisionRail(card: asked, sent: [.init(options: ["none"], at: Date(timeIntervalSince1970: 600))])
         XCTAssertFalse(rail.isLocked(try XCTUnwrap(rail.question.options.last)))
         rail.stage("pill")
         XCTAssertEqual(rail.sendTitle, "Send Pill")

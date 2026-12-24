@@ -130,12 +130,9 @@ final class ScreenshotRequests {
     /// and the recovery copy is not used to put the file back.
     func fileRemoved(_ shot: Screenshot) {
         cancelSendsInGrace(of: shot.key)
-        let url = shot.url.standardizedFileURL
-        guard var reply = replies.values.first(where: { $0.stage == .published && !$0.deleted && $0.publishedURL == url })
-        else { return }
-        let id = reply.id
+        guard var reply = keptReply(at: shot.url.standardizedFileURL) else { return }
         reply.deleted = true
-        replies[id] = reply
+        replies[reply.id] = reply
         try? write(reply)
         Log.write("[reply] removed \(reply.fileName)")
     }
@@ -146,7 +143,7 @@ final class ScreenshotRequests {
         for record in requests.values where record.status == .cleared {
             cleanup(record.id, replies: byRequest[record.id] ?? [], inventory: inventory)
         }
-        for (id, reply) in replies where reply.stage == .published && !reply.deleted {
+        for (id, reply) in replies where reply.stage == .published && !reply.deleted && !inventory.names.contains(reply.publishedName) {
             guard publishedAt[id, default: 0] <= inventory.observedAt, let url = reply.publishedURL,
                   inventory.confirmsAbsence(of: url) else { continue }
             fileRemoved(shot(at: url))
@@ -388,6 +385,8 @@ final class ScreenshotRequests {
     func grace(of request: String) -> SendNotice.Grace? {
         sendGrace.wait(of: request).map { SendNotice.Grace(deadline: $0.deadline, length: $0.length) }
     }
+
+    var requestsInGrace: [String] { Array(sendGrace.waiting.keys) }
 
     /// Quit: hands every waiting send to its client now and waits up to `limit` for the answers,
     /// since quitting is not a retraction and the process ends right after. Records what came back

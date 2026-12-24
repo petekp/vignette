@@ -187,6 +187,8 @@ extension ScreenshotRequests {
 
         /// Where the published file is now.
         var publishedURL: URL? { renamedTo?.standardizedFileURL ?? outputURL }
+        /// The name in `publishedURL`.
+        var publishedName: String { renamedTo?.lastPathComponent ?? fileName }
 
         var publication: ReplyProtocol.Receipt.Publication {
             if deleted { return .removed }

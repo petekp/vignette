@@ -5,8 +5,8 @@ extension ThumbnailController {
     func connectTimeline() {
         timeline.cards = UndoTimeline.Cards(
             column: { [unowned self] in visible ? model.cards.map(\.shot.key) : [] },
-            putBack: { [unowned self] shots, column in putBack(shots, in: column) },
-            bringBack: { [unowned self] shots, column in bringBack(shots, in: column) },
+            putBack: { [unowned self] in putBack($0, in: $1, peeled: $2) },
+            bringBack: { [unowned self] in bringBack($0, in: $1, peeled: $2) },
             takeOut: { [unowned self] in remove($0) },
             draw: { [unowned self] in draw($0) },
             isStack: { [unowned self] in keys.isStack })
@@ -14,8 +14,8 @@ extension ThumbnailController {
 
     /// Cards that left for files that could not move to the Trash. They come back to the open stack
     /// where they were, and otherwise to the corner, as a capture's card comes in.
-    private func bringBack(_ shots: [Screenshot], in column: [ScreenshotKey]) {
-        guard !visible || !model.isStack else { return putBack(shots, in: column) }
+    private func bringBack(_ shots: [Screenshot], in column: [ScreenshotKey], peeled: Bool) {
+        guard !visible || !model.isStack else { return putBack(shots, in: column, peeled: peeled) }
         // Cards that are sliding out with the panel are still in the column.
         let urls = Set(shots.map(\.url))
         if visible { removeCards { urls.contains($0.shot.url) } }

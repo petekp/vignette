@@ -21,9 +21,9 @@ extension UndoTimeline {
 
     /// What a step does to the watch folder: `FolderWrites` in the app.
     struct Files {
-        /// Takes the files' cards out of the corner and moves the files to the Trash. `done` comes once
-        /// they have moved, with the ones that went and the ones that could not.
-        var trash: ([Screenshot], _ done: @escaping (_ trashed: [FolderWrites.Trashed], _ failed: [Screenshot]) -> Void) -> Void = { _, done in done([], []) }
+        /// Takes the files' cards out of the corner, peeling them when it `peels`, and moves the files to
+        /// the Trash. `done` comes once they have moved, with the ones that went and the ones that could not.
+        var trash: ([Screenshot], _ peels: Bool, _ done: @escaping (_ trashed: [FolderWrites.Trashed], _ failed: [Screenshot]) -> Void) -> Void = { _, _, done in done([], []) }
         /// Moves them back to the folder. `done` gets the ones that came back, and why each other did not.
         var putBack: ([FolderWrites.Trashed], _ done: @escaping (_ back: [Screenshot], _ failed: [String]) -> Void) -> Void = { _, done in done([], []) }
         /// Whether a screenshot is in the folder to stay: one on its way to the Trash is not.
@@ -42,10 +42,11 @@ extension UndoTimeline {
     struct Cards {
         /// The files the open stack shows, newest first, or none when it is closed.
         var column: () -> [ScreenshotKey] = { [] }
-        /// Puts the cards of files back in the open stack, each where it was in `column`.
-        var putBack: ([Screenshot], _ column: [ScreenshotKey]) -> Void = { _, _ in }
+        /// Puts the cards of files back in the open stack, each where it was in `column`, with their
+        /// peeled pictures when a Delete took them.
+        var putBack: ([Screenshot], _ column: [ScreenshotKey], _ peeled: Bool) -> Void = { _, _, _ in }
         /// Brings back the cards of files that did not move to the Trash, each where it was in `column`.
-        var bringBack: ([Screenshot], _ column: [ScreenshotKey]) -> Void = { _, _ in }
+        var bringBack: ([Screenshot], _ column: [ScreenshotKey], _ peeled: Bool) -> Void = { _, _, _ in }
         /// Takes the cards of files out of the open stack, leaving the files where they are.
         var takeOut: ([Screenshot]) -> Void = { _ in }
         /// Opens a screenshot in the annotator, on the flights a click on its card starts, or with nil

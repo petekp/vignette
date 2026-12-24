@@ -39,7 +39,9 @@ struct LiftParts: VectorArithmetic {
     var left = SIMD4<Double>(repeating: 0)
 
     static let zero = LiftParts()
-    var magnitudeSquared: Double { (left * left).sum() }
+    /// SwiftUI ends a spring once this is small, and draws the rest of the way in one frame. A whole
+    /// lift can be hundreds of points, so it counts as a thousand here and what is left is too small to see.
+    var magnitudeSquared: Double { (left * left).sum() * 1_000_000 }
     mutating func scale(by factor: Double) { left *= factor }
     static func + (a: LiftParts, b: LiftParts) -> LiftParts { LiftParts(left: a.left + b.left) }
     static func - (a: LiftParts, b: LiftParts) -> LiftParts { LiftParts(left: a.left - b.left) }

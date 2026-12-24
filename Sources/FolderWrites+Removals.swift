@@ -13,14 +13,19 @@ extension FolderWrites {
     /// Moves the files to the Trash. Their cards leave and what is held to be sent from them is
     /// cancelled at once, and the files follow in `moves`. Once
     /// they have moved, their drawings and reply records go, and `done` gets the ones that went, with
-    /// where each went, and the ones that did not, which keep theirs.
-    func trash(_ shots: [Screenshot], done: @escaping (_ trashed: [Trashed], _ failed: [Screenshot]) -> Void = { _, _ in }) {
+    /// where each went, and the ones that did not, which keep theirs. A file waits its turn, and stays when
+    /// another has its name by then. With `peels`, the cards peel off.
+    func trash(_ shots: [Screenshot], peels: Bool = false, done: @escaping (_ trashed: [Trashed], _ failed: [Screenshot]) -> Void = { _, _ in }) {
         leaving += shots.map(\.key)
-        if !shots.isEmpty { callbacks.removeCards(shots) }
+        if !shots.isEmpty { callbacks.removeCards(shots, peels) }
         shots.forEach(callbacks.cancelHeld)
         let trashItem = trashItem
         moves.add(shots.map { shot in
-            { @Sendable () -> Result<Trashed, NotMoved> in
+            let asked = FileIdentity(of: shot)
+            return { @Sendable () -> Result<Trashed, NotMoved> in
+                guard FileIdentity(of: shot) == asked else {
+                    return .failure(NotMoved(shot: shot, why: "it has changed since the delete"))
+                }
                 do { return .success(Trashed(shot: shot, inTrash: try trashItem(shot.url))) }
                 catch { return .failure(NotMoved(shot: shot, why: error.localizedDescription)) }
             }
@@ -85,7 +90,7 @@ extension FolderWrites {
         let moving = keys.filter(isMoving)
         deferredRemovals.formUnion(moving)
         let keys = keys.filter { !moving.contains($0) }
-        let removed = keys.filter { inventory.confirmsAbsence(of: $0.url) }
+        let removed = keys.filter { inventory.confirmsAbsence(of: $0) }
         if removed.count != keys.count {
             // The watcher already advanced its inventory. Keep suppressed removals until a
             // later listing observes their presence or confirms their absence.
@@ -134,7 +139,7 @@ extension FolderWrites {
         rename(renames, observedAt: inventory.observedAt)
         callbacks.sweepDrawings(inventory)
         callbacks.reconcileRequests(inventory)
-        let deferred = deferredRemovals.filter { !isMoving($0) && inventory.confirmsAbsence(of: $0.url) }
+        let deferred = deferredRemovals.filter { !isMoving($0) && inventory.confirmsAbsence(of: $0) }
         if !deferred.isEmpty { left(deferred.map(Screenshot.init(key:)), observedAt: inventory.observedAt) }
         let folder = inventory.folder.standardizedFileURL
         deferredRemovals = deferredRemovals.filter {
@@ -145,7 +150,7 @@ extension FolderWrites {
 
     /// Files gone from the folder: their cards, their drawings and any reply records go with them.
     func left(_ shots: [Screenshot], observedAt: TimeInterval) {
-        callbacks.removeCards(shots)
+        callbacks.removeCards(shots, false)
         forget(shots, observedAt: observedAt)
     }
 
@@ -153,7 +158,7 @@ extension FolderWrites {
     private func forget(_ shots: [Screenshot], observedAt: TimeInterval) {
         pendingPutBacks.subtract(shots.map(\.key))
         callbacks.removeDrawings(shots.map(\.key), observedAt)
-        for shot in shots { callbacks.fileRemoved(shot) }
+        callbacks.filesRemoved(shots)
     }
 }
 

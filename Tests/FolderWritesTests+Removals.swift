@@ -92,8 +92,8 @@ extension FolderWritesTests {
         let b = try source("b.png", in: folder)
         trashFailsFor = "b.png"
         var failed: [Screenshot] = []
-        writes.trash([Screenshot(key: a.screenshotKey), Screenshot(key: b.screenshotKey)]) { failed = $1 }
-        XCTAssertEqual(events, [.removeCards([a, b]), .removeDrawings([a.screenshotKey], .infinity), .fileRemoved(a)])
+        writes.trash([Screenshot(key: a.screenshotKey), Screenshot(key: b.screenshotKey)], peels: true) { failed = $1 }
+        XCTAssertEqual(events, [.removeCards([a, b], peels: true), .removeDrawings([a.screenshotKey], .infinity), .fileRemoved(a)])
         XCTAssertEqual(failed.map(\.url), [b])
         XCTAssertTrue(FileManager.default.fileExists(atPath: b.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: a.path))
@@ -118,6 +118,20 @@ extension FolderWritesTests {
         events = []
         writes.listed(try inventory(observedAt: 21))
         XCTAssertEqual(events, settled(21))
+    }
+
+    func testADeleteThatWaitedLeavesANewFileThatTookTheNameAlone() throws {
+        let a = try source("a.png", in: folder), b = folder.appendingPathComponent("b.png")
+        holdsMoves = true
+        var trashed: [Screenshot] = [], failed: [Screenshot] = []
+        writes.trash([Screenshot(key: a.screenshotKey)]) { (trashed, failed) = ($0.map(\.shot), $1) }
+        try FileManager.default.moveItem(at: a, to: b)
+        try png(8).write(to: a)
+        held.removeFirst()()
+        XCTAssertEqual(try listing(), ["a.png", "b.png"])
+        XCTAssertEqual(trashed.map(\.url), [])
+        XCTAssertEqual(failed.map(\.url), [a])
+        XCTAssertEqual(events, [.removeCards([a])])
     }
 
     /// Catches a report held back for a move that then failed never being settled.

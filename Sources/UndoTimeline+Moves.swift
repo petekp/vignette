@@ -228,7 +228,7 @@ extension UndoTimeline {
             end(run) {
                 guard !back.isEmpty else { return refuse(.moveToTrash, failed.joined(separator: "; ")) }
                 log(.moveToTrash, "put back \(names(back))", failed)
-                changeCards(deletes: true) { cards.putBack(back.map(\.shot), keys(column)) }
+                cards.putBack(back.map(\.shot), keys(column), true)
                 record(.moveToTrash, .trashAgain(back))
             }
         }
@@ -241,7 +241,7 @@ extension UndoTimeline {
         }
         guard !shots.isEmpty else { return end(run) { refuse(.moveToTrash, lost.joined(separator: "; ")) } }
         let column = columnBeforeMoves()
-        moveToTrash(shots, column: column, deletes: true) { [self] removal in
+        moveToTrash(shots, column: column, peels: true) { [self] removal in
             end(run) {
                 guard !removal.gone.isEmpty else { return refuse(.moveToTrash, "none of \(names(shots)) is in the folder") }
                 log(.moveToTrash, names(removal.gone.map(\.file)), lost)
@@ -255,7 +255,7 @@ extension UndoTimeline {
                           in run: Run) {
         let column = cards.column().map(file(named:))
         let pieces = recordedPieces.filter(isInFolder)
-        if !pieces.isEmpty { cards.putBack(pieces.map(\.shot), keys(recordedColumn)) }
+        if !pieces.isEmpty { cards.putBack(pieces.map(\.shot), keys(recordedColumn), false) }
         let lost = whyLost(stitch)
         func finish(_ inTrash: Gone?) {
             end(run) {
@@ -269,7 +269,7 @@ extension UndoTimeline {
             }
         }
         guard lost == nil else { return finish(nil) }
-        moveToTrash([stitch], column: column, deletes: false) { finish($0.gone.first) }
+        moveToTrash([stitch], column: column, peels: false) { finish($0.gone.first) }
     }
 
     private func restitch(_ trashed: Gone, pieces recordedPieces: [TrackedFile], column recordedColumn: [TrackedFile], in run: Run) {
@@ -277,7 +277,7 @@ extension UndoTimeline {
             end(run) {
                 let column = cards.column().map(file(named:))
                 guard let stitch = back.first else { return refuse(.stitch, failed.joined(separator: "; ")) }
-                cards.putBack(back.map(\.shot), keys(recordedColumn))
+                cards.putBack(back.map(\.shot), keys(recordedColumn), false)
                 let shown = Set(cards.column())
                 let pieces = recordedPieces.filter { hasItsName($0) && shown.contains($0.key) }
                 if !pieces.isEmpty { cards.takeOut(pieces.map(\.shot)) }
@@ -302,25 +302,24 @@ extension UndoTimeline {
     }
 
     /// Each drawing is read before its file goes, since the drawing is forgotten once the file has
-    /// left. A file that stays has its card, if `column` had one, brought back.
+    /// left. A file that stays has its card, if `column` had one, brought back. A Delete's cards peel;
+    /// Stitch's do not.
     @discardableResult
-    func moveToTrash(_ asked: [TrackedFile], column: [TrackedFile], deletes: Bool, then: @escaping (Removal) -> Void) -> Removal {
+    func moveToTrash(_ asked: [TrackedFile], column: [TrackedFile], peels: Bool, then: @escaping (Removal) -> Void) -> Removal {
         let asked = asked.map { (file: $0, shot: $0.shot, identity: files.identity($0.shot), saved: files.saved($0.shot)) }
         let removal = Removal(column: column)
         lastRemoval = removal
-        changeCards(deletes: deletes) {
-            files.trash(asked.map(\.shot)) { [self] trashed, _ in
-                removal.gone = trashed.compactMap { one in
-                    asked.first { $0.shot.key == one.shot.key }.map { was in
-                        went(was.file, as: one.shot.key, was.identity)
-                        return Gone(file: was.file, trashed: one, saved: was.saved)
-                    }
+        files.trash(asked.map(\.shot), peels) { [self] trashed, _ in
+            removal.gone = trashed.compactMap { one in
+                asked.first { $0.shot.key == one.shot.key }.map { was in
+                    went(was.file, as: one.shot.key, was.identity)
+                    return Gone(file: was.file, trashed: one, saved: was.saved)
                 }
-                removal.isMoving = false
-                let staying = asked.map(\.file).filter { file in column.contains { $0 === file } && isInFolder(file) }
-                if !staying.isEmpty { changeCards(deletes: deletes) { cards.bringBack(staying.map(\.shot), keys(column)) } }
-                then(removal)
             }
+            removal.isMoving = false
+            let staying = asked.map(\.file).filter { file in column.contains { $0 === file } && isInFolder(file) }
+            if !staying.isEmpty { cards.bringBack(staying.map(\.shot), keys(column), peels) }
+            then(removal)
         }
         return removal
     }

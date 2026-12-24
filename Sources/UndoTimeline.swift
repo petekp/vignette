@@ -40,9 +40,6 @@ final class UndoTimeline {
     var movedEditor: Run?
     /// The files last sent to the Trash, while a step still holds them.
     weak var lastRemoval: Removal?
-    /// A Delete, its Undo or its Redo is changing the cards now, which peel (`docs/rules/peel.md`).
-    /// Stitch's changes to them do not.
-    private(set) var isDeleting = false
     /// The files in the folder the timeline has met, by their names now (`UndoTimeline+Tracking.swift`).
     var inFolder: [ScreenshotKey: TrackedFile] = [:]
     /// Files a step moved to the Trash, by the names they left with.
@@ -76,7 +73,7 @@ final class UndoTimeline {
     /// away when none did.
     func trash(_ shots: [Screenshot]) {
         let column = columnBeforeMoves()
-        let removal = moveToTrash(shots.map { file(named: $0.key) }, column: column, deletes: true) { [weak self] in self?.settled($0) }
+        let removal = moveToTrash(shots.map { file(named: $0.key) }, column: column, peels: true) { [weak self] in self?.settled($0) }
         guard removal.isMoving || !removal.gone.isEmpty else { return }
         record(.moveToTrash, .putBack(removal, column: column))
     }
@@ -135,13 +132,6 @@ final class UndoTimeline {
         }
         guard asked == nil, let left = leaving, isInFolder(left.file) else { return }
         push(Step(name: .closeDrawing, action: .draw, editor: nil, then: left))
-    }
-
-    func changeCards(deletes: Bool, _ change: () -> Void) {
-        let was = isDeleting
-        isDeleting = deletes
-        change()
-        isDeleting = was
     }
 
     // MARK: Keys and menu

@@ -16,7 +16,7 @@ Moves files on one serial queue, in the order asked for, while the main thread g
 |---|---|---|---|
 | any | `trash` | keys in `leaving` | cards leave, sends in their grace and held comments are cancelled (`cancelHeld`); the moves are queued (`FolderWrites.Moves`) |
 | key in `leaving` or `returning` | `removed` | in `deferredRemovals` | —; `listed` passes over it |
-| key in `leaving` | its move done, the file went | out of `leaving`, `deferredRemovals` and `pendingPutBacks` | drawings (`.infinity`), `fileRemoved`, the `[trash]` line once for the batch |
+| key in `leaving` | its move done, the file went | out of `leaving`, `deferredRemovals` and `pendingPutBacks` | drawings (`.infinity`), `filesRemoved`, the `[trash]` line once for the batch |
 | key in `leaving` | its move done, the file stayed | out of `leaving` | the drawing stays, `UndoTimeline` brings the card back; a rescan asked if a removal was held back |
 | any | `putBack` | keys in `returning` and `pendingPutBacks` | `UndoTimeline` has written the drawings (`Drawings.restore`); the moves are queued |
 | key in `returning` | its move done | out of `returning`, `writtenAt` set; out of `pendingPutBacks` if it failed | `UndoTimeline` settles the drawing and brings back the card; if it failed and another file arrived by its name, that file's card comes up |
