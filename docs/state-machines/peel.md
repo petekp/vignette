@@ -26,7 +26,7 @@ A deleted card's place in the drawn column. It is not in `cards`, so no key or a
 
 Owner: `PeelSheets` (`PeelSheets.swift`), driven by `PeelStage` (`PeelStage.swift`). Tests: `PeelMotionTests`.
 
-**States**: `phase` (`covering`, `moving`, `landed`), and in `run` which way it moves (`leaving` or `returning`). Before a sheet exists its picture is being made (`PeelMaterials`), and `cancel` ends that.
+**States**: `phase` (`covering`, `moving`, `landing`, `landed`), and in `run` which way it moves (`leaving` or `returning`). Before a sheet exists its picture is being made (`PeelMaterials`), and `cancel` ends that.
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
@@ -38,9 +38,11 @@ Owner: `PeelSheets` (`PeelSheets.swift`), driven by `PeelStage` (`PeelStage.swif
 | leaving | Undo | returning, from its place and speed | the slot opens if it had closed |
 | none | Undo after it has gone (`comeIn`) | returning, from past the edge | — |
 | returning | deleted again (`leaveAgain`) | leaving, from its place and speed | — |
-| returning | flat on its slot | `landed` | the slot draws the card again |
+| returning | flat on its slot | `landing` | a change waits for the next frame |
+| `landing` | that frame is handed over (`land`) | `landed` | the slot draws the card again |
+| `landing` | deleted again (`leaveAgain`) | leaving, from flat | the change that waited does nothing |
 | `landed` | three frames after that card was handed over | none | `gone` |
-| returning | the annotator opens the card (`giveUp`) | none | the card's image comes from past the edge |
+| returning or `landing` | the annotator opens the card (`giveUp`) | none | the card's image comes from past the edge |
 | any | `drop` | none, or loose ones go on with `keepsLoose` | — |
 
 **Invariants**

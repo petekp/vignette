@@ -240,6 +240,21 @@ final class PeelStackTests: XCTestCase {
         assertAtRest(3)
     }
 
+    func testDeletingAgainAsTheSheetLandsPeelsTheCardOffAgain() throws {
+        try skipWithoutSheets()
+        try open(4)
+        delete(1)
+        run(1)
+        controller.timeline.undo()
+        run(1.2) { controller.peels.sheets.sheets.contains { $0.phase == .landing } }
+        let returned = try XCTUnwrap(controller.peels.sheets.sheets.first)
+        controller.timeline.redo()
+        XCTAssertEqual(controller.peels.sheets.sheet(of: returned.key)?.run.isLeaving, true)
+        XCTAssertEqual(controller.model.gaps.count, 1)
+        run(1.4)
+        assertAtRest(3)
+    }
+
     func testTheStackClosesOnceItsLastSheetsHaveLifted() throws {
         try open(3)
         delete(0, 1, 2)

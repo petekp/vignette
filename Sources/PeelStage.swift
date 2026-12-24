@@ -56,7 +56,7 @@ final class PeelStage: NSObject {
     var isBusy: Bool { !sheets.isEmpty || materials.isMaking }
     /// The cards whose sheets are on their way back to a slot.
     var returning: Set<UUID> {
-        materials.returning.union(sheets.sheets.filter { $0.phase == .moving && !$0.run.isLeaving }.map(\.card))
+        materials.returning.union(sheets.sheets.filter(\.isReturning).map(\.card))
     }
     /// A sheet holds its slot, or one that will is being made.
     var holdsSlots: Bool { sheets.holdsSlot(at: now) || materials.isMakingLeaving }
@@ -325,9 +325,8 @@ final class PeelStage: NSObject {
         last = time
         let hasPiece = !waiting.isEmpty
         if sheets.isCovering { waitForCover(at: time) }
-        // A sheet over a card that draws itself again stays until that card has reached the screen.
-        let events = sheets.step(to: time, from: before, settles: changes.isEmpty && surface?.isHandingOver != true)
-        for id in events.landed { changes.append(PeelPlayer.Change { [self] _ in landed(id) }) }
+        let events = sheets.step(to: time, from: before)
+        for id in events.landed { changes.append(PeelPlayer.Change { [self] _ in if sheets.land(id) { landed(id) } }) }
         for key in events.gone where sheets.sheet(of: key) == nil { materials.remove(key) }
         if sheets.isEmpty {
             makeChanges(drawn: false)
