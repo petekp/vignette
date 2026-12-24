@@ -12,7 +12,7 @@ final class FolderWritesPutBackTests: XCTestCase {
         base = FileManager.default.temporaryDirectory.appendingPathComponent("vignette-put-back-\(UUID().uuidString)")
         folder = base.appendingPathComponent("folder")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        writes = FolderWrites(trash: { $0 }, now: { 10 })
+        writes = FolderWrites(trash: { $0 }, moves: FolderWrites.Moves(run: { $0() }), now: { 10 })
         writes.callbacks = FolderWrites.Callbacks(
             folder: { [unowned self] in folder },
             removeCards: { [unowned self] in removedCards += $0.map(\.url) })
@@ -36,7 +36,8 @@ final class FolderWritesPutBackTests: XCTestCase {
         let a = folder.appendingPathComponent("a.png")
         let b = try file("b.png", in: folder)
 
-        let (back, failed) = writes.putBack([try inTrash(a), try inTrash(b)])
+        var back: [Screenshot] = [], failed: [String] = []
+        writes.putBack([try inTrash(a), try inTrash(b)]) { (back, failed) = ($0, $1) }
         XCTAssertEqual(back.map(\.url), [a])
         XCTAssertEqual(failed.count, 1)
         XCTAssertTrue(FileManager.default.fileExists(atPath: a.path))

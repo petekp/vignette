@@ -6,7 +6,7 @@
   between those the editor's own steps on the screenshot open then. Delete and Stitch make a step whatever asked for them: the stack's
   hand, or a `vignette://trash` or `vignette://stitch` from a script. Undoing Delete puts each file
   back from the Trash with its drawing, its message and its history, which the Trash does not keep, and its card back where it
-  was in the column. Its agent, its title and its Sent tab are extended attributes, so they travel
+  was in the column, as its picture comes back in and lies down there (`docs/rules/peel.md`). Its agent, its title and its Sent tab are extended attributes, so they travel
   with the file. A send still in its grace when the file went stays cancelled, and an agent reply's
   record stays marked removed. Undoing Stitch moves the stitched file to the Trash and brings back
   the cards it took out of the column; redoing it puts the file back and takes them out again.
@@ -14,6 +14,12 @@
   change no file the stack owns, so they make no step, and Don't send is already the undo of a
   send. No stack action renames a file. A rename in Finder is Finder's to undo, and the steps follow
   it to the new name.
+- A step acts on the file it was recorded for, and never on another that has taken a name it had. So a
+  step holds the file (`UndoTimeline.TrackedFile`), whose name a rename changes, and never a name to look
+  up later. A file in the Trash keeps the name it left with, whatever happens to a file of that name in
+  the folder. Its size and date when it went tell it from that file, so one that Finder puts back is
+  met again with its steps. The timeline hears of renames only. When another app deletes a file and a
+  new one takes its name, only opening it again and redoing its Delete tell the two apart (`FileIdentity`).
 - The timeline keeps its own two lists of steps, since choosing between the editor's step and its
   own needs the next step's screenshot, which an `UndoManager` does not show. `validateMenuItem`
   on the stack's panel and on the editor names the step ("Undo Move to Trash", "Undo Close
@@ -73,7 +79,7 @@
 - Undo and Redo wait while the annotator opens or closes a screenshot, as behind a zoom springing
   back to the fit, and beep until it has, since the next step is not known before.
 - A step whose file has moved since (the Trash was emptied, a new file took the name, the stitched
-  file is gone, the screenshot to open again was deleted or replaced) is used up with a beep, as a disabled menu item's shortcut beeps. It also logs an
+  file is gone, the screenshot to open again or to delete again was deleted or replaced) is used up with a beep, as a disabled menu item's shortcut beeps. It also logs an
   `[undo] can't …` line, since its card is not on screen to say so. A step that can run in part
   does that part and logs the rest.
 - A card comes back as a card joins the open stack (`ThumbnailController.putBack`, through
@@ -85,3 +91,41 @@
 - A file put back is not a capture. `FolderWrites.putBack` reserves its name, so the watcher's
   report neither copies it nor opens the editor. It also records the write time, so a removal from
   an older listing waits for a newer one.
+
+## While the files move
+
+- Files go to the Trash and come back off the main thread, one at a time and in the order asked for
+  (`FolderWrites.Moves`), since a move can take seconds in a folder a sync service keeps. A Delete's
+  cards leave at once. Its step takes its place in the timeline at once too, so the Edit menu names
+  it and two quick Deletes undo in the right order.
+- The step keeps the files that went. A file that could not go stays in the folder with its drawing,
+  and its card comes back: to its place in the open stack, or to the corner when the stack has closed
+  since (`ThumbnailController.bringBack`). Two such cards wait for the stack's next opening: one Finder
+  renamed just before its move failed, and a lone thumbnail open in the annotator that a script trashed.
+  When none went, the step goes away, and what could be
+  redone before the Delete can be again, unless a step made since ended that.
+- A Cmd+Z or Shift+Cmd+Z whose step waits for files, or that follows a key that does, waits its turn
+  (`UndoTimeline.waiting`). A step made meanwhile waits behind it, as the newer one. A key held down
+  does not wait. A waiting Undo of a Delete that then fails is used up by the cards coming back.
+- A key waits 2 seconds at most (`UndoTimeline.patience`), and then it and the keys behind it are
+  dropped with one beep, so a stalled folder never answers with a burst of steps nobody expects. An Undo or a Redo whose own
+  files take longer is set aside (`late`) and ends when they have moved. Until then the steps that move
+  no files still run. One that would move files beeps and stays, since it could only wait behind it, and
+  so does one that opens or closes a screenshot the late run is moving.
+- The step that takes a late run back has its place from the moment the run is set aside
+  (`Action.late`), and beeps until the files have moved. Steps undone or made meanwhile go above it, so
+  each key still takes the newest first. It goes away when the run had nothing to take back.
+- While keys wait, Cmd+Z still takes back at once a step made in the editor since, which is the
+  newest step (`stepsEditorNow`).
+- A waiting key acts on the editor as it was when the key was pressed, or as the key before it left
+  it (`follow`). When another screenshot is there by its turn, or a step was made in the editor
+  since, the key beeps instead of undoing that. An Undo of a Delete then puts its cards back without
+  opening anything.
+- Undo's cards come back once their files are in the folder. Each drawing is written before its file
+  moves back (`Drawings.restore`), so quitting partway leaves no file without its own. The drawing of
+  a file that could not come back goes again, unless it was changed since (`Drawings.settle`).
+- An Undo of a Delete whose files have not come back when Vignette quits leaves them in the Trash. The
+  next launch's sweep removes the drawings that Undo had written, as after a Delete and a quit.
+- Nothing makes a card for a file on its way to the Trash (`ThumbnailController.makeCard`), a command
+  that names it answers `missing-file`, and an agent's marks do not join its drawing. No file Vignette
+  writes takes the name of one that is moving (`FolderWrites.isTaken`).

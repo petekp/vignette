@@ -79,6 +79,20 @@ extension TweakCatalog {
                 .number("dropDuration", "Drop", \.dropDuration, 0...1.5, step: 0.05, unit: "s", safe: 0...60),
             ], caption: { _ in "How long a card dragged out of the stack takes to pour into the point it was dropped on. A drop that fails slides home as macOS draws it." }),
         ]),
+        TweakSection("Delete", [
+            TweakGroup(nil, [
+                .number("peelDuration", "Peel", \.peelDuration, 0.1...1.5, step: 0.005, unit: "s", safe: 0...60),
+                .number("peelLift", "Gap waits for", \.peelLift, 0...1, step: 0.05, safe: 0...1),
+                .number("peelCloseDuration", "Gap closes", \.peelCloseDuration, 0...1, step: 0.01, unit: "s", safe: 0...60),
+            ], caption: { _ in "A deleted card's picture peels off like a sticker and leaves over the screen's right edge. The other cards stay where they are until this much of it is off its slot; at 1 they wait for its last corner." }),
+            TweakGroup(nil, [
+                .number("peelUndoDuration", "Undo presses down", \.peelUndoDuration, 0.1...1.5, step: 0.01, unit: "s", safe: 0...60),
+                .number("peelRoomDuration", "Undo makes room", \.peelRoomDuration, 0...1, step: 0.01, unit: "s", safe: 0...60),
+            ], caption: { _ in "Undo brings the picture back in from the right edge and presses it down." }),
+            TweakGroup(nil, [
+                .number("peelBackOpacity", "Back opacity", \.peelBackOpacity, 0.1...1, step: 0.05, safe: 0...1),
+            ], caption: { _ in "How solid the back of the sticker is. Lower shows more of what is under it." }),
+        ]),
         TweakSection("Backdrop", [
             TweakGroup(nil, [
                 .number("backdropWidth", "Width", \.backdropWidth, 100...1000, step: 10, safe: 1...10_000),

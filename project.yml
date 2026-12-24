@@ -140,7 +140,7 @@ targets:
     sources:
       - path: Tests
       - path: Sources
-        excludes: [AppDelegate.swift, AppDelegate+Annotator.swift, AppDelegate+CaptureApps.swift, AppDelegate+Copy.swift, AppDelegate+Drawings.swift, AppDelegate+Listing.swift, AppDelegate+LiveInkOffer.swift, AppDelegate+LiveInkSessions.swift, AppDelegate+Send.swift, AppDelegate+Show.swift, AppDelegate+Stitch.swift, AppDelegate+UndoTimeline.swift, AppDelegate+StatusIcon.swift, AppDelegate+Blockers.swift, AppDelegate+Comments.swift, AppDelegate+CommentDelivery.swift, AppDelegate+Connections.swift, AppDelegate+CommandLine.swift, Updater.swift]
+        excludes: [AppDelegate.swift, AppDelegate+Annotator.swift, AppDelegate+CaptureApps.swift, AppDelegate+Copy.swift, AppDelegate+Drawings.swift, AppDelegate+Listing.swift, AppDelegate+Quit.swift, AppDelegate+LiveInkOffer.swift, AppDelegate+LiveInkSessions.swift, AppDelegate+Send.swift, AppDelegate+Show.swift, AppDelegate+Stitch.swift, AppDelegate+UndoTimeline.swift, AppDelegate+StatusIcon.swift, AppDelegate+Blockers.swift, AppDelegate+Comments.swift, AppDelegate+CommentDelivery.swift, AppDelegate+Connections.swift, AppDelegate+CommandLine.swift, Updater.swift]
     settings:
       base:
         SWIFT_VERSION: "5.10"

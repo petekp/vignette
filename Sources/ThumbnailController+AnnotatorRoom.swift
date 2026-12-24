@@ -91,5 +91,6 @@ extension ThumbnailController {
             let followed = before > 0 ? model.scroll * after / before : model.scroll
             model.scroll = min(followed, max(0, after - model.viewport))
         }
+        followSlots(over: animated ? ui.relayoutDuration : 0)
     }
 }

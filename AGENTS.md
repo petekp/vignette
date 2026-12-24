@@ -44,12 +44,15 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `docs/rules/capture.md`.
 - Before changing the stack or the corner (`Stack*.swift`, `UndoTimeline*.swift`, `OlderShots.swift`, `CardPictures.swift`,
   `Shown.swift`, `ShownOverlay.swift`,
-  `CornerPresentation.swift`, `CornerKeys.swift`, `CardView.swift`, `CardState.swift`,
+  `CornerPresentation.swift`, `CornerKeys.swift`, `CardView.swift`, `CardColumn.swift`, `CardState.swift`, `RecordingBadge.swift`,
   `SelectionStrip.swift`, `Stitch.swift`, `Dock.swift`, `BackdropPanel.swift`, `FocusReturn.swift`,
   `DragSourceView.swift`, `CheckCoin.*`, `CheckLab.swift`), read `docs/rules/stack.md`,
   `docs/rules/corner-presentation.md` for who holds the keys,
   `docs/rules/stack-column.md` for the long column, `docs/rules/undo-timeline.md` for Undo, and `docs/rules/flights-and-presses.md` for the
   matte and the flights in and out of the column.
+- Before changing how a deleted card peels off and comes back (`Peel*.swift`, `Peel.metal`,
+  `StackSlots.swift`, `ThumbnailController+Peel.swift`, `ThumbnailController+Lifts.swift`), or how
+  `CardView.swift` draws a card at rest, read `docs/rules/peel.md`.
 - Before changing a flight, a press or an animation (`TransitionLayer*.swift`, `Flight*.swift`,
   `OutsideClick.swift`, `Anim.swift`, `Tween.swift`, `Motion.swift`, `WindowRemoval.swift`,
   `Config.matte`), read `docs/rules/flights-and-presses.md`, and

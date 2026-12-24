@@ -36,20 +36,22 @@ struct StackView: View {
                 // The strip's box is always the grown width, with the strip against its
                 // trailing edge, so the right edge sits where the placement put it whether the
                 // labels are out or not and the growth goes left, away from the cards.
-                SelectionStrip(cards: model.selectedCards(), size: strip.size, reveal: reveal,
-                               ui: layout.ui, motion: settings.motionScale, model: model)
+                SelectionStrip(cards: model.drawnSelection(), size: strip.size, reveal: reveal,
+                               ui: layout.ui, motion: settings.motionScale, builtRows: model.selectionEntrance?.rows ?? .max, model: model)
                     .equatable()
+                    .opacity(model.selectionEntrance == nil ? 1 : 0.001)
                     .offset(x: -(layout.inset + strip.right), y: -(layout.inset + model.safeBottom + strip.bottom))
                     .animation(Anim.spring(settings.motionUI.relayoutDuration), value: strip)
                     // Scrolling moves it with the cards, at once, and it shifts up with them for a
                     // new card; the slide-out carries it off screen.
-                    .offset(x: stripSlide, y: model.scroll + stripLift)
+                    .offset(x: stripSlide, y: model.scroll)
+                    .modifier(DrawnLift(lift: model.selection.first.flatMap { model.lift[$0] } ?? SIMD4(repeating: 0), left: model.liftLeft))
                     .animation(Anim.spring(settings.motionUI.slideOutDuration), value: model.slidingOut)
                     .offset(x: model.swipe)
                     .transition(.opacity)
             }
         }
-        .animation(layoutAnimation(0.2), value: model.cards.map(\.id))
+        .animation(layoutAnimation(0.2), value: model.columnSlots.map(\.id))
         .animation(layoutAnimation(0.15), value: model.inSelectionMode)
         .animation(layoutAnimation(0.15), value: model.annotating)
     }
@@ -68,15 +70,10 @@ struct StackView: View {
         // The strip stands aside while the annotator has an image: it hangs to the left of the
         // column, inside the room the frame may grow into. The selection stays; the strip is back
         // when the session ends.
-        guard model.isStack, model.inSelectionMode, !model.annotating else { return nil }
-        return layout.stripPlacement(rows: Config.stripRows.count, selection: model.selectedIndices(),
-                                     cards: model.cardSizes(in: layout),
+        guard model.isStack, model.inSelectionMode, model.selectionEntrance?.rows != 0, !model.annotating else { return nil }
+        return layout.stripPlacement(rows: Config.stripRows.count, selection: model.selectedSlots(),
+                                     cards: model.slotSizes(in: layout),
                                      scroll: model.scroll, viewport: model.viewport)
-    }
-
-    /// The selected cards' lift while they shift up for a new card; they share one.
-    private var stripLift: CGFloat {
-        (model.selectedCards().first.flatMap { model.lift[$0.id] } ?? 0) * model.liftFraction
     }
 
     /// The strip slides out on its own spring, unless the swipe carries it with the column.
@@ -92,7 +89,7 @@ struct StackView: View {
         let shadowRoom = layout.cardShadowRoom
         let safeBottom = model.safeBottom
         return CardColumn(model: model, layout: layout, motion: settings.motionScale, scroll: model.scroll,
-                          liftFraction: model.liftFraction, widthScale: model.widthScale)
+                          liftLeft: model.liftLeft, widthScale: model.widthScale)
         .offset(y: model.scroll)
         .padding(inset)
         // The Dock's room, so the newest card rests above the Dock rather than on it.
@@ -120,6 +117,19 @@ struct StackView: View {
     }
 }
 
+/// Draws what is beside a card where the card's lift is.
+private struct DrawnLift: ViewModifier, Animatable {
+    let lift: SIMD4<Double>
+    var left: LiftParts
+
+    nonisolated var animatableData: LiftParts {
+        get { left }
+        set { left = newValue }
+    }
+
+    func body(content: Content) -> some View { content.offset(y: left.drawn(lift)) }
+}
+
 /// Buttons that react to hover and press with a small scale, so they feel physical.
 struct TactileButtonStyle: ButtonStyle {
     enum Shape { case circle, rounded, capsule }
@@ -134,7 +144,10 @@ struct TactileButtonStyle: ButtonStyle {
     /// Room the label is padded by so that presses around the button reach it (`hitSlop` on the
     /// buttons below). The hover fill stays on the button itself.
     var hitSlop = EdgeInsets()
-    @State private var hovered = false
+    /// Drawn hovered from the start, for a picture of a button the pointer is on.
+    var startsHovered = false
+    @State private var hover: Bool?
+    private var hovered: Bool { hover ?? startsHovered }
     private var motion: Double { Settings.shared.motionScale }
 
     func makeBody(configuration: Configuration) -> some View {
@@ -159,7 +172,7 @@ struct TactileButtonStyle: ButtonStyle {
             }
             .animation(Anim.spring(0.12 * motion)) { $0.scaleEffect(hovered && !pressed ? hoverScale : 1, anchor: anchor) }
             .animation(Anim.spring(0.2 * motion, bounce: 0.3)) { $0.scaleEffect(pressed ? 0.9 : 1, anchor: anchor) }
-            .onHover { hovered = $0 }
+            .onHover { hover = $0 }
     }
 }
 
@@ -169,14 +182,17 @@ struct CopiedOverlay: View {
     let corner: CGFloat
     let label: String
     var failure: String? = nil
-    @State private var landed = false
+    /// Drawn as it stands once landed, without its veil, over a deleted card's sheet (`PeelChrome`).
+    var overSheet = false
+    @State private var hasLanded = false
+    private var landed: Bool { hasLanded || overSheet }
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.black.opacity(0.55))
+            if !overSheet { RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.black.opacity(CardNotices.veil)) }
             VStack(spacing: 2) {
                 if failure == nil {
-                    CheckCoin(diameter: 22)
+                    CheckCoin(diameter: 22, spins: !overSheet)
                 } else {
                     Image(systemName: "exclamationmark.circle.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(.red)
                 }
@@ -191,7 +207,7 @@ struct CopiedOverlay: View {
             .scaleEffect(landed ? 1 : 0.3)
             .opacity(landed ? 1 : 0)
         }
-        .onAppear { withAnimation(Anim.spring(0.4 * Settings.shared.motionScale, bounce: 0.45)) { landed = true } }
+        .onAppear { withAnimation(Anim.spring(0.4 * Settings.shared.motionScale, bounce: 0.45)) { hasLanded = true } }
         .allowsHitTesting(false)
     }
 }
@@ -271,6 +287,7 @@ struct RoundButton: View {
     let help: String
     let ui: UITweaks
     var hitSlop = EdgeInsets()
+    var startsHovered = false
     let action: () -> Void
 
     var body: some View {
@@ -285,7 +302,7 @@ struct RoundButton: View {
                 .padding(hitSlop)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(TactileButtonStyle(shape: .circle, hitSlop: hitSlop))
+        .buttonStyle(TactileButtonStyle(shape: .circle, hitSlop: hitSlop, startsHovered: startsHovered))
         .padding(hitSlop.negated)
         .help(help)
     }
@@ -296,60 +313,3 @@ extension EdgeInsets {
     /// its hit area without moving anything around it.
     var negated: EdgeInsets { EdgeInsets(top: -top, leading: -leading, bottom: -bottom, trailing: -trailing) }
 }
-
-/// The column's cards. A card is built only while its slot is within `reach` of the view, or while
-/// the model keeps it built (`StackModel.keptBuilt`). Every other slot is an empty frame of the
-/// card's size, so each card sits where a column of built cards puts it, and the controller's
-/// frames (`StackLayout.cardFrame`) hold for every card. The view is read at the scroll, lift and
-/// width drawn in this frame: SwiftUI hands an `Animatable` view each frame's value while they
-/// animate, so a spring that carries the column far builds the cards it passes on the way, before
-/// they come into view. Each card is drawn its lift below its slot here, not in `CardView`, so a
-/// card built while the lifts spring starts where the spring is.
-private struct CardColumn: View, Animatable {
-    @ObservedObject var model: StackModel
-    let layout: StackLayout
-    let motion: Double
-    var scroll: CGFloat
-    var liftFraction: CGFloat
-    var widthScale: CGFloat
-
-    nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
-        get { AnimatablePair(AnimatablePair(scroll, liftFraction), widthScale) }
-        set { (scroll, liftFraction, widthScale) = (newValue.first.first, newValue.first.second, newValue.second) }
-    }
-
-    var body: some View {
-        let drawnNow = StackLayout(ui: layout.ui, widthScale: widthScale)
-        let cards = model.cards, sizes = model.cardSizes(in: drawnNow)
-        let lifts = liftFraction == 0 || model.lift.isEmpty ? []
-            : model.cards.map { (model.lift[$0.id] ?? 0) * liftFraction }
-        let viewTop = scroll + model.viewport
-        let reach = model.viewport * StackLayout.reach
-        let slots = drawnNow.slots(meeting: (scroll - reach)...(viewTop + reach), visible: scroll...viewTop,
-                                   sizes: sizes, lifts: lifts)
-        let kept = model.keptBuilt
-        return VStack(alignment: .trailing, spacing: layout.spacing) {
-            ForEach(model.columnSlots, id: \.id) { index, _ in
-                let card = cards[index]
-                let size = widthScale == layout.widthScale ? sizes[index] : layout.drawn(card.size)
-                ZStack {
-                    if slots.built.contains(index) || kept.contains(card.id) {
-                        CardView(card: card, place: model.slidingOut ? index - (slots.lowest ?? 0) : index,
-                                 state: CardState(of: card, in: model), ui: layout.ui,
-                                 widthScale: layout.widthScale, motion: motion, model: model)
-                            .equatable()
-                            .offset(y: index < lifts.count ? lifts[index] : 0)
-                            // Built or let go out of view, at once: a fade would still be running
-                            // if a fling brought it in.
-                            .transition(.identity)
-                    }
-                }
-                .frame(width: size.width, height: size.height)
-                .zIndex(model.hoveredCard == card.id ? 1 : 0)   // the hover scale may hang over the card below
-                .transition(.move(edge: .trailing).combined(with: .opacity))
-            }
-        }
-        .coordinateSpace(name: "stack")
-    }
-}
-

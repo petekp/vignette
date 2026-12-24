@@ -39,6 +39,10 @@ class AtSearchTestCase: XCTestCase {
         }
     }
 
+    func waitForKeysToLeaveTheImage(_ toolbar: AnnotatorToolbar) {
+        runTheMainQueue(within: AnnotatorToolbar.keysForMessageWait - 0.5) { toolbar.keysForMessage == nil }
+    }
+
     func key(_ character: String, code: UInt16 = 0, _ modifiers: NSEvent.ModifierFlags = [], isRepeat: Bool = false) throws -> NSEvent {
         try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
                                        characters: character, charactersIgnoringModifiers: character, isARepeat: isRepeat, keyCode: code))

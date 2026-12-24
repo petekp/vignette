@@ -10,8 +10,8 @@ extension AppDelegate {
         }) ?? (recent: [], files: 0)
     }
 
-    /// A file in the folder is shown unless it is an agent's reply that is not published yet.
-    func isShown(_ key: ScreenshotKey) -> Bool { requests.isVisible(key.url) }
+    /// A file in the folder is shown unless it is on its way to the Trash or is an agent's reply that is not published yet.
+    func isShown(_ key: ScreenshotKey) -> Bool { !folderWrites.isLeaving(key) && requests.isVisible(key.url) }
 
     func newestShot(where fits: (Screenshot) -> Bool = { _ in true }) -> ScreenshotKey? {
         recentShots(limit: 1, where: fits).recent.first

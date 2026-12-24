@@ -6,9 +6,20 @@ extension ThumbnailController {
         timeline.cards = UndoTimeline.Cards(
             column: { [unowned self] in visible ? model.cards.map(\.shot.key) : [] },
             putBack: { [unowned self] shots, column in putBack(shots, in: column) },
+            bringBack: { [unowned self] shots, column in bringBack(shots, in: column) },
             takeOut: { [unowned self] in remove($0) },
             draw: { [unowned self] in draw($0) },
             isStack: { [unowned self] in keys.isStack })
+    }
+
+    /// Cards that left for files that could not move to the Trash. They come back to the open stack
+    /// where they were, and otherwise to the corner, as a capture's card comes in.
+    private func bringBack(_ shots: [Screenshot], in column: [ScreenshotKey]) {
+        guard !visible || !model.isStack else { return putBack(shots, in: column) }
+        // Cards that are sliding out with the panel are still in the column.
+        let urls = Set(shots.map(\.url))
+        if visible { removeCards { urls.contains($0.shot.url) } }
+        for shot in shots.reversed() { show(shot) }
     }
 
     /// The timeline hears what the run does to the editor, once the editor has done it: an image

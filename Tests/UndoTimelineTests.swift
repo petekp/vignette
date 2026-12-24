@@ -4,8 +4,12 @@ import XCTest
 @MainActor
 final class UndoTimelineTests: XCTestCase {
     var folder: Set<String> = []
-    private var trash: [String: URL] = [:]
-    private var column: [String] = []
+    var trash: [String: URL] = [:]
+    var column: [String] = []
+    var holdsMoves = false
+    var held: [() -> Void] = []
+    var staysPut: Set<String> = []
+    private var leaving: Set<String> = []
     var beeps = 0
     var announced: [String] = []
     var timeline: UndoTimeline!
@@ -13,9 +17,9 @@ final class UndoTimelineTests: XCTestCase {
     private var parked: String?
     private var corner = true
     var steps: [String: (undo: Int, redo: Int)] = [:]
-    private var changed: Set<String> = []
+    var changed: Set<String> = []
 
-    private func shot(_ name: String) -> Screenshot { Screenshot(key: key(name)) }
+    func shot(_ name: String) -> Screenshot { Screenshot(key: key(name)) }
     func key(_ name: String) -> ScreenshotKey { ScreenshotKey(folder: URL(fileURLWithPath: "/shots"), name: name) }
     private func names(_ shots: [Screenshot]) -> [String] { shots.map(\.key.name) }
 
@@ -23,27 +27,37 @@ final class UndoTimelineTests: XCTestCase {
         timeline = UndoTimeline(beep: { [unowned self] in beeps += 1 })
         timeline.announce = { [unowned self] in announced.append($0) }
         timeline.files = UndoTimeline.Files(
-            trash: { [unowned self] shots in
-                shots.filter { folder.remove($0.key.name) != nil }.map { shot in
-                    column.removeAll { $0 == shot.key.name }
-                    let inTrash = URL(fileURLWithPath: "/trash/\(shot.key.name)")
-                    trash[shot.key.name] = inTrash
-                    return FolderWrites.Trashed(shot: shot, inTrash: inTrash)
+            trash: { [unowned self] shots, done in
+                column.removeAll { names(shots).contains($0) }
+                leaving.formUnion(names(shots))
+                move { [self] in
+                    leaving.subtract(names(shots))
+                    let went = shots.filter { !staysPut.contains($0.key.name) && folder.remove($0.key.name) != nil }
+                    let trashed = went.map { shot in
+                        let inTrash = URL(fileURLWithPath: "/trash/\(shot.key.name)")
+                        trash[shot.key.name] = inTrash
+                        return FolderWrites.Trashed(shot: shot, inTrash: inTrash)
+                    }
+                    done(trashed, shots.filter { !went.contains($0) })
                 }
             },
-            putBack: { [unowned self] trashed in
-                let back = trashed.filter { trash.removeValue(forKey: $0.shot.key.name) != nil && folder.insert($0.shot.key.name).inserted }
-                return (back.map(\.shot), [])
+            putBack: { [unowned self] trashed, done in
+                move { [self] in
+                    let back = trashed.filter { trash.removeValue(forKey: $0.shot.key.name) != nil && folder.insert($0.shot.key.name).inserted }
+                    done(back.map(\.shot), [])
+                }
             },
-            exists: { [unowned self] in folder.contains($0.key.name) },
+            exists: { [unowned self] in folder.contains($0.key.name) && !leaving.contains($0.key.name) },
             identity: { [unowned self] in FileIdentity(size: changed.contains($0.key.name) ? 2 : 1, modified: .distantPast) })
+        let putBack: ([Screenshot], [ScreenshotKey]) -> Void = { [unowned self] shots, was in
+            for shot in shots {
+                column.insert(shot.key.name, at: UndoTimeline.place(of: shot.key, in: was, among: column.map(key)))
+            }
+        }
         timeline.cards = UndoTimeline.Cards(
             column: { [unowned self] in column.map(key) },
-            putBack: { [unowned self] shots, was in
-                for shot in shots {
-                    column.insert(shot.key.name, at: UndoTimeline.place(of: shot.key, in: was, among: column.map(key)))
-                }
-            },
+            putBack: putBack,
+            bringBack: putBack,
             takeOut: { [unowned self] shots in column.removeAll { names(shots).contains($0) } },
             draw: { [unowned self] key in
                 if let key { open(key.name) } else { close() }
@@ -63,13 +77,19 @@ final class UndoTimelineTests: XCTestCase {
             title: { $0 ? "Redo Arrow" : "Undo Arrow" })
     }
 
+    private func move(_ files: @escaping () -> Void) {
+        if holdsMoves { held.append(files) } else { files() }
+    }
+
+    func finishMove() { held.removeFirst()() }
+
     func open(_ name: String) {
         park()
         editorOpen = name
         timeline.editorOpened(key(name))
     }
 
-    private func close() {
+    func close() {
         park()
         timeline.editorEnded()
     }

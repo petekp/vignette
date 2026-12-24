@@ -50,6 +50,13 @@ extension UITweaks {
         var expandDuration = 0.35
         var hoverRevealDuration = 0.15
         var dropDuration = 0.42          // a card dragged out and dropped pouring into the point it was dropped on
+        // A deleted card's picture peeling off its slot (PeelPath)
+        var peelDuration = 0.3           // from the first corner lifting to the last one letting go
+        var peelLift = 1.0               // how much of a card is unstuck before the others close its gap, 0 to 1
+        var peelCloseDuration = 0.22     // the others closing the gap
+        var peelUndoDuration = 0.28      // Undo pressing the picture back down
+        var peelRoomDuration = 0.14      // the others making room for a picture on its way back
+        var peelBackOpacity = 0.6        // how solid the back of a peeling picture is, 0 to 1
         // A flight between a stack slot and the annotator, bowed and swelled by FlightCurve
         var flightArc = 0.15             // how far the path bows, as a fraction of its length
         var flightArcMax = 240.0         // the bow never exceeds this many points

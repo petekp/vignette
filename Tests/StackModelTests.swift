@@ -41,7 +41,7 @@ final class StackModelTests: XCTestCase {
         XCTAssertNil(model.selectionNumber(of: model.cards[1].id), "not selected, no number")
         XCTAssertEqual(model.selectedCards().map { model.selectionNumber(of: $0.id) }, [1, 2, 3],
                        "the numbers are the positions in the list actions are given")
-        XCTAssertEqual(model.selectedIndices(), [0, 2, 3], "where they sit in the column, whatever the order")
+        XCTAssertEqual(model.selectedSlots(), [0, 2, 3], "where they sit in the column, whatever the order")
     }
 
     func testWhenTheFocusedCardLeavesTheNewestTakesTheFocus() {
@@ -58,7 +58,7 @@ final class StackModelTests: XCTestCase {
         let model = model(cards: 3)
         let sweep = StackSweep(model: model, screen: { NSScreen.screens[0] },
                                column: { .init(layout: StackLayout(ui: UITweaks()), cards: model.cards.map(\.size), contentHeight: 0, maxScroll: 0) },
-                               isVisible: { false }, selected: {}, relayout: {})
+                               isVisible: { false }, selected: {}, relayout: {}, scrolled: { _ in })
         let oldest = model.cards[2].id
         sweep.move(toYFromTop: 10)
         XCTAssertEqual(model.selection, [oldest])

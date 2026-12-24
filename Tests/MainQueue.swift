@@ -12,4 +12,10 @@ extension XCTestCase {
         RunLoop.main.add(Timer(timeInterval: delay, repeats: false) { _ in ran.fulfill() }, forMode: .common)
         wait(for: [ran], timeout: delay + 10)
     }
+
+    func runTheMainQueue(within limit: TimeInterval, until done: () -> Bool) {
+        let deadline = Date().addingTimeInterval(limit)
+        while !done(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        XCTAssertTrue(done(), "still waiting after \(limit) s")
+    }
 }

@@ -14,6 +14,14 @@ extension AppDelegate {
         drawings.onWriteFailed = { [weak self] key in self?.thumbnail.showNotSaved(Screenshot(key: key)) }
     }
 
+    /// No listing takes a drawing away for `seconds`; one made then does.
+    func holdSweeps(for seconds: TimeInterval) {
+        drawings.sweepsFrom = ProcessInfo.processInfo.systemUptime + seconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            self?.watcher?.rescan(reason: "after the older copy quit")
+        }
+    }
+
     /// The screen an agent's new drawing is sized for: the main screen, the best guess with no
     /// annotator open.
     static var newDrawingScreen: DrawingScreen { DrawingScreen(NSScreen.main ?? NSScreen.screens[0]) }
@@ -26,6 +34,9 @@ extension AppDelegate {
         // A turn later, so callers can set their own state after asking.
         Task {
             do {
+                guard !folderWrites.isLeaving(key) else {
+                    throw Drawings.Failure(code: .missingFile, description: "\(key.name) is on its way to the Trash")
+                }
                 done(.success(try drawings.add(additions, to: key, style: settings.data.ui.textStyle,
                                                newScreen: Self.newDrawingScreen, rule: rule)))
             } catch let failure as Drawings.Failure {
