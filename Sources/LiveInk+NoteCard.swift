@@ -37,28 +37,18 @@ extension LiveInk {
             return (card, packet.sessionLine(pins: pins), Set(pins.map(\.id)))
         }
         let pointer = asks.ask(id)?.spot
-        let message = packet.sessionLine(note: words, pointer: pointer)
-        // The same ink the picture has, so the card holds what the session sees and what leaves the window.
-        let person = asks.drawnInk(ink.filter { packet.frame.intersects($0.shapeExtent ?? .null) }, for: id)
-        let note = noteMark(words, about: about, packet: packet, at: spot)
-        let shapes = person.filter { about.contains($0.id) && $0.kind != .text }.compactMap(\.shapeExtent)
-        let box = pointer.map { Self.askedBox([], spot: $0) }
-            ?? (shapes.isEmpty ? person.compactMap(\.shapeExtent) : shapes).reduce(CGRect.null) { $0.union($1) }
-        let card = NoteCard(capture: packet.capture, picture: packet.picture, marks: packet.drawingMarks(person + (note.map { [$0] } ?? [])),
-                            pointScale: packet.scale, window: packet.windowID, ink: box, before: LiveNoteCards.before(packet, ink: box))
-        return (card, message, Set(person.map(\.id)))
+        let marks = [noteMark(words, at: spot)].compactMap { $0.flatMap(packet.drawingNote) }
+        let box = Self.askedBox([], spot: pointer)
+        let card = NoteCard(capture: packet.capture, picture: packet.picture, marks: marks, pointScale: packet.scale,
+                            window: packet.windowID, ink: box, before: LiveNoteCards.before(packet, ink: box))
+        return (card, packet.sessionLine(note: words, pointer: pointer), [])
     }
 
-    /// The person's words as a note beside the ink `about`, at the note panel's tag, `spot`, or clear
-    /// of the window's text, in global top-left points. Nil for no words, and for an ask with ink none
-    /// of which is left. An ask without ink, by the pointer, has an empty `about`.
-    func noteMark(_ words: String, about: Set<Mark.ID>, packet: LivePacket, at spot: CGRect?) -> Mark? {
+    /// The words of an ask without a pin, as a note at the note panel's tag, `spot`, in global top-left
+    /// points. Nil for no words.
+    private func noteMark(_ words: String, at spot: CGRect?) -> Mark? {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        let near = marks.filter { about.contains($0.id) }.compactMap(\.shapeExtent).reduce(CGRect.null) { $0.union($1) }
-        guard !words.isEmpty, !near.isNull || (about.isEmpty && spot != nil) else { return nil }
-        let scene = scene(for: packet)
-        return spot.map { LiveAnswerLayout.note(words, at: $0, sizes: answerSizes) }
-            ?? LiveAnswerLayout.note(words, near: near, scene: scene, obstacles: LiveAnswerLayout.obstacles(in: scene), sizes: answerSizes,
-                                     agent: nil)
+        guard !words.isEmpty, let spot else { return nil }
+        return LiveAnswerLayout.note(words, at: spot, sizes: answerSizes)
     }
 }

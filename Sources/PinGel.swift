@@ -309,7 +309,7 @@ final class PinGel: CALayer, GelLayer {
             logMissedDraw("no drawable after \(Int((CACurrentMediaTime() - asked) * 1000)) ms", from: caller)
             return nil
         }
-        guard InkGel.encode([(vertices, 0, vertexCount)], uniforms: uniforms, targets: targets, into: drawable, commands: commands,
+        guard InkGel.encode([(vertices, vertexCount)], uniforms: uniforms, targets: targets, into: drawable, commands: commands,
                             palette: palette) else { return nil }
         return .metal(drawable)
     }

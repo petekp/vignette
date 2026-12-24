@@ -25,11 +25,6 @@ struct GelUniforms {
                        // box's face is shaded by how it faces the light; w: a box's edge opacity
     float4 pointer;    // the pointer's place in px of the layer, its light's height over the screen in px, and how much of the light it gives
     float4 border;     // x: the white border outside a pin's edge, px, 0 for none; y: its opacity
-    // The hold's light (`HoldFillBand`), two fills: the newest, and one older still fading out under it.
-    // Each is its front in pt along the line, how much of its light shows, its swell as the note opens,
-    // and how far through the wait it is, 0 to 1.
-    float4 holdFill[2];
-    float4 holdLook;   // its brightness, its glow, its front's softness in pt, 1 when it brightens evenly
 };
 
 // A rounded box's tint in its vertices' rb, a whole number: its square corner plus 1 (0 for none) in
@@ -95,26 +90,6 @@ static float4 boxField(float2 pixel, float2 centre, float2 extent, float radius,
 /// reaches the middle sooner the greater `depth`. `InkGel.lookShare` reads these numbers.
 static float sheathOver(float behind, float depth, float across) {
     return smoothstep(1.12 - depth * behind, 1.28 - depth * behind, across);
-}
-
-/// How far behind the hold's front its light spreads to the gel's edge, in front softnesses.
-constant float holdSpreadLength = 1.8;
-/// How far ahead of the front its glow reaches, in front softnesses.
-constant float holdGlowAhead = 2.07;
-
-/// What one of the hold's fills gives a place `along` the line, in pt, `lag` pt behind the front where
-/// the front curves round off the line's middle: x how lit the gel is, y how far its light has spread
-/// from the gel's middle to its edge, z how lit its glow is. Ahead of the front the glow falls off along
-/// the line as it does across it, so its tip is round.
-static float3 holdFillAt(float4 fill, float4 look, float along, float lag) {
-    if (fill.y <= 0) return float3(0);
-    if (look.w > 0.5) return float3(fill.w * fill.y, fill.w, fill.w * fill.y);
-    float soft = max(look.z, 0.5);
-    float d = along - fill.x;
-    float lit = smoothstep(-soft, soft, d - lag);
-    float spread = max(max(clamp(d / (soft * holdSpreadLength), 0.0, 1.0), smoothstep(0.7, 1.0, fill.w)), fill.z);
-    float ahead = max(soft - d, 0.0) / (soft * holdGlowAhead);
-    return float3(lit * fill.y, spread, exp(-3 * ahead * ahead) * fill.y);
 }
 
 /// Whether a place `sd` px past the edge is out of reach of its light and its border.
@@ -196,27 +171,6 @@ static float4 lit(float4 here, float2 side, float2 glowSide, float2 pixel, const
     // A pin's edge has its own opacity, so it stays crisp over dark content where live ink's fades.
     float edgeOpacity = domed ? uni.headMore.w : uni.material.w;
     float alpha = mix(edgeOpacity + (1 - edgeOpacity) * core, 0.95, sheath) * edge;
-    // The hold's light: a thread of light along the gel's middle that runs back from where the pen
-    // lifted, spreading to the gel's edge behind its front, with a glow round it. Its front is round
-    // like the line's own end.
-    if (!tinted && uni.holdLook.x > 0 && (uni.holdFill[0].y > 0 || uni.holdFill[1].y > 0)) {
-        float lag = r / uni.scale * (1 - h);
-        float3 first = holdFillAt(uni.holdFill[0], uni.holdLook, along, lag);
-        float3 second = holdFillAt(uni.holdFill[1], uni.holdLook, along, lag);
-        float lit = max(first.x, second.x) * uni.holdLook.x;
-        float spread = first.x >= second.x ? first.y : second.y;
-        float swell = max(uni.holdFill[0].z * uni.holdFill[0].y, uni.holdFill[1].z * uni.holdFill[1].y);
-        float3 iceLit = mix(hue, float3(1.0), 0.42 + 0.45 * core);
-        float3 deepLit = mix(float3(0.16, 0.48, 1.0), float3(0.70, 0.88, 1.0), core * 0.85);
-        float filled = min(1.0, lit * pow(h, mix(10.0, 1.2, spread)) * (1 + 0.3 * swell));
-        colour = mix(colour, mix(iceLit, deepLit, sheath), filled * 0.92)
-            + float3(1.0) * pow(h, 8.0) * lit * (0.35 + 0.25 * swell) * (1 - 0.6 * sheath);
-        alpha = max(alpha, filled * edge * 0.97);
-        float glowFall = exp(-3.0 * pow(max(sd, 0.0) / (reach * 1.2), 2.0));
-        float g = clamp(max(first.z, second.z) * uni.holdLook.x * uni.holdLook.y * (0.16 + 0.12 * swell) * glowFall
-                        * (1 - 0.6 * lightBehind), 0.0, 1.0);
-        halo = halo + float4(mix(hue, float3(1.0), 0.4) * g, g) * (1 - halo.a);
-    }
     float4 body = float4(clamp(colour, 0.0, 1.0) * alpha, alpha);
     // A pin's white border starts under its soft edge and lies over its glow and shadow, so a pin
     // stands out from any picture: a white rim where the gel alone would match what is behind it.

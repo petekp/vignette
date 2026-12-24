@@ -3,10 +3,10 @@ import ScreenCaptureKit
 import Vision
 
 /// What an ask sends about the screen (docs/live-ink-integration-2026-10-04.md, "The packet"): a
-/// capture of the whole window under the new ink with the ink drawn in, the window's text lines from
-/// Vision with ids a mark can name, the ink as boxes, and where it is.
+/// capture of the whole window under the new pins with the pins drawn in, the window's text lines from
+/// Vision with ids a mark can name, the pins with their places and words, and where it is.
 ///
-/// The text is read from the capture before the ink is drawn in, since ink across a line garbled
+/// The text is read from the capture before the pins are drawn in, since a mark across a line garbled
 /// what Vision read of it. Accurate recognition only: the fast level read code as `swif t` and
 /// `rnarkz` (docs/live-ink-step2-spike-2026-10-04.md).
 struct LivePacket: @unchecked Sendable {
@@ -48,9 +48,6 @@ struct LivePacket: @unchecked Sendable {
     let lines: [Line]
     /// The capture with the ink drawn in, sized for the reader.
     let picture: Data
-    /// The number drawn beside each of the person's strokes in the picture, from 1 in the order they
-    /// were drawn. The ink in `message` and a spoken note's `[n]` use the same numbers.
-    let numbers: [Mark.ID: Int]
     /// A part of the window round the ink at full detail, for a window too large to read whole after
     /// the reader's resize, with its rect in fractions of the picture.
     let detail: (png: Data, box: CGRect)?
@@ -89,8 +86,7 @@ struct LivePacket: @unchecked Sendable {
         let frame: CGRect
     }
 
-    /// One window captured alone, with its ink drawn in and numbered as in the area's picture,
-    /// sized for the reader. `ink` is the ink asked about on it; on the screen, `covered` is under a
+    /// One window captured alone, with its pins drawn in, sized for the reader. `ink` is the ink asked about on it; on the screen, `covered` is under a
     /// window in front and `outside` is past the area's picture.
     struct Alone {
         let window: CGWindowID
@@ -110,7 +106,9 @@ struct LivePacket: @unchecked Sendable {
     var isArea: Bool { if case .area = subject { true } else { false } }
 
     /// Whether one of the packet's pictures shows `mark`: the main one, or that of a window alone.
-    func holds(_ mark: Mark) -> Bool { numbers[mark.id] != nil || frame.intersects(mark.askedExtent() ?? .null) }
+    func holds(_ mark: Mark) -> Bool {
+        frame.intersects(mark.askedExtent() ?? .null) || alone.contains { $0.outside.contains(mark.id) }
+    }
 
     /// Where a window's text is, found before its text is read, in global top-left points: what a
     /// note keeps clear of. Vision finds the boxes in a tenth of the time it takes to read them well.
@@ -207,8 +205,6 @@ struct LivePacket: @unchecked Sendable {
         try Task.checkCancellation()
         // Each Accessibility call may wait out its 0.1 s timeout, and a web page takes many, so the
         // page is looked for while the text is read.
-        // Ink an area's picture does not show is numbered with the rest, for the pictures of its windows.
-        let outside = Set((area?.alone ?? []).flatMap(\.outside))
         let found = Task.detached(priority: .userInitiated) { () -> (page: Page?, at: Date) in
             (pid.flatMap { Self.page(pid: $0, frame: frame) }, Date())
         }
@@ -224,7 +220,7 @@ struct LivePacket: @unchecked Sendable {
                 Log.write("[live-ink] glanced ms capture=\(Int(captured.timeIntervalSince(started) * 1000)) text=\(Int(read.timeIntervalSince(started) * 1000)) page=\(Int(Date().timeIntervalSince(started) * 1000)) lines=\(text.count)")
                 glanced(Glance(frame: frame, page: page, text: text))
             }
-            return try assemble(capture, seen: seen, frame: frame, ink: ink, also: outside, style: style, markStyle: markStyle)
+            return try assemble(capture, seen: seen, frame: frame, ink: ink, style: style, markStyle: markStyle)
         }.value
         let page = await found.value
         var alone: [Alone] = []
@@ -232,7 +228,7 @@ struct LivePacket: @unchecked Sendable {
             try Task.checkCancellation()
             guard let window = content.windows.first(where: { $0.windowID == each.window }) else { continue }
             let own = ink.filter { inkWindows[$0.id] == each.window }
-            alone.append(try await picture(of: window, ink: own, numbers: assembled.numbers, plan: each, style: style, markStyle: markStyle))
+            alone.append(try await picture(of: window, ink: own, plan: each, style: style, markStyle: markStyle))
         }
         let shown = (area?.windows ?? []).compactMap { id in
             content.windows.first { $0.windowID == id }.map { Shown(app: $0.owningApplication?.applicationName, title: $0.title, frame: $0.frame) }
@@ -242,15 +238,14 @@ struct LivePacket: @unchecked Sendable {
                   + (area == nil ? "" : " alone=\(alone.count) done=\(ms(Date()))"))
         let subject: Subject = area == nil ? .window(target?.id) : .area(frame, alone: alone.map(\.window))
         return LivePacket(frame: frame, windowID: target?.id, app: app, title: title, location: page.page?.location, page: page.page?.area,
-                          lines: assembled.lines, picture: assembled.picture, numbers: assembled.numbers, detail: assembled.detail,
+                          lines: assembled.lines, picture: assembled.picture, detail: assembled.detail,
                           luminance: assembled.luminance, capture: capture, windows: shown, alone: alone, subject: subject,
                           shownRegions: shownRegions)
     }
 
-    /// `window` captured alone with `ink` drawn in, each stroke numbered as `numbers` says, sized for
-    /// the reader.
+    /// `window` captured alone with `ink` drawn in, sized for the reader.
     @MainActor
-    private static func picture(of window: SCWindow, ink: [Mark], numbers: [Mark.ID: Int], plan: Plan.Alone, style: TextStyle,
+    private static func picture(of window: SCWindow, ink: [Mark], plan: Plan.Alone, style: TextStyle,
                                 markStyle: MarkStyle) async throws -> Alone {
         let frame = window.frame
         let capture: CGImage
@@ -261,7 +256,7 @@ struct LivePacket: @unchecked Sendable {
             throw captureFailed(error)
         }
         let picture = try await Task.detached(priority: .userInitiated) { () throws -> Data in
-            guard let inked = draw(ink, numbers: numbers, on: capture, frame: frame, style: style, markStyle: markStyle),
+            guard let inked = draw(ink, on: capture, frame: frame, style: style, markStyle: markStyle),
                   let data = png(inked, scale: Stitch.readerScale(CGSize(width: inked.width, height: inked.height))) else {
                 throw Failure(reason: "Vignette couldn't draw the ink into the picture.", detail: "alone")
             }
@@ -325,19 +320,17 @@ struct LivePacket: @unchecked Sendable {
     private struct Assembled: @unchecked Sendable {
         let lines: [Line]
         let picture: Data
-        let numbers: [Mark.ID: Int]
         let detail: (png: Data, box: CGRect)?
         let luminance: Luminance?
         let at: Date
     }
 
     /// Off the main thread: reads the text, draws the ink in, and sizes the picture for the reader.
-    private static func assemble(_ capture: CGImage, seen: CGImage?, frame: CGRect, ink: [Mark], also: Set<Mark.ID>, style: TextStyle,
+    private static func assemble(_ capture: CGImage, seen: CGImage?, frame: CGRect, ink: [Mark], style: TextStyle,
                                  markStyle: MarkStyle) throws -> Assembled {
         let lines = read(capture)
         let pixels = CGSize(width: capture.width, height: capture.height)
-        let numbers = numbered(ink, in: frame, also: also)
-        guard let inked = draw(ink, numbers: numbers, on: capture, frame: frame, style: style, markStyle: markStyle) else {
+        guard let inked = draw(ink, on: capture, frame: frame, style: style, markStyle: markStyle) else {
             throw Failure(reason: "Vignette couldn't draw the ink into the picture.", detail: "bitmap")
         }
         let readerScale = Stitch.readerScale(pixels)
@@ -353,7 +346,7 @@ struct LivePacket: @unchecked Sendable {
            let png = png(crop, scale: Stitch.readerScale(CGSize(width: crop.width, height: crop.height))) {
             detail = (png, box)
         }
-        return Assembled(lines: lines, picture: picture, numbers: numbers, detail: detail,
+        return Assembled(lines: lines, picture: picture, detail: detail,
                          luminance: Luminance(seen ?? capture, frame: frame), at: Date())
     }
 

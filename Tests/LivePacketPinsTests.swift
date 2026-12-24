@@ -17,7 +17,7 @@ final class LivePacketPinsTests: XCTestCase {
         let context = try XCTUnwrap(CGContext(data: nil, width: 800, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         return LivePacket(frame: window, windowID: 7, app: "Google Chrome", title: "Postcard", location: nil, page: nil, lines: [], picture: Data(),
-                          numbers: [:], detail: nil, luminance: nil, capture: try XCTUnwrap(context.makeImage()), windows: windows, alone: alone,
+                          detail: nil, luminance: nil, capture: try XCTUnwrap(context.makeImage()), windows: windows, alone: alone,
                           subject: .window(7), shownRegions: nil)
     }
 
@@ -28,9 +28,8 @@ final class LivePacketPinsTests: XCTestCase {
     func testAMessageGivesEachPinItsNumberPlaceAndWords() throws {
         let point = pinned(2, .point(CGPoint(x: 200, y: 350)), "Bolder")
         let area = pinned(4, .area(CGRect(x: 420, y: 230, width: 160, height: 60), tip: .bottomRight), "Too wide")
-        let message = try json(packet().message(note: "", ink: [point, area], new: [area.id], freshPicture: true))
+        let message = try json(packet().message(note: "", pins: [point, area], new: [area.id], freshPicture: true))
         XCTAssertNil(message["note"])
-        XCTAssertNil(message["ink"])
         let pins = try XCTUnwrap(message["pins"] as? [[String: Any]])
         XCTAssertEqual(pins.map { $0["n"] as? Int }, [2, 4])
         XCTAssertEqual(pins.map { $0["new"] as? Bool }, [false, true])
@@ -76,8 +75,7 @@ final class LivePacketPinsTests: XCTestCase {
         let capture = try packet().capture
         let pin = pinned(3, .point(CGPoint(x: 300, y: 350)), "")
         let ui = UITweaks()
-        XCTAssertEqual(LivePacket.numbered([pin], in: window), [pin.id: 3])
-        let drawn = try XCTUnwrap(LivePacket.draw([pin], numbers: [pin.id: 3], on: capture, frame: window, style: ui.textStyle, markStyle: style))
+        let drawn = try XCTUnwrap(LivePacket.draw([pin], on: capture, frame: window, style: ui.textStyle, markStyle: style))
         let rep = NSBitmapImageRep(cgImage: drawn)
         let teardrop = try XCTUnwrap(pin.livePin).teardrop(style.pin).square
         let x = Int((teardrop.minX - window.minX) * 2 + 6), y = Int((teardrop.midY - window.minY) * 2)

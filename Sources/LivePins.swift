@@ -58,8 +58,6 @@ struct LivePins: Equatable {
 
     func entry(_ id: Mark.ID?) -> Entry? { unsent.first { $0.id == id } }
 
-    var openWords: String? { entry(open)?.words }
-
     // MARK: Placing and typing
 
     /// A pin was placed, with `nextNumber`, and the field goes to it. Without a number left, nothing

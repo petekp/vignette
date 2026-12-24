@@ -26,13 +26,6 @@ extension UITweaks {
         // The note that opens on the first word heard, before any ink: how far it keeps from the pointer,
         // in points from the middle of the pointer's ring to the note's arrow
         var liveInkNoteClearance = 40.0
-        // How long the pen is held still, the chord down, before the ink joins its note and the note
-        // opens. Light fills back along the ink from where the pen lifted meanwhile, and letting go of
-        // the chord sooner takes the ink back. 0 opens the note as the pen lifts.
-        var liveInkHoldSeconds = 1.2
-        var liveInkHoldLight = 1.0       // 0 to 1: how bright the light filling the ink meanwhile is
-        var liveInkHoldGlow = 1.0        // 0 to 2: the glow round it
-        var liveInkHoldFront = 14.0      // how soft its front is, in points either side of it
         // Live ink's answers
         var liveInkDrawOn = 0.5          // how long an answer's mark takes to draw itself on
         var liveInkHideFade = 0.12       // a mark fading out as its window minimises or shrinks past it, or as it is set aside
@@ -82,7 +75,6 @@ extension UITweaks {
         var inkHandStartWidth = 0.38     // its width where the pen lands, a share of the full width
         var inkHandEndTaper = 26.0       // points a loop narrows over where the pen lifts
         var inkHandEndWidth = 0.3
-        var inkLengthDiagonals = 2.0     // diagonals of its screen of line the pen keeps; past it, the line's start recedes
         var inkSettle = 0.3              // seconds of the spring a drawn loop or arrow settles onto its shape on
         var inkSettleBounce = 0.25       // 0 to 0.9: how far it swings past its shape before it is still
         var inkSettleStagger = 0.08      // seconds after the line's end lets go that its start does

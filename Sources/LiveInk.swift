@@ -540,7 +540,7 @@ final class LiveInk {
             sentences: LiveAnswer.sentences(forPins: sentPins.count),
             content: { [weak self] conversation in
                 guard let self else { return [] }
-                let content = responders.content(of: packet, note: note, ink: person, new: new, near: near, pointer: spot, to: agent,
+                let content = responders.content(of: packet, note: note, pins: person, new: new, near: near, pointer: spot, to: agent,
                                                  conversation: conversation)
                 _ = asks.reduce(.pictureSent(fresh: content.fresh, for: id))
                 return content.parts

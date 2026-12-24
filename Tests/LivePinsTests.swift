@@ -124,7 +124,7 @@ final class LivePinsTests: XCTestCase {
         pins.place(b)
         pins.giveBack([a])
         XCTAssertEqual(pins.unsent.map(\.id), [a, b])
-        XCTAssertEqual(pins.openWords, "first")
+        XCTAssertEqual(pins.entry(pins.open)?.words, "first")
         XCTAssertEqual(pins.discardUnsent().first?.taken, taken)
         XCTAssertEqual(pins.nextNumber, 1)
     }

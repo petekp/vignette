@@ -74,11 +74,6 @@ enum InkGel {
         var pointer: SIMD4<Float> = .zero
         /// x: the white border outside a pin's edge, px; y: its opacity. 0 for live ink.
         var border: SIMD4<Float> = .zero
-        /// The hold's light, two fills (`HoldFillBand.uniforms`): the newest, and one older still fading
-        /// out under it. None with no light, as on a pin.
-        var holdFill: (SIMD4<Float>, SIMD4<Float>) = (.zero, .zero)
-        /// Its brightness, its glow, its front's softness in pt, and 1 when it brightens evenly.
-        var holdLook: SIMD4<Float> = .zero
     }
 
     /// What a layer draws: its line in points of the layer, and its head's corners.
@@ -162,7 +157,7 @@ enum InkGel {
     /// Encodes the field pass and the light pass of `draws`, the vertex buffers of one layer's shapes,
     /// into `commands`, drawing into `drawable`. `palette` holds a rounded box's light and deep colours
     /// in pairs (`BoxTint` in InkGelLight.h).
-    static func encode(_ draws: [(buffer: MTLBuffer, start: Int, count: Int)], uniforms: Uniforms,
+    static func encode(_ draws: [(buffer: MTLBuffer, count: Int)], uniforms: Uniforms,
                        targets: (field: MTLTexture, depth: MTLTexture), into drawable: CAMetalDrawable, commands: MTLCommandBuffer,
                        palette: [SIMD4<Float>] = []) -> Bool {
         guard let metal else { return false }
@@ -187,7 +182,7 @@ enum InkGel {
         field.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
         for draw in draws where draw.count > 0 {
             field.setVertexBuffer(draw.buffer, offset: 0, index: 0)
-            field.drawPrimitives(type: .triangle, vertexStart: draw.start, vertexCount: draw.count)
+            field.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: draw.count)
         }
         field.endEncoding()
 
@@ -199,7 +194,7 @@ enum InkGel {
         light.setFragmentBytes(palette + [.zero], length: (palette.count + 1) * MemoryLayout<SIMD4<Float>>.stride, index: 2)
         for draw in draws where draw.count > 0 {
             light.setVertexBuffer(draw.buffer, offset: 0, index: 0)
-            light.drawPrimitives(type: .triangle, vertexStart: draw.start, vertexCount: draw.count)
+            light.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: draw.count)
         }
         light.endEncoding()
         return true
@@ -230,9 +225,6 @@ final class SettledLine {
     private(set) var segments = 0
     private(set) var length: CGFloat = 0
     private(set) var vertices = GrowingBuffer()
-    /// Each segment's first vertex, and the length along the line at its start.
-    private(set) var starts: [Int] = []
-    private(set) var alongs: [CGFloat] = []
 
     init(builder: InkGel.Builder) {
         self.builder = builder
@@ -244,8 +236,6 @@ final class SettledLine {
         let fixed = min(settled, stroke.points.count) - 2
         guard fixed > segments else { return }
         for index in segments..<fixed {
-            starts.append(vertices.vertexCount)
-            alongs.append(length)
             let laid = builder.segments(stroke, index..<index + 1, startLength: length)
             vertices.append(laid.vertices, device: device)
             length = laid.endLength
