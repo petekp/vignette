@@ -222,8 +222,6 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
     private var timer: Timer?
     /// The shimmer rendered its rows again.
     var onTick: (() -> Void)?
-    /// An arrow key highlighted a row of the menu.
-    var onArrow: ((NSMenuItem) -> Void)?
 
     init(menu: NSMenu) {
         self.menu = menu
@@ -321,10 +319,6 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
             row.drawsHighlighted = row === item
             row.render()
         }
-        let arrows: [NSEvent.SpecialKey] = [.upArrow, .downArrow]
-        guard menu === self.menu, let item, let event = NSApp.currentEvent, event.type == .keyDown,
-              let key = event.specialKey, arrows.contains(key) else { return }
-        onArrow?(item)
     }
 
     func menuWillOpen(_ menu: NSMenu) {

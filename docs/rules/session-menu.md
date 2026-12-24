@@ -65,18 +65,20 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:)`). A press
   highlights nothing, as on a pop-up button.
 - Typing in the menu's search highlights the best match after every letter, by the `@` list's rules
-  (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no word typed, or no match,
-  nothing is highlighted. Only the target's menu does this (`highlightsMatch`); in live ink's note Return picks
+  (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no match nothing is highlighted.
+  With the words deleted the highlight goes back to the search's own row, where it is when the menu opens: with none
+  highlighted, Right after an arrow moves the caret in the field and opens no submenu. Only the target's menu does this (`highlightsMatch`); in live ink's note Return picks
   the first match with none highlighted.
   - The highlight is two undocumented calls of AppKit's own, since no public call highlights an item
     (`NSMenu.highlight(_:)`): `unhighlightItemIfNeededWithoutResigningFirstResponder` on the menu's
-    implementation object, then `highlightItem:` on the menu. In macOS 27.2's code the second alone
-    takes the keyboard from the search field when the search row was highlighted, as it is with the pointer on it.
-    The guard checks that both exist. On a macOS without them nothing is highlighted after a
+    implementation object, then `highlightItem:` on the menu. The second alone
+    takes the keyboard from the search field when the search row was highlighted, as it is when the menu opens. Run in
+    macOS 15.7.7, it lost most letters, and the two together lost none. The guard checks that both exist. On a macOS without them nothing is highlighted after a
     letter, and Return still picks the best match.
   - A row chosen with Up or Down after a letter keeps the highlight while the words start with its title, as in the
-    `@` list. The menu says which row that is through its delegate, during the arrow's key event
-    (`SessionMenuIndicators.onArrow`).
+    `@` list. A match that took the highlight since the last letter, with the pointer still, counts as chosen
+    (`SessionMenuSearch.noteArrowsChoice`). The field ignores Up and Down, since it would move its caret to the start of
+    the words, where the next letter would land.
 - An `@` typed in the message field lists the sessions under the target, where a word would start:
   in an empty field, or after a space or a line break (`AtSearch`, `ToolbarPanel.onAt`; Pete,
   2026-12-22). It goes by the character typed, since layouts have it on different keys. Elsewhere in

@@ -175,12 +175,22 @@ final class SessionMenuSearchTests: XCTestCase {
             XCTAssertTrue(search.control(NSSearchField(), textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:))))
         }
 
+        func fieldLeavesUpToTheMenu(_ search: SessionMenuSearch) -> Bool {
+            search.control(NSSearchField(), textView: NSTextView(), doCommandBy: #selector(NSResponder.moveUp(_:)))
+        }
+
         let target = try open(highlightsMatch: true)
         XCTAssertNil(target.menu.highlightedItem)
+        XCTAssertTrue(fieldLeavesUpToTheMenu(target.search), "so the next letter goes after the words")
         target.type("in")
         XCTAssertEqual(target.menu.highlightedItem?.toolTip, "fresher")
         target.type("inbox")
         XCTAssertEqual(target.menu.highlightedItem?.toolTip, "bar", "of sessions with one title, the bar's own")
+        target.menu.highlighted = target.menu.items.first { $0.toolTip == "fresher" }
+        target.type("inbox ")
+        XCTAssertEqual(target.menu.highlightedItem?.toolTip, "fresher", "an arrow chose it")
+        target.type("inbo")
+        target.type("inbox")
         target.menu.highlighted = nil
         pressReturn(in: target.search)
         target.type("inbox m")
@@ -190,11 +200,12 @@ final class SessionMenuSearchTests: XCTestCase {
         pressReturn(in: target.search)
         XCTAssertEqual(actions.picked, ["bar"], "nothing matched, so Return picks nothing")
         target.type("")
-        XCTAssertNil(target.menu.highlightedItem)
+        XCTAssertTrue(target.menu.highlightedItem === target.menu.items[0], "the search's row, as when the menu opens")
 
         let note = try open(highlightsMatch: false)
         note.type("inbox")
         XCTAssertNil(note.menu.highlightedItem)
+        XCTAssertFalse(fieldLeavesUpToTheMenu(note.search))
         pressReturn(in: note.search)
         XCTAssertEqual(actions.picked, ["bar", "fresher"])
     }

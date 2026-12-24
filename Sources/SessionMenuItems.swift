@@ -144,6 +144,8 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
     private var matches: SessionMenu.Matches
     /// The items of `matches.rows`, in their order, while words are typed.
     private var matchItems: [NSMenuItem] = []
+    private var pointerAtLastLetter = NSPoint.zero
+    private weak var searchRow: NSMenuItem?
     private let field = QuietSearchField()
     private let indicators: SessionMenuIndicators
     /// Where the rows start: after the search row and whatever the menu held before it.
@@ -160,7 +162,6 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         matches = SessionMenu.Matches(in: sessions, stateToo: true, target: target)
         indicators = SessionMenuIndicators(menu: menu)
         super.init()
-        indicators.onArrow = { [weak self] item in self?.arrowChose(item) }
     }
 
     /// `highlightingFirstRow` highlights the first row once the field has the keys, the row
@@ -181,6 +182,7 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         let item = NSMenuItem()
         item.view = holder
         menu.insertItem(item, at: 0)
+        searchRow = item
         start = menu.numberOfItems
         SessionMenu.addAll(sessions, to: menu, make: make)
         indicators.refresh()
@@ -216,20 +218,41 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         menu.performActionForItem(at: menu.index(of: item))
     }
 
-    private func arrowChose(_ item: NSMenuItem) {
-        if let row = matchItems.firstIndex(where: { $0 === item }) { matches.arrowChose(row) }
+    /// The menu does not say which row an arrow highlighted. So a match that took the highlight since the last
+    /// letter, with the pointer still, is one an arrow chose.
+    private func noteArrowsChoice() {
+        let pointerMoved = NSEvent.mouseLocation != pointerAtLastLetter
+        pointerAtLastLetter = NSEvent.mouseLocation
+        guard !pointerMoved, let row = matchItems.firstIndex(where: { $0 === menu.highlightedItem }), row != matches.highlighted else { return }
+        matches.arrowChose(row)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        guard selector == #selector(NSResponder.insertNewline(_:)) else { return false }
-        pickMatch()
-        return true
+        switch selector {
+        case #selector(NSResponder.insertNewline(_:)):
+            pickMatch()
+            return true
+        case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)):
+            // The menu moves its highlight with the same key. The field would move its caret too, and the
+            // next letter would land at the start of the words.
+            return highlightsMatch
+        default:
+            return false
+        }
     }
 
     func controlTextDidChange(_ note: Notification) {
+        if highlightsMatch { noteArrowsChoice() }
         rebuild()
         indicators.refresh()
-        if highlightsMatch, let row = matches.highlighted { menu.highlight(matchItems[row]) }
+        guard highlightsMatch else { return }
+        if let row = matches.highlighted {
+            menu.highlight(matchItems[row])
+        } else if !matches.hasWords, let searchRow {
+            // As when the menu opens. With no row highlighted, Right after an arrow would move the caret
+            // in the field, not open a project's submenu.
+            menu.highlight(searchRow)
+        }
     }
 
     private func rebuild() {
