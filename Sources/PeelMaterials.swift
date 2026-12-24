@@ -28,9 +28,11 @@ final class PeelMaterials {
     private static let redraws = DispatchQueue(label: "\(Identity.bundleID).peel.redraws", qos: .userInteractive, autoreleaseFrequency: .workItem)
 
     private var ready: [ScreenshotKey: Material] = [:]
+    /// What each sheet in the air is drawn from.
+    var all: [ScreenshotKey: Material] { ready }
     private var making: [ScreenshotKey: Making] = [:]
     /// Pictures that arrived while their sheets were being made.
-    private var late: [ScreenshotKey: (card: Card, size: CGSize, ui: UITweaks, scale: CGFloat)] = [:]
+    private var late: [ScreenshotKey: (card: Card, size: CGSize, ui: UITweaks, scale: CGFloat, done: @MainActor () -> Void)] = [:]
     /// The meshes of cards deleted before, by size, for cards of this corner.
     private var meshes: [CGSize: PeelMesh] = [:]
     private var meshCorner: CGFloat = 0
@@ -91,15 +93,15 @@ final class PeelMaterials {
         }
         answer(done, failed)
         for card in cards {
-            if let late = late.removeValue(forKey: card.card.shot.key) { redraw(late.card, size: late.size, ui: late.ui, scale: late.scale) }
+            if let late = late.removeValue(forKey: card.card.shot.key) { redraw(late.card, size: late.size, ui: late.ui, scale: late.scale, then: late.done) }
         }
     }
 
-    /// The picture or drawing of a card on its way back has changed.
-    func redraw(_ card: Card, size: CGSize, ui: UITweaks, scale: CGFloat) {
+    /// The picture or drawing of a card on its way back has changed. `done` runs once its sheet has the new one.
+    func redraw(_ card: Card, size: CGSize, ui: UITweaks, scale: CGFloat, then done: @escaping @MainActor () -> Void) {
         let key = card.shot.key
         if making[key]?.returns == true {
-            late[key] = (card, size, ui, scale)
+            late[key] = (card, size, ui, scale, done)
             return
         }
         guard ready[key] != nil else { return }
@@ -110,6 +112,7 @@ final class PeelMaterials {
                 MainActor.assumeIsolated { [weak self] in
                     guard let self, let kept = ready[key] else { return }
                     ready[key] = Material(picture: picture.texture, mesh: kept.mesh)
+                    done()
                 }
             }
         }

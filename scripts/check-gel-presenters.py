@@ -38,10 +38,12 @@ ALLOWED = {
         "draw presents the pointer field's ring itself, placed in the same transaction, so the ring "
         "does not lag the pointer; the field is not a clock gel. Whether it can draw while the clock "
         "does is unchecked",
+    "PeelPlayer.swift":
+        "draws the sheets of deleted cards off the main thread, which are no gel and the clock never "
+        "draws (docs/rules/peel.md)",
     "PeelSurface.swift":
-        "PeelLayer draws the sheets of deleted cards, which are no gel and the clock never draws; a "
-        "frame that takes a card's place is presented in the transaction that takes the card away "
-        "(docs/rules/peel.md)",
+        "presents the sheets' frame that takes a card's place in the transaction that takes the card "
+        "away; PeelPlayer draws no other until that transaction is sent (docs/rules/peel.md)",
 }
 
 
