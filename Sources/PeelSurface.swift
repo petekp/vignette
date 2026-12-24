@@ -1,31 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// When the display showed each frame of one run of sheets, added from Metal's threads.
-final class PeelFrames: @unchecked Sendable {
-    private let lock = NSLock()
-    private var shown: [CFTimeInterval] = []
-    @MainActor private var asked: CFTimeInterval?
-    @MainActor private var wait: CFTimeInterval?
-
-    func add(_ time: CFTimeInterval) {
-        guard time > 0 else { return }
-        lock.withLock { shown.append(time) }
-    }
-
-    /// The first delete of the run, and its sheet's first moving frame.
-    @MainActor func ask() { asked = asked ?? CACurrentMediaTime() }
-    @MainActor func start(_ time: CFTimeInterval) { wait = wait ?? asked.map { time - $0 } }
-
-    /// `start-ms=<w> frames=<n> late=<n> longest-ms=<m>`. A frame is late when it came more than one and a half
-    /// refreshes of `period` seconds after the one before.
-    @MainActor func summary(period: CFTimeInterval) -> String {
-        let times = lock.withLock { shown.sorted() }
-        let gaps = zip(times.dropFirst(), times).map { $0 - $1 }
-        return String(format: "start-ms=%.0f frames=%d late=%d longest-ms=%.1f", (wait ?? 0) * 1000, times.count, gaps.filter { $0 > period * 1.5 }.count, (gaps.max() ?? 0) * 1000)
-    }
-}
-
 /// The window sheets are drawn in: over the stack, over nothing else's clicks, and as large as the
 /// stack's screen, so a sheet ends at that screen's edge. Its Metal layer covers only the part the
 /// sheets need. The frames are drawn on `PeelRenderer.frames`.
@@ -38,9 +13,8 @@ final class PeelSurface {
     private static let forgotten: CFTimeInterval = 0.1
 
     let chrome = PeelChrome()
-    let gpuTimes = GPUTimes()
-    /// The frames of the run of sheets now on screen.
-    var frames = PeelFrames()
+    /// The frames of the run of sheets now on screen, or of the last one.
+    private(set) var frames = PeelFrames()
     private let panel: NSPanel
     private let layer = PeelLayer()
     private let hosting: NSView
@@ -97,6 +71,9 @@ final class PeelSurface {
         if stack.isVisible { panel.order(.above, relativeTo: stack.windowNumber) }
     }
 
+    /// Counts the frames from here on their own, unless sheets are still in the air.
+    func newRun() { if frames.isOver { frames = PeelFrames() } }
+
     func orderOut() { panel.orderOut(nil) }
 
     /// Makes the layer reach over `wanted` from its next drawing.
@@ -125,11 +102,11 @@ final class PeelSurface {
         isDrawing = true
         isHandingOver = handsOver
         lastDrawing = now
-        let run = clears, area = area, scale = scale, layer = layer, gpuTimes = gpuTimes, frames = frames
+        let run = clears, area = area, scale = scale, layer = layer, frames = frames
         renderer.frames.async { [weak self] in
             let made = layer.frame(of: sheets, surround: surround, area: area, scale: scale, handsOver: handsOver, renderer: renderer)
             if let made {
-                made.commands.addCompletedHandler { gpuTimes.add($0.gpuEndTime - $0.gpuStartTime) }
+                made.commands.addCompletedHandler { frames.gpuTimes.add($0.gpuEndTime - $0.gpuStartTime) }
                 made.drawable.addPresentedHandler { [weak self] drawable in
                     frames.add(drawable.presentedTime)
                     shown?()

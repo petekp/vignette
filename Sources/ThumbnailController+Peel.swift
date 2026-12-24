@@ -27,6 +27,7 @@ extension ThumbnailController {
             guard let self, !visible, !panel.isVisible else { return }
             peels.stackGone()
         }
+        model.columnDrawn = { [weak self] moves in self?.peels.columnDrawn(moves: moves) }
         peels.fade = { [weak self] in self?.columnFade ?? SIMD4(-2, -1, 1e6, 1e6 + 1) }
         // Any change to the stack drops what is left to make, and the wait starts again.
         badgeWatch = model.objectWillChange.map { [weak self] _ in self?.badgesAfterRest() ?? Empty().eraseToAnyPublisher() }
@@ -75,8 +76,9 @@ extension ThumbnailController {
     /// open. False when the cards leave another way: no Delete took them, or none of them is in view.
     func peel(_ urls: Set<URL>) -> Bool {
         let leaving = model.cards.filter { urls.contains($0.shot.url) }
-        // The folder reports a deleted file after its card has gone, while the gap is still open.
-        if leaving.isEmpty { return visible && !model.gaps.isEmpty }
+        // The folder reports a deleted file after its card has gone. Laying the column out again then
+        // would start a second motion while the cards close the gap.
+        if leaving.isEmpty { return visible && !model.slots.isEmpty }
         guard visible, timeline.isDeleting else { return false }
         let ids = Set(leaving.map(\.id))
         let turned = peelsRun ? ids.intersection(peels.returning) : []

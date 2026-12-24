@@ -76,6 +76,8 @@ final class StackModel: ObservableObject {
     private(set) var liftDuration = 0.0
     /// The `liftLeft` of the last frame the column drew, which says where a card is on its way.
     var drawnLiftLeft = LiftParts()
+    /// The column drew a frame; true while cards are on their way to their slots in it.
+    var columnDrawn: (_ moves: Bool) -> Void = { _ in }
     /// The lowest slot in view when the column was last drawn, which the first card to slide out is counted from.
     var lowestDrawn = 0
     private var liftPart = 0

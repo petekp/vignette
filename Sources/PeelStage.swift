@@ -2,31 +2,6 @@ import AppKit
 import QuartzCore
 import simd
 
-/// A card whose picture is about to move, as the stack has it. Places are from the top left of the
-/// stack's screen, y down.
-struct PeelCard {
-    let card: Card
-    /// The card's size at the stack's width.
-    let size: CGSize
-    /// The centre of its slot.
-    let slot: SIMD2<Double>
-    /// Where the card is drawn now, and how fast it moves there.
-    var centre: SIMD2<Double>
-    var speed = SIMD2<Double>(repeating: 0)
-    var scale = 1.0
-    var dim = 0.0
-    /// How the card was drawn, for the controls it wears; nil when they are not drawn.
-    var state: CardState?
-    var onTrash = false
-
-    func moved(by step: SIMD2<Double>) -> PeelCard {
-        guard step != .zero else { return self }
-        var card = PeelCard(card: card, size: size, slot: slot + step, centre: centre + step)
-        (card.speed, card.scale, card.dim, card.state, card.onTrash) = (speed, scale, dim, state, onTrash)
-        return card
-    }
-}
-
 /// Runs the pictures of deleted cards: makes them, draws a frame of them at each refresh while one is
 /// in the air, and says when the stack may move on (`docs/rules/peel.md`).
 @MainActor
@@ -49,7 +24,8 @@ final class PeelStage: NSObject {
     private static let wornAtOnce = 2
     /// How long after the last sheet its drawing memory goes.
     private static let restSeconds = 0.5
-    private static let reportSeconds = 0.1
+    /// How long after the last sheet the frames are counted, so that the column has closed.
+    private static let reportSeconds = 0.6
 
     /// What the stack does as a frame reaches the screen.
     private typealias Change = (_ drawn: Bool) -> Void
@@ -144,6 +120,7 @@ final class PeelStage: NSObject {
     /// Peels the pictures of deleted cards off the stack, the newest first.
     func peel(_ cards: [PeelCard], ui: UITweaks) {
         self.ui = ui
+        surface?.newRun()
         surface?.frames.ask()
         let paces = PeelPace(ui)
         make(cards, returns: false, ui: ui, chance: { [self] _ in
@@ -156,6 +133,7 @@ final class PeelStage: NSObject {
                 place.move(to: card.slot, over: ui.peelCloseDuration, at: now)
                 sheets.cover(card.card.id, card.card.shot.key, path: path, pace: paces, place: place, scale: card.scale, dim: card.dim)
             }
+            surface?.frames.made()
             layOver(made.map(\.0))
         }
         wear(cards)
@@ -210,6 +188,7 @@ final class PeelStage: NSObject {
     /// whose slots stay empty until `landed`; the others are drawn at once.
     func bringBack(_ cards: [PeelCard], ui: UITweaks) -> Set<UUID> {
         self.ui = ui
+        surface?.newRun()
         let moment = now
         var away = Set<UUID>(), entering: [PeelCard] = []
         for card in cards {
@@ -362,6 +341,9 @@ final class PeelStage: NSObject {
         }
     }
 
+    /// The column drew a frame of its own, with cards still on their way to their slots when `moves`.
+    func columnDrawn(moves: Bool) { surface?.frames.column(moves: moves) }
+
     private func makeChanges(drawn: Bool) {
         let due = changes
         changes = []
@@ -383,7 +365,7 @@ final class PeelStage: NSObject {
         }
         let make = takeChanges()
         surface.draw(drawings, surround: surround, shown: { [weak self] in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.mark(runs, \.isShown) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.mark(runs, \.isShown); self?.surface?.frames.covered() } }
         }) { [weak self] drawn in
             if drawn { self?.mark(runs, \.isDrawn) }
             make(drawn)
@@ -439,11 +421,10 @@ final class PeelStage: NSObject {
         last = 0
         surface.clear()
         let frames = surface.frames, period = period
-        surface.frames = PeelFrames()
-        // Metal tells of the last frames after the display has shown them.
+        frames.end()
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.reportSeconds) {
             MainActor.assumeIsolated {
-                Log.write("[peel] \(frames.summary(period: period)) rate=\(Int((1 / max(period, 1e-3)).rounded())) \(surface.gpuTimes.take())")
+                Log.write("[peel] \(frames.summary(period: period)) rate=\(Int((1 / max(period, 1e-3)).rounded())) \(frames.gpuTimes.take())")
             }
         }
         let rest = DispatchWorkItem { [weak self] in
