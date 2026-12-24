@@ -32,7 +32,11 @@ extension LiveInk {
         showFieldForChord()
         if let note, note.isShown, note.globalFrame?.contains(point) == true {
             holdUsesNote = true
-            note.takeKeys()
+            let menus = LiveMenus.open()
+            guard !menus.isEmpty else { return note.takeKeys() }
+            keepWords()
+            pins.open(notePlace?.anchor ?? pins.open)
+            openNoteOnceClosed(menus)
             return
         }
         guard !shownReplies().values.contains(where: { $0.note.contains(point) }) else { return }
@@ -147,17 +151,19 @@ extension LiveInk {
         if let taken { takeOff([taken.mark.id]) }
         holdUsesNote = true
         showMarks()
-        prefetch(at: mark.livePin?.tip ?? LiveWindows.point(of: mark))
-        if menus.isEmpty {
-            menusWaiting = nil
-            pinOverMenus()
-            showNote()
-        } else {
-            openNoteOnceClosed(menus)
-        }
+        prefetch(at: mark.livePin?.tip ?? LiveWindows.point(of: mark), showingMenu: !overMenus.isEmpty)
+        moveFieldToPin(past: menus)
         listenForNextPin()
         if case .area = place { return .placed(.area) }
         return .placed(.point)
+    }
+
+    /// The field goes to `pins.open` with the keys, once `menus` have closed: an open menu would take them.
+    private func moveFieldToPin(past menus: [LiveMenus.Window]) {
+        guard menus.isEmpty else { return openNoteOnceClosed(menus) }
+        menusWaiting = nil
+        pinOverMenus()
+        showNote()
     }
 
     // MARK: Clicking a mark
@@ -237,7 +243,7 @@ extension LiveInk {
         keepWords()
         pins.open(id)
         holdUsesNote = true
-        showNote()
+        moveFieldToPin(past: LiveMenus.open())
         listenForNextPin()
     }
 
@@ -251,7 +257,10 @@ extension LiveInk {
     /// under the pointer.
     func pressReturn(command: Bool) {
         guard let note else { return }
-        guard let open = pins.open else { return note.send() }
+        guard let open = pins.open else {
+            heldReturn.swallow()
+            return note.send()
+        }
         // The field has not moved to the newest pin yet: a menu is closing.
         guard notePlace?.anchor == open else { return }
         keepWords()
@@ -276,8 +285,10 @@ extension LiveInk {
         case .open:
             showNote()
         case .close:
+            heldReturn.swallow()
             closeNote()
         case .send(let ids):
+            heldReturn.swallow()
             stamp(ids)
             note?.send(pins.quote(ids))
         }

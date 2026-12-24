@@ -27,7 +27,8 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   `Pin.maxCount` a press beeps and places nothing.
 - Over an open menu the pin stays above the menu, and the field waits. The menu closes once the picture
   that shows it is taken, or after `revealLimit` (0.8 s), with the chord still held. The pin then moves onto
-  the window under it and the field opens (`docs/live-ink-surfaces.md`).
+  the window under it and the field opens (`docs/live-ink-surfaces.md`). A click on a pin, or on the field,
+  waits for the menu in the same way, because an open menu takes what is typed.
 - Letting go of the chord only gives presses back to the apps. The pins and the field stay as they are.
 
 ## Return and sending
@@ -50,8 +51,17 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - An ask that fails gives its pins back too, and its failure hangs beside them. The field stays where it is and
   takes no keys, since the person may be typing elsewhere by then. A click on a pin opens it, and closing the
   failure leaves the pins.
-- When a window closes, its pins go. A field on one of them moves to the newest pin left, and has the keys
-  there only if it had them before.
+- When a window closes or its display goes, an unsent pin with words stays where it stood on the screen, or
+  on the nearest screen, and so does the pin the field is on. The field keeps the keys if it had them. The
+  window's other pins go.
+- The picture sent shows the pins where they were as it was taken. One taken as a pin was placed is sent only
+  while the pins' windows stand where they stood then. A picture that shows a menu is sent even after a window
+  moved, with the pins' places from that moment (`LiveCapturedInk`).
+- Placing a pin reads the text of the page again. The reads run one at a time and off Swift's thread pool
+  (`LivePacket.reading`). When they ran in the pool, four pins placed fast on a Mac with four cores took
+  every thread. Vision then never finished, and Return sent nothing and said nothing (2026-12-24).
+- Return held down counts once. The field ignores its repeats. Once Return has sent or closed the field, a
+  hotkey takes the repeats until the key comes up, so none reaches the app in front (`LiveHeldReturn`).
 
 ## Drawing one
 

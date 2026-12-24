@@ -11,7 +11,9 @@ extension LiveNotePopover {
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
-            onReturn?(false)
+            // Held down, Return would go on to the pins after this one, and send them.
+            let isRepeat = NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false
+            if !isRepeat { onReturn?(false) }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             onEscape?()

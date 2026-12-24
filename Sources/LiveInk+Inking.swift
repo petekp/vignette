@@ -134,6 +134,17 @@ extension LiveInk {
         }
     }
 
+    /// The field goes to `pins.open` once a menu has closed, and is on another pin or on none until then.
+    var pinWaitsForMenu: Bool { menusWaiting != nil && pins.open != nil && pins.open != notePlace?.anchor }
+
+    /// Esc while a pin waits for a menu: the field stays where it is, and the pin goes when it has no words.
+    func dropWaitingPin() {
+        let gone = pins.closeField()
+        pins.open(notePlace?.anchor)
+        drop(gone.map { [$0] } ?? [])
+        showReturn()
+    }
+
     /// The menus closing before the comment field opens.
     final class MenusWait {
         /// The field opens on a pin, rather than for words heard for none.

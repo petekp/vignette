@@ -210,7 +210,7 @@ def ink_answered(app):
 
 def ink_to_session(app):
     """Live ink: a pin sent to a Claude Code session leaves the window as a card, puts one line in the
-    session's inbox and starts no responder. The session's answer is a result card from it."""
+    session's inbox and tells no responder. The session's answer is a result card from it."""
     session, inbox = app.fake_session('e2e-ink-project')
     claude, env = fake_claude(app)
     launch(app, **env)
@@ -238,9 +238,11 @@ def ink_to_session(app):
                                      for c in s['stack']['cards']), 'the note card with its pin in the corner')
     card = next(c for c in s['stack']['cards'] if os.path.basename(c['file']).startswith('Live ink note'))
     app.report.step('the note is a card with the pin on it', detail=os.path.basename(card['file']))
-    if claude_messages(claude):
-        raise Failed(f'a responder was sent {claude_messages(claude)}')
-    app.report.step('no responder was started')
+    # The press starts Claude, which the field is aimed at until the ask names the session.
+    told = [m for m in claude_messages(claude) if 'starting you up' not in m['text']]
+    if told:
+        raise Failed(f'a responder was sent {told}')
+    app.report.step('no responder was told of the pin')
 
     image = re.search(r'"([^"]+/image\.png)"', line)
     if not image:

@@ -27,6 +27,7 @@ extension LiveInk {
             menuOpen: note?.menuOpen == true,
             inking: isInking,
             pressing: press != nil,
+            pinWaitsForMenu: pinWaitsForMenu,
             pinsUnsent: !pins.unsent.isEmpty && !marksInSight.isDisjoint(with: pins.unsent.map(\.id)),
             justLetGo: escapeAfterRelease != nil,
             listeningAfterRelease: tailMayOpenNote && !(listening?.words.isEmpty ?? true),
@@ -100,6 +101,8 @@ extension LiveInk {
         switch step {
         case .cancelPress:
             cancelPress()
+        case .dropWaitingPin:
+            dropWaitingPin()
         case .closeField:
             closeField()
         case .discardPins:

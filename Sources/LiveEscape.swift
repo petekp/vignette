@@ -15,6 +15,9 @@ enum LiveEscape {
     enum Step: String, Equatable {
         /// The press under way places nothing, the area it was drawing goes, and the hold goes on.
         case cancelPress = "cancel-press"
+        /// The field is on its way to a pin and waits for a menu to close: it stays on the pin it was on, and
+        /// a pin it was waiting for that has no words goes.
+        case dropWaitingPin = "drop-waiting-pin"
         /// The comment field closes, and a pin without words goes with it. While the field has the keys, or
         /// right after the chord is let go. Words heard after the release for no pin go too.
         case closeField = "close-field"
@@ -49,6 +52,8 @@ enum LiveEscape {
         var inking = false
         /// The button is down in a press that will place or open a pin.
         var pressing = false
+        /// The field goes to a pin placed or opened over a menu once the menu has closed.
+        var pinWaitsForMenu = false
         /// An unsent pin is in sight.
         var pinsUnsent = false
         /// The chord was let go and the person has not gone anywhere since: no press off the marks, no
@@ -89,6 +94,7 @@ enum LiveEscape {
     static func next(_ state: Snapshot) -> Step? {
         guard state.isOn, state.screenIsFree, !state.menuOpen else { return nil }
         if state.pressing { return .cancelPress }
+        if state.pinWaitsForMenu { return .dropWaitingPin }
         let fieldIsNext = switch state.note {
         case .hasKeys: true
         case .withoutKeys: state.justLetGo

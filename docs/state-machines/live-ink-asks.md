@@ -21,7 +21,7 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 **Events** (`Event`) and senders:
 - `begin`: `LiveInk.ask` (`LiveInk.swift`).
 - `drew`: `LiveInk.placePin`.
-- `removed`: `LiveInk.remove` (pins discarded or taken by a session, a pick, `removeAnswer`, `dropFocus`, step advance, `finished`). `windowGone`: `forget`.
+- `removed`: `LiveInk.remove` (pins discarded or taken by a session, a pick, `removeAnswer`, `dropFocus`, step advance, `finished`). `windowGone`: `windowClosed`.
 - `arrived(.packetCame)`: `send`, `share`. `.replyCame`: `showSay`. `.answerCame`: `answered`. `.failed`: `failed`. `.sentToSession`: the `sendNote` completion.
 - `pictureSent`: the responder's `content` closure. `conversed`: `ask`, `say`. `streamed`: `showSay`. `answered`: `answered`. `drafted`: the actions panel. `replyRedrawn`: `restoreAnswer`, `notice`. `answerShown`: `clicked`, focus code.
 - `dismissed`: the ×. `cancelled`: `cancelAsk` (`LiveInk+Escape.swift`). Esc sends `dismissed` for `newestAnswerToClose(inSight:)`: the newest settled ask with a non-leaving answer mark among `LiveInk.marksInSight`, the marks on the active Space. `finished`: the finish timer. `cleared`: `endConversation`.
@@ -85,7 +85,7 @@ Runs the effects `LiveAsks` returns and keeps per-ask tables that must agree wit
 - `dismissButton`, `dismissing`: the × for one ask. Cleared in `release` and `hideDismissButton`.
 - `actionsPanels[id]`: buttons per answered ask. Made in `showActions`, removed by `hideActions` (also from `release`, `removeAnswer`, `setAside`, `restoreAnswer`).
 - Step tour (an answer that points at targets one step at a time): `steps`, `stepsAsk`, `stepsWindow`, `stepsOnTheirWindows`, `stepTargets`, `stepClicks` (`LiveInk.swift`), `stopSteps`, `clicked`, and the delayed advance closure (`stepPause`).
-- `prepared`: a prefetched packet for the unsent pins. Set in `prefetch`, used and cleared in `ask`, cancelled in `endConversation` and by the next `prefetch`.
+- `prepared`: a prefetched packet for the unsent pins, with where they and their windows stood (`LiveCapturedInk`), which decides whether `ask` can use it. Set in `prefetch`, used and cleared in `ask`, cancelled in `endConversation` and by the next `prefetch`.
 - The Task started in `ask` builds the packet and calls `send`, `share` or `failed`. It is never cancelled when the ask ends; every use re-checks the reducer.
 
 **Transitions** (effects of `run`)

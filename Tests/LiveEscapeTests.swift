@@ -87,6 +87,20 @@ final class LiveEscapeTests: XCTestCase {
         XCTAssertNil(LiveEscape.next(state))
     }
 
+    func testEscTakesOnlyThePinWaitingForAMenuWhateverElseIsUp() {
+        for note in [LiveEscape.Note.none, .hasKeys, .withoutKeys] {
+            var state = everything()
+            state.note = note
+            state.inking = true
+            state.pinsUnsent = true
+            state.pinWaitsForMenu = true
+            XCTAssertEqual(LiveEscape.next(state), .dropWaitingPin)
+            XCTAssertFalse(LiveEscape.needsPointer(state))
+            state.pressing = true
+            XCTAssertEqual(LiveEscape.next(state), .cancelPress)
+        }
+    }
+
     func testUnsentPinsGoOnlyWithThePointerOnOneOnceThePersonHasGoneElsewhere() {
         var state = LiveEscape.Snapshot(isOn: true, pinsUnsent: true, marksShown: true, pointerOnInk: true)
         XCTAssertTrue(LiveEscape.needsPointer(state))

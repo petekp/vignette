@@ -144,7 +144,7 @@ Derived states:
 | any inking state | Esc with nothing left but the hold (`cancelHold`), or `.interrupted` while Esc is down | Settled | `stopListening`, `stopInking("esc")`, a note by the pointer closed, `FocusReturn.restore` unless the field has the keys. The chord's later `.ended` is ignored |
 | any inking state | `setOn(false)` | Settled | `stopInking`, everything torn down |
 | Idle, Settled | `.ended` or `.interrupted` | — | ignored by `guard isInking` |
-| `placePin`, or `finishInking` with a field to open | open menus | MenuWait | the pin stays on the screen's surface; `closeMenus` after the glance or `revealLimit` (0.8 s). A pin placed meanwhile starts the wait again |
+| `placePin`, `openField(on:)`, a press on the field, or `finishInking` with a field to open | open menus | MenuWait | the pin stays on the screen's surface; `closeMenus` after the glance or `revealLimit` (0.8 s). A pin placed meanwhile starts the wait again |
 | `finishInking` | no open menus, no wait | Settled | `pinOverMenus`, `settleInking(opensNote)` |
 | `finishInking` | MenuWait | MenuWait | surfaces kept at `.screenSaver`; the wait opens the field |
 | MenuWait | first `closeMenus` caller | Inking or Settled | waits 50 ms at a time while a press is under way; `LiveMenus.close`, `pinOverMenus`, then `showNote` with the chord held, else `settleInking(opensNote:, takingKeys:)`, with `opensNote` false when the note that was up, or the pin the field waited for, is gone; stops early if `!isOn`; if `!mayInk()` no field opens, and one already up stays on its own pin |

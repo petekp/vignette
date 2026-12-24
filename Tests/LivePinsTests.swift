@@ -115,6 +115,27 @@ final class LivePinsTests: XCTestCase {
         XCTAssertEqual(pins.left([b]).step, .close)
     }
 
+    func testAPinWithWordsAndTheFieldsPinStayWhenTheirWindowCloses() {
+        var pins = placed([(a, "first"), (b, ""), (c, "")])
+        XCTAssertEqual(pins.staying(of: [a, b, c]), [a, c])
+        XCTAssertEqual(pins.staying(of: [b]), [])
+        pins.write("third", on: c)
+        pins.open(b)
+        XCTAssertEqual(pins.staying(of: [a, b, c]), [a, b, c])
+        _ = pins.pressCommandReturn()
+        XCTAssertEqual(pins.staying(of: [a, b, c]), [], "a sent pin goes with its window")
+    }
+
+    func testAPinKeptPastItsWindowForgetsTheAnswerMarkItTook() {
+        let taken = LivePins.Taken(mark: Mark(geometry: .ellipse(CGRect(x: 0, y: 0, width: 40, height: 20))), window: 42)
+        var pins = LivePins()
+        pins.place(a, taking: taken)
+        pins.write("first", on: a)
+        XCTAssertEqual(pins.forgetTaken(by: [b]), [])
+        XCTAssertEqual(pins.forgetTaken(by: [a]), [taken.mark.id])
+        XCTAssertNil(pins.discardUnsent().first?.taken)
+    }
+
     func testAStoppedAskGivesItsPinsBackWithTheirWordsAndWhatTheyTook() {
         let taken = LivePins.Taken(mark: Mark(geometry: .ellipse(CGRect(x: 0, y: 0, width: 40, height: 20))), window: 42)
         var pins = LivePins()

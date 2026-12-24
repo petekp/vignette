@@ -209,19 +209,16 @@ struct LivePacket: @unchecked Sendable {
             (pid.flatMap { Self.page(pid: $0, frame: frame) }, Date())
         }
         // The glance first: run beside the full read, it took 360 to 450 ms rather than 15 to 25.
-        let assembled = try await Task.detached(priority: .userInitiated) {
-            if let glanced {
-                let text = textBoxes(capture).map {
-                    CGRect(x: frame.minX + $0.minX * frame.width, y: frame.minY + $0.minY * frame.height,
-                           width: $0.width * frame.width, height: $0.height * frame.height)
-                }
-                let read = Date()
-                let page = await found.value.page
-                Log.write("[live-ink] glanced ms capture=\(Int(captured.timeIntervalSince(started) * 1000)) text=\(Int(read.timeIntervalSince(started) * 1000)) page=\(Int(Date().timeIntervalSince(started) * 1000)) lines=\(text.count)")
-                glanced(Glance(frame: frame, page: page, text: text))
-            }
-            return try assemble(capture, seen: seen, frame: frame, ink: ink, style: style, markStyle: markStyle)
-        }.value
+        if let glanced {
+            let text = try await reading { textFrames(capture, in: frame) }
+            let read = Date()
+            let page = await found.value.page
+            Log.write("[live-ink] glanced ms capture=\(Int(captured.timeIntervalSince(started) * 1000)) text=\(Int(read.timeIntervalSince(started) * 1000)) page=\(Int(Date().timeIntervalSince(started) * 1000)) lines=\(text.count)")
+            glanced(Glance(frame: frame, page: page, text: text))
+        }
+        let assembled = try await reading { [seen] in
+            try assemble(capture, seen: seen, frame: frame, ink: ink, style: style, markStyle: markStyle)
+        }
         let page = await found.value
         var alone: [Alone] = []
         for each in area?.alone ?? [] {

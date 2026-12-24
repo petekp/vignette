@@ -9,8 +9,8 @@ import QuartzCore
 /// when it closes.
 @MainActor
 final class LiveWindows {
-    /// Marks that went with their window when it closed.
-    var onGone: ((Set<Mark.ID>) -> Void)?
+    /// Marks whose window closed, given where they stood on the screen.
+    var onGone: (([Mark]) -> Void)?
     /// The rect a mark draws in, its stroke, edge and shadows included, in the mark's own coordinates.
     var drawnExtent: ((Mark) -> CGRect?)?
 

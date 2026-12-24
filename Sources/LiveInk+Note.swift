@@ -171,12 +171,6 @@ extension LiveInk {
     /// said next waits for the next pin.
     func closeField() {
         keepWords()
-        // A pin placed over a menu has no field until the menu has closed, and goes before the field does.
-        if let fieldPin = notePlace?.anchor, let open = pins.open, open != fieldPin {
-            let gone = pins.closeField()
-            pins.open(fieldPin)
-            return drop(gone.map { [$0] } ?? [])
-        }
         let isOnPin = pins.open != nil
         let gone = pins.closeField()
         if isInking, isOnPin, let listening {

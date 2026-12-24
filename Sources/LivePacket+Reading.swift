@@ -1,4 +1,5 @@
 import AppKit
+import os
 import Vision
 
 extension LivePacket {
@@ -25,6 +26,35 @@ extension LivePacket {
             return Line(id: "t\(index + 1)", read: text.string, box: item.1) { range in
                 (try? text.boundingBox(for: range)?.boundingBox).map { CGRect(x: $0.minX, y: 1 - $0.maxY, width: $0.width, height: $0.height) }
             }
+        }
+    }
+
+    private static let readingQueue = DispatchQueue(label: "live ink reading", qos: .userInitiated)
+
+    /// Runs `work`, which reads text, off Swift's thread pool and one at a time. The pool has a thread for each
+    /// core. Four reads at once on four cores waited on each other inside Vision and none ended, so the ask
+    /// waiting for its packet never went (2026-12-24). A cancelled task's work never starts.
+    static func reading<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        let isCancelled = OSAllocatedUnfairLock(initialState: false)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                readingQueue.async {
+                    continuation.resume(with: Result {
+                        if isCancelled.withLock({ $0 }) { throw CancellationError() }
+                        return try work()
+                    })
+                }
+            }
+        } onCancel: {
+            isCancelled.withLock { $0 = true }
+        }
+    }
+
+    /// Where `capture`'s lines of text are, in global points, from a picture of `frame`.
+    static func textFrames(_ capture: CGImage, in frame: CGRect) -> [CGRect] {
+        textBoxes(capture).map {
+            CGRect(x: frame.minX + $0.minX * frame.width, y: frame.minY + $0.minY * frame.height,
+                   width: $0.width * frame.width, height: $0.height * frame.height)
         }
     }
 

@@ -168,14 +168,17 @@ extension LiveWindows {
             seen.insert(id)
             update(window, info: info, now: now)
         }
-        var gone = Set<Mark.ID>()
-        for (id, window) in windows where !seen.contains(id) {
-            gone.formUnion(window.pins.map(\.mark.id))
-            window.overlay.close()
-            windows[id] = nil
-            Log.write("[live-ink] window=\(id) closed marks=\(window.pins.count)")
+        let closed = windows.values.filter { !seen.contains($0.id) }
+        for window in closed {
+            windows[window.id] = nil
+            Log.write("[live-ink] window=\(window.id) closed marks=\(window.pins.count)")
+        }
+        let gone = closed.flatMap { window in
+            window.pins.map { Self.translated($0.mark, by: CGVector(dx: window.frame.minX, dy: window.frame.minY)) }
         }
         if !gone.isEmpty { onGone?(gone) }
+        // After `onGone`, which may hang the note elsewhere: an overlay that closes takes a note hung from it along.
+        closed.forEach { $0.overlay.close() }
         if windows.isEmpty { stop() }
     }
 

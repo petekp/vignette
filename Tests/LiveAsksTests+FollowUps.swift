@@ -2,6 +2,27 @@ import CoreGraphics
 import XCTest
 
 extension LiveAsksTests {
+    func testAFollowUpIsAboutItsOwnAnswersPinsSoAnotherAskThatFailsGivesItsPinsBack() {
+        var a = A()
+        let first = ink(), second = ink(50), reply = text("It's a button.", agent: true)
+        answer(&a, on: [first], reply: reply)
+        let other = begin(&a, on: [first, second, reply])
+        let follow = begin(&a, on: [first, second, reply], following: reply, picked: .reply)
+        XCTAssertEqual(a.ask(follow)?.about, [first.id, reply.id])
+        _ = reduce(&a, .arrived(.failed(reason: "Claude stopped.", shown: [first.id, second.id, reply.id]), for: other))
+        XCTAssertEqual(a.newInk(among: [first, second]).map(\.id), [second.id])
+        XCTAssertEqual(a.noteInk, [second.id])
+    }
+
+    func testAFollowUpOnAnAnswerWhosePinsAreGoneIsAboutTheOtherAskedPins() {
+        var a = A()
+        let first = ink(), second = ink(50), reply = text("It's a button.", agent: true)
+        answer(&a, on: [first], reply: reply)
+        begin(&a, on: [first, second, reply])
+        let follow = begin(&a, on: [second, reply], following: reply, picked: .reply)
+        XCTAssertEqual(a.ask(follow)?.about.contains(second.id), true)
+    }
+
     func testStoppingAFollowUpPutsTheAnswerBackWithNoSentence() {
         var a = A()
         let mark = ink(), reply = text("It's a button.", agent: true), loop = shape()

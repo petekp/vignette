@@ -23,10 +23,10 @@ extension LiveInk {
         let before: LiveNoteCards.Before?
     }
 
-    /// The card for ask `id`, the message its session is sent, and the marks that leave the window with it.
-    func noteCard(_ packet: LivePacket, words: String, about: Set<Mark.ID>, at spot: CGRect?,
+    /// The card for ask `id` about `pins`, where the packet shows them, the message its session is sent, and
+    /// the marks that leave the window with it.
+    func noteCard(_ packet: LivePacket, words: String, pins: [Mark], at spot: CGRect?,
                   for id: LiveAsks.Ask.ID) -> (card: NoteCard, message: String, placed: Set<Mark.ID>) {
-        let pins = marks.filter { about.contains($0.id) && $0.livePin != nil }
         if !pins.isEmpty {
             let shown = pins.filter(packet.shows)
             let box = Self.askedBox(shown.isEmpty ? pins : shown, spot: nil)

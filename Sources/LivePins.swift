@@ -153,6 +153,22 @@ struct LivePins: Equatable {
         return gone
     }
 
+    /// Of `ids`, whose window closed or whose display went, the pins that stay on the screen: the unsent ones with
+    /// words, and the one the field is on.
+    func staying(of ids: Set<Mark.ID>) -> Set<Mark.ID> {
+        Set(unsent.filter { ids.contains($0.id) && ($0.hasWords || $0.id == open) }.map(\.id))
+    }
+
+    /// The answer marks these pins took are gone with their window, so none comes back. Answers those marks.
+    mutating func forgetTaken(by ids: Set<Mark.ID>) -> Set<Mark.ID> {
+        var forgotten: Set<Mark.ID> = []
+        for index in unsent.indices where ids.contains(unsent[index].id) {
+            if let taken = unsent[index].taken { forgotten.insert(taken.mark.id) }
+            unsent[index].taken = nil
+        }
+        return forgotten
+    }
+
     /// These marks left the screen for another reason, such as their window closing. When the field's
     /// pin is one of them, the step is where the field goes. The entries that went are answered too.
     mutating func left(_ ids: Set<Mark.ID>, waiting: Set<Mark.ID> = []) -> (gone: [Entry], step: Step?) {

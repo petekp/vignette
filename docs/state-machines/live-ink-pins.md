@@ -59,7 +59,7 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | unsent | `pressCommandReturn`, some pin has words | those with words sent, the rest gone | `.send(ids)` |
 | open | `closeField` | with words: unsent, not open. Without: gone | `taken` comes back |
 | unsent | `discardUnsent` | gone | `taken` comes back |
-| unsent, sent | `left`: its window closed, or it was cleared or finished | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
+| unsent, sent | `left`: it was cleared or finished, or its window closed and it is not in `staying(of:)` (unsent with words, or open) | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
 | sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
 | sent | `giveBack`: its ask failed | unsent with its words, `open` unchanged | `takeBackPins` |
 
@@ -70,12 +70,12 @@ Pins out of sight (`waitingPins`: on a minimized window or another Space) are pa
 - `open` is nil or an unsent pin. Checked by: `open(_:)` and `go(to:)`; `LivePinsTests`.
 - A number is used again only once `unsent` and `sent` are both empty. Checked by: `nextNumber`; `LivePinsTests`.
 - An empty pin is never sent. Checked by: `pressReturn`, `pressCommandReturn`; `LivePinsTests`.
-- Every pin in `unsent` or `sent` has its mark on a surface or a window. Checked by: `remove` and `forget` both reach `pinsLeft`; nothing tests it.
+- Every pin in `unsent` or `sent` has its mark on a surface or a window. Checked by: `remove` and `windowClosed` both reach `pinsLeft`; nothing tests it.
 - A pin's words are on its mark only once it is sent. Checked by: `stamp`.
 
 **Late and concurrent answers**
 
 - Words heard after the field moved: `SpokenTurns` gives each word to the pin the field was on when the word began. A turn starts at the press that placed or opened its pin, so words said before the field got there move to the new pin (`heard` in `showWords`).
-- Esc after a pin is placed over a menu, before its field opens: `closeField` takes that pin off, and a field up on another pin stays.
+- Esc after a pin is placed over a menu, before its field opens: `dropWaitingPin` takes that pin off, and a field up on another pin stays.
 - An answer that ended while a pin held its mark: `drop` puts the mark back only while `asks.isAnswer` still holds.
 - Return while the field has not moved to the newest pin yet, as a menu closes: `pressReturn` does nothing (`notePlace?.anchor == open`).

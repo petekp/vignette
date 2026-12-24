@@ -125,7 +125,12 @@ struct LiveAsks: Equatable {
         return fresh.isEmpty ? askedInk(among: shown) : fresh
     }
 
-    private func askedInk(among shown: [Mark]) -> [Mark] { ink(among: shown).filter { isAsked($0.id) } }
+    /// The ink `asker` was about, or, with none of it left, all the ink asked about.
+    private func askedInk(among shown: [Mark], by asker: Ask? = nil) -> [Mark] {
+        let asked = ink(among: shown).filter { isAsked($0.id) }
+        let own = asked.filter { asker?.about.contains($0.id) == true }
+        return own.isEmpty ? asked : own
+    }
 
     /// The ink leads, not the person's note: the answer goes on the window the ink is on.
     static func leader(of about: [Mark]) -> Mark.ID? { about.last { $0.kind != .text }?.id ?? about.last?.id }
@@ -145,13 +150,13 @@ struct LiveAsks: Equatable {
     /// Begins an ask about the new ink among `shown`, or, with none, about the ink asked about,
     /// looking for its packet. With `pointer`, it is about the window under it, with no ink.
     /// `following` is the reply whose button the person picked: the ask takes that answer's place and
-    /// is about its marks and the ink asked about, or its ask's window, never the new ink.
+    /// is about its marks and that answer's ink, or its ask's window, never the new ink.
     mutating func begin(among shown: [Mark], following: Following?, toSession: Bool = false,
                         sentOnRelease: Bool = false, at pointer: CGPoint? = nil) -> Begun {
         let before = asks.map(\.id)
         let answered = following.flatMap { ask(withReply: $0.reply.id) }
         let about = following == nil ? (pointer == nil ? about(among: shown) : [])
-            : answered?.spot == nil ? askedInk(among: shown) : []
+            : answered?.spot == nil ? askedInk(among: shown, by: answered) : []
         let spot = about.isEmpty ? answered?.spot ?? pointer : nil
         guard let point = about.last?.shapeExtent.map({ CGPoint(x: $0.midX, y: $0.midY) }) ?? spot else {
             return refuse(.noInk, following: following)

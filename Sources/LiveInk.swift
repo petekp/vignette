@@ -55,9 +55,7 @@ final class LiveInk {
     var pointerWatch: [Any] = []
     var replyWatch: NSObjectProtocol?
     var focusRun: FocusRun?
-    /// The packet for the ink the note is open on, captured when it opened, so its text can move
-    /// the note clear of the window's text and the ask need not capture again.
-    var prepared: (ink: Set<Mark.ID>, plan: LivePacket.Plan, packet: Task<LivePacket, Error>, glance: Task<LivePacket.Glance?, Never>)?
+    var prepared: Prepared?
     /// A key or another modifier cut the chord short, as the start of a shortcut.
     var chordInterrupted = false
     /// The comment field: on the pin `pins.open` names, or by the pointer for words heard before any pin.
@@ -97,6 +95,8 @@ final class LiveInk {
     var escapeKey: (key: HotKey, modifiers: UInt32)?
     /// Watches for the Esc that cancelled the hold to come up. Until it does, its repeats go nowhere.
     var escapeRepeats: Timer?
+    /// Takes the repeats of the Return that sent.
+    let heldReturn = LiveHeldReturn()
     /// Keeps Esc live ink's from the chord's release until the person goes elsewhere.
     var escapeAfterRelease: LiveEscapeAfterRelease?
     /// Lets the note's field take keys typed with the chord held (`holdKeyTap`), and whether it ended itself
@@ -179,7 +179,7 @@ final class LiveInk {
 
     init(mayInk: @escaping () -> Bool) {
         self.mayInk = mayInk
-        windows.onGone = { [weak self] ids in self?.forget(ids) }
+        windows.onGone = { [weak self] marks in self?.windowClosed(on: marks) }
         windows.drawnExtent = { [weak self] mark in self.flatMap { Self.drawnExtent(of: mark, sizes: $0.answerSizes) } }
         InkBackdrop.shared.isNearInk = { [weak self] in self?.pointerIsOnInk(reach: Self.backdropReach) ?? false }
         let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { [weak self] _, _ in
@@ -383,13 +383,6 @@ final class LiveInk {
         windows.remove(ids)
     }
 
-    /// Marks that went with their window.
-    private func forget(_ ids: Set<Mark.ID>) {
-        run(asks.reduce(.windowGone(ids)))
-        pinsLeft(ids)
-        showMarks()
-    }
-
     /// Adds `mark` to `surface`, and to each other one of `among` whose screen it draws on: its stroke,
     /// its arrowhead, its edge and its shadows, which reach less than `Mark.shadowSize` past the edge.
     func add(_ mark: Mark, on surface: Surface, among: [Surface], markStyle: MarkStyle) {
@@ -478,7 +471,7 @@ final class LiveInk {
             answerers[id] = (agent, session?.title)
             run(effects)
         }
-        let person = asks.drawnInk(ink.filter { !isUnaskedPin($0) }, for: id)
+        let asking = asks.drawnInk(ink.filter { !isUnaskedPin($0) }, for: id)
         if let note { handing[id] = note.panel }
         if let reply {
             put([reply], window: windows.window(of: reply.id), for: id)
@@ -494,7 +487,11 @@ final class LiveInk {
         let ui = Settings.shared.data.ui
         // The pins were planned and captured as the last one was placed, while a menu under one was still
         // open; planned now, the menu would be gone from the picture.
-        let captured = reply == nil && pointer == nil ? prepared.flatMap { $0.ink == Set(person.map(\.id)) ? $0 : nil } : nil
+        let captured = reply == nil && pointer == nil ? prepared.flatMap { prepared in
+            prepared.of.marks(for: asking, windows: windowFrames(of: asking)).map { (ink: $0, plan: prepared.plan, packet: prepared.packet) }
+        } : nil
+        // Where they are in the picture, which the message says and the card draws.
+        let person = captured?.ink ?? asking
         let plan = captured?.plan ?? picturePlan(for: about)
         Log.write("[live-ink] asking id=\(id) new=\(fresh.count) about=\(about.count) words=\(trimmed.split(whereSeparator: \.isWhitespace).count) queued=\(asks.queued.count) picture=\(plan.forLog)")
         let early = captured?.packet
@@ -510,9 +507,9 @@ final class LiveInk {
                                                         markStyle: ui.markStyle)
                 }
                 if let session {
-                    self?.share(packet, words: words, with: session.destination, titled: session.title, from: spot, for: id)
+                    self?.share(packet, words: words, pins: person, with: session.destination, titled: session.title, from: spot, for: id)
                 } else {
-                    self?.send(packet, words: words, about: about, new: Set(fresh.map(\.id)), started: started, to: agent, for: id)
+                    self?.send(packet, words: words, about: about, ink: person, new: Set(fresh.map(\.id)), started: started, to: agent, for: id)
                 }
             } catch let failure as LivePacket.Failure {
                 Log.write("[live-ink] error packet \(failure.detail)")
@@ -524,17 +521,18 @@ final class LiveInk {
         return .success(())
     }
 
-    /// Holds what ask `id` sends the responder, made from its packet and the ink on the screen now,
-    /// and sends it once the asks before it have ended.
-    private func send(_ packet: LivePacket, words: String, about: [Mark], new: Set<Mark.ID>, started: Date, to agent: AgentClient, for id: LiveAsks.Ask.ID) {
+    /// Holds what ask `id` sends the responder, made from its packet and the person's `ink` where the packet
+    /// shows it, and sends it once the asks before it have ended.
+    private func send(_ packet: LivePacket, words: String, about: [Mark], ink: [Mark], new: Set<Mark.ID>, started: Date, to agent: AgentClient, for id: LiveAsks.Ask.ID) {
         guard asks.ask(id)?.phase == .looking else { return }
-        let person = asks.drawnInk(ink.filter { packet.holds($0) }, for: id)
+        let person = ink.filter(packet.holds)
         // The pins carry their own words.
         let sentPins = person.filter { new.contains($0.id) && $0.livePin != nil }
         let note = sentPins.isEmpty ? words : ""
         let spot = asks.ask(id)?.spot
         let asked = Self.askedBox(about, spot: spot)
-        let near = packet.lines(near: asked)
+        let pictured = about.map { mark in ink.first { $0.id == mark.id } ?? mark }
+        let near = packet.lines(near: Self.askedBox(pictured, spot: spot))
         Log.write("[live-ink] packet ms=\(Int(Date().timeIntervalSince(started) * 1000)) app=\(packet.app ?? "none") lines=\(packet.lines.count) near=\(near.count) bytes=\(packet.picture.count)\(packet.detail == nil ? "" : " detail")"
                   + packet.areaForLog)
         held[id] = LiveResponder.Ask(
@@ -578,12 +576,12 @@ final class LiveInk {
     /// message, as a card: the window without the ink, with the person's ink on it and their words as
     /// a note, which is what the session is sent. Once the request is stored the ink and the note leave
     /// the window, and `LiveNoteCards` waits on the session's turn.
-    private func share(_ packet: LivePacket, words: String, with session: AgentDestination, titled title: String, from spot: CGRect?, for id: LiveAsks.Ask.ID) {
+    private func share(_ packet: LivePacket, words: String, pins: [Mark], with session: AgentDestination, titled title: String, from spot: CGRect?, for id: LiveAsks.Ask.ID) {
         var shared: Set<Mark.ID>?
         for case .share(let about) in asks.reduce(.arrived(.packetCame, for: id)) { shared = about }
         guard let about = shared else { return }
         guard let sendNote else { return letGoOfNote(of: id) }
-        let (card, message, person) = noteCard(packet, words: words, about: about, at: spot, for: id)
+        let (card, message, person) = noteCard(packet, words: words, pins: pins.filter { about.contains($0.id) && $0.livePin != nil }, at: spot, for: id)
         sendNote(card, session, title, message) { [weak self] result in
             guard let self else { return }
             switch result {
@@ -626,41 +624,6 @@ final class LiveInk {
     func closeAnswer(_ id: LiveAsks.Ask.ID) {
         hideDismissButton()
         run(asks.reduce(.dismissed(id)))
-    }
-
-    /// How long the menus open under a new pin wait for their picture before they are closed.
-    static let revealLimit: TimeInterval = 0.8
-
-    /// Starts capturing the window under the pins as one is placed, with the chord still held, so the ask
-    /// need not wait for a capture and shows the menus open now. The glance at the window comes long before
-    /// the packet.
-    func prefetch(at point: CGPoint) {
-        prepared?.packet.cancel()
-        let person = ink
-        let plan = picturePlan(for: newInk)
-        let inkWindows = inkWindows(of: person)
-        let ui = Settings.shared.data.ui
-        let (glances, glanced) = AsyncStream<LivePacket.Glance>.makeStream()
-        let packet = Task { @MainActor in
-            defer { glanced.finish() }
-            return try await LivePacket.build(plan, at: point, ink: person, inkWindows: inkWindows, style: ui.textStyle,
-                                              markStyle: ui.markStyle, glanced: { glanced.yield($0) })
-        }
-        let glance = Task { @MainActor () -> LivePacket.Glance? in
-            for await glance in glances { return glance }
-            return nil
-        }
-        prepared = (Set(person.map(\.id)), plan, packet, glance)
-    }
-
-    /// Tells `panel` about the window its pin, `mark`, is on, from the glance the pin's capture took.
-    func learnWindow(under mark: Mark, for panel: LiveNotePopover) {
-        if prepared?.ink != Set(ink.map(\.id)) { prefetch(at: mark.livePin?.tip ?? LiveWindows.point(of: mark)) }
-        guard let glance = prepared?.glance else { return }
-        Task { @MainActor [weak self, weak panel] in
-            guard let glance = await glance.value, let self, let panel, self.note === panel, self.notePlace?.anchor == mark.id else { return }
-            self.learn(glance.page, for: panel, on: mark.id)
-        }
     }
 
     // MARK: Answering

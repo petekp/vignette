@@ -47,7 +47,7 @@ final class NoteContent: NSView {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let isCommandReturn = event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command) && [36, 76].contains(event.keyCode)
         guard isCommandReturn, let onCommandReturn else { return super.performKeyEquivalent(with: event) }
-        onCommandReturn()
+        if !event.isARepeat { onCommandReturn() }
         return true
     }
 
