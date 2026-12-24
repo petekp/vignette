@@ -524,18 +524,18 @@ final class ThumbnailController {
         return marks
     }
 
-    /// Drops cards whose files no longer exist.
-    func remove(_ shots: [Screenshot]) {
+    /// Drops cards whose files no longer exist. A Delete's peel off.
+    func remove(_ shots: [Screenshot], peels: Bool = false) {
         let urls = Set(shots.map(\.url))
         send(.remove(shots.map(\.key).sorted()))
         for card in model.cards where urls.contains(card.shot.url) { flights.end(id: card.id) }
         sweep.end()
-        if peel(urls) { return }
+        if peel(urls, deleted: peels) { return }
         // When no card would be left, they slide out with the panel rather than vanish, and the
         // slide-out's end takes them out. A panel already sliding out is left to that end too.
         if !visible || model.cards.allSatisfy({ urls.contains($0.shot.url) }) { dismiss(by: .removed); return }
         removeCards { urls.contains($0.shot.url) }
-        model.setSelection(model.selection.filter { id in model.cards.contains { $0.id == id } })
+        deselectMissing()
         relayout()
     }
 

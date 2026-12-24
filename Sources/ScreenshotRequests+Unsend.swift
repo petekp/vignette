@@ -69,7 +69,7 @@ extension ScreenshotRequests {
     func picks(of file: ScreenshotKey) -> [DecisionRail.Sent] {
         sends(of: file).compactMap { record in
             guard record.reachedClient == true, let picked = record.picked else { return nil }
-            return DecisionRail.Sent(options: picked.options, destructive: picked.destructive, at: record.created)
+            return DecisionRail.Sent(options: picked.options, at: record.created)
         }
     }
 }

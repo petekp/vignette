@@ -401,9 +401,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             },
             storedDrawing: { [weak self] in self?.storedDrawing($0) },
             currentDrawing: { [weak self] key in self?.drawings.current(of: key) { self?.storedDrawing(key) } },
-            removeCards: { [weak self] in self?.thumbnail.remove($0) },
+            removeCards: { [weak self] in self?.thumbnail.remove($0, peels: $1) },
             removeDrawings: { [weak self] keys, observedAt in self?.drawings.remove(keys, observedAt: observedAt) },
-            fileRemoved: { [weak self] in self?.requests.fileRemoved($0); self?.commentDeliveries.fileRemoved($0.key) },
+            filesRemoved: { [weak self] in self?.filesRemoved($0) },
             cancelHeld: { [weak self] in _ = self?.requests.cancelSendsInGrace(of: $0.key); self?.commentDeliveries.cancelHeld(of: $0.key) },
             renameCards: { [weak self] renames in
                 guard let self else { return }

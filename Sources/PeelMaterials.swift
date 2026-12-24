@@ -117,8 +117,8 @@ final class PeelMaterials {
 
     // MARK: No longer wanted
 
-    /// Stops the sheet being made for `key`. Answers whether it was on its way out, or nil when none was.
-    func cancel(_ key: ScreenshotKey) -> Bool? { making.removeValue(forKey: key).map { !$0.returns } }
+    /// Stops the sheet being made for `key`. True when that was one on its way out.
+    func cancel(_ key: ScreenshotKey) -> Bool { making.removeValue(forKey: key)?.returns == false }
 
     /// Stops the sheet being made for a card on its way back. False when there is none.
     func cancel(returning card: UUID) -> Bool {

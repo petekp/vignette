@@ -61,9 +61,9 @@ final class FolderWritesTests: XCTestCase {
                 self.joinedKeys.append(key)
                 if self.holdsJoin { self.heldJoin = done } else { done(self.joinResult) }
             },
-            removeCards: { [unowned self] shots in self.events.append(.removeCards(shots.map(\.url))) },
+            removeCards: { [unowned self] shots, _ in self.events.append(.removeCards(shots.map(\.url))) },
             removeDrawings: { [unowned self] keys, observedAt in self.events.append(.removeDrawings(keys, observedAt)) },
-            fileRemoved: { [unowned self] shot in self.events.append(.fileRemoved(shot.url)) },
+            filesRemoved: { [unowned self] shots in self.events += shots.map { .fileRemoved($0.url) } },
             renameCards: { [unowned self] renames in self.events.append(.renameCards(renames.map(\.from), renames.map(\.to))) },
             renameDrawings: { [unowned self] renames in self.events.append(.renameDrawings(renames.map(\.from), renames.map(\.to))) },
             sweepDrawings: { [unowned self] inventory in self.events.append(.sweepDrawings(inventory.observedAt)) },

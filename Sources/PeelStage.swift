@@ -15,7 +15,7 @@ final class PeelStage: NSObject {
     /// Nothing is in the air.
     var emptied: () -> Void = {}
     /// Where the column fades out at its ends: the top fade's start and end and the bottom one's.
-    var fade: () -> SIMD4<Double> = { SIMD4(-2, -1, 1e6, 1e6 + 1) }
+    var fade: () -> SIMD4<Double> = { PeelDrawing.unfaded }
 
     /// How many refreshes the covering sheets are given to reach the screen, once drawn, when the
     /// display does not say, and how many to be drawn at all.
@@ -193,7 +193,7 @@ final class PeelStage: NSObject {
         var away = Set<UUID>(), entering: [PeelCard] = []
         for card in cards {
             let key = card.card.shot.key
-            if materials.cancel(key) == true {
+            if materials.cancel(key) {
                 surface?.chrome.fadeOut([card.card.id])
                 continue
             }
@@ -344,11 +344,7 @@ final class PeelStage: NSObject {
     /// The column drew a frame of its own, with cards still on their way to their slots when `moves`.
     func columnDrawn(moves: Bool) { surface?.frames.column(moves: moves) }
 
-    private func makeChanges(drawn: Bool) {
-        let due = changes
-        changes = []
-        due.forEach { $0(drawn) }
-    }
+    private func makeChanges(drawn: Bool) { takeChanges()(drawn) }
 
     private func draw(at time: TimeInterval) {
         guard let surface, !surface.isHandingOver, !sheets.isEmpty else { return }

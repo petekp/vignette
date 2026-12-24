@@ -120,28 +120,19 @@ final class Drawings {
     }
 
     /// What a screenshot's file holds, as it is now.
-    struct Saved {
-        let drawing: Drawing
-        let message: String
-        let history: EditorHistory
-    }
+    typealias Saved = DrawingStore.Restored
 
     /// The drawing, the message and the history of the screenshot `key` as they are now: the
     /// editor's drawing and history when it is open there, else the stored ones. A file with no marks
     /// and no pins, which holds only a message or a stitch's piece numbers, gives an empty drawing with
     /// its numbering. Nil when it has no file and is not open.
     func saved(of key: ScreenshotKey, style: TextStyle) -> Saved? {
-        guard let drawing = current(of: key, style: style) ?? unmarked(of: key) else { return nil }
-        let message = message(of: key, pixels: drawing.pixels)
-        let history = open?.history(of: key) ?? history(of: key, pixels: drawing.pixels, drawing: drawing)
-        return Saved(drawing: drawing, message: message, history: history)
-    }
-
-    /// The stored drawing of the screenshot `key` with its marks and pins left out. Only a screenshot
-    /// with a file has it read.
-    private func unmarked(of key: ScreenshotKey) -> Drawing? {
+        if let drawing = open?.drawing(of: key) {
+            return Saved(drawing: drawing, message: message(of: key, pixels: drawing.pixels),
+                         history: open?.history(of: key) ?? history(of: key, pixels: drawing.pixels, drawing: drawing))
+        }
         guard keys.contains(key) || messages.contains(key), let pixels = PixelSize(imageAt: key.url) else { return nil }
-        return store.readUnmarked(key: key.path, pixels: pixels)
+        return store.readAll(key: key.path, pixels: pixels, style: style)
     }
 
     /// Writes the drawing of a screenshot about to come back to the folder, so that its file never

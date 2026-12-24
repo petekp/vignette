@@ -17,9 +17,9 @@ final class PeelStackTests: XCTestCase {
         trashFailsAfter = nil
         controller = ThumbnailController()
         controller.timeline.files = UndoTimeline.Files(
-            trash: { [unowned self] shots, done in
+            trash: { [unowned self] shots, peels, done in
                 onDisk.removeAll { key in shots.contains { $0.key == key } }
-                controller.remove(shots)
+                controller.remove(shots, peels: peels)
                 if let delay = trashFailsAfter {
                     DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                         self.onDisk += shots.map(\.key)

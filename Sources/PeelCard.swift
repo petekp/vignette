@@ -8,7 +8,7 @@ struct PeelCard {
     /// The card's size at the stack's width.
     let size: CGSize
     /// The centre of its slot.
-    let slot: SIMD2<Double>
+    var slot: SIMD2<Double>
     /// Where the card is drawn now, and how fast it moves there.
     var centre: SIMD2<Double>
     var speed = SIMD2<Double>(repeating: 0)
@@ -19,9 +19,9 @@ struct PeelCard {
     var onTrash = false
 
     func moved(by step: SIMD2<Double>) -> PeelCard {
-        guard step != .zero else { return self }
-        var card = PeelCard(card: card, size: size, slot: slot + step, centre: centre + step)
-        (card.speed, card.scale, card.dim, card.state, card.onTrash) = (speed, scale, dim, state, onTrash)
+        var card = self
+        card.slot += step
+        card.centre += step
         return card
     }
 }

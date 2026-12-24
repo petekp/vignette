@@ -5,7 +5,7 @@ extension AppDelegate {
     /// the Trash, and walks the editor's own steps in the annotator.
     func connectUndo() {
         thumbnail.timeline.files = UndoTimeline.Files(
-            trash: { [unowned self] in folderWrites.trash($0, done: $1) },
+            trash: { [unowned self] in folderWrites.trash($0, peels: $1, done: $2) },
             putBack: { [unowned self] in folderWrites.putBack($0, done: $1) },
             exists: { [unowned self] in !folderWrites.isLeaving($0.key) && FileManager.default.fileExists(atPath: $0.url.path) },
             saved: { [unowned self] in drawings.saved(of: $0.key, style: settings.data.ui.textStyle) },
@@ -26,6 +26,12 @@ extension AppDelegate {
 
     func moveToTrash(_ shots: [Screenshot]) {
         thumbnail.timeline.trash(shots)
+    }
+
+    /// The files left the folder: the sends and the comments that wait on them go.
+    func filesRemoved(_ shots: [Screenshot]) {
+        shots.forEach(requests.fileRemoved)
+        commentDeliveries.filesRemoved(shots.map(\.key))
     }
 
     /// The cards of `shots` conjoin into the stitch `key`'s card when the stack shows them, and the

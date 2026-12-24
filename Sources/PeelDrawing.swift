@@ -20,6 +20,9 @@ struct PeelDrawing: @unchecked Sendable {
     /// Where the column fades out over a card partly out of view: its top fade's start and end, and its bottom one's.
     var fade: SIMD4<Double>
 
+    /// The `fade` of a column that shows all of every card.
+    static let unfaded = SIMD4<Double>(-2, -1, 1e6, 1e6 + 1)
+
     /// Where the sheet and its shadow are on the screen.
     func shadowFrame(drop: Double) -> CGRect { Self.shadowFrame(of: shape, mesh: mesh, place: place, scale: scale, drop: drop) }
 

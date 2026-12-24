@@ -29,6 +29,12 @@ extension DrawingStore {
             Drawing.Numbering(nextPin: Pin.writtenNextPin(nextPin) ?? 1, pieceNumbers: pieceNumbers(in: pixels))
         }
 
+        /// The drawing with its marks and pins left out: its scales and its numbering.
+        var unmarked: Drawing {
+            Drawing(key: key, pixels: pixels, pointScale: pointScale, markScale: markScale, marks: [],
+                    nextPin: numbering.nextPin, pieceNumbers: numbering.pieceNumbers)
+        }
+
         /// The piece numbers that reach into an image of `pixels`, cut to it.
         func pieceNumbers(in pixels: PixelSize) -> [CGRect] {
             let bounds = CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height)
