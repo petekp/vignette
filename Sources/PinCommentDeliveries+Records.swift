@@ -43,7 +43,7 @@ extension CommentDeliveries {
     /// Reply to it carried other words, whenever it reached the session. Send and Reply leave them out. A
     /// record without words counts as not heard, and a Send's own words never do (ADR 0038).
     func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
-        let lines = deliveries.filter { $0.file == file.path && $0.address == session && $0.status != .failed }
+        let lines = unfailedLines(on: file).filter { $0.address == session }
         let sent = sends.filter { $0.file == file.path && $0.address == session }
         let told = pins.flatMap(\.comments).filter { comment in
             guard let newest = lines.last(where: { $0.carries(comment.id) }), newest.status == .sent,
@@ -58,8 +58,8 @@ extension CommentDeliveries {
     /// brings back such a comment, deleted with no line saying so, is no new post. A Send that failed
     /// after its request was stored still counts, so the comment waits for the next Send.
     func sessionHas(_ text: String, for comment: UUID, on file: ScreenshotKey, session: AgentAddress) -> Bool {
-        let records = (deliveries.filter { $0.status != .failed } + sends)
-            .filter { $0.file == file.path && $0.address == session && $0.carries(comment) }
+        let records = (unfailedLines(on: file) + sends.filter { $0.file == file.path })
+            .filter { $0.address == session && $0.carries(comment) }
         return records.max { $0.at < $1.at }?.carried(text, for: comment) == true
     }
 

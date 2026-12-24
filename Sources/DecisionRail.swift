@@ -111,8 +111,6 @@ struct DecisionRail: Equatable {
         return true
     }
 
-    mutating func clear() { staged = [] }
-
     // MARK: Send and Return
 
     /// Send's words: "Send", "Send Pill" when the one staged title fits, "Send 3 choices", "Send again"

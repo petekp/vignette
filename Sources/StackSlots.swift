@@ -51,7 +51,7 @@ struct LiftParts: VectorArithmetic {
     /// critically damped spring that started at rest has (1 + u)e^-u of its way left at u = omega t.
     func speed(_ lift: SIMD4<Double>, over duration: Double) -> CGFloat {
         guard duration > 0 else { return 0 }
-        let omega = 2 * Double.pi / duration
+        let omega = Tween.omega(swiftUI: duration)
         return CGFloat((0..<Self.count).reduce(0.0) { sum, part in
             guard left[part] > 1e-6, left[part] < 1 else { return sum }
             let passed = Self.passed(left[part])

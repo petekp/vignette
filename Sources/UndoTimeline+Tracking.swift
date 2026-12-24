@@ -87,10 +87,14 @@ extension UndoTimeline {
 
     func isInFolder(_ file: TrackedFile) -> Bool { hasItsName(file) && files.exists(file.shot) }
 
-    /// The file at the name `file` has is not as `file` was when it was stitched or last went to the Trash.
-    func hasChanged(_ file: TrackedFile) -> Bool {
-        guard let was = file.lastSeenAs else { return false }
-        return files.identity(file.shot) != was
+    /// Why `file` is not at its name as it was when it was stitched or last went to the Trash, or nil when it is.
+    func whyLost(_ file: TrackedFile) -> String? { whyLost(file, since: file.lastSeenAs) }
+
+    /// Why `file` is not at its name as it was at `identity`, or nil when it is. An unknown identity counts as unchanged.
+    func whyLost(_ file: TrackedFile, since identity: FileIdentity?) -> String? {
+        guard isInFolder(file) else { return "\(file.key.name) is not in the folder" }
+        guard identity == nil || files.identity(file.shot) == identity else { return "\(file.key.name) has changed since" }
+        return nil
     }
 
     /// The names of the files of `column`, without those whose name another file has now.

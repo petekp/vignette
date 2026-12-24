@@ -112,12 +112,6 @@ enum CommentTarget {
         pin.comments.last { $0.agent && $0.session != nil }?.session
     }
 
-    /// Where a change on `pin` goes: its own session, else `last`, whichever `running` lists first.
-    /// Nil when neither runs: the comment stays on the pin, as before live comments.
-    static func destination(for pin: Pin?, last: AgentAddress?, running: [AgentDestination]) -> AgentDestination? {
-        first(of: candidates(for: pin, last: last), running: running)
-    }
-
     /// The first of `sessions` that `running` lists. A row Vignette would start is not running.
     static func first(of sessions: [AgentAddress], running: [AgentDestination]) -> AgentDestination? {
         for session in sessions {
@@ -126,7 +120,7 @@ enum CommentTarget {
         return nil
     }
 
-    /// The sessions a change on `pin` may go to, in the order `destination` tries them.
+    /// The sessions a change on `pin` may go to, in the order they are tried.
     static func candidates(for pin: Pin?, last: AgentAddress?) -> [AgentAddress] {
         [pin.flatMap(session(of:)), last].compactMap { $0 }
     }

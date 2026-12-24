@@ -32,10 +32,7 @@ extension AnnotatorToolbar {
         // Words an input method is composing are not in the search's yet.
         let named = at.words(in: message) == at.query ? at.sessionNamedInFull : nil
         guard range.length == 1 || named != nil else { return false }
-        if atSearch != nil {
-            closeSearch()
-            closedSearches.removeLast()
-        }
+        closeSearch(remembering: false)
         if named != nil { onMessageTypingEnded?() }
         guard takeOut(range) else { return true }
         onMessageTypingEnded?()

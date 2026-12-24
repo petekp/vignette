@@ -37,7 +37,7 @@ final class DecisionRailTests: XCTestCase {
         XCTAssertTrue(rail.move(by: 1))
         XCTAssertEqual(rail.staged, ["none"])
         XCTAssertFalse(rail.move(by: 1))
-        rail.clear()
+        rail = DecisionRail(card: try card(), sent: [])
         XCTAssertTrue(rail.move(by: -1))
         XCTAssertEqual(rail.staged, ["none"])
     }

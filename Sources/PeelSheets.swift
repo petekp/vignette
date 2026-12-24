@@ -214,7 +214,7 @@ struct PeelSheets {
         func left(_ value: Double, _ rest: Double, _ duration: Double) -> Double {
             guard value != rest, now > sheet.start else { return value }
             guard duration > 0 else { return rest }
-            return Tween.spring(value: value, velocity: 0, target: rest, omega: 2 * .pi / duration, dt: now - sheet.start).value
+            return Tween.spring(value: value, velocity: 0, target: rest, omega: Tween.omega(swiftUI: duration), dt: now - sheet.start).value
         }
         guard sheet.phase == .moving else {
             let flat = sheet.phase == .covering
