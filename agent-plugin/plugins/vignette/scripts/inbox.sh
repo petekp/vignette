@@ -33,22 +33,32 @@ pwd -P > "$box/cwd"
 # Stop does not run when the person interrupts a turn, so `turn` still says busy. The transcript's
 # last entry is then Claude Code's interrupt marker.
 between_turns() {
-    [ "$(cat "$box/turn" 2>/dev/null)" != busy ] && return 0
+    turn=
+    read -r turn 2>/dev/null < "$box/turn"
+    [ "$turn" != busy ] && return 0
     transcript=$(cat "$box/transcript" 2>/dev/null)
     [ -n "$transcript" ] && tail -n 1 "$transcript" 2>/dev/null | grep -q '\[Request interrupted by user'
 }
 
+has_request() {
+    for request in "$box"/*.line; do
+        [ -f "$request" ] && return 0
+    done
+    return 1
+}
+
+# Every open session runs this loop all day, so a look at an empty inbox starts no process but the sleep.
 ticks=0
 while kill -0 "$CLAUDE_PID" 2>/dev/null; do
     if taken_over; then exit 0; fi
-    if between_turns; then
+    if has_request && between_turns; then
         # Vignette names each file by the time it was written, so the glob's order is the order sent.
         for request in "$box"/*.line; do
             [ -f "$request" ] || continue
             cat "$request" && rm -f "$request"
         done
     fi
-    [ $((ticks % 10)) -eq 0 ] && touch "$box/alive"
+    [ $((ticks % 10)) -eq 0 ] && echo > "$box/alive"
     ticks=$((ticks + 1))
     sleep 0.3
 done
