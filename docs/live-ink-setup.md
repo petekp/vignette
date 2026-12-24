@@ -85,13 +85,13 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules. The decisions b
   either can. A note that opens asks again about those that could not
   (`[live-ink] responder ready|notInstalled|signedOut agent=<client>`, `[state] liveInk.responders`).
   A Claude Code answer that cannot be read counts as ready, and the ask then reports what the
-  process says. Without either agent, live ink still draws and notes still go to sessions. A note
+  process says. Without either agent, live ink still places pins and notes still go to sessions. A note
   with no session picked starts on a responder that can answer, else on the first running session.
   A note already open moves the same way when a late check says its responder cannot answer, unless
   the person picked its target. Its prompt says why when such a responder is its target, and that
   responder's row in the target menu says why and cannot be picked.
 - **Screen Recording.** A note's picture needs it. Without it, a notice beside the pointer says so
-  as the pointer field comes up, before any ink is drawn. It wraps at 260 pt and fades after 4 s,
+  as the pointer field comes up, before any pin is placed. It wraps at 260 pt and fades after 4 s,
   or as the chord is let go. It waits for the field, so a chord on its way to a window manager's
   shortcut says nothing. It is part of the pointer, not a toast, as Pete decided on 2026-10-29.
   On macOS 15, the first capture after Screen Recording is allowed also raises macOS's question
