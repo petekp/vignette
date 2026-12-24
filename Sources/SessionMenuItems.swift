@@ -95,10 +95,13 @@ extension SessionMenu {
     /// submenu per project holding all of its running sessions, with their count at its right. Typing in
     /// the field replaces everything the menu holds from here on with the sessions that match, the
     /// rows that start a session included. The returned search must stay alive while the menu is open.
+    /// `highlightsMatch` highlights the best match after every letter; `target` is the session on the
+    /// bar, which leads others with its title.
     @MainActor
-    static func add(_ sessions: Menu, to menu: NSMenu, highlightingFirstRow: Bool = false, typing: [NSEvent] = [],
+    static func add(_ sessions: Menu, to menu: NSMenu, highlightsMatch: Bool = false, target: String? = nil,
+                    highlightingFirstRow: Bool = false, typing: [NSEvent] = [],
                     make: @escaping (Row) -> NSMenuItem) -> SessionMenuSearch {
-        let search = SessionMenuSearch(sessions: sessions, menu: menu, make: make)
+        let search = SessionMenuSearch(sessions: sessions, menu: menu, highlightsMatch: highlightsMatch, target: target, make: make)
         search.install(highlightingFirstRow: highlightingFirstRow, typing: typing)
         return search
     }
@@ -137,6 +140,13 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
     private let sessions: SessionMenu.Menu
     private let menu: NSMenu
     private let make: (SessionMenu.Row) -> NSMenuItem
+    private let highlightsMatch: Bool
+    private var matches: SessionMenu.Matches
+    /// The items of `matches.rows`, in their order, while words are typed.
+    private var matchItems: [NSMenuItem] = []
+    /// Up or Down was pressed, and the row it highlighted is not read yet.
+    private var arrowPressed = false
+    private weak var searchRow: NSMenuItem?
     private let field = QuietSearchField()
     private let indicators: SessionMenuIndicators
     /// Where the rows start: after the search row and whatever the menu held before it.
@@ -144,11 +154,15 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
     /// Whether a query is typed, so the rows below are its matches.
     var isSearching: Bool { !field.stringValue.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    init(sessions: SessionMenu.Menu, menu: NSMenu, make: @escaping (SessionMenu.Row) -> NSMenuItem) {
+    init(sessions: SessionMenu.Menu, menu: NSMenu, highlightsMatch: Bool, target: String?,
+         make: @escaping (SessionMenu.Row) -> NSMenuItem) {
         self.sessions = sessions
         self.menu = menu
         self.make = make
+        self.highlightsMatch = highlightsMatch
+        matches = SessionMenu.Matches(in: sessions, stateToo: true, target: target)
         indicators = SessionMenuIndicators(menu: menu)
+        super.init()
     }
 
     /// `highlightingFirstRow` highlights the first row once the field has the keys, the row
@@ -169,6 +183,7 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         let item = NSMenuItem()
         item.view = holder
         menu.insertItem(item, at: 0)
+        searchRow = item
         start = menu.numberOfItems
         SessionMenu.addAll(sessions, to: menu, make: make)
         indicators.refresh()
@@ -176,14 +191,17 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         if !typing.isEmpty {
             holder.hasKeys = { window in typing.forEach { Self.press($0.characters ?? "", code: $0.keyCode, $0.modifierFlags, in: window) } }
         } else if highlightingFirstRow {
-            holder.hasKeys = Self.pressDown(in:)
+            holder.hasKeys = { [weak self] window in self?.pressDown(in: window) }
         }
     }
 
     /// One Down key to the menu's own window, which its tracking takes as a person's Down from the
-    /// field: it highlights the row below. AppKit has no call that highlights a menu item.
-    private static func pressDown(in window: NSWindow) {
-        press("\u{F701}", code: 125, [.numericPad, .function], in: window)   // NSDownArrowFunctionKey
+    /// field: it highlights the row below, and takes the keyboard from the field. So a key already
+    /// typed, which would miss the field after it, goes without it.
+    private func pressDown(in window: NSWindow) {
+        let keyWaits = NSApp.nextEvent(matching: .keyDown, until: .distantPast, inMode: .eventTracking, dequeue: false) != nil
+        guard !keyWaits, field.stringValue.isEmpty else { return }
+        Self.press("\u{F701}", code: 125, [.numericPad, .function], in: window)   // NSDownArrowFunctionKey
     }
 
     private static func press(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags, in window: NSWindow) {
@@ -195,35 +213,80 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         NSApp.postEvent(event, atStart: false)
     }
 
-    private func pickFirstMatch() {
-        guard let index = menu.items.indices.dropFirst(start).first(where: { menu.items[$0].action != nil }) else { return }
+    private func pickMatch() {
+        noteArrowsChoice()
+        let highlighted = matchItems.first { $0 === menu.highlightedItem } ?? matches.highlighted.map { matchItems[$0] }
+        let first = menu.items.dropFirst(start).first { $0.action != nil }
+        guard let item = (highlightsMatch ? highlighted : nil) ?? first else { return }
         menu.cancelTracking()
-        menu.performActionForItem(at: index)
+        menu.performActionForItem(at: menu.index(of: item))
     }
 
+    /// Reads the row the last arrow highlighted. Up from the first match goes to the search's own row, and Down
+    /// from there would take the keyboard from the field, so the first match is highlighted again.
+    private func noteArrowsChoice() {
+        guard arrowPressed else { return }
+        arrowPressed = false
+        if let row = matchItems.firstIndex(where: { $0 === menu.highlightedItem }) {
+            matches.arrowChose(row)
+        } else if let first = matchItems.first, menu.highlightedItem === searchRow {
+            matches.arrowChose(0)
+            menu.highlight(first)
+        }
+    }
+
+    /// Whether an input method is composing a word in the field.
+    private var isComposing: Bool { (field.currentEditor() as? NSTextView)?.hasMarkedText() == true }
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        guard selector == #selector(NSResponder.insertNewline(_:)) else { return false }
-        pickFirstMatch()
-        return true
+        switch selector {
+        case #selector(NSResponder.insertNewline(_:)):
+            pickMatch()
+            return true
+        case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)):
+            guard highlightsMatch, matches.hasWords, !isComposing else { return false }
+            // The menu moves its highlight with the same key, before the field gets it or after. So the row is
+            // read once the key is handled, or at the next letter or Return if that comes first.
+            arrowPressed = true
+            RunLoop.main.perform(inModes: [.eventTracking, .default]) { [weak self] in
+                MainActor.assumeIsolated { self?.noteArrowsChoice() }
+            }
+            // The field would move its caret too, and the next letter would land at the start of the words.
+            return true
+        default:
+            return false
+        }
     }
 
     func controlTextDidChange(_ note: Notification) {
+        if highlightsMatch { noteArrowsChoice() }
         rebuild()
         indicators.refresh()
+        guard highlightsMatch else { return }
+        if isComposing || !matches.hasWords {
+            // As when the menu opens. While a word is composed, Return would pick a highlighted match and not
+            // end the word. With no word typed and no row highlighted, Right after an arrow would move the
+            // caret in the field, not open a project's submenu.
+            if let searchRow { menu.highlight(searchRow) }
+        } else if let row = matches.highlighted {
+            menu.highlight(matchItems[row])
+        }
     }
 
     private func rebuild() {
         while menu.numberOfItems > start { menu.removeItem(at: start) }
-        let query = field.stringValue
-        if SessionMenu.searchWords(in: query).isEmpty {
+        matchItems = []
+        matches.search(field.stringValue, in: sessions)
+        if !matches.hasWords {
             SessionMenu.addAll(sessions, to: menu, make: make)
-            return
-        }
-        let matches = SessionMenu.matching(query, in: sessions)
-        if matches.isEmpty {
+        } else if matches.rows.isEmpty {
             menu.addItem(SessionMenu.noMatchItem())
         } else {
-            SessionMenu.add(matches, to: menu, make: make)
+            SessionMenu.add(matches.groups, to: menu) { row in
+                let item = make(row)
+                matchItems.append(item)
+                return item
+            }
         }
     }
 }
