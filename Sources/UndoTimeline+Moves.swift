@@ -258,10 +258,12 @@ extension UndoTimeline {
         let column = cards.column().map(file(named:))
         let pieces = recordedPieces.filter(isInFolder)
         if !pieces.isEmpty { cards.putBack(pieces.map(\.shot), keys(recordedColumn)) }
+        let isReplaced = isInFolder(stitch) && hasChanged(stitch)
         func finish(_ inTrash: Gone?) {
             end(run) {
                 guard let inTrash else {
-                    let why = "\(stitch.key.name) \(isInFolder(stitch) ? "did not move to the Trash" : "is not in the folder")"
+                    let stays = isReplaced ? "has changed since" : "did not move to the Trash"
+                    let why = "\(stitch.key.name) \(isInFolder(stitch) ? stays : "is not in the folder")"
                     guard !pieces.isEmpty else { return refuse(.stitch, why) }
                     return log(.stitch, "put back the cards of \(names(pieces))", [why])
                 }
@@ -269,7 +271,7 @@ extension UndoTimeline {
                 record(.stitch, .restitch(trashed: inTrash, pieces: pieces, column: column))
             }
         }
-        guard isInFolder(stitch) else { return finish(nil) }
+        guard isInFolder(stitch), !isReplaced else { return finish(nil) }
         moveToTrash([stitch], column: column, deletes: false) { finish($0.gone.first) }
     }
 

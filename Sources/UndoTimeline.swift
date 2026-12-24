@@ -85,7 +85,7 @@ final class UndoTimeline {
     /// `column` the stack as it was before.
     func stitched(_ stitch: Screenshot, takenOut: [Screenshot], column: [ScreenshotKey]) {
         let column = column.map(file(named:)), pieces = takenOut.map { file(named: $0.key) }
-        record(.stitch, .unstitch(stitch: newFile(stitch.key), pieces: pieces, column: column))
+        record(.stitch, .unstitch(stitch: newStitch(stitch.key), pieces: pieces, column: column))
     }
 
     // MARK: The annotator
