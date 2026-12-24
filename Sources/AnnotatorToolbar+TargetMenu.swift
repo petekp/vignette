@@ -39,7 +39,8 @@ extension AnnotatorToolbar {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let sessions = SessionMenu.menu(model.listing.sessions, destination: target, targetNotFirst: true)
-        let search = SessionMenu.add(sessions, to: menu, highlightingFirstRow: fromKeys, typing: typing) { row in
+        let search = SessionMenu.add(sessions, to: menu, highlightsMatch: true, target: target?.id,
+                                     highlightingFirstRow: fromKeys, typing: typing) { row in
             let item = SessionMenu.item(for: row, selected: row.id == target?.id)
             item.target = self.targetMenuActions
             item.action = #selector(TargetMenuActions.pick(_:))

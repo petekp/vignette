@@ -31,11 +31,8 @@ final class SessionMenuBacking: NSView {
     /// The window AppKit shows `menu` in, from the menu's implementation object, or nil when this
     /// macOS has no such object or the menu has no window.
     private static func window(of menu: NSMenu) -> NSWindow? {
-        let implementation = NSSelectorFromString("_menuImpl")
         let window = NSSelectorFromString("window")
-        guard menu.responds(to: implementation),
-              let impl = menu.perform(implementation)?.takeUnretainedValue() as? NSObject,
-              impl.responds(to: window) else { return nil }
+        guard let impl = menu.implementation, impl.responds(to: window) else { return nil }
         return impl.perform(window)?.takeUnretainedValue() as? NSWindow
     }
 

@@ -16,7 +16,7 @@ extension AtSearch {
     func namedSession(in message: String, menu: SessionMenu.Menu) -> NamedSession? {
         guard let words = words(in: message), let range = range(in: message),
               let title = SessionMenu.leadingTitle(of: words, in: menu) else { return nil }
-        let seen = [arrowRow, highlightedRow].lazy.compactMap { row in title.rows.first { $0.id == row?.id } }.first
+        let seen = [matches.arrowRow, highlightedRow].lazy.compactMap { row in title.rows.first { $0.id == row?.id } }.first
         let rest = words[title.end...]
         let messageGoesOn = rest.contains { !$0.isWhitespace } && !title.mayGoOn
         guard messageGoesOn || rest.contains(where: \.isNewline), let row = seen ?? title.rows.first,

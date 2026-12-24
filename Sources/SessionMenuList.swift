@@ -1,8 +1,7 @@
 import AppKit
 
 /// The sessions an `@`'s words find, listed under the target while the message field keeps the
-/// keyboard (`AtSearch`). An `NSMenu` takes the keyboard for itself and has no call that highlights a
-/// row, so this list draws the menu's own items (`SessionMenu.item`) as AppKit draws them in the
+/// keyboard (`AtSearch`). An `NSMenu` takes the keyboard for itself, so this list draws the menu's own items (`SessionMenu.item`) as AppKit draws them in the
 /// target's menu.
 @MainActor
 final class SessionList {
