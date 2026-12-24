@@ -58,12 +58,13 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   the target where its button would take it, the box and its slop, and not while a send is under
   way or the bar is leaving (`Model.shown`). The button's own action is left to VoiceOver. While the
   menu is open, however it opened, the target darkens as a pop-up button does and hides its hairline (`TargetShade`).
-  Space opens it a turn later: opened inside the editor's keyDown it took no keys, and a press on its item closed the editor as a press outside. In the message field,
+  Space opens it a turn later: opened inside the editor's keyDown it took no keys, and a press on its item closed the editor as a press outside.
+  That turn is a run loop block, not one of the main queue (`NSMenu.openATurnLater`, for every menu opened from the keyboard): `popUp` returns when the menu closes, and a main queue block
+  that has not returned holds up the rest of that queue, which gives the search field the keys and the menu its backing. In the message field,
   Up on the first line or Down on the last opens it the same way, as on a pop-up button, and the
   arrows then move through it (`ToolbarPanel.onMenuKey`). Opened from the keyboard, it opens with
-  its first row highlighted, the row Return picks: once the search field has the keys, one Down key
-  goes to the menu's own window (`SessionMenuSearch.install(highlightingFirstRow:)`). None goes when a key is
-  already waiting, since the Down takes the keyboard from the field and the letters would be lost. A press
+  its first row highlighted, the row Return picks: once the search field has the keys, that row is highlighted as a match is
+  (`SessionMenuSearch.install(highlightingFirstRow:)`). No Down key is sent for it, since a Down takes the keyboard from the field and the letters typed next would be lost. A press
   highlights nothing, as on a pop-up button.
 - Typing in the menu's search highlights the best match after every letter, by the `@` list's rules
   (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no match nothing is highlighted.

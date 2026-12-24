@@ -24,7 +24,7 @@ extension AnnotatorToolbar {
     /// from inside the editor's keyDown, the menu took no keys and read a press on its items as one
     /// outside the editor.
     func openTargetMenuFromKeys() {
-        DispatchQueue.main.async { [weak self] in self?.showTargetMenu(fromKeys: true) }
+        NSMenu.openATurnLater { [weak self] in self?.showTargetMenu(fromKeys: true) }
     }
 
     /// The target's menu under it, with the rows `SessionMenu` orders and the target checked, and

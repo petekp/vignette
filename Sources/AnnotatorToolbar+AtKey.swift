@@ -72,7 +72,7 @@ extension AnnotatorToolbar {
         }
         if model.shown, model.offer == .choose, targetFrame != nil {
             keysForMessage = nil
-            return showTargetMenu(fromKeys: true, typing: Array(waiting.keys.dropFirst()))
+            return NSMenu.openATurnLater { [weak self] in self?.showTargetMenu(fromKeys: true, typing: Array(waiting.keys.dropFirst())) }
         }
         if canSearchFromMessage {
             if !waiting.askedForField {

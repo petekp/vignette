@@ -90,6 +90,12 @@ extension SessionMenu {
 }
 
 extension NSMenu {
+    /// Runs `open`, which shows a menu, once the event under way is handled. Not on the main queue: `popUp`
+    /// returns only when the menu closes, and until then that queue would run nothing else, the menu's own work included.
+    static func openATurnLater(_ open: @escaping @MainActor () -> Void) {
+        RunLoop.main.perform(inModes: [.default]) { MainActor.assumeIsolated(open) }
+    }
+
     /// AppKit's own object behind the menu, or nil when this macOS has none.
     var implementation: NSObject? {
         let implementation = NSSelectorFromString("_menuImpl")

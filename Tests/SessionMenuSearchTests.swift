@@ -240,6 +240,17 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertEqual(actions.picked, ["fresher", "bar", "fresher"])
     }
 
+    func testTheMainQueueRunsWhileAMenuOpenedATurnLaterIsUp() {
+        let ran = expectation(description: "the main queue ran"), closed = expectation(description: "the menu closed")
+        NSMenu.openATurnLater {
+            DispatchQueue.main.async { ran.fulfill() }
+            let end = Date().addingTimeInterval(0.2)
+            while Date() < end { RunLoop.main.run(mode: .default, before: end) }
+            closed.fulfill()
+        }
+        wait(for: [ran, closed], timeout: 5, enforceOrder: true)
+    }
+
     func testASpaceEndsAnAtsSearchOnlyWhenNoSessionMatches() {
         let now = Date()
         let menu = SessionMenu.menu([session("pdk lead", used: 1, place: repo("vignette"), now: now)], destination: nil, now: now)

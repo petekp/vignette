@@ -16,7 +16,7 @@ A press opens the target menu at once and the keys open it a turn later. A pick 
 |---|---|---|---|
 | closed | a press on the target's box or its slop (`targetSlop`), not on the message field, while `model.shown`, the offer offers a target, `!model.sending` and `targetFrame != nil` | open, at once | `ToolbarPanel.sendEvent` calls `pressTarget` before SwiftUI's button sees the press, and the press is not passed on. AppKit's menu tracking has the press: a drag onto a row and a release picks it, and a release with no drag leaves the menu open |
 | closed | a press that fails one of those guards | closed | `pressTarget` returns false and the press goes on to the bar |
-| closed | Space on the focused target, or Up on the message field's first line or Down on its last | open, one turn later | `openTargetMenuFromKeys` queues `showTargetMenu(fromKeys: true)`, which highlights the first row, the row Return picks |
+| closed | Space on the focused target, or Up on the message field's first line or Down on its last | open, one turn later | `openTargetMenuFromKeys` runs `showTargetMenu(fromKeys: true)` in a run loop block (`NSMenu.openATurnLater`), so the main queue goes on while the menu is open. It highlights the first row, the row Return picks |
 | closed | `showTargetMenu` with no target offer or `targetFrame == nil` | closed | refused (`AnnotatorToolbar+TargetMenu.swift`) |
 | closed | `showTargetMenu` passes its guard | open | builds an `NSMenu` from `model.listing.sessions`; `model.targetMenuOpened()` records `imageNumber` as `targetMenuImage`; `TargetShade.show(open: true)` darkens the target; `popUp` |
 | open | the words in the menu's search change | open | `SessionMenuSearch` rebuilds the rows and highlights the best match, or the row an arrow chose while the words start with its title (`SessionMenu.Matches`); none with no match, and the search row with no word typed or while an input method composes one |
@@ -29,6 +29,7 @@ A press opens the target menu at once and the keys open it a turn later. A pick 
 **Invariants**
 
 - The keys open the menu a turn later so the menu takes keys (comment `AnnotatorToolbar+TargetMenu.swift`). Checked by: nothing.
+- The main queue runs while a menu opened from the keys is open. Checked by: `SessionMenuSearchTests.testTheMainQueueRunsWhileAMenuOpenedATurnLaterIsUp`.
 - A pick belongs to the image the menu opened on. Checked by: `ToolbarOfferTests.testAPickInTheTargetsMenuLandsOnlyOnTheImageWhoseMenuItCameFrom`. `targetFrame` comes from SwiftUI geometry and is never cleared (`AnnotatorToolbar.swift`).
 - The target looks pressed exactly while the menu is open, since `popUp` returns only when it closes. Checked by: nothing.
 
