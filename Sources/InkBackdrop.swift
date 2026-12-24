@@ -1,12 +1,12 @@
 import AppKit
 
-/// How light the screen is behind the person's ink, so each stroke takes the colour that stands out
+/// How light the screen is behind the person's pins, so each takes the colour that stands out
 /// there (`InkContrast`). Each display is captured without Vignette's own windows when inking starts,
-/// after an answer is drawn, and, while ink is on the screen, shortly after the person clicks,
-/// scrolls, types or brings another app forward, since any of those can change what is behind the
-/// ink. Each capture lights macOS's screen recording indicator for a moment, so nothing captures on a
-/// timer. A capture is kept as a grid of 8 pt cells (`LivePacket.Luminance`). A stroke eases to the colour a
-/// new map gives it. Without Screen Recording there is no map, and the ink is the ice.
+/// after an answer is drawn, and, while marks are on the screen, shortly after the person clicks,
+/// scrolls, types or brings another app forward, since any of those can change what is behind
+/// them. Each capture lights macOS's screen recording indicator for a moment, so nothing captures on a
+/// timer. A capture is kept as a grid of 8 pt cells (`LivePacket.Luminance`). A mark eases to the colour a
+/// new map gives it. Without Screen Recording there is no map, and the colour is the ice.
 @MainActor
 final class InkBackdrop {
     static let shared = InkBackdrop()
@@ -86,6 +86,12 @@ final class InkBackdrop {
     /// or nil with no map there.
     func cell(at point: CGPoint) -> CGFloat? {
         maps.lazy.compactMap { $0.luminance.value(at: point) }.first
+    }
+
+    /// The brightness of the display holding `point`, in global top-left points, for coordinates that call
+    /// that point `local`, or nil with no map there.
+    func brightness(around point: CGPoint, reading local: CGPoint) -> LivePacket.Luminance? {
+        maps.first { $0.frame.contains(point) }?.luminance.moved(by: CGVector(dx: local.x - point.x, dy: local.y - point.y))
     }
 
     /// The mean brightness, 0 to 1, under `rect` in global top-left points, or nil with no map there.

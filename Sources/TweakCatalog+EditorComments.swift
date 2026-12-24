@@ -31,8 +31,12 @@ extension TweakCatalog {
             .number("pinPopoverWidth", "Width", \.pinPopoverWidth, 200...480, step: 4, unit: "pt", safe: 100...2000),
             .number("pinPopoverInset", "Inset", \.pinPopoverInset, 0...32, step: 1, unit: "pt", safe: 0...200),
             .number("pinPopoverSpacing", "Spacing", \.pinPopoverSpacing, 0...32, step: 1, unit: "pt", safe: 0...200),
+            .number("pinPopoverArrow", "Arrow", \.pinPopoverArrow, 6...20, step: 0.5, unit: "pt", safe: 2...40),
+            .number("pinPopoverCorner", "Corner radius", \.pinPopoverCorner, 4...30, step: 1, unit: "pt", safe: 1...60),
+            .number("pinPopoverOpenDuration", "Opens", \.pinPopoverOpenDuration, 0...1, step: 0.05, unit: "s", safe: 0...60),
+            .number("pinPopoverOpenFrom", "Opens from", \.pinPopoverOpenFrom, 0.5...1, step: 0.01, safe: 0...1),
             .number("pinPopoverDuration", "Changes settle", \.pinPopoverDuration, 0...1, step: 0.05, unit: "s", safe: 0...60),
-        ], caption: { _ in "In screen points. The popover by a pin has its width, its inset from its edge, and the spacing between its rows, which is also the room before a comment's ✓. A change inside it, a comment coming or going or words fading into new ones, settles over the settle time." }),
+        ], caption: { _ in "In screen points. The popover by a pin has its width, its inset from its edge, and the spacing between its rows, which is also the room before a comment's ✓. Its arrow reaches out that far, with a foot in proportion. It opens and closes over the open time, fading as it grows from the opens-from share of its size about the arrow's tip. A change inside it, a comment coming or going or words fading into new ones, settles over the settle time." }),
         TweakGroup("Comments in the popover", [
             .number("pinAvatarSize", "Avatar", \.pinAvatarSize, 12...32, step: 1, unit: "pt", safe: 6...200),
             .number("pinAvatarLetterSize", "Letter on an avatar", \.pinAvatarLetterSize, 0.2...0.9, step: 0.01, safe: 0.05...2),

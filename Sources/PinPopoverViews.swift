@@ -77,7 +77,7 @@ final class CommentRow: NSView {
             button.image = Self.symbol(symbol, size: deleteSize, accessibility: help)
             button.imageScaling = .scaleProportionallyDown
             button.contentTintColor = .secondaryLabelColor
-            button.toolTip = help
+            button.setAccessibilityHelp(help)
             button.target = self
             button.action = action
             button.focusChanged = { [weak self] in self?.focusChanged() }
@@ -133,7 +133,7 @@ final class CommentRow: NSView {
                            trash.widthAnchor.constraint(equalToConstant: deleteSize), trash.heightAnchor.constraint(equalToConstant: deleteSize)] {
             constraint.isActive = true
         }
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityHelp("Edit this comment")
@@ -165,8 +165,8 @@ final class CommentRow: NSView {
             self.action = action
             check.isHidden = action == nil
             if let action {
-                check.toolTip = action.help
                 check.setAccessibilityLabel(action.name)
+                check.setAccessibilityHelp(action.help)
                 PopoverFade.change(check, over: duration) {
                     check.image = Self.symbol(action.symbol, size: deleteSize, accessibility: action.name)
                 }
@@ -212,6 +212,10 @@ final class CommentRow: NSView {
     private func showButtons(over duration: Double) {
         let near = holdsButtons || pointerInside || focusInside
         PopoverFade.alpha(trash, to: near ? 1 : restOpacity, over: duration)
+        // A row in the part of the column that is cut away has no help to show over the picture.
+        let help = near ? "Delete comment" : nil, checkHelp = near ? action?.help : nil
+        if trash.toolTip != help { trash.toolTip = help }
+        if check.toolTip != checkHelp { check.toolTip = checkHelp }
         let checkShown = action == .reopen || (action != nil && near)
         PopoverFade.alpha(check, to: checkShown ? 1 : restOpacity, over: duration)
     }
@@ -258,17 +262,33 @@ final class CommentRow: NSView {
     /// still, which tracking areas do not report.
     func readPointer(over duration: Double? = nil) {
         guard let window else { return }
-        let inside = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+        read(window.mouseLocationOutsideOfEventStream, over: duration ?? fade)
+    }
+
+    /// The popover may cut part of the column away, where the pointer is on the picture.
+    private func read(_ point: CGPoint, over duration: Double) {
+        let inside = bounds.contains(convert(point, from: nil)) && column?.shows(point) != false
         guard inside != pointerInside else { return }
         pointerInside = inside
-        showButtons(over: duration ?? fade)
+        showButtons(over: duration)
     }
+
+    /// VoiceOver and the keyboard scroll to a comment, clear of the fade over the rows.
+    override func scrollToVisible(_ rect: NSRect) -> Bool {
+        column?.letScrollToFirst()
+        return super.scrollToVisible(NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + PinPopoverColumn.fadeHeight))
+    }
+
+    private var column: PinPopoverColumn? { sequence(first: self as NSView, next: \.superview).lazy.compactMap { $0 as? PinPopoverColumn }.first }
 
     /// A popover that opens under the pointer shows the buttons of the comment it is on.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated { self?.readPointer(over: 0) }
+            MainActor.assumeIsolated {
+                self?.window?.layoutIfNeeded()
+                self?.readPointer(over: 0)
+            }
         }
     }
 
@@ -277,10 +297,8 @@ final class CommentRow: NSView {
     override var focusRingMaskBounds: NSRect { bounds }
     override func drawFocusRingMask() { bounds.fill() }
 
-    override func mouseEntered(with event: NSEvent) {
-        pointerInside = true
-        showButtons(over: fade)
-    }
+    override func mouseEntered(with event: NSEvent) { read(event.locationInWindow, over: fade) }
+    override func mouseMoved(with event: NSEvent) { read(event.locationInWindow, over: fade) }
 
     override func mouseExited(with event: NSEvent) {
         pointerInside = false
@@ -326,6 +344,11 @@ final class CommentRow: NSView {
 /// buttons while it has the focus.
 final class RowButton: NSButton {
     var focusChanged: (() -> Void)?
+
+    /// AppKit scrolls to a button without asking its comment, which knows what is cut away.
+    override func scrollToVisible(_ rect: NSRect) -> Bool {
+        superview?.scrollToVisible(convert(rect, to: superview)) ?? false
+    }
 
     override func becomeFirstResponder() -> Bool {
         let took = super.becomeFirstResponder()

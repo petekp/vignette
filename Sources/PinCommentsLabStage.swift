@@ -204,17 +204,24 @@ final class CommentsLabStage: NSView {
         for (index, sample) in samples.enumerated() {
             let popover = PinPopover(pin: sample.pin, composer: sample.composer, live: sample.live,
                                      send: { [weak self] input in self?.handle(input, in: index) }, zoom: { _ in })
-            popover.animates = false
+            popover.window.animates = false
+            popover.window.panel.level = window?.level ?? .floating
             popover.firstRow?.holdsButtons = sample.holdsButtons
             popovers.append(popover)
             guard let drop = placement.drops.first(where: { $0.id == sample.pin.id }) else { continue }
-            popover.show(from: drop.square, area: sample.pin.area, of: self)
+            popover.open(PinPopoverPlace.Surroundings(screen: screenInStage, frame: bounds, teardrop: drop.square, orientation: drop.orientation,
+                                                      pin: drop.tip, area: drop.area), over: self)
         }
+    }
+
+    private var screenInStage: CGRect {
+        guard let window, let screen = window.screen else { return bounds }
+        return convert(window.convertFromScreen(screen.visibleFrame), from: nil)
     }
 
     private func closePopovers() {
         popovers.forEach {
-            $0.animates = false
+            $0.window.animates = false
             $0.close()
         }
         popovers = []

@@ -112,11 +112,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         connectAnnotator()
         thumbnail.onTakesScreen = { [weak self] in self?.liveInk.standAside() }
         connectSessions(to: liveInk)
-        liveInk.sendNote = { [weak self] note, destination, title, message, done in
-            guard let self else { return done(.failure(ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason))) }
-            noteCards.send(note, to: destination, titled: title, message: message, done: done)
-        }
-        liveInk.unsendNote = { [weak self] request in self?.noteCards.unsend(request: request) }
         annotator.onTakesEvents = { [weak self] opening in self?.thumbnail.annotatorTakesEvents(opening) }
         annotator.onFinished = { [weak self] shot, drawing in self?.finishAnnotation(shot, drawing) }
         annotator.onClosed = { [weak self] in self?.thumbnail.annotationEnded($0, $1) }
@@ -485,7 +480,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             guard liveInk.isOn else { Commands.error(cmd, .liveInkOff, "set \"liveInk\" to true in settings.json"); return }
             let words = request.message ?? ""
             guard let id = request.session else {
-                switch liveInk.ask(words, to: liveInk.noteAgent) {
+                switch liveInk.askAsCommand(words, to: liveInk.noteAgent) {
                 case .success: Commands.ok(cmd, "asking")
                 case .failure(let failure): Commands.error(cmd, .liveInkNotAsked, failure.reason)
                 }
@@ -499,7 +494,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
                 let fresh = candidates.fresh
                 if let session = SessionMenu.noteSession(id, among: candidates) {
                     answered = true
-                    switch liveInk.ask(words, to: session.destination.client, sendingTo: session) {
+                    switch liveInk.askAsCommand(words, to: session.destination.client, sendingTo: session) {
                     case .success: Commands.ok(cmd, "sending to \(session.destination.project)")
                     case .failure(let failure): Commands.error(cmd, .liveInkNotAsked, failure.reason)
                     }

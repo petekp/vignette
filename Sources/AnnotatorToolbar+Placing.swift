@@ -90,5 +90,6 @@ extension AnnotatorToolbar {
         let origin = Self.rect(center: slideX.value, top: slideY.value, size: panel.frame.size).origin
         guard origin != panel.frame.origin else { return }
         panel.setFrameOrigin(origin)
+        onDrawnFrames?()
     }
 }

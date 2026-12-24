@@ -33,6 +33,17 @@ extension EditorCore {
         drawing.pins[index] = pin
     }
 
+    mutating func deleteSelection(as name: StepName = .delete) {
+        postToSelectedPin()
+        let ids = drawing.marks.map(\.id).filter { selection.contains($0) }
+        let pins = drawing.pins.map(\.id).filter { selection.contains($0) }
+        guard !ids.isEmpty || !pins.isEmpty else { return }
+        step(named: name) { core in
+            for id in ids { core.remove(id) }
+            for id in pins { core.removePin(id) }
+        }
+    }
+
     mutating func removePin(_ id: Pin.ID) {
         drawing.pins.removeAll { $0.id == id }
         selection.remove(id)

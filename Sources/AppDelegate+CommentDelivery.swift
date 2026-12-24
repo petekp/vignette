@@ -7,6 +7,9 @@ extension AppDelegate {
         annotator.onPinsChanged = { [weak self] shot, before, after in self?.pinsChanged(on: shot, from: before, to: after) }
         annotator.liveComments = { [weak self] key, pin in self?.liveComments(on: key, pin: pin) ?? PinLiveComments() }
         commentDeliveries.changed = { [weak self] key in self?.annotator.commentDeliveriesChanged(key) }
+        noteCards.onPinsSent = { [weak self] pins, key, request, destination in
+            self?.commentDeliveries.sendCarried(pins, on: key, request: request, to: destination)
+        }
         // A request old enough to be removed counts as arrived.
         commentDeliveries.sendArrived = { [weak self] request in self?.requests.requests[request]?.arrived ?? true }
     }

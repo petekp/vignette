@@ -3,7 +3,7 @@ import AppKit
 // MARK: Esc
 
 extension LiveInk {
-    /// How far from the ink a click, scroll or key reads the screen behind it again (`InkBackdrop.isNearInk`).
+    /// How far from the marks a click, scroll or key reads the screen behind it again (`InkBackdrop.isNearInk`).
     static let backdropReach: CGFloat = 160
 
     /// Whether Esc is down now, read from the keyboard itself.
@@ -21,11 +21,16 @@ extension LiveInk {
             return windows.containsShown(where: staying) || surfacesInSight.contains { $0.marks.contains { staying($0.id) } }
         }
         let cancellable = asks.cancellable(sendsWait: sendsWait)
+        let passedOver = pinsEscPassesOver
         var snapshot = LiveEscape.Snapshot(
             isOn: isOn,
             screenIsFree: mayInk(),
             menuOpen: note?.menuOpen == true,
             inking: isInking,
+            pressing: press != nil,
+            pinWaitsForMenu: pinWaitsForMenu,
+            pinsUnsent: pins.unsent.contains { !passedOver.contains($0.id) },
+            pinsPassedOver: !passedOver.isEmpty,
             justLetGo: escapeAfterRelease != nil,
             listeningAfterRelease: tailMayOpenNote && !(listening?.words.isEmpty ?? true),
             note: note.map { $0.hasKeys ? .hasKeys : .withoutKeys } ?? LiveEscape.Note.none,
@@ -35,14 +40,23 @@ extension LiveInk {
             tourRunning: tourRunning,
             answerShown: shows(asks.isSettledAnswer),
             marksShown: shows { _ in true })
-        snapshot.pointerOnInk = LiveEscape.needsPointer(snapshot) && pointerIsOnInk()
+        if LiveEscape.needsPointer(snapshot) {
+            snapshot.pointerOnInk = pointerIsOnInk()
+            snapshot.pointerOnPin = pointerIsOnUnsentPin()
+        }
         return snapshot
     }
 
+    /// Whether the pointer is on an unsent pin that Esc may take.
+    private func pointerIsOnUnsentPin() -> Bool {
+        let passedOver = pinsEscPassesOver
+        let unsent = shownMarks.filter { pins.entry($0.id) != nil && !passedOver.contains($0.id) }
+        return Self.pinHit(at: Self.pointer, in: unsent, markStyle: Settings.shared.data.ui.markStyle) != nil
+    }
+
     /// Whether the pointer is within `reach` of a mark, or on a reply, that shows on the active Space.
-    func pointerIsOnInk(reach: CGFloat = LiveInk.eraseReach) -> Bool {
-        let mouse = NSEvent.mouseLocation
-        let point = CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y)
+    func pointerIsOnInk(reach: CGFloat = LiveInk.pickReach) -> Bool {
+        let point = Self.pointer
         let onMark = shownMarks.contains { mark in
             let box = mark.shapeExtent ?? Self.drawnExtent(of: mark, sizes: answerSizes)
             return box?.insetBy(dx: -reach, dy: -reach).contains(point) == true
@@ -53,7 +67,7 @@ extension LiveInk {
     /// Holds Esc exactly while `LiveEscape` has a step for it, so with nothing to back out of it is the
     /// frontmost app's. While the chord is held the key is Esc with the chord's modifiers, the only Esc
     /// that can come then. The main run loop asks before each wait, so the key follows every change to
-    /// what the snapshot reads, whatever made it. Until the Esc that cancelled the hold comes up, the
+    /// what the snapshot reads, whatever made it. Until an Esc pressed during the hold comes up, the
     /// key is Esc with the chord's modifiers still down, which its repeats come with.
     func holdEscape() {
         endEscapeAfterReleaseWhenDone()
@@ -63,7 +77,7 @@ extension LiveInk {
             wanted = HotKeySpec.carbonModifiers(NSEvent.modifierFlags.intersection(chordFlags))
         } else {
             let step = LiveEscape.next(escapeSnapshot)
-            let modifiers = step == .cancelHold && chord?.isHeld == true ? HotKeySpec.carbonModifiers(chordFlags) : 0
+            let modifiers = chord?.isHeld == true ? HotKeySpec.carbonModifiers(chordFlags) : 0
             wanted = step.map { _ in modifiers }
         }
         guard wanted != escapeKey?.modifiers else { return }
@@ -73,8 +87,8 @@ extension LiveInk {
     }
 
     /// Esc held down as a key cut the chord short, which the hotkey did not hear, as when macOS takes
-    /// ⌘⌥Esc for Force Quit: it cancels the hold, unless it is the Esc that already did. Answers
-    /// whether the hold ended.
+    /// ⌘⌥Esc for Force Quit: it takes its step, unless it is an Esc that already did. Answers
+    /// whether that ended the hold, which ends either way.
     func cancelForMissedEscape() -> Bool {
         guard Self.escapeIsDown, escapeRepeats == nil else { return false }
         escape()
@@ -86,15 +100,23 @@ extension LiveInk {
     func escape() {
         guard escapeRepeats == nil, let step = LiveEscape.next(escapeSnapshot) else { return }
         Log.write("[live-ink] esc \(step.rawValue)")
+        let wasInking = isInking
+        defer { if wasInking { swallowEscapeRepeats() } }
         switch step {
+        case .cancelPress:
+            cancelPress()
+        case .dropWaitingPin:
+            dropWaitingPin()
+        case .closeField:
+            closeField()
+        case .discardPins:
+            discardPins()
         case .cancelHold:
             cancelHold()
-        case .discardNote:
-            discardNote()
         case .closeReplyField:
             actionsPanels.values.first(where: \.isTyping)?.closeField()
         case .cancelAsk, .discardAsk:
-            cancelAsk()
+            if let id = asks.cancellable(sendsWait: sendsWait) { cancelAsk(id) }
         case .endTour:
             letGoOfTour(because: "escape")
         case .closeAnswer:
@@ -104,56 +126,41 @@ extension LiveInk {
         }
     }
 
-    /// Whether a note to a session waits out a grace before it goes, which is what lets Esc stop it.
+    /// Whether a note to a session waits out a grace before it goes, which is what lets Esc or its × stop it.
     var sendsWait: Bool { Settings.shared.data.ui.sendGraceSeconds > 0 }
 
-    /// Stops the newest ask under way: its sent note and any reply leave, the follow-up from a button
+    /// Esc or the × on ask `id`, under way: its sent note and any reply leave, the follow-up from a button
     /// puts its answer back, and its ink can be asked about again, or goes when the ask was sent on
     /// release. The responder's turn is stopped when it was this ask's, and the next ask waiting goes.
     /// A session's note is withdrawn if its send is stored before the answer to this comes.
-    func cancelAsk() {
-        guard let id = asks.cancellable(sendsWait: sendsWait) else { return }
+    func cancelAsk(_ id: LiveAsks.Ask.ID) {
         Log.write("[live-ink] stopping id=\(id)")
         run(asks.reduce(.cancelled(id, shown: shownIDs)))
         showMarks()
         closeEmpty(fade: LiveMarksLayer.removalFade)
     }
 
-    /// Esc while the chord is held, or while a stroke outlives it: inking stops and nothing is sent.
-    /// The ink drawn or picked in this hold fades, listening stops, with the microphone, and drops what
-    /// it heard, and a note opened in this hold closes. Ink from before the hold stays, and a note up
-    /// before it stays with the words it had.
+    /// Esc while the chord is held, with no field and no unsent pin left to back out of: inking stops, and
+    /// words heard before any pin go, with the note by the pointer that shows them.
     func cancelHold() {
-        let ink = hold.ink.intersection(asks.noteInk)
         stopListening()
         stopInking(because: "esc")
-        if let note, let before = noteBeforeHold, note === before.note {
-            if note.content.field.stringValue != before.words { note.put(before.words) }
-            // A stroke in the hold moved it to the new ink, which is about to go.
-            if notePlace != before.place {
-                notePlace = before.place
-                hangNote(takingKeys: false)
-            }
-        } else {
-            closeNote()
-        }
-        noteBeforeHold = nil
-        remove(ink)
-        showMarks()
-        closeEmpty(fade: LiveMarksLayer.removalFade)
+        keyTapEnded = true
+        if noteHangsAtPointer { closeNote() }
         if note?.hasKeys != true { FocusReturn.shared.restore(reason: "live ink hold cancelled") }
-        Log.write("[live-ink] hold cancelled marks=\(ink.count)")
-        swallowEscapeRepeats()
     }
 
-    /// The Esc that cancelled the hold may still be down, repeating. Until it comes up, the key held
+    /// The Esc pressed during the hold may still be down, repeating. Until it comes up, the key held
     /// stays as it is, with the chord's modifiers, and every Esc does nothing, so the repeats neither
-    /// reach the front app nor back out of more.
+    /// reach the front app nor back out of more. Nor do they end the hold, as another key would.
     private func swallowEscapeRepeats() {
         escapeRepeats?.invalidate()
+        chord?.ignoreKeysUntilNow()
         escapeRepeats = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, !Self.escapeIsDown else { return }
+                guard let self else { return }
+                if self.isInking { self.chord?.ignoreKeysUntilNow() }
+                guard !Self.escapeIsDown else { return }
                 self.escapeRepeats?.invalidate()
                 self.escapeRepeats = nil
             }
@@ -162,11 +169,11 @@ extension LiveInk {
 
     // MARK: Right after the release
 
-    /// The chord was let go and the note opened or stayed for this hold: while the note or an ask sent
-    /// from it is there, Esc is live ink's wherever the pointer is, until the person presses off the
-    /// ink, another app becomes active, or nothing is left for Esc to stop.
+    /// The chord was let go and the note opened or stayed for this hold: while the note, an unsent pin or
+    /// an ask sent from it is there, Esc is live ink's wherever the pointer is, until the person presses off the
+    /// marks, another app becomes active, an ask fails and gives its pins back, or nothing is left for Esc to stop.
     func keepEscapeAfterRelease() {
-        guard note != nil else { return }
+        guard note != nil || !pins.unsent.isEmpty else { return }
         escapeAfterRelease = LiveEscapeAfterRelease(
             returningTo: FocusReturn.shared.previousApp, asksBefore: asks.lastID,
             isOnInk: { [weak self] in self?.pointerIsOnInk() ?? false },
@@ -179,10 +186,11 @@ extension LiveInk {
         Log.write("[live-ink] esc after release ended: \(reason)")
     }
 
-    /// The answer came, the note was sent to a session and stored, or the note and its ask are gone.
+    /// The answer came, the note was sent to a session and stored, or the note, the unsent pins and its
+    /// ask are gone.
     /// An ask from before the release does not keep Esc.
     private func endEscapeAfterReleaseWhenDone() {
-        guard let window = escapeAfterRelease, note == nil,
+        guard let window = escapeAfterRelease, note == nil, pins.unsent.isEmpty,
               asks.cancellable(sendsWait: sendsWait, after: window.asksBefore) == nil else { return }
         endEscapeAfterRelease(because: "nothing left to stop")
     }

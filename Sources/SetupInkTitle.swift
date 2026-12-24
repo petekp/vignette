@@ -46,8 +46,7 @@ enum SetupInkTitle {
         return SetupInkDemo.writing.enumerated().map { index, duration in
             let hand = HandStroke(through: stroke(index, in: origin), duration: duration)
             let pen = stage.pen()
-            pen.showPen(InkHand.stroke(hand.points, tapersEnd: true, feel: ui.inkHandFeel), settled: 0, longest: .greatestFiniteMagnitude,
-                        markStyle: ui.markStyle)
+            pen.showPen(InkHand.stroke(hand.points, tapersEnd: true, feel: ui.inkHandFeel), settled: 0, markStyle: ui.markStyle)
             return pen
         }
     }

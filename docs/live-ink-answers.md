@@ -28,11 +28,14 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   answer with no reply up yet hangs the reply from its first pointing mark, off the middle of a
   circle's or a box's side or from an arrow's tail, so the words lead along the mark to what it
   points at. That mark's label is placed with the reply, so neither covers the other. An answer that
-  points at nothing, an answer in steps, and a reply that streams in hang it from the person's ink.
+  points at nothing, an answer in steps, and a reply that streams in hang it from the person's first pin.
   A reply already up, a conversation or a streamed reply, stays where it hangs as it grows
-  (`LiveAnswerLayout.grown`). It is tried below, above, right and left of what it hangs from, and
+  (`LiveAnswerLayout.grown`). It grows and shrinks on a spring in the time AppKit takes for the same
+  change (`ReplyPopover.grow`), with the popover's own animation off: that one holds the main thread
+  until the window has its new size. The answer's marks and words are drawn first, and its buttons are
+  made as the reply takes its first step (`isAboutToGrow`). It is tried below, above, right and left of what it hangs from, and
   may hang past the window onto the visible screen (`Scene.screen`). The reply is still a text
-  `Mark`, with where it hangs in `Mark.popover`, so it follows its window, a tap erases it, and
+  `Mark`, with where it hangs in `Mark.popover`, so it follows its window, and
   Esc clears it. Its window lets every click through, as a note on the overlay does. The answer's
   × and actions are panels of their own, child windows of the popover's window
   (`ReplyPopover.carry`), so they take its layer: a window raised over the answer covers them, and
@@ -52,8 +55,7 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   quotes the person's words and carries the thinking light with the answer's marks. The responder
   takes them as a follow-up ask. The next answer takes the reply's place where it hangs, with
   buttons of its own. While the next reply streams, the earlier answer's other marks are set aside
-  (`LiveAsks.Effect.setAside`, `LiveWindows.setAside`): they are hidden where they are. They go once the next answer is drawn, and the × finishes them
-  with the rest. A follow-up that fails or is stopped before then puts the answer back as it was
+  (`LiveAsks.Effect.setAside`, `LiveWindows.setAside`): they are hidden where they are. They go once the next answer is drawn. A follow-up that fails or is stopped before then puts the answer back as it was
   (`Effect.restore`, `LiveInk.restoreAnswer`): the set-aside marks show again,
   the buttons come back, typed words wait in Reply again, and the reply's row gives the reason
   (`Mark.notice`), wrapped so all of it shows. A failure after the next answer
@@ -65,18 +67,18 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   whole (`LightMarkLayer.drawOn`). `LiveAnswerLayout` places them in global points inside
   the page (a browser's web area, from Accessibility, else the window), clear of the person's ink,
   the window's text and each other, and no note covers what the answer points at: a circle round a
-  long line is a box, and a circle on a loop of the person's is an arrow. A label touches its mark
+  long line is a box, and a circle on an area of the person's is an arrow. A label touches its mark
   where a hand writes one (`LiveAnswerLayout.handSpots`): at an
   arrow's tail, on the side away from its head, or against a circle's edge, with the arrow's side
   chosen for where its label fits. Later arrows come from the first one's side, with their tails
   level with its tail, so the labels stand in a column. Labels are `Mark.isLabel`, drawn without
   the agent's badge, so only the reply names the agent. Each of an answer's marks keeps its offset on
-  the window it was placed on, as the person's ink does. The person's ink counts as its strokes, not
-  its bounding box (`LiveAnswerLayout.strokes`), so a loop round a whole page leaves room inside it.
+  the window it was placed on, as the person's pins do. An area counts as its outline, not
+  its whole box (`LiveAnswerLayout.strokes`), so one round a whole page leaves room inside it.
   An action
   may name the marks it acts on (`LiveAnswer.Action`, `{"title", "marks"}`, by index), and pointing
-  at its button fades the answer's other findings (`LiveWindows.light`). They are agent `Mark`s on the same surfaces, so a tap
-  erases them (a note's tag counts) and Esc clears them, and they stay until their answer's × or Esc
+  at its button fades the answer's other findings (`LiveWindows.light`). They are agent `Mark`s on the same surfaces, so
+  a click makes a shape the person's pin and Esc clears them, and they stay until their answer's × or Esc
   closes it. Notes on
   the overlay are `NoteLayer`s, a bitmap `Mark.draw` makes on the main thread, not `MarkLayers`,
   which draws a drawing on an image. The reply is the exception: its popover draws it.
@@ -88,7 +90,7 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   5 pt, keeps 20% of its colour and dims it 10%, or 35% on a dark window. A mask cuts the target out
   of that picture with an edge that softens over 16 pt. The loupe blurs the window lightly, dims it
   22%, or 45% on a dark window, and shows the target at 1.7× under a lens with a rim and a shadow.
-  The picture sits under every other mark, so the person's ink, the labels and the reply stay sharp.
+  The picture sits under every other mark, so the person's pins, the labels and the reply stay sharp.
   Several focus marks make a tour. One shows at a time, and the next comes in before the last goes.
   Each holds for the reply's sentence about it, read at 0.3 s a word, at least 2 s; the last holds
   at least 2.5 s and then lets go. The reply moves to hang from each stop, with that stop's label
@@ -96,14 +98,14 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   slides there on a spring over 0.45 s (`HangingPopover.slide`), since AppKit moves a popover in one
   frame when its positioning rect changes; it stays at the last stop when the tour ends. While a
   stop shows, the window's other marks fade to 20% over 0.18 s (`LiveInk.lightStop`): all but the
-  stop, the reply, and the person's ink centred on the stop's target or round it; ink that only
-  grazes it, as a loop round the next line does, fades. `LiveWindows` keeps each mark's strength,
+  stop, the reply, and the person's pins centred on the stop's target or round it; an area that only
+  grazes it, as one round the next line does, fades. `LiveWindows` keeps each mark's strength,
   so a mark hidden with its minimised window comes back faint. They come back when the
   focus lets go. The focus
   lets go at once on a key, a click, a scroll, the ink chord, or the pointer moving 120 pt from
   where it was when the focus came in. A key is heard only while Vignette is trusted for
   Accessibility, which the chord already needs. A focus comes in over 0.45 s and leaves as every
-  answer mark leaves (`LiveMarksLayer.removalFade`). A tap erases it. In an answer in steps it is a
+  answer mark leaves (`LiveMarksLayer.removalFade`). In an answer in steps it is a
   circle, since a step is something to click. It is a circle too on no window, such as the desktop,
   since there is no capture to blur, and when the capture fails every stop shows at once as a
   circle with its label (`LiveInk.showUnfocused`). `Mark.focus` carries the target and the picture and is

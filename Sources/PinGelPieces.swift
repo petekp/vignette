@@ -1,0 +1,325 @@
+import AppKit
+import IOSurface
+import Metal
+import QuartzCore
+import simd
+
+/// A pin gel's picture, kept only where its light reaches: the band along an area's edge rather than the
+/// whole area. It is cut into pieces that never overlap, each shown by a layer of its own and packed into
+/// one of two sheets, so a redraw is one pass over each sheet and makes no texture
+/// (`docs/live-pin-cost-2026-12-23.md`).
+@MainActor
+final class PinGelPieces {
+    /// Holds the pieces' layers, in the coordinates of the gel's frame.
+    let layer = CALayer()
+    /// Called when a sheet has more room than its pieces need once nothing has drawn for a while, so the
+    /// gel draws them again in a smaller one.
+    var shrank: (() -> Void)?
+    /// Tall pieces stand side by side in one sheet and the others are stacked in the other, so neither sheet
+    /// is much larger than what it holds.
+    private let stacked = GelSheet(), standing = GelSheet()
+    private var pieces: [Piece] = []
+    private var pieceLayers: [CALayer] = []
+    private var vertices: MTLBuffer?, boxes: MTLBuffer?
+    private var boxCount = 0
+    private var scale: CGFloat = 2
+    private var laidAt: CFTimeInterval = 0, drawnAt: CFTimeInterval = 0
+    /// The areas' sizes as last laid out, in pt: a drag changes them, and a pin's bloom does not.
+    private var areas: [SIMD2<Float>] = []
+    /// Where the gel's frame was when the pieces were last shown.
+    private var shownAt = CGPoint.zero
+    private var willTrim = false
+
+    /// A piece's place on the gel and on its sheet, both in px.
+    private struct Piece {
+        let place: CGRect
+        let onSheet: CGPoint
+        let stands: Bool
+    }
+
+    /// A rounded box as the shader takes it (`GelBox` in InkGelPieces.metal), in px.
+    struct Box {
+        var centre: SIMD2<Float>, extent: SIMD2<Float>
+        /// Its corners' radius, its tint's code, and a rod's half width or a dome's radius negated.
+        var look: SIMD4<Float>
+        /// The pixels its light reaches: `outer` but not `hole`, each its left, top, right and bottom.
+        var outer: SIMD4<Float>, hole: SIMD4<Float>
+    }
+
+    init() {
+        layer.anchorPoint = .zero
+    }
+
+    /// Lays out the pieces `boxes` light, cut to `clip`. `longest` is how large, in px, a drag can make an area.
+    func lay(_ boxes: [Box], within clip: CGRect, longest: CGSize, scale: CGFloat, device: MTLDevice) {
+        self.scale = scale
+        laidAt = CACurrentMediaTime()
+        self.boxes = boxes.isEmpty ? nil : device.makeBuffer(bytes: boxes, length: boxes.count * MemoryLayout<Box>.stride)
+        boxCount = boxes.count
+        let pin = Settings.shared.data.ui.markStyle.pin
+        let rods = boxes.filter { $0.look.z > 0 }, sizes = rods.map { $0.extent * 2 / Float(scale) }
+        let dragged = !areas.isEmpty && (areas.count != sizes.count || zip(areas, sizes).contains { simd_distance($0, $1) > 0.5 })
+        areas = sizes
+        // The width of the band along an area's edge once its pin has bloomed.
+        let band = rods.map { (max(2 * CGFloat($0.look.z), pin.gelRod * scale) + 2 * (PinGel.lightMargin * scale + CGFloat($0.look.x))).rounded(.up) + 1 }.max()
+        let places = Self.places(boxes).map { $0.intersection(clip) }.filter { !$0.isEmpty }
+        // A pixel of the picture round each piece keeps its edge right where the layer is off the pixel grid.
+        var heights = CGSize.zero, widths = CGSize.zero
+        pieces = places.map { place in
+            // An area's sides stand however short they are, so a drag never moves them to the other sheet. A
+            // teardrop, whose sides can round to a px more or less, stays on one too.
+            let stands = place.width <= (band ?? 0) || place.height > place.width + 2
+            if stands {
+                defer { widths = CGSize(width: widths.width + place.width + 2, height: max(widths.height, place.height + 2)) }
+                return Piece(place: place, onSheet: CGPoint(x: widths.width + 1, y: 1), stands: true)
+            }
+            defer { heights = CGSize(width: max(heights.width, place.width + 2), height: heights.height + place.height + 2) }
+            return Piece(place: place, onSheet: CGPoint(x: 1, y: heights.height + 1), stands: false)
+        }.sorted { !$0.stands && $1.stands }
+        if let band {
+            // Two bands on each sheet, and room for an outline that a bloom still widens. A drag lengthens the
+            // bands, so once one does, there is room for the longest, and the rest of the drag makes no picture.
+            let across = 2 * (band + 2), spare = 2 * pin.gelRod * scale
+            stacked.fit(heights, atLeast: CGSize(width: dragged ? longest.width : heights.width + spare, height: across))
+            standing.fit(widths, atLeast: CGSize(width: across, height: dragged ? longest.height : widths.height + spare))
+        } else {
+            // A whole teardrop, from the first step of its bloom.
+            let drop = CGFloat(pin.side + 2 * PinGel.lightMargin) * scale + 4
+            stacked.fit(heights, atLeast: CGSize(width: drop, height: drop))
+            standing.fit(widths, atLeast: .zero)
+        }
+        var corners: [SIMD4<Float>] = []
+        for piece in pieces {
+            let onSheet = CGRect(origin: piece.onSheet, size: piece.place.size).insetBy(dx: -1, dy: -1)
+            let shift = SIMD2(Float(piece.place.minX - piece.onSheet.x), Float(piece.place.minY - piece.onSheet.y))
+            for corner in [(onSheet.minX, onSheet.minY), (onSheet.maxX, onSheet.minY), (onSheet.minX, onSheet.maxY),
+                           (onSheet.maxX, onSheet.minY), (onSheet.maxX, onSheet.maxY), (onSheet.minX, onSheet.maxY)] {
+                corners.append(SIMD4(Float(corner.0), Float(corner.1), shift.x, shift.y))
+            }
+        }
+        vertices = corners.isEmpty ? nil : device.makeBuffer(bytes: corners, length: corners.count * MemoryLayout<SIMD4<Float>>.stride)
+    }
+
+    /// The pixels `boxes` light, as rects that never overlap: a rod's four bands, or a box's whole rect.
+    private static func places(_ boxes: [Box]) -> [CGRect] {
+        func rect(_ sides: SIMD4<Float>) -> CGRect {
+            CGRect(x: CGFloat(sides.x), y: CGFloat(sides.y), width: CGFloat(max(sides.z - sides.x, 0)), height: CGFloat(max(sides.w - sides.y, 0)))
+        }
+        return boxes.reduce(into: []) { places, box in
+            // Every pixel the light may touch: the outer sides rounded out, the hole's rounded in.
+            let hole = SIMD4(lowHalf: box.hole.lowHalf.rounded(.up), highHalf: box.hole.highHalf.rounded(.down))
+            var new = subtract(rect(hole), from: rect(box.outer).integral)
+            for place in places { new = new.flatMap { subtract(place, from: $0) } }
+            places += new
+        }
+    }
+
+    /// `rect` without `hole`: the whole width above and below it, and what is left on either side.
+    private static func subtract(_ hole: CGRect, from rect: CGRect) -> [CGRect] {
+        let hole = hole.intersection(rect)
+        guard !hole.isEmpty else { return [rect] }
+        return [CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: hole.minY - rect.minY),
+                CGRect(x: rect.minX, y: hole.maxY, width: rect.width, height: rect.maxY - hole.maxY),
+                CGRect(x: rect.minX, y: hole.minY, width: hole.minX - rect.minX, height: hole.height),
+                CGRect(x: hole.maxX, y: hole.minY, width: rect.maxX - hole.maxX, height: hole.height)].filter { !$0.isEmpty }
+    }
+
+    /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.
+    func encode(_ uniforms: InkGel.Uniforms, palette: [SIMD4<Float>], into commands: MTLCommandBuffer) -> Bool {
+        guard !pieces.isEmpty else { return true }
+        guard let metal = InkGel.metal, let vertices, let boxes else { return false }
+        let stackedCount = pieces.count(where: { !$0.stands })
+        let draws = [(stacked, 0, stackedCount), (standing, stackedCount, pieces.count - stackedCount)].filter { $0.2 > 0 }
+        guard draws.allSatisfy({ $0.0.prepare(metal.device) }) else { return false }
+        var uniforms = uniforms, count = UInt32(boxCount)
+        for (sheet, first, number) in draws {
+            guard let texture = sheet.next?.texture else { return false }
+            let pass = MTLRenderPassDescriptor()
+            pass.colorAttachments[0].texture = texture
+            pass.colorAttachments[0].loadAction = .clear
+            pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+            pass.colorAttachments[0].storeAction = .store
+            // The spare room is neither cleared nor shown.
+            (pass.renderTargetWidth, pass.renderTargetHeight) = (Int(sheet.needed.width), Int(sheet.needed.height))
+            guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return false }
+            var size = SIMD2(Float(texture.width), Float(texture.height))
+            encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(texture.width), height: Double(texture.height), znear: 0, zfar: 1))
+            encoder.setRenderPipelineState(metal.pieces)
+            encoder.setVertexBuffer(vertices, offset: 0, index: 0)
+            encoder.setVertexBytes(&size, length: MemoryLayout<SIMD2<Float>>.stride, index: 1)
+            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<InkGel.Uniforms>.stride, index: 1)
+            encoder.setFragmentBytes(palette + [.zero], length: (palette.count + 1) * MemoryLayout<SIMD4<Float>>.stride, index: 2)
+            encoder.setFragmentBuffer(boxes, offset: 0, index: 3)
+            encoder.setFragmentBytes(&count, length: MemoryLayout<UInt32>.stride, index: 4)
+            encoder.drawPrimitives(type: .triangle, vertexStart: first * 6, vertexCount: number * 6)
+            encoder.endEncoding()
+        }
+        return true
+    }
+
+    /// Shows what `encode` drew, once it is scheduled. The pieces' places change with it, so none shows
+    /// another drawing's part.
+    func present() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        stacked.present()
+        standing.present()
+        while pieceLayers.count < pieces.count {
+            let piece = CALayer()
+            piece.anchorPoint = .zero
+            piece.edgeAntialiasingMask = []
+            layer.addSublayer(piece)
+            pieceLayers.append(piece)
+        }
+        for piece in pieceLayers[pieces.count...] { piece.removeFromSuperlayer() }
+        pieceLayers.removeSubrange(pieces.count...)
+        for (shown, piece) in zip(pieceLayers, pieces) {
+            let sheet = piece.stands ? standing : stacked
+            shown.contents = sheet.shown?.surface
+            let place = piece.place
+            let frame = CGRect(x: place.minX / scale, y: place.minY / scale, width: place.width / scale, height: place.height / scale)
+            let part = CGRect(x: piece.onSheet.x / sheet.size.width, y: piece.onSheet.y / sheet.size.height,
+                              width: place.width / sheet.size.width, height: place.height / sheet.size.height)
+            if shown.frame != frame { shown.frame = frame }
+            if shown.contentsRect != part { shown.contentsRect = part }
+        }
+        CATransaction.commit()
+        shownAt = layer.position
+        drawnAt = CACurrentMediaTime()
+        trimLater()
+    }
+
+    /// Keeps the pieces where they show while the gel's frame moves, as nothing new was drawn for it.
+    func stay() {
+        let moved = CGPoint(x: shownAt.x - layer.position.x, y: shownAt.y - layer.position.y)
+        guard moved != .zero else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for piece in pieceLayers { piece.position = CGPoint(x: piece.position.x + moved.x, y: piece.position.y + moved.y) }
+        CATransaction.commit()
+        shownAt = layer.position
+    }
+
+    /// Lets every picture go, as no shape shows.
+    func clear() {
+        pieces = []
+        areas = []
+        (vertices, boxes) = (nil, nil)
+        stacked.empty()
+        standing.empty()
+        present()
+    }
+
+    /// How long after the last drawing the pictures not on show are let go, and after the last change of
+    /// shape a drag's spare room.
+    private static let restDelay: CFTimeInterval = 1
+
+    private func trimLater() {
+        guard !willTrim else { return }
+        willTrim = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restDelay) { [weak self] in
+            guard let self else { return }
+            willTrim = false
+            let now = CACurrentMediaTime(), rests = now - drawnAt >= Self.restDelay
+            if rests { [stacked, standing].forEach { $0.dropSpares() } }
+            if now - laidAt >= Self.restDelay, [stacked, standing].map({ $0.shrink() }).contains(true) { shrank?() }
+            if !rests { trimLater() }
+        }
+    }
+}
+
+/// One sheet of a gel's pieces: an IOSurface on show, and one or two more to draw the next into.
+@MainActor
+final class GelSheet {
+    struct Picture {
+        let surface: IOSurface
+        let texture: MTLTexture
+    }
+
+    /// The most pictures a sheet keeps: the one on show, the one before it, which the window server may
+    /// still be reading, and one to draw into.
+    private static let most = 3
+
+    /// The room in its pictures, px, and what its pieces take of it.
+    private(set) var size = CGSize.zero
+    private(set) var needed = CGSize.zero
+    private var pictures: [Picture] = []
+    private(set) var shown: Picture?
+    private(set) var next: Picture?
+    private var replaced: (surface: IOSurface, at: CFTimeInterval)?
+
+    /// Makes room for `needed` px. When its pictures are too small, the next have room for `atLeast`.
+    func fit(_ needed: CGSize, atLeast: CGSize) {
+        guard needed.width > 0, needed.height > 0 else { return empty() }
+        self.needed = needed
+        guard needed.width > size.width || needed.height > size.height else { return }
+        size = Self.room(for: needed, atLeast)
+        pictures = []
+        next = nil
+    }
+
+    func empty() {
+        (pictures, shown, next, replaced) = ([], nil, nil, nil)
+        (size, needed) = (.zero, .zero)
+    }
+
+    private static func room(for needed: CGSize, _ atLeast: CGSize) -> CGSize {
+        CGSize(width: (max(needed.width, atLeast.width) / 16).rounded(.up) * 16, height: (max(needed.height, atLeast.height) / 16).rounded(.up) * 16)
+    }
+
+    /// Finds a picture nothing is showing to draw into, or makes one. False when all are in use.
+    func prepare(_ device: MTLDevice) -> Bool {
+        // One replaced in this turn of the run loop may be on its way to the window server, not yet in use there.
+        let sent = replaced.flatMap { CACurrentMediaTime() - $0.at < 0.004 ? $0.surface : nil }
+        next = pictures.first { $0.surface !== shown?.surface && $0.surface !== sent && !$0.surface.isInUse }
+        if next == nil, pictures.count < Self.most, let made = Self.picture(size, device: device) {
+            pictures.append(made)
+            next = made
+        }
+        return next != nil
+    }
+
+    func present() {
+        if let next {
+            replaced = shown.map { ($0.surface, CACurrentMediaTime()) }
+            shown = next
+        }
+        next = nil
+    }
+
+    /// Lets go of every picture but the one on show.
+    func dropSpares() {
+        pictures.removeAll { $0.surface !== shown?.surface }
+        replaced = nil
+    }
+
+    /// Whether the pictures have much more room than the pieces need. If so the next drawing takes a smaller one.
+    func shrink() -> Bool {
+        guard size.width > needed.width * 1.2 + 64 || size.height > needed.height * 1.2 + 64 else { return false }
+        size = Self.room(for: needed, .zero)
+        pictures = []
+        return true
+    }
+
+    /// Says the picture is sRGB by its primaries and its transfer function. Core Animation decodes a colour
+    /// space set on the surface itself again for every layer in every frame, a third of what showing the
+    /// pieces cost (measured 2026-12-23).
+    private static func tagAsSRGB(_ surface: IOSurface) {
+        var made: Unmanaged<CVPixelBuffer>?
+        CVPixelBufferCreateWithIOSurface(nil, surface, nil, &made)
+        guard let buffer = made?.takeRetainedValue() else { return }
+        CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
+    }
+
+    private static func picture(_ size: CGSize, device: MTLDevice) -> Picture? {
+        let width = Int(size.width), height = Int(size.height)
+        guard let surface = IOSurface(properties: [.width: width, .height: height, .bytesPerElement: 4, .pixelFormat: 0x4247_5241]) else { return nil }  // BGRA
+        tagAsSRGB(surface)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        descriptor.usage = .renderTarget
+        descriptor.storageMode = device.hasUnifiedMemory ? .shared : .managed
+        guard let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else { return nil }
+        return Picture(surface: surface, texture: texture)
+    }
+}

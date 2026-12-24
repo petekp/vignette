@@ -52,7 +52,7 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules. The decisions b
 ## The pair
 
 - The chord is a pair of modifiers, `liveInkChord`, one of `LiveInkChord`'s five: ⌃⌥ by default,
-  ⌃⇧, ⌥⇧, ⌃⌘ and ⌥⌘. It is picked under the switch, as "Hold to draw". VoiceOver holds ⌃⌥ too,
+  ⌃⇧, ⌥⇧, ⌃⌘ and ⌥⌘. It is picked under the switch, as "Hold to comment". VoiceOver holds ⌃⌥ too,
   which is why the pair can change, and why there is no pause for VoiceOver.
 - The picker sits under the switch rather than in the stack's shortcut control, as Pete decided on
   2026-10-29. The pair belongs to the switch, and that control offers double taps and key
@@ -68,10 +68,10 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules. The decisions b
 
 ## When a responder starts
 
-- A responder starts as the first stroke moves, and only when the note that ink goes to is aimed at
-  it (`LiveInk.prepareResponderForStroke`). A press of the chord, a tap that erases a mark, and a
+- A responder starts as the button goes down for a pin, and only when the note that pin goes to is aimed at
+  it (`LiveInk.prepareResponder`). A press of the chord and a
   note to a session start no process, so nobody is billed for holding the keys. A responder that
-  failed is started again only by an ask, not by the next stroke. A responder whose isolation check
+  failed is started again only by an ask, not by the next pin. A responder whose isolation check
   refused it, Claude Code or Codex, is not started again at all until Vignette restarts or its
   binary changes. `docs/live-ink-responders.md` says which responder a note is aimed at, and when
   Codex is checked again.

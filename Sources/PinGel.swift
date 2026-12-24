@@ -7,7 +7,7 @@ import QuartzCore
 /// pointer. Each shape is a rounded box: a teardrop is its square with every corner but the tip's
 /// rounded to half its side, bevelled on top, and domed where `dome` is above 0, and an outline or a
 /// rim is a rod along a box's edge. The shapes of one layer are one surface, as live ink's line and
-/// its head are, and a redraw costs two passes however many shapes it holds. The editor keeps its areas'
+/// its head are, and a redraw costs two passes however many shapes it holds, in pieces too (`PinGelPieces`). The editor keeps its areas'
 /// outlines in a layer under its teardrops' (`EditorPins`), so a rod passes under a teardrop rather than joining it. `show` draws new shapes in the transaction that places them, and live
 /// ink's clock (`InkClock`) redraws them as the pointer moves and while the material drifts. A
 /// `bordered` layer, as the editor's pins and a flight's are, draws a white border outside its shapes
@@ -62,7 +62,12 @@ final class PinGel: CALayer, GelLayer {
     /// The view whose window the gel is shown in, for the pointer's place over it.
     weak var host: NSView?
     let bordered: Bool
-    private let gel = CAMetalLayer()
+    /// The shapes as `pieces` takes them, in px.
+    private var boxes: [PinGelPieces.Box] = []
+    /// The layer the picture is in, sized to the gel's frame: a Metal layer over all of it, or the parent of
+    /// its `pieces`.
+    private let gel: CALayer
+    private let pieces: PinGelPieces?
     /// The shapes, from the corner of the gel's frame, and whether the material keeps drifting, as it
     /// does on an open pin's outline.
     private var shown: (shapes: [Shape], drifting: Bool)?
@@ -73,27 +78,40 @@ final class PinGel: CALayer, GelLayer {
     private(set) var needsGel = false
     private var clocked = false
 
-    /// `name` is the layer's name in the log.
-    init(scale: CGFloat, name: String, bordered: Bool) {
+    /// `name` is the layer's name in the log. With `inPieces` it keeps a picture only where its light
+    /// reaches (`PinGelPieces`).
+    init(scale: CGFloat, name: String, bordered: Bool, inPieces: Bool = false) {
         self.bordered = bordered
+        pieces = inPieces ? PinGelPieces() : nil
+        gel = pieces?.layer ?? Self.metalLayer()
         super.init()
+        pieces?.shrank = { [weak self] in
+            self?.needsGel = true
+            InkClock.shared.wake()
+        }
         self.name = name
         anchorPoint = .zero
         gel.anchorPoint = .zero
         gel.actions = ["position": NSNull(), "bounds": NSNull()]
-        gel.isOpaque = false
-        gel.framebufferOnly = true
-        gel.pixelFormat = .bgra8Unorm
-        gel.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
-        gel.maximumDrawableCount = 3
-        gel.presentsWithTransaction = true
-        gel.device = InkGel.metal?.device
         addSublayer(gel)
         setScale(scale)
     }
 
+    private static func metalLayer() -> CAMetalLayer {
+        let layer = CAMetalLayer()
+        layer.isOpaque = false
+        layer.framebufferOnly = true
+        layer.pixelFormat = .bgra8Unorm
+        layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        layer.maximumDrawableCount = 3
+        layer.presentsWithTransaction = true
+        layer.device = InkGel.metal?.device
+        return layer
+    }
+
     override init(layer: Any) {
         bordered = (layer as? PinGel)?.bordered ?? false
+        (gel, pieces) = (CALayer(), nil)
         super.init(layer: layer)
     }
 
@@ -125,6 +143,7 @@ final class PinGel: CALayer, GelLayer {
         guard let reach, !reach.isEmpty else {
             shown = nil
             gel.isHidden = true
+            pieces?.clear()
             return
         }
         // On a grid of `frameStep`, so a zoom or a drag changes the frame's size, and the textures it
@@ -166,7 +185,7 @@ final class PinGel: CALayer, GelLayer {
     }
 
     /// How far past a shape its glow or its border reaches, pt.
-    private static var lightMargin: CGFloat {
+    static var lightMargin: CGFloat {
         let ui = Settings.shared.data.ui
         return max(ui.inkGelGlowRadius, ui.pinGelBorder) + 2
     }
@@ -179,12 +198,14 @@ final class PinGel: CALayer, GelLayer {
     /// pointer move, waits for the hold to end. Other draws leave the clock lighting the gel each frame,
     /// so the light follows a pointer that moves on as an outline comes or goes.
     private static let clockHold: CFTimeInterval = 0.3
+    /// When `show` last drew.
+    private var shownAt: CFTimeInterval = -.infinity
 
     private func drawNow() {
-        guard let frame = draw(time: InkClock.shared.time, from: "show") else { return }
-        frame.commands.commit()
-        frame.commands.waitUntilScheduled()
-        frame.drawable.present()
+        guard let commands = InkGel.metal?.queue.makeCommandBuffer(),
+              let drawable = draw(time: InkClock.shared.time, from: "show", into: commands) else { return }
+        GelDrawable.show([drawable], drawnBy: commands)
+        shownAt = CACurrentMediaTime()
     }
 
     /// When a draw last logged what it missed, and how many misses it left out since, so a stall
@@ -203,7 +224,9 @@ final class PinGel: CALayer, GelLayer {
 
     // MARK: GelLayer
 
-    var readsScreen: Bool { false }
+    /// Called when the screen was read again, on a pin whose edge is chosen from the screen behind it.
+    var screenRead: (() -> Void)?
+    var readsScreen: Bool { screenRead != nil }
     var keepsDrifting: Bool { shown?.drifting == true && isVisible }
 
     var isVisible: Bool {
@@ -224,39 +247,27 @@ final class PinGel: CALayer, GelLayer {
         needsGel = true
     }
 
-    func backdropChanged() {}
+    func backdropChanged() { screenRead?() }
 
-    func encode(at now: CFTimeInterval, time: CFTimeInterval) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
+    func encode(at now: CFTimeInterval, time: CFTimeInterval, into commands: MTLCommandBuffer) -> GelDrawable? {
+        // A bloom's step or an edge's fade drew it at the start of this tick.
+        if pieces != nil, now - shownAt < 0.004 { return nil }
         guard now - movedAt >= Self.clockHold else {
             // At motion 0 the clock rests once no layer needs the gel, and nothing else draws it again.
             needsGel = true
             return nil
         }
-        return draw(time: time, from: "clock")
+        return draw(time: time, from: "clock", into: commands)
     }
 
-    private func draw(time: CFTimeInterval, from caller: String) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
+    private func draw(time: CFTimeInterval, from caller: String, into commands: MTLCommandBuffer) -> GelDrawable? {
         guard let metal = InkGel.metal, let shown, !gel.isHidden, gel.bounds.width > 0, gel.bounds.height > 0 else { return nil }
         needsGel = false
         let ui = Settings.shared.data.ui
         let scale = contentsScale
         let size = CGSize(width: (gel.bounds.width * scale).rounded(), height: (gel.bounds.height * scale).rounded())
-        if gel.drawableSize != size { gel.drawableSize = size }
-        if vertices == nil { build(shown.shapes, margin: Self.lightMargin, device: metal.device) }
-        let width = Int(size.width), height = Int(size.height)
-        if targets.map({ $0.field.width != width || $0.field.height != height }) ?? true {
-            targets = InkGel.targets(width: width, height: height, device: metal.device)
-        }
-        guard let vertices, let targets else { return nil }
-        let asked = CACurrentMediaTime()
-        guard let drawable = gel.nextDrawable() else {
-            logMissedDraw("no drawable after \(Int((CACurrentMediaTime() - asked) * 1000)) ms", from: caller)
-            return nil
-        }
-        guard let commands = metal.queue.makeCommandBuffer() else {
-            logMissedDraw("no command buffer", from: caller)
-            return nil
-        }
+        let relaid = vertices == nil
+        if relaid { build(shown.shapes, margin: Self.lightMargin, device: metal.device) }
         var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, deepness: 0)
         uniforms.headMore = SIMD4(0, Float(max(ui.pinGelBevel, 0.1) * scale), Float(min(max(ui.pinGelShade, 0), 1)),
                                   Float(min(max(ui.pinGelEdge, 0), 1)))
@@ -269,9 +280,38 @@ final class PinGel: CALayer, GelLayer {
                                      Float(ui.inkGelPointerHeight * scale), Float(ui.inkGelPointerLight))
             uniforms.offset = SIMD4(0, 0, Float(place.minX * scale), Float(place.minY * scale))
         }
-        guard InkGel.encode([(vertices, 0, vertexCount)], uniforms: uniforms, targets: targets, into: drawable, commands: commands,
+        if let pieces {
+            if relaid {
+                let host = host?.bounds.size ?? .zero
+                pieces.lay(boxes, within: CGRect(origin: .zero, size: size),
+                           longest: CGSize(width: max(size.width, host.width * scale), height: max(size.height, host.height * scale)),
+                           scale: scale, device: metal.device)
+            }
+            guard pieces.encode(uniforms, palette: palette, into: commands) else {
+                logMissedDraw("no picture to draw into", from: caller)
+                // The pieces still show the last shapes, so the clock's next tick draws these.
+                pieces.stay()
+                (needsGel, movedAt) = (true, -.infinity)
+                InkClock.shared.wake()
+                return nil
+            }
+            return .pieces(pieces)
+        }
+        guard let layer = gel as? CAMetalLayer, let vertices else { return nil }
+        if layer.drawableSize != size { layer.drawableSize = size }
+        let width = Int(size.width), height = Int(size.height)
+        if targets.map({ $0.field.width != width || $0.field.height != height }) ?? true {
+            targets = InkGel.targets(width: width, height: height, device: metal.device)
+        }
+        guard let targets else { return nil }
+        let asked = CACurrentMediaTime()
+        guard let drawable = layer.nextDrawable() else {
+            logMissedDraw("no drawable after \(Int((CACurrentMediaTime() - asked) * 1000)) ms", from: caller)
+            return nil
+        }
+        guard InkGel.encode([(vertices, vertexCount)], uniforms: uniforms, targets: targets, into: drawable, commands: commands,
                             palette: palette) else { return nil }
-        return (commands, drawable)
+        return .metal(drawable)
     }
 
     /// The gel's frame on the screen, in global top-left points.
@@ -288,6 +328,7 @@ final class PinGel: CALayer, GelLayer {
     /// half width or the dome's radius negated, and kind 2. Each colour goes in the palette once, light
     /// and then deep, the deep one the tint's own or `ui.pinGelDeep` of the light one.
     private func build(_ shapes: [Shape], margin: CGFloat, device: MTLDevice) {
+        boxes = []
         let scale = contentsScale
         let share = CGFloat(min(max(Settings.shared.data.ui.pinGelDeep, 0), 1))
         var colours: [(light: SRGB, deep: SRGB?)] = []
@@ -314,13 +355,20 @@ final class PinGel: CALayer, GelLayer {
                     out += [Float(p.x), Float(p.y)] + tail
                 }
             }
+            func sides(_ r: CGRect) -> SIMD4<Float> { SIMD4(Float(r.minX * scale), Float(r.minY * scale), Float(r.maxX * scale), Float(r.maxY * scale)) }
+            func box(_ outer: CGRect, hole: CGRect) {
+                boxes.append(PinGelPieces.Box(centre: SIMD2(tail[0], tail[1]), extent: SIMD2(tail[2], tail[3]), look: SIMD4(tail[4], tail[5], tail[6], 0),
+                                              outer: sides(outer), hole: hole.isNull ? .zero : sides(hole)))
+            }
             guard let width = shape.rod else {
                 quad(rect.insetBy(dx: -margin, dy: -margin))
+                box(rect.insetBy(dx: -margin, dy: -margin), hole: .null)
                 continue
             }
             // A band reaches past the rod by the margin, and in past a rounded corner's curve.
             let band = width / 2 + margin + shape.radius
             let outer = rect.insetBy(dx: -band, dy: -band)
+            box(outer, hole: outer.insetBy(dx: 2 * band, dy: 2 * band))
             quad(CGRect(x: outer.minX, y: outer.minY, width: outer.width, height: 2 * band))
             quad(CGRect(x: outer.minX, y: outer.maxY - 2 * band, width: outer.width, height: 2 * band))
             quad(CGRect(x: outer.minX, y: outer.minY + 2 * band, width: 2 * band, height: max(outer.height - 4 * band, 0)))

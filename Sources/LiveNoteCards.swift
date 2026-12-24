@@ -39,6 +39,8 @@ final class LiveNoteCards {
     private let requests: ScreenshotRequests
     private let cards: ThumbnailController
     private let connections: [AgentClient: any AgentConnection]
+    /// Pins went to a session with a note, on its card's file, as the request named.
+    var onPinsSent: ([Pin], ScreenshotKey, String, AgentDestination) -> Void = { _, _, _, _ in }
     let addMarks: ([AgentMark], String?, ScreenshotKey, @escaping (Result<Int, Drawings.Failure>) -> Void) -> Void
     private var notes: [String: Note] = [:]
     private var waits = NoteCardGroups()
@@ -68,7 +70,8 @@ final class LiveNoteCards {
 
     /// A live ink note sent to a session (`LiveInk.share`): the window without the ink lands in the
     /// watch folder with the ink and the words as its drawing, the request names that file, and its
-    /// card shows the send as a send from the editor does. A send refused before it is stored takes
+    /// card shows the send as a send from the editor does. Pins are drawn on that file for the session,
+    /// as the editor's Send draws them, so an answer to one goes on the window without them. A send refused before it is stored takes
     /// the file and its drawing back, and the ink stays on the window, saying why.
     func send(_ note: LiveInk.NoteCard, to destination: AgentDestination, titled title: String, message: String,
               done: @escaping (Result<LiveInk.SentNote, ScreenshotRequests.Refusal>) -> Void) {
@@ -80,26 +83,54 @@ final class LiveNoteCards {
             let pointScale = min(max(note.pointScale, Drawing.pointScales.lowerBound), Drawing.pointScales.upperBound)
             let ui = Settings.shared.data.ui
             let marks = note.marks.compactMap { $0.placed(in: pixels, pointScale: pointScale, style: ui.textStyle) }
-            let drawing = Drawing(key: shot.key.path, pixels: pixels, pointScale: pointScale, marks: marks)
+            let drawing = Drawing(key: shot.key.path, pixels: pixels, pointScale: pointScale, marks: marks, pins: note.pins,
+                                  nextPin: note.nextPin)
             drawings.write(drawing, reason: "built")
-            let record: ScreenshotRequests.Record
-            do {
-                record = try requests.send(png: note.picture, source: shot.key, to: destination, message: message,
-                                           instructions: Settings.shared.data.sendInstructions, grace: ui.sendGraceSeconds, watchingTurn: true, cardTitle: title)
-            } catch {
-                folder.takeBack(shot)
-                return done(.failure((error as? ScreenshotRequests.Refusal) ?? refused))
+            picture(of: drawing, note, at: shot.url) { [weak self] picture in
+                guard let self else { return }
+                guard let picture else {
+                    folder.takeBack(shot)
+                    return done(.failure(refused))
+                }
+                store(picture, of: drawing, note, on: shot, to: destination, titled: title, message: message, done: done)
             }
-            let sent = destination.sent(as: record)
-            notes[record.id] = Note(shot: shot, destination: sent, title: title, window: note.window, ink: note.ink, before: note.before)
-            // The card comes ahead of the watcher's report, which then finds it there.
-            cards.show(shot, drawing: drawing)
-            folder.ready(shot)
-            let grace = requests.grace(of: record.id)
-            cards.showSending(shot, request: record.id, to: sent, titled: title, grace: grace)
-            done(.success((record.id, sent)))
-            registerWait(record.id, held: grace != nil)
         }
+    }
+
+    /// What `note`'s session is sent, or nil when its pins could not be drawn.
+    private func picture(of drawing: Drawing, _ note: LiveInk.NoteCard, at url: URL, done: @escaping (ScreenshotRequests.Picture?) -> Void) {
+        if let png = note.picture { return done(.drawing(png: png)) }
+        let ui = Settings.shared.data.ui
+        RenderingQueue.shared.render(drawing, imageAt: url, output: .request, style: ui.textStyle, markStyle: ui.markStyle, layout: .picture)
+            .whenDone { output in
+                if let failure = output.failure { Log.write("[live-ink] error \(failure.code.rawValue) note card: \(failure)") }
+                done(output.failure == nil ? output.png.map { .drawing(png: $0, pins: drawing.pins, base: output.base) } : nil)
+            }
+    }
+
+    /// Stores the request that sends `picture`, and shows its card.
+    private func store(_ picture: ScreenshotRequests.Picture, of drawing: Drawing, _ note: LiveInk.NoteCard, on shot: Screenshot,
+                       to destination: AgentDestination, titled title: String, message: String,
+                       done: @escaping (Result<LiveInk.SentNote, ScreenshotRequests.Refusal>) -> Void) {
+        let record: ScreenshotRequests.Record
+        do {
+            record = try requests.send(picture, source: shot.key, to: destination, message: message,
+                                       instructions: Settings.shared.data.sendInstructions, grace: Settings.shared.data.ui.sendGraceSeconds,
+                                       watchingTurn: true, cardTitle: title)
+        } catch {
+            folder.takeBack(shot)
+            return done(.failure((error as? ScreenshotRequests.Refusal) ?? ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason)))
+        }
+        let sent = destination.sent(as: record)
+        if !picture.pins.isEmpty { onPinsSent(picture.pins, shot.key, record.id, sent) }
+        notes[record.id] = Note(shot: shot, destination: sent, title: title, window: note.window, ink: note.ink, before: note.before)
+        // The card comes ahead of the watcher's report, which then finds it there.
+        cards.show(shot, drawing: drawing)
+        folder.ready(shot)
+        let grace = requests.grace(of: record.id)
+        cards.showSending(shot, request: record.id, to: sent, titled: title, grace: grace)
+        done(.success((record.id, sent)))
+        registerWait(record.id, held: grace != nil)
     }
 
     /// Starts the note's wait on its session's turn, or holds it until the line is handed over: a

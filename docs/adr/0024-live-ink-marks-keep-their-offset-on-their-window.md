@@ -1,5 +1,7 @@
 # Live ink marks keep their offset on their window
 
+Changed in part by ADR 0043: a person's marks are now pins. A pin's point is its tip, or its area's centre.
+
 A live ink mark drawn on a window keeps its offset from the window's top-left. A scroll, a change
 to the page and a resize leave it where it is on the window. It moves with the window, windows in
 front cover it, it fades out as the window minimises and back when the window returns, and it goes

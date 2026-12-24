@@ -444,7 +444,7 @@ enum LiveAnswerLayout {
     /// hangs from the whole of `frame`, `standOff` outside it, with its arrow at the middle of that
     /// side. AppKit moves a popover with no room on its side to another side of the rect it hangs
     /// from, so hung from all of `frame` it never lands inside what was circled.
-    private static func sides(of frame: CGRect) -> [(at: CGRect, edge: PopoverPlace.Edge)] {
+    static func sides(of frame: CGRect) -> [(at: CGRect, edge: PopoverPlace.Edge)] {
         let at = frame.insetBy(dx: -standOff, dy: -standOff)
         return [(at, .below), (at, .above), (at, .right), (at, .left)]
     }
@@ -474,7 +474,7 @@ enum LiveAnswerLayout {
 
     /// Of `spots`, where a popover of `size` hangs: the first whose body covers nothing and stays on
     /// the scene's screen, or in its room without one, else the cheapest, as `hung` says.
-    private static func hang(_ size: CGSize, from anchor: Mark.ID?, spots: [(at: CGRect, edge: PopoverPlace.Edge)], scene: Scene,
+    static func hang(_ size: CGSize, from anchor: Mark.ID?, spots: [(at: CGRect, edge: PopoverPlace.Edge)], scene: Scene,
                              marks: [CGRect], text lines: [CGRect], foot: CGSize = .zero,
                              beside: (CGRect) -> (note: Mark?, cost: CGFloat) = { _ in (nil, 0) }) -> (place: PopoverPlace?, note: Mark?) {
         let margin = PopoverPlace.windowMargin

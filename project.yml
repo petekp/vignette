@@ -79,8 +79,8 @@ targets:
         NSDocumentsFolderUsageDescription: $(PRODUCT_NAME) shows the screenshots macOS saves to your Documents folder.
         NSDownloadsFolderUsageDescription: $(PRODUCT_NAME) shows the screenshots macOS saves to your Downloads folder.
         # Shown when the person turns on speaking while they draw with live ink (SpeechPermission).
-        NSMicrophoneUsageDescription: $(PRODUCT_NAME) hears what you say while you draw, and turns it into words on this Mac.
-        NSSpeechRecognitionUsageDescription: $(PRODUCT_NAME) turns what you say while you draw into words, on this Mac.
+        NSMicrophoneUsageDescription: $(PRODUCT_NAME) hears what you say while you comment, and turns it into words on this Mac.
+        NSSpeechRecognitionUsageDescription: $(PRODUCT_NAME) turns what you say while you comment into words, on this Mac.
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
             CFBundleURLSchemes: [$(VIGNETTE_URL_SCHEME)]
@@ -160,8 +160,3 @@ schemes:
     test:
       config: Debug
       targets: [VignetteTests]
-      # A test that reaches Settings.shared bootstraps it, and a bootstrap fills in any keys the
-      # file lacks. Without this the file it fills in is the user's own, so a test run rewrites it
-      # the moment a build adds a tweak.
-      environmentVariables:
-        VIGNETTE_SETTINGS: /tmp/vignette-tests/settings.json

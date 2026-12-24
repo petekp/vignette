@@ -1,0 +1,258 @@
+import AppKit
+import QuartzCore
+
+extension LiveWindows {
+    // MARK: The tick
+
+    func start() {
+        guard link == nil, !NSScreen.screens.isEmpty else { return }
+        link = ScreenLink(self, #selector(tick))
+        activeUntil = CACurrentMediaTime() + 1
+        monitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .keyDown]) { [weak self] event in
+                MainActor.assumeIsolated { self?.input(event) }
+            },
+        ].compactMap { $0 }
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers = [
+            (workspace, workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+                let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+                MainActor.assumeIsolated { self?.activated(pid) }
+            }),
+            (NotificationCenter.default, NotificationCenter.default.addObserver(forName: FocusReturn.handingBack, object: nil, queue: nil) { [weak self] note in
+                guard let app = note.object as? NSRunningApplication else { return }
+                MainActor.assumeIsolated { self?.keysGoingBack(to: app) }
+            }),
+            (workspace, workspace.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+                guard let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier else { return }
+                MainActor.assumeIsolated { _ = self?.askedForTree.remove(pid) }
+            }),
+        ]
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        for observer in watchers.values {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
+        }
+        watchers = [:]
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        for (center, observer) in observers { center.removeObserver(observer) }
+        observers = []
+        askedForTree = []
+    }
+
+    /// Asks the window's app to say when the window moves or changes size. The notifications arrive
+    /// on the main run loop; registering waits on the app, so it runs on the window's queue.
+    func watch(_ window: Tracked) {
+        let pid = window.pid, id = window.id
+        let observer: AXObserver
+        if let existing = watchers[pid] {
+            observer = existing
+        } else {
+            var created: AXObserver?
+            let callback: AXObserverCallback = { _, _, _, refcon in
+                guard let refcon else { return }
+                let owner = Unmanaged<LiveWindows>.fromOpaque(refcon).takeUnretainedValue()
+                MainActor.assumeIsolated { owner.activeUntil = max(owner.activeUntil, CACurrentMediaTime() + 0.6) }
+            }
+            guard AXObserverCreate(pid, callback, &created) == .success, let created else { return }
+            CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .defaultMode)
+            watchers[pid] = created
+            observer = created
+        }
+        let refcon = Unmanaged.passUnretained(self).toOpaque()
+        nonisolated(unsafe) let box = observer
+        window.queue.async {
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.25)
+            let elements = (WindowAccessibility.attribute(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+            guard let element = elements.first(where: { WindowAccessibility.windowID($0) == id }) else { return }
+            for name in [kAXMovedNotification, kAXResizedNotification] {
+                AXObserverAddNotification(box, element, name as CFString, refcon)
+            }
+        }
+    }
+
+    private func input(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDown: buttonDown = true
+        case .leftMouseUp:
+            buttonDown = false
+            minimiseButtonReleased()
+        case .keyDown:
+            let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function, .numericPad])
+            // A key without ⌘ moves no window; one that moves it through its app is heard by `watch`.
+            guard modifiers.contains(.command) else { return }
+            if event.keyCode == 46, modifiers == .command { minimising(NSWorkspace.shared.frontmostApplication?.processIdentifier) }
+        default: break
+        }
+        activeUntil = max(activeUntil, CACurrentMediaTime() + 0.6)
+    }
+
+    /// The window's app is about to raise its windows over their overlays: they float until it has,
+    /// so the marks are not missing for a frame.
+    private func activated(_ pid: pid_t?) { lift(pid, .activating) }
+
+    /// The keys are going back to `app`. Already frontmost, it is not activated, so the overlay of its
+    /// front window floats until the app has had time to bring that window forward. Its windows behind
+    /// keep covering their marks.
+    private func keysGoingBack(to app: NSRunningApplication) {
+        guard NSWorkspace.shared.frontmostApplication == app else { return }
+        let pid = app.processIdentifier
+        guard let front = WindowList.front(of: pid) else { return }
+        lift(pid, .keysBack) { $0.id == front }
+    }
+
+    private func lift(_ pid: pid_t?, _ cause: Lift.Cause, only: (Tracked) -> Bool = { _ in true }) {
+        let now = CACurrentMediaTime()
+        activeUntil = now + 1
+        for window in windows.values where window.pid == pid && window.host == nil && window.onScreen && only(window) {
+            window.overlay.level = Lift.level
+            window.lift = Lift(cause: cause, since: now)
+        }
+    }
+
+    /// ⌘M: the frontmost app's front window goes to the Dock, and its marks fade at once rather than
+    /// trail the genie.
+    private func minimising(_ pid: pid_t?) {
+        guard let pid, let id = WindowList.front(of: pid), let window = windows[id] else { return }
+        fadeForMinimise(window)
+    }
+
+    /// A release on a window's minimise button, which Accessibility names.
+    private func minimiseButtonReleased() {
+        let mouse = NSEvent.mouseLocation
+        let point = CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y)
+        guard let window = windows.values.first(where: { $0.onScreen && $0.frame.contains(point) && point.y - $0.frame.minY < 60 }) else { return }
+        let pid = window.pid, id = window.id
+        window.queue.async { [weak self] in
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.25)
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success, let element = hit,
+                  WindowAccessibility.attribute(element, kAXSubroleAttribute) as? String == kAXMinimizeButtonSubrole as String else { return }
+            let owner = self
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self = owner, let window = self.windows[id] else { return }
+                    self.fadeForMinimise(window)
+                }
+            }
+        }
+    }
+
+    private func fadeForMinimise(_ window: Tracked) {
+        window.minimisingSince = CACurrentMediaTime()
+        fadeOut(window, duration: Settings.shared.motionUI.liveInkHideFade)
+        Log.write("[live-ink] window=\(window.id) minimising")
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let now = CACurrentMediaTime()
+        // Marks waiting for their window to land are let back as soon as it has. A window off the
+        // screen is waited on at the idle rate.
+        if windows.values.contains(where: { $0.onScreen && $0.isAway }) { activeUntil = max(activeUntil, now + 0.1) }
+        let active = buttonDown || now < activeUntil
+        // At rest the windows are looked at ten times a second, which still catches one moved by a
+        // script or another app.
+        guard active || now - lastIdleTick >= 0.1 else { return }
+        lastIdleTick = now
+        link.preferredFrameRateRange = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
+        let infos = WindowList.describe(Array(windows.keys))
+        var seen = Set<CGWindowID>()
+        for info in infos {
+            guard let id = info[kCGWindowNumber as String] as? CGWindowID, let window = windows[id] else { continue }
+            seen.insert(id)
+            update(window, info: info, now: now)
+        }
+        let closed = windows.values.filter { !seen.contains($0.id) }
+        for window in closed {
+            windows[window.id] = nil
+            Log.write("[live-ink] window=\(window.id) closed marks=\(window.pins.count)")
+        }
+        let gone = closed.flatMap { window in
+            window.pins.map { Self.translated($0.mark, by: CGVector(dx: window.frame.minX, dy: window.frame.minY)) }
+        }
+        if !gone.isEmpty { onGone?(gone) }
+        // After `onGone`, which may hang the note elsewhere: an overlay that closes takes a note hung from it along.
+        closed.forEach { $0.overlay.close() }
+        if windows.isEmpty { stop() }
+    }
+
+    private func update(_ window: Tracked, info: [String: Any], now: CFTimeInterval) {
+        let onScreen = info[kCGWindowIsOnscreen as String] as? Bool ?? false
+        if onScreen != window.onScreen {
+            window.onScreen = onScreen
+            if onScreen {
+                // Back from the Dock, another Space or a hidden app: the marks come back once the
+                // window has landed.
+                orderAbove(window)
+                window.minimisingSince = nil
+                window.showFrom = now + Self.landing
+                fadeOut(window, duration: 0)
+                activeUntil = max(activeUntil, now + 0.6)
+            } else if window.host == nil {
+                // A child is ordered out with its window, and back in with it.
+                window.overlay.orderOut(nil)
+            }
+            Log.write("[live-ink] window=\(window.id) \(onScreen ? "back" : "away")")
+        }
+        guard onScreen, let frame = WindowList.bounds(info) else { return }
+        if frame != window.frame {
+            let resized = frame.size != window.frame.size
+            window.frame = frame
+            if resized {
+                activeUntil = max(activeUntil, now + 0.6)
+                fitMarks(window)
+                fitOverlay(window)
+            } else {
+                window.overlay.move(over: frame)
+            }
+            window.moved = true
+        } else if window.moved, now >= activeUntil, !buttonDown {
+            window.moved = false
+            window.overlay.marks.readScreenBehindPins()
+        }
+        keepInPlace(window, now: now)
+        if let since = window.minimisingSince, now - since > 1 {
+            // Still on screen a second after ⌘M: the app did not minimise it.
+            window.minimisingSince = nil
+            window.showFrom = now
+        }
+        showAgain(window, now: now)
+    }
+
+    /// Orders the overlay back above its window when another app's window, or the window's own app
+    /// raising it, came between them. Only the window's own app's windows may sit between the two:
+    /// a titled window has a small window of its own over its title bar, and a sheet is a window too.
+    private func keepInPlace(_ window: Tracked, now: CFTimeInterval) {
+        guard window.host == nil else { return }
+        let above = WindowList.ids(above: window.id)
+        let mine = CGWindowID(window.overlay.windowNumber)
+        if let lift = window.lift {
+            // Vignette's own panels at the normal level, such as the answer's dismiss button, are not
+            // another app's windows.
+            let own = ProcessInfo.processInfo.processIdentifier
+            let covered = WindowList.describe(above.filter { $0 != mine }).contains {
+                let owner = $0[kCGWindowOwnerPID as String] as? pid_t
+                return ($0[kCGWindowLayer as String] as? Int) == 0 && owner != window.pid && owner != own
+                    && WindowList.bounds($0).map { $0.intersects(window.frame) } == true
+            }
+            guard lift.ends(coveredByAnotherApp: covered, at: now) else { return }
+            orderAbove(window)
+            window.lift = nil
+            return
+        }
+        var inPlace = false
+        if let index = above.lastIndex(of: mine) {
+            let between = Array(above[(index + 1)...])
+            inPlace = between.isEmpty || WindowList.describe(between).allSatisfy { ($0[kCGWindowOwnerPID as String] as? pid_t) == window.pid }
+        }
+        guard !inPlace else { return }
+        window.overlay.order(.above, relativeTo: Int(window.id))
+        window.reorders += 1
+    }
+}

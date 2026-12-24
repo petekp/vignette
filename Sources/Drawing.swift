@@ -183,6 +183,9 @@ struct Mark: Equatable, Identifiable {
     /// For a live answer's focus mark, a rectangle that draws no stroke: where the agent pulls focus.
     /// Never written to a file.
     var focus: FocusPlace?
+    /// For the person's pin on the live screen, a rectangle over what the pin covers. Never written to a
+    /// file: a sent drawing holds it as a `Pin`.
+    var livePin: LivePin?
 
     init(id: UUID = UUID(), geometry: Geometry, agent: Bool = false, agentName: String? = nil) {
         self.id = id

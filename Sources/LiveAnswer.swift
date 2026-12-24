@@ -41,15 +41,15 @@ struct LiveAnswer: Equatable {
     }
 
     /// Reads the responder's answer, whose boxes are in thousandths of the picture as `schema` asks.
-    /// A null field is absent, as `strictSchema` writes one. Its reply keeps its first `maxSentences`
+    /// A null field is absent, as `strictSchema` writes one. Its reply keeps its first `sentences`
     /// sentences, since a schema cannot count them. A session's answer gives fractions, as
     /// `init(json:)` reads them, and keeps every sentence.
-    init(responder json: Any) throws {
+    init(responder json: Any, sentences: Int = maxSentences) throws {
         guard var object = (json as? [String: Any]).map(Self.withoutNulls) else {
             try self.init(json: json)
             return
         }
-        if let say = object["say"] as? String { object["say"] = Self.firstSentences(of: say) }
+        if let say = object["say"] as? String { object["say"] = Self.firstSentences(sentences, of: say) }
         if let marks = object["marks"] as? [Any] {
             object["marks"] = marks.map { item -> Any in
                 guard var mark = (item as? [String: Any]).map(Self.withoutNulls) else { return item }
@@ -57,7 +57,7 @@ struct LiveAnswer: Equatable {
                 return mark
             }
         }
-        try self.init(json: object)
+        try self.init(json: object, longestSay: Self.maxSay(sentences: sentences))
     }
 
     private static func withoutNulls(_ object: [String: Any]) -> [String: Any] {
@@ -68,12 +68,12 @@ struct LiveAnswer: Equatable {
     /// dropped rather than failing the answer, since the reply is still worth showing. `strict`, as
     /// the reply helper reads a session's answer, fails it instead and names the mark, since the
     /// session can still fix it and the helper's receipt would otherwise say nothing was dropped.
-    init(json: Any, strict: Bool = false) throws {
+    init(json: Any, strict: Bool = false, longestSay: Int = maxSay) throws {
         guard let object = json as? [String: Any] else { throw Problem(description: "the answer is not an object") }
         guard let say = (object["say"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !say.isEmpty else {
             throw Problem(description: "the answer has no say")
         }
-        self.say = Self.cut(say, to: Self.maxSay)
+        self.say = Self.cut(say, to: longestSay)
         let items = object["marks"] as? [Any] ?? []
         let asks = object["decision"] != nil
         let limit = asks ? Decision.maxAnswerMarks : Self.maxMarks

@@ -1,9 +1,10 @@
 import CoreGraphics
 
-/// What a stroke drawn with live ink becomes, in the points it was drawn in. A stroke that comes back
+/// What a stroke drawn by the hand on setup's live ink page or in the Live Ink tab's demo becomes, in the
+/// points it was drawn in. A stroke that comes back
 /// near its start is a loop, drawn as the ellipse round it, as the editor draws one. Any other stroke
 /// is an arrow, made the way the editor's arrow tool makes one from a freehand drag. A press whose
-/// path is shorter than the editor's shortest arrow is a tap, which erases the mark under it.
+/// path is shorter than the editor's shortest arrow is a tap.
 enum InkStroke: Equatable {
     case ellipse(CGRect)
     case arrow(Mark.Arrow)

@@ -2,6 +2,35 @@ import CoreGraphics
 import XCTest
 
 extension LiveAsksTests {
+    func testAFollowUpIsAboutItsOwnAnswersPinsSoAnotherAskThatFailsGivesItsPinsBack() {
+        var a = A()
+        let first = ink(), second = ink(50), reply = text("It's a button.", agent: true)
+        answer(&a, on: [first], reply: reply)
+        let other = begin(&a, on: [first, second, reply])
+        let follow = begin(&a, on: [first, second, reply], following: reply, picked: .reply)
+        XCTAssertEqual(a.ask(follow)?.about, [first.id, reply.id])
+        XCTAssertEqual(a.askingFirst, [second.id], "the follow-up's own pin was answered before")
+        _ = reduce(&a, .arrived(.failed(reason: "Claude stopped.", shown: [first.id, second.id, reply.id]), for: other))
+        XCTAssertEqual(a.newInk(among: [first, second]).map(\.id), [second.id])
+        XCTAssertEqual(a.noteInk, [second.id])
+    }
+
+    func testAFollowUpOnAnAnswerWhosePinsAreGoneIsAboutTheOtherAnsweredPins() {
+        var a = A()
+        let first = ink(), second = ink(50), reply = text("It's a button.", agent: true)
+        answer(&a, on: [first], reply: reply)
+        begin(&a, on: [first, second, reply])
+        guard case .refused(.noInk, _) = a.begin(among: [second, reply], following: .init(reply: reply, pick: .reply, words: "and this?"))
+        else { return XCTFail("the other ask is under way, so its pin is its own") }
+        XCTAssertEqual(a.ask(withReply: reply.id)?.draft, "and this?", "the words wait in Reply")
+
+        var ended = A()
+        answer(&ended, on: [first], reply: reply)
+        answer(&ended, on: [first, second, reply], reply: text("It's a link.", agent: true))
+        let later = begin(&ended, on: [second, reply], following: reply, picked: .reply)
+        XCTAssertEqual(ended.ask(later)?.about.contains(second.id), true)
+    }
+
     func testStoppingAFollowUpPutsTheAnswerBackWithNoSentence() {
         var a = A()
         let mark = ink(), reply = text("It's a button.", agent: true), loop = shape()

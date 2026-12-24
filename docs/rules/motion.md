@@ -21,8 +21,7 @@ How every animation moves, and where a display link comes from.
   the card slide-in's eased choices for `ui.slideInCurve` (`Anim.swiftUI`).
   A fade that moves nothing may keep its duration under Reduce Motion, as Apple's guidance gives a
   crossfade in place of motion: it scales by `Settings.fadeScale`, which `ui.motion` still sets and
-  Reduce Motion leaves alone. Live ink's hold light fades out that way (`LiveInk+Hold.swift`), and so
-  does a deleted card, whose picture otherwise peels off (`docs/rules/peel.md`).
+  Reduce Motion leaves alone. A deleted card fades out that way, whose picture otherwise peels off (`docs/rules/peel.md`).
   `scripts/check-animations.py`, run by `build.sh --test`, fails any other eased curve
   (`docs/rules/flights-and-presses.md`). `Tween.spring` is the closed form of a critically damped
   spring, so a late tick lands where the spring really is by then. Do not step it forward by hand:

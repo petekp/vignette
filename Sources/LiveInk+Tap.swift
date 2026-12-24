@@ -14,7 +14,6 @@ extension LiveInk {
     }
 
     func stopTap() {
-        pressedSurface = nil
         inking.forEach { $0.overlay.tapTakesPresses = false }
         guard let tap else { return }
         tap.stop()
@@ -22,24 +21,9 @@ extension LiveInk {
         Log.write("[live-ink] tap off")
     }
 
-    /// An event the tap took: a press goes to the surface under it, and that surface takes the rest of
-    /// the stroke, wherever the pointer goes; a move goes to the surface under the pointer.
     private func tapped(_ input: LiveInkOverlay.Input) {
         // The gel is lit from the pointer, and its own watch hears no move the tap takes.
         if InkClock.shared.showsInk { InkClock.shared.wake() }
-        let under = { (point: CGPoint) in self.inking.first { $0.overlay.globalFrame.contains(point) } }
-        switch input {
-        case .pressed(let point):
-            pressedSurface = under(point)
-            pressedSurface?.overlay.take(input)
-        case .dragged:
-            pressedSurface?.overlay.take(input)
-        case .released:
-            let surface = pressedSurface
-            pressedSurface = nil
-            surface?.overlay.take(input)
-        case .moved(let point):
-            under(point)?.overlay.take(input)
-        }
+        pointerActed(input)
     }
 }

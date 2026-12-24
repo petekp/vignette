@@ -52,9 +52,14 @@ final class EditorPinUI: NSObject {
     var count = PinCount()
     /// Show this rect of a pin, in image px, panning a magnified picture just far enough.
     var onReveal: ((CGRect) -> Void)?
-    /// The screen beside the stack's column, which the open pin's popover and the hover card keep to, or
-    /// nil with no column beside the editor.
+    /// A pin is being opened whose place is already on its way into view.
+    var isMovingToPin = false
+    /// The screen beside the stack's column, which the hover card keeps to, or nil with no column beside
+    /// the editor.
     var roomBesideStack: (() -> NSRect?)?
+    /// What the open pin's popover never lies over, on the screen, each as it is drawn now: the stack's
+    /// column or a lone thumbnail, a decision's panel, and the toolbar.
+    var neighbours: (() -> [NSRect])?
     /// Tells the editor of each change of the stack (`stackChanged`).
     var stackChanges: AnyCancellable?
     /// What the open pin's popover says about its comments reaching a session.
@@ -114,17 +119,6 @@ extension EditorView {
         }
     }
 
-    private func followOpenPin(_ placement: PinPlacement, sliding: Bool = false) {
-        guard let open = pinUI.composer else { return }
-        open.follow(anchor(of: open.pin, in: placement), area: area(of: open.pin), room: roomBesideStack, sliding: sliding)
-    }
-
-    /// The stack changed: the open pin's popover keeps clear of its column.
-    func stackChanged() {
-        guard pinUI.composer != nil else { return }
-        followOpenPin(core.pinPlacement, sliding: true)
-    }
-
     /// `EditorPinUI.roomBesideStack` in the view.
     var roomBesideStack: CGRect? {
         guard let window, let room = pinUI.roomBesideStack?() else { return nil }
@@ -145,48 +139,11 @@ extension EditorView {
 
     static let makeCommentLabel = "Make it a comment"
 
-    /// The rect in the view a popover on pin `id` hangs from: its teardrop, or its cluster's capsule.
+    /// Where pin `id` is in the view: its teardrop, or its cluster's capsule.
     private func anchor(of id: Pin.ID?, in placement: PinPlacement) -> CGRect? {
         guard let id else { return nil }
         if let drop = placement.drops.first(where: { $0.id == id }) { return drop.square.applying(toView) }
         return placement.clusters.first { $0.pins.contains(id) }?.frame.applying(toView)
-    }
-
-    /// Pin `id`'s area in the view, or nil for a point pin.
-    private func area(of id: Pin.ID?) -> CGRect? {
-        guard let id, case .area(let frame, _)? = core.pin(id)?.place else { return nil }
-        return frame.applying(toView)
-    }
-
-    // MARK: The pin popover
-
-    func showComposer(_ composer: EditorCore.Composer?) {
-        guard let composer, let pin = core.pin(composer.pin), let rect = anchor(of: pin.id, in: core.pinPlacement) else {
-            pinUI.composer?.close()
-            pinUI.composer = nil
-            return
-        }
-        let live = pinUI.live?(pin) ?? PinLiveComments()
-        if let open = pinUI.composer, open.pin == pin.id {
-            open.update(pin, composer: composer, live: live)
-            return
-        }
-        pinUI.composer?.close()
-        let popover = PinPopover(pin: pin, composer: composer, live: live, send: { [weak self] input in self?.handle(.composer(input)) },
-                                 zoom: { [weak self] request in self?.onZoom?(request) })
-        pinUI.composer = popover
-        popover.show(from: rect, area: area(of: pin.id), room: roomBesideStack, of: self)
-    }
-
-    /// A comment's delivery changed: the open popover says so.
-    func refreshLiveComments() {
-        guard pinUI.composer != nil else { return }
-        showComposer(core.composer)
-    }
-
-    /// The editor came up on its screenshot: the first pin's popover opens, leaving the keys here.
-    func openFirstPin() {
-        handle(.composer(.openFirst))
     }
 
     // MARK: A cluster's list and the toolbar's
@@ -202,9 +159,9 @@ extension EditorView {
         showPinList(pins, under: rect, of: view)
     }
 
-    /// Opens pin `id` chosen in a list, first bringing its teardrop and area into view: the picture
-    /// pans to show them, or zooms to fit when they are larger than what is in view.
-    func openFromList(_ id: Pin.ID) {
+    /// Opens pin `id`, chosen in a list or by VoiceOver, first bringing its teardrop and area into view: the
+    /// picture pans to show them, or zooms to fit when they are larger than what is in view.
+    func openInView(_ id: Pin.ID) {
         guard let pin = core.pin(id) else { return }
         let placement = core.pinPlacement, visible = core.visible
         let teardrop = placement.drops.first { $0.id == id }?.square ?? placement.clusters.first { $0.pins.contains(id) }?.frame
@@ -215,7 +172,9 @@ extension EditorView {
         }
         let shown = teardrop.map(place.union) ?? place
         if shown.width > visible.width || shown.height > visible.height { onZoom?(.fit) } else { pinUI.onReveal?(shown) }
+        pinUI.isMovingToPin = true
         handle(.composer(.open(id)))
+        pinUI.isMovingToPin = false
     }
 
     /// The image changed or the editor is leaving: a list open from it goes.
@@ -238,7 +197,7 @@ extension EditorView {
             menu.addItem(.sectionHeader(title: "Resolved"))
             for pin in resolved { menu.addItem(pinListItem(pin)) }
         }
-        pinUI.listActions.pick = { [weak self] id in DispatchQueue.main.async { self?.openFromList(id) } }
+        pinUI.listActions.pick = { [weak self] id in DispatchQueue.main.async { self?.openInView(id) } }
         pinUI.list = menu
         DispatchQueue.main.async { [weak self, weak view] in
             guard let self, let view, pinUI.list === menu else { return }
@@ -296,11 +255,11 @@ extension EditorView {
             element.setAccessibilityLabel(pin.spokenName)
             if let rect = anchor(of: pin.id, in: placement) { element.setAccessibilityFrameInParentSpace(rect) }
             let id = pin.id
-            element.press = { [weak self] in self?.handle(.composer(.open(id))) }
+            element.press = { [weak self] in self?.openInView(id) }
             // The pin's popover opens, as a press opens it, and the resolve or the reopen is its own.
             let change: EditorCore.ComposerInput = pin.isResolved ? .reopen : .resolve
             element.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: pin.isResolved ? "Reopen" : "Resolve") { [weak self] in
-                self?.handle(.composer(.open(id)))
+                self?.openInView(id)
                 self?.handle(.composer(change))
                 return true
             }])

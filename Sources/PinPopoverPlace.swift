@@ -1,103 +1,96 @@
-import AppKit
+import CoreGraphics
 
-/// Where the popover by a pin hangs, in the coordinates of the editor's flipped view. It opens to the
-/// right of the teardrop. A point pin with no room there has it on the left. An area pin has it under
-/// the area, or over it when there is no room under it, from the teardrop's column, so the area stays
-/// in view: left to itself, `NSPopover` flips to the left and covers the area.
-///
-/// `NSPopover` centres itself on its arrow and slides off that centre only at the screen's edge. So
-/// beside the stack, where a popover centred on the teardrop would reach the column, the arrow moves
-/// instead: to the nearest place to the teardrop that leaves the popover beside the column.
+/// Where the comment by a pin is: on which side of its teardrop, how tall, and where along its edge the
+/// arrow is. The arrow's tip stays on the teardrop's outline, at the middle of that side, and the comment
+/// slides along its arrow to keep clear of what is around it (`PinPopoverRule`). In the coordinates of the
+/// editor's flipped view, y down.
 struct PinPopoverPlace: Equatable {
-    /// The side of its pin the popover is on, chosen as it opens and kept while it is open.
+    /// The side of the teardrop the comment is on, in the order it is tried.
     enum Side: CaseIterable {
         case right, left, under, over
-        /// Left of the area, whichever corner of it the teardrop is on.
-        case leftOfArea
 
-        var edge: NSRectEdge {
-            switch self {
-            case .right: .maxX
-            case .left, .leftOfArea: .minX
-            case .under: .maxY
-            case .over: .minY
-            }
-        }
+        /// Right or left of the teardrop, where the comment slides up and down.
+        var isBeside: Bool { self == .right || self == .left }
+    }
 
-        /// Where the arrow's tip is for a popover hung from `rect` on this side.
-        func tip(of rect: CGRect) -> CGPoint {
-            switch self {
-            case .right: CGPoint(x: rect.maxX, y: rect.midY)
-            case .left, .leftOfArea: CGPoint(x: rect.minX, y: rect.midY)
-            case .under: CGPoint(x: rect.midX, y: rect.maxY)
-            case .over: CGPoint(x: rect.midX, y: rect.minY)
+    /// The comment's own measures, in screen points.
+    struct Metrics: Equatable {
+        var width: CGFloat
+        /// How far the arrow reaches out of the body, and half its width at the foot.
+        var arrow: CGFloat
+        var arrowHalf: CGFloat
+        var corner: CGFloat
+        /// The room kept to the screen's edges and to what the comment avoids.
+        var gap: CGFloat
+        /// As tall as the field alone.
+        var fieldOnly: CGFloat
+        /// As tall as one three-line comment and a full field. A comment is not cut below this to clear its area.
+        var roomy: CGFloat
+
+        /// The nearest the arrow's middle comes to a corner: with the corner tightened, and with it whole.
+        var nearest: CGFloat { arrowHalf + 1 }
+        var round: CGFloat { arrowHalf + corner }
+
+        /// The body on `side` of `tip`, with `tip` across from the point `along` its edge.
+        func body(_ side: Side, tip: CGPoint, along: CGFloat, height: CGFloat) -> CGRect {
+            let origin = switch side {
+            case .right: CGPoint(x: tip.x + arrow, y: tip.y - along)
+            case .left: CGPoint(x: tip.x - arrow - width, y: tip.y - along)
+            case .under: CGPoint(x: tip.x - along, y: tip.y + arrow)
+            case .over: CGPoint(x: tip.x - along, y: tip.y - arrow - height)
             }
+            return CGRect(origin: origin, size: CGSize(width: width, height: height))
         }
+    }
+
+    /// What is around the comment.
+    struct Surroundings: Equatable {
+        /// The screen without its menu bar and Dock.
+        var screen: CGRect
+        /// The picture's frame, which cuts off the teardrops of a zoomed picture.
+        var frame: CGRect
+        /// The square the teardrop fits in, which way it points, and the point it marks.
+        var teardrop: CGRect
+        var orientation: PinTeardrop.Orientation
+        var pin: CGPoint
+        /// The pin's area, which the comment covers only when nothing else is left.
+        var area: CGRect?
+        /// What the comment never lies over: the toolbar, the stack's column, a lone thumbnail, a decision's panel.
+        var blocks: [CGRect] = []
+        /// The other teardrops and clusters in view.
+        var otherPins: [CGRect] = []
+
+        /// The pin's own point is in the frame. The comment hides while it is not.
+        var showsPin: Bool { frame.insetBy(dx: -PinPopoverRule.near, dy: -PinPopoverRule.near).contains(pin) }
+    }
+
+    /// How tall the comment wants to be: now, and with its field full.
+    struct Wanted: Equatable {
+        var height: CGFloat
+        var grown: CGFloat
     }
 
     let side: Side
-    let rect: CGRect
-    var edge: NSRectEdge { side.edge }
+    /// The arrow's tip, on the teardrop's outline.
+    let tip: CGPoint
+    /// The arrow's middle along the edge it is on, from the body's top or left.
+    let along: CGFloat
+    /// The body's height, which is less than wanted when the comments above the field scroll.
+    let height: CGFloat
+    /// `along` as the comment opened, which it goes back to when there is room.
+    let home: CGFloat
+    /// It opened nearer than the gap to something, and may stay that near.
+    let opensClose: Bool
+    /// The height it opened at when it was cut to clear its area, which it keeps.
+    let cap: CGFloat
 
-    /// The place on `side` for a popover of `size`. With the stack beside the editor, `room` is the
-    /// screen beside its column, and the popover stays inside it. With none, AppKit keeps the popover
-    /// on the screen.
-    init(_ side: Side, teardrop: CGRect, area: CGRect?, size: CGSize, room: CGRect?) {
-        self.side = side
-        let pin = area.map(teardrop.union) ?? teardrop, reach = Self.reach(size)
-        switch side {
-        case .right:
-            let tip = room.map { min(teardrop.maxX, ($0.maxX - reach.width).rounded(.down)) } ?? teardrop.maxX
-            rect = teardrop.offsetBy(dx: tip - teardrop.maxX, dy: 0)
-        case .left, .leftOfArea:
-            let from = side == .left ? teardrop : pin
-            let tip = room.map { min(max(from.minX, ($0.minX + reach.width).rounded(.up)), $0.maxX) } ?? from.minX
-            let middle = side == .left ? teardrop.midY : area.map { min(max(teardrop.midY, $0.minY), $0.maxY) } ?? teardrop.midY
-            rect = CGRect(x: tip, y: middle - teardrop.height / 2, width: teardrop.width, height: teardrop.height)
-        case .under, .over:
-            let middle = room.map { min(teardrop.midX, ($0.maxX - reach.width / 2).rounded(.down)) } ?? teardrop.midX
-            var top = pin.minY, bottom = pin.maxY
-            if let room, side == .under {
-                bottom = min(bottom, (room.maxY - reach.height).rounded(.down))
-                top = min(top, bottom - teardrop.height)
-            } else if let room {
-                top = max(top, (room.minY + reach.height).rounded(.up))
-                bottom = max(bottom, top + teardrop.height)
-            }
-            rect = CGRect(x: middle - teardrop.width / 2, y: top, width: teardrop.width, height: bottom - top)
-        }
+    func body(_ metrics: Metrics) -> CGRect { metrics.body(side, tip: tip, along: along, height: height) }
+
+    func with(along: CGFloat, height: CGFloat) -> PinPopoverPlace {
+        PinPopoverPlace(side: side, tip: tip, along: along, height: height, home: home, opensClose: opensClose, cap: cap)
     }
 
-    /// The side a popover of `size` opens on. `roomOnRight` is whether the screen has room right of
-    /// the teardrop, which decides alone with no stack beside the editor (`room` nil).
-    static func side(teardrop: CGRect, area: CGRect?, size: CGSize, room: CGRect?, roomOnRight: Bool) -> Side {
-        guard let room else { return area == nil || roomOnRight ? .right : .under }
-        let reach = reach(size)
-        if teardrop.maxX + reach.width <= room.maxX { return .right }
-        guard let area else { return .left }
-        let pin = teardrop.union(area)
-        var clear: [Side] = []
-        if pin.maxY + reach.height <= room.maxY { clear.append(.under) }
-        if pin.minY - reach.height >= room.minY { clear.append(.over) }
-        let centredOnTeardropFits = teardrop.midX + reach.width / 2 <= room.maxX
-        if centredOnTeardropFits, let first = clear.first { return first }
-        if pin.minX - reach.width >= room.minX { clear.append(.leftOfArea) }
-        func distance(_ side: Side) -> CGFloat {
-            PinPopoverPlace(side, teardrop: teardrop, area: area, size: size, room: room).distance(to: teardrop)
-        }
-        return clear.min { distance($0) < distance($1) } ?? .left
-    }
-
-    /// Where the arrow's tip is.
-    var tip: CGPoint { side.tip(of: rect) }
-
-    private func distance(to teardrop: CGRect) -> CGFloat {
-        hypot(max(teardrop.minX - tip.x, 0, tip.x - teardrop.maxX), max(teardrop.minY - tip.y, 0, tip.y - teardrop.maxY))
-    }
-
-    /// How far from its arrow's tip a popover of `size` reaches on screen, and how wide and tall it is
-    /// there: with its arrow or its shadow on every side, all of which `NSPopover` keeps on the screen.
-    static func reach(_ size: CGSize) -> CGSize {
-        CGSize(width: size.width + 2 * PopoverPlace.windowMargin, height: size.height + 2 * PopoverPlace.windowMargin)
+    func with(tip: CGPoint) -> PinPopoverPlace {
+        PinPopoverPlace(side: side, tip: tip, along: along, height: height, home: home, opensClose: opensClose, cap: cap)
     }
 }

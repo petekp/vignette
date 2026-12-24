@@ -8,26 +8,15 @@ struct AtSearch {
     /// The message up to the `@`, with it, and the message after the search's words.
     private let before: String
     private let after: String
-    /// The words after the `@`, as typed.
-    private(set) var query = ""
-    private(set) var groups: [SessionMenu.Group] = []
-    /// The row Return picks, by its place among `rows`. Nil with no word typed, when no session
-    /// matches, or when the highlighted one closed.
-    private(set) var highlighted: Int?
-    /// The row Up or Down chose since the last letter, or before it when the words start with its title.
-    private(set) var arrowRow: SessionMenu.Row?
-    /// The highlighted session closed since the last letter.
-    private var highlightedClosed = false
-    /// The session on the bar, which is highlighted ahead of others with its title.
-    private let target: String?
+    /// What the words after the `@` find, and the row Return picks.
+    var matches: SessionMenu.Matches
 
-    var rows: [SessionMenu.Row] { groups.flatMap(\.rows) }
-    var highlightedRow: SessionMenu.Row? { highlighted.map { rows[$0] } }
+    var highlightedRow: SessionMenu.Row? { matches.highlightedRow }
     /// Only the `@` was typed, and no row was chosen: it asks for no other session than the bar's.
-    var isAlone: Bool { query.isEmpty && highlighted == nil && !highlightedClosed }
+    var isAlone: Bool { matches.query.isEmpty && matches.highlighted == nil && !matches.highlightedClosed }
     /// The highlighted session, when the words are its whole title.
     var sessionNamedInFull: SessionMenu.Row? {
-        highlightedRow.flatMap { !$0.destination.startsProcess && SessionMenu.isTitled($0, query) ? $0 : nil }
+        highlightedRow.flatMap { !$0.destination.startsProcess && SessionMenu.isTitled($0, matches.query) ? $0 : nil }
     }
 
     /// `message` has an `@` at `place`, in UTF-16 units, as the field's text view counts.
@@ -35,10 +24,9 @@ struct AtSearch {
         let text = message as NSString
         guard place < text.length, text.substring(with: NSRange(location: place, length: 1)) == "@" else { return nil }
         self.image = image
-        self.target = target
         before = text.substring(to: place + 1)
         after = text.substring(from: place + 1)
-        search("", in: menu)
+        matches = SessionMenu.Matches(in: menu, stateToo: false, target: target)
     }
 
     /// Whether a word would start at `place`: the message's start, or after a space or a line break.
@@ -53,7 +41,7 @@ struct AtSearch {
     /// break, or a space was typed and no session matches.
     static func ends(_ query: String, in menu: SessionMenu.Menu) -> Bool {
         if query.first?.isWhitespace == true || query.contains(where: \.isNewline) { return true }
-        return query.last?.isWhitespace == true && groups(for: query, in: menu).isEmpty
+        return query.last?.isWhitespace == true && SessionMenu.Matches.groups(for: query, in: menu, stateToo: false).isEmpty
     }
 
     /// Whether the selection is within the words after the `@`.
@@ -75,59 +63,6 @@ struct AtSearch {
         guard end >= start, text.substring(to: start) as NSString == before as NSString,
               text.substring(from: end) as NSString == after as NSString else { return nil }
         return NSRange(location: start - 1, length: end - start + 1)
-    }
-
-    /// The words changed: the best match is highlighted, or the row an arrow chose while the words
-    /// start with its title.
-    mutating func search(_ words: String, in menu: SessionMenu.Menu) {
-        query = words
-        groups = Self.groups(for: words, in: menu)
-        if let chosen = arrowRow, SessionMenu.leadingTitle(of: words, in: menu)?.rows.contains(where: { $0.id == chosen.id }) != true {
-            arrowRow = nil
-        }
-        highlighted = arrowRow.flatMap { chosen in rows.firstIndex { $0.id == chosen.id } } ?? bestMatch
-        highlightedClosed = false
-    }
-
-    /// An `@` alone names nobody, so none of its rows is a match. When the words are the title of
-    /// several sessions, the one on the bar is the match.
-    private var bestMatch: Int? {
-        guard !rows.isEmpty, !SessionMenu.searchWords(in: query).isEmpty else { return nil }
-        guard SessionMenu.isTitled(rows[0], query) else { return 0 }
-        return rows.firstIndex { $0.id == target && SessionMenu.isTitled($0, query) } ?? 0
-    }
-
-    /// The sessions on offer changed under the same words. The highlight stays on its session, since
-    /// Return may already be on its way: a fresher match does not take it, and nothing does when that
-    /// session closed. Only a session whose title is the words takes it, from one that is not and that
-    /// no arrow chose.
-    mutating func sessionsChanged(to menu: SessionMenu.Menu) {
-        let old = highlightedRow
-        groups = Self.groups(for: query, in: menu)
-        if let old {
-            highlighted = rows.firstIndex { $0.id == old.id }
-            highlightedClosed = highlighted == nil
-            let named = rows.first.map { SessionMenu.names($0, query) } == true && !SessionMenu.names(old, query)
-            if named, highlighted != nil, arrowRow?.id != old.id { highlighted = bestMatch }
-        } else if !highlightedClosed {
-            highlighted = bestMatch
-        }
-    }
-
-    mutating func moveHighlight(by step: Int) {
-        guard !rows.isEmpty else { return }
-        highlighted = highlighted.map { min(max($0 + step, 0), rows.count - 1) } ?? (step > 0 ? 0 : rows.count - 1)
-        arrowRow = highlightedRow
-        highlightedClosed = false
-    }
-
-    /// A click on a row.
-    mutating func highlight(_ row: Int) {
-        highlighted = row
-    }
-
-    private static func groups(for query: String, in menu: SessionMenu.Menu) -> [SessionMenu.Group] {
-        SessionMenu.searchWords(in: query).isEmpty ? menu.top : SessionMenu.matching(query, in: menu, stateToo: false)
     }
 }
 
@@ -201,8 +136,8 @@ extension AnnotatorToolbar {
                 var closed = closedSearches[index]
                 guard closed.image == model.imageNumber, closed.holds(selection, in: text.string),
                       let words = closed.words(in: text.string), !AtSearch.ends(words, in: menu) else { continue }
-                closed.search(words, in: menu)
-                guard !closed.rows.isEmpty else { continue }
+                closed.matches.search(words, in: menu)
+                guard !closed.matches.rows.isEmpty else { continue }
                 closedSearches.removeSubrange(index...)
                 return openSearch(closed, in: text)
             }
@@ -215,8 +150,8 @@ extension AnnotatorToolbar {
             // A turn later: the field moves its selection as it submits, before it asks to send.
             DispatchQueue.main.async { [weak self] in self?.closeSearchTheCaretLeft() }
         }
-        guard words != at.query else { return }
-        at.search(words, in: menu)
+        guard words != at.matches.query else { return }
+        at.matches.search(words, in: menu)
         atSearch = at
         showMatches()
     }
@@ -233,7 +168,7 @@ extension AnnotatorToolbar {
     func sessionsChanged() {
         if var at = atSearch {
             guard canSearchFromMessage, model.imageNumber == at.image else { return endSearch() }
-            at.sessionsChanged(to: searchableSessions)
+            at.matches.sessionsChanged(to: searchableSessions)
             atSearch = at
             showMatches()
         }
@@ -293,7 +228,7 @@ extension AnnotatorToolbar {
     }
 
     private func moveHighlight(by step: Int) {
-        atSearch?.moveHighlight(by: step)
+        atSearch?.matches.moveHighlight(by: step)
         showMatches()
     }
 
@@ -338,7 +273,7 @@ extension AnnotatorToolbar {
         guard let at = atSearch, let row = at.highlightedRow else { return nil }
         let named = at.namedSession(in: message, menu: searchableSessions)?.taken
         let menuLine = TargetMenuActions.menuLine(top: searchableSessions.topRows.map(\.destination), list: "at",
-                                                  rows: at.rows.map(\.destination), picked: row.destination)
+                                                  rows: at.matches.rows.map(\.destination), picked: row.destination)
         endSearch()
         messageText?.unmarkText()
         guard let range = named ?? at.range(in: message), takeOut(range) else { return nil }
@@ -348,14 +283,14 @@ extension AnnotatorToolbar {
 
     /// A row of the list was clicked.
     func pickClicked(_ row: Int) {
-        guard atSearch?.rows.indices.contains(row) == true else { return }
-        atSearch?.highlight(row)
+        guard atSearch?.matches.rows.indices.contains(row) == true else { return }
+        atSearch?.matches.highlight(row)
         pickHighlighted()
     }
 
     private func showMatches() {
         guard let at = atSearch, let place = listPlace else { return }
-        sessionList.show(at.groups, highlighted: at.highlighted, target: model.offer.destination?.id, from: place, over: panel)
+        sessionList.show(at.matches.groups, highlighted: at.matches.highlighted, target: model.offer.destination?.id, from: place, over: panel)
     }
 
     /// The target moved, or the message field's box grew: the list goes with them.

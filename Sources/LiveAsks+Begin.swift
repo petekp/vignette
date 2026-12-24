@@ -14,7 +14,7 @@ extension LiveAsks {
 
     /// Why an ask did not begin.
     enum Refusal: String, Equatable {
-        case noInk = "There's no ink to ask about."
+        case noInk = "There's no pin to ask about."
 
         var detail: String {
             switch self {

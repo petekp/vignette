@@ -29,7 +29,7 @@ In the editor a pin is live ink's gel. The rest of the pins' rules are in `pins.
   When a shape's edge changes, as a drag, a resize, a zoom or a new picture can make it, it fades from
   the edge it showed over `ui.inkGelColourFade` on live ink's spring (`InkColourFade`,
   `PinEdgeFades`), and the clock draws each step. A new shape, or one whose colours change, shows
-  its edge at once. The shader blends a pin's two edges evenly (`sheathOver` in `InkGel.metal`), so the
+  its edge at once. The shader blends a pin's two edges evenly (`sheathOver` in `InkGelLight.h`), so the
   fade changes the look evenly. A hover card's teardrop fades with the editor's teardrop it covers (`EditorPinUI.tintCards`). A
   picture that arrives after the editor opened without one shows each edge at once. Live ink's own
   choices keep `InkContrast.deepWins(behind:)`: its lamp eases between the two colours, and a line's
@@ -69,12 +69,19 @@ In the editor a pin is live ink's gel. The rest of the pins' rules are in `pins.
   has none. Cards, Copy, Send and Stitch keep the flat pin. A
   rendering draws the area as a solid rectangle mark.
 
+- A pin on the live screen wears the same gel on its teardrop and its area's outline (`LivePinLayer`),
+  its edge chosen from the screen behind it. It keeps a picture only where the gel's light reaches
+  (`PinGelPieces`, `docs/live-ink-pins.md`). `InkGelLight.h` holds the light both ways of drawing share, so
+  a change to the look belongs there.
+- The clock draws every gel of a tick into one command buffer and shows them in one transaction
+  (`GelDrawable.show`). Each transaction of its own is another commit to the window server.
+
 - A white border runs outside every pin shape in the editor and in a flight: an area's outline and
   handles, a teardrop and a cluster. It is `ui.pinGelBorder` wide, 1 pt as it ships, chosen by eye as thinner than the measured 1.25 pt, at
   `ui.pinGelBorderOpacity`, and 0 turns it off. It is always white. The gel's edge and the white
   line are two tones, so one of them stands out where the gel alone matched mid-grey text and a
   blue band (`docs/pin-contrast-2026-12-09.md`). At 1 pt a teardrop over mid-grey text measured
   2.64:1, under the 3:1 minimum for a graphic; 1.25 pt measured 3.21:1. The shader draws it from under
-  the gel's soft edge and over its glow (`gelLight` in `InkGel.metal`). A selected pin's ring and
+  the gel's soft edge and over its glow (`lit` in `InkGelLight.h`). A selected pin's ring and
   its teardrop have none (`PinGel.Shape.bordered`): theirs would fill the gap between them and merge
   the ring into the teardrop. The hover card's rim and body have none (`PinGel(bordered:)`).

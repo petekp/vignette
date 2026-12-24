@@ -1,6 +1,6 @@
 import Foundation
 
-/// A launch with `VIGNETTE_SETTINGS` set is a test launch. It reads and writes that settings file and
+/// A launch with `VIGNETTE_SETTINGS` set is a test launch, and so is a run of the unit tests. It reads and writes that settings file and
 /// its own screenshot defaults, and reaches nothing else of the person's: no login item, no folder
 /// under `Library` the person's own app stores data in, and no update feed, agent folder or agent
 /// tool the environment does not name. Where it would share the person's own app's folders, it
@@ -60,7 +60,12 @@ enum Launch {
         return rest.reduce(resolved) { ($0 as NSString).appendingPathComponent($1) }.lowercased()
     }
 
+    /// The settings file a test launch uses, or nil in any other. A unit test process has a file of its own, so
+    /// a run stopped before it restores a setting leaves nothing for the next one, and runs at once don't meet.
+    /// It needs no scheme, which `xcrun xctest` and a hand-written `.xctestrun` do not go through.
     private static func settingsPath(in environment: [String: String]) -> String? {
-        environment["VIGNETTE_SETTINGS"].flatMap { $0.isEmpty ? nil : $0 }
+        if let path = environment["VIGNETTE_SETTINGS"], !path.isEmpty { return path }
+        guard environment["XCTestConfigurationFilePath"] != nil else { return nil }
+        return (NSTemporaryDirectory() as NSString).appendingPathComponent("vignette-test-\(ProcessInfo.processInfo.processIdentifier)/settings.json")
     }
 }

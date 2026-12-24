@@ -11,7 +11,7 @@ extension LiveInk {
 
     /// Inking ends with no release to come, so listening, which a release would end, ends too.
     func cutInkingShort(because reason: String) {
-        // A note by the pointer waits for the release; with none coming, it has no ink to stay with.
+        // A note by the pointer waits for the release; with none coming, it has no pin to stay with.
         if noteHangsAtPointer { closeNote() }
         stopListening()
         stopInking(because: reason)
@@ -25,22 +25,69 @@ extension LiveInk {
         if isInking, inking.contains(where: { screens[$0.overlay.display]?.frame != $0.overlay.frame }) {
             cutInkingShort(because: "the screens changed")
         }
-        var dropped = Set<Mark.ID>()
+        var dropped: [Mark.ID: Mark] = [:]
         for surface in surfaces {
             if let screen = screens[surface.overlay.display] {
                 surface.overlay.fit(to: screen)
             } else {
                 if surface.overlay.marks.holdsNote, noteHangsAtPointer { closeNote() }
-                dropped.formUnion(surface.marks.map(\.id))
+                for mark in surface.marks { dropped[mark.id] = mark }
                 surface.marks = []
             }
         }
         // A mark that reaches onto a screen still here stays, with its part in the asks.
-        let gone = dropped.subtracting(marks.map(\.id))
-        if !gone.isEmpty { run(asks.reduce(.removed(gone))) }
+        let here = Set(marks.map(\.id))
+        let offScreen = dropped.values.filter { !here.contains($0.id) }
+        let gone = Set(offScreen.map(\.id)).subtracting(keepOnScreen(offScreen))
+        if !gone.isEmpty { run(asks.reduce(.removed(gone))); pinsLeft(gone) }
         bringOntoScreens()
         closeEmpty(fade: 0)
         showMarks()
+    }
+
+    /// Marks that went with their window, given where they stood on the screen.
+    func windowClosed(on marks: [Mark]) {
+        let kept = keepOnScreen(marks)
+        if !kept.isEmpty {
+            let taken = pins.forgetTaken(by: kept)
+            if !taken.isEmpty { run(asks.reduce(.removed(taken))) }
+            closeEmpty(fade: 0)
+        }
+        let gone = Set(marks.map(\.id)).subtracting(kept)
+        guard !gone.isEmpty else { return }
+        run(asks.reduce(.windowGone(gone)))
+        pinsLeft(gone)
+        showMarks()
+    }
+
+    /// The pins `LivePins.staying` keeps stay where they stood when their window closes, or on the nearest screen
+    /// when their display goes, and the field keeps the keys. Answers which stayed.
+    private func keepOnScreen(_ marks: [Mark]) -> Set<Mark.ID> {
+        keepWords()
+        let staying = pins.staying(of: Set(marks.map(\.id)), asking: asks.askingFirst)
+        guard !staying.isEmpty else { return [] }
+        var moved = false
+        let hadKeys = note?.hasKeys == true
+        let among = inking.isEmpty ? activeSurfaces() : inking
+        for mark in marks where staying.contains(mark.id) {
+            let extent = Self.drawnExtent(of: mark, sizes: answerSizes) ?? .zero
+            let offset = Self.offset(moving: extent, ontoNearestOf: StateReport.screenFrames)
+            if offset != .zero { moved = true }
+            let mark = LiveWindows.translated(mark, by: offset)
+            if var place = notePlace, place.anchor == mark.id {
+                // The field's place was taken before its window moved.
+                place = (offset == .zero ? note?.shownPlace : firstPlace(beside: mark)) ?? place
+                place.anchor = mark.id
+                notePlace = place
+            }
+            if let home = home(of: mark, among: among) { add(mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle) }
+        }
+        if moved { dropPrepared() } else { keepLastPicture(under: staying) }
+        showMarks()
+        hangNote(takingKeys: hadKeys)
+        if hadKeys { note?.takeKeys() }
+        Log.write("[live-ink] kept \(staying.count) pins on the screen")
+        return staying
     }
 
     /// A mark on no window that a smaller screen left with no part on any screen moves the least way
@@ -55,13 +102,14 @@ extension LiveInk {
             }
         }
         guard !moves.isEmpty else { return }
+        dropPrepared()
         for surface in surfaces {
             surface.marks = surface.marks.map { mark in moves[mark.id].map { LiveWindows.translated(mark, by: $0) } ?? mark }
         }
         Log.write("[live-ink] moved \(moves.count) onto the screen")
     }
 
-    /// A surface with no marks closes, unless it is taking ink, so an idle live ink puts no
+    /// A surface with no marks closes, unless it takes presses, so an idle live ink puts no
     /// full-screen window over every app.
     func closeEmpty(fade: TimeInterval) {
         let empty = surfaces.filter { surface in

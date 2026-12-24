@@ -96,7 +96,7 @@ extension LiveAsksEnvironment {
             case .notice(let reply, let reason): notice(reason, in: reply)
             case .remove(let ids): remove(ids)
             case .finish(let ids, _): owe(.timer(ids), in: 1...3)
-            case .showReply, .drawAnswer, .share, .withdraw, .reopenNote: break
+            case .showReply, .drawAnswer, .share, .withdraw, .reopenNote, .returnPins: break
             }
         }
     }
@@ -130,7 +130,7 @@ extension LiveAsksEnvironment {
     }
 
     func say(_ words: String, for id: LiveAsks.Ask.ID) {
-        guard let about = asks.ask(id)?.about else { return }
+        guard let about = asks.ask(id).map({ $0.about.union($0.fresh) }) else { return }
         guard screen.contains(where: { about.contains($0.id) && $0.shapeExtent != nil }) else { return }
         let note = note(words, agent: false)
         _ = send(.conversed(note, for: id))
@@ -174,7 +174,8 @@ extension LiveAsksEnvironment {
         }
         guard let ask = replies.randomElement(using: &rng) else { return }
         if ask.phase == .asking { owed.removeAll { $0.owed.heldBy == ask.id } }
-        run(send(.dismissed(ask.id)))
+        let stops = asks.isCancellable(ask.id, sendsWait: chance(2))
+        run(send(stops ? .cancelled(ask.id, shown: shown) : .dismissed(ask.id)))
     }
 
     /// Esc with no ask to stop, on a Space that shows all the marks or only some.
@@ -214,7 +215,6 @@ extension LiveAsksEnvironment {
     func describe(_ event: LiveAsks.Event) -> String {
         switch event {
         case .drew(let id): "drew \(name(id))"
-        case .noteDiscarded: "noteDiscarded"
         case .removed(let ids): "removed \(list(ids))"
         case .windowGone(let ids): "windowGone \(list(ids))"
         case .arrived(let arrival, let id): "\(describe(arrival)) #\(id)"
@@ -255,7 +255,8 @@ extension LiveAsksEnvironment {
         case .notice(let reply, _): "notice \(name(reply))"
         case .remove(let ids): "remove \(list(ids))"
         case .withdraw: "withdraw"
-        case .reopenNote(let words): "reopenNote \"\(words)\""
+        case .reopenNote: "reopenNote"
+        case .returnPins: "returnPins"
         case .removeAnswer(let id, let gone): "removeAnswer #\(id) \(list(gone))"
         case .setAside(let id, let ids): "setAside #\(id) \(list(ids))"
         case .finish(let ids, let how): "finish \(list(ids)) \(how)"

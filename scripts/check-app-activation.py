@@ -62,9 +62,6 @@ ALLOWED = {
     "PushCommand.swift": (1,
         "runs `open -g -a <app>` to hand an agent's push with a question to its own Vignette; `-g` keeps "
         "that app in the background"),
-    "AnnotationController.swift": (1,
-        "`toolbar.activate()` is the annotator toolbar's own method, which opens the toolbar for typing; "
-        "it brings no app forward"),
 }
 
 

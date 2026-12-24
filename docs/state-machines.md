@@ -92,6 +92,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | HeldToolLetter | `HeldToolLetter` | [editor-core](state-machines/editor-core.md) |
 | EditorView session | `EditorView` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | MarkLayers text bitmap | `MarkLayers` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
+| The open pin's popover | `PinPopoverWindow`, `PinPopover`, `HiddenPopoverKey` | [pin-popover](state-machines/pin-popover.md) |
 | TypingField | `TypingField` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | Drawings | `Drawings`, `DrawingStore` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | Rendering and clipboard promise | `RenderingQueue`, `Clipboard`, `DragItems` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
@@ -154,9 +155,10 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | Setup Lab and Intro Lab | `SetupLabController`, `SetupLabModel`, `IntroLabController`, `IntroLabModel` | [settings-and-launch](state-machines/settings-and-launch.md) |
 | HeldChord | `HeldChord` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | ModifierChord | `ModifierChord` | [live-ink-inking](state-machines/live-ink-inking.md) |
+| LiveKeyTap | `FieldKeys`, `LiveKeyTap`, `LiveInk` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | LiveInk inking lifecycle | `LiveInk` | [live-ink-inking](state-machines/live-ink-inking.md) |
-| LiveInk stroke | `LiveInk`, `LiveInkOverlay` | [live-ink-inking](state-machines/live-ink-inking.md) |
-| LiveInkHold, the wait before ink joins its note | `LiveInkHold`, `LiveInk` | [live-ink-hold](state-machines/live-ink-hold.md) |
+| LivePinPress, one press on the live screen | `LivePinPress`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
+| LivePins, the unsent and sent pins and the field's | `LivePins`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | LiveInkTap | `LiveInkTap` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | Overlay surfaces | `LiveInk`, `LiveInkOverlay` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |
 | Menu hand-off: overMenus and LiveMenus | `LiveInk`, `LiveMenus` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |

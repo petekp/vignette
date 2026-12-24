@@ -21,6 +21,10 @@ extension AnnotatorToolbar.Model {
     /// The most characters the message holds, as for a text mark.
     static let messageLimit = MarkFields.maxTextLength
 
+    func cutMessageToLimit() {
+        if message.count > Self.messageLimit { message = String(message.prefix(Self.messageLimit)) }
+    }
+
     /// The message as it joins the line Send puts in the session, which is one line: its words with
     /// one space between each, whatever line breaks, tabs or spaces were there. Nil when there are none.
     var sentMessage: String? {

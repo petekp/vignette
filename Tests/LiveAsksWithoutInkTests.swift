@@ -14,8 +14,8 @@ final class LiveAsksWithoutInkTests: XCTestCase {
         var a = A()
         let asked = Mark(geometry: .ellipse(CGRect(x: 0, y: 0, width: 40, height: 30)))
         _ = a.reduce(.drew(asked.id))
-        _ = a.begin(among: [asked], following: nil, words: "what is this")
-        guard case .began(let id, let about, let point, _) = a.begin(among: [asked], following: nil, words: "and this window?", at: pointer)
+        _ = a.begin(among: [asked], following: nil)
+        guard case .began(let id, let about, let point, _) = a.begin(among: [asked], following: nil, at: pointer)
         else { return XCTFail("the ask was refused") }
         XCTAssertEqual(about, [])
         XCTAssertEqual(point, pointer)
@@ -25,14 +25,14 @@ final class LiveAsksWithoutInkTests: XCTestCase {
 
     func testWithNoInkAndNoPointerTheAskIsStillRefused() {
         var a = A()
-        guard case .refused(.noInk, _) = a.begin(among: [], following: nil, words: "what is this") else {
+        guard case .refused(.noInk, _) = a.begin(among: [], following: nil) else {
             return XCTFail("an ask with no ink and no pointer began")
         }
     }
 
     func testEscStopsItAndOpensNoNote() {
         var a = A()
-        guard case .began(let id, _, _, _) = a.begin(among: [], following: nil, words: "what is this", at: pointer)
+        guard case .began(let id, _, _, _) = a.begin(among: [], following: nil, at: pointer)
         else { return XCTFail("the ask was refused") }
         XCTAssertEqual(a.reduce(.arrived(.packetCame, for: id)), [.send(id)])
         XCTAssertEqual(a.reduce(.cancelled(id, shown: [])), [.ended(id), .interrupt, .removeAnswer(id, [])])
@@ -44,8 +44,8 @@ final class LiveAsksWithoutInkTests: XCTestCase {
         let asked = Mark(geometry: .ellipse(CGRect(x: 0, y: 0, width: 40, height: 30)))
         let answer = reply("A window.")
         _ = a.reduce(.drew(asked.id))
-        guard case .began(let inkAsk, _, _, _) = a.begin(among: [asked], following: nil, words: "what is this"),
-              case .began(let first, _, _, _) = a.begin(among: [asked], following: nil, words: "and this window?", at: pointer)
+        guard case .began(let inkAsk, _, _, _) = a.begin(among: [asked], following: nil),
+              case .began(let first, _, _, _) = a.begin(among: [asked], following: nil, at: pointer)
         else { return XCTFail("an ask was refused") }
         XCTAssertEqual(a.drawnInk([asked], for: inkAsk), [asked])
         XCTAssertEqual(a.drawnInk([asked], for: first), [])

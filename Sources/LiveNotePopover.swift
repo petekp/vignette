@@ -1,16 +1,15 @@
 import AppKit
 
-/// Where the person types what they ask about their live ink: a popover hung from the newest ink no
-/// ask has been about, opened when they let go of the chord after drawing. There is one note for all
-/// of that ink, and it stays while the ink does. Drawing more moves it, words, target and caret, to
-/// hang from the newest ink (`hang`). Return asks, with or without words; Esc closes it and takes back
-/// its ink. A click anywhere else takes the keys and leaves the note where it hangs, inactive
-/// (`showsKeys`); a click on it, or the chord, gives them back. Once asked, the person's words are
-/// drawn as their note in its place (`settle`).
+/// The comment field: where the person types the comment on their live ink pin, a popover hung beside
+/// the pin's teardrop. There is one, which moves from pin to pin (`hang`) with the target it has, and
+/// `LivePins` holds the words of the pins it is not on. Return goes on to the next pin or asks, and Esc
+/// closes it. A click anywhere else takes the keys and leaves it where it hangs, inactive
+/// (`showsKeys`); a click on it gives them back. Once asked, the person's words are drawn as their
+/// note in its place (`settle`).
 ///
-/// It hangs from a view of the overlay its ink is drawn on (`LiveMarksLayer.hang`), as a reply does, so
-/// it moves with its ink's window, the windows in front of that window cover it, and it fades as its
-/// ink fades (`follow`). While the stack or the annotator holds the screen it hides, and it comes back
+/// It hangs from a view of the overlay its pin is drawn on (`LiveMarksLayer.hang`), as a reply does, so
+/// it moves with its pin's window, the windows in front of that window cover it, and it fades as its
+/// pin fades (`follow`). While the stack or the annotator holds the screen it hides, and it comes back
 /// as it was once they are gone (`standAside`).
 ///
 /// Under the words, the target (`DestinationChoice.noteTarget`): a responder answers on the screen,
@@ -23,16 +22,21 @@ import AppKit
 /// `FocusReturn` at once (`letGoOfKeys`) rather than when AppKit's fade ends.
 @MainActor
 final class LiveNotePopover: NSObject, NSTextFieldDelegate {
-    /// The words typed, trimmed, the target, and the title a card sent to it shows, when the person
-    /// presses Return.
+    /// The words asked with, trimmed, the target, and the title a card sent to it shows (`send`).
     var onAsk: ((String, Target, _ title: String) -> Void)?
+    /// Return in the field, or ⌘Return with `command`.
+    var onReturn: ((_ command: Bool) -> Void)?
     /// The note has the keys again, after a click elsewhere took them.
     var onKeysBack: (() -> Void)?
+    /// The keys are about to leave its window, before any other app has them.
+    var onKeysLeaving: (() -> Void)?
+    /// The list of targets is about to open.
+    var onTargetsOpening: (() -> Void)?
     /// Esc, when the hotkey did not take it first: live ink decides what it does (`LiveEscape`).
     var onEscape: (() -> Void)?
     /// The person typed in the note, which takes over from what they say.
     var onTyped: (() -> Void)?
-    /// Whether Return may ask with words: false while there is nothing to ask about.
+    /// Whether it may ask with words: false while there is nothing to ask about.
     var mayAsk: (() -> Bool)?
     private(set) var target: Target
     /// The agents that answer on the screen (`offer`). A note aimed at one that cannot answer says why
@@ -44,12 +48,12 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         didSet { if speechProblem != oldValue { showPlaceholder() } }
     }
     /// The title a card sent to the target shows, as the target is shown now (`SessionMenu.cardTitle`).
-    private var targetTitle = ""
-    private var choice: TargetChoice
+    var targetTitle = ""
+    var choice: TargetChoice
 
-    let hanging = HangingPopover(reshow: .fadingThrough, alpha: 0)
+    let hanging = HangingPopover(alpha: 0)
     private var popover: NSPopover { hanging.popover }
-    let content = NoteContent()
+    let content = NoteContent.take()
     /// The words heard and the waveform, while live ink listens into the note.
     var voice: NoteVoice?
     private var place: PopoverPlace
@@ -59,25 +63,24 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     private(set) var standsAside = false
     private var opacity: CGFloat { standsAside ? 0 : inkOpacity }
     /// Where the caret was when the note lost the keys, which it takes back with them.
-    private var caret: NSRange?
-    private var sessions: [AgentDestination] = []
+    var caret: NSRange?
+    var sessions: [AgentDestination] = []
     private(set) var closing = false
     var promptWaiting: Task<Void, Never>?
     /// Waiting to look as the conversation does before handing over to it, which `fadeAway` can stop.
     private var handingOver = false
-    private var revealed = false
+    var revealed = false
     /// Sent: the words stay, the keys are let go, and only the handover or `fadeAway` closes it.
     private(set) var sent = false
     /// The target's menu is up. It takes the keys while it is, and `popUp` returns when it closes.
-    private(set) var menuOpen = false
+    var menuOpen = false
     private var watching: [NSObjectProtocol] = []
 
     /// The body at the height it is placed for, three lines of words, so it can grow without covering
     /// what it was placed clear of.
     static var placementSize: CGSize { NoteLayout.size(lines: 3) }
 
-    /// A note for `place`, in global top-left points, which shows once hung (`hang`): out of sight until
-    /// `reveal`, but with the keys, so what the person types meanwhile is in it when it shows.
+    /// A note for `place`, in global top-left points, which shows once hung (`hang`) and revealed (`reveal`).
     init(at place: PopoverPlace, target: Target = .responder(.claude), facts: DestinationChoice.NoteFacts = .init()) {
         self.place = place
         self.target = target
@@ -88,6 +91,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         popover.contentViewController = controller
         popover.animates = false
         content.field.delegate = self
+        content.onCommandReturn = { [weak self] in self?.onReturn?(true) }
         content.session.onClick = { [weak self] in self?.showTargets() }
         show(target)
         popover.contentSize = content.layOut()
@@ -96,8 +100,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// Hangs it from `rect` in `host`, which is `place` on the screen. The first time, it opens there
     /// with the keys when `takingKeys`, unless it stands aside; without them, the window that had the
     /// keys keeps them. After that, a new place slides it there on a spring, and the same place with its
-    /// layer moved in the window puts it there at once. Into another window, or onto another edge, it
-    /// fades out and back in, since AppKit moves a popover shown again in one frame.
+    /// layer moved in the window puts it there at once, as does another window or another edge.
     func hang(from host: NSView, at rect: CGRect, place: PopoverPlace, takingKeys: Bool = true) {
         guard !closing else { return }
         self.place = place
@@ -243,105 +246,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         content.fit(popover, over: revealed ? NoteContent.resize * Settings.shared.motionScale : 0)
     }
 
-    // MARK: Targets
-
-    /// Words the target's button and `targetTitle` over the sessions listed now, which a session's
-    /// words depend on (`SessionMenu.row`).
-    private func wordTarget() {
-        switch target {
-        case .responder(let client):
-            let name = responders.first { $0.client == client }?.name ?? client.label
-            content.session.show(logo: Agent.logo(for: client.rawValue), title: name)
-            content.session.toolTip = Self.problem(of: responder, among: responders) ?? "\(name) answers on the screen."
-            content.session.setAccessibilityLabel("Goes to \(name)")
-            targetTitle = name
-        case .session(let destination):
-            let row = SessionMenu.row(of: destination, among: sessions)
-            content.session.show(logo: Agent.logo(for: destination.client.rawValue), title: row.title)
-            content.session.toolTip = row.tooltip
-            content.session.setAccessibilityLabel("Goes to \(row.title)")
-            targetTitle = SessionMenu.cardTitle(of: row)
-        }
-    }
-
-    /// What the empty note says: what Return does with its target.
-    func showPlaceholder() {
-        let prompt = voice != nil ? "" : NoteContent.prompt(to: responder, problem: Self.problem(of: responder, among: responders),
-                                                            speechProblem: speechProblem)
-        content.showPrompt(prompt, fading: revealed)
-        refit()
-    }
-
-    /// The responder the note is aimed at, as offered.
-    private var responder: Responder? { responders.first { $0.client == target.responder } }
-
-    /// Opens the list of targets where `menuPoint` puts it.
-    func showTargets() {
-        guard let window = content.window else { return }
-        let menu = NSMenu()
-        for responder in responders {
-            menu.addItem(Self.item(for: responder, selected: target.responder == responder.client, action: #selector(pickTarget(_:)), target: self))
-        }
-        var search: SessionMenuSearch?
-        if !sessions.isEmpty {
-            menu.addItem(.separator())
-            search = SessionMenu.add(SessionMenu.menu(sessions, destination: target.session), to: menu) { [self] row in
-                Self.item(for: row, selected: target.session?.id == row.id, action: #selector(pickTarget(_:)), target: self)
-            }
-        }
-        let button = window.convertToScreen(content.session.convert(content.session.bounds, to: nil))
-        let point = Self.menuPoint(menu.size, under: button, beside: window.frame, on: window.screen?.visibleFrame ?? .zero)
-        menuOpen = true
-        withExtendedLifetime(search) { _ = menu.popUp(positioning: nil, at: point, in: nil) }
-        menuOpen = false
-        guard !closing else { return }
-        takesKeys(window)
-        window.makeFirstResponder(content.field)
-        // Making the field first responder selects its words; the caret goes back to their end.
-        content.field.currentEditor()?.selectedRange = NSRange(location: (content.field.stringValue as NSString).length, length: 0)
-    }
-
-    /// The sessions Tab steps through after the responders, in the menu's order. The submenu's are
-    /// left out: Tab goes through a short list.
-    private var menuSessions: [AgentDestination] {
-        sessions.isEmpty ? [] : SessionMenu.menu(sessions, destination: target.session).topRows.map(\.destination)
-    }
-
-    /// Tab, or Shift+Tab with `backward`: the target after this one in the menu's order, or the one
-    /// before, round from either end.
-    func step(backward: Bool) {
-        let order: [Target] = responders.map { .responder($0.client) } + menuSessions.map { .session($0) }
-        guard order.count > 1 else { return }
-        // By id, since a session's other fields change as its list is read again.
-        let index = order.firstIndex { $0.session?.id == target.session?.id && $0.responder == target.responder } ?? 0
-        pick(order[(index + (backward ? order.count - 1 : 1)) % order.count])
-    }
-
-    @objc private func pickTarget(_ item: NSMenuItem) {
-        // The destination travels with the item, so a session that ended while the menu was open is
-        // still the target and the send says it ended, rather than falling back to the responder.
-        if let picked = item.representedObject as? AgentDestination {
-            pick(.session(sessions.first { $0.id == picked.id } ?? picked))
-        } else if let client = (item.representedObject as? String).flatMap(AgentClient.init(rawValue:)) {
-            pick(.responder(client))
-        }
-    }
-
-    private func pick(_ target: Target) {
-        logStart()
-        show(target)
-        choice.handPick = target
-        Log.write("[live-ink] note target \(target.logName) reason=hand")
-    }
-
-    /// Logs once which rule the note started on, before the person picks or the note is sent.
-    private func logStart() {
-        guard !choice.logged else { return }
-        choice.logged = true
-        Log.write("[live-ink] note target \(target.logName) reason=\(choice.reason.rawValue)")
-    }
-
-    private func show(_ target: Target) {
+    func show(_ target: Target) {
         self.target = target
         wordTarget()
         showPlaceholder()
@@ -355,11 +260,17 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         onTyped?()
     }
 
-    /// Asks as Return does.
-    func send() {
+    /// Asks with `words`, which it shows from then on, or with the field's own.
+    func send(_ words: String? = nil) {
         guard !sent, !closing else { return }
-        let words = content.field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shown = words ?? content.field.stringValue
+        let words = shown.trimmingCharacters(in: .whitespacesAndNewlines)
         guard words.isEmpty || mayAsk?() != false else { return NSSound.beep() }
+        if shown != content.field.stringValue {
+            // Without its editor, the field lays the words out once, not once for the editor too.
+            content.field.abortEditing()
+            put(shown)
+        }
         let (target, title) = (target, targetTitle)
         logStart()
         if words.isEmpty { dismiss() } else { showSent() }
@@ -464,6 +375,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// Standing aside, it gives them to nobody: the stack or the editor is taking them.
     private func letGoOfKeys() {
         guard let window = content.window, NSApp.keyWindow === window else { return }
+        onKeysLeaving?()
         if !standsAside { FocusReturn.shared.restore(reason: "live ink note") }
         window.resignKey()
     }
@@ -476,7 +388,9 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// A click elsewhere took the keys: the note stays, inactive, with its words, target and caret. A
     /// turn later the keys go back to the person's app (`FocusReturn`), unless a Vignette window has them.
     private func resigned() {
-        guard !closing, !menuOpen, !sent else { return }
+        guard !menuOpen else { return }
+        onKeysLeaving?()
+        guard !closing, !sent else { return }
         caret = content.field.currentEditor()?.selectedRange
         content.showsKeys(false, duration: Self.focusFade * Settings.shared.motionScale)
         DispatchQueue.main.async { if NSApp.keyWindow == nil { FocusReturn.shared.restore(reason: "live ink note") } }
@@ -485,7 +399,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     }
 
     /// Makes its window key, as the note asking for the keys.
-    private func takesKeys(_ window: NSWindow) {
+    func takesKeys(_ window: NSWindow) {
         askedForKeys = true
         window.makeKey()
         askedForKeys = false

@@ -92,7 +92,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before changing the states or transitions of a type `docs/state-machines.md` maps, find the
   type in its Index and read the one file in `docs/state-machines/` that the row names. Those files
   map the app's state machines and the invalid states found in them. Each is under 5,000 tokens.
-- `Sources/Live*.swift`, `ModifierChord.swift` and `InkStroke.swift` are live ink, drawing on the
+- `Sources/Live*.swift`, `ModifierChord.swift` and `InkStroke.swift` are live ink, comment pins on the
   live screen. `docs/live-ink.md` says which file owns which part and links its rules, and
   `docs/live-ink-checks.md` how to check a change: read them before changing those files or the `vignette` skill's live ink answers.
   `KeyMonitors.swift` waits until the app is trusted for Accessibility, then
@@ -104,7 +104,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `CodexRollout.swift`, `CodexSignIn.swift`, `Microphone*.swift`, `*Transcriber.swift`,
   `HandStroke.swift`, `PointerField*`, `HangingPopover.swift`, `PopoverPlace.swift`,
   `ScreenRecording.swift`, `ScreenSpots.swift`, `ScreenLink.swift`, `ResultCard.swift`,
-  `VoiceCaret.swift`, `AppDelegate+LiveInkOffer.swift`), read `docs/live-ink.md`.
+  `SpokenTurns.swift`, `VoiceCaret.swift`, `AppDelegate+LiveInkOffer.swift`), read `docs/live-ink.md`.
 
 These files hold code for several areas. Read the file for the part you change:
 

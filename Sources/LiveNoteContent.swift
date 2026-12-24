@@ -12,6 +12,11 @@ final class NoteContent: NSView {
     let field = VibrantField()
     let session = SessionButton()
     private let key = NSTextField(labelWithString: "↩")
+    /// What Return does now, which the key says.
+    var returnDoes: LivePins.Button = .plain {
+        didSet { if returnDoes != oldValue { wordKey() } }
+    }
+    var onCommandReturn: (() -> Void)?
     let light = RimLight()
     /// The waveform caret, over the words while live ink listens (`NoteVoice`).
     let voiceView = VoiceCaretView()
@@ -28,7 +33,7 @@ final class NoteContent: NSView {
         NoteLayout.configure(field)
         key.font = NoteLayout.labelFont
         key.textColor = .secondaryLabelColor
-        key.toolTip = "Return asks"
+        wordKey()
         field.setAccessibilityLabel("Note")
         key.setAccessibilityElement(false)
         voiceView.isHidden = true
@@ -38,6 +43,23 @@ final class NoteContent: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let isCommandReturn = event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command) && [36, 76].contains(event.keyCode)
+        guard isCommandReturn, let onCommandReturn else { return super.performKeyEquivalent(with: event) }
+        if !event.isARepeat { onCommandReturn() }
+        return true
+    }
+
+    private func wordKey() {
+        (key.stringValue, key.toolTip) = switch returnDoes {
+        case .plain: ("↩", "Return asks")
+        case .next: ("Next ↩", "Return goes to the next pin")
+        case .send(let count): ("Send \(count) ↩", "Return sends every pin")
+        }
+        key.sizeToFit()
+        key.setFrameOrigin(CGPoint(x: NoteLayout.width - NoteLayout.inset - key.frame.width, y: key.frame.minY))
+    }
 
     /// How long the popover takes to grow or shrink to the words, at full motion.
     static let resize: TimeInterval = 0.2
@@ -120,9 +142,25 @@ final class NoteContent: NSView {
 }
 
 extension NoteContent {
+    /// The next field's views, made while no field opens: the first one's fonts and symbols take 10 ms.
+    private static var ready: NoteContent?
+    private static let refill: TimeInterval = 1
+
+    static func makeReady() {
+        if ready == nil { ready = NoteContent() }
+    }
+
+    /// A field's views, made ahead when they are ready. The next ones follow once this field has opened.
+    static func take() -> NoteContent {
+        defer { DispatchQueue.main.asyncAfter(deadline: .now() + refill) { makeReady() } }
+        guard let content = ready else { return NoteContent() }
+        ready = nil
+        return content
+    }
+
     static let askPlaceholder = "Ask about this"
     /// Until the first ask to a responder, the prompt says what it sees (`SetupInkCopy.costNote`).
-    static func firstAskPlaceholder(_ name: String) -> String { "Ask about this. \(name) sees each window you drew on, with its title and URL." }
+    static func firstAskPlaceholder(_ name: String) -> String { "Ask about this. \(name) sees each window you comment on, with its title and URL." }
     static let sendPlaceholder = "Send to session"
 
     /// What the empty note says. Aimed at a responder, why it cannot answer comes first, `problem`.

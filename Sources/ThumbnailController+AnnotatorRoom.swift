@@ -23,7 +23,18 @@ extension ThumbnailController {
         return layout.annotatorRoom(visibleFrame: v)
     }
 
-    /// The screen a comment's popover and hover card keep to: left of the decision rail while a card
+    /// What stands beside the editor on the screen, each as it is drawn now: the decision rail or the column,
+    /// with the strip of screen it is in, or each thumbnail that is up without a stack.
+    var framesBesideEditor: [NSRect] {
+        let v = screen.visibleFrame
+        func strip(from x: CGFloat) -> NSRect { NSRect(x: x, y: v.minY, width: max(0, v.maxX - x), height: v.height) }
+        if let rail = decisionRailFrame?() { return [strip(from: rail.minX)] }
+        guard visible, !steppedAside else { return [] }
+        if model.isStack { return [strip(from: v.maxX - layout.margin - layout.columnWidth)] }
+        return model.cards.filter { !model.outCards.contains($0.id) }.map(cardFrame(of:))
+    }
+
+    /// The screen a pin's hover card keeps to: left of the decision rail while a card
     /// with a question is open, otherwise beside the column as it is drawn now, each less the gap the
     /// annotator's frame keeps. Nil with neither beside the editor. Narrower than `annotatorRoom`,
     /// whose strip fits the column at its narrowest, while the frame leaves the column room to be wider.
