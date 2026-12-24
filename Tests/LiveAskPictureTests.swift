@@ -176,6 +176,22 @@ final class LiveAskPictureTests: XCTestCase {
         XCTAssertEqual(shown, [terminal.id, menu.id])
     }
 
+    func testInkOnAFloatingPanelIsNotInThePictureAndInkOnTheDesktopIs() {
+        let style = UITweaks().markStyle
+        let mark = { (at: CGPoint) in Mark(LivePin(number: 1, at: .point(at), on: self.screen, markStyle: style), markStyle: style) }
+        let onPanel = mark(CGPoint(x: 1000, y: 100)), onDesktop = mark(CGPoint(x: 1400, y: 100))
+        let floating = Int(CGWindowLevelForKey(.floatingWindow))
+        let panel = LivePacket.Listed(id: 40, pid: 400, layer: floating, frame: CGRect(x: 950, y: 50, width: 200, height: 100))
+        let dimmer = LivePacket.Listed(id: 41, pid: 410, layer: floating, frame: screen)
+        let ours = LivePacket.Listed(id: 42, pid: 500, layer: floating, frame: CGRect(x: 1350, y: 50, width: 100, height: 100))
+        XCTAssertEqual(LivePacket.onPanels([onPanel, onDesktop], windows: [ours, dimmer, panel, terminal], shown: [], screens: [screen], own: 500), [onPanel.id])
+        let menu = LivePacket.Listed(id: 43, pid: 400, layer: Int(CGWindowLevelForKey(.popUpMenuWindow)), frame: CGRect(x: 980, y: 80, width: 80, height: 90))
+        XCTAssertEqual(LivePacket.onPanels([onPanel], windows: [menu, panel], shown: [menu.id], screens: [screen], own: 500), [],
+                       "the picture shows the menu")
+        let overlay = LivePacket.Listed(id: 44, pid: 410, layer: menu.layer, frame: screen)
+        XCTAssertEqual(LivePacket.onPanels([onPanel], windows: [overlay, panel], shown: [overlay.id], screens: [screen], own: 500), [onPanel.id])
+    }
+
     private func info(id: CGWindowID, owner: String, layer: Int, frame: CGRect, pid: pid_t? = nil) -> [String: Any] {
         [kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid ?? pid_t(id) * 10, kCGWindowOwnerName as String: owner,
          kCGWindowLayer as String: layer, kCGWindowAlpha as String: 1.0, kCGWindowBounds as String: frame.dictionaryRepresentation]

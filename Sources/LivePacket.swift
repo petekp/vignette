@@ -68,6 +68,8 @@ struct LivePacket: @unchecked Sendable {
     /// For a picture of the screen, the parts it shows, in global top-left points: the windows the ink
     /// is on, a menu it is over, and the screen round ink on no window. Nil for a picture of one window.
     let shownRegions: [CGRect]?
+    /// Pins on a floating panel or an alert, which a picture of the screen leaves out.
+    var onPanels: Set<Mark.ID> = []
 
     /// Where an answer's mark points, in global top-left points, or nil when it is not found or points
     /// at a part of the screen the picture left out, which the model saw only as wallpaper.
@@ -104,11 +106,6 @@ struct LivePacket: @unchecked Sendable {
     }
 
     var isArea: Bool { if case .area = subject { true } else { false } }
-
-    /// Whether one of the packet's pictures shows `mark`: the main one, or that of a window alone.
-    func holds(_ mark: Mark) -> Bool {
-        frame.intersects(mark.askedExtent() ?? .null) || alone.contains { $0.outside.contains(mark.id) }
-    }
 
     /// Where a window's text is, found before its text is read, in global top-left points: what a
     /// note keeps clear of. Vision finds the boxes in a tenth of the time it takes to read them well.
@@ -163,6 +160,7 @@ struct LivePacket: @unchecked Sendable {
         var source: CGRect?
         var asSeen: SCContentFilter?
         var shownRegions: [CGRect]?
+        var onPanels: Set<Mark.ID> = []
         var app: String?, title: String?, pid: pid_t?
         if let target, let window = content.windows.first(where: { $0.windowID == target.id }) {
             filter = SCContentFilter(desktopIndependentWindow: window)
@@ -180,8 +178,10 @@ struct LivePacket: @unchecked Sendable {
                                     own: ProcessInfo.processInfo.processIdentifier)
             let kept = content.windows.filter { showing.contains($0.windowID) }
             filter = SCContentFilter(display: display, excludingWindows: content.windows.filter { !kept.contains($0) })
+            onPanels = Self.onPanels(ink.filter { inkWindows[$0.id] == nil }, windows: content.windows.map(Listed.init), shown: showing,
+                                     screens: content.displays.map(\.frame), own: ProcessInfo.processInfo.processIdentifier)
             let margin = -Self.screenInkMargin
-            shownRegions = kept.map(\.frame) + ink.filter { inkWindows[$0.id] == nil }.compactMap { $0.askedExtent()?.insetBy(dx: margin, dy: margin) }
+            shownRegions = kept.map(\.frame) + ink.filter { inkWindows[$0.id] == nil && !onPanels.contains($0.id) }.compactMap { $0.askedExtent()?.insetBy(dx: margin, dy: margin) }
             if let area {
                 frame = area.rect.intersection(display.frame)
                 source = frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
@@ -218,8 +218,9 @@ struct LivePacket: @unchecked Sendable {
             Log.write("[live-ink] glanced ms capture=\(Int(captured.timeIntervalSince(started) * 1000)) text=\(Int(read.timeIntervalSince(started) * 1000)) page=\(Int(Date().timeIntervalSince(started) * 1000)) lines=\(text.count)")
             glanced(Glance(frame: frame, page: page, text: text))
         }
+        let drawn = ink.filter { !onPanels.contains($0.id) }
         let assembled = try await reading { [seen] reading in
-            try assemble(capture, seen: seen, frame: frame, ink: ink, style: style, markStyle: markStyle, in: reading)
+            try assemble(capture, seen: seen, frame: frame, ink: drawn, style: style, markStyle: markStyle, in: reading)
         }
         let page = await found.value
         var alone: [Alone] = []
@@ -239,7 +240,7 @@ struct LivePacket: @unchecked Sendable {
         return LivePacket(frame: frame, windowID: target?.id, app: app, title: title, location: page.page?.location, page: page.page?.area,
                           lines: assembled.lines, picture: assembled.picture, detail: assembled.detail,
                           luminance: assembled.luminance, capture: capture, windows: shown, alone: alone, subject: subject,
-                          shownRegions: shownRegions)
+                          shownRegions: shownRegions, onPanels: onPanels)
     }
 
     /// `window` captured alone with `ink` drawn in, sized for the reader.

@@ -33,11 +33,27 @@ extension LivePacket {
         context.restoreGState()
     }
 
-    /// One item of a message's `pins`. A pin the area's picture does not show has no place there, since
-    /// its window goes alone.
+    /// Of `ink`, the pins a message names: every new one, since its words go nowhere else, and each
+    /// earlier one a picture shows.
+    func named(in ink: [Mark], new: Set<Mark.ID>) -> [Mark] {
+        ink.filter { mark in
+            new.contains(mark.id) || isPlaced(mark) || alone.contains { $0.outside.contains(mark.id) }
+        }
+    }
+
+    /// Whether `mark` has a place in the main picture: inside its frame, and not on a panel it leaves out.
+    private func isPlaced(_ mark: Mark) -> Bool {
+        mark.askedExtent()?.intersects(frame) == true && !onPanels.contains(mark.id)
+    }
+
+    /// One item of a message's `pins`. A pin with no place in the main picture
+    /// has only its words, and one on no window sent alone either is `unseen`.
     func pinItem(_ mark: Mark, _ pin: LivePin, new: Bool) -> [String: Any] {
         var item: [String: Any] = ["n": pin.number, "new": new, "words": pin.words]
-        guard mark.askedExtent()?.intersects(frame) == true else { return item }
+        guard isPlaced(mark) else {
+            if !alone.contains(where: { $0.ink.contains(mark.id) }) { item["unseen"] = true }
+            return item
+        }
         switch pin.place {
         case .point(let tip): item["at"] = thousandths(of: tip)
         case .area(let area, _): item["box"] = thousandths(of: area.intersection(frame))
@@ -45,10 +61,10 @@ extension LivePacket {
         return item
     }
 
-    /// Whether the main picture shows the place `mark` is on: it is in the frame, and no window in front
+    /// Whether the main picture shows the place `mark` is on: it has one there, and no window in front
     /// covers it.
     func shows(_ mark: Mark) -> Bool {
-        mark.askedExtent()?.intersects(frame) == true && !alone.contains { $0.covered.contains(mark.id) }
+        isPlaced(mark) && !alone.contains { $0.covered.contains(mark.id) }
     }
 
     /// The message a session is sent with `pins`, ahead of the words of those its picture shows, which

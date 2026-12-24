@@ -44,7 +44,8 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   `Tests/LiveAskPictureTests.swift` tests it. The screen's picture is the
   part of the newest pin's display that those windows' frames cover. It shows only what the pins are
   on: their windows, a menu it is over and the desktop. Other windows, Vignette's too, are left out,
-  and every pin is drawn in with its number. Marks take their brightness from a capture as the person
+  and every pin is drawn in with its number, but for one on a floating panel or an alert. The picture leaves
+  that window out, so the pin would sit on what is behind it (`LivePacket.onPanels`). Marks take their brightness from a capture as the person
   sees it, kept on the Mac. A mark at a part left out is not drawn (`LivePacket.target(of:sent:)`). A pin is covered
   when a normal window in front of its own window overlaps it. A window of the pin's own app
   covers it only when it is at least 200 by 200 pt (`LivePacket.ownAppCoverSize`), since an app's
@@ -53,7 +54,9 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   pins drawn in as in the screen's picture. The JSON's `alone` says which pins each
   of those windows holds, and which of them are covered or outside. The answer's marks go on the
   screen's picture only, each pinned to the window under it (`LiveInk.put`, `eachOnItsWindow`). The
-  responder is told to say in words what it finds at a covered pin. The text lines are Vision's
+  responder is told to say in words what it finds at a covered pin. A new pin that no picture shows, such as
+  one on the desktop of another display, still goes with its words, marked `unseen`
+  (`LivePacket.named(in:new:)`, `pinItem`). The responder is told to say that it can't see what that pin points at. The text lines are Vision's
   reading of that picture. No page or URL is read. A note to a session gets the screen's picture, and its line says which pins a window
   covers. The person's pins are kept by number, across windows (`LiveInk.shownMarks`).
   Ink across a line garbled what Vision read of it, and the fast level garbled code

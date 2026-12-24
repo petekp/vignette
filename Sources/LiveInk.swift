@@ -536,7 +536,7 @@ final class LiveInk {
     /// shows it, and sends it once the asks before it have ended.
     private func send(_ packet: LivePacket, words: String, about: [Mark], ink: [Mark], new: Set<Mark.ID>, started: Date, to agent: AgentClient, for id: LiveAsks.Ask.ID) {
         guard asks.ask(id)?.phase == .looking else { return }
-        let person = ink.filter(packet.holds)
+        let person = packet.named(in: ink, new: new)
         // The pins carry their own words.
         let sentPins = person.filter { new.contains($0.id) && $0.livePin != nil }
         let note = sentPins.isEmpty ? words : ""

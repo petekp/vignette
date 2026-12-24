@@ -21,7 +21,7 @@ enum LiveEscape {
         /// The comment field closes, and a pin without words goes with it. While the field has the keys, or
         /// right after the chord is let go. Words heard after the release for no pin go too.
         case closeField = "close-field"
-        /// Every unsent pin in sight goes, and an answer's marks they took come back.
+        /// Every unsent pin goes but those Esc passes over, and an answer's marks they took come back.
         case discardPins = "discard-pins"
         /// The chord is held, or a press outlives it: inking stops, and words heard for no pin go.
         case cancelHold = "cancel-hold"
@@ -37,7 +37,7 @@ enum LiveEscape {
         /// The newest answer in sight closes as its × closes it: its reply, buttons and the agent's marks leave,
         /// and so does the person's ink only it was about.
         case closeAnswer = "close-answer"
-        /// Every mark left goes, and the conversation ends.
+        /// Every mark left goes, and the conversation ends. Never while a pin is unsent: its words would go too.
         case clearInk = "clear-ink"
     }
 
@@ -54,10 +54,12 @@ enum LiveEscape {
         var pressing = false
         /// The field goes to a pin placed or opened over a menu once the menu has closed.
         var pinWaitsForMenu = false
-        /// An unsent pin is in sight.
+        /// An unsent pin is there that Esc may take.
         var pinsUnsent = false
+        /// An unsent pin is there that Esc passes over (`LiveInk.pinsEscPassesOver`).
+        var pinsPassedOver = false
         /// The chord was let go and the person has not gone anywhere since: no press off the marks, no
-        /// switch to another app, and the answer has not come (`LiveEscapeAfterRelease`).
+        /// switch to another app, and the ask has not ended (`LiveEscapeAfterRelease`).
         var justLetGo = false
         /// The chord was let go with no pin and no note, and listening goes on for the last words, and
         /// has heard some. A silent release leaves Esc to the app the keys went back to.
@@ -76,7 +78,7 @@ enum LiveEscape {
         var answerShown = false
         /// Some mark shows that is not already leaving.
         var marksShown = false
-        /// The pointer is on an unsent pin. Read only when a step needs it (`needsPointer`).
+        /// The pointer is on an unsent pin that Esc may take. Read only when a step needs it (`needsPointer`).
         var pointerOnPin = false
         /// The pointer is on a mark or a reply that shows on the active Space. Read only when a step
         /// needs it (`needsPointer`).
@@ -112,7 +114,8 @@ enum LiveEscape {
         guard state.pointerOnInk else { return nil }
         if state.tourRunning { return .endTour }
         if state.answerShown { return .closeAnswer }
-        if state.marksShown { return .clearInk }
+        let everyPinIsSent = !state.pinsUnsent && !state.pinsPassedOver
+        if state.marksShown, everyPinIsSent { return .clearInk }
         return nil
     }
 

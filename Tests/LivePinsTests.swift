@@ -154,6 +154,28 @@ final class LivePinsTests: XCTestCase {
         XCTAssertEqual(pins.nextNumber, 1)
     }
 
+    func testAPinAFailedAskGaveBackIsMarkedSoUntilTheFieldOpensOnIt() {
+        var pins = LivePins()
+        for id in [a, b] {
+            pins.place(id)
+            pins.write("words", on: id)
+        }
+        _ = pins.pressReturn()
+        var stopped = pins
+        pins.giveBack([a, b], openingField: false)
+        XCTAssertEqual(pins.givenBack, [a, b])
+        pins.open(a)
+        XCTAssertEqual(pins.givenBack, [b])
+        pins.open(nil)
+        XCTAssertEqual(pins.discardUnsent(waiting: pins.givenBack).map(\.id), [a])
+        XCTAssertEqual(pins.entry(b)?.words, "words")
+        stopped.giveBack([a], openingField: false)
+        stopped.giveBack([a, b], openingField: true)
+        XCTAssertEqual(stopped.givenBack, [a], "stopping one ask leaves what another gave back")
+        stopped.open(a)
+        XCTAssertEqual(stopped.givenBack, [])
+    }
+
     func testAPressIsAClickUntilItHasGoneAsFarAsADrag() {
         var press = LivePinPress(at: CGPoint(x: 100, y: 100))
         press.move(to: CGPoint(x: 103, y: 102), dragDistance: 4)

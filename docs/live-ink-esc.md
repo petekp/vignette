@@ -13,7 +13,8 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
      the 0.3 s after the release.
   4. Take the unsent pins in sight off the screen (`discard-pins`), once the field is closed, while the
      chord is held, right after the release, or with the pointer on one of them. An answer's marks they
-     took come back.
+     took come back. With the chord up, Esc passes over a pin that a failed ask gave back until the person opens
+     it (`LivePins.givenBack`), even with the pointer still on its tip: the Esc is likely meant for their app.
   5. End the hold (`cancel-hold`), while the chord is held or a press outlives it. Listening stops and
      words heard for no pin go.
   6. Close Reply's field, keeping its draft (`close-reply-field`).
@@ -30,11 +31,15 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   9. Close the newest answer in sight (`close-answer`), one per press, as its × does
      (`LiveAsks.newestAnswerToClose(inSight:)`, then `dismissed`): its reply, buttons, marks and the
      pins only it was about leave. An answer on another Space stays. A failure's reply counts.
-  10. Clear what is left (`clear-ink`, `clear()`), ending the conversation.
+  10. Clear what is left (`clear-ink`, `clear()`), ending the conversation. Never while a pin is unsent, in
+     sight or not, since its words would go too: step 4 is the only one that takes unsent pins. So when
+     only unsent pins are left and the person has gone elsewhere, Esc inside a pin's area, off its outline, is
+     the app's.
 
   After a release that opens or keeps the field, steps 3, 4 and 7 apply wherever the pointer is, to a
   field without the keys too (`LiveEscapeAfterRelease`), until a press off the marks, a switch to
-  an app (not Vignette returning the keys), or no field, unsent pin or ask from it is left. Otherwise steps
+  an app (not Vignette returning the keys), until an ask fails and gives its pins back, or until no field,
+  unsent pin or ask from it is left. Otherwise steps
   7 to 10 apply only while the pointer is on a mark or a reply on the active Space
   (`LiveInk.pointerIsOnInk`), and only steps 1, 2 and 5
   while the field is up without the keys.

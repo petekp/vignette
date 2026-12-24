@@ -21,6 +21,7 @@ extension LiveInk {
             return windows.containsShown(where: staying) || surfacesInSight.contains { $0.marks.contains { staying($0.id) } }
         }
         let cancellable = asks.cancellable(sendsWait: sendsWait)
+        let passedOver = pinsEscPassesOver
         var snapshot = LiveEscape.Snapshot(
             isOn: isOn,
             screenIsFree: mayInk(),
@@ -28,7 +29,8 @@ extension LiveInk {
             inking: isInking,
             pressing: press != nil,
             pinWaitsForMenu: pinWaitsForMenu,
-            pinsUnsent: !pins.unsent.isEmpty && !marksInSight.isDisjoint(with: pins.unsent.map(\.id)),
+            pinsUnsent: pins.unsent.contains { !passedOver.contains($0.id) },
+            pinsPassedOver: !passedOver.isEmpty,
             justLetGo: escapeAfterRelease != nil,
             listeningAfterRelease: tailMayOpenNote && !(listening?.words.isEmpty ?? true),
             note: note.map { $0.hasKeys ? .hasKeys : .withoutKeys } ?? LiveEscape.Note.none,
@@ -45,8 +47,10 @@ extension LiveInk {
         return snapshot
     }
 
+    /// Whether the pointer is on an unsent pin that Esc may take.
     private func pointerIsOnUnsentPin() -> Bool {
-        let unsent = shownMarks.filter { pins.entry($0.id) != nil }
+        let passedOver = pinsEscPassesOver
+        let unsent = shownMarks.filter { pins.entry($0.id) != nil && !passedOver.contains($0.id) }
         return Self.pinHit(at: Self.pointer, in: unsent, markStyle: Settings.shared.data.ui.markStyle) != nil
     }
 
@@ -168,7 +172,7 @@ extension LiveInk {
 
     /// The chord was let go and the note opened or stayed for this hold: while the note, an unsent pin or
     /// an ask sent from it is there, Esc is live ink's wherever the pointer is, until the person presses off the
-    /// marks, another app becomes active, or nothing is left for Esc to stop.
+    /// marks, another app becomes active, an ask fails and gives its pins back, or nothing is left for Esc to stop.
     func keepEscapeAfterRelease() {
         guard note != nil || !pins.unsent.isEmpty else { return }
         escapeAfterRelease = LiveEscapeAfterRelease(

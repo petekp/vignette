@@ -46,7 +46,12 @@ struct LivePins: Equatable {
     /// Pins an ask took, kept until they leave the screen, so an ask that is stopped or fails can give them back.
     private(set) var sent: [Entry] = []
     /// The unsent pin the field is on.
-    private(set) var open: Mark.ID?
+    private(set) var open: Mark.ID? {
+        didSet { if let open { givenBack.remove(open) } }
+    }
+    /// Pins an ask that failed gave back, until the field opens on them. The person may have gone on in another
+    /// app, so Esc there never takes them.
+    private(set) var givenBack: Set<Mark.ID> = []
     private var lastNumber = 0
 
     /// The number the next pin takes: a number is used again only once no pin is on the screen. Nil
@@ -145,7 +150,7 @@ struct LivePins: Equatable {
         return current
     }
 
-    /// Esc with the field closed: every unsent pin in sight goes.
+    /// Esc with the field closed: every unsent pin goes but `waiting`, those Esc passes over.
     mutating func discardUnsent(waiting: Set<Mark.ID> = []) -> [Entry] {
         let gone = unsent.filter { !waiting.contains($0.id) }
         unsent.removeAll { !waiting.contains($0.id) }
@@ -192,7 +197,12 @@ struct LivePins: Equatable {
         guard let newest = back.last else { return }
         sent.removeAll { ids.contains($0.id) }
         unsent = (unsent + back).sorted { $0.number < $1.number }
-        if openingField { open = newest.id }
+        if openingField {
+            givenBack.subtract(back.map(\.id))
+            open = newest.id
+        } else {
+            givenBack.formUnion(back.map(\.id))
+        }
     }
 
     // MARK: Parts

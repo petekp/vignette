@@ -39,6 +39,15 @@ final class LiveEscapeTests: XCTestCase {
         XCTAssertNil(LiveEscape.next(LiveEscape.Snapshot(isOn: true, pointerOnInk: true)))
     }
 
+    func testEscNeverClearsTheInkWhileItPassesOverAnUnsentPin() {
+        var state = LiveEscape.Snapshot(isOn: true, pinsPassedOver: true, answerShown: true, marksShown: true, pointerOnInk: true)
+        XCTAssertEqual(LiveEscape.next(state), .closeAnswer)
+        state.answerShown = false
+        XCTAssertNil(LiveEscape.next(state))
+        state.pinsPassedOver = false
+        XCTAssertEqual(LiveEscape.next(state), .clearInk)
+    }
+
     func testEscPastTheNoteAndReplysFieldIsTheAppsUnlessThePointerIsOnInk() {
         var state = everything()
         state.note = .none
@@ -104,7 +113,7 @@ final class LiveEscapeTests: XCTestCase {
     func testUnsentPinsGoOnlyWithThePointerOnOneOnceThePersonHasGoneElsewhere() {
         var state = LiveEscape.Snapshot(isOn: true, pinsUnsent: true, marksShown: true, pointerOnInk: true)
         XCTAssertTrue(LiveEscape.needsPointer(state))
-        XCTAssertEqual(LiveEscape.next(state), .clearInk)
+        XCTAssertNil(LiveEscape.next(state), "inside a pin's area, off its outline, Esc is the app's")
         state.pointerOnPin = true
         XCTAssertEqual(LiveEscape.next(state), .discardPins)
         state.pointerOnInk = false

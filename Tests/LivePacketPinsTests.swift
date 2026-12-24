@@ -38,6 +38,21 @@ final class LivePacketPinsTests: XCTestCase {
         XCTAssertEqual(pins[1]["box"] as? [Int], [800, 100, 200, 200], "cut to the picture")
     }
 
+    func testANewPinNoPictureShowsStillGoesWithItsWordsAndNoPlace() throws {
+        let shown = pinned(1, .point(CGPoint(x: 200, y: 350)), "Bolder")
+        let elsewhere = pinned(2, .point(CGPoint(x: 900, y: 350)), "Shorter"), earlier = pinned(3, .point(CGPoint(x: 950, y: 350)), "Wider")
+        let onPanel = pinned(4, .point(CGPoint(x: 300, y: 350)), "Rename this")
+        var packet = try packet()
+        packet.onPanels = [onPanel.id]
+        let new: Set = [shown.id, elsewhere.id, onPanel.id]
+        let named = packet.named(in: [shown, elsewhere, earlier, onPanel], new: new)
+        let pins = try XCTUnwrap(json(packet.message(note: "", pins: named, new: new, freshPicture: true))["pins"] as? [[String: Any]])
+        XCTAssertEqual(pins.map { $0["words"] as? String }, ["Bolder", "Shorter", "Rename this"])
+        XCTAssertEqual(pins.map { $0["at"] != nil }, [true, false, false])
+        XCTAssertEqual(pins.map { $0["unseen"] as? Bool }, [nil, true, true])
+        XCTAssertTrue(packet.sessionLine(pins: named).hasSuffix(" The picture does not show pin 2: Shorter. The picture does not show pin 4: Rename this."))
+    }
+
     func testACardsPinsKeepTheirNumbersAndPlacesInTheCapturesPixels() throws {
         let point = pinned(2, .point(CGPoint(x: 200, y: 350)), "Bolder")
         let area = pinned(4, .area(CGRect(x: 420, y: 230, width: 160, height: 60), tip: .topLeft), "Too wide")

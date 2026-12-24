@@ -61,9 +61,9 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | unsent | `discardUnsent` | gone | `taken` comes back |
 | unsent, sent | `left`: it was cleared or finished, or its window closed and it is not in `staying(of:asking:)` (unsent with words, open, or in an ask under way) | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
 | sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
-| sent | `giveBack`: its ask failed | unsent with its words, `open` unchanged | `takeBackPins` |
+| sent | `giveBack`: its ask failed | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
 
-Pins out of sight (`waitingPins`: on a minimized window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardUnsent`, `button` and `isAllSaid`.
+Pins out of sight (`waitingPins`: on a minimized window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardUnsent`, `button` and `isAllSaid`. With the chord up, `discardUnsent` passes over those in `givenBack` as well (`LiveInk.pinsEscPassesOver`).
 
 **Who owns a pin's words**
 
@@ -91,6 +91,7 @@ unsent pins, so a pin placed after another pin's window closed starts a new one,
 - An empty pin is never sent. Checked by: `pressReturn`, `pressCommandReturn`; `LivePinsTests`.
 - Every pin in `unsent` or `sent` has its mark on a surface or a window. Checked by: `remove` and `windowClosed` both reach `pinsLeft`; nothing tests it.
 - A pin's words are on its mark only once it is sent. Checked by: `stamp`.
+- Every new pin's words are in its ask's message, whether or not a picture shows the pin. Checked by: `LivePacket.named(in:new:)`, `sessionLine(pins:)`; `LivePacketPinsTests`.
 - A pin with words leaves only by one of the three ends above. Checked by: `staying(of:asking:)`, `LivePinsTests`; and `askedInk`, `LiveAsksTests+FollowUps`.
 - A picture planned for some of the pins being sent is not used for all of them. Checked by: `LiveCapturedInk.isOf`; `LiveCapturedInkTests`.
 

@@ -238,6 +238,12 @@ extension LiveInk {
         return Set(pins.unsent.map(\.id)).subtracting(marksInSight)
     }
 
+    /// The unsent pins Esc leaves where they are: those out of sight, and while the chord is up, those an ask
+    /// that failed gave back and the person has not opened since.
+    var pinsEscPassesOver: Set<Mark.ID> {
+        isInking ? waitingPins : waitingPins.union(pins.givenBack.intersection(pins.unsent.map(\.id)))
+    }
+
     /// The field goes to an unsent pin, with its words and the keys.
     func openField(on id: Mark.ID) {
         keepWords()
@@ -320,9 +326,9 @@ extension LiveInk {
         }
     }
 
-    /// Esc with the field closed: the unsent pins in sight go.
+    /// Esc with the field closed: the unsent pins go, but those Esc passes over.
     func discardPins() {
-        drop(pins.discardUnsent(waiting: waitingPins))
+        drop(pins.discardUnsent(waiting: pinsEscPassesOver))
     }
 
     /// Takes these pins off the screen unsent. An answer's mark one of them took comes back.
@@ -362,7 +368,12 @@ extension LiveInk {
         keepWords()
         pins.giveBack(asks.noteInk, openingField: openingField)
         takeBackPicture()
-        if openingField { showNote() } else { showReturn() }
+        if openingField {
+            showNote()
+        } else {
+            showReturn()
+            endEscapeAfterRelease(because: "its ask failed")
+        }
         Log.write("[live-ink] \(openingField ? "note reopened" : "pins back") pins=\(pins.unsent.count)")
     }
 

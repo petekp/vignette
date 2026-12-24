@@ -60,7 +60,7 @@ A pin placed over an open menu cannot belong to the menu's window. It stays on t
 
 Owner: `LiveEscape.swift` (`next`), `LiveInk+Escape.swift` (`escapeSnapshot`, `holdEscape`, `cancelHold`, `keepEscapeAfterRelease`), `LiveEscapeAfterRelease.swift`. Tests: `LiveEscapeTests` (every test in it).
 
-Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure: the step to run, or nil, leaving the key to the app. `escapeKey: (key: HotKey, modifiers: UInt32)?` is held only while a step exists, with the chord's Carbon modifiers while the chord is held, else plain. From any step taken while inking until Esc is up (`escapeRepeats`), `escapeKey` has the chord's modifiers held, `escape()` does nothing and `[state]` `escape` is null. `escapeAfterRelease: LiveEscapeAfterRelease?` is set when `settleInking` leaves a note or an unsent pin, before its words can send, recording `LiveAsks.lastID` (`asksBefore`). It is cleared by a mouse press off the marks, an app's activation (not the keys' return, within `handBackLeeway` of `FocusReturn.handedBackAt`), the next `startInking`, or `holdEscape` once no note is up, no pin is unsent and `LiveAsks.cancellable(sendsWait:after: asksBefore)` is nil.
+Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure: the step to run, or nil, leaving the key to the app. `escapeKey: (key: HotKey, modifiers: UInt32)?` is held only while a step exists, with the chord's Carbon modifiers while the chord is held, else plain. From any step taken while inking until Esc is up (`escapeRepeats`), `escapeKey` has the chord's modifiers held, `escape()` does nothing and `[state]` `escape` is null. `escapeAfterRelease: LiveEscapeAfterRelease?` is set when `settleInking` leaves a note or an unsent pin, before its words can send, recording `LiveAsks.lastID` (`asksBefore`). It is cleared by a mouse press off the marks, an app's activation (not the keys' return, within `handBackLeeway` of `FocusReturn.handedBackAt`), an ask that fails and gives its pins back (`takeBackPins`), the next `startInking`, or `holdEscape` once no note is up, no pin is unsent and `LiveAsks.cancellable(sendsWait:after: asksBefore)` is nil.
 
 **States**: `Snapshot` (`LiveEscape.swift`) in, `Step?` out; and the hotkey, held or not.
 
@@ -73,14 +73,14 @@ Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure:
 | a pin waits for a menu to close (`pinWaitsForMenu`) | Esc | step `dropWaitingPin` | that pin goes when it has no words; the field and the other pins stay |
 | note has keys, or note without keys and `justLetGo` | Esc | step `closeField` | the field closes, and its pin goes when it has no words |
 | no note, and listening continues after the release (`listeningAfterRelease`) | Esc | step `closeField` | listening stops and its words go |
-| no note, an unsent pin in sight, and inking, `justLetGo` or the pointer on an unsent pin | Esc | step `discardPins` | every unsent pin in sight goes; an answer's marks they took come back |
+| no note, an unsent pin Esc does not pass over (`pinsEscPassesOver`), and inking, `justLetGo` or the pointer on such a pin | Esc | step `discardPins` | every such pin goes; an answer's marks they took come back |
 | inking (chord held, or a press outliving it), none of the above | Esc | step `cancelHold` | inking and listening stop; a note by the pointer closes; nothing sent |
 | note without keys, not `justLetGo` | any | no step | Esc goes to the app |
 | Reply field open | Esc | step `closeReplyField` | field closed |
 | the pointer is on a mark or `justLetGo`, and an ask is out | Esc | step `cancelAsk`, or `discardAsk` when that ask was sent on release | ask stopped, its pins unsent again with their words; `discardAsk` takes its new pins away and opens no note, as stopping an ask with no pin does |
 | the pointer is on a mark, a tour is running | Esc | step `endTour` | tour let go |
 | the pointer is on a mark, an answer is up | Esc | step `closeAnswer` | answer closed |
-| the pointer is on a mark | Esc | step `clearInk` | the screen is cleared |
+| the pointer is on a mark, and no pin is unsent, in sight or not | Esc | step `clearInk` | the screen is cleared |
 | the pointer is not on a mark, none of the steps before the tour apply | Esc | no step | Esc goes to the app |
 
 The order in the table is the order of `next`: when two things are open, the earlier step runs first, one per press. A `CFRunLoopObserver` re-evaluates the hotkey before every wait of the main loop (`LiveInk.swift`). `escape()` recomputes `next` at press time (`LiveInk+Escape.swift`).

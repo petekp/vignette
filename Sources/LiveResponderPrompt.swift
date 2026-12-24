@@ -21,6 +21,8 @@ extension LiveResponder {
     picture, in order after the others: one window by itself, with its pins `pins` drawn in. On their \
     screen the pins in its `covered` are under a window in front, and the pins in its `outside` are not in \
     the first picture. Your marks go on the first picture only, so say in `say` what you find at those pins. \
+    A pin with `unseen` is in none of the pictures: answer its `words`, and say that you can't see what it \
+    points at. \
     A message with no picture is about the picture before: the text lines sent with that picture \
     still hold, and any lines the message has add to them. \
     Each comment is about what is at its own pin. When several are `new`, answer each one, in the order \
