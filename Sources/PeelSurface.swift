@@ -18,10 +18,6 @@ final class PeelSurface {
     private var scale: CGFloat = 1
     /// The part of the screen the layer covers, from the screen's top left, y down.
     private(set) var area = CGRect.zero
-    /// Changes given to the player that the stack has not made yet.
-    private var changesUnderWay = 0
-    /// A change of the stack waits for its frame to reach the screen.
-    var isHandingOver: Bool { changesUnderWay > 0 }
     /// The refresh the last frame was drawn for.
     var drawn: TimeInterval { player.drawn }
 
@@ -90,7 +86,6 @@ final class PeelSurface {
     func play(_ sheets: PeelSheets, _ materials: [ScreenshotKey: PeelMaterials.Material], surround: PeelSurround, fade: SIMD4<Double>,
               seconds: Double, with changes: [PeelPlayer.Change]) {
         guard area.width > 0, area.height > 0 else { return changes.forEach { $0.make(false) } }
-        changesUnderWay += changes.count
         player.play(PeelScene(sheets: sheets, materials: materials, surround: surround, fade: fade, seconds: seconds,
                               area: area, scale: scale, frames: frames), with: changes)
     }
@@ -99,15 +94,10 @@ final class PeelSurface {
     func draw(at time: TimeInterval) { player.draw(at: time) }
 
     /// The changes no frame has been drawn for, which no frame will make now.
-    func takeChanges() -> [PeelPlayer.Change] {
-        let changes = player.takeChanges()
-        changesUnderWay -= changes.count
-        return changes
-    }
+    func takeChanges() -> [PeelPlayer.Change] { player.takeChanges() }
 
     /// Puts a frame on screen with what the stack changes, both in the same refresh.
     private func show(_ frame: PeelPlayer.HandOver) {
-        changesUnderWay -= frame.changes.count
         let isShown = player.places(frame)
         CATransaction.begin()
         if isShown {

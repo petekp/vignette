@@ -300,8 +300,8 @@ extension LiveInk {
         }
     }
 
-    /// Asks as Return does with `words` typed in the field, as the debug command does, or about the window
-    /// under the pointer with no pin.
+    /// Puts `words` on the open pin, or the newest unsent one, and sends as ⌘Return does, as the debug command
+    /// does. Without words, or with no unsent pin, asks again about the pins asked about last.
     func askAsCommand(_ words: String, to agent: AgentClient,
                       sendingTo session: (destination: AgentDestination, title: String)? = nil) -> Result<Void, LiveResponder.Failure> {
         keepWords()

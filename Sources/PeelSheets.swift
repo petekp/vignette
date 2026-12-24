@@ -20,6 +20,8 @@ struct PeelSheets {
             /// Flat over its card, which is still drawn under it. It leaves at its `start`.
             case covering
             case moving
+            /// Flat on its slot, which draws its card again with the next frame.
+            case landing
             /// Flat over its card, which draws itself again.
             case landed(frames: Int)
         }
@@ -38,6 +40,9 @@ struct PeelSheets {
         fileprivate var start: TimeInterval
         /// Where the first slot's centre was, across the screen.
         fileprivate let origin: Double
+
+        /// On its way back to a slot that does not draw its card yet.
+        var isReturning: Bool { phase == .landing || (phase == .moving && !run.isLeaving) }
 
         /// Its card's place in the column stays empty for it.
         fileprivate func holdsSlot(at now: TimeInterval) -> Bool { phase == .covering || (phase == .moving && run.holdsSlot(at: now)) }
@@ -127,7 +132,8 @@ struct PeelSheets {
     /// Deleted again while its sheet was on its way back: the sheet leaves from where it is. False
     /// when the card has no such sheet.
     mutating func leaveAgain(_ card: UUID, at now: TimeInterval) -> Bool {
-        guard let index = sheets.firstIndex(where: { $0.card == card && $0.phase == .moving && !$0.run.isLeaving }) else { return false }
+        guard let index = sheets.firstIndex(where: { $0.card == card && $0.isReturning }) else { return false }
+        sheets[index].phase = .moving
         sheets[index].run.leaveAgain(at: now, x: sheets[index].place.target.x - sheets[index].origin)
         return true
     }
@@ -144,7 +150,7 @@ struct PeelSheets {
         case .covering:
             sheets.remove(at: index)
             return .uncovered
-        case .landed: return .none
+        case .landing, .landed: return .none
         case .moving:
             guard sheets[index].run.isLeaving else { return .none }
             sheets[index].card = card
@@ -181,22 +187,20 @@ struct PeelSheets {
 
     // MARK: Time
 
-    /// Moves on to the frame that will be on screen at `now`. Landed sheets count their frames down only
-    /// when `settles`.
-    mutating func step(to now: TimeInterval, from before: TimeInterval, settles: Bool = true) -> Events {
+    /// Moves on to the frame that will be on screen at `now`.
+    mutating func step(to now: TimeInterval, from before: TimeInterval) -> Events {
         var events = Events()
         let held = holdsSlot(at: before)
         for index in sheets.indices.reversed() {
             switch sheets[index].phase {
-            case .covering: continue
-            case .landed where !settles: continue
+            case .covering, .landing: continue
             case .landed(let frames) where frames > 1: sheets[index].phase = .landed(frames: frames - 1)
             case .landed: remove(index, &events)
             case .moving where sheets[index].run.hasEnded(at: now):
                 if sheets[index].run.isLeaving {
                     remove(index, &events)
                 } else {
-                    sheets[index].phase = .landed(frames: Self.landedFrames)
+                    sheets[index].phase = .landing
                     events.landed.append(sheets[index].card)
                 }
             case .moving: continue
@@ -206,12 +210,20 @@ struct PeelSheets {
         return events
     }
 
+    /// The slot of `card` draws it again. False when its sheet is moving again since it landed.
+    mutating func land(_ card: UUID) -> Bool {
+        guard let index = sheets.firstIndex(where: { $0.card == card }) else { return true }
+        guard sheets[index].phase != .moving else { return false }
+        if sheets[index].phase == .landing { sheets[index].phase = .landed(frames: Self.landedFrames) }
+        return true
+    }
+
     private mutating func remove(_ index: Int, _ events: inout Events) { events.gone.append(sheets.remove(at: index).key) }
 
     /// Drops the sheet of a card on its way back. False when it has none.
     mutating func remove(returning card: UUID) -> Bool {
         let count = sheets.count
-        sheets.removeAll { $0.card == card && $0.phase == .moving && !$0.run.isLeaving }
+        sheets.removeAll { $0.card == card && $0.isReturning }
         return sheets.count < count
     }
 
