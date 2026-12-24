@@ -98,17 +98,16 @@ changed.
 _Avoid_: Annotation, layer, overlay
 
 **Live ink**:
-Drawing straight on the screen, over any app, while a pair of modifiers is held, Control and Option
+Pinning comments on the screen, over any app, while a pair of modifiers is held, Control and Option
 unless another pair is picked: the chord. While
-it is held the screen is inking, and each stroke becomes a mark or, as a tap, erases one. Its marks
-belong to no screenshot and are no drawing. A mark drawn on a window moves with it and goes when it
-closes. One on no window stays where it was drawn. Either goes when it is erased, or when a note sent
-to an agent session takes it into its note card.
+it is held the screen is inking: a click places a pin, and a drag draws an area with its pin. Its pins and an
+answer's marks belong to no screenshot and are no drawing. One placed on a window moves with it and goes when it
+closes. One on no window stays where it was placed. A pin sent to an agent session goes into its note card.
 _Avoid_: Live annotation, screen drawing
 
 **Note card**:
-The card a live ink note sent to an agent session becomes: the window without the ink, in the
-screenshots folder, with the ink and the words as its drawing.
+The card a live ink note sent to an agent session becomes: the window without the pins, in the
+screenshots folder, with the pins and their comments as its drawing.
 
 **Result card**:
 The card from an agent session once its turn on one or more note cards is over: the window as it was
@@ -123,8 +122,8 @@ session: nothing lists it, and it cannot be sent a drawing.
 _Avoid_: Live agent, assistant
 
 **Ask**:
-One question about live ink, from the note beside it: a picture of the windows the ink is on, their
-text, the ink, and the words typed. A follow-up is an ask with no new ink.
+One question from live ink: a picture of the windows the pins are on, their text, and the pins with
+their words. Pins sent together are one ask. A follow-up is an ask with no new pin.
 
 **Mark**:
 One shape or note in a drawing, or on the screen with live ink, drawn by a person or an agent. Its
@@ -136,9 +135,10 @@ A mark that holds words, drawn as a tag. An agent's note carries a badge naming 
 _Avoid_: Text box, label, comment
 
 **Pin**:
-A numbered place on a screenshot, a point or an area, that holds one or more comments. On the
+A numbered place on a screenshot, or on the screen with live ink, a point or an area, that holds one or more comments. On the
 picture it shows as a teardrop holding its number, whose tip marks the place: live ink's blue for a
-person's pin, the agent's brand colour for an agent's. A pin is part of the drawing and is not a mark.
+person's pin, the agent's brand colour for an agent's. A pin on a screenshot is part of the drawing and is not a mark. On the live
+screen a pin is held as a mark, and becomes a pin in a drawing when its note is sent to a session.
 _Avoid_: Badge, marker, comment
 
 **Comment**:
@@ -241,7 +241,7 @@ _Avoid_: Target
 Vignette's pick of the session Send or a live ink note starts on, before the person picks one, and
 the order Send's menu lists the sessions in. A note starts on the first of these that applies: its
 own hand pick, the newer of the note before's target and the kept pick, the one session in the
-checkout serving the page the ink is on, and Herdr's focused session when the ink is on Herdr's
+checkout serving the page the pin is on, and Herdr's focused session when the pin is on Herdr's
 window. Else it starts on a responder, which is not a destination. `docs/live-ink-sessions.md` holds
 the order.
 _Avoid_: Default target

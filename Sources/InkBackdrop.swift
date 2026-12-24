@@ -1,12 +1,12 @@
 import AppKit
 
-/// How light the screen is behind the person's ink, so each stroke takes the colour that stands out
+/// How light the screen is behind the person's pins, so each takes the colour that stands out
 /// there (`InkContrast`). Each display is captured without Vignette's own windows when inking starts,
-/// after an answer is drawn, and, while ink is on the screen, shortly after the person clicks,
-/// scrolls, types or brings another app forward, since any of those can change what is behind the
-/// ink. Each capture lights macOS's screen recording indicator for a moment, so nothing captures on a
-/// timer. A capture is kept as a grid of 8 pt cells (`LivePacket.Luminance`). A stroke eases to the colour a
-/// new map gives it. Without Screen Recording there is no map, and the ink is the ice.
+/// after an answer is drawn, and, while marks are on the screen, shortly after the person clicks,
+/// scrolls, types or brings another app forward, since any of those can change what is behind
+/// them. Each capture lights macOS's screen recording indicator for a moment, so nothing captures on a
+/// timer. A capture is kept as a grid of 8 pt cells (`LivePacket.Luminance`). A mark eases to the colour a
+/// new map gives it. Without Screen Recording there is no map, and the colour is the ice.
 @MainActor
 final class InkBackdrop {
     static let shared = InkBackdrop()

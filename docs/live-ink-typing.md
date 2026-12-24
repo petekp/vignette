@@ -8,7 +8,7 @@ file owns which part, are in `docs/live-ink.md`.
   key back, drops one or makes one.
 - Every app's keys go through an active tap, so `LiveInk.holdKeyTap` keeps it on only while all of these hold.
   The note's window is Vignette's key window, or the list of targets opened from it is up. A modifier of the
-  chord has been down since the chord began. And the note opened in this hold, or the hold has drawn: until then a key
+  chord has been down since the chord began. And this hold has placed or opened a pin, or pressed on the field: until then a key
   pressed over an older note is a shortcut's.
 - It stays on with one of the two modifiers let go, since a letter typed before the other comes up would be
   a shortcut, and ⌃H deletes.

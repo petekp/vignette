@@ -1,15 +1,62 @@
 # Live ink's pins
 
-A live pin is a person's numbered comment on the live screen, on a point or on an area. Nothing places
-one yet: today the person's strokes are still ink (`docs/live-ink-inking.md`).
+A live pin is a person's numbered comment on the live screen, on a point or on an area. Placing pins is
+what holding live ink's chord is for (ADR 0043). The rest of live ink's rules, and which file owns which
+part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live-ink-note.md`.
 
-- A live pin is a `Mark` that carries a `LivePin`: its number and its place. The mark's rectangle is the area, or a point
-  pin's teardrop. So a window moves it, fades it and hides it as it does any mark
+## Placing one
+
+- A click drops a point pin, and a drag draws an area with its pin, by the rules of the editor's Comment
+  tool (`LivePinPress`). A press is a drag once the pointer has gone further than `ui.dragDistance` from
+  where it went down. The area shows from then on, above every window, and goes onto the window under its
+  point as the button comes up. A drag whose area is under `ui.smallestRectangle` on its short side drops a
+  point pin where the press began.
+- The comment field opens on the pin at once, with the keys, while the chord is still held
+  (`LiveInk.placePin`). Placing another keeps the words on the pin the field leaves, with or without any,
+  and moves the field.
+- What a click lands on decides what it does (`LiveInk.hit`). An unsent pin opens, from its teardrop or from
+  within `outlineReach` (4 pt) of its area's outline. A sent pin does nothing. The comment field takes the
+  keys, and a reply does nothing. Only the topmost window under the pointer counts.
+- A click on an answer's circle, box or arrow, or on its label, makes it the person's own pin: an area
+  round the shape, or a point at the arrow's head. An answer that marks two candidates asks which one, and
+  this is how a click picks it. The answer's mark leaves the screen but stays the answer's
+  (`LivePins.Taken`). It comes back if the pin goes before it is asked about.
+- A number is used again only once no pin is on the screen, so the numbers in an answer stay true. Past
+  `Pin.maxCount` a press beeps and places nothing.
+- Over an open menu the pin stays above the menu, and the field waits. The menu closes once the picture
+  that shows it is taken, or after `revealLimit` (0.8 s), with the chord still held. The pin then moves onto
+  the window under it and the field opens (`docs/live-ink-surfaces.md`).
+- Letting go of the chord only gives presses back to the apps. The pins and the field stay as they are.
+
+## Return and sending
+
+`LivePins` decides all of this as a pure value (`LivePinsTests`), and `LiveInk+Pins.swift` draws it.
+
+| Key in the field | The pin has words | The pin has none |
+| --- | --- | --- |
+| Return | The field goes to the first pin without words. With none left, every pin is sent | The pin goes. The field goes to the first pin without words, or else to the newest. Nothing is sent |
+| ⌘Return | Every pin with words is sent, and the others go | The same, or as Return when no pin has words |
+
+- The field's button says which it is: "Next ↩", "Send 3 ↩", or only "↩" for a lone pin.
+- The pins sent together are one ask to Claude or Codex, or one card to a session. Each pin's words go on
+  its mark as it is sent (`LivePin.words`). Until then they are in `LivePins` alone.
+- A pin on a minimized window or on another Space waits. Return, ⌘Return and Esc pass over it, and it keeps
+  its words.
+- Stopping an ask gives its pins back with their words, and the field opens on the newest
+  (`LiveInk.takeBackPins`). An ask that went by itself as the person stopped talking takes its pins with it
+  (`docs/live-ink-esc.md`).
+- When a window closes, its pins go. A field on one of them moves to the newest pin left, and has the keys
+  there only if it had them before.
+
+## Drawing one
+
+- A live pin is a `Mark` that carries a `LivePin`: its number and its place. The mark's rectangle is the
+  area, or a point pin's teardrop. So a window moves it, fades it and hides it as it does any mark
   (`LiveWindows.translated`), and `LiveWindows.point(of:)` puts a point pin on the window under its tip. A
   mark never carries one into a drawing's file.
-- Its teardrop faces the way a pin's does in the editor (`PinTeardrop.facing`), by the edges of the screen it was
-  placed on. That is decided once. Decided again on each move, a teardrop would flip as its window is
-  dragged past the screen's edge.
+- Its teardrop faces the way a pin's does in the editor (`PinTeardrop.facing`), by the edges of the screen
+  it was placed on. That is decided once. Decided again on each move, a teardrop would flip as its window
+  is dragged past the screen's edge.
 - Each pin has its own `LivePinLayer` in its mark's layer, so it fades, thinks and leaves alone. The
   teardrop and the area's outline are the editor's gel (`docs/rules/pin-gel.md`). Two pins that overlap
   stay two teardrops: live ink makes no clusters.
@@ -23,10 +70,9 @@ one yet: today the person's strokes are still ink (`docs/live-ink-inking.md`).
 - A drag that lengthens an area makes room for the longest one at once, so its later steps make no
   picture. That room goes 1 s after the area last changed, and the pictures not on show 1 s after the last
   drawing.
-- Its edge is chosen from the screen behind it (`InkBackdrop.brightness(around:reading:)`), as ink's
-  colour is. It is chosen as the pin first shows, when the screen is read again, and when its window comes
-  to rest (`LiveWindows.Tracked.moved`). Choosing it redraws the pin, so it is not chosen while a window
-  moves.
+- Its edge is chosen from the screen behind it (`InkBackdrop.brightness(around:reading:)`). It is chosen as
+  the pin first shows, when the screen is read again, and when its window comes to rest
+  (`LiveWindows.Tracked.moved`). Choosing it redraws the pin, so it is not chosen while a window moves.
 - A pin placed blooms out of its tip as a new one does in the editor. One that moves from a screen's
   overlay to a window's does not bloom again.
 - The thinking light laps the teardrop, not the area. When its ask is done, a flat green copy of the pin

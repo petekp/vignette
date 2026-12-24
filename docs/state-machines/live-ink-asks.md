@@ -1,27 +1,27 @@
 # Live ink: asks and responders: asks
 
-An ask is one question a person puts to an agent about their live ink: the ink, an optional note and a picture of the screen. This area covers the reducer that tracks every ask, the glue that runs it, the per-agent responders that talk to Claude Code and Codex, and the note cards that wait for a session's reply.
+An ask is one question a person puts to an agent about their screen: the pins with their words, or a note alone, and a picture of the screen. This area covers the reducer that tracks every ask, the glue that runs it, the per-agent responders that talk to Claude Code and Codex, and the note cards that wait for a session's reply.
 
 ### LiveAsks (explicit)
 
 Owner: `LiveAsks.swift`, a value held as `LiveInk.asks` (`LiveInk.swift`) and driven only by `reduce` (`LiveAsks.swift`). Tests: `LiveAsksTests.testRandomSequencesKeepTheInvariants`, `testAReplyAndAnAnswerFromADismissedAskAreDropped`, `testAPacketFromAClearedAskIsDroppedAndTheNextAskTakesItsOwn`, `testEscStopsTheNewestAskFirstAndTheResponderOnlyForTheOneItHas`, `testStoppingASessionAskWithdrawsItsNoteIfItIsStoredAfterAll`, `testStoppingASessionAskBeforeItsPacketSendsNothing`, `testAnErasedMarkLosesItsRolesAndItsFinish`, `testAnOverlappingFinishIsEndedByTheFirstTimer`, `testAFinishAfterAClearDoesNothing`.
 
-Tracks every ask from the moment ink is sent until its answer is closed. `LiveInk` sends it events and runs the effects it returns. An ask goes either to a responder (an agent process Vignette runs) or, for a `toSession` ask, to a session through Send.
+Tracks every ask from the moment pins are sent until its answer is closed. `LiveInk` sends it events and runs the effects it returns. An ask goes either to a responder (an agent process Vignette runs) or, for a `toSession` ask, to a session through Send.
 
 **States**: each ask has `Ask.Phase` (`LiveAsks+Ask.swift`):
-- `looking`: the packet (ink, note, picture) is being taken.
+- `looking`: the packet (pins, words, picture) is being taken.
 - `waiting`: has its packet, queued behind an earlier responder ask.
 - `asking`: with the responder, or pending in it.
 - `answered`, `failed`: settled. They stay until closed. `isUnderWay` is the first three.
 
-Per ask also: `toSession` (never waits and is never sent to the responder; its phase stays `looking` from `begin` until `sentToSession`, `failed`, `cancelled` or `cleared`), `fresh`, `sentOnRelease` (sent by `liveInkSendWhenQuiet`; never on a follow-up), `spot` (the pointer, for an ask with no ink; `[state]` `atPointer`), `about`, `say`, `leader`, `actions`, `picked`, `draft`, `findings`, `reason`, `picture`.
+Per ask also: `toSession` (never waits and is never sent to the responder; its phase stays `looking` from `begin` until `sentToSession`, `failed`, `cancelled` or `cleared`), `fresh`, `sentOnRelease` (sent by `liveInkSendWhenQuiet`; never on a follow-up), `spot` (the pointer, for an ask with no pin; `[state]` `atPointer`), `about`, `say`, `leader`, `actions`, `picked`, `draft`, `findings`, `reason`, `picture`.
 Per mark (`Record`): `roles` (`asked`, `noteInk`), `answer: Ask.ID?`, `finishing`. A record with no roles is deleted.
 Side tables: `picks[askID]` (the answer a picked button was picked under, plus `aside`), `withdrawn` (session asks Esc stopped before their send was stored), `lastID` (never reset, so ids are never reused, not even after `cleared`; above every ask's id, though a stopped follow-up puts its answer back after newer asks, so `newest` can have a lower id. Checked by: `testAStoppedFollowUpPutsItsAnswerLastAndNoEarlierAskIsAfterTheLastIdGiven` and the random-sequence test).
 
 **Events** (`Event`) and senders:
 - `begin`: `LiveInk.ask` (`LiveInk.swift`).
-- `drew`: `LiveInk.stroked`. `noteDiscarded`: `discardNote`.
-- `removed`: `LiveInk.remove` (tap-erase, pick, `removeAnswer`, `dropFocus`, step advance, `finished`). `windowGone`: `forget`.
+- `drew`: `LiveInk.placePin`.
+- `removed`: `LiveInk.remove` (pins discarded or taken by a session, a pick, `removeAnswer`, `dropFocus`, step advance, `finished`). `windowGone`: `forget`.
 - `arrived(.packetCame)`: `send`, `share`. `.replyCame`: `showSay`. `.answerCame`: `answered`. `.failed`: `failed`. `.sentToSession`: the `sendNote` completion.
 - `pictureSent`: the responder's `content` closure. `conversed`: `ask`, `say`. `streamed`: `showSay`. `answered`: `answered`. `drafted`: the actions panel. `replyRedrawn`: `restoreAnswer`, `notice`. `answerShown`: `clicked`, focus code.
 - `dismissed`: the ×. `cancelled`: `cancelAsk` (`LiveInk+Escape.swift`). Esc sends `dismissed` for `newestAnswerToClose(inSight:)`: the newest settled ask with a non-leaving answer mark among `LiveInk.marksInSight`, the marks on the active Space. `finished`: the finish timer. `cleared`: `endConversation`.
@@ -43,7 +43,7 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 | under way, not a follow-up | `failed` | `failed` | `removeAnswer`, `notice` or `say` |
 | session `looking` | `sentToSession` | ended | `finish(about ∪ ink − otherAsks ∪ answer, .dismissed)` |
 | any present ask | `dismissed` | ended | `interrupt` only if `asking`; `finish(answer ∪ about − others ∪ aside)` |
-| under way | `cancelled` | ended, or restored | `interrupt` only if `asking`; `removeAnswer`; `reopenNote` if ink is given back, or `remove` of that ink when `sentOnRelease`; session ask: id into `withdrawn` |
+| under way | `cancelled` | ended, or restored | `interrupt` only if `asking`; `removeAnswer`; `reopenNote` if its pins are given back, or `remove` of those pins when `sentOnRelease`; session ask: id into `withdrawn` |
 | settled | `cancelled`, `failed`, `replyCame`, `answerCame`, `packetCame` | — (ignored) | — |
 | any | `removed`, `windowGone`, `finished` | marks lose roles; settled asks with no answer mark left end (`endAnswersWithNoMarks`); asks under way stay | — |
 | any | `cleared` | every ask ended | `ended(id)` for each; `picks` emptied; roles, answers, finishing dropped; `withdrawn` and `lastID` kept; no `interrupt` |
@@ -54,14 +54,14 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 - Asks go to the responder one at a time, in order, each only when `waiting`. Checked by: the same test.
 - What comes back for an ask no longer under way changes nothing. Checked by: the same test, `testAReplyAndAnAnswerFromADismissedAskAreDropped`, `testAPacketFromAClearedAskIsDroppedAndTheNextAskTakesItsOwn`.
 - `interrupt` is emitted only for the ask the responder has. Checked by: the same test, `testEscStopsTheNewestAskFirstAndTheResponderOnlyForTheOneItHas`.
-- Esc on an ask sent on release gives no ink back to the note: its new ink is removed. Checked by: `LiveAsksSentOnReleaseTests`.
-- An ask with no ink has a `spot`, the point its picture is taken under, and an ask following its answer keeps it and takes no ink, even with other ink asked about on screen. `drawnInk` gives its picture and message none of the person's ink, which `LiveInk.ask`, `send` and `share` all go through. Esc on it opens no note. Without a pointer, no ink is still refused. Checked by: `LiveAsksWithoutInkTests`.
+- Esc on an ask sent on release gives no pins back: its new pins are removed. Checked by: `LiveAsksSentOnReleaseTests`.
+- An ask with no pin has a `spot`, the point its picture is taken under, and an ask following its answer keeps it and takes no pins, even with other pins asked about on screen. `drawnInk` gives its picture and message none of the person's pins, which `LiveInk.ask`, `send` and `share` all go through. Esc on it opens no note. Without a pointer, an ask with no pin is still refused. Checked by: `LiveAsksWithoutInkTests`.
 - A session ask Esc stopped has its first arrival swallowed and a stored note withdrawn. Checked by: `testStoppingASessionAskWithdrawsItsNoteIfItIsStoredAfterAll`, `testStoppingASessionAskBeforeItsPacketSendsNothing`.
-- An erased mark loses its roles and its finish; asks under way are unchanged. Checked by: `testAnErasedMarkLosesItsRolesAndItsFinish`.
+- A removed mark loses its roles and its finish; asks under way are unchanged. Checked by: `testAnErasedMarkLosesItsRolesAndItsFinish`.
 - Overlapping finish timers: the first ends the marks. Checked by: `testAnOverlappingFinishIsEndedByTheFirstTimer`, `testAFinishAfterAClearDoesNothing`.
 - Ids strictly increase. Checked by: `testRandomSequencesKeepTheInvariants`.
 - Every ask ends by answer, failure, stop or clear. Checked by: `LiveResponderTests.testAnAskUnderWayWhenTheSignInGoesFailsOnce` for the sign-out (**fixed**, [asks-1](findings.md#asks-1)). The test model drops a responder-held ask only on `clear` (`LiveAsksTests.testRandomSequencesKeepTheInvariants`), so it assumes the responder drops one no other way.
-- Erasing the reply mark of an ask under way: the ask keeps `say`, and the next `replyCame` draws it again. Checked by: nothing ([asks-6](plausible-findings-requests-to-live-ink.md#asks-6)).
+- Removing the reply mark of an ask under way: the ask keeps `say`, and the next `replyCame` draws it again. Checked by: nothing ([asks-6](plausible-findings-requests-to-live-ink.md#asks-6)).
 
 **Late and concurrent answers**
 
@@ -85,7 +85,7 @@ Runs the effects `LiveAsks` returns and keeps per-ask tables that must agree wit
 - `dismissButton`, `dismissing`: the × for one ask. Cleared in `release` and `hideDismissButton`.
 - `actionsPanels[id]`: buttons per answered ask. Made in `showActions`, removed by `hideActions` (also from `release`, `removeAnswer`, `setAside`, `restoreAnswer`).
 - Step tour (an answer that points at targets one step at a time): `steps`, `stepsAsk`, `stepsWindow`, `stepsOnTheirWindows`, `stepTargets`, `stepClicks` (`LiveInk.swift`), `stopSteps`, `clicked`, and the delayed advance closure (`stepPause`).
-- `prepared`: a prefetched packet for the note's ink. Set in `prefetch`, used and cleared in `ask`, cancelled in `endConversation` and by the next `prefetch`.
+- `prepared`: a prefetched packet for the unsent pins. Set in `prefetch`, used and cleared in `ask`, cancelled in `endConversation` and by the next `prefetch`.
 - The Task started in `ask` builds the packet and calls `send`, `share` or `failed`. It is never cancelled when the ask ends; every use re-checks the reducer.
 
 **Transitions** (effects of `run`)
@@ -128,7 +128,7 @@ Runs one agent process and sends it one ask at a time. `LiveResponders` owns one
 Valid combinations: `asking` implies `current != nil` or `interrupting`; `current != nil` implies `asking`; `pending != nil` implies not `stopped` once `ask` returns; `interrupting` implies the process is running.
 
 **Events** and senders:
-- `ask(Ask)`: `LiveResponders.ask` from `LiveInk.sendHeld`. `prepare()`: `LiveResponders.prepare`, from `LiveInk.prepareResponderForStroke` on each move of a stroke whose last point is more than 4 points from its first, so the process starts before the note opens (`LiveInk+NoteStart.swift`).
+- `ask(Ask)`: `LiveResponders.ask` from `LiveInk.sendHeld`. `prepare()`: `LiveResponders.prepare`, from `LiveInk.prepareResponder` as the button goes down for a pin, so the process starts before the note opens (`LiveInk+NoteStart.swift`).
 - `cancel()`: `LiveResponders.cancel` from `LiveAsks.Effect.interrupt`.
 - `stop()`: `LiveResponders.stop` from `endConversation`, app quit (`LiveResponders.swift`), and for Codex `ResponderStatus.onCodexSigningOut` (`LiveResponders.swift`).
 - `restart(whenIdle:)`: `ResponderStatus.changed(signedIn:)` through `onCodexSignIn` (`LiveResponders.swift`).

@@ -6,7 +6,7 @@ import Foundation
 /// own. Every ask takes its packet as it is sent. Asks to the responder then go to it one at a time,
 /// in the order sent, each once the one before it has answered, failed or stopped. Asks to a session
 /// do not wait for them. Each answer stays until its own × or Esc closes it: the × finishes the answer
-/// and the ink only it was about. Erasing a mark takes away its roles and its finish, but not its place
+/// and the ink only it was about. Removing a mark takes away its roles and its finish, but not its place
 /// in what an ask is about. A clear forgets every ask. What comes back for an ask is matched by its
 /// id, and only an ask still under way takes it. `LiveInk` sends what happened and runs the effects
 /// (docs/adr/0003-pure-reducers-decide.md).
@@ -277,7 +277,7 @@ struct LiveAsks: Equatable {
         case .cancelled(let id, let shown):
             guard let current = ask(id), current.isUnderWay else { break }
             if current.toSession { withdrawn.insert(id) }
-            // Ink another ask is about stays asked. An erased mark has no record left, and is the note's no more.
+            // A pin another ask is about stays asked. A removed one has no record left, and is the note's no more.
             let new = current.fresh.subtracting(aboutOfOtherAsks(than: id))
             let present = new.filter { records[$0] != nil }
             take(.asked, from: new)

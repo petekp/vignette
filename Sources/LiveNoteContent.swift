@@ -33,7 +33,7 @@ final class NoteContent: NSView {
         NoteLayout.configure(field)
         key.font = NoteLayout.labelFont
         key.textColor = .secondaryLabelColor
-        key.toolTip = "Return asks"
+        wordKey()
         field.setAccessibilityLabel("Note")
         key.setAccessibilityElement(false)
         voiceView.isHidden = true
@@ -52,10 +52,10 @@ final class NoteContent: NSView {
     }
 
     private func wordKey() {
-        key.stringValue = switch returnDoes {
-        case .plain: "↩"
-        case .next: "Next ↩"
-        case .send(let count): "Send \(count) ↩"
+        (key.stringValue, key.toolTip) = switch returnDoes {
+        case .plain: ("↩", "Return asks")
+        case .next: ("Next ↩", "Return goes to the next pin")
+        case .send(let count): ("Send \(count) ↩", "Return sends every pin")
         }
         key.sizeToFit()
         key.setFrameOrigin(CGPoint(x: NoteLayout.width - NoteLayout.inset - key.frame.width, y: key.frame.minY))
@@ -144,7 +144,7 @@ final class NoteContent: NSView {
 extension NoteContent {
     static let askPlaceholder = "Ask about this"
     /// Until the first ask to a responder, the prompt says what it sees (`SetupInkCopy.costNote`).
-    static func firstAskPlaceholder(_ name: String) -> String { "Ask about this. \(name) sees each window you drew on, with its title and URL." }
+    static func firstAskPlaceholder(_ name: String) -> String { "Ask about this. \(name) sees each window you comment on, with its title and URL." }
     static let sendPlaceholder = "Send to session"
 
     /// What the empty note says. Aimed at a responder, why it cannot answer comes first, `problem`.

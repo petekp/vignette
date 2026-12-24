@@ -1,5 +1,8 @@
 # Live ink sent to a session goes through cards
 
+Changed in part by ADR 0043: the card now carries the person's pins, each with its words as a comment, in
+place of ink and a note.
+
 A live ink note sent to an agent session leaves the window as a card: the window without the ink,
 with the ink and the words as its drawing, in the screenshots folder. When the session's turn ends,
 its result comes back as a card from that session: the window captured afresh, with the session's

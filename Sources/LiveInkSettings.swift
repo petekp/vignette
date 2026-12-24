@@ -21,7 +21,7 @@ struct LiveInkSettings: View {
     private let poll = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     static func switchLine(pair: String) -> String {
-        "Hold \(pair) to draw anywhere on your screen. You can also share your drawings with an agent session."
+        "Hold \(pair) to pin comments anywhere on your screen. You can also send them to an agent session."
     }
 
     var body: some View {
@@ -40,7 +40,7 @@ struct LiveInkSettings: View {
                     Text(Self.switchLine(pair: settings.data.liveInkChordChoice.glyphs))
                 }
                 CodexSignInRow(status: responders, signInTitle: "Sign In…", offersSignOut: true)
-                Picker("Hold to draw", selection: Binding(get: { settings.data.liveInkChordChoice }, set: { chord in
+                Picker("Hold to comment", selection: Binding(get: { settings.data.liveInkChordChoice }, set: { chord in
                     let refusal = chord.refusal(against: HotKeySpec.parse(settings.data.recentHotkey))
                     withAnimation(SettingsView.noticeMotion) { chordRefusal = refusal }
                     if refusal == nil { settings.update { $0.liveInkChord = chord.rawValue } }
@@ -65,8 +65,8 @@ struct LiveInkSettings: View {
                         settings.update { $0.liveInkSpeech = on }
                         if on, !SpeechPermission.granted, SpeechPermission.unanswered { SpeechPermission.request { speechAllowed = $0 } }
                     })) {
-                        Text("Speak while you draw")
-                        Text("What you say goes into the note beside your ink. Your voice stays on this Mac.")
+                        Text("Speak while you comment")
+                        Text("What you say goes into the comment. Your voice stays on this Mac.")
                     }
                     if settings.data.liveInkSpeech, !speechAllowed {
                         PermissionRow(symbol: "lock.fill", title: "Needs microphone and speech recognition permission",

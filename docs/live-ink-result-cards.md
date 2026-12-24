@@ -5,14 +5,14 @@
 When a session's turn ends with no reply, Vignette looks at the window again (`LiveNoteCards`,
 `LiveChange`).
 
-- **The before picture.** The note's own capture gives the part of the window round the ink: the
-  ink's shapes with 64 pt round them, inside the web page when there is one (`LiveNoteCards.before`).
+- **The before picture.** The note's own capture gives the part of the window round the pins: a
+  point pin's tip or an area, with 64 pt round it, inside the web page when there is one (`LiveNoteCards.before`).
 - **The comparison.** At the turn's end it captures the window twice, half a second apart, and
   compares that same part of the window on a grid of 3 pt cells of colour. A cell counts when its
   red, green or blue moved more than 24 of 255 and did not move between the two later captures.
   That leaves out a caret or a spinner. Grey alone missed a green button turned red, since the
-  two are about as bright. Only the cells under the ink, its shapes with a 12 pt margin, decide.
-  The ink's part changed when at least 2% of those cells counted, and at least 4.
+  two are about as bright. Only the cells under the pins, with a 12 pt margin, decide.
+  The pins' part changed when at least 2% of those cells counted, and at least 4.
 - **Changed.** The window as it is now becomes the result card, from the session
   (`[live-ink] result card`, with `notes=` for the notes on that window it answers). The notes it
   answers say nothing more, whether or not their own part changed, and each takes a late answer

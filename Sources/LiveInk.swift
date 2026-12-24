@@ -259,7 +259,7 @@ final class LiveInk {
         return outcome
     }
 
-    /// Erases every mark, and says how many there were.
+    /// Takes every mark off the screen, and says how many there were.
     @discardableResult
     func clear() -> Int {
         let count = marks.count
@@ -366,7 +366,7 @@ final class LiveInk {
         windows.pin(pins)
         showMarks()
         closeEmpty(fade: 0)
-        Log.write("[live-ink] pinned \(pins.count) of \(drawnOver) marks drawn over a menu")
+        Log.write("[live-ink] pinned \(pins.count) of \(drawnOver) marks placed over a menu")
     }
 
     /// Takes marks off every surface and window, and they lose their part in the asks.

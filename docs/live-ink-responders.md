@@ -21,7 +21,7 @@ why Codex answers too. `docs/live-ink.md` has the rest of live ink's rules, and
 
 - A note's target starts on a session when one of the rules in `docs/live-ink-sessions.md`
   applies. Otherwise `DestinationChoice.noteTarget` chooses the first available option below.
-  1. The responder the last ask went to, until the ink is cleared (`LiveResponders.conversing`).
+  1. The responder the last ask went to, until the screen is cleared (`LiveResponders.conversing`).
   2. The responder of the agent used last, among those that can answer
      (`DestinationChoice.responder`). This is the same rule Send uses for "used last".
   3. The first running session once every client has answered afresh. Only a person starts a session.
@@ -38,8 +38,8 @@ why Codex answers too. `docs/live-ink.md` has the rest of live ink's rules, and
   isolation check refused that same binary, `claude` or `codex`.
 - A note aimed at a responder that cannot answer says why. When the other can answer, the note then
   names it: "Codex can answer instead."
-- A moving stroke can start a responder before the note opens (`LiveInk.prepareResponderForStroke`).
-  When a responder still needs to start, the stroke can list sessions once per chord hold.
+- A press on the screen can start a responder before the note opens (`LiveInk.prepareResponder`).
+  When a responder still needs to start, the press can list sessions once per chord hold.
   The first complete list guides preparation. The note uses the same choice rule
   (`DestinationChoice.noteTarget`) and receives later answers from that listing
   (`LiveInkHoldListing`). A fresh answer can still select a session after preparation starts.
@@ -57,7 +57,7 @@ why Codex answers too. `docs/live-ink.md` has the rest of live ink's rules, and
   caches the prompt. `docs/live-ink-ask-cost-2026-10-06.md` has what an ask costs and why.
 - It runs on Claude's 5-minute prompt cache (`CLAUDE_CODE_PROMPT_CACHE_TTL=5m`). An ask after the
   cache ends would write the whole conversation again, so the process stops 4.5 minutes after its
-  last request (`LiveResponder.idleLimit`). It also stops when the ink is cleared or live ink is
+  last request (`LiveResponder.idleLimit`). It also stops when the screen is cleared or live ink is
   turned off, and starts a new conversation after 12 asks.
 - Esc stops one turn and keeps the conversation. `interrupt()` writes a `control_request` with
   `subtype` `interrupt`, which ends the turn within milliseconds and keeps the process (measured on

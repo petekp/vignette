@@ -172,7 +172,7 @@ final class LiveAsksTests: XCTestCase {
         XCTAssertEqual(a.begin(among: [note], following: nil), .refused(.noInk, effects: []),
                        "a person's note alone is no ink to ask about")
         begin(&a, on: [mark])
-        XCTAssertEqual(A.Refusal.noInk.rawValue, "There's no ink to ask about.")
+        XCTAssertEqual(A.Refusal.noInk.rawValue, "There's no pin to ask about.")
         XCTAssertEqual(A.Refusal.noInk.detail, "no ink")
     }
 

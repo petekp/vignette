@@ -53,7 +53,7 @@ final class ClaudeDriver: ResponderDriver {
     nonisolated static func problem(_ availability: LiveResponder.Availability) -> String? {
         switch availability {
         case .checking, .ready: nil
-        case .notInstalled: "Vignette couldn't find Claude Code. You can send your ink to a session."
+        case .notInstalled: "Vignette couldn't find Claude Code. You can send your comments to a session."
         case .signedOut: "Claude Code isn't signed in. You can sign in by running claude in Terminal."
         }
     }

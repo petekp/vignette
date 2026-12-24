@@ -312,7 +312,7 @@ def ink_no_claude(app):
     offset = app.log_size()
     ask(app)
     app.wait_log('[live-ink] not asking: claude cannot answer', offset)
-    ink = failed_ask(app, "Vignette couldn't find Claude Code. You can send your ink to a session.")
+    ink = failed_ask(app, "Vignette couldn't find Claude Code. You can send your comments to a session.")
     time.sleep(1)
     capture_reply(app, ink, 'failure')
     app.command('live-ink-clear')

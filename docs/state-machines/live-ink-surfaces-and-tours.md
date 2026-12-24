@@ -1,12 +1,12 @@
 # Live ink: the hand: surfaces, tours, listening and windows
 
-This file continues [Live ink: the hand: the chord and the stroke](live-ink-inking.md), which has the area's introduction and terms.
+This file continues [Live ink: the hand: the chord and inking](live-ink-inking.md), which has the area's introduction and terms.
 
 ### Overlay surfaces (implicit)
 
 Owner: `LiveInk.swift` (`activeSurfaces`) (`closeEmpty`); `LiveInkOverlay.swift`. Tests: none.
 
-One overlay window per screen per Space holds the strokes and the field. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks.
+One overlay window per screen per Space holds the marks and the pointer field. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks.
 
 **States**: `surfaces`, `inking`. Per overlay: `takesInk`, `holdsField`, `keptAboveMenus`, `level` (`raise`, `LiveInkOverlay.swift`: `.screenSaver` if kept above menus, else the resting level), `ignoresMouseEvents = !inking`, `notice`.
 
@@ -33,7 +33,7 @@ One overlay window per screen per Space holds the strokes and the field. `active
 
 Owner: `LiveInk.swift` (`place`) (`pinOverMenus`), `LiveMenus.swift` (`close`). Tests: none.
 
-A mark drawn over an open menu cannot belong to the menu's window. It stays on the surface until the menu closes, then moves onto its window.
+A pin placed over an open menu cannot belong to the menu's window. It stays on the surface until the menu closes, then moves onto its window.
 
 **States**: `overMenus`, `pinsAfterMenus`, each overlay's `keptAboveMenus`, `menusWaiting`.
 
@@ -41,8 +41,8 @@ A mark drawn over an open menu cannot belong to the menu's window. It stays on t
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| inking | a mark is drawn over an open menu | mark on the surface | recorded in `overMenus` and `pinsAfterMenus` |
-| inking ends | `stopInking(keepingInkAboveMenus: true)` | surfaces kept above menus | level `.screenSaver` |
+| inking | a pin is placed over an open menu | pin on the surface | recorded in `overMenus` and `pinsAfterMenus`; the menu wait starts ([live-ink-inking](live-ink-inking.md)) |
+| inking ends during the wait | `stopInking(keepingInkAboveMenus: true)` | surfaces kept above menus | level `.screenSaver` |
 | menus closed or none | `pinOverMenus` | marks on their windows | one turn, `handOff`; level dropped |
 
 **Invariants**
@@ -52,7 +52,7 @@ A mark drawn over an open menu cannot belong to the menu's window. It stays on t
 
 **Late and concurrent answers**
 
-- A mark erased or cleared before `pinOverMenus`: filtered by `screenMarks`, `LiveInk.swift`.
+- A mark taken off before `pinOverMenus`: filtered by `screenMarks`, `LiveInk.swift`.
 - Window gone before `pinOverMenus`: the mark stays on the surface (`windows.target(id:)` is nil).
 - `LiveMenus.close` makes up to about 41 Accessibility reads per window on the main thread, each with a 0.25 s timeout, `LiveMenus.swift` ([hand-13](plausible-findings-requests-to-live-ink.md#hand-13)).
 
@@ -60,7 +60,7 @@ A mark drawn over an open menu cannot belong to the menu's window. It stays on t
 
 Owner: `LiveEscape.swift` (`next`), `LiveInk+Escape.swift` (`escapeSnapshot`, `holdEscape`, `cancelHold`, `keepEscapeAfterRelease`), `LiveEscapeAfterRelease.swift`. Tests: `LiveEscapeTests` (every test in it).
 
-Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure: the step to run, or nil, leaving the key to the app. `escapeKey: (key: HotKey, modifiers: UInt32)?` is held only while a step exists, with the chord's Carbon modifiers for `cancelHold` while it is held, else plain. From `cancelHold` until Esc is up (`escapeRepeats`), `escapeKey` has the chord's modifiers held, `escape()` does nothing and `[state]` `escape` is null. `escapeAfterRelease: LiveEscapeAfterRelease?` is set when `settleInking` opens or keeps the note, before its words can send, recording `LiveAsks.lastID` (`asksBefore`). It is cleared by a mouse press off the ink, an app's activation (not the keys' return, within `handBackLeeway` of `FocusReturn.handedBackAt`), the next `startInking`, or `holdEscape` once no note is up and `LiveAsks.cancellable(sendsWait:after: asksBefore)` is nil.
+Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure: the step to run, or nil, leaving the key to the app. `escapeKey: (key: HotKey, modifiers: UInt32)?` is held only while a step exists, with the chord's Carbon modifiers while the chord is held, else plain. From any step taken while inking until Esc is up (`escapeRepeats`), `escapeKey` has the chord's modifiers held, `escape()` does nothing and `[state]` `escape` is null. `escapeAfterRelease: LiveEscapeAfterRelease?` is set when `settleInking` leaves a note or an unsent pin, before its words can send, recording `LiveAsks.lastID` (`asksBefore`). It is cleared by a mouse press off the marks, an app's activation (not the keys' return, within `handBackLeeway` of `FocusReturn.handedBackAt`), the next `startInking`, or `holdEscape` once no note is up, no pin is unsent and `LiveAsks.cancellable(sendsWait:after: asksBefore)` is nil.
 
 **States**: `Snapshot` (`LiveEscape.swift`) in, `Step?` out; and the hotkey, held or not.
 
@@ -69,23 +69,25 @@ Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure:
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | `!isOn`, or the stack holds the screen, or the note's menu is open | any | no step | Esc goes to the app |
-| inking (chord held, or a stroke outliving it) | Esc with the chord's modifiers, or plain Esc after it | step `cancelHold` | inking stops; the hold's ink fades; listening stops; a note opened in the hold closes; nothing sent |
-| note has keys, or note without keys and `justLetGo` | Esc | step `discardNote` | note discarded |
-| no note, and listening continues after the release (`listeningAfterRelease`) | Esc | step `discardNote` | the listening note is discarded |
+| a drag is drawing an area (`drawingArea`) | Esc | step `cancelArea` | the area goes; the hold goes on |
+| note has keys, or note without keys and `justLetGo` | Esc | step `closeField` | the field closes, and its pin goes when it has no words |
+| no note, and listening continues after the release (`listeningAfterRelease`) | Esc | step `closeField` | listening stops and its words go |
+| no note, an unsent pin in sight, and inking, `justLetGo` or the pointer on an unsent pin | Esc | step `discardPins` | every unsent pin in sight goes; an answer's marks they took come back |
+| inking (chord held, or a press outliving it), none of the above | Esc | step `cancelHold` | inking and listening stop; a note by the pointer closes; nothing sent |
 | note without keys, not `justLetGo` | any | no step | Esc goes to the app |
 | Reply field open | Esc | step `closeReplyField` | field closed |
-| the pointer is on ink or `justLetGo`, and an ask is out | Esc | step `cancelAsk`, or `discardAsk` when that ask was sent on release | ask stopped; `discardAsk` takes its new ink away and opens no note, as stopping an ask with no ink does |
-| the pointer is on ink, a tour is running | Esc | step `endTour` | tour let go |
-| the pointer is on ink, an answer is up | Esc | step `closeAnswer` | answer closed |
-| the pointer is on ink, ink exists | Esc | step `clearInk` | ink cleared |
-| the pointer is not on ink, none of the steps before the tour apply | Esc | no step | Esc goes to the app |
+| the pointer is on a mark or `justLetGo`, and an ask is out | Esc | step `cancelAsk`, or `discardAsk` when that ask was sent on release | ask stopped, its pins unsent again with their words; `discardAsk` takes its new pins away and opens no note, as stopping an ask with no pin does |
+| the pointer is on a mark, a tour is running | Esc | step `endTour` | tour let go |
+| the pointer is on a mark, an answer is up | Esc | step `closeAnswer` | answer closed |
+| the pointer is on a mark | Esc | step `clearInk` | the screen is cleared |
+| the pointer is not on a mark, none of the steps before the tour apply | Esc | no step | Esc goes to the app |
 
 The order in the table is the order of `next`: when two things are open, the earlier step runs first, one per press. A `CFRunLoopObserver` re-evaluates the hotkey before every wait of the main loop (`LiveInk.swift`). `escape()` recomputes `next` at press time (`LiveInk+Escape.swift`).
 
 **Invariants**
 
 - Esc backs out one step per press, in the order above. Checked by: `LiveEscapeTests.testEscBacksOutOneStepAtATimeInOrder`.
-- While the chord is held, the chord does not end on the Esc press before the hotkey runs `cancelHold`: `ModifierChord.checkKeys` ends the chord one poll after it reads a key, and a modifier change after a key goes down ends it as `.interrupted`, not `.ended`. Checked by: nothing; it reads the HID state.
+- While the chord is held, the chord does not end on the Esc press before the hotkey runs its step: `ModifierChord.checkKeys` ends the chord one poll after it reads a key, and a modifier change after a key goes down ends it as `.interrupted`, not `.ended`. Checked by: nothing; it reads the HID state.
 - The hotkey is held exactly while `next(snapshot)` is non-nil. Checked by: nothing; `LiveInk` is not constructible in a test.
 - `pointerOnInk` reads `NSEvent.mouseLocation` (`LiveInk+Escape.swift`), which stays stale after inking, so the hotkey may not be held and Esc reaches the app ([hand-9](plausible-findings-requests-to-live-ink.md#hand-9)).
 
@@ -172,7 +174,7 @@ Captures speech while the chord is held and a short time after, and turns it int
 | finishing | `finish()`, `cancel()` | — | ignored, `guard !finishing` |
 | finishing | `pressedAgain()`, `released()` | finishing | a press sets `pressedWhileFinishing`; `listen()` drops it if no words, else a note's `doneListening` listens again ([hand-5](plausible-findings-requests-to-live-ink.md#hand-5)) |
 | finishing | transcriber words | — | dropped, `LiveListening.swift` |
-| finishing (finish) | `onFinished`, `LiveInk.listening === listening` | none | `doneListening`: `listening = nil`; no note → `heardBeforeNote`; words from `tailMayOpenNote`'s tail open it by the pointer; note and `!typedOver` → `spoken`, `note.hear`, and `note.send()` with ink when `liveInkSendWhenQuiet` (default true), which may send while the next stroke is under way ([hand-5](plausible-findings-requests-to-live-ink.md#hand-5)) |
+| finishing (finish) | `onFinished`, `LiveInk.listening === listening` | none | `doneListening`: `listening = nil`; no note → `heardBeforeNote`; words from `tailMayOpenNote`'s tail open it by the pointer; note and `!typedOver` → `spoken`, `note.hear`, and `sendSaidPins()` when `liveInkSendWhenQuiet` (default true), inking is over and every pin in sight has only said words |
 | finishing | `onFinished` after `stopListening` or a new listening | — | dropped by identity, `LiveInk+Listening.swift` |
 | starting | microphone start fails after `finish()` | finishing | the failure is dropped with no `speechProblem` ([hand-11](plausible-findings-requests-to-live-ink.md#hand-11)) |
 

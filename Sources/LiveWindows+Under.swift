@@ -30,7 +30,7 @@ extension LiveWindows {
 
     /// `window(under:ordinary:)` in `windows`, the window list's entries front to back, where `own` is
     /// Vignette's pid and `ownTitled` its titled windows. A prompt of macOS's own is passed over: it
-    /// covers the window the person drew on until it is answered.
+    /// covers the window the person pointed at until it is answered.
     nonisolated static func window(under point: CGPoint, in windows: [[String: Any]], own: pid_t, ownTitled: Set<CGWindowID> = [],
                                    ordinary: Bool) -> Target? {
         for info in windows where !SystemPrompts.isPrompt(info) {

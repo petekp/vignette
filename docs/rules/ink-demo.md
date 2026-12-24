@@ -26,10 +26,9 @@ new look, and the next scene starts there.
 - With Reduce Motion, the camera cuts between the same framings, and each cut dissolves over
   `InkDemoMasthead.dissolve`. A dissolve moves nothing, so it keeps its length. With `ui.motion`
   at 0 and Reduce Motion off, as a script sets, the demo does not play.
-- The hold between the pen lifting and the note opening lasts live ink's own default
-  (`liveInkHoldSeconds`). Live ink's own light fills the loop (`LiveMarksLayer.fillHeld`), started
-  by `holdBegins` and faded by `holdEnds`. Keep those calls thin, so a change to the light shows
-  here unchanged.
+- The note opens `InkDemoScript.holding` (1.2 s) after the pen lifts, a time only the demo keeps. The demo
+  still shows a loop being drawn, which live ink no longer does: a press there places a comment pin
+  (`docs/live-ink-pins.md`).
 - Two parts live ink does not have yet are empty in the player: `focusBegins` and `focusEnds`
   (the focus that follows the circle), and `resultArrives` (the session's answer). Each will call
   live ink's own part; the masthead never draws its own copy.

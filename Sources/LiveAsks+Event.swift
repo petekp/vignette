@@ -36,7 +36,7 @@ extension LiveAsks {
         case replyRedrawn(Mark)
         /// More of ask `for`'s answer, or its failure's note, came on the screen.
         case answerShown(Set<Mark.ID>, for: Ask.ID)
-        /// An answer's × or the Esc that closes it. It finishes the answer's marks, and the marks the ask is about, erased or
+        /// An answer's × or the Esc that closes it. It finishes the answer's marks, and the marks the ask is about, removed or
         /// not, that no other ask is about. The ask ends, and the responder's turn stops when it was
         /// this ask's.
         case dismissed(Ask.ID)

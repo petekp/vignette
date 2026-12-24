@@ -95,7 +95,7 @@ final class CodexDriver: ResponderDriver {
     nonisolated static func problem(_ availability: LiveResponder.Availability) -> String? {
         switch availability {
         case .checking, .ready: nil
-        case .notInstalled: "Vignette couldn't find Codex. You can send your ink to a session."
+        case .notInstalled: "Vignette couldn't find Codex. You can send your comments to a session."
         case .signedOut: signedOut
         }
     }
