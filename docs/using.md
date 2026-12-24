@@ -200,73 +200,114 @@ covers changing it.
 
 ## Live ink
 
-Live ink lets you draw straight on your screen, over any app, without taking a screenshot. Setup's
-Live Ink page turns it on with Use Live Ink, then asks for its permissions. If you set up Vignette
-before it had live ink, Settings → Live Ink offers it once, with Turn On. You can also turn it on
-or off in Settings → Live Ink, or with Live Ink in the menu bar menu.
+Live ink lets you comment on any app, right where it is on your screen, and send the comment to an
+agent. You don't take a screenshot first. It is off until you turn it on, with Use Live Ink on setup's
+Live Ink page. If you set up Vignette before it had live ink, Vignette opens Settings → Live Ink once
+and offers it, with Turn On. You can also turn it on or off there, or with Live Ink in the menu bar
+menu.
 
-Hold Control and Option and draw. To use another pair, pick it under Hold to draw in Settings →
-Live Ink. A glowing ring follows the pointer while you hold the keys. A loop becomes an ellipse
-round what you circled, and any other stroke becomes an arrow. The line is ice blue over dark
-windows and deep blue over light ones. To erase a mark, click on it or inside its circle with the
-keys held. With no note, ask or answer open, Esc with the pointer on a mark erases them all, and so
-does turning live ink off.
+Live ink needs Accessibility to notice the keys you hold, and Screen Recording to see the window under
+your pins. Setup asks for both. macOS may ask you to reopen Vignette after you allow Screen Recording.
+Until live ink has them, the menu bar menu offers to allow each one.
 
-Marks you draw on a window move with it, hide behind windows in front of it, and go when it closes.
-Ink on no window stays where it is on the screen, on the Space you drew it on. All your marks are
-gone when Vignette quits. Screenshots, recordings and screen sharing show them as you see them. To
-capture a window with Cmd+Shift+4 and Space, point at the window beside a mark. Menus, the Dock and floating windows cover
-them until you hold the keys again.
+To make a comment:
 
-While you hold the keys, a click draws instead of reaching the app under it. Let go and every click
-works as usual. A shortcut that starts with Control and Option, such as a window manager's, still
-works: pressing its key ends the drawing. Live ink doesn't draw while the stack or the annotator is
-open. Esc while you hold the keys cancels the hold. What you drew and said in it goes, and nothing
-is sent.
+1. Hold Control and Option. A glowing ring follows the pointer.
+2. Click the spot you mean, or drag a box around an area. A pin with a number drops there, and a
+   comment field opens beside it.
+3. Type what you want to ask or change. You can keep holding the keys or let go of them. The field also
+   names who gets the comment, and [you can change that](#who-gets-your-comment).
+4. Press Return to send it.
 
-Like the double tap, live ink needs Accessibility. Until it has it, the menu bar menu offers
-Allow Accessibility for Live Ink…. It also needs Screen Recording to see the window under your
-ink. Until that is allowed, holding the keys says so beside the pointer, and the menu bar menu
-offers Allow Screen Recording for Live Ink….
+If Control and Option clash with another app, pick another pair of keys under Hold to comment in
+Settings → Live Ink.
 
-### Asking about your ink
+### Commenting on several things
 
-When you let go of the keys after drawing, a note opens beside your ink. Type a question, or
-nothing, and press Return: Claude or Codex looks at the windows your ink is on and answers on the
-screen. Its reply appears beside your ink as it's written, and its own marks draw themselves on, in
-its colour, pointing at what it means. A click anywhere else leaves the note where it hangs, with
-your ink, until you click back in. Esc closes it and erases the ink you have not asked about. Each
-Esc after that goes back one step. It cancels the ask under way, then closes the answer and the ink
-it was about, then erases every mark.
+Click or drag again while you hold the keys. Each place gets a pin of its own, and the field moves to
+the newest one. What you typed stays with its pin.
 
-Ask again with no new ink and it's a follow-up about the same thing. A new question replaces the
-last answer. Esc with the pointer on the ink goes back a step at a time, and its last step erases every
-mark and starts over. Erase an answer's mark or note as you erase your own.
+When you have written on one pin, Return goes to the next pin with no words. Once every pin has words,
+Return sends them together. The button in the field says which it will do: Next, or Send and how many.
+To send before every pin has words, let go of the keys and press Cmd+Return. The pins with no words are
+removed.
 
-The note's target starts where you are working. That is where you sent last: the session your last
-note went to, the agent your last note or reply went to while its answer is still on the screen, or
-a session you picked in Send's menu and sent to in the last 10 minutes. Otherwise, on a page your
-Mac serves from `localhost`, it is the one session working in the folder that serves the page. On
-Herdr's window, it is the session in Herdr's focused pane. Otherwise the note's target starts on the
-agent you used last, Claude or Codex. Click it, or press the Down arrow, to ask the other agent or
-to send your ink to one of your coding agent sessions instead: the picture goes as Send sends a
-drawing, and the session's reply comes back as a card. A note on your ink says whether it went.
+Letting go of the keys leaves your pins and the comment field on the screen. Hold them again to add a
+pin, or to click a pin you haven't sent and change its words.
 
-Claude answers through Claude Code, which must be installed and signed in, on your own Claude
-account, without your settings, plugins or tools. An ask costs about one to four cents. Without
-Claude Code, or signed out of it, the note starts on Codex or on a session, and Claude's row in its
-menu says why. Codex
-answers on its own ChatGPT sign-in, which you make once in Settings → Live Ink, and an ask counts
-toward your ChatGPT plan's usage limit. It also runs without your settings or tools. Each sees only
-the windows your ink is on, with their titles and URLs, and the note says so until your first ask.
+A pin on a window moves with that window, hides behind windows in front of it, and goes when the
+window closes. If it has words you haven't sent, it stays on the screen instead. No pin follows the page
+when you scroll. Turning live ink off or quitting Vignette removes every pin.
 
-### Speaking while you draw
+### Taking a pin back
 
-Turn on Speak while you draw, in Settings → Live Ink, and what you say while you hold
-the keys goes into the note. It needs the microphone and speech recognition, and your voice stays on
-this Mac. With Ask when you let go on, the note asks as you let go of the keys, once you have drawn
-something. Speak without drawing and the note opens by the pointer. Return then asks about the
-window under it.
+To remove one pin, open it, delete its words and press Return.
+
+Esc goes back one step each time you press it:
+
+- While you type in the comment field, Esc closes the field. A pin with no words goes with it.
+- With the field closed, Esc removes all the pins you haven't sent, with their words. Hold the keys or
+  point at one of those pins when you press it.
+- While Claude or Codex is answering, point at your pin and press Esc to stop it. Your pins come back
+  with their words, so you can change them and send them again.
+- After an answer, point at it and press Esc to close it. With several answers, the newest closes first.
+
+Every answer also has a × that shows when you point at it. It closes that answer, or stops Claude or
+Codex while it is still working.
+
+### Who gets your comment
+
+The comment field names who will get the comment. Press the Down arrow to pick someone else from a list,
+or let go of the keys and click the name. Tab and Shift+Tab step through the first few choices.
+
+Claude or Codex can answer right on the screen. The answer appears beside your pin as it's written, with
+marks of its own pointing at what it means. You can close it when you're done, and send other comments
+meanwhile. Each sees only the windows your pins are on, with their titles and URLs, or the desktop under
+a pin that is on no window.
+
+Or send the comment to one of your Claude Code, Codex or Antigravity sessions, so the agent that is
+working on the app can make the change. Your pins leave the screen and become a card in the corner.
+Don't send on the card takes the comment back in the first few seconds. The card says whether the
+comment arrived, and the session's reply comes back as a card too. Sessions reach
+Vignette as they do for [Send in the annotator](#the-annotator).
+
+The field starts on the session you last sent a comment to, or on the agent whose answer is still on the
+screen. A session you picked for Send in the annotator, and sent to in the last 10 minutes, counts too.
+Otherwise it looks at the window your pin is on:
+
+- On a page your Mac serves from `localhost`, it picks the session working in the folder that serves
+  the page, when there is just one.
+- On the window of Herdr, an app that runs coding agents in terminals, it picks the Claude Code session
+  in the focused pane.
+- Anywhere else, it picks Claude or Codex, whichever you used last.
+
+Claude answers through your own Claude Code, which must be installed and signed in. Each question costs
+about one to four cents. Codex answers on a ChatGPT sign-in of its own, which you make once in
+Settings → Live Ink. Each question counts toward your ChatGPT plan's usage limit. Both run without your
+settings, plugins or tools. If one of them can't answer, its row in the comment field's list says why.
+
+### Speaking your comment
+
+Turn on Speak while you comment in Settings → Live Ink, and what you say while you hold the keys goes
+into the comment. Your words go to the pin the field is on, so you can click one thing, talk about it,
+then click the next. Once you type, Vignette stops listening. Speaking needs the microphone and speech
+recognition, and your voice stays on this Mac.
+
+Ask when you let go starts on. With it, spoken comments go as you let go of the keys, once every pin has
+words. If you typed any of them, they wait for Return. If you stop a question that went this way with
+Esc, its pins go too.
+
+Speak without placing a pin and the field opens by the pointer. Return then asks about the window under
+it.
+
+### While you hold the keys
+
+A click places a pin instead of reaching the app under it. Let go and every click works as usual.
+
+A shortcut that starts with Control and Option, such as a window manager's, still works until you place
+or open a pin. After that, the keys you press go into the comment.
+
+Live ink doesn't start while the stack or the annotator is open.
 
 ## Screen recordings
 

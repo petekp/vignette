@@ -65,13 +65,14 @@ the Agents tab in Settings adds or removes it.
 
 ### Live ink
 
-Hold Control and Option and draw right on your screen, over any app, without taking a screenshot.
-A loop becomes a circle around what you meant, and any other stroke an arrow. Marks you draw on a
-window move with it.
+Comment on any app, right where it is on your screen, without taking a screenshot. Hold Control and
+Option, then click a spot or drag a box around an area. A numbered pin drops there and a comment field
+opens beside it. Type what you want to ask or change and press Return. Pin several things and they go
+together.
 
-Let go and a note opens beside your ink. Ask a question and Claude or Codex answers on the screen,
-with marks of its own pointing at what it means. It sees only the windows you drew on. Or send your
-ink to a Claude Code, Codex or Antigravity session, as Send sends a drawing.
+Claude or Codex answers on the screen, with marks of its own pointing at what it means. It sees only
+the windows your pins are on. Or send your comments to a Claude Code, Codex or Antigravity session, as
+Send sends a drawing.
 
 Live ink is off until you turn it on. Setup offers it, and so does Settings once if you set up an
 earlier version. It needs Accessibility and Screen Recording. An ask to Claude goes through your own

@@ -39,11 +39,11 @@ open -g vignette://requests                   # list the open screenshot request
 open -g "vignette://comments?file=~/Dropbox/Screenshots/x.png"  # write the card's pins and comments to a JSON file: [comments] ok <name> pins=<n> comments=<n> file=<path>
 open -g "vignette://reply?file=<envelope>"    # an agent's reply to a screenshot request; only the skill's reply helper sends it
 open -g vignette://restore-apple-defaults     # put Apple's screencapture defaults back
-open -g vignette://live-ink-clear             # erase every live ink mark
-open -g "vignette://live-ink-stroke?points=100,100;300,120"  # draw a live ink stroke as if by hand (needs "debug": true)
+open -g vignette://live-ink-clear             # take every live ink pin and answer off the screen
+open -g "vignette://live-ink-stroke?points=100,100;300,120"  # drag a live ink area from the first point to the last, as if by hand; one point places a pin, or opens the one there (needs "debug": true)
 open -g vignette://live-ink-chord-down       # hold the live ink chord down, as if by hand (needs "debug": true)
-open -g vignette://live-ink-chord-up         # let go of it: with ink drawn while it was down, the note opens (needs "debug": true)
-open -g "vignette://live-ink-ask?message=is%20this%20right"  # ask about the live ink, as Return in its note does (needs "debug": true)
+open -g vignette://live-ink-chord-up         # let go of it; the pins and the comment field stay (needs "debug": true)
+open -g "vignette://live-ink-ask?message=is%20this%20right"  # write on the open or newest live ink pin and send, as Cmd+Return in the comment field does (needs "debug": true)
 open -g vignette://tweaks                     # live UI tweaks panel (needs "debug": true)
 open -g vignette://intro-lab                  # the Intro Lab, for the intro into the menu bar icon (needs "debug": true)
 open -g vignette://setup-lab                  # the Setup Lab, to run setup as a new person sees it (needs "debug": true)
