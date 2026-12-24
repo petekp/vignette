@@ -13,7 +13,7 @@ import ScreenCaptureKit
 @MainActor
 enum InkGel {
     static let metal: (device: MTLDevice, queue: MTLCommandQueue, field: MTLRenderPipelineState, nearest: MTLDepthStencilState,
-                       light: MTLRenderPipelineState)? = {
+                       light: MTLRenderPipelineState, pieces: MTLRenderPipelineState)? = {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
               let library = try? device.makeDefaultLibrary(bundle: Bundle(for: PinGel.self)) else { return nil }
         let field = MTLRenderPipelineDescriptor()
@@ -25,16 +25,21 @@ enum InkGel {
         light.vertexFunction = library.makeFunction(name: "gelFieldVertex")
         light.fragmentFunction = library.makeFunction(name: "gelLight")
         light.colorAttachments[0].pixelFormat = .bgra8Unorm
+        let pieces = MTLRenderPipelineDescriptor()
+        pieces.vertexFunction = library.makeFunction(name: "gelPieceVertex")
+        pieces.fragmentFunction = library.makeFunction(name: "gelPieceLight")
+        pieces.colorAttachments[0].pixelFormat = .bgra8Unorm
         let nearest = MTLDepthStencilDescriptor()
         nearest.depthCompareFunction = .less
         nearest.isDepthWriteEnabled = true
         guard let fieldState = try? device.makeRenderPipelineState(descriptor: field),
               let lightState = try? device.makeRenderPipelineState(descriptor: light),
+              let pieceState = try? device.makeRenderPipelineState(descriptor: pieces),
               let depthState = device.makeDepthStencilState(descriptor: nearest) else {
             Log.write("[live-ink] error gel pipelines did not build")
             return nil
         }
-        return (device, queue, fieldState, depthState, lightState)
+        return (device, queue, fieldState, depthState, lightState, pieceState)
     }()
 
     /// The field's distance and half width, then a box's shimmer phase and tint or live ink's length
@@ -156,7 +161,7 @@ enum InkGel {
 
     /// Encodes the field pass and the light pass of `draws`, the vertex buffers of one layer's shapes,
     /// into `commands`, drawing into `drawable`. `palette` holds a rounded box's light and deep colours
-    /// in pairs (`BoxTint` in InkGel.metal).
+    /// in pairs (`BoxTint` in InkGelLight.h).
     static func encode(_ draws: [(buffer: MTLBuffer, start: Int, count: Int)], uniforms: Uniforms,
                        targets: (field: MTLTexture, depth: MTLTexture), into drawable: CAMetalDrawable, commands: MTLCommandBuffer,
                        palette: [SIMD4<Float>] = []) -> Bool {

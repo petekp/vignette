@@ -37,8 +37,8 @@ final class EditorPins {
     var edgesStepped: (() -> Void)?
     /// The areas' outlines and handles, a surface of their own under the teardrops, so a rod running
     /// along a teardrop's edge passes under it rather than joining it.
-    private let areaGel = PinGel(scale: 2, name: "areas", bordered: true)
-    private let gel = PinGel(scale: 2, name: "teardrops", bordered: true)
+    private let areaGel: PinGel
+    private let gel: PinGel
     private var drops: [Pin.ID: PinLayer] = [:]
     private var clusters: [[Pin.ID]: PinLayer] = [:]
     /// The white squares in the middle of an area pin's corner handles.
@@ -97,8 +97,10 @@ final class EditorPins {
         }
     }
 
-    init(clipped: Bool = true) {
+    init(clipped: Bool = true, inPieces: Bool = false) {
         self.clipped = clipped
+        areaGel = PinGel(scale: 2, name: "areas", bordered: true, inPieces: inPieces)
+        gel = PinGel(scale: 2, name: "teardrops", bordered: true, inPieces: inPieces)
         handleCores.shadowColor = CGColor(gray: 0, alpha: 1)
         handleCores.shadowOffset = .zero
         underRings.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]

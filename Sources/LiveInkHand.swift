@@ -502,11 +502,9 @@ final class InkMarkLayer: CALayer, GelLayer {
         let before = gel.frame
         change()
         let resized = gel.frame != before
-        guard !byClock, drawing || (resized && hasDrawn), isVisible,
-              let frame = encode(at: CACurrentMediaTime(), time: InkClock.shared.time) else { return }
-        frame.commands.commit()
-        frame.commands.waitUntilScheduled()
-        frame.drawable.present()
+        guard !byClock, drawing || (resized && hasDrawn), isVisible, let commands = InkGel.metal?.queue.makeCommandBuffer(),
+              let drawable = encode(at: CACurrentMediaTime(), time: InkClock.shared.time, into: commands) else { return }
+        GelDrawable.show([drawable], drawnBy: commands)
     }
 
     /// Draws a short line once, out of sight, so the first gel a person sees does not wait for Metal
@@ -516,7 +514,9 @@ final class InkMarkLayer: CALayer, GelLayer {
         let layer = InkMarkLayer(scale: scale)
         let line = InkHand.Stroke(points: [CGPoint(x: 0, y: 0), CGPoint(x: 30, y: 4), CGPoint(x: 60, y: 0)], widths: [1, 1, 1])
         layer.showPen(line, settled: 0, longest: .greatestFiniteMagnitude, markStyle: Settings.shared.data.ui.markStyle)
-        layer.encode(at: CACurrentMediaTime(), time: InkClock.shared.time)?.commands.commit()
+        guard let commands = InkGel.metal?.queue.makeCommandBuffer(),
+              layer.encode(at: CACurrentMediaTime(), time: InkClock.shared.time, into: commands) != nil else { return }
+        commands.commit()
     }
 
     /// A copy in `markStyle`'s person colour, as the done state's green.
@@ -754,9 +754,7 @@ final class InkMarkLayer: CALayer, GelLayer {
         return false
     }
 
-    /// Encodes a drawing of the gel at `now`, its material at `time`, for the clock to commit and
-    /// present with the others.
-    func encode(at now: CFTimeInterval, time: CFTimeInterval) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
+    func encode(at now: CFTimeInterval, time: CFTimeInterval, into commands: MTLCommandBuffer) -> GelDrawable? {
         guard let metal = InkGel.metal, var shape, gel.bounds.width > 0, gel.bounds.height > 0 else { return nil }
         needsGel = false
         var headGrown: CGFloat = 1
@@ -774,7 +772,7 @@ final class InkMarkLayer: CALayer, GelLayer {
         if targets.map({ $0.field.width != width || $0.field.height != height }) ?? true {
             targets = InkGel.targets(width: width, height: height, device: metal.device)
         }
-        guard let built, let targets, let drawable = gel.nextDrawable(), let commands = metal.queue.makeCommandBuffer() else { return nil }
+        guard let built, let targets, let drawable = gel.nextDrawable() else { return nil }
         hasDrawn = true
         var uniforms = InkGel.uniforms(ui, size: gel.drawableSize, scale: contentsScale, time: time, override: override, deepness: colour)
         uniforms.offset = SIMD4(Float((gel.frame.minX - built.origin.x) * contentsScale), Float((gel.frame.minY - built.origin.y) * contentsScale), 0, 0)
@@ -790,7 +788,7 @@ final class InkMarkLayer: CALayer, GelLayer {
 
         guard InkGel.encode(built.draws.map { ($0.buffer, $0.start, $0.count) }, uniforms: uniforms, targets: targets,
                             into: drawable, commands: commands) else { return nil }
-        return (commands, drawable)
+        return .metal(drawable)
     }
 
     /// The vertices of `shape`. The pen's settled start is laid out once, from this layer's own origin,
@@ -904,7 +902,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     private var reach: CGFloat { holdFills.isEmpty ? Self.reach : max(Self.reach, HoldFillBand.reach(Settings.shared.data.ui)) }
 
     /// How far the glow and the shadow show past the line, in points: where the falloffs in
-    /// `gelLight` (`InkGel.metal`) drop below one step of an 8-bit colour at their strongest.
+    /// `lit` (`InkGelLight.h`) drop below one step of an 8-bit colour at their strongest.
     private static var reach: CGFloat {
         let ui = Settings.shared.data.ui
         let radius = ui.inkGelGlowRadius

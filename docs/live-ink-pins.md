@@ -11,9 +11,18 @@ one yet: today the person's strokes are still ink (`docs/live-ink-inking.md`).
   placed on. That is decided once. Decided again on each move, a teardrop would flip as its window is
   dragged past the screen's edge.
 - Each pin has its own `LivePinLayer` in its mark's layer, so it fades, thinks and leaves alone. The
-  teardrop is the editor's gel (`docs/rules/pin-gel.md`) and the area's outline is flat, in the gel's
-  colour and with its white border (`docs/live-pin-cost-2026-12-23.md`). Two pins that overlap stay two
-  teardrops: live ink makes no clusters.
+  teardrop and the area's outline are the editor's gel (`docs/rules/pin-gel.md`). Two pins that overlap
+  stay two teardrops: live ink makes no clusters.
+- The gel is kept in pieces (`PinGelPieces`). A Metal layer over a whole area took 100 MB for one of
+  1500 x 1000 pt, nearly all of it empty. Only the band along the edge has a picture, cut into pieces that
+  never overlap, each shown by a layer of its own. The shader works out a rounded box's field where the
+  editor's gel reads it from a texture, and draws the same picture (`docs/live-pin-cost-2026-12-23.md`).
+- A picture on show is never drawn into, and neither is one the window server still reads
+  (`IOSurface.isInUse`). When none is free, the pieces stay where they show and the clock's next tick
+  draws them.
+- A drag that lengthens an area makes room for the longest one at once, so its later steps make no
+  picture. That room goes 1 s after the area last changed, and the pictures not on show 1 s after the last
+  drawing.
 - Its edge is chosen from the screen behind it (`InkBackdrop.brightness(around:reading:)`), as ink's
   colour is. It is chosen as the pin first shows, when the screen is read again, and when its window comes
   to rest (`LiveWindows.Tracked.moved`). Choosing it redraws the pin, so it is not chosen while a window

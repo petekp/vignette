@@ -19,7 +19,7 @@ The names in brackets are `// MARK:` sections.
 | Inking over an open menu: the event tap, closing the menu before the note | `LiveInkTap.swift`, `LiveMenus.swift`, `LiveInk+Inking.swift` |
 | What a stroke becomes, and erasing | `InkStroke.swift`, `LiveInk.swift` (Strokes) |
 | How the person's ink looks, its settling onto its shape, and its colour fading as what is behind it changes | `LiveInkHand.swift`, `InkSettle.swift`, `InkColourFade.swift` |
-| A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift` |
+| A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift`, `PinGelPieces.swift` (its picture, in pieces) |
 | How an agent's shapes look | `LiveInkLight.swift` |
 | The note: opening, placing, sending, handing over to the conversation | `LiveInk.swift` (Asking), `LiveNotePopover.swift`, `LiveAnswerLayout.noteHang`, `WindowRemoval.swift` |
 | The wait before ink joins its note, the light along it, and taking pending ink back | `LiveInkHold.swift`, `LiveInk+Hold.swift`, `LiveInkHoldFill.swift` |
