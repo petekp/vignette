@@ -47,14 +47,20 @@
 - Everything is read from the time a frame will be on screen: the sheet's shape (`PeelRun`), its place
   over a moving slot (`PeelPlace`), and how far others have moved. A late frame then shows where the
   sheet should be, not where a late start left it. Do not step any of it forward by hand.
+- The sheets' frames do not wait for the main thread (`docs/adr/0045-a-peeling-cards-frames-do-not-wait-for-the-main-thread.md`).
+  `PeelPlayer` draws them on `PeelRenderer.frames`, asked by a display link on a thread of its own, from
+  the last `PeelScene` the main thread gave it. So whatever changes a sheet, its picture, the column's fade or the
+  layer's area must end in `PeelStage.play` or `tell`, or the frames go on showing what was there before.
+- `PeelStage` follows the refreshes on the main thread too, for what the stack does. A change of the
+  stack that must reach the screen with a frame is a `PeelPlayer.Change`. Its frame goes back to the main thread,
+  and no sheet gets another frame until Core Animation has sent both.
 - A delete builds nothing on the main thread, except a badge that has no picture yet. SwiftUI draws a
   badge only there, in 1.5 to 2 ms and up to 13 ms for the first, so the stack makes the badges in view
   one at a time once every card has stopped, about a second after the last change (`badgeRest`). Any new
   change stops them and starts the wait again. A card deleted sooner has its badge drawn by the delete. The pipelines are built when the app starts, and the
   shadow textures when the stack opens (`PeelStage.ready`). The textures go with the drawing memory
   after each run of sheets, and the next run makes them again off the main thread. Pictures, meshes and textures are made
-  off the main thread (`PeelMaterials`), and frames are drawn on `PeelRenderer.frames`, so a wait for
-  a drawable never holds the main thread.
+  off the main thread (`PeelMaterials`), and a wait for a drawable never holds the main thread.
 - The card and its sheet change places in one transaction. The sheet is drawn flat over the card and
   waits until the display has shown it, and only then does the card stop drawing. On the way back the card draws
   again under the flat sheet, which goes some frames later. The flat sheet therefore has to match the
@@ -65,18 +71,22 @@
   refresh's frame is on its way, and none in a refresh where the gaps start to close. So an
   Undo opens its slots, starts the motion, shows the selection and builds the cards in turn
   (`ThumbnailController.reopen`). Put new work on it instead of adding to a frame that has some.
-- A refresh draws one frame. A sheet laid down while refreshes are followed waits for the next one.
-- The display link runs only while a sheet is in the air or a piece waits, at the display's highest
+- A refresh draws one frame, and none when nothing in it has changed. A sheet laid down while refreshes are followed waits for the next one.
+- The display links run only while a sheet is in the air or a piece waits, at the display's highest
   rate. The last frame goes with the last sheet, even while pieces wait. Half a second after the last sheet the drawing memory goes (`releaseMemory`).
   `PeelStackTests` checks that many deletes leave the GPU's memory where it started.
 - The folder's listing after a delete is handled on the main thread while the sheet moves
-  (`FolderWrites.listed`). With a thousand drawings it has to stay under 2 ms, so the watcher's queue
-  makes its names and keys native Swift strings, which compare without a call into Foundation, and the sweep
-  looks for a file's name in the listing before it does anything slower. Do not compare a bridged
-  `NSString` there. A pass over 8 ms logs `[main] slow inventory`.
+  (`FolderWrites.listed`). The sheets wait for it only while a frame is on its way through the main thread, but the column always does. With a thousand drawings it has to stay under 2 ms, so the watcher's queue
+  makes its names and keys native Swift strings, which compare without a call into Foundation. The sweep and the requests'
+  `prune` look for a file's name in the listing before they do anything slower. Do not compare a bridged
+  `NSString` there, and do not walk every reply once for each request. A pass over 8 ms logs `[main] slow inventory`.
 - Each run of sheets logs one `[peel]` line. `start-ms`, `made-ms` and `covered-ms` count from the delete to
   the first moving frame, to the sheets being made and to the display showing them flat. `frames`, `late`
   and `longest-ms` are the sheets' frames, and `column`, `column-late` and `column-longest-ms` those of the cards that move.
+  A frame counts as late only when the one before it was still moving.
+  `behind-ms` is how long after the refresh it was drawn for a frame was shown, without the frames that go through the main thread.
+  The display adds a steady part of its own, about the `min`. A mean about a refresh above it means frames wait in line, which `late` does not show.
+  A line that forms at the start raises the `min` too, so compare the `min` between peels as well.
   `late-at` and `column-late-at` give each late frame's clock time and gap, to read beside the log's other
   lines. The column's frames are counted when SwiftUI draws them, not when the display shows them. The line ends with the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and
   the line says `frames=0`, so read it only from an unlocked one.

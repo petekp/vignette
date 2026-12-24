@@ -393,7 +393,7 @@ final class ScreenshotRequests {
     /// and calls no callbacks: the cards are going too. A send with no answer by then stays
     /// uncertain, as a call that did not answer always is.
     func releaseHeld(waitingUpTo limit: TimeInterval = 2) {
-        let outcomes = Outcomes()
+        let outcomes = SubmissionOutcomes()
         let group = DispatchGroup()
         var handedOver: [String] = []
         for case .submit(let id, let line, _) in sendGrace.handle(.quit) {
@@ -413,14 +413,6 @@ final class ScreenshotRequests {
             Log.write("[send] error uncertain released at quit: no answer in \(Int(limit * 1000))ms for \(missing.joined(separator: ","))")
         }
         for (id, outcome) in outcomes.all { _ = recordOutcome(outcome, for: id) }
-    }
-
-    /// The answers that came back from `releaseHeld`'s submissions, written by their queues.
-    private final class Outcomes: @unchecked Sendable {
-        private let lock = NSLock()
-        private var answers: [String: SubmissionOutcome] = [:]
-        func set(_ id: String, _ outcome: SubmissionOutcome) { lock.lock(); answers[id] = outcome; lock.unlock() }
-        var all: [String: SubmissionOutcome] { lock.lock(); defer { lock.unlock() }; return answers }
     }
 
     // MARK: Accepting a reply
@@ -692,14 +684,15 @@ final class ScreenshotRequests {
     /// Deletes the folders of requests cleared more than `clearedKept` ago, dated by `request.json`,
     /// which clearing rewrites. Published replies need current proof of absence at their recorded location.
     func prune(now: Date = Date(), inventory: ScreenshotWatcher.Inventory? = nil) {
+        let byRequest = Dictionary(grouping: replies.values, by: \.requestID)
         for record in requests.values where record.status == .cleared {
             guard let remembered = clearedFolders.clearedOn(record.id),
                   now.timeIntervalSince(remembered) > Self.clearedKept else { continue }
-            let own = replies.values.filter { $0.requestID == record.id }
+            let own = byRequest[record.id] ?? []
             guard !own.contains(where: { $0.needsOutputCleanup == true }) else { continue }
             guard !own.contains(where: { reply in
                 guard reply.stage == .published else { return false }
-                guard let inventory, let url = reply.publishedURL,
+                guard let inventory, !inventory.names.contains(reply.publishedName), let url = reply.publishedURL,
                       publishedAt[reply.id, default: 0] <= inventory.observedAt else { return true }
                 return !inventory.confirmsAbsence(of: url)
             })

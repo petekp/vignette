@@ -5,7 +5,7 @@ import QuartzCore
 final class PeelFrames: @unchecked Sendable {
     let gpuTimes = GPUTimes()
     private let lock = NSLock()
-    private var shown: [CFTimeInterval] = []
+    private var shown: [(time: CFTimeInterval, moves: Bool, behind: CFTimeInterval?)] = []
     /// The first delete of the run, its sheets being made, the display showing them flat, and the first moving frame.
     @MainActor private var asked: CFTimeInterval?
     @MainActor private var madeAt: CFTimeInterval?
@@ -17,9 +17,10 @@ final class PeelFrames: @unchecked Sendable {
 
     @MainActor init(isOver: Bool = false) { self.isOver = isOver }
 
-    func add(_ time: CFTimeInterval) {
+    /// The display showed a frame. `due` is the refresh it was drawn for, or nil when it had to wait for the main thread. `moves` says the next one looks different, so it has to follow at once.
+    func add(_ time: CFTimeInterval, due: CFTimeInterval?, moves: Bool) {
         guard time > 0 else { return }
-        lock.withLock { shown.append(time) }
+        lock.withLock { shown.append((time, moves, due.map { time - $0 })) }
     }
 
     @MainActor func ask() { asked = asked ?? CACurrentMediaTime() }
@@ -54,14 +55,16 @@ final class PeelFrames: @unchecked Sendable {
         }
     }
 
-    /// `start-ms= made-ms= covered-ms= moving-at= frames= late= longest-ms= late-at= column= column-late= column-longest-ms= column-late-at=`.
-    /// The first three are counted from the delete. Each late frame has the clock time it came at and its gap, as `15:08:06.172/16.7`.
+    /// `start-ms= made-ms= covered-ms= moving-at= frames= late= longest-ms= late-at= behind-ms min= mean= max= column= column-late= column-longest-ms= column-late-at=`.
+    /// The first three are counted from the delete, and `behind-ms` from the refresh a frame was drawn for to when it was shown. Each late frame has the clock time it came at and its gap, as `15:08:06.172/16.7`.
     @MainActor func summary(period: CFTimeInterval) -> String {
-        let sheets = Count(lock.withLock { shown.sorted() }, period: period)
+        let shown = lock.withLock { shown.sorted { $0.time < $1.time } }
+        let sheets = Count(shown.map(\.time), follows: shown.map(\.moves), period: period)
         let cards = Count(column.map(\.time), follows: column.map(\.moves), period: period)
+        let behind = shown.compactMap(\.behind), mean = behind.isEmpty ? 0 : behind.reduce(0, +) / Double(behind.count)
         let since = { [asked] (time: CFTimeInterval?) in time.flatMap { time in asked.map { String(Int(((time - $0) * 1000).rounded())) } } ?? "-" }
         return "start-ms=\(since(movingAt)) made-ms=\(since(madeAt)) covered-ms=\(since(coveredAt)) moving-at=\(movingAt.map(Self.clock) ?? "-") "
-            + "\(Self.text(sheets, "frames", "")) \(Self.text(cards, "column", "column-"))"
+            + "\(Self.text(sheets, "frames", "")) \(String(format: "behind-ms min=%.1f mean=%.1f max=%.1f", (behind.min() ?? 0) * 1000, mean * 1000, (behind.max() ?? 0) * 1000)) \(Self.text(cards, "column", "column-"))"
     }
 
     private static func text(_ count: Count, _ name: String, _ prefix: String) -> String {

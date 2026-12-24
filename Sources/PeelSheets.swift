@@ -41,6 +41,10 @@ struct PeelSheets {
 
         /// Its card's place in the column stays empty for it.
         fileprivate func holdsSlot(at now: TimeInterval) -> Bool { phase == .covering || (phase == .moving && run.holdsSlot(at: now)) }
+
+        fileprivate func isMoving(at now: TimeInterval) -> Bool {
+            (phase == .moving && !run.hasEnded(at: now)) || place.isMoving(at: now) || width.isMoving(at: now)
+        }
     }
 
     /// What a sheet looks like at one moment.
@@ -83,6 +87,13 @@ struct PeelSheets {
     var isCovering: Bool { sheets.contains { $0.phase == .covering } }
 
     func holdsSlot(at now: TimeInterval) -> Bool { sheets.contains { $0.holdsSlot(at: now) } }
+
+    /// A frame after `now` looks different.
+    func isMoving(at now: TimeInterval) -> Bool { sheets.contains { $0.isMoving(at: now) } }
+
+    /// The sheets a frame at `now` shows, from the lowest. One whose way ended before `step` heard of it is
+    /// gone, or flat on its slot, already.
+    func shown(at now: TimeInterval) -> [Sheet] { fromLowest.filter { !($0.phase == .moving && $0.run.isLeaving && $0.run.hasEnded(at: now)) } }
 
     func sheet(of key: ScreenshotKey) -> Sheet? { sheets.first { $0.key == key } }
 
@@ -216,7 +227,8 @@ struct PeelSheets {
             guard duration > 0 else { return rest }
             return Tween.spring(value: value, velocity: 0, target: rest, omega: Tween.omega(swiftUI: duration), dt: now - sheet.start).value
         }
-        guard sheet.phase == .moving else {
+        let hasLanded = sheet.phase == .moving && !sheet.run.isLeaving && sheet.run.hasEnded(at: now)
+        guard sheet.phase == .moving, !hasLanded else {
             let flat = sheet.phase == .covering
             return Look(shape: sheet.run.path.shape(at: 0), place: place, scale: width * (flat ? sheet.scale : 1), dim: flat ? sheet.dim : 0,
                         castsShadow: false, touching: false, loose: 0)

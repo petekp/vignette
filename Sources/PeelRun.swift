@@ -151,6 +151,9 @@ struct PeelPlace {
 
     func at(_ now: TimeInterval) -> SIMD2<Double> { state(at: now).place }
 
+    /// Still on its way: after twice the spring's duration it is within a hundredth of a point.
+    func isMoving(at now: TimeInterval) -> Bool { duration > 0 && now - since < 2 * duration }
+
     mutating func move(to target: SIMD2<Double>, over duration: Double, at now: TimeInterval) {
         guard target != self.target else { return }
         (start, speed) = state(at: now)
