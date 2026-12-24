@@ -234,7 +234,7 @@ extension UndoTimelineTests {
         XCTAssertEqual(undoTitle, "Undo Open Drawing")
     }
 
-    private func waitOutPatience() { RunLoop.main.run(until: Date().addingTimeInterval(timeline.patience * 3)) }
+    private func waitOutPatience() { runTheMainQueueBlocksDue(within: timeline.patience * 3) }
 
     func testKeysPressedWhileADeleteStallsAreDroppedWithOneBeepAndUndoWorksOnceItHasGone() {
         stack("a.png", "b.png", "c.png")
@@ -413,7 +413,7 @@ extension UndoTimelineTests {
         RunLoop.main.run(until: pressed.addingTimeInterval(0.5))
         finishMove()
         XCTAssertEqual(beeps, 0)
-        RunLoop.main.run(until: pressed.addingTimeInterval(1.25))
+        runTheMainQueueBlocksDue(within: max(0, pressed.addingTimeInterval(1.25).timeIntervalSinceNow))
         XCTAssertEqual(beeps, 1)
     }
 }

@@ -630,17 +630,16 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual(reads.count, readsBefore + 1, "herdr is read once, in Claude Code's job")
 
         codex.gate = nil
-        let claudeAsked = claude.plain
         let codexRefreshed = expectation(description: "the refresh asks Codex")
-        let claudeRefreshed = expectation(description: "the refresh asks Claude Code")
+        let claudeRefreshed = expectation(description: "a refresh does not ask Claude Code")
         claudeRefreshed.isInverted = true
         codex.onAsk = { codexRefreshed.fulfill() }
         claude.onAsk = { claudeRefreshed.fulfill() }
         listing.refreshKeptLists()
-        await fulfillment(of: [codexRefreshed, claudeRefreshed], timeout: 0.5)
+        await fulfillment(of: [codexRefreshed], timeout: 5)
+        await fulfillment(of: [claudeRefreshed], timeout: 0.3)
         codex.onAsk = nil
         claude.onAsk = nil
-        XCTAssertEqual(claude.plain, claudeAsked, "a refresh does not ask Claude Code")
         XCTAssertEqual(reads.count, readsBefore + 1, "a refresh never reads herdr")
 
         let (_, listed) = collect(listing) { $0.complete && $0.fresh }

@@ -84,6 +84,7 @@ final class EditorPinPopoverTests: XCTestCase {
         defer { Settings.shared.update { $0.ui.motion = 1 } }
         let popover = try openPin(comments: ["First"])
         Settings.shared.update { $0.ui.motion = 1 }
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so the comment changes sides at once")
         func teardrop() throws -> NSRect {
             let drop = try XCTUnwrap(view.core.pinPlacement.drops.first { $0.id == popover.pin })
             return window.convertToScreen(view.convert(drop.square.applying(view.toView), to: nil))
