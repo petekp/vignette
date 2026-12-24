@@ -85,7 +85,7 @@ final class UndoTimeline {
     /// `column` the stack as it was before.
     func stitched(_ stitch: Screenshot, takenOut: [Screenshot], column: [ScreenshotKey]) {
         let column = column.map(file(named:)), pieces = takenOut.map { file(named: $0.key) }
-        record(.stitch, .unstitch(stitch: newFile(stitch.key), pieces: pieces, column: column))
+        record(.stitch, .unstitch(stitch: newStitch(stitch.key), pieces: pieces, column: column))
     }
 
     // MARK: The annotator
@@ -351,8 +351,7 @@ final class UndoTimeline {
     /// changed since, or it can't open.
     func reopen(_ shown: Shown) -> String? {
         let file = shown.file, name = file.key.name
-        guard isInFolder(file) else { return "\(name) is not in the folder" }
-        guard shown.identity == nil || files.identity(file.shot) == shown.identity else { return "\(name) has changed since" }
+        if let why = whyLost(file, since: shown.identity) { return why }
         asked = .open(file)
         guard cards.draw(file.key) else {
             asked = nil

@@ -7,9 +7,6 @@ struct PeelPace: Equatable {
     var returning = 1.0
     /// How much of a card is unstuck when the others may move.
     var lift = 1.0
-    /// How long the column takes to close the gaps, and to make room for a sheet on its way back.
-    var close = 0.22
-    var room = 0.14
 
     init() {}
 
@@ -17,8 +14,6 @@ struct PeelPace: Equatable {
         leaving = PeelPath.peelSeconds / max(ui.peelDuration, 0.01)
         returning = PeelReturn.pressSeconds / max(ui.peelUndoDuration, 0.01)
         lift = ui.peelLift
-        close = ui.peelCloseDuration
-        room = ui.peelRoomDuration
     }
 }
 
@@ -148,8 +143,7 @@ struct PeelPlace {
 
     private func state(at now: TimeInterval) -> (place: SIMD2<Double>, speed: SIMD2<Double>) {
         guard duration > 0 else { return (target, speed) }
-        // SwiftUI's critically damped spring, which moves the cards.
-        let omega = 2 * Double.pi / duration, passed = max(0, now - since)
+        let omega = Tween.omega(swiftUI: duration), passed = max(0, now - since)
         let x = Tween.spring(value: start.x, velocity: speed.x, target: target.x, omega: omega, dt: passed)
         let y = Tween.spring(value: start.y, velocity: speed.y, target: target.y, omega: omega, dt: passed)
         return (SIMD2(x.value, y.value), SIMD2(x.velocity, y.velocity))

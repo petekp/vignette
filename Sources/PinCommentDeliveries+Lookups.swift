@@ -3,10 +3,15 @@ import Foundation
 // MARK: What the holds and deliveries say about a comment or a pin
 
 extension CommentDeliveries {
+    /// The live lines about `file` that reached a session or may have: all but the failed ones.
+    func unfailedLines(on file: ScreenshotKey) -> [Delivery] {
+        deliveries.filter { $0.file == file.path && $0.status != .failed }
+    }
+
     /// The pins on `file` that a line took, or is holding, a comment of to a session. A draft pin whose
     /// tag is held counts only with `countingTags`: its posts go only for the tag.
     func sharedPins(on file: ScreenshotKey, countingTags: Bool) -> Set<Pin.ID> {
-        let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }.flatMap(\.pins)
+        let sent = unfailedLines(on: file).flatMap(\.pins)
         let held = holds.values.filter { $0.file == file }.flatMap { hold in
             countingTags ? hold.changes.items.map(\.change.pin) : hold.changes.sharedPins
         }
@@ -20,7 +25,7 @@ extension CommentDeliveries {
 
     /// The comments on `file` that any session has, may have, or gets when its wait ends.
     func heardComments(on file: ScreenshotKey) -> Set<UUID> {
-        let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }.flatMap(\.comments)
+        let sent = unfailedLines(on: file).flatMap(\.comments)
         return Set(sent + holds.values.filter { $0.file == file }.flatMap(\.changes.comments))
     }
 
@@ -31,7 +36,7 @@ extension CommentDeliveries {
     /// The comment ids on `file` that `session` has, may have, or gets when its wait ends: every
     /// delivery to it but a failed one, and its held changes.
     func known(on file: ScreenshotKey, to session: AgentAddress) -> Set<UUID> {
-        let sent = deliveries.filter { $0.file == file.path && $0.address == session && $0.status != .failed }.flatMap(\.comments)
+        let sent = unfailedLines(on: file).filter { $0.address == session }.flatMap(\.comments)
         let held = holds.values.filter { $0.file == file && $0.destination.address == session }.flatMap(\.changes.comments)
         return Set(sent + held)
     }
@@ -49,7 +54,7 @@ extension CommentDeliveries {
 
     /// The session `comment` last went to, when it tagged that session as the person's hand pick.
     private func pickedSession(of comment: UUID, on pin: Pin.ID, in file: ScreenshotKey) -> AgentAddress? {
-        let lines = deliveries.filter { $0.file == file.path && $0.status != .failed && $0.carries(comment) }
+        let lines = unfailedLines(on: file).filter { $0.carries(comment) }
         guard let session = lines.last?.address, lines.contains(where: { $0.address == session && $0.picks?[pin] != nil }) else { return nil }
         return session
     }
@@ -59,7 +64,7 @@ extension CommentDeliveries {
     private func pickedSession(of pin: Pin.ID, on file: ScreenshotKey) -> AgentAddress? {
         let held = holds.values.filter { $0.file == file && $0.changes.items.contains { $0.change.pin == pin } }
             .compactMap { hold in hold.picks[pin].map { (session: hold.destination.address, at: $0) } }
-        let sent = deliveries.filter { $0.file == file.path && $0.status != .failed }
+        let sent = unfailedLines(on: file)
             .compactMap { delivery in delivery.picks?[pin].map { (session: delivery.address, at: $0) } }
         guard let newest = (sent + held).max(by: { $0.at < $1.at }) else { return nil }
         let sentElsewhere = arrivedSends(of: file).contains { $0.pins.contains(pin) && $0.address != newest.session && $0.at > newest.at }
@@ -87,7 +92,7 @@ extension CommentDeliveries {
 
     /// Whether a live line, a failed one aside, or a Send or Reply that arrived carried `comment` to any session.
     private func wasSent(_ comment: UUID, on file: ScreenshotKey) -> Bool {
-        (deliveries.filter { $0.file == file.path && $0.status != .failed } + arrivedSends(of: file)).contains { $0.carries(comment) }
+        (unfailedLines(on: file) + arrivedSends(of: file)).contains { $0.carries(comment) }
     }
 
     /// The agent an `@` in a comment on `pin` tags: the hand pick's, or else the agent of the session the
