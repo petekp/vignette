@@ -120,6 +120,20 @@ extension FolderWritesTests {
         XCTAssertEqual(events, settled(21))
     }
 
+    func testADeleteThatWaitedLeavesANewFileThatTookTheNameAlone() throws {
+        let a = try source("a.png", in: folder), b = folder.appendingPathComponent("b.png")
+        holdsMoves = true
+        var trashed: [Screenshot] = [], failed: [Screenshot] = []
+        writes.trash([Screenshot(key: a.screenshotKey)]) { (trashed, failed) = ($0.map(\.shot), $1) }
+        try FileManager.default.moveItem(at: a, to: b)
+        try png(8).write(to: a)
+        held.removeFirst()()
+        XCTAssertEqual(try listing(), ["a.png", "b.png"])
+        XCTAssertEqual(trashed.map(\.url), [])
+        XCTAssertEqual(failed.map(\.url), [a])
+        XCTAssertEqual(events, [.removeCards([a])])
+    }
+
     /// Catches a report held back for a move that then failed never being settled.
     func testARemovalReportedDuringAMoveThatFailsIsSettledByTheNextListing() throws {
         let a = try source("a.png", in: folder)

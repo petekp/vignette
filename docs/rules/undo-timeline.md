@@ -98,6 +98,8 @@
   (`FolderWrites.Moves`), since a move can take seconds in a folder a sync service keeps. A Delete's
   cards leave at once. Its step takes its place in the timeline at once too, so the Edit menu names
   it and two quick Deletes undo in the right order.
+- A Delete that waits its turn moves only the file it was asked for. A file whose size or date has changed
+  by then stays, since it is another that took the name (`FolderWrites.trash`).
 - The step keeps the files that went. A file that could not go stays in the folder with its drawing,
   and its card comes back: to its place in the open stack, or to the corner when the stack has closed
   since (`ThumbnailController.bringBack`). Two such cards wait for the stack's next opening: one Finder
