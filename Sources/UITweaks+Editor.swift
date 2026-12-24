@@ -51,6 +51,10 @@ extension UITweaks {
         var pinPopoverWidth = 340.0      // screen pt
         var pinPopoverInset = 12.0
         var pinPopoverSpacing = 12.0
+        var pinPopoverArrow = 11.0       // how far its arrow reaches; its foot is as wide as a system popover's for that
+        var pinPopoverCorner = 22.0
+        var pinPopoverOpenDuration = 0.2 // seconds it takes to open or close; half of it to go before it changes sides
+        var pinPopoverOpenFrom = 0.96    // the share of its size it opens from, about its arrow's tip
         var pinListImageSize = 18.0
         var pinListTitleWidth = 320.0
         var pinPostSize = 24.0

@@ -18,6 +18,7 @@ struct ToolbarView: View {
     /// The bar's width changed. A control coming or going opens or closes in the row, so the
     /// width moves on every frame of the spring, and the panel grows with it.
     let onWidth: () -> Void
+    let onDrawn: (AnnotatorToolbar.DrawnPart, CGRect) -> Void
     let onMessageEnd: () -> Void
     let onClose: () -> Void
     @FocusState var focused: Bool
@@ -128,6 +129,7 @@ struct ToolbarView: View {
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .fixedSize()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in onWidth() }
+        .modifier(ReportsDrawnFrame { onDrawn(.bar, $0) })
         .padding(AnnotatorToolbar.padding)
         // In: rises a little and settles on a spring. Out: a short fade while it sinks back.
         .opacity(model.shown ? 1 : 0)

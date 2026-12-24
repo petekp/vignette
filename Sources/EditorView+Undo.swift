@@ -9,6 +9,7 @@ extension EditorView {
 
     /// `repeated`: the key is held down, which walks only the editor's own steps.
     func walk(redo: Bool, repeated: Bool = false) {
+        if bringsBackUnsentWords() { return }
         guard typingField == nil, core.gesture == nil, let timeline else { return step(redo: redo) }
         timeline.walk(redo: redo, repeated: repeated)
     }

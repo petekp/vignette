@@ -1,28 +1,49 @@
-# Where a pin's popover and hover card open beside the stack
+# Where a pin's popover and hover card open
 
-- With the recent stack beside the editor, the open pin's popover and the hover card stay in the
-  screen beside the column as it is drawn, less `ui.annotationToolbarGap`
-  (`ThumbnailController.roomBesideStack`, which `EditorPinUI.roomBesideStack` hands the editor). That
-  room is narrower than `annotatorRoom` whenever the editor's frame leaves the column wider than
-  its narrowest, so `annotatorRoom` cannot stand in for it. While the decision rail is shown, the
-  room is the screen left of the rail, less the same gap (`DecisionRailPanel.shownFrame`), so neither
-  opens over the rail. It is nil with no stack and no rail, and with lone thumbnails, and the
-  popover then keeps to the screen as AppKit does.
-- `NSPopover` centres itself on its arrow. It slides off that centre, or takes another side, only at the
-  edge of the screen's visible frame, and no public API moves the two apart (measured on macOS 27.2). So beside the stack the
-  rect it hangs from moves instead (`PinPopoverPlace`), and the arrow points as near the teardrop as leaves the
-  popover beside the column.
-- The side is chosen as the popover opens: right of the teardrop, then, for a point pin, its left. For an area pin
-  it is under the area, then over it, where a popover centred on the teardrop clears the column. Where
-  neither does, it is whichever of under, over and left of the area puts the arrow nearest the
-  teardrop with the area in view. When no side leaves the area in view, it is left of the teardrop, over the area.
-- The side is kept while the popover is open. A zoom, a pan or a taller comment moves the popover along or
-  toward its pin, over the area or the teardrop if need be, before AppKit would lack the room and flip
-  it (`PinPopover.grow`). With no stack beside it, AppKit still flips a popover that outgrows its side.
-- `AnnotationController.moveFrame` reports the frame to the stack before it sizes the editor, so a zoom step
-  places the popover beside the column's width for that step. Any other change of the room, by the
-  stack or by the screen, reaches the popover through `EditorView.stackChanged`, which slides it there on a
-  `relayoutDuration` spring. A screen change calls it before the editor's refit, whose first step would otherwise
-  move the popover in one frame.
+- The popover is a panel of our own (`PinPopoverPanel`), since `NSPopover` centres itself on its arrow and no
+  public API moves the two apart (ADR 0044). The arrow's tip stays on the teardrop's outline, at the middle
+  of the side it points at. The body slides along its arrow, or gets shorter and scrolls, to stay clear.
+- `PinPopoverRule` picks the place, a `PinPopoverPlace`: the side of the teardrop, where along its edge the arrow
+  is, and the body's height. It is a pure value in the editor's flipped coordinates. Each candidate place gets a cost,
+  a list compared from its first number on. The order as the popover opens is: cover no block and stay on the
+  screen; show one comment of three lines and the field; the same with the field full; cover as little of the pin's
+  own area as possible; show the whole thread; keep `ui.annotationToolbarGap` to everything. Then come the smaller
+  preferences: no move as the field grows, no other pin covered, the arrow clear of a corner, and right, left, under,
+  over, with the arrow at the middle.
+- A long thread that would cover its own area gets shorter instead, down to one comment of three lines and a full
+  field. It keeps that height while it is open (`cap`).
+- What the popover never lies over (`Surroundings.blocks`): the toolbar's bar as it is drawn and its
+  message box as it has grown (`AnnotatorToolbar.drawnFrames`), and the stack's column as it is drawn, each
+  lone thumbnail, or the decision rail (`ThumbnailController.framesBesideEditor`). The screen is its visible frame. When no place is
+  clear, it covers as little as it can. The other pins in view, and a capsule of gathered pins, count one
+  each, late in the order: the popover opens beside them when a place as good is there. An open pin always has a
+  teardrop of its own. The agent's title over the picture is not kept clear.
+- An open popover keeps its side, and its place along the arrow, while they are clear
+  (`PinPopoverRule.follow`). Beside its pin it slides first, then gets shorter. Under or over its pin it gets shorter first,
+  since a slide there carries the field sideways. It changes sides only when its own has no clear place for one
+  comment and the field. The working row and the "Resolved by …" line make it taller, and it finds its place for
+  that height the same way.
+- `PinPopoverWindow` moves it. The arrow follows the pin in the same step. The body slides on a `relayoutDuration`
+  spring when its place moves further in one step than its pin and what it avoids did. While it slides it may pass
+  over the bar. To change sides it fades out where it was and in on the other side.
+- A popover whose pin's point is panned or zoomed out of the picture's frame fades out, and comes back with the pin,
+  with its words, its caret and, when the person was typing, the keys. The core still has it open.
+  `HiddenPopoverKey` says what a key does meanwhile. No key reaches words nobody can see. While the person was typing, a
+  key meant for the words first pans the picture to the pin (`EditorView.bringIntoView`), and then goes to the field.
+  With unsent words, Return and Esc only bring it back, whether or not the person was typing, and so do Delete, Cmd+Z
+  and Cmd+X when they were not, and Undo from the menu or the toolbar. With none, Esc closes it. The core's draft holds each word as it is typed, composed or
+  waiting for the popover to come back, so whatever closes it posts them all. The map of its states is in `docs/state-machines/pin-popover.md`.
+- A pin opened while it is out of view, from a list, by VoiceOver or with Shift+Return, is panned into view and its
+  popover takes the keys. Opening the pin whose popover is open keeps the words in it
+  (`EditorCore.openComposer`).
+- `AnnotationController.moveFrame` moves the stack and the bar before it sizes the editor, so a zoom step places the
+  popover by where they are in that step. The toolbar reports each move and each step of its message box
+  (`onDrawnFrames`). A change of the stack or the screen reaches the popover through `EditorView.stackChanged`, before
+  the editor's refit, and slides it.
+- The hover card keeps to the screen beside the column as it is drawn, less `ui.annotationToolbarGap`
+  (`ThumbnailController.roomBesideStack`). That room is narrower than `annotatorRoom` whenever the
+  editor's frame leaves the column wider than its narrowest, so `annotatorRoom` cannot stand in for it. While the decision rail is shown, the room is the screen left of
+  the rail, less the same gap (`DecisionRailPanel.shownFrame`). It is nil with no stack and no rail, and with lone
+  thumbnails.
 - The hover card turns away from the column as from the screen's edge. Beside the stack an open card keeps the way
   it faces across while it fits, since the column's edge moves as the picture zooms.

@@ -17,6 +17,8 @@ extension EditorCore {
         /// The popover takes the keys as it opens. False for the one the editor opens on its own, which
         /// leaves them with the editor until the person clicks into it.
         var takesKeys = true
+        /// How often the person has opened its pin again while it was open.
+        var reopened = 0
         /// The box the pin was made from (`makeComment`), until its first comment is posted. Closing the
         /// popover before then puts the box back.
         var box: PlacedMark?
@@ -160,16 +162,32 @@ extension EditorCore {
     }
 
     /// Opens the popover on pin `id`, selected, with the caret in a new comment, or in comment
-    /// `editing`.
+    /// `editing`. One already open there keeps its words and takes the keys.
     mutating func openComposer(on id: Pin.ID, editing: Int? = nil) {
         if gesture != nil { cancelGesture() }
         if typing != nil { endTyping() }
-        if let open = composer, open.pin != id || editing != open.editing { closeComposer() }
+        if var open = composer, open.pin == id, open.editing == editing {
+            open.takesKeys = true
+            open.reopened += 1
+            composer = open
+            selection = [id]
+            return
+        }
+        // From editing one of its comments to a new one is opening the same pin again.
+        let reopened = composer.map { $0.pin == id && editing == nil ? $0.reopened + 1 : 0 } ?? 0
+        closeComposer()
         guard let pin = pin(id) else { return }
-        if composer == nil { edit = newEdit }
+        edit = newEdit
         selection = [id]
         let index = editing.flatMap { pin.comments.indices.contains($0) ? $0 : nil }
-        composer = Composer(pin: id, editing: index, draft: index.map { pin.comments[$0].text } ?? "", box: composer?.box)
+        composer = Composer(pin: id, editing: index, draft: index.map { pin.comments[$0].text } ?? "", reopened: reopened)
+    }
+
+    /// Before the selection is deleted: an open pin in it posts the words its popover holds, so Undo
+    /// brings them back with the pin.
+    mutating func postToSelectedPin() {
+        guard let open = composer, selection.contains(open.pin), !Self.blank(open.offered ?? open.draft) else { return }
+        closeComposer()
     }
 
     /// Posts what the composer holds: a new comment on its pin, or the comment it edits, which goes

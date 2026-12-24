@@ -10,6 +10,11 @@ extension AppDelegate {
         }
         thumbnail.onAnnotatorRenamed = { [weak self] shot, opening in self?.annotator.renamed(to: shot, opening: opening) }
         annotator.editor.pinUI.roomBesideStack = { [weak self] in self?.thumbnail.roomBesideStack }
+        annotator.editor.pinUI.neighbours = { [weak self] in
+            guard let self else { return [] }
+            return thumbnail.framesBesideEditor + annotator.toolbar.drawnFrames
+        }
+        annotator.toolbar.onDrawnFrames = { [weak self] in self?.annotator.editor.toolbarMoved() }
         thumbnail.decisionRailFrame = { [weak self] in self?.annotator.decisionRail.shownFrame }
         // Published before the change, so read a turn later.
         annotator.editor.pinUI.stackChanges = thumbnail.model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in

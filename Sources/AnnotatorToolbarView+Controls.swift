@@ -65,6 +65,7 @@ extension ToolbarView {
                         withAnimation(Anim.spring(0.25 * Settings.shared.motionScale)) { fieldHeight = height }
                     }
             }
+            .modifier(ReportsDrawnFrame { onDrawn(.messageBox, $0) })
             .modifier(FieldTextMask(outline: outline, width: boxWidth, textHeight: fieldHeight))
             // The part under the target takes no presses or hover, which are the target's.
             .background(alignment: .trailing) {

@@ -63,10 +63,17 @@ final class ComposerField: NSTextField {
         }
     }
 
+    /// Its words are being replaced, so what its editor says meanwhile is not typing.
+    private(set) var isTakingWords = false
+
     /// The person's words, without a name the editor offers.
     var words: String {
         get { currentEditor() == nil ? stringValue : editor.words }
         set {
+            isTakingWords = true
+            defer { isTakingWords = false }
+            // Settling can offer a name for what was composed, so the offer goes after it.
+            if currentEditor() != nil { editor.settle() }
             editor.dropOffer()
             stringValue = newValue
             styleWords()
@@ -137,6 +144,8 @@ final class ComposerEditor: NSTextView {
     }
     /// An offer went with no change to the words, so their height may have changed.
     var offerWent: (() -> Void)?
+    /// An input method changed the word it is composing, which AppKit reports only once it is accepted.
+    var composed: (() -> Void)?
     private var offer: (completion: CommentTarget.Completion, range: NSRange)?
     var offersName: Bool { offer != nil }
     private var isPlacingOffer = false
@@ -274,6 +283,15 @@ final class ComposerEditor: NSTextView {
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
         dropOffer()
         super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        composed?()
+    }
+
+    /// A word an input method is composing stays as it stands, with the editing going on.
+    func settle() {
+        guard hasMarkedText() else { return }
+        unmarkText()
+        inputContext?.discardMarkedText()
+        composed?()
     }
 
     /// Return and Esc reach the popover, which accepts the name as it posts.
