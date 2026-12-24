@@ -267,6 +267,7 @@ final class LiveInkTests: XCTestCase {
         XCTAssertNil(LiveInk.pinHit(at: CGPoint(x: 190, y: 300), in: marks, markStyle: style))
         let teardrop = point.livePin?.square(style.pin) ?? .null
         XCTAssertEqual(LiveInk.pinHit(at: CGPoint(x: teardrop.midX, y: teardrop.midY), in: marks, markStyle: style), 1)
+        XCTAssertEqual(LiveInk.pinHit(at: CGPoint(x: 800, y: 500), in: marks, markStyle: style), 1, "a double click's second click")
     }
 
     // MARK: Placing an answer

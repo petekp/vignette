@@ -111,7 +111,7 @@ Decides when the screen takes presses, and what happens to the comment field whe
 - `tap: LiveInkTap?`, and `press`, the press under way ([live-ink-pins](live-ink-pins.md)).
 - `fieldTimer`, `chordShowsField`: the pointer field and listening start together at the first press or after `ui.liveInkFieldDelay`.
 - `releaseWatch: Timer?`: non-nil means the chord was let go during a press and the button is awaited.
-- `inkings: Int`: counts inkings. `menusWaiting: MenusWait?`: the field waits for open menus to close, with whether a note was up then (`noteWasUp`) and whether the close has begun (`isClosing`).
+- `inkings: Int`: counts inkings. `menusWaiting: MenusWait?`: the field waits for open menus to close, with whether it waits for a pin (`isForPin`), whether a note was up then (`noteWasUp`) and whether the close has begun (`isClosing`).
 - `chordInterrupted`, and `holdUsesNote`: this hold placed or opened a pin, or pressed on the field.
 - `overMenus`, `pinsAfterMenus`, each overlay's `keptAboveMenus`.
 - `preview`: the answer's mark a click would pick, shown as the person's ink.
@@ -147,12 +147,12 @@ Derived states:
 | `placePin`, or `finishInking` with a field to open | open menus | MenuWait | the pin stays on the screen's surface; `closeMenus` after the glance or `revealLimit` (0.8 s). A pin placed meanwhile starts the wait again |
 | `finishInking` | no open menus, no wait | Settled | `pinOverMenus`, `settleInking(opensNote)` |
 | `finishInking` | MenuWait | MenuWait | surfaces kept at `.screenSaver`; the wait opens the field |
-| MenuWait | first `closeMenus` caller | Inking or Settled | waits 50 ms at a time while a press is under way; `LiveMenus.close`, `pinOverMenus`, then `showNote` with the chord held, else `settleInking(opensNote:, takingKeys:)`, with `opensNote` false when a note was up and is gone, asked from or closed during the wait; stops early if `!isOn`; no field if `!mayInk()` |
+| MenuWait | first `closeMenus` caller | Inking or Settled | waits 50 ms at a time while a press is under way; `LiveMenus.close`, `pinOverMenus`, then `showNote` with the chord held, else `settleInking(opensNote:, takingKeys:)`, with `opensNote` false when the note that was up, or the pin the field waited for, is gone; stops early if `!isOn`; if `!mayInk()` no field opens, and one already up stays on its own pin |
 | MenuWait | second `closeMenus` caller | — | ignored: `isClosing`, or another wait has begun |
 | any inking state | a display is added | unchanged | `inking` was fixed at `startInking`; the tap swallows clicks on the new display ([hand-12](plausible-findings-requests-to-live-ink.md#hand-12)) |
 | MenuWait | `LiveMenus.close` runs | unchanged | Accessibility reads on the main thread ([hand-13](plausible-findings-requests-to-live-ink.md#hand-13)) |
 
-`finishInking` sets `opensNote` to `noteHangsAtPointer || heardWords` with no pin open, else to `holdUsesNote`.
+`finishInking` sets `opensNote` to `noteHangsAtPointer || heardWordsForNoPin` with no pin open. With one open it is true when the hold used the note, or when the note is up and no key cut the chord short.
 
 **Invariants**
 

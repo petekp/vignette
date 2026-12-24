@@ -26,7 +26,7 @@ extension LiveInk {
             screenIsFree: mayInk(),
             menuOpen: note?.menuOpen == true,
             inking: isInking,
-            drawingArea: press?.press.isDrag == true,
+            pressing: press != nil,
             pinsUnsent: !pins.unsent.isEmpty && !marksInSight.isDisjoint(with: pins.unsent.map(\.id)),
             justLetGo: escapeAfterRelease != nil,
             listeningAfterRelease: tailMayOpenNote && !(listening?.words.isEmpty ?? true),
@@ -46,15 +46,12 @@ extension LiveInk {
 
     private func pointerIsOnUnsentPin() -> Bool {
         let unsent = shownMarks.filter { pins.entry($0.id) != nil }
-        let mouse = NSEvent.mouseLocation
-        let point = CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y)
-        return Self.pinHit(at: point, in: unsent, markStyle: Settings.shared.data.ui.markStyle) != nil
+        return Self.pinHit(at: Self.pointer, in: unsent, markStyle: Settings.shared.data.ui.markStyle) != nil
     }
 
     /// Whether the pointer is within `reach` of a mark, or on a reply, that shows on the active Space.
     func pointerIsOnInk(reach: CGFloat = LiveInk.pickReach) -> Bool {
-        let mouse = NSEvent.mouseLocation
-        let point = CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y)
+        let point = Self.pointer
         let onMark = shownMarks.contains { mark in
             let box = mark.shapeExtent ?? Self.drawnExtent(of: mark, sizes: answerSizes)
             return box?.insetBy(dx: -reach, dy: -reach).contains(point) == true
@@ -101,7 +98,7 @@ extension LiveInk {
         let wasInking = isInking
         defer { if wasInking { swallowEscapeRepeats() } }
         switch step {
-        case .cancelArea:
+        case .cancelPress:
             cancelPress()
         case .closeField:
             closeField()

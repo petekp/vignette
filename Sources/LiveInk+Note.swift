@@ -91,11 +91,15 @@ extension LiveInk {
             let words = panel.content.field.stringValue
             if typedOver { pins.type(words, on: id) } else { pins.write(words, on: id) }
         } else {
-            panel.stopListening()
+            panel.dropWaveform()
             panel.put(pins.entry(id)?.words ?? "")
             typedOver = pins.entry(id)?.hasWords == true
         }
-        if let listening { spokenTurns.turn(to: typedOver ? nil : id, at: turnedAt.timeIntervalSince(listening.began)) }
+        if let listening {
+            spokenTurns.turn(to: typedOver ? nil : id, at: turnedAt.timeIntervalSince(listening.began))
+            // What was said since the press went to the pin the field was on until now.
+            if !listening.words.isEmpty { heard(listening.words) }
+        }
         listen(into: panel)
         showReturn()
     }
@@ -167,6 +171,12 @@ extension LiveInk {
     /// said next waits for the next pin.
     func closeField() {
         keepWords()
+        // A pin placed over a menu has no field until the menu has closed, and goes before the field does.
+        if let fieldPin = notePlace?.anchor, let open = pins.open, open != fieldPin {
+            let gone = pins.closeField()
+            pins.open(fieldPin)
+            return drop(gone.map { [$0] } ?? [])
+        }
         let isOnPin = pins.open != nil
         let gone = pins.closeField()
         if isInking, isOnPin, let listening {
@@ -208,8 +218,7 @@ extension LiveInk {
     /// Where a note by the pointer hangs now, on the screen the pointer is on, keeping `edge` when it
     /// fits there.
     func pointerNotePlace(at pointer: CGPoint? = nil, keeping edge: PopoverPlace.Edge? = nil) -> PopoverPlace? {
-        let mouse = NSEvent.mouseLocation
-        let pointer = pointer ?? CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y)
+        let pointer = pointer ?? Self.pointer
         let appKit = NSPoint(x: pointer.x, y: StateReport.primaryHeight - pointer.y)
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(appKit, $0.frame, false) }) ?? NSScreen.main else { return nil }
         return LiveNotePopover.pointerPlace(LiveNotePopover.placementSize, at: pointer, clearance: Settings.shared.data.ui.liveInkNoteClearance,

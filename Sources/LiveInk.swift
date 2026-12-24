@@ -457,9 +457,10 @@ final class LiveInk {
              from note: (panel: LiveNotePopover, place: PopoverPlace, tag: CGRect?)? = nil,
              following reply: Mark? = nil, picked: LiveAnswerActions.Pick? = nil, at pointer: CGPoint? = nil) -> Result<Void, LiveResponder.Failure> {
         let trimmed = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        let unsent = Set(pins.unsent.map(\.id))
+        // Unsent, being placed, or on its way out: ⌘Return takes the pins without words off only after this.
+        let isUnaskedPin = { [pins] (mark: Mark) in mark.livePin != nil && !pins.isSent(mark.id) }
         if reply == nil { closeNote() }
-        let shown = shownMarks.filter { !unsent.contains($0.id) && $0.id != press?.id }
+        let shown = shownMarks.filter { !isUnaskedPin($0) }
         let fresh = reply == nil && pointer == nil ? asks.newInk(among: shown) : []
         let following = reply.map { LiveAsks.Following(reply: $0, pick: picked ?? .reply, words: words) }
         let id: LiveAsks.Ask.ID
@@ -477,7 +478,7 @@ final class LiveInk {
             answerers[id] = (agent, session?.title)
             run(effects)
         }
-        let person = asks.drawnInk(ink.filter { !unsent.contains($0.id) }, for: id)
+        let person = asks.drawnInk(ink.filter { !isUnaskedPin($0) }, for: id)
         if let note { handing[id] = note.panel }
         if let reply {
             put([reply], window: windows.window(of: reply.id), for: id)
@@ -668,7 +669,9 @@ final class LiveInk {
     /// about, named for who the ask went to. The reply is the ask's, with its own ×.
     private func say(_ reason: String, for id: LiveAsks.Ask.ID) {
         guard let ask = asks.ask(id), let answerer = answerers[id] else { return }
-        let near = Self.askedBox(shownMarks.filter { ask.about.contains($0.id) }, spot: ask.spot)
+        // Its own pins are unsent again.
+        let asked = ask.about.union(ask.fresh)
+        let near = Self.askedBox(shownMarks.filter { asked.contains($0.id) }, spot: ask.spot)
         guard !near.isNull else { showMarks(); return }
         let screen = StateReport.screenFrames.first { $0.intersects(near) } ?? near
         let scene = LiveAnswerLayout.Scene(room: screen.insetBy(dx: 8, dy: 8), ink: ink, text: [], notes: answerBoxes(except: id),
@@ -833,7 +836,8 @@ final class LiveInk {
             case .say(let id, let reason): say(reason, for: id)
             case .notice(let reply, let reason): notice(reason, in: reply)
             case .remove(let ids): remove(ids)
-            case .reopenNote: takeBackPins()
+            case .reopenNote: takeBackPins(openingField: true)
+            case .returnPins: takeBackPins(openingField: false)
             case .finish(let ids, let how): finish(ids, how)
             case .showReply, .drawAnswer, .share, .withdraw: break
             }

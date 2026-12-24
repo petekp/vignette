@@ -41,8 +41,7 @@ extension LiveInk {
         inking = activeSurfaces()
         inking.forEach { $0.overlay.setInking(true) }
         startTap(since: began)
-        let mouse = NSEvent.mouseLocation
-        hover(at: CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y))
+        hover(at: Self.pointer)
         // The field waits, so holding the chord on the way to a key, as in a window manager's
         // Control-Option-arrow, does not flash it. A press shows it at once.
         fieldTimer?.invalidate()
@@ -68,11 +67,12 @@ extension LiveInk {
         inking.forEach { $0.overlay.setInking(false) }
         let raised = inking
         inking = []
-        if keepingInkAboveMenus, !overMenus.isEmpty {
-            raised.forEach { $0.overlay.keepAboveMenus(true) }
+        if keepingInkAboveMenus {
+            if !overMenus.isEmpty { raised.forEach { $0.overlay.keepAboveMenus(true) } }
         } else {
-            // The pin on the menu stays, without the field that waited for the menu.
-            if menusWaiting != nil { pins.open(nil) }
+            // The pin on the menu stays, without the field that waited for the menu. A field already up stays
+            // on its own pin.
+            if menusWaiting != nil { pins.open(notePlace?.anchor) }
             menusWaiting = nil
             pinOverMenus()
         }
@@ -86,7 +86,8 @@ extension LiveInk {
         stopInking(because: chordInterrupted ? "a key cut the chord short" : "the chord was let go", keepingInkAboveMenus: true)
         // The field opens once the menu under its pin has closed.
         guard menusWaiting == nil else { return }
-        let opensNote = pins.open == nil ? noteHangsAtPointer || heardWords : holdUsesNote
+        let fieldGetsItsKeysBack = note?.isShown == true && !chordInterrupted
+        let opensNote = pins.open == nil ? noteHangsAtPointer || heardWordsForNoPin : holdUsesNote || fieldGetsItsKeysBack
         let menus = opensNote ? LiveMenus.open() : []
         guard menus.isEmpty else { return openNoteOnceClosed(menus) }
         pinOverMenus()
@@ -97,7 +98,7 @@ extension LiveInk {
     /// keys. The menus wait until the picture that shows them is captured. When one does not close, the
     /// field opens without the keys. A pin placed meanwhile starts the wait again.
     func openNoteOnceClosed(_ menus: [LiveMenus.Window]) {
-        let wait = MenusWait(noteWasUp: note != nil)
+        let wait = MenusWait(isForPin: pins.open != nil, noteWasUp: note != nil)
         menusWaiting = wait
         if let glance = prepared?.glance {
             Task { @MainActor [weak self] in
@@ -122,11 +123,12 @@ extension LiveInk {
             self.pinOverMenus()
             guard self.isOn else { return }
             guard self.mayInk() else {
-                if self.note == nil { self.pins.open(nil) }
+                self.pins.open(self.notePlace?.anchor)
                 return Log.write("[live-ink] no note: the stack or the annotator came up")
             }
-            // A note asked from or closed while the menus closed stays closed.
-            let opensNote = self.pins.open != nil || !wait.noteWasUp || self.note != nil
+            // A note asked from or closed while the menus closed stays closed, and so does one whose pin went.
+            let opensForWords = !wait.isForPin && !wait.noteWasUp
+            let opensNote = self.pins.open != nil || self.note != nil || opensForWords
             guard self.isInking else { return self.settleInking(opensNote: opensNote, takingKeys: closed) }
             if opensNote { self.showNote(takingKeys: closed) }
         }
@@ -134,10 +136,15 @@ extension LiveInk {
 
     /// The menus closing before the comment field opens.
     final class MenusWait {
+        /// The field opens on a pin, rather than for words heard for none.
+        let isForPin: Bool
         let noteWasUp: Bool
         var isClosing = false
 
-        init(noteWasUp: Bool) { self.noteWasUp = noteWasUp }
+        init(isForPin: Bool, noteWasUp: Bool) {
+            self.isForPin = isForPin
+            self.noteWasUp = noteWasUp
+        }
     }
 
     /// Opens the note, with the keys unless `takingKeys` is false, and hands the keys back
@@ -148,7 +155,7 @@ extension LiveInk {
         keepNoteWithItsInk()
         if opensNote || holdUsesNote { keepEscapeAfterRelease() }
         listenOnceLetGo(keepingTail: listensOn)
-        if !noteHasKeys { FocusReturn.shared.restore(reason: "live ink inking") }
+        if !noteHasKeys, note?.hasKeys != true { FocusReturn.shared.restore(reason: "live ink inking") }
     }
 
     /// The chord was let go during a press. The press keeps going to its release, and inking ends with

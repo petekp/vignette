@@ -145,6 +145,17 @@ final class LiveAskPictureTests: XCTestCase {
         }
     }
 
+    func testATeardropPastItsWindowsEdgeTakesAClickUntilAWindowCoversIt() {
+        let front = info(id: 20, owner: "Finder", layer: 0, frame: CGRect(x: 100, y: 100, width: 300, height: 300))
+        let back = info(id: 30, owner: "Notes", layer: 0, frame: CGRect(x: 0, y: 0, width: 1000, height: 800))
+        let panel = info(id: 98, owner: "Xcode", layer: Int(CGWindowLevelForKey(.modalPanelWindow)), frame: CGRect(x: 390, y: 190, width: 200, height: 200))
+        let pastTheEdge = CGPoint(x: 410, y: 200)
+        XCTAssertEqual(LiveWindows.windows(showingAt: pastTheEdge, in: [front, back], own: 1), [20, 30])
+        XCTAssertEqual(LiveWindows.windows(showingAt: pastTheEdge, in: [back, front], own: 1), [30])
+        XCTAssertEqual(LiveWindows.windows(showingAt: pastTheEdge, in: [panel, front, back], own: 1), [98])
+        XCTAssertEqual(LiveWindows.windows(showingAt: CGPoint(x: 1200, y: 200), in: [front, back], own: 1), [20, 30], "over the desktop")
+    }
+
     func testVignettesAlertTakesNoMark() {
         let finder = info(id: 20, owner: "Finder", layer: 0, frame: terminal.frame)
         let alert = info(id: 30, owner: "Vignette", layer: Int(CGWindowLevelForKey(.modalPanelWindow)),

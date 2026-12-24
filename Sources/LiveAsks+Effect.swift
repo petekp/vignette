@@ -31,6 +31,9 @@ extension LiveAsks {
         /// The pins of an ask the person stopped are the note's again, each with its words: open the field
         /// on one, or give the keys to the field up already.
         case reopenNote
+        /// The pins of an ask that failed are unsent again, each with its words. The field stays where it is: the
+        /// person may be typing in another app by now.
+        case returnPins
         /// The note of an ask Esc stopped was stored after all: take the send back.
         case withdraw
         /// Let go of ask `id`'s steps, focus and buttons, then take these marks off. The ask has already

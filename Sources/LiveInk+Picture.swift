@@ -21,8 +21,8 @@ extension LiveInk {
 
     /// Where the pointer is, in global top-left points.
     static var pointer: CGPoint {
-        let mouse = NSEvent.mouseLocation
-        return CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y)
+        let pointer = LiveInkTap.pointer
+        return CGPoint(x: pointer.x, y: StateReport.primaryHeight - pointer.y)
     }
 
     /// The box an answer is placed against: round the ink asked about, with a square round a point pin's

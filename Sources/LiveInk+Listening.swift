@@ -96,9 +96,9 @@ extension LiveInk {
         surfaces.forEach { $0.overlay.hearVoice(levels) }
     }
 
-    /// Words were heard since listening began: in the listening under way, or in one that ended
+    /// Words were heard before any pin had the field: in the listening under way, or in one that ended
     /// before the note opened.
-    var heardWords: Bool { !(listening?.words.isEmpty ?? true) || !(heardBeforeNote?.isEmpty ?? true) }
+    var heardWordsForNoPin: Bool { spokenTurns.isEmpty && (listening?.words.isEmpty == false || heardBeforeNote?.isEmpty == false) }
 
     /// Listening ended: the final words replace the partial ones, and with `liveInkSendWhenQuiet` the
     /// ask goes once the chord is let go, when every pin has words and none were typed. Words heard before

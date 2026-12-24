@@ -40,7 +40,7 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 | `asking` | `answerCame` | `asking` until LiveInk sends `answered` | optional `removeAnswer`, then `drawAnswer` |
 | any present ask | `answered` | `answered`, `picked = nil` | no phase check; LiveInk sends it only right after a taken `answerCame` |
 | under way, follow-up | `failed` | `answered` (old answer put back) | `restore` |
-| under way, not a follow-up | `failed` | `failed` | `removeAnswer`, `notice` or `say` |
+| under way, not a follow-up | `failed` | `failed`, about the pins of other asks alone | `removeAnswer`, `notice` or `say`; `returnPins` if its pins are given back |
 | session `looking` | `sentToSession` | ended | `finish(about ∪ ink − otherAsks ∪ answer, .dismissed)` |
 | any present ask | `dismissed` | ended | `interrupt` only if `asking`; `finish(answer ∪ about − others ∪ aside)` |
 | under way | `cancelled` | ended, or restored | `interrupt` only if `asking`; `removeAnswer`; `reopenNote` if its pins are given back, or `remove` of those pins when `sentOnRelease`; session ask: id into `withdrawn` |

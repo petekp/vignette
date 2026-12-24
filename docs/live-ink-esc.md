@@ -4,7 +4,7 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
 
 - Esc backs out of live ink one step per press, the first of these that applies (`LiveEscape.next`,
   a pure function of what is up; `LiveEscapeTests`):
-  1. Drop the area being drawn (`cancel-area`). The hold goes on.
+  1. Drop the press under way, with any area it was drawing (`cancel-press`). The hold goes on.
   2. Close the comment field (`close-field`), while it has the keys or right after the release. A pin
      without words goes with it, and one with words stays. While the chord is held, what is said next waits
      for the next pin. With no pin, the note by the pointer goes with its words, and so do words heard in

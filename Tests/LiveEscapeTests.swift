@@ -8,9 +8,9 @@ final class LiveEscapeTests: XCTestCase {
 
     func testEscBacksOutOneStepAtATimeInOrder() {
         var state = everything()
-        state.drawingArea = true
-        XCTAssertEqual(LiveEscape.next(state), .cancelArea)
-        state.drawingArea = false
+        state.pressing = true
+        XCTAssertEqual(LiveEscape.next(state), .cancelPress)
+        state.pressing = false
         XCTAssertEqual(LiveEscape.next(state), .closeField)
         state.note = .none
         state.pinsUnsent = true
@@ -67,14 +67,14 @@ final class LiveEscapeTests: XCTestCase {
         XCTAssertNil(LiveEscape.next(state))
     }
 
-    func testEscDuringTheHoldTakesTheAreaTheFieldAndThePinsBeforeItEndsTheHold() {
+    func testEscDuringTheHoldTakesThePressTheFieldAndThePinsBeforeItEndsTheHold() {
         var state = everything()
         state.inking = true
         state.pinsUnsent = true
         state.pointerOnInk = false
-        state.drawingArea = true
-        XCTAssertEqual(LiveEscape.next(state), .cancelArea)
-        state.drawingArea = false
+        state.pressing = true
+        XCTAssertEqual(LiveEscape.next(state), .cancelPress)
+        state.pressing = false
         XCTAssertEqual(LiveEscape.next(state), .closeField)
         state.note = .none
         XCTAssertEqual(LiveEscape.next(state), .discardPins)

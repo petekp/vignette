@@ -122,7 +122,11 @@ final class LivePinsTests: XCTestCase {
         pins.write("first", on: a)
         _ = pins.pressReturn()
         pins.place(b)
-        pins.giveBack([a])
+        var failed = pins
+        failed.giveBack([a], openingField: false)
+        XCTAssertEqual(failed.unsent.map(\.id), [a, b])
+        XCTAssertEqual(failed.open, b, "a failed ask leaves the field where it is")
+        pins.giveBack([a], openingField: true)
         XCTAssertEqual(pins.unsent.map(\.id), [a, b])
         XCTAssertEqual(pins.entry(pins.open)?.words, "first")
         XCTAssertEqual(pins.discardUnsent().first?.taken, taken)

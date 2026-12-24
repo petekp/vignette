@@ -13,8 +13,8 @@ enum LiveEscape {
     static let keyCode: UInt32 = 53
 
     enum Step: String, Equatable {
-        /// The area being drawn goes, and the hold goes on.
-        case cancelArea = "cancel-area"
+        /// The press under way places nothing, the area it was drawing goes, and the hold goes on.
+        case cancelPress = "cancel-press"
         /// The comment field closes, and a pin without words goes with it. While the field has the keys, or
         /// right after the chord is let go. Words heard after the release for no pin go too.
         case closeField = "close-field"
@@ -47,8 +47,8 @@ enum LiveEscape {
         var menuOpen = false
         /// The chord is held, or a press that outlived it is still down.
         var inking = false
-        /// A drag is drawing an area.
-        var drawingArea = false
+        /// The button is down in a press that will place or open a pin.
+        var pressing = false
         /// An unsent pin is in sight.
         var pinsUnsent = false
         /// The chord was let go and the person has not gone anywhere since: no press off the marks, no
@@ -88,7 +88,7 @@ enum LiveEscape {
 
     static func next(_ state: Snapshot) -> Step? {
         guard state.isOn, state.screenIsFree, !state.menuOpen else { return nil }
-        if state.drawingArea { return .cancelArea }
+        if state.pressing { return .cancelPress }
         let fieldIsNext = switch state.note {
         case .hasKeys: true
         case .withoutKeys: state.justLetGo

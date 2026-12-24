@@ -169,11 +169,11 @@ extension LiveInk {
         case answer(Mark)
     }
 
-    /// What a click at `point` lands on, among the marks on the window under it and on the screen's surface.
+    /// What a click at `point` lands on, among the marks that show there and on the screen's surface.
     func hit(at point: CGPoint) -> Hit? {
-        let top = windows.target(under: point)?.id
+        let showing = LiveWindows.windows(showingAt: point)
         let onSurface = surfacesInSight.first { $0.overlay.globalFrame.contains(point) }?.marks ?? []
-        let marks = windows.marks.filter { $0.shown && ($0.window == top || top == nil) }.map(\.mark) + onSurface
+        let marks = windows.marks.filter { $0.shown && showing.contains($0.window) }.map(\.mark) + onSurface
         let markStyle = Settings.shared.data.ui.markStyle
         if let index = Self.pinHit(at: point, in: marks, markStyle: markStyle) {
             return pins.entry(marks[index].id).map(Hit.unsent) ?? .sent
@@ -345,12 +345,13 @@ extension LiveInk {
         }
     }
 
-    /// An ask was stopped: its pins are unsent again, and the field opens on the newest of them.
-    func takeBackPins() {
+    /// An ask was stopped or failed: its pins are unsent again. With `openingField`, the field opens on the
+    /// newest of them.
+    func takeBackPins(openingField: Bool) {
         keepWords()
-        pins.giveBack(asks.noteInk)
-        showNote()
-        Log.write("[live-ink] note reopened pins=\(pins.unsent.count)")
+        pins.giveBack(asks.noteInk, openingField: openingField)
+        if openingField { showNote() } else { showReturn() }
+        Log.write("[live-ink] \(openingField ? "note reopened" : "pins back") pins=\(pins.unsent.count)")
     }
 
     // MARK: What a click lands on
@@ -358,18 +359,19 @@ extension LiveInk {
     /// How far past its stroke's edge a click still picks an answer's mark, and past any mark the pointer
     /// still counts as on live ink.
     nonisolated static let pickReach: CGFloat = 12
-    /// How far past an area's outline a click still opens its pin. Short, since a pin may go close beside it.
-    nonisolated static let outlineReach: CGFloat = 4
+    /// How far past a teardrop or an area's outline a click still opens its pin. Short, since a pin may go close
+    /// beside it, but past the tip, so the second click of a double click opens the pin the first one placed.
+    nonisolated static let pinReach: CGFloat = 4
 
     /// The index of the pin a click at `point` lands on: the topmost teardrop, or else the topmost area's outline.
     nonisolated static func pinHit(at point: CGPoint, in marks: [Mark], markStyle: MarkStyle) -> Int? {
         let onTeardrop = marks.lastIndex { mark in
             guard let pin = mark.livePin else { return false }
-            return pin.square(markStyle.pin).contains(point)
+            return pin.square(markStyle.pin).insetBy(dx: -pinReach, dy: -pinReach).contains(point)
         }
         return onTeardrop ?? marks.lastIndex { mark in
             guard mark.livePin?.area != nil, let distance = EditorGeometry.strokeDistance(from: point, to: mark, pointScale: 1) else { return false }
-            return distance <= markStyle.strokeWidth / 2 + outlineReach
+            return distance <= markStyle.strokeWidth / 2 + pinReach
         }
     }
 

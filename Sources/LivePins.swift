@@ -43,7 +43,7 @@ struct LivePins: Equatable {
     }
 
     private(set) var unsent: [Entry] = []
-    /// Pins an ask took, kept until they leave the screen, so stopping the ask can give them back.
+    /// Pins an ask took, kept until they leave the screen, so an ask that is stopped or fails can give them back.
     private(set) var sent: [Entry] = []
     /// The unsent pin the field is on.
     private(set) var open: Mark.ID?
@@ -164,14 +164,14 @@ struct LivePins: Equatable {
         return (gone, go(to: newest(waiting: waiting)))
     }
 
-    /// The ask about these pins was stopped: they are unsent again, with their words, and the field goes
-    /// to the newest of them.
-    mutating func giveBack(_ ids: Set<Mark.ID>) {
+    /// The ask about these pins was stopped or failed: they are unsent again, with their words. With
+    /// `openingField`, the field goes to the newest of them.
+    mutating func giveBack(_ ids: Set<Mark.ID>, openingField: Bool) {
         let back = sent.filter { ids.contains($0.id) }
         guard let newest = back.last else { return }
         sent.removeAll { ids.contains($0.id) }
         unsent = (unsent + back).sorted { $0.number < $1.number }
-        open = newest.id
+        if openingField { open = newest.id }
     }
 
     // MARK: Parts

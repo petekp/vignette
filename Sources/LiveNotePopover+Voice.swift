@@ -37,6 +37,13 @@ extension LiveNotePopover {
         voice = nil
     }
 
+    /// The field goes to another pin: the waveform goes at once, since what it still shows is the last pin's.
+    func dropWaveform() {
+        guard voice != nil else { return }
+        dropVoice()
+        content.showsListening(false, duration: 0)
+    }
+
     /// Puts `words` in the field, the caret after them.
     func put(_ words: String) {
         guard !sent, !closing else { return }

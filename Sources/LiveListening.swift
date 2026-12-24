@@ -19,7 +19,7 @@ struct ListeningEnd: Equatable {
     /// The chord was let go.
     mutating func release(at time: TimeInterval) { released = time }
 
-    /// The chord was pressed again to draw more: listening goes on until it is let go again.
+    /// The chord was pressed again to place more pins: listening goes on until it is let go again.
     mutating func pressAgain() { released = nil }
 
     func isOver(at time: TimeInterval) -> Bool {
@@ -29,9 +29,9 @@ struct ListeningEnd: Equatable {
     }
 }
 
-/// Live ink listening to the person while they draw: the microphone into a transcriber, the words
+/// Live ink listening to the person while they place pins: the microphone into a transcriber, the words
 /// as they come, and the end that `ListeningEnd` decides. One listening can span several presses of
-/// the chord, so "this" and "that" drawn in two strokes are one note.
+/// the chord, and `SpokenTurns` shares its words out among the pins.
 @MainActor
 final class LiveListening {
     private let microphone = Microphone()

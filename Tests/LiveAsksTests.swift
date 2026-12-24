@@ -124,7 +124,7 @@ final class LiveAsksTests: XCTestCase {
                        "the answer, once drawn, lets the next go")
         XCTAssertEqual(a.ask(two)?.phase, .asking)
         XCTAssertEqual(reduce(&a, .arrived(.failed(reason: "No.", shown: [first.id, second.id, third.id, reply.id]), for: two)),
-                       [.removeAnswer(two, []), .say(two, "No."), .send(three)], "and so does a failure, which says why beside its own ink")
+                       [.removeAnswer(two, []), .say(two, "No."), .returnPins, .send(three)], "and so does a failure, which says why beside its own ink")
         XCTAssertEqual(a.answerMarks(of: one), [reply.id], "the first answer stays")
         XCTAssertEqual(a.pulsing, [third.id])
     }
@@ -232,22 +232,6 @@ final class LiveAsksTests: XCTestCase {
         XCTAssertEqual(reduce(&a, .arrived(.replyCame, for: id)), [.showReply], "the reply keeps it")
         answered(&a, conversation, shown: [conversation.id], for: id)
         XCTAssertEqual(a.pulsing, [], "the light goes once answered")
-    }
-
-    func testAFailureSaysWhyInTheConversationAndKeepsIt() {
-        var a = A()
-        let mark = ink()
-        let conversation = text("", agent: true)
-        let id = begin(&a, on: [mark])
-        _ = reduce(&a, .conversed(conversation, for: id))
-        _ = reduce(&a, .arrived(.packetCame, for: id))
-        XCTAssertEqual(reduce(&a, .arrived(.failed(reason: "Claude stopped.", shown: [mark.id, conversation.id]), for: id)),
-                       [.removeAnswer(id, []), .notice(reply: conversation.id, reason: "Claude stopped.")])
-        XCTAssertEqual(a.ask(id)?.phase, .failed)
-        XCTAssertEqual(a.answerMarks, [conversation.id], "it stays as the answer, saying why")
-        XCTAssertTrue(a.isSettledAnswer(conversation.id), "which Esc can close")
-        XCTAssertEqual(a.pulsing, [], "with its light off")
-        XCTAssertEqual(reduce(&a, .dismissed(id)), [.ended(id), .finish([mark.id, conversation.id], .dismissed)], "the × takes it with the ink")
     }
 
     func testANoteSentToASessionLeavesWithItsConversation() {
@@ -360,16 +344,6 @@ final class LiveAsksTests: XCTestCase {
                        "the next ask is not failed, and nothing says so beside its ink")
         XCTAssertEqual(a, before)
         XCTAssertEqual(reduce(&a, .arrived(.packetCame, for: next)), [.send(next)])
-    }
-
-    func testAnAskWhosePictureFailsLetsTheAsksBehindItGo() {
-        var a = A()
-        let first = ink(), second = ink(50)
-        let one = begin(&a, on: [first])
-        let two = begin(&a, on: [first, second])
-        XCTAssertEqual(reduce(&a, .arrived(.packetCame, for: two)), [], "the first is still looking")
-        XCTAssertEqual(reduce(&a, .arrived(.failed(reason: "Vignette couldn't see the screen.", shown: [first.id, second.id]), for: one)),
-                       [.removeAnswer(one, []), .say(one, "Vignette couldn't see the screen."), .send(two)])
     }
 
     func testAnAnswerTakesTheReplysPlaceAndOffersItsActions() {
@@ -733,7 +707,7 @@ final class LiveAsksTests: XCTestCase {
                        [.ended(id), .finish([first.id, beside.id], .dismissed)], "the ink in the card's picture leaves with the ink asked about")
         XCTAssertEqual(a.finishing, [first.id: .dismissed, beside.id: .dismissed])
         a = shared
-        XCTAssertEqual(reduce(&a, .arrived(.failed(reason: "Not sent.", shown: [first.id]), for: id)), [.removeAnswer(id, []), .say(id, "Not sent.")])
+        XCTAssertEqual(reduce(&a, .arrived(.failed(reason: "Not sent.", shown: [first.id]), for: id)), [.removeAnswer(id, []), .say(id, "Not sent."), .returnPins])
         XCTAssertEqual(a.ask(id)?.phase, .failed)
 
         a = shared
@@ -761,20 +735,6 @@ final class LiveAsksTests: XCTestCase {
         _ = reduce(&a, .removed([loop.id]))
         XCTAssertFalse(a.isAnswer(loop.id))
         XCTAssertEqual(a.answerMarks, [reply.id])
-    }
-
-    func testAFailureIsTakenBeforeAClearButNotAfter() {
-        var a = A()
-        let mark = ink()
-        let id = begin(&a, on: [mark])
-        _ = reduce(&a, .arrived(.packetCame, for: id))
-        var stopped = a
-        XCTAssertEqual(reduce(&stopped, .arrived(.failed(reason: "Claude stopped.", shown: [mark.id]), for: id)),
-                       [.removeAnswer(id, []), .say(id, "Claude stopped.")], "an ask takes a failure until it is cleared")
-        _ = reduce(&a, .cleared)
-        let cleared = a
-        XCTAssertEqual(reduce(&a, .arrived(.failed(reason: "Claude stopped.", shown: [mark.id]), for: id)), [])
-        XCTAssertEqual(a, cleared)
     }
 
     func testAPictureIsRecordedOnItsOwnAsk() {
@@ -1015,7 +975,16 @@ final class LiveAsksTests: XCTestCase {
                 }
                 func checkFailure(_ id: A.Ask.ID, _ reason: String) {
                     guard !effects.isEmpty else { return }
-                    let ending = effects.filter { if case .send = $0 { false } else { true } }
+                    let returned = effects.contains(.returnPins)
+                    let ending = effects.filter { if case .send = $0 { false } else { $0 != .returnPins } }
+                    let others = before.asks.filter { $0.id != id }.reduce(into: Set<Mark.ID>()) { $0.formUnion($1.about) }
+                    let fresh = (before.ask(id)?.fresh ?? []).subtracting(others)
+                    if case .restore = ending.last {
+                        XCTAssertFalse(returned, fail("an answer put back returns no pins"))
+                    } else {
+                        XCTAssertEqual(returned, !fresh.isDisjoint(with: after.noteInk), fail("the pins only it was about are unsent again"))
+                        XCTAssertTrue(after.ask(id)?.about.isDisjoint(with: after.noteInk) == true, fail("and it is about them no more"))
+                    }
                     switch ending.last {
                     case .restore(let reply, let said, let brought, let followUp):
                         XCTAssertEqual(ending.count, 1, fail("an answer put back is all that is answered"))

@@ -14,8 +14,7 @@ extension LiveInk {
         letGoOfFocus(because: "ink")
         InkBackdrop.shared.refresh()
         if !ScreenRecording.granted {
-            let mouse = NSEvent.mouseLocation
-            let pointer = CGPoint(x: mouse.x, y: StateReport.primaryHeight - mouse.y)
+            let pointer = Self.pointer
             (inking.first { $0.overlay.globalFrame.contains(pointer) } ?? inking.first)?.overlay.showNotice(Self.screenRecordingNotice, at: pointer)
         }
         // The field goes to the screen first, so making the recognizer on this thread never holds it back.

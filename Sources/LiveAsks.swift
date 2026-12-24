@@ -277,10 +277,7 @@ struct LiveAsks: Equatable {
         case .cancelled(let id, let shown):
             guard let current = ask(id), current.isUnderWay else { break }
             if current.toSession { withdrawn.insert(id) }
-            // A pin another ask is about stays asked. A removed one has no record left, and is the note's no more.
-            let new = current.fresh.subtracting(aboutOfOtherAsks(than: id))
-            let present = new.filter { records[$0] != nil }
-            take(.asked, from: new)
+            let present = unask(current)
             if !current.sentOnRelease { add(.noteInk, to: present) }
             let interrupt: [Effect] = current.phase == .asking ? [.interrupt] : []
             if let restored = restore(id, saying: nil, shown: shown) { return interrupt + [restored] }
@@ -353,8 +350,18 @@ struct LiveAsks: Equatable {
         return [removal]
     }
 
+    /// The pins only `ask` was about are asked about no more. A pin another ask is about stays asked. Answers
+    /// those still there: a removed one has no record left.
+    private mutating func unask(_ ask: Ask) -> Set<Mark.ID> {
+        let new = ask.fresh.subtracting(aboutOfOtherAsks(than: ask.id))
+        let present = new.filter { records[$0] != nil }
+        take(.asked, from: new)
+        return present
+    }
+
     /// The answer a button was picked under comes back, or else the ask fails, saying why in the
-    /// conversation's row when it is on the screen, and else in a reply of its own beside its ink.
+    /// conversation's row when it is on the screen, and else in a reply of its own beside its ink. Its pins
+    /// are unsent again, so closing the failure leaves them.
     private mutating func fail(_ id: Ask.ID, saying reason: String, shown: Set<Mark.ID>) -> [Effect] {
         if let restored = restore(id, saying: reason, shown: shown) { return [restored] }
         guard let at = index(of: id) else { return [] }
@@ -363,7 +370,10 @@ struct LiveAsks: Equatable {
         let kept = asks[at].say.flatMap { shown.contains($0.id) ? $0.id : nil }
         let removal = removeAnswer(of: id, keeping: kept)
         picks[id] = nil
-        return [removal, kept.map { .notice(reply: $0, reason: reason) } ?? .say(id, reason)]
+        let back = unask(asks[at])
+        asks[at].about.subtract(back)
+        add(.noteInk, to: back)
+        return [removal, kept.map { .notice(reply: $0, reason: reason) } ?? .say(id, reason)] + (back.isEmpty ? [] : [.returnPins])
     }
 
     /// Ask `id`'s answer leaves, all but `kept`, and with it what is set aside of the answer its button

@@ -14,9 +14,11 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - The comment field opens on the pin at once, with the keys, while the chord is still held
   (`LiveInk.placePin`). Placing another keeps the words on the pin the field leaves, with or without any,
   and moves the field.
-- What a click lands on decides what it does (`LiveInk.hit`). An unsent pin opens, from its teardrop or from
-  within `outlineReach` (4 pt) of its area's outline. A sent pin does nothing. The comment field takes the
-  keys, and a reply does nothing. Only the topmost window under the pointer counts.
+- What a click lands on decides what it does (`LiveInk.hit`). An unsent pin opens, from
+  within `pinReach` (4 pt) of its teardrop or its area's outline, so the second click of a double click
+  opens the pin the first one placed. A sent pin does nothing. The comment field takes the keys, and a reply does
+  nothing. A teardrop past its window's edge takes the click where nothing covers it
+  (`LiveWindows.windows(showingAt:)`).
 - A click on an answer's circle, box or arrow, or on its label, makes it the person's own pin: an area
   round the shape, or a point at the arrow's head. An answer that marks two candidates asks which one, and
   this is how a click picks it. The answer's mark leaves the screen but stays the answer's
@@ -45,6 +47,9 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - Stopping an ask gives its pins back with their words, and the field opens on the newest
   (`LiveInk.takeBackPins`). An ask that went by itself as the person stopped talking takes its pins with it
   (`docs/live-ink-esc.md`).
+- An ask that fails gives its pins back too, and its failure hangs beside them. The field stays where it is and
+  takes no keys, since the person may be typing elsewhere by then. A click on a pin opens it, and closing the
+  failure leaves the pins.
 - When a window closes, its pins go. A field on one of them moves to the newest pin left, and has the keys
   there only if it had them before.
 
