@@ -9,6 +9,8 @@ struct LivePin: Equatable {
     /// Which way the teardrop faces, turned once from the edges of the screen it was placed on, so that a
     /// window dragged past an edge does not flip it.
     let orientation: PinTeardrop.Orientation
+    /// The comment, from the moment the pin is sent. Until then `LivePins` holds the words being typed.
+    var words = ""
 
     /// A pin at `place` on `screen`, both in the same coordinates.
     init(number: Int, at place: Pin.Place, on screen: CGRect, markStyle: MarkStyle) {
@@ -60,6 +62,13 @@ struct LivePin: Equatable {
 }
 
 extension Mark {
+    /// The part of the screen the mark is about, in its own coordinates: a point pin's is the square
+    /// reaching `reach` round its tip, and any other mark's is its shape.
+    func askedExtent(reach: CGFloat = 1) -> CGRect? {
+        guard let pin = livePin, pin.area == nil else { return shapeExtent }
+        return CGRect(x: pin.tip.x - reach, y: pin.tip.y - reach, width: reach * 2, height: reach * 2)
+    }
+
     /// The mark that carries `pin`: a rectangle over its area, or over a point pin's teardrop.
     init(id: UUID = UUID(), _ pin: LivePin, markStyle: MarkStyle) {
         self.init(id: id, geometry: .rectangle(pin.area ?? pin.frame(markStyle.pin)))

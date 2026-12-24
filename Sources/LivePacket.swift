@@ -110,34 +110,7 @@ struct LivePacket: @unchecked Sendable {
     var isArea: Bool { if case .area = subject { true } else { false } }
 
     /// Whether one of the packet's pictures shows `mark`: the main one, or that of a window alone.
-    func holds(_ mark: Mark) -> Bool { numbers[mark.id] != nil || frame.intersects(mark.shapeExtent ?? .null) }
-
-    /// `marks`, in global top-left points, as a drawing of `capture` holds them: in its pixels, with
-    /// sizes in points of `scale`. Each is a new mark with the same geometry and author, so what
-    /// only live ink keeps on a mark, such as its notice or its popover, stays behind.
-    func drawingMarks(_ marks: [Mark]) -> [Mark] {
-        let scale = scale
-        func point(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - frame.minX) * scale, y: (p.y - frame.minY) * scale) }
-        func rect(_ r: CGRect) -> CGRect { CGRect(origin: point(r.origin), size: CGSize(width: r.width * scale, height: r.height * scale)) }
-        return marks.map { mark in
-            let geometry: Mark.Geometry
-            switch mark.geometry {
-            case .rectangle(let box): geometry = .rectangle(rect(box))
-            case .ellipse(let box): geometry = .ellipse(rect(box))
-            case .arrow(var arrow):
-                arrow.start = point(arrow.start)
-                arrow.end = point(arrow.end)
-                arrow.bend *= scale
-                arrow.via = arrow.via.map(point)
-                geometry = .arrow(arrow)
-            case .text(var text):
-                text.origin = point(text.origin)
-                text.wrap = text.wrap.map { $0 * scale }
-                geometry = .text(text)
-            }
-            return Mark(geometry: geometry, agent: mark.agent, agentName: mark.agentName)
-        }
-    }
+    func holds(_ mark: Mark) -> Bool { numbers[mark.id] != nil || frame.intersects(mark.askedExtent() ?? .null) }
 
     /// Where a window's text is, found before its text is read, in global top-left points: what a
     /// note keeps clear of. Vision finds the boxes in a tenth of the time it takes to read them well.
@@ -205,12 +178,12 @@ struct LivePacket: @unchecked Sendable {
             asSeen = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
             // The desktop shows too: `shareableContent` never lists it.
             let showing = shownInArea(content.windows.map(Listed.init), holders: Set((area?.windows ?? []) + (area?.alone ?? []).map(\.window)),
-                                    prompts: SystemPrompts.windowIDs(), ink: ink.map { $0.shapeExtent ?? .null },
+                                    prompts: SystemPrompts.windowIDs(), ink: ink.map { $0.askedExtent() ?? .null },
                                     own: ProcessInfo.processInfo.processIdentifier)
             let kept = content.windows.filter { showing.contains($0.windowID) }
             filter = SCContentFilter(display: display, excludingWindows: content.windows.filter { !kept.contains($0) })
             let margin = -Self.screenInkMargin
-            shownRegions = kept.map(\.frame) + ink.filter { inkWindows[$0.id] == nil }.compactMap { $0.shapeExtent?.insetBy(dx: margin, dy: margin) }
+            shownRegions = kept.map(\.frame) + ink.filter { inkWindows[$0.id] == nil }.compactMap { $0.askedExtent()?.insetBy(dx: margin, dy: margin) }
             if let area {
                 frame = area.rect.intersection(display.frame)
                 source = frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)

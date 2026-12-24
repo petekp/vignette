@@ -152,22 +152,6 @@ final class LiveInk {
     /// has left it.
     var justPicked: Mark.ID?
 
-    /// A note going to a session: the picture the session is sent, and the card the note becomes,
-    /// the window without the ink, with the ink and the words as its drawing.
-    struct NoteCard {
-        let picture: Data
-        let capture: CGImage
-        /// In `capture`'s pixels, with sizes in points of `pointScale`.
-        let marks: [Mark]
-        let pointScale: CGFloat
-        /// The window the note was on, nil for a note of no one window, and where its ink was, in
-        /// global top-left points, which a result card is captured round.
-        let window: CGWindowID?
-        let ink: CGRect
-        /// How the window looked round the ink, which the window is compared with when the turn ends.
-        let before: LiveNoteCards.Before?
-    }
-
     /// One screen on one Space: the overlay there and the marks on it, in global top-left points at
     /// 1 px per pt, the newest last. A mark that crosses onto another screen of the same Space is on
     /// that screen's surface too, under the same id.
@@ -688,6 +672,7 @@ final class LiveInk {
         Log.write("[live-ink] packet ms=\(Int(Date().timeIntervalSince(started) * 1000)) app=\(packet.app ?? "none") lines=\(packet.lines.count) near=\(near.count) bytes=\(packet.picture.count)\(packet.detail == nil ? "" : " detail")"
                   + packet.areaForLog)
         held[id] = LiveResponder.Ask(
+            sentences: LiveAnswer.sentences(forPins: person.filter { new.contains($0.id) && $0.livePin != nil }.count),
             content: { [weak self] conversation in
                 guard let self else { return [] }
                 let content = responders.content(of: packet, note: note, ink: person, new: new, near: near, pointer: spot, to: agent,
@@ -733,26 +718,15 @@ final class LiveInk {
         for case .share(let about) in asks.reduce(.arrived(.packetCame, for: id)) { shared = about }
         guard let about = shared else { return }
         guard let sendNote else { return letGoOfNote(of: id) }
-        let numbered = numberedNote(spoken, packet: packet)
-        let pointer = asks.ask(id)?.spot
-        let message = packet.sessionLine(note: numbered ?? words, numbered: numbered != nil, pointer: pointer)
-        // The same ink the picture has, so the card holds what the session sees and what leaves the window.
-        let person = asks.drawnInk(ink.filter { packet.frame.intersects($0.shapeExtent ?? .null) }, for: id)
-        let note = noteMark(words, about: about, packet: packet, at: spot)
-        let shapes = person.filter { about.contains($0.id) && $0.kind != .text }.compactMap(\.shapeExtent)
-        let inkBox = pointer.map { Self.askedBox([], spot: $0) }
-            ?? (shapes.isEmpty ? person.compactMap(\.shapeExtent) : shapes).reduce(CGRect.null) { $0.union($1) }
-        let card = NoteCard(picture: packet.picture, capture: packet.capture,
-                            marks: packet.drawingMarks(person + (note.map { [$0] } ?? [])), pointScale: packet.scale,
-                            window: packet.windowID, ink: inkBox, before: LiveNoteCards.before(packet, ink: inkBox))
+        let (card, message, person) = noteCard(packet, words: words, spoken: spoken, about: about, at: spot, for: id)
         sendNote(card, session, title, message) { [weak self] result in
             guard let self else { return }
             switch result {
             case .success(let (request, reached)):
-                Log.write("[live-ink] sent to a session request=\(request) marks=\(card.marks.count)")
+                Log.write("[live-ink] sent to a session request=\(request) marks=\(card.marks.count) pins=\(card.pins.count)")
                 // A row that starts a session is remembered as the session it started, so Return on the next note does not start another.
                 self.lastTarget?.replace(session, with: reached)
-                let effects = self.asks.reduce(.arrived(.sentToSession(ink: Set(person.map(\.id))), for: id))
+                let effects = self.asks.reduce(.arrived(.sentToSession(ink: person), for: id))
                 if effects == [.withdraw] {
                     Log.write("[live-ink] note withdrawn request=\(request)")
                     DispatchQueue.main.async { self.unsendNote?(request) }

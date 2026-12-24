@@ -115,5 +115,8 @@ final class LiveAnswerTests: XCTestCase {
         XCTAssertEqual(LiveAnswer.partialSay(in: "{\"say\": \"" + three + " Or ch"), three, "a fourth sentence never shows as it streams")
         XCTAssertEqual(try LiveAnswer(responder: ["say": four, "marks": []]).say, three, "the answer ends where its streamed reply stopped")
         XCTAssertEqual(try LiveAnswer(json: ["say": four, "marks": []]).say, four, "a session's answer keeps every sentence")
+        XCTAssertEqual(LiveAnswer.partialSay(in: "{\"say\": \"" + four, sentences: LiveAnswer.sentences(forPins: 4)), four)
+        XCTAssertEqual(try LiveAnswer(responder: ["say": four, "marks": []], sentences: LiveAnswer.sentences(forPins: 4)).say, four, "one sentence for each new pin")
+        XCTAssertEqual(LiveAnswer.sentences(forPins: 1), LiveAnswer.maxSentences)
     }
 }

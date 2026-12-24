@@ -17,9 +17,11 @@ extension LivePacket {
                 return item
             }
         }
-        json["note"] = note
+        let pins = ink.compactMap { mark in mark.livePin.map { (mark: mark, pin: $0) } }
+        if pins.isEmpty || !note.isEmpty { json["note"] = note }
         if let pointer, frame.contains(pointer) { json["pointer"] = thousandths(of: pointer) }
-        json["ink"] = ink.compactMap { mark -> [String: Any]? in
+        if !pins.isEmpty { json["pins"] = pins.map { pinItem($0.mark, $0.pin, new: new.contains($0.mark.id)) } }
+        else { json["ink"] = ink.compactMap { mark -> [String: Any]? in
             guard let extent = mark.shapeExtent else { return nil }
             var item: [String: Any] = ["kind": mark.kind == .ellipse ? "circle" : mark.kind.rawValue, "new": new.contains(mark.id)]
             if let number = numbers[mark.id] { item["n"] = number }
@@ -31,12 +33,12 @@ extension LivePacket {
                 item["to"] = thousandths(of: arrow.end)
             }
             return item
-        }
+        } }
         if freshPicture, let detail { json["detail"] = Self.thousandths(detail.box) }
         if freshPicture, !alone.isEmpty {
             let numbered = { (ids: [Mark.ID]) in ids.compactMap { numbers[$0] }.sorted() }
             json["alone"] = alone.map { window -> [String: Any] in
-                var item: [String: Any] = ["ink": numbered(window.ink)]
+                var item: [String: Any] = [pins.isEmpty ? "ink" : "pins": numbered(window.ink)]
                 if let app = window.app { item["app"] = app }
                 if let title = window.title, !title.isEmpty { item["window"] = title }
                 if !window.covered.isEmpty { item["covered"] = numbered(window.covered) }
@@ -48,23 +50,28 @@ extension LivePacket {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// Where an ask was made, as a session's message says it: the window with its page or document, or
+    /// the windows the screen's picture shows.
+    var placeWords: String {
+        let place = windows.isEmpty ? [app, title.map { "\"\($0)\"" }, location].compactMap { $0 }.joined(separator: ", ")
+            : "the screen, across " + windows.map { Self.windowWords(app: $0.app, title: $0.title) }.joined(separator: " and ")
+        return place.isEmpty ? "the screen" : place
+    }
+
+    static func windowWords(app: String?, title: String?) -> String {
+        [app, title.flatMap { $0.isEmpty ? nil : "\"\($0)\"" }].compactMap { $0 }.joined(separator: " ")
+    }
+
     /// The message a session is sent with a live ink note: the person's words, `numbered` when they
     /// carry the ink's `[n]`, then where they drew. For an ask with no ink, `pointer` is where they
     /// asked, given in whole percentages of the picture when it is on it.
     func sessionLine(note: String, numbered: Bool, pointer: CGPoint?) -> String {
-        var place = [app, title.map { "\"\($0)\"" }, location].compactMap { $0 }.joined(separator: ", ")
-        if !windows.isEmpty {
-            place = "the screen, across " + windows.map { window in
-                [window.app, window.title.flatMap { $0.isEmpty ? nil : "\"\($0)\"" }].compactMap { $0 }.joined(separator: " ")
-            }.joined(separator: " and ")
-        }
-        if place.isEmpty { place = "the screen" }
         // One line: the plugin's monitor makes each line it prints a message of its own.
         var said = note.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }.joined(separator: " ")
         if let last = said.last, !".?!]".contains(last) { said += "." }
         let how = pointer == nil ? "Drawn with Vignette's live ink on" : "Asked with Vignette's live ink, without drawing, about"
-        var message = (said.isEmpty ? "" : said + " ") + "\(how) \(place)."
+        var message = (said.isEmpty ? "" : said + " ") + "\(how) \(placeWords)."
         if let pointer, frame.contains(pointer) {
             let percent = { (fraction: CGFloat) in Int((fraction * 100).rounded()) }
             let across = percent((pointer.x - frame.minX) / frame.width), down = percent((pointer.y - frame.minY) / frame.height)

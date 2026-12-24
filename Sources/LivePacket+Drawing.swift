@@ -1,10 +1,11 @@
 import AppKit
 
 extension LivePacket {
-    /// The person's strokes on the window, and those of `also`, numbered from 1 in the order they were drawn.
+    /// The number of each of the person's marks on the window, and of `also`: a pin's own, and a stroke's
+    /// from 1 in the order they were drawn.
     static func numbered(_ ink: [Mark], in frame: CGRect, also: Set<Mark.ID> = []) -> [Mark.ID: Int] {
-        let strokes = ink.filter { also.contains($0.id) || $0.shapeExtent?.intersects(frame) ?? false }
-        return Dictionary(uniqueKeysWithValues: strokes.enumerated().map { ($1.id, $0 + 1) })
+        let strokes = ink.filter { also.contains($0.id) || $0.askedExtent()?.intersects(frame) ?? false }
+        return Dictionary(uniqueKeysWithValues: strokes.enumerated().map { ($1.id, $1.livePin?.number ?? $0 + 1) })
     }
 
     /// The capture with `ink` drawn over it, and each stroke's number beside it, at the capture's own size.
@@ -19,12 +20,41 @@ extension LivePacket {
         context.translateBy(x: 0, y: CGFloat(capture.height))
         context.scaleBy(x: scale, y: -scale)
         context.translateBy(x: -frame.minX, y: -frame.minY)
-        for mark in ink { mark.draw(in: context, pointScale: 1, imageWidth: frame.maxX, style: style, markStyle: markStyle) }
+        let strokes = ink.filter { $0.livePin == nil }
+        for mark in strokes { mark.draw(in: context, pointScale: 1, imageWidth: frame.maxX, style: style, markStyle: markStyle) }
         // Ink numbered for another picture has its badge there.
-        for mark in ink where mark.shapeExtent?.intersects(frame) == true {
+        for mark in strokes where mark.shapeExtent?.intersects(frame) == true {
             if let number = numbers[mark.id] { drawNumber(number, beside: mark, in: context, frame: frame, markStyle: markStyle) }
         }
+        drawPins(ink, in: context, frame: frame, scale: scale, style: style, markStyle: markStyle)
         return context.makeImage()
+    }
+
+    /// `marks`, in global top-left points, as a drawing of `capture` holds them: in its pixels, with
+    /// sizes in points of `scale`. Each is a new mark with the same geometry and author, so what
+    /// only live ink keeps on a mark, such as its notice or its popover, stays behind.
+    func drawingMarks(_ marks: [Mark]) -> [Mark] {
+        let scale = scale
+        func point(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - frame.minX) * scale, y: (p.y - frame.minY) * scale) }
+        func rect(_ r: CGRect) -> CGRect { CGRect(origin: point(r.origin), size: CGSize(width: r.width * scale, height: r.height * scale)) }
+        return marks.map { mark in
+            let geometry: Mark.Geometry
+            switch mark.geometry {
+            case .rectangle(let box): geometry = .rectangle(rect(box))
+            case .ellipse(let box): geometry = .ellipse(rect(box))
+            case .arrow(var arrow):
+                arrow.start = point(arrow.start)
+                arrow.end = point(arrow.end)
+                arrow.bend *= scale
+                arrow.via = arrow.via.map(point)
+                geometry = .arrow(arrow)
+            case .text(var text):
+                text.origin = point(text.origin)
+                text.wrap = text.wrap.map { $0 * scale }
+                geometry = .text(text)
+            }
+            return Mark(geometry: geometry, agent: mark.agent, agentName: mark.agentName)
+        }
     }
 
     /// A badge's radius, in points.
@@ -100,7 +130,7 @@ extension LivePacket {
     /// The part of the window round the new ink sent at full detail: as large as a reader takes
     /// without resizing at 2x, centred on the ink and kept inside the window, in fractions of it.
     static func detailBox(around ink: [Mark], in frame: CGRect) -> CGRect? {
-        let extent = ink.compactMap(\.shapeExtent).reduce(CGRect.null) { $0.union($1) }
+        let extent = ink.compactMap { $0.askedExtent() }.reduce(CGRect.null) { $0.union($1) }
         guard !extent.isNull else { return nil }
         let size = CGSize(width: min(frame.width, 784), height: min(frame.height, 560))
         var origin = CGPoint(x: extent.midX - size.width / 2, y: extent.midY - size.height / 2)

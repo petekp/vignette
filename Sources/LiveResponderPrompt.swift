@@ -22,15 +22,20 @@ extension LiveResponder {
     the first picture. Your marks go on the first picture only, so say in `say` what you find at that ink. \
     A message with no picture is about the picture before: the text lines sent with that picture \
     still hold, and any lines the message has add to them. \
+    They may also pin comments: each item of `pins` in the JSON is a numbered pin of theirs, at a point `at` \
+    or on the area `box`, with their comment on it in `words`, and there is no `note`. Each comment is about what is \
+    at its own pin. When several are `new`, answer each one, in the order of their numbers, and call it by its \
+    number, as in "Pin 2". \
     When they spoke their note while drawing, `[n]` in it is where they drew ink `n`, so "this [2]" \
-    means ink 2. The numbers are Vignette's; never mention them.
+    means ink 2. The numbers beside ink are Vignette's; never mention them.
 
     Answer what they asked about the thing their ink points at. With no note, say what matters about it. \
     When the JSON has `pointer`, they asked without drawing, with their pointer there on this window: \
     answer their note about what is at that point, or about the whole window when the note asks about it. \
     With empty `ink` and no `pointer`, answer their note about the whole window. \
     Be specific and brief: `say` is plain text, no Markdown, and most answers need two short sentences \
-    in it. Never write more than three: Vignette shows only the first three sentences. Give the \
+    in it. Never write more than three, or one for each new pin when there are more than three: Vignette \
+    shows no more. Give the \
     likeliest cause, not a list of possible ones. The picture is scaled, so you cannot measure it: never \
     give a size, distance or count of pixels or points that you read off it. Compare instead, as in \
     "no gap" or "less space than the rows above". A number the window's text shows is fine. `say` takes \

@@ -42,6 +42,8 @@ final class LiveResponder {
     /// its answer goes. `onSay` gets the reply so far while it streams; `onAnswer` gets the whole
     /// answer or why there is none, once.
     struct Ask {
+        /// The most sentences of the reply that are shown.
+        var sentences = LiveAnswer.maxSentences
         let content: (_ conversation: Int) -> [Part]
         let onSay: (String) -> Void
         let onAnswer: (Result<LiveAnswer, Failure>) -> Void
@@ -303,14 +305,14 @@ final class LiveResponder {
         case .output:
             if current != nil, firstToken == nil { firstToken = Date() }
         case .answerSoFar(let json):
-            guard let current, !interrupting, let say = LiveAnswer.partialSay(in: json), say != lastSay else { return }
+            guard let current, !interrupting, let say = LiveAnswer.partialSay(in: json, sentences: current.sentences), say != lastSay else { return }
             if firstWord == nil { firstWord = Date() }
             lastSay = say
             current.onSay(say)
         case .answered(let output, let usage):
             turnEnded { ask in
                 do {
-                    let answer = try LiveAnswer(responder: output)
+                    let answer = try LiveAnswer(responder: output, sentences: ask.sentences)
                     answered += 1
                     // A mark that points at nothing, such as a box in pixels rather than thousandths, is
                     // thrown out as the answer is read, before `drew answer` could count it.
