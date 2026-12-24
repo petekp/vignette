@@ -77,6 +77,23 @@ final class EditorPinPopoverTests: XCTestCase {
         try assertOnItsPin("resolved")
     }
 
+    func testACommentThatChangesSidesLeavesFromWhereItsPinIsNow() throws {
+        var block: NSRect?
+        view.pinUI.neighbours = { block.map { [$0] } ?? [] }
+        Settings.shared.update { $0.ui.motion = 0 }
+        defer { Settings.shared.update { $0.ui.motion = 1 } }
+        let popover = try openPin(comments: ["First"])
+        Settings.shared.update { $0.ui.motion = 1 }
+        func teardrop() throws -> NSRect {
+            let drop = try XCTUnwrap(view.core.pinPlacement.drops.first { $0.id == popover.pin })
+            return window.convertToScreen(view.convert(drop.square.applying(view.toView), to: nil))
+        }
+        XCTAssertEqual(popover.window.panel.frame.minX, try teardrop().maxX, accuracy: 1)
+        block = NSRect(x: try teardrop().maxX + 60, y: -2000, width: 4000, height: 6000)
+        view.pictureRect = home.offsetBy(dx: 40, dy: 0)
+        XCTAssertEqual(popover.window.panel.frame.minX, try teardrop().maxX, accuracy: 1)
+    }
+
     func testAnUnsentReplyComesBackWithItsPinAndNoKeyReachesItWhileItIsOutOfView() throws {
         let popover = try openPin(comments: ["First"])
         try type("Half a rep", in: popover)

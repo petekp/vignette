@@ -116,15 +116,15 @@ final class PinPopoverWindow {
         guard isOpen, let before = around, next != before else { return }
         around = next
         let rule = rule(next)
-        if let was = leaving {
-            // On its teardrop still, or where it was once the frame has cut that side of the teardrop away.
-            let moved = CGPoint(x: was.tip.x + next.teardrop.midX - before.teardrop.midX, y: was.tip.y + next.teardrop.midY - before.teardrop.midY)
-            leaving = rule.arrowTip(was.side, nearest: moved).map(was.with(tip:)) ?? was
-        }
         if let was = place {
             if let place = rule.follow(wanted, from: was) { take(place, moved: slides ? .itsNeighbour : .itsPin) } else { goAway() }
         } else if let place = placeBefore.map({ rule.follow(wanted, from: $0) }) ?? rule.open(wanted) {
             comeBack(to: place)
+        }
+        if let leaving {
+            // On its teardrop still, or where it was once the frame has cut that side of the teardrop away.
+            let moved = CGPoint(x: leaving.tip.x + next.teardrop.midX - before.teardrop.midX, y: leaving.tip.y + next.teardrop.midY - before.teardrop.midY)
+            self.leaving = rule.arrowTip(leaving.side, nearest: moved).map(leaving.with(tip:)) ?? leaving
         }
         layOut()
     }
