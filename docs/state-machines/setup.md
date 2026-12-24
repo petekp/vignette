@@ -144,13 +144,13 @@ A value type that picks the line the shortcut page's picture says as the person 
 
 ### SetupInkPlayer and SetupInkGuide (implicit)
 
-Owner: `SetupInk.swift` (demo), `SetupInkGuide.swift` (pointer). Tests: `SetupInkDemoTests.testTheSessionsTurnEndsOnlyAfterTheKeysHaveGrown`, `testTheHandFinishesEachStrokeBeforeTheNextBegins`, `testTheNoteIsSentWithAllItsWords`, `testAHandSlowsWhereTheLineTurns` (the demo's beat order only).
+Owner: `SetupInk.swift` (demo), `SetupInkGuide.swift` (pointer). Tests: `SetupInkDemoTests.testTheKeysGrowOnlyOnceTheSentPinHasLeft`, `testTheKeysAreHeldFromBeforeTheBoxUntilTheWordsAreTyped`, `testTheNoteIsSentWithAllItsWords`, `testAHandSlowsWhereTheLineTurns` (the demo's beat order only).
 
 The live ink page's scripted demo and the pointer that retires marks. The setup view drives both.
 
 **States**
 
-- `SetupInkPlayer`: `played`, `next` (index into `SetupInkDemo.steps`), `writing`, `loopPen`, `loop`, `note`, `wait: NoteCardWait`, `stage.isRunning`. It plays once per window; a second `play()` calls `rest()`. `stop()` (from `windowWillClose` at `SetupWindow.swift`, and when the page is left) clears everything and sets `next = steps.count`.
+- `SetupInkPlayer`: `played`, `next` (index into `SetupInkDemo.steps`), `writing`, `moving` (the pointer's way), `press`, `pin`, `note`, `stage.isRunning`. It plays once per window; a second `play()` calls `rest()`. `stop()` (from `windowWillClose` at `SetupWindow.swift`, and when the page is left) clears everything and sets `next = steps.count`.
 - `SetupInkGuide`: `pointing`, `aimedAt`, `agent`, `shown`, `leaving`. `point(at:)` retires old marks with a timer that removes only the ids it captured. `leave()` clears all.
 
 **Transitions**
@@ -163,11 +163,11 @@ The live ink page's scripted demo and the pointer that retires marks. The setup 
 
 **Invariants**
 
-- Each demo step finishes before the next begins. Checked by: `SetupInkDemoTests.testTheHandFinishesEachStrokeBeforeTheNextBegins`.
+- Each demo step finishes before the next begins. Checked by: `SetupInkDemoTests.testTheKeysAreHeldFromBeforeTheBoxUntilTheWordsAreTyped`.
 
 **Late and concurrent answers**
 
-- Three deferred closures are each guarded: `openNote`'s `reveal` by `self?.note === note` (`SetupInk.swift`); `done()`'s line-two restore by `self.note == nil`; `done()`'s cleanup by `self.loop?.mark.id == loop.mark.id`, which `stop()` defeats by nil-ing `loop`.
+- Three deferred closures are each guarded: `openNote`'s `reveal` by `self?.note === note` (`SetupInk.swift`); `leave()`'s line-two restore by `self.note == nil`; `leave()`'s cleanup by `self.pin?.id == pin.id`, which `stop()` defeats by nil-ing `pin`.
 
 ### MenuBarIntro (implicit)
 

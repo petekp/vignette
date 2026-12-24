@@ -40,14 +40,14 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
 - Ink (`InkMarkLayer`) is a filled outline whose width follows the hand: wider where it slowed, read from
   the spacing of the pointer's events before smoothing (`InkHand.stroke`). It tapers where the pen
   landed and, on a loop, where it lifted. No press on the screen draws it. It shows where the
-  pointer rests on an answer's shape that a click would make the person's, on setup's live ink page, in
+  pointer rests on an answer's shape that a click would make the person's, in the title of setup's live ink page, in
   the Live Ink tab's masthead and in the tweak panel's samples.
   A gel layer's
   resize goes in the same transaction as the drawing for its new size (`InkMarkLayer.changingGel`):
   a resize committed on its own put the old drawing over the new frame for one refresh, a flash of
   the whole line each time a pen's layer grew a step (measured 2026-10-25). It is opal gel
   (`InkGel`): its colour follows what is behind it, ice over dark content and deep blue over light,
-  and a shimmer of light runs along it. On setup's page and in the masthead the stroke settles onto the shape it became on a
+  and a shimmer of light runs along it. In the masthead the stroke settles onto the shape it became on a
   spring (`InkSettle`), each point keeping its width, so the ellipse or arrow still looks drawn by
   hand. `ui.inkSettle` is the spring's length and `ui.inkSettleBounce` how far it swings past the
   shape. The line's end lets go first, and its start `ui.inkSettleStagger` later. A shape that

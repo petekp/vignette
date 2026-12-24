@@ -1,49 +1,36 @@
 import XCTest
 
 final class SetupInkDemoTests: XCTestCase {
-    func testTheSessionsTurnEndsOnlyAfterTheKeysHaveGrown() throws {
-        let start = Date()
-        var wait = NoteCardWait(reportsTurns: true, hasWindow: true, canLookAgain: false)
-        var sent: TimeInterval?
-        var ended: TimeInterval?
-        var grew: TimeInterval?
-        for step in SetupInkDemo.steps {
-            let at = start.addingTimeInterval(step.at)
-            switch step.beat {
-            case .send:
-                sent = step.at
-                XCTAssertEqual(wait.handle(.sent, at: at), [.watchTurn])
-            case .reading(let turn):
-                if wait.handle(.turn(turn, replied: false), at: at).contains(.sayDone), ended == nil { ended = step.at }
-            case .growKeys:
-                grew = step.at
-            default:
-                break
-            }
-        }
-        let sentAt = try XCTUnwrap(sent), grewAt = try XCTUnwrap(grew), endedAt = try XCTUnwrap(ended)
-        XCTAssertGreaterThan(grewAt, sentAt)
-        XCTAssertGreaterThanOrEqual(endedAt - grewAt, SetupInkDemo.growing)
-        XCTAssertEqual(endedAt - sentAt, 2.6, accuracy: 0.5)
+    func testTheKeysGrowOnlyOnceTheSentPinHasLeft() throws {
+        let at = { (beat: SetupInkDemo.Beat) in try XCTUnwrap(SetupInkDemo.steps.first { $0.beat == beat }?.at) }
+        XCTAssertLessThan(try at(.send), try at(.leave))
+        XCTAssertLessThan(try at(.leave), try at(.growKeys))
     }
 
-    func testTheHandFinishesEachStrokeBeforeTheNextBegins() {
+    func testTheKeysAreHeldFromBeforeTheBoxUntilTheWordsAreTyped() {
         var handFreeAt: TimeInterval = 0
         var chordDown = false
         for step in SetupInkDemo.steps {
             switch step.beat {
+            case .write(let index):
+                XCTAssertFalse(chordDown)
+                XCTAssertGreaterThanOrEqual(step.at, handFreeAt)
+                handFreeAt = step.at + SetupInkDemo.writing[index]
             case .chord(let down):
                 XCTAssertGreaterThanOrEqual(step.at, handFreeAt)
                 chordDown = down
-            case .write(let index):
+            case .reach:
                 XCTAssertTrue(chordDown)
                 XCTAssertGreaterThanOrEqual(step.at, handFreeAt)
-                handFreeAt = step.at + SetupInkDemo.writing[index]
-            case .circleKeys:
+                handFreeAt = step.at + SetupInkDemo.reaching
+            case .drag:
                 XCTAssertTrue(chordDown)
                 XCTAssertGreaterThanOrEqual(step.at, handFreeAt)
-                handFreeAt = step.at + SetupInkDemo.circling
-            case .openNote:
+                handFreeAt = step.at + SetupInkDemo.dragging
+            case .type:
+                XCTAssertTrue(chordDown)
+                XCTAssertGreaterThanOrEqual(step.at, handFreeAt)
+            case .send:
                 XCTAssertFalse(chordDown)
             default:
                 break

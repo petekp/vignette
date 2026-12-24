@@ -63,7 +63,7 @@ final class ResponderStatus: ObservableObject {
 
     var costNote: String { SetupInkCopy.costNote(claude: claude.canAnswer, codex: codex == .ready || namedAgent == .codex) }
 
-    /// Setup's live ink page's line after the one about drawing: who to ask, or why Claude cannot
+    /// Setup's live ink page's line after the one about holding the keys: who to ask, or why Claude cannot
     /// answer when neither agent can.
     var askLine: String {
         claude.canAnswer || namedAgent == .codex ? SetupInkCopy.askLine(agent: namedAgent) : ClaudeDriver.problem(claude) ?? ""

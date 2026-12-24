@@ -31,4 +31,4 @@ The rules are in `docs/live-ink-pins.md`.
 - Sending each pin as it is written. Several pins are often one question, and ADR 0038 already holds a draft
   pin's comments until Send.
 
-Setup's page and the Live Ink tab's demo still draw a loop. They need new stories before a release.
+The Live Ink tab's demo still draws a loop. It needs a new story before a release.

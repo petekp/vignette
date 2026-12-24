@@ -9,7 +9,7 @@ thinking light: a soft band of light laps each pin's teardrop every 1.15 s, and 
 note a third of a beat later. The band is brightest and widest at its middle and fades towards its
 ends, in a glow. On gel ink its width is a share of the gel's width (`ui.inkGelWidth`).
 
-Where ink is drawn, as on setup's page, the band runs along the ink. On an arrow it runs from tail to head and rests off the head before the next pass, so it
+Where ink is drawn, as in the Live Ink tab's masthead, the band runs along the ink. On an arrow it runs from tail to head and rests off the head before the next pass, so it
 points the way the arrow does.
 
 On a loop, a circle or a box, the band laps once a beat with no rest, and crosses the point where
