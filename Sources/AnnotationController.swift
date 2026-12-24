@@ -212,7 +212,7 @@ final class AnnotationController {
             guard let toolbar = self?.toolbar, toolbar.model.focus != nil, modifiers.isSubset(of: .shift) else { return false }
             switch key {
             case .tab: toolbar.move(backward: modifiers.contains(.shift))
-            case .character(" ") where modifiers.isEmpty: toolbar.activate()
+            case .character(" ") where modifiers.isEmpty: toolbar.pressFocused()
             default: return false
             }
             return true

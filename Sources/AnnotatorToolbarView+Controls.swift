@@ -52,9 +52,7 @@ extension ToolbarView {
                         }
                     }
                     .onExitCommand { if model.fieldEscCloses { onClose() } else { onMessageEnd() } }
-                    .onChange(of: model.message) { _, words in
-                        if words.count > AnnotatorToolbar.Model.messageLimit { model.message = String(words.prefix(AnnotatorToolbar.Model.messageLimit)) }
-                    }
+                    .onChange(of: model.message) { model.cutMessageToLimit() }
                     .padding(.horizontal, 9)
                     .padding(.vertical, FieldTextMask.inset)
                     .frame(width: Self.messageWidth, alignment: .topLeading)

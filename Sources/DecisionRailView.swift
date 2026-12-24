@@ -219,7 +219,7 @@ struct DecisionRailView: View {
             .onSubmit { onReturn() }
             .onExitCommand { if bar.fieldEscCloses { onClose() } else { onMessageEnd() } }
             .onChange(of: bar.message) {
-                if bar.message.count > AnnotatorToolbar.Model.messageLimit { bar.message = String(bar.message.prefix(AnnotatorToolbar.Model.messageLimit)) }
+                bar.cutMessageToLimit()
                 onType()
             }
     }

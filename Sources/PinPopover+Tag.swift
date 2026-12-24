@@ -196,12 +196,7 @@ final class ComposerEditor: NSTextView {
 
     private static func offerColor(opacity: CGFloat) -> NSColor {
         let share = min(max(Settings.shared.data.ui.pinTagOfferOpacity, 0), 1) * opacity
-        let tag = CommentWords.tagColor
-        return NSColor(name: nil) { appearance in
-            var color = tag
-            appearance.performAsCurrentDrawingAppearance { color = tag.usingColorSpace(.sRGB) ?? tag }
-            return color.withAlphaComponent(share)
-        }
+        return SessionMenu.own(CommentWords.tagColor, opacity: share)
     }
 
     // MARK: The offered name
