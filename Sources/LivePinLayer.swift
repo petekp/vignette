@@ -58,8 +58,13 @@ final class LivePinLayer {
         return InkBackdrop.shared.brightness(around: tip, reading: pin.tip)
     }
 
-    /// The teardrop's outline, which the thinking light laps.
-    func teardropOutline(_ style: PinStyle) -> CGPath? { pin?.teardrop(style).body }
+    /// The whole teardrop's outline, which the thinking light laps: the drawn one's, unless the pin is still growing in.
+    func teardropOutline(_ style: PinStyle) -> CGPath? {
+        guard let pin else { return nil }
+        let drawn = shown?.placement.drops.first.flatMap { pins.teardrop(of: $0.id)?.shape }
+        if let drawn, drawn.square == pin.square(style) { return drawn.body }
+        return pin.teardrop(style).body
+    }
 
     /// The pin drawn flat in `color`, to lay over its gel as its ask is done.
     func twin(in color: SRGB, markStyle: MarkStyle) -> CALayer {
