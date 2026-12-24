@@ -85,7 +85,7 @@ extension FolderWrites {
         let moving = keys.filter(isMoving)
         deferredRemovals.formUnion(moving)
         let keys = keys.filter { !moving.contains($0) }
-        let removed = keys.filter { inventory.confirmsAbsence(of: $0.url) }
+        let removed = keys.filter { inventory.confirmsAbsence(of: $0) }
         if removed.count != keys.count {
             // The watcher already advanced its inventory. Keep suppressed removals until a
             // later listing observes their presence or confirms their absence.
@@ -134,7 +134,7 @@ extension FolderWrites {
         rename(renames, observedAt: inventory.observedAt)
         callbacks.sweepDrawings(inventory)
         callbacks.reconcileRequests(inventory)
-        let deferred = deferredRemovals.filter { !isMoving($0) && inventory.confirmsAbsence(of: $0.url) }
+        let deferred = deferredRemovals.filter { !isMoving($0) && inventory.confirmsAbsence(of: $0) }
         if !deferred.isEmpty { left(deferred.map(Screenshot.init(key:)), observedAt: inventory.observedAt) }
         let folder = inventory.folder.standardizedFileURL
         deferredRemovals = deferredRemovals.filter {

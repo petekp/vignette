@@ -269,7 +269,7 @@ final class Drawings {
     /// Only a successful listing of the screenshot's own folder can authorize deletion.
     func sweep(_ inventory: ScreenshotWatcher.Inventory) {
         guard inventory.observedAt >= sweepsFrom else { return }
-        let gone = keys.union(messages).filter { restored[$0] == nil && changedAt[$0, default: 0] <= inventory.observedAt && inventory.confirmsAbsence(of: $0.url) }
+        let gone = keys.union(messages).filter { restored[$0] == nil && changedAt[$0, default: 0] <= inventory.observedAt && inventory.confirmsAbsence(of: $0) }
         for key in gone.sorted() {
             guard (try? store.remove(key: key.path)) != nil else { continue }
             keys.remove(key)

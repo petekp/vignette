@@ -28,7 +28,7 @@ extension ScreenshotRequests {
     /// Cancels every send of `file` still in its grace, and leaves the lines a session's queue holds.
     @discardableResult
     func cancelSendsInGrace(of file: ScreenshotKey) -> [Record] {
-        cancelInGrace(sends(of: file).map(\.id))
+        cancelInGrace(requestsInGrace.filter { requests[$0].map(sourceKey) == file })
     }
 
     /// The session the person picked by hand for words of `file` that have not arrived: a send taken
