@@ -62,8 +62,8 @@ final class ThumbnailController {
     private var hosting: NSHostingView<StackView>!
     /// When a lone thumbnail leaves the corner (`leaveCorner(after:)`).
     private var leaveTimer: Timer?
-    /// When the hover follows the pointer again after the wheel (`holdHover()`).
-    private var wheelSettling: Timer?
+    /// When the hover follows the pointer again (`holdHover(for:)`).
+    var hoverHold: Timer?
     /// Names the recent screenshots, and the log's detail about them, for the stack the shortcut
     /// opens. Asked only then, after the panel has taken the keys, so a key pressed while a large
     /// folder is listed reaches it.
@@ -1062,38 +1062,6 @@ final class ThumbnailController {
         model.scroll = next
     }
 
-    /// How long the column stands still after the wheel moved it before the hover follows the
-    /// pointer again. A mouse wheel's events, and a script's, carry no phase that says the scroll
-    /// ended, so a quiet interval is the end every device gives. Chromium waits up to 100 ms after a
-    /// trackpad's fingers lift for momentum to begin; this is longer, so a fling's momentum keeps
-    /// the hold.
-    private static let wheelSettle: TimeInterval = 0.15
-
-    /// Keeps the hover, and with it the focus, where they are while the wheel moves the column.
-    /// Otherwise every card passing under the pointer takes the hover and runs its springs
-    /// (docs/hover-hold-2026-10-30.md).
-    private func holdHover() {
-        model.holdsHover = true
-        wheelSettling?.invalidate()
-        wheelSettling = Timer.scheduledTimer(withTimeInterval: Self.wheelSettle, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.hoverAfterWheel() }
-        }
-    }
-
-    /// The card under the pointer takes the hover, tested as `hover(landing:)` tests one card:
-    /// SwiftUI reported the cards passing under the pointer while the hover was held, and reports
-    /// nothing more once the column stops.
-    private func hoverAfterWheel() {
-        model.holdsHover = false
-        guard visible else { return }
-        let point = NSEvent.mouseLocation
-        let overThisApp = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)) != nil
-        let under = overThisApp ? layout.cardIndex(at: point, sizes: slotSizes, panelFrame: panel.frame,
-                                                    scroll: model.scroll, safeBottom: area.safeBottom) : nil
-        let id = under.flatMap { model.slots[$0].index }.map { model.cards[$0].id }
-        if model.hoveredCard != id { model.hoveredCard = id }
-    }
-
     // MARK: Internals
 
     func card(for shot: Screenshot) -> Card? {
@@ -1305,7 +1273,7 @@ final class ThumbnailController {
             if target != panel.frame || !panel.isVisible { panel.setFrame(target, display: true) }
         } else {
             let gen = shrinkGeneration
-            DispatchQueue.main.asyncAfter(deadline: .now() + ui.relayoutDuration + 0.1) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(duration ?? 0, ui.relayoutDuration) + 0.1) { [weak self] in
                 guard let self, self.shrinkGeneration == gen, self.visible else { return }
                 self.panel.setFrame(target, display: true)
             }

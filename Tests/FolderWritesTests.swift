@@ -6,7 +6,7 @@ final class FolderWritesTests: XCTestCase {
     enum Event: Equatable {
         case present(URL, Bool)
         case showCard(URL)
-        case removeCards([URL])
+        case removeCards([URL], peels: Bool = false)
         case removeDrawings([ScreenshotKey], TimeInterval)
         case fileRemoved(URL)
         case renameCards([ScreenshotKey], [ScreenshotKey])
@@ -61,7 +61,7 @@ final class FolderWritesTests: XCTestCase {
                 self.joinedKeys.append(key)
                 if self.holdsJoin { self.heldJoin = done } else { done(self.joinResult) }
             },
-            removeCards: { [unowned self] shots, _ in self.events.append(.removeCards(shots.map(\.url))) },
+            removeCards: { [unowned self] shots, peels in self.events.append(.removeCards(shots.map(\.url), peels: peels)) },
             removeDrawings: { [unowned self] keys, observedAt in self.events.append(.removeDrawings(keys, observedAt)) },
             filesRemoved: { [unowned self] shots in self.events += shots.map { .fileRemoved($0.url) } },
             renameCards: { [unowned self] renames in self.events.append(.renameCards(renames.map(\.from), renames.map(\.to))) },

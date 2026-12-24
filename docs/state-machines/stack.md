@@ -8,7 +8,7 @@ Owner: `StackModel.swift`. Tests: `StackModelTests.testSelectionNumbersCountInTh
 
 Which card keys act on, which card the pointer is over, and which cards are selected. `model.focused` is the one variable keys read.
 
-**States**: `selection` (ordered ids), `focused` (`StackModel.swift`, the keyboard ring), `hoveredCard` (`didSet` calls `onHover`), `holdsHover` (hover frozen while the wheel moves the column), `pressedCard`; controller timer `wheelSettling` (`ThumbnailController.swift`).
+**States**: `selection` (ordered ids), `focused` (`StackModel.swift`, the keyboard ring), `hoveredCard` (`didSet` calls `onHover`), `holdsHover` (hover frozen while the column moves), `pressedCard`; controller timer `hoverHold` (`+Scroll`).
 
 **Transitions**
 
@@ -22,8 +22,8 @@ Which card keys act on, which card the pointer is over, and which cards are sele
 | any | `releaseKeys` | `focused = nil` | — |
 | any | `present` | `focused`, `hoveredCard` (unless kept), selection, `lift`, `entranceRanks` cleared | — |
 | any | `StackModel.removeCards`, which `remove(_:)`, `removeOverflow`, the stitch and the slide-out all call | `focused` moves to the newest card if its card left (**fixed**, [corner-3](findings.md#corner-3)); `remove(_:)` also filters the selection, `removeOverflow` deselects the card it drops; `hoveredCard` untouched ([corner-2](plausible-findings-run-to-toolbar.md#corner-2)) | — |
-| any | wheel `scroll` → `holdHover` | `holdsHover = true`; 0.15 s timer replaced on each step | — |
-| `wheelSettling` fires | `hoverAfterWheel` | `holdsHover = false` | if `visible`, hover = the card under the pointer now |
+| any | wheel `scroll`, `closeGaps` → `holdHover` | `holdsHover = true`; only a later end replaces the timer | `closeGaps`: `hoverAtRest` too |
+| `hoverHold` fires | `hoverAtRest` | `holdsHover = false` | if `visible`, hover = the card under the pointer now |
 
 **Invariants**
 
@@ -31,7 +31,7 @@ Which card keys act on, which card the pointer is over, and which cards are sele
 
 **Late and concurrent answers**
 
-- The wheel timer is replaced, not stacked. On fire it re-reads the cards and checks `visible`. A hover exit while held is repaired by the recompute.
+- The timer is replaced, not stacked. On fire it re-reads the cards and checks `visible`. A hover exit while held is repaired by the recompute.
 
 ### Stitch converge (implicit)
 

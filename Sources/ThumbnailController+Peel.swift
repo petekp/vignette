@@ -74,7 +74,8 @@ extension ThumbnailController {
     // MARK: Deleting
 
     /// Takes deleted cards out of the stack and peels their pictures off it, while their places stay
-    /// open. False when the cards leave another way: no Delete took them, or none of them is in view.
+    /// open. False when the cards leave another way: no Delete took them, or none of them is in view. True when
+    /// the stack has none of them any more, so nothing is left to do.
     func peel(_ urls: Set<URL>, deleted: Bool) -> Bool {
         let leaving = model.cards.filter { urls.contains($0.shot.url) }
         // The folder reports a deleted file after its card has gone. Laying the column out again then
@@ -152,7 +153,11 @@ extension ThumbnailController {
         peels.nextFrame { [weak self] in
             guard let self else { return }
             guard visible else { return settleLifts(over: duration) }
+            // The card that will land under the pointer takes the hover once, as the close starts, so a
+            // click or a key pressed meanwhile acts on it.
+            holdHover(for: duration)
             layoutPanel(shrinkLater: true, animated: true, duration: duration) { self.model.liftLeft = .zero }
+            peels.nextFrame { [weak self] in self?.hoverAtRest() }
             peels.nextFrame { [weak self] in self?.keepPictures() }
         }
     }
@@ -270,7 +275,7 @@ extension ThumbnailController {
     /// Where the column's mask fades it out (`StackView.column`).
     private var columnFade: SIMD4<Double> {
         let inset = layout.inset, bottom = Double(screen.frame.maxY - panel.frame.minY - area.safeBottom)
-        let top = bottom - Double(model.viewport + inset * 2)
+        let top = Double(screen.frame.maxY - panel.frame.maxY)
         return SIMD4(top, top + Double(inset), bottom - Double(inset - layout.cardShadowRoom), bottom)
     }
 }

@@ -14,7 +14,7 @@ final class PeelSurface {
 
     let chrome = PeelChrome()
     /// The frames of the run of sheets now on screen, or of the last one.
-    private(set) var frames = PeelFrames()
+    private(set) var frames = PeelFrames(isOver: true)
     private let panel: NSPanel
     private let layer = PeelLayer()
     private let hosting: NSView

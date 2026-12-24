@@ -103,6 +103,24 @@ final class PeelStackTests: XCTestCase {
         assertAtRest(3)
     }
 
+    func testTheCardsThatCloseThreeGapsDoNotJumpTheLastOfTheWay() throws {
+        try skipWithoutSheets()
+        try open(6)
+        delete(1, 2, 3)
+        run(1) { controller.model.gaps.isEmpty }
+        let card = try XCTUnwrap(controller.model.cards.dropFirst().first)
+        var heights = [controller.drawnFrame(of: card).minY]
+        run(1) {
+            let height = controller.drawnFrame(of: card).minY
+            if height != heights.last { heights.append(height) }
+            return false
+        }
+        XCTAssertGreaterThan(heights.count, 3)
+        let landing = try XCTUnwrap(zip(heights, heights.dropFirst()).map { abs($1 - $0) }.last)
+        XCTAssertLessThan(landing, 1)
+        assertAtRest(3)
+    }
+
     func testAFileThatLeavesTheFolderAndAStitchAndItsUndoDoNotPeel() throws {
         try open(4)
         let gone = controller.model.cards[1].shot

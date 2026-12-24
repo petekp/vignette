@@ -95,7 +95,10 @@ struct StackView: View {
         // The Dock's room, so the newest card rests above the Dock rather than on it.
         .padding(.bottom, safeBottom)
         // Trailing, not centered: a lone card narrower than the widest must rest where the stack will put it.
-        .frame(width: layout.columnWidth + inset * 2, height: model.viewport + safeBottom + inset * 2, alignment: .bottomTrailing)
+        // As tall as the panel, which shrinks only once the cards have moved: a top edge that moved with
+        // the column would cut the top card off on its way down.
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
+        .frame(width: layout.columnWidth + inset * 2, alignment: .trailing)
         .mask(
             VStack(spacing: 0) {
                 LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: inset)

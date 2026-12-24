@@ -12,8 +12,10 @@ final class PeelFrames: @unchecked Sendable {
     @MainActor private var coveredAt: CFTimeInterval?
     @MainActor private var movingAt: CFTimeInterval?
     @MainActor private var column: [(time: CFTimeInterval, moves: Bool)] = []
-    /// The last sheet of the run has gone.
-    @MainActor private(set) var isOver = false
+    /// The last sheet of the run has gone. The column's movement under way is counted to its end.
+    @MainActor private(set) var isOver: Bool
+
+    @MainActor init(isOver: Bool = false) { self.isOver = isOver }
 
     func add(_ time: CFTimeInterval) {
         guard time > 0 else { return }
@@ -28,7 +30,8 @@ final class PeelFrames: @unchecked Sendable {
 
     /// The column drew a frame. `moves` says cards are still on their way to their slots in it.
     @MainActor func column(moves: Bool) {
-        guard moves || column.last?.moves == true else { return }
+        let isMoving = column.last?.moves == true
+        guard isMoving || (moves && !isOver) else { return }
         column.append((CACurrentMediaTime(), moves))
     }
 

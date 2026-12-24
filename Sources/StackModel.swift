@@ -94,7 +94,7 @@ final class StackModel: ObservableObject {
             prepareDrag(of: hoveredCard)
         }
     }
-    /// The wheel is moving the column: the cards passing under the pointer do not take the hover.
+    /// The column is moving: the cards passing under the pointer do not take the hover.
     /// `ThumbnailController` clears it once the column stops, and tests the pointer itself then.
     var holdsHover = false
     @Published var pressedCard: UUID? = nil { didSet { if pressedCard != oldValue, pressedCard != nil { prepareDrag(of: pressedCard) } } }
