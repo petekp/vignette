@@ -115,9 +115,10 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
             window.want(PinPopoverPlace.Wanted(height: height, grown: height + tallestField - (fieldHeight?.constant ?? lineHeight)))
         }
         column.onHeight = { [weak self] height in self?.window.step(to: height) }
+        window.onCut = { [weak self] top in self?.column.cut(top: top) }
         window.panel.onCancel = { [weak self] in self?.sendWords(.close) }
         window.onAway = { [weak self] in self?.wentAway() }
-        window.onBack = { [weak self] in self?.cameBack() }
+        window.onBack = { [weak self] wasShown in self?.cameBack(wasShown: wasShown) }
         column.onSettle = { [weak self] in self?.commentRows.values.forEach { $0.readPointer() } }
         let size = ui.pinPostSize
         post.isBordered = false
@@ -221,9 +222,16 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         if field.currentEditor() != nil { field.editor.settle() }
         window.giveKeysBack()
         watchKeys(typing ? .typingGoesOn : .stay)
+        announce("Comment hidden")
     }
 
-    private func cameBack() {
+    private func announce(_ words: String) {
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: words, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+    }
+
+    private func cameBack(wasShown: Bool) {
+        if wasShown { announce("Comment shown") }
         let takes = switch keysOnReturn {
         case .stay: false
         case .typingGoesOn: host?.window?.isKeyWindow == true

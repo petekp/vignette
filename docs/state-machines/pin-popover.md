@@ -19,8 +19,9 @@ away, was not typing.
 | --- | --- | --- | --- |
 | closed | `open`, the pin in view | shown | Fades in. The field takes the keys when `Composer.takesKeys`. |
 | closed | `open`, the pin out of view | away | The view pans to the pin, which brings it back. `keysOnReturn` is `wereAskedFor` when `Composer.takesKeys`. |
-| shown | the pin leaves the frame | away | Fades out. The field stays as it is, with its caret and undo. The editor's window takes the keys if the panel had them, and `keysOnReturn` is then `typingGoesOn`. |
-| away | the pin comes back | shown | Fades in. The field takes the keys, then each of `waitingKeys`, on `wereAskedFor`, and on `typingGoesOn` when the editor's window is key. Otherwise the words of `waitingKeys` are put in the field. |
+| shown | the pin leaves the frame | away | Fades out at its full size. VoiceOver hears it. The field stays as it is, with its caret and undo. The editor's window takes the keys if the panel had them, and `keysOnReturn` is then `typingGoesOn`. |
+| away | the pin is near and comes nearer | away | The hidden panel is cut to the outline it will come back with. |
+| away | the pin comes back | shown | Fades in, at its full size once it has been shown. VoiceOver hears it. The field takes the keys, then each of `waitingKeys`, on `wereAskedFor`, and on `typingGoesOn` when the editor's window is key. Otherwise the words of `waitingKeys` are put in the field. |
 | away | its pin is opened again (`Composer.reopened`) | away | `keysOnReturn` is `wereAskedFor`. Pans to the pin. |
 | away, was typing | another of the app's windows becomes key | away, was not typing | |
 | away | a key meant for the words (`HiddenPopoverKey.typesIn`) | away | Pans to the pin. The key joins `waitingKeys`, and the core's draft takes its words. |

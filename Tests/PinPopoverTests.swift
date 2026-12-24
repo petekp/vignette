@@ -29,6 +29,33 @@ final class PinPopoverTests: XCTestCase {
         XCTAssertEqual(sent, [.delete(0)], "a second press deletes nothing")
     }
 
+    func testTheKeyboardReachesTheFirstCommentOfAThreadCutShortToClearItsArea() throws {
+        let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 10, y: 10)), comments: (0..<40).map { Pin.Comment(text: "Comment \($0)") })
+        let popover = PinPopover(pin: pin, composer: EditorCore.Composer(pin: pin.id, draft: "", takesKeys: false),
+                                 live: PinLiveComments(), send: { _ in }, zoom: { _ in })
+        let host = NSWindow(contentRect: NSRect(x: 100, y: 60, width: 1200, height: 760), styleMask: .borderless, backing: .buffered, defer: false)
+        host.isReleasedWhenClosed = false
+        let view = FlippedView()
+        host.contentView = view
+        defer { host.close() }
+        popover.window.animates = false
+        popover.open(.init(screen: view.bounds, frame: view.bounds, teardrop: CGRect(x: 1100, y: 386, width: 34, height: 34), orientation: .upRight,
+                           pin: CGPoint(x: 1100, y: 420), area: CGRect(x: 100, y: 420, width: 1000, height: 300)), over: view)
+        defer { popover.close() }
+        popover.column.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(popover.column.cutTop, 0)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
+        func trash(_ index: Int) throws -> RowButton {
+            try XCTUnwrap(popover.commentRows[pin.comments[index].id]?.subviews.compactMap { $0 as? RowButton }.last)
+        }
+        func isShown(_ view: NSView) -> Bool { popover.column.shows(view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)) }
+        XCTAssertTrue(isShown(try trash(39)), "it opens at the newest")
+        XCTAssertFalse(isShown(try trash(0)))
+
+        XCTAssertTrue(popover.window.panel.makeFirstResponder(try trash(0)))
+        XCTAssertTrue(isShown(try trash(0)))
+    }
+
     func testAClickOnACommentInAPopoverOpenedWithoutTheKeysGivesTheFieldTheKeys() throws {
         let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 10, y: 10)), comments: [Pin.Comment(text: "First")])
         let popover = PinPopover(pin: pin, composer: EditorCore.Composer(pin: pin.id, draft: "", takesKeys: false),

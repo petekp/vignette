@@ -28,7 +28,18 @@
   over the bar. To change sides it fades out where it was and in on the other side.
 - The panel is laid out and drawn once a step, with the rest of the refresh (`PinPopoverPanel.draw`). A Core
   Animation transaction of its own there, or `setFrame(_:display: true)`, lays the glass out two or three times in
-  that step. A step that changes the panel's size also makes AppKit redraw every comment's labels, so prefer a move.
+  that step.
+- The list of comments keeps its size, as tall as its rows or the screen, and so does the panel, whatever height its
+  place has. A shorter place cuts the top away with a layer's mask, and the glass and the shadow are drawn round what is
+  left (`PinPopoverPanel.Drawn`, `PinPopoverColumn.cut`). AppKit draws every comment's labels again whenever a view that
+  clips them changes size, scrolls or gets another content inset, so avoid all three in a step. Only a list the person
+  has scrolled up scrolls with the cut. The scroll view's inset, which lets the rows scroll until the first comment is
+  clear of the cut, waits for the pointer, the keyboard or VoiceOver (`letScrollToFirst`). The part cut away is clear, so
+  presses there reach the picture, and a comment there shows no buttons and no tooltips.
+- A popover that opens, closes or changes sides grows from its arrow's tip, or shrinks to it (`ui.pinPopoverOpenFrom`).
+  One that goes and comes back with its pin only fades, at its full size. While its pin is out of view but near and
+  coming nearer, the hidden panel is already cut to the outline it will come back with (`PinPopoverWindow.getReady`),
+  since cutting the glass takes a few milliseconds.
 - A popover whose pin's point is panned or zoomed out of the picture's frame fades out, and comes back with the pin,
   with its words, its caret and, when the person was typing, the keys. The core still has it open.
   `HiddenPopoverKey` says what a key does meanwhile. No key reaches words nobody can see. While the person was typing, a

@@ -11,8 +11,10 @@ final class PinPopoverPanel: NSPanel {
     /// Takes keys and presses. False while its pin is out of view and once it is closing, so neither reaches what nobody can see.
     var takesKeys = true
     private let glass = PinPopoverGlass()
-    /// Cuts the comments that scroll to the body's corners.
     private let body = FlippedView()
+    /// Cuts the content to the part of the body that shows, with its corners. The views under it keep their size and
+    /// place: AppKit draws every label in a view again when what clips it changes size, and a layer's mask clips nothing for AppKit.
+    private let shownPart = CALayer()
     private weak var held: NSView?
 
     init() {
@@ -30,8 +32,10 @@ final class PinPopoverPanel: NSPanel {
         autorecalculatesKeyViewLoop = true
         setAccessibilitySubrole(.dialog)
         body.wantsLayer = true
-        body.layer?.masksToBounds = true
-        body.layer?.cornerCurve = .continuous
+        shownPart.backgroundColor = .black
+        shownPart.cornerCurve = .continuous
+        shownPart.actions = ["bounds": NSNull(), "position": NSNull(), "cornerRadius": NSNull()]
+        body.layer?.mask = shownPart
         glass.addSubview(body)
         contentView = glass
     }
@@ -57,7 +61,9 @@ final class PinPopoverPanel: NSPanel {
     /// A comment that Tab reaches scrolls into view.
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let made = super.makeFirstResponder(responder)
-        if made, let view = firstResponder as? NSView, view.enclosingScrollView != nil { view.scrollToVisible(view.bounds) }
+        if made, let view = firstResponder as? NSView, let row = sequence(first: view, next: \.superview).lazy.compactMap({ $0 as? CommentRow }).first {
+            row.scrollToVisible(view.convert(view.bounds, to: row))
+        }
         return made
     }
 
@@ -76,34 +82,53 @@ final class PinPopoverPanel: NSPanel {
 
     /// The comment as it is drawn at one moment, in whole points.
     struct Drawn: Equatable {
+        /// The outline as it is now, smaller than `whole` while the comment opens.
         var outline: PinPopoverOutline
+        var whole: PinPopoverOutline
+        /// The content's height. What is more than the body's height is cut away at the top.
+        var height: CGFloat
         /// The arrow's tip on the screen, y up.
         var tip: CGPoint
-        /// The content's size, and its place in the body, which is smaller than it while the comment opens.
-        var content: CGRect
+
+        var cut: CGFloat { height - whole.body.height }
+
+        /// The panel's frame, which holds the whole content, y up.
+        var frame: NSRect {
+            var frame = whole.frame(tip: tip)
+            frame.size.height += cut
+            return frame
+        }
+
+        /// The content, and the top left corner of `outline`, in the panel, y down.
+        var content: CGRect { CGRect(origin: whole.bodyInPanel.origin, size: CGSize(width: whole.body.width, height: height)) }
+        var corner: CGPoint {
+            let frame = frame, outline = outline.frame(tip: tip)
+            return CGPoint(x: outline.minX - frame.minX, y: frame.maxY - outline.maxY)
+        }
     }
 
     private var drawn: Drawn?
 
     func draw(_ next: Drawn) {
-        let frame = next.outline.frame(tip: next.tip)
+        let frame = next.frame
         // The editor's window carries this one with it, so the same tip may need another place.
         guard next != drawn || self.frame != frame else { return }
-        let reshaped = next.outline != drawn?.outline
+        let corner = next.corner, content = next.content
+        let reshaped = next.outline != drawn?.outline || corner != drawn?.corner || content != drawn?.content
         drawn = next
-        guard reshaped || held?.frame != next.content else {
+        guard reshaped else {
             setFrameOrigin(frame.origin)
             return
         }
-        if reshaped {
-            glass.cut(to: next.outline)
-            body.layer?.cornerRadius = min(next.outline.corner, next.outline.body.height / 2)
-            body.frame = next.outline.bodyInPanel
+        glass.cut(to: next.outline, at: corner, in: frame.size)
+        shownPart.cornerRadius = min(next.outline.corner, next.outline.body.height / 2)
+        shownPart.frame = next.outline.bodyInPanel.offsetBy(dx: corner.x - content.minX, dy: corner.y - content.minY)
+        if body.frame != content {
+            body.frame = content
+            held?.frame = body.bounds
         }
-        held?.frame = next.content
         // Laid out and drawn once, with the rest of the refresh.
         setFrame(frame, display: false)
-        guard reshaped else { return }
         glass.layoutSubtreeIfNeeded()
         invalidateShadow()
     }
@@ -140,11 +165,14 @@ final class PinPopoverGlass: NSView {
 
     override var isFlipped: Bool { true }
 
-    func cut(to outline: PinPopoverOutline) {
-        shape.path = Path(outline.path)
-        material?.maskImage = NSImage(size: outline.panelSize, flipped: true) { _ in
+    /// `outline` with its top left corner at `corner`, in a panel of `size`.
+    func cut(to outline: PinPopoverOutline, at corner: CGPoint, in size: CGSize) {
+        var move = CGAffineTransform(translationX: corner.x, y: corner.y)
+        let path = outline.path.copy(using: &move) ?? outline.path
+        shape.path = Path(path)
+        material?.maskImage = NSImage(size: size, flipped: true) { _ in
             NSColor.black.setFill()
-            NSBezierPath(cgPath: outline.path).fill()
+            NSBezierPath(cgPath: path).fill()
             return true
         }
     }
