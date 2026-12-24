@@ -41,9 +41,18 @@ final class AnnotatorToolbar {
     /// when it has no marks to take it, and the bar goes round its own controls.
     var onLeave: ((_ backward: Bool) -> Bool)?
     /// The target's frame in the hosting view, where its menu drops down from.
-    private(set) var targetFrame: CGRect? { didSet { placeList() } }
+    private(set) var targetFrame: CGRect? {
+        didSet {
+            placeList()
+            if targetFrame != oldValue { onDrawnFrames?() }
+        }
+    }
     /// The message field's height as its text needs it.
     private(set) var fieldHeight: CGFloat = 0 { didSet { placeList() } }
+    /// Where the bar and its message box are drawn, in the hosting view (`drawnFrames`).
+    private(set) var drawn: [DrawnPart: CGRect] = [:] { didSet { if drawn != oldValue { onDrawnFrames?() } } }
+    /// `drawnFrames` changed, other than as the bar follows the picture's frame (`follow`).
+    var onDrawnFrames: (() -> Void)?
     /// The pins are asked for, with the Comment tool's rect in `barView`: the editor lists every pin under it.
     var onPins: ((CGRect, NSView) -> Void)?
     /// The Comment tool's frame in the hosting view.
@@ -125,6 +134,7 @@ final class AnnotatorToolbar {
                                                       onPins: { [weak self] in self?.showPins() },
                                                       onCommentFrame: { [weak self] in self?.commentFrame = $0 },
                                                       onWidth: { [weak self] in self?.refit() },
+                                                      onDrawn: { [weak self] part, frame in self?.drawn[part] = frame },
                                                       onMessageEnd: { [weak self] in self?.onMessageEnd?() },
                                                       onClose: { [weak self] in self?.onClose?() }))
         // `position` alone sizes the panel, about the bar's centre (`onWidth`). As the window's
@@ -243,7 +253,10 @@ final class AnnotatorToolbar {
         hideGeneration += 1
         panel.orderFront(nil)
         panel.makeFirstResponder(nil)
-        DispatchQueue.main.async { [weak self] in self?.model.shown = true }
+        DispatchQueue.main.async { [weak self] in
+            self?.model.shown = true
+            self?.onDrawnFrames?()
+        }
     }
 
     /// Takes the bar down unless another image asks for it first. The exit waits one turn of the
@@ -264,6 +277,7 @@ final class AnnotatorToolbar {
         hideGeneration += 1
         let gen = hideGeneration
         model.shown = false
+        onDrawnFrames?()
         keysForMessage = nil
         endSearch()
         sliding = false

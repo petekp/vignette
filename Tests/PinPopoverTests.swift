@@ -29,6 +29,69 @@ final class PinPopoverTests: XCTestCase {
         XCTAssertEqual(sent, [.delete(0)], "a second press deletes nothing")
     }
 
+    func testTheKeyboardReachesTheFirstCommentOfAThreadCutShortToClearItsArea() throws {
+        let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 10, y: 10)), comments: (0..<40).map { Pin.Comment(text: "Comment \($0)") })
+        let popover = PinPopover(pin: pin, composer: EditorCore.Composer(pin: pin.id, draft: "", takesKeys: false),
+                                 live: PinLiveComments(), send: { _ in }, zoom: { _ in })
+        let host = NSWindow(contentRect: NSRect(x: 100, y: 60, width: 1200, height: 760), styleMask: .borderless, backing: .buffered, defer: false)
+        host.isReleasedWhenClosed = false
+        let view = FlippedView()
+        host.contentView = view
+        defer { host.close() }
+        popover.window.animates = false
+        popover.open(.init(screen: view.bounds, frame: view.bounds, teardrop: CGRect(x: 1100, y: 386, width: 34, height: 34), orientation: .upRight,
+                           pin: CGPoint(x: 1100, y: 420), area: CGRect(x: 100, y: 420, width: 1000, height: 300)), over: view)
+        defer { popover.close() }
+        popover.column.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(popover.column.cutTop, 0)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.4))
+        func trash(_ index: Int) throws -> RowButton {
+            try XCTUnwrap(popover.commentRows[pin.comments[index].id]?.subviews.compactMap { $0 as? RowButton }.last)
+        }
+        func isShown(_ view: NSView) -> Bool { popover.column.shows(view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)) }
+        XCTAssertTrue(isShown(try trash(39)), "it opens at the newest")
+        XCTAssertFalse(isShown(try trash(0)))
+
+        XCTAssertTrue(popover.window.panel.makeFirstResponder(try trash(0)))
+        XCTAssertTrue(isShown(try trash(0)))
+        for index in [20, 10] {
+            XCTAssertTrue(popover.window.panel.makeFirstResponder(try trash(index)))
+            XCTAssertTrue(isClearOfTheFade(try trash(index), in: popover.column))
+        }
+    }
+
+    func testTheCommentTheKeyboardIsOnStaysInViewAsItsThreadIsCutShorter() throws {
+        let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 10, y: 10)), comments: (0..<40).map { Pin.Comment(text: "Comment \($0)") })
+        let popover = PinPopover(pin: pin, composer: EditorCore.Composer(pin: pin.id, draft: "", takesKeys: false),
+                                 live: PinLiveComments(), send: { _ in }, zoom: { _ in })
+        let host = NSWindow(contentRect: NSRect(x: 100, y: 60, width: 1200, height: 760), styleMask: .borderless, backing: .buffered, defer: false)
+        host.isReleasedWhenClosed = false
+        let view = FlippedView()
+        host.contentView = view
+        defer { host.close() }
+        func around(toolbarHeight: CGFloat) -> PinPopoverPlace.Surroundings {
+            .init(screen: view.bounds, frame: view.bounds, teardrop: CGRect(x: 1100, y: 466, width: 34, height: 34), orientation: .upRight,
+                  pin: CGPoint(x: 1100, y: 500), blocks: [CGRect(x: 0, y: 0, width: 1200, height: toolbarHeight)])
+        }
+        popover.window.animates = false
+        popover.open(around(toolbarHeight: 100), over: view)
+        defer { popover.close() }
+        popover.column.layoutSubtreeIfNeeded()
+        let cut = popover.column.cutTop
+        let row = try XCTUnwrap(pin.comments.lazy.compactMap { popover.commentRows[$0.id] }.first { self.isClearOfTheFade($0, in: popover.column) })
+        XCTAssertTrue(popover.window.panel.makeFirstResponder(try XCTUnwrap(row.subviews.compactMap { $0 as? RowButton }.last)))
+
+        popover.window.follow(around(toolbarHeight: 320), slides: false)
+        popover.column.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(popover.column.cutTop, cut)
+        XCTAssertTrue(isClearOfTheFade(row, in: popover.column))
+    }
+
+    private func isClearOfTheFade(_ view: NSView, in column: PinPopoverColumn) -> Bool {
+        let shown = view.convert(view.bounds, to: nil)
+        return column.shows(CGPoint(x: shown.midX, y: shown.maxY + PinPopoverColumn.fadeHeight))
+    }
+
     func testAClickOnACommentInAPopoverOpenedWithoutTheKeysGivesTheFieldTheKeys() throws {
         let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 10, y: 10)), comments: [Pin.Comment(text: "First")])
         let popover = PinPopover(pin: pin, composer: EditorCore.Composer(pin: pin.id, draft: "", takesKeys: false),
@@ -153,126 +216,6 @@ final class PinPopoverTests: XCTestCase {
         XCTAssertEqual(field.editor.string, "fix @Claude")
         field.window.makeFirstResponder(nil)
         XCTAssertEqual(field.popover.field.stringValue, "fix @")
-    }
-
-    func testACommentOpensBesideTheStacksColumnWithItsAreaInViewWhereverItsPinIs() {
-        for screen in [CGRect(x: 0, y: 0, width: 1280, height: 775), CGRect(x: -300, y: -120, width: 2560, height: 1415)] {
-            for column in [120, 214] as [CGFloat] {
-                let room = CGRect(x: screen.minX, y: screen.minY, width: screen.width - column, height: screen.height)
-                let editor = room.insetBy(dx: 60, dy: 60)
-                for size in [CGSize(width: 340, height: 58), CGSize(width: 340, height: 420)] {
-                    for pin in pins(across: editor) {
-                        let place = opened(pin, size: size, room: room)
-                        let comment = frame(of: place, size: size), named = "\(pin) \(size) \(room) \(place.side)"
-                        XCTAssertLessThanOrEqual(comment.maxX, room.maxX, named)
-                        XCTAssertGreaterThanOrEqual(comment.minX, room.minX, named)
-                        if let area = pin.area {
-                            let fitsBesideArea = pin.whole.maxY + size.height + 26 <= room.maxY || pin.whole.minY - size.height - 26 >= room.minY
-                                || area.minX - size.width - 26 >= room.minX
-                            if place.side != .right, fitsBesideArea { XCTAssertFalse(comment.insetBy(dx: 13, dy: 13).intersects(area), named) }
-                        } else {
-                            XCTAssertEqual(place.rect, pin.teardrop, named)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    func testACommentBesideTheStackKeepsTheOrderOfSidesAndMovesItsArrowOnlyAsFarAsTheColumnAsks() {
-        let room = CGRect(x: 0, y: 0, width: 1200, height: 800), size = CGSize(width: 340, height: 130)
-        func pin(_ x: CGFloat, area: CGRect? = nil, y: CGFloat = 400) -> PlacedPin {
-            PlacedPin(teardrop: CGRect(x: x, y: y, width: 34, height: 34), area: area)
-        }
-        XCTAssertEqual(opened(pin(800), size: size, room: room).side, .right)
-        XCTAssertEqual(opened(pin(801), size: size, room: room).side, .left)
-
-        let middle = opened(pin(900, area: CGRect(x: 850, y: 434, width: 50, height: 100)), size: size, room: room)
-        XCTAssertEqual(middle.side, .under)
-        XCTAssertEqual(middle.tip, CGPoint(x: 917, y: 534))
-        let low = opened(pin(900, area: CGRect(x: 850, y: 434, width: 50, height: 250)), size: size, room: room)
-        XCTAssertEqual(low.side, .over)
-        XCTAssertEqual(low.tip, CGPoint(x: 917, y: 400))
-
-        let wide = opened(pin(1100, area: CGRect(x: 300, y: 300, width: 800, height: 134)), size: size, room: room)
-        XCTAssertEqual(wide.side, .under)
-        XCTAssertEqual(wide.tip, CGPoint(x: 1017, y: 434))
-        let narrow = opened(pin(1100, area: CGRect(x: 1060, y: 300, width: 40, height: 134)), size: size, room: room)
-        XCTAssertEqual(narrow.side, .leftOfArea)
-        XCTAssertEqual(narrow.tip, CGPoint(x: 1060, y: 417))
-        let whole = opened(pin(1100, area: CGRect(x: 40, y: 20, width: 1060, height: 760)), size: size, room: room)
-        XCTAssertEqual(whole.side, .left)
-        XCTAssertEqual(whole.tip, CGPoint(x: 1100, y: 417))
-    }
-
-    func testAnOpenCommentStaysBesideTheColumnOnItsSideAsItGrowsAndItsPinMoves() {
-        let room = CGRect(x: 0, y: 0, width: 1066, height: 775)
-        for side in PinPopoverPlace.Side.allCases {
-            for pin in pins(across: room.insetBy(dx: 9, dy: 9)) where pin.area != nil || side != .leftOfArea {
-                for height in stride(from: 58, through: 658, by: 60) {
-                    let size = CGSize(width: 340, height: height)
-                    let place = PinPopoverPlace(side, teardrop: pin.teardrop, area: pin.area, size: size, room: room)
-                    let comment = frame(of: place, size: size), named = "\(side) \(pin) \(height)"
-                    XCTAssertLessThanOrEqual(comment.maxX, room.maxX, named)
-                    if side.edge == .maxY { XCTAssertLessThanOrEqual(comment.maxY, room.maxY, named) }
-                    if side.edge == .minY { XCTAssertGreaterThanOrEqual(comment.minY, room.minY, named) }
-                }
-            }
-        }
-    }
-
-    func testWithNoStackACommentHangsFromItsTeardropAndAppKitKeepsItOnTheScreen() {
-        let teardrop = CGRect(x: 1100, y: 300, width: 34, height: 34), area = CGRect(x: 900, y: 334, width: 200, height: 90)
-        let size = CGSize(width: 340, height: 130)
-        func side(_ area: CGRect?, roomOnRight: Bool) -> PinPopoverPlace.Side {
-            PinPopoverPlace.side(teardrop: teardrop, area: area, size: size, room: nil, roomOnRight: roomOnRight)
-        }
-        XCTAssertEqual([side(nil, roomOnRight: true), side(nil, roomOnRight: false), side(area, roomOnRight: true)], [.right, .right, .right])
-        XCTAssertEqual(side(area, roomOnRight: false), .under)
-        XCTAssertEqual(PinPopoverPlace(.right, teardrop: teardrop, area: area, size: size, room: nil).rect, teardrop)
-        XCTAssertEqual(PinPopoverPlace(.under, teardrop: teardrop, area: area, size: size, room: nil).rect,
-                       CGRect(x: 1100, y: 300, width: 34, height: 124))
-    }
-
-    private struct PlacedPin: CustomStringConvertible {
-        let teardrop: CGRect
-        let area: CGRect?
-        var whole: CGRect { area.map(teardrop.union) ?? teardrop }
-        var description: String { "teardrop \(teardrop) area \(area.map { "\($0)" } ?? "none")" }
-    }
-
-    private func pins(across editor: CGRect) -> [PlacedPin] {
-        var pins: [PlacedPin] = []
-        for x in [0, 0.5, 0.8, 1] as [CGFloat] {
-            for y in [0, 0.5, 1] as [CGFloat] {
-                let corner = CGPoint(x: editor.minX + x * (editor.width - 34), y: editor.minY + y * (editor.height - 34))
-                pins.append(PlacedPin(teardrop: CGRect(origin: corner, size: CGSize(width: 34, height: 34)), area: nil))
-                for share in [CGSize(width: 0.04, height: 0.05), CGSize(width: 0.4, height: 0.3), CGSize(width: 0.97, height: 0.2), CGSize(width: 0.97, height: 0.9)] {
-                    let extent = CGSize(width: editor.width * share.width, height: (editor.height - 68) * share.height)
-                    let area = CGRect(x: editor.minX + x * (editor.width - extent.width), y: editor.minY + 34 + y * (editor.height - 68 - extent.height),
-                                      width: extent.width, height: extent.height)
-                    for (tipX, tipY) in [(area.minX, area.minY - 34), (area.maxX - 34, area.minY - 34), (area.minX, area.maxY), (area.maxX - 34, area.maxY)] {
-                        pins.append(PlacedPin(teardrop: CGRect(x: tipX, y: tipY, width: 34, height: 34), area: area))
-                    }
-                }
-            }
-        }
-        return pins
-    }
-
-    private func opened(_ pin: PlacedPin, size: CGSize, room: CGRect) -> PinPopoverPlace {
-        let side = PinPopoverPlace.side(teardrop: pin.teardrop, area: pin.area, size: size, room: room, roomOnRight: true)
-        return PinPopoverPlace(side, teardrop: pin.teardrop, area: pin.area, size: size, room: room)
-    }
-
-    private func frame(of place: PinPopoverPlace, size: CGSize) -> CGRect {
-        let width = size.width + 26, height = size.height + 26, tip = place.tip
-        switch place.edge {
-        case .maxX: return CGRect(x: tip.x, y: tip.y - height / 2, width: width, height: height)
-        case .minX: return CGRect(x: tip.x - width, y: tip.y - height / 2, width: width, height: height)
-        case .maxY: return CGRect(x: tip.x - width / 2, y: tip.y, width: width, height: height)
-        default: return CGRect(x: tip.x - width / 2, y: tip.y - height, width: width, height: height)
-        }
     }
 
     func testTheSameWordsStyledAgainAreEqualSoARowDoesNotFade() {

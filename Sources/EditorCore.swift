@@ -1131,6 +1131,7 @@ struct EditorCore {
             case .cut:
                 // Unlike Copy, Cut never falls back to the drawing, which it could not delete.
                 guard drawing.marks.contains(where: { selection.contains($0.id) }) || !selectedPins.isEmpty else { break }
+                postToSelectedPin()
                 copy()
                 deleteSelection(as: .cut)
             case .paste: emit(.readClipboard)
@@ -1206,16 +1207,6 @@ struct EditorCore {
            case .drawing(let earlier) = undoSteps[undoSteps.count - 2] {
             undoSteps.removeLast(2)
             if let merged = earlier.merged(with: later) { undoSteps.append(.drawing(merged)) }
-        }
-    }
-
-    private mutating func deleteSelection(as name: StepName = .delete) {
-        let ids = drawing.marks.map(\.id).filter { selection.contains($0) }
-        let pins = drawing.pins.map(\.id).filter { selection.contains($0) }
-        guard !ids.isEmpty || !pins.isEmpty else { return }
-        step(named: name) { core in
-            for id in ids { core.remove(id) }
-            for id in pins { core.removePin(id) }
         }
     }
 

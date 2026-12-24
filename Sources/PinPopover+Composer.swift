@@ -40,7 +40,7 @@ extension PinPopover {
     }
 
     /// A one-line capsule's height: the post button with the padding round it.
-    private static var capsuleHeight: CGFloat {
+    static var capsuleHeight: CGFloat {
         let ui = Settings.shared.data.ui
         return ui.pinPostSize + 2 * ui.pinFieldPadding
     }
@@ -88,18 +88,18 @@ extension PinPopover {
         tween.animate(to: target, duration: duration) { [weak self] in self?.fit(over: duration) }
     }
 
-    private var composerLines: CGFloat { max(1, Settings.shared.data.ui.pinComposerLines.rounded()) }
+    static var composerLines: CGFloat { max(1, Settings.shared.data.ui.pinComposerLines.rounded()) }
 
     /// The field's height at `ui.pinComposerLines` lines, the tallest it grows.
     var tallestField: CGFloat {
-        lineHeight + (composerLines - 1) * NSLayoutManager().defaultLineHeight(for: Settings.shared.data.ui.pinWordsFont)
+        lineHeight + (Self.composerLines - 1) * NSLayoutManager().defaultLineHeight(for: Settings.shared.data.ui.pinWordsFont)
     }
 
     /// The field's words as they wrap at its width, with any name it offers, up to
     /// `ui.pinComposerLines` lines, past which the field scrolls. While the field is edited its words
     /// are the field editor's, which the field's own size does not follow.
     var wrappedHeight: CGFloat {
-        let lines = composerLines
+        let lines = Self.composerLines
         let line = NSLayoutManager().defaultLineHeight(for: Settings.shared.data.ui.pinWordsFont)
         let wrapped: CGFloat
         if let editor = field.currentEditor() as? NSTextView, let layout = editor.layoutManager, let container = editor.textContainer {
@@ -138,7 +138,11 @@ extension PinPopover {
 
     /// Posts the field's words with `input`, accepting a name the field offers first.
     func sendWords(_ input: EditorCore.ComposerInput) {
-        if field.currentEditor() != nil { field.editor.acceptOffer() }
+        if field.currentEditor() != nil {
+            field.editor.acceptOffer()
+            field.editor.settle()
+        }
+        column.showNewest()
         send(input)
     }
 
@@ -167,7 +171,10 @@ extension PinPopover {
         }
     }
 
-    func controlTextDidChange(_ notification: Notification) {
+    func controlTextDidChange(_ notification: Notification) { wordsChanged() }
+
+    func wordsChanged() {
+        guard !closing, !field.isTakingWords else { return }
         sendDraft()
         let duration = Settings.shared.motionUI.pinPopoverDuration
         showPostable(over: duration)

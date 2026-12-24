@@ -29,8 +29,9 @@ the pins' rules are in `pins.md`.
   small words' colour: the secondary label colour at `ui.pinDetailOpacity` of its opacity, resolved in plain
   Aqua or Dark Aqua (`UITweaks.pinDetailColor`). In the popover content's vibrant appearance that colour
   resolves to an opaque grey, which an opacity cannot dim, so the card and the popover draw the same translucent colour. The popover is
-  macOS's own, with nothing behind its content: a view of our own under the content is not clipped
-  to the popover's shape, so its arrow and body part ways. The popover has no rim of its own: only
+  a panel of our own that looks like macOS's (ADR 0044): Liquid Glass, or the popover material before macOS 26, cut
+  to one outline round the body and the arrow (`PinPopoverGlass`, `PinPopoverOutline`). The outline has a system
+  popover's measures, `ui.pinPopoverArrow` and `ui.pinPopoverCorner`, and the window's shadow follows it. Only
   the pin's teardrop and its hover card wear the pin's colour. The field is a capsule with no edge,
   filled with the system's tertiary fill, the fill macOS gives an input field, so it reads as a place
   to type and sits in the glass with little contrast (`ComposerCapsule`). The popover's content has a
@@ -76,13 +77,16 @@ the pins' rules are in `pins.md`.
   the rows are laid out from those heights, so they never overlap. A row that comes, a comment, the
   working row or the "Resolved by …" line, opens its slot and fades in as it is uncovered. A row that
   goes folds its slot away as it fades out. The rows after them follow, and the popover's height is
-  its slots', so it grows and shrinks round its arrow. The field growing or losing a line eases out
+  its slots', so it grows and shrinks round its arrow. Where the popover is shorter than its rows, they scroll
+  behind the field, which stays at the bottom (`PinPopoverColumn`). The newest comment is in view as it opens and as
+  one comes, until the person scrolls up. The comment the keyboard is on, whose keys delete and edit it, stays in view
+  whatever changes, clear of the fade at the top. The field growing or losing a line eases out
   instead, over `ui.pinFieldGrowDuration`, which the motion setting scales, so it starts at once,
   covers most of the line early and stops without a spring's slow settle, and the popover's height
   follows it. `ui.pinFieldGrowEase` is the power of the ease-out, `1 - (1 - t)^power`: 1 is linear
   (`PinPopoverColumn.Growth`). It never passes its target, so nothing bounces. On whole points the
   ease-out's tail is under half a point, so at the default power a 16 pt line lands its last point at
-  about 0.6 of the duration. It moves on whole points, since AppKit puts the popover's window on whole
+  about 0.6 of the duration. It moves on whole points, since AppKit puts a window on whole
   points: on half points, the popover's edge and the capsule's would part by half a point at every other step. Words that change in place, a delivery's
   status or note, a comment's colour on Resolve and Reopen, the "Resolved by …" words and the
   placeholder, fade out over what replaces them (`PopoverFade`), and so does the ✓'s symbol. A row stays the same view while it shows the same thing, a comment's row while its
@@ -106,14 +110,11 @@ the pins' rules are in `pins.md`.
 - When the editor lands on a screenshot with numbered pins, the lowest-numbered open pin's popover
   opens (`ComposerInput.openFirst`, from `AnnotationController.landed`), unless a popover, a drag or
   typing is under way, or every pin is resolved. It does not select the pin, and it opens without the keys
-  (`Composer.takesKeys` false; `PinPopover.show` gives the key back to the editor's window). So
-  the tool letters, Delete and the arrows act on the drawing as they would with no popover. None of
-  its views takes the focus (`PinPopover.holdNoFocus`), so with Full Keyboard Access on no comment
-  shows a focus ring until the person moves into the popover. The
+  (`Composer.takesKeys` false; the panel is ordered in without becoming key). So
+  the tool letters, Delete and the arrows act on the drawing as they would with no popover. The
   field takes the keys when the person clicks into it, and when they act on the popover in a way that
   makes the core's `Composer.takesKeys` true: a click on a comment to edit it, a Delete, a Resolve or
-  Reopen, or the pin opened again with a click, Return or a list (`PinPopover.update`). That holds for
-  a click while the popover is still coming up, before `popoverDidShow`. Esc closes an open popover before it closes
+  Reopen, or the pin opened again with a click, Return or a list (`PinPopover.update`). Esc closes an open popover before it closes
   the editor.
 - In the editor, the pointer resting on a pin with a number for `ui.pinHoverWait` opens its card
   (`PinHoverCard`), while no popover, menu or drag is under way, so a pointer that only crosses a pin

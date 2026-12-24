@@ -92,6 +92,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | HeldToolLetter | `HeldToolLetter` | [editor-core](state-machines/editor-core.md) |
 | EditorView session | `EditorView` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | MarkLayers text bitmap | `MarkLayers` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
+| The open pin's popover | `PinPopoverWindow`, `PinPopover`, `HiddenPopoverKey` | [pin-popover](state-machines/pin-popover.md) |
 | TypingField | `TypingField` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | Drawings | `Drawings`, `DrawingStore` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | Rendering and clipboard promise | `RenderingQueue`, `Clipboard`, `DragItems` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |

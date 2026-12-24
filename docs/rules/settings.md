@@ -63,7 +63,7 @@
   deep blue (`ui.inkGelLight`, `ui.inkGelDeep`), so a comment and live ink are the same blue. A font is a macOS text style named by the tweak
   (`UITweaks.textStyleNames`) at a weight, so it follows the system's text size; a name outside the
   list is put back to its default as the file loads. What stays in code is AppKit's own (the popover's
-  material, radius and arrow, the system label colours, the spinner), the brands' colours, the shader's
+  material, the system label colours, the spinner), the popover's outline apart from its corner and arrow, the brands' colours, the shader's
   constants, and timings tied to another motion (the row fade shares the fold's spring, the hover
   card's fade shares its growth). The Comments section's Comments Lab (`PinCommentsLab*.swift`) shows
   every state of a pin, the editor's gel, the flat pins of a card, the hover card and six popovers,

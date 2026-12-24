@@ -204,12 +204,15 @@ final class AnnotationController {
             if let current { onPick?(current.key, destination.address) }
         }
         toolbar.onClose = { [weak self] in self?.cancel(via: .bar) }
-        editor.takesTyping = { [weak self] event, inNote in self?.toolbar.keyOnImage(event, inNote: inNote) ?? false }
+        editor.takesTyping = { [weak self] event, inNote in
+            guard let self else { return false }
+            return editor.hiddenPopoverTakes(event) || toolbar.keyOnImage(event, inNote: inNote)
+        }
         editor.takesKey = { [weak self] key, modifiers in
             guard let toolbar = self?.toolbar, toolbar.model.focus != nil, modifiers.isSubset(of: .shift) else { return false }
             switch key {
             case .tab: toolbar.move(backward: modifiers.contains(.shift))
-            case .character(" ") where modifiers.isEmpty: toolbar.activate()
+            case .character(" ") where modifiers.isEmpty: toolbar.pressFocused()
             default: return false
             }
             return true

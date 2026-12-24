@@ -84,7 +84,7 @@ A decision is a question an agent asks about its card, with the options the pers
 - The field says "Add a message (optional)", in the bar's own field
   (`MessageTextField`, `docs/rules/annotator-toolbar.md`).
 - A comment's popover and hover card keep left of the rail, less `ui.annotationToolbarGap`
-  (`ThumbnailController.roomBesideStack`, `docs/rules/pin-popover-place.md`).
+  (`docs/rules/pin-popover-place.md`).
 - Earlier picks come from the send records whose lines reached their client
   (`ScreenshotRequests.picks(of:)`). `DecisionRail` counts only those sent since the card's question was
   asked, since a file can be asked a second one. The rail marks each option an earlier send picked "sent earlier", and

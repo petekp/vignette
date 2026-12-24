@@ -15,6 +15,7 @@ for a comment that goes to an agent session as it is posted are in
 | Who wrote a comment, beside their avatar and above their words (`PinHoverCard.Words.writer`) | You; Claude, the agent's name capitalized; An agent |
 | A comment's row, to VoiceOver | The writer, then the time, then a delivery status and its note when it has them, joined by commas, then a colon and the words: You, 1 min. ago: *words*; then Edit this comment |
 | A pin's first comment posted, to VoiceOver | Pin *n* added |
+| An open comment goes or comes back with its pin, to VoiceOver (`PinPopover.announce`) | Comment hidden; Comment shown |
 | A pin, to VoiceOver | Pin 3, area, 2 comments; Pin 1, point, 1 comment; New pin |
 | A selection with pins, to VoiceOver | 2 pins; 1 mark and 2 pins |
 | The rotor and the action | Pins; Add Pin |

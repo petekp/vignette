@@ -4,8 +4,9 @@ import AppKit
 /// change moves. Each row sits in a slot whose height moves, and the rows are laid out from those
 /// heights at every step, so a row that comes opens its slot, fading in as it is uncovered, a row that
 /// goes folds its slot away, fading out, and the rows after them follow, never overlapping. The
-/// popover's height is the slots' (`onHeight`). The foot, the last row, stretches with its slot
-/// instead, so it grows and shrinks with the popover. A row that goes takes no presses and is gone from
+/// popover wants the slots' height (`onTarget`, `onHeight`). While it is shorter than that the rows scroll over
+/// the foot, the last row, which stays at the bottom, and the newest comment stays in view until the person
+/// scrolls. The foot stretches with its slot, so it grows and shrinks with the popover. A row that goes takes no presses and is gone from
 /// VoiceOver. Each fade and each slot but the foot's is a spring of its own, so a change that comes
 /// during another keeps its velocity. The foot's slot eases out on whole points (`Growth`), so the
 /// field growing or losing a line starts at once and stops without a spring's slow settle, and the
@@ -13,7 +14,8 @@ import AppKit
 /// from one change to the next while it is the same view.
 @MainActor
 final class PinPopoverColumn: CommandKeyView {
-    /// The popover's height, at every step of its slots.
+    /// The slots' height once they have come to rest, as a change begins, and their height at every step.
+    var onTarget: ((CGFloat) -> Void)?
     var onHeight: ((CGFloat) -> Void)?
     /// Every row has come to rest, so a row that moved under a still pointer can say whether it is under it.
     var onSettle: (() -> Void)?
@@ -30,6 +32,25 @@ final class PinPopoverColumn: CommandKeyView {
     private var duration: Double = 0
     private var growth = Growth(duration: 0, power: 1)
     private var givenHeight: CGFloat?
+    private let scroll = NSScrollView()
+    private let rowsView = ColumnRowsView()
+    private let topFade = CAGradientLayer()
+    private var foot: ObjectIdentifier?
+    /// The height of all the rows over the foot.
+    private var rowsHeight: CGFloat = 0
+    /// How far down the rows the person has scrolled: the place in them that is at the top of what shows. Nil while they
+    /// show the newest, and stay there as they change.
+    private var readFrom: CGFloat?
+    /// The comment the keyboard is on. Its keys delete it and edit it, so it stays in view as the column is cut and its rows change.
+    weak var focused: CommentRow?
+    private var isPlacing = false
+    /// How much of the column's top the popover cuts away, being shorter than it. The rows scroll in what is left.
+    private(set) var cutTop: CGFloat = 0
+    private var insetTimer: Timer?
+    private var pointerArea: NSTrackingArea?
+    private var scrolled: NSObjectProtocol?
+    /// How far from the top the rows fade out under it while they are scrolled.
+    static let fadeHeight: CGFloat = 22
 
     /// How the foot's slot eases out: over `duration`, covering `1 - (1 - t)^power` of the way at
     /// `t` of the duration. A power of 1 is linear, and each one above it starts faster and slows more
@@ -109,6 +130,27 @@ final class PinPopoverColumn: CommandKeyView {
         self.inset = inset
         self.spacing = spacing
         super.init(frame: CGRect(x: 0, y: 0, width: width, height: 2 * inset))
+        scroll.drawsBackground = false
+        scroll.scrollerStyle = .overlay
+        scroll.autohidesScrollers = true
+        scroll.verticalScrollElasticity = .none
+        scroll.horizontalScrollElasticity = .none
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.documentView = rowsView
+        scroll.wantsLayer = true
+        scroll.setAccessibilityLabel("Comments")
+        addSubview(scroll)
+        topFade.colors = [NSColor.clear.cgColor, NSColor.black.cgColor]
+        topFade.actions = ["bounds": NSNull(), "position": NSNull(), "startPoint": NSNull(), "endPoint": NSNull()]
+        rowsView.isLeaving = { [weak self] view in self?.places.values.contains { $0.leaving && ($0.view === view || view.isDescendant(of: $0.view)) } ?? false }
+        scrolled = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rowsScrolled() }
+        }
+    }
+
+    isolated deinit {
+        insetTimer?.invalidate()
+        if let scrolled { NotificationCenter.default.removeObserver(scrolled) }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -121,6 +163,7 @@ final class PinPopoverColumn: CommandKeyView {
         let footGrows = onScreen && growth.duration > 0
         self.duration = duration
         self.growth = growth
+        self.foot = ObjectIdentifier(foot)
         let rows = rows + [foot]
         let ids = rows.map(ObjectIdentifier.init)
         let kept = Set(ids)
@@ -152,6 +195,7 @@ final class PinPopoverColumn: CommandKeyView {
             if !rowsMove { place.alpha = Motion(1) }
             places[id] = place
         }
+        onTarget?(places.values.reduce(2 * inset - spacing) { $0 + $1.extent.target })
         apply()
         if rowsMove || footGrows, !places.values.allSatisfy(\.settled) {
             if link == nil {
@@ -173,12 +217,67 @@ final class PinPopoverColumn: CommandKeyView {
         return hit
     }
 
-    override func accessibilityChildren() -> [Any]? {
-        let leaving = places.values.filter(\.leaving).map(\.view)
-        return super.accessibilityChildren()?.filter { child in
-            guard let view = child as? NSView else { return true }
-            return !leaving.contains { view === $0 || view.isDescendant(of: $0) }
+    /// Scrolls to the newest comment, and keeps it in view as the rows change.
+    func showNewest() {
+        readFrom = nil
+        placeRows()
+    }
+
+    /// The popover is shorter than the column by `top`, which keeps its own height.
+    func cut(top: CGFloat) {
+        if cutTop != top {
+            cutTop = top
+            placeRows()
+            insetTimer?.invalidate()
+            insetTimer = nil
         }
+        guard scroll.contentInsets.top != cutTop, insetTimer == nil else { return }
+        insetTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.insetTimer = nil
+                if let window = self.window, window.isVisible, self.bounds.contains(self.convert(window.mouseLocationOutsideOfEventStream, from: nil)) { self.letScrollToFirst() }
+            }
+        }
+    }
+
+    /// Lets the rows scroll until the first comment is clear of what is cut away. A new inset makes AppKit draw all
+    /// the labels again, so it waits for the keyboard, VoiceOver, or the pointer over a cut that holds still.
+    func letScrollToFirst() {
+        guard scroll.contentInsets.top != cutTop else { return }
+        // AppKit scrolls the rows by the change, which is not the person's own scroll.
+        isPlacing = true
+        scroll.contentInsets.top = cutTop
+        isPlacing = false
+        placeRows()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let pointerArea { removeTrackingArea(pointerArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        pointerArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        if insetTimer == nil { letScrollToFirst() }
+    }
+
+    /// Whether `point`, in the window, is on the part of the column that shows.
+    func shows(_ point: CGPoint) -> Bool { bounds.height - convert(point, from: nil).y >= cutTop }
+
+    private func rowsScrolled() {
+        guard !isPlacing else { return }
+        let shown = scroll.contentView.bounds
+        readFrom = shown.maxY >= rowsHeight - 1 ? nil : shown.minY + cutTop
+        fadeTop()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        placeRows()
     }
 
     /// A slot for `view`, shut and clear when it opens on screen. A stretching view is as tall as its slot.
@@ -188,10 +287,11 @@ final class PinPopoverColumn: CommandKeyView {
         slot.translatesAutoresizingMaskIntoConstraints = false
         view.translatesAutoresizingMaskIntoConstraints = false
         slot.addSubview(view)
-        addSubview(slot)
-        let top = slot.topAnchor.constraint(equalTo: topAnchor, constant: inset)
+        let holder = stretching ? self : rowsView
+        holder.addSubview(slot)
+        let top = slot.topAnchor.constraint(equalTo: holder.topAnchor, constant: inset)
         let slotHeight = slot.heightAnchor.constraint(equalToConstant: 0)
-        [top, slotHeight, slot.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+        [top, slotHeight, slot.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: inset),
          slot.widthAnchor.constraint(equalToConstant: width - 2 * inset),
          view.topAnchor.constraint(equalTo: slot.topAnchor), view.leadingAnchor.constraint(equalTo: slot.leadingAnchor),
          view.widthAnchor.constraint(equalTo: slot.widthAnchor)].forEach { $0.isActive = true }
@@ -212,8 +312,8 @@ final class PinPopoverColumn: CommandKeyView {
         if places.values.allSatisfy(\.settled) { stopTicking() }
     }
 
-    /// Lays the slots out from their heights, drops the rows that have folded away, and gives
-    /// the popover its height.
+    /// Lays the slots out from their heights, drops the rows that have folded away, and tells the popover
+    /// their height.
     private func apply() {
         order.removeAll { id in
             guard let place = places[id], place.leaving, place.settled else { return false }
@@ -224,11 +324,12 @@ final class PinPopoverColumn: CommandKeyView {
         var y = inset
         for id in order {
             guard let place = places[id] else { continue }
-            if place.top.constant != y { place.top.constant = y }
+            if id != foot, place.top.constant != y { place.top.constant = y }
             if place.slotHeight.constant != place.extent.value { place.slotHeight.constant = place.extent.value }
             if place.view.alphaValue != place.alpha.value { place.view.alphaValue = place.alpha.value }
             let clips = place.extent.value < place.rowHeight
             if place.slot.layer?.masksToBounds != clips { place.slot.layer?.masksToBounds = clips }
+            if id == foot { rowsHeight = y }
             y += place.extent.value
         }
         let height = order.isEmpty ? 2 * inset : max(2 * inset, y - spacing + inset)
@@ -236,6 +337,56 @@ final class PinPopoverColumn: CommandKeyView {
             givenHeight = height
             onHeight?(height)
         }
+        placeRows()
+    }
+
+    /// Puts the foot at the bottom and the rows over it, scrolling in the room that leaves them.
+    private func placeRows() {
+        guard let foot, let place = places[foot] else { return }
+        let footTop = max(0, bounds.height - inset + spacing - place.extent.value)
+        if place.top.constant != footTop { place.top.constant = footTop }
+        isPlacing = true
+        defer { isPlacing = false }
+        let room = CGRect(x: 0, y: bounds.height - footTop, width: width, height: footTop), rows = CGRect(x: 0, y: 0, width: width, height: rowsHeight)
+        if scroll.frame != room { scroll.frame = room }
+        if rowsView.frame != rows { rowsView.frame = rows }
+        // Heights are drawn in whole points, so a point less room than the rows is not scrolling.
+        let scrolls = rowsHeight > footTop - cutTop + 1
+        if scroll.hasVerticalScroller != scrolls {
+            scroll.hasVerticalScroller = scrolls
+            scroll.verticalScrollElasticity = scrolls ? .automatic : .none
+        }
+        let top = -cutTop, end = max(top, rowsHeight - footTop)
+        var next = end
+        if scrolls, let readFrom { next = min(max(readFrom - cutTop, top), end) }
+        if scrolls, let focused { next = bringing(focused, into: footTop, from: next) }
+        if scroll.contentView.bounds.minY != next {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: next))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+        fadeTop()
+    }
+
+    /// The scroll nearest to `next` that shows `row` clear of the fade, or its top where it is taller than the room for it.
+    private func bringing(_ row: CommentRow, into footTop: CGFloat, from next: CGFloat) -> CGFloat {
+        guard let place = places[ObjectIdentifier(row)], !place.leaving else { return next }
+        let rowTop = place.top.constant
+        return min(max(next, rowTop + place.rowHeight - footTop), max(0, rowTop - Self.fadeHeight) - cutTop)
+    }
+
+    /// The rows fade out at the top while some are scrolled out there.
+    private func fadeTop() {
+        let height = scroll.bounds.height, fade = min(Self.fadeHeight, scroll.contentView.bounds.minY + cutTop)
+        guard fade > 1, height > cutTop + fade else {
+            scroll.layer?.mask = nil
+            return
+        }
+        topFade.frame = scroll.bounds
+        let topIsZero = scroll.isFlipped
+        func across(_ y: CGFloat) -> CGPoint { CGPoint(x: 0.5, y: topIsZero ? y / height : 1 - y / height) }
+        topFade.startPoint = across(cutTop)
+        topFade.endPoint = across(cutTop + fade)
+        if scroll.layer?.mask !== topFade { scroll.layer?.mask = topFade }
     }
 
     private func stopTicking() {
@@ -246,93 +397,15 @@ final class PinPopoverColumn: CommandKeyView {
     }
 }
 
-/// Fades in the pin popover, on `Tween`'s spring.
-@MainActor
-enum PopoverFade {
-    private static var running: [ObjectIdentifier: (view: NSView, tween: Tween)] = [:]
+/// The rows that scroll. One that is going is gone from VoiceOver.
+private final class ColumnRowsView: NSView {
+    var isLeaving: ((NSView) -> Bool)?
+    override var isFlipped: Bool { true }
 
-    /// Fades `view` to `alpha` over `duration`, or sets it at once when that is 0 or the view is not on
-    /// screen, then calls `then`. A fade already running turns toward the new alpha, unless `start`
-    /// says where this one starts.
-    static func alpha(_ view: NSView, from start: CGFloat? = nil, to alpha: CGFloat, over duration: Double, then: (() -> Void)? = nil) {
-        let key = ObjectIdentifier(view)
-        var current = running[key].flatMap { $0.view === view ? $0.tween : nil }
-        if let start {
-            current?.stop()
-            current = nil
-            running[key] = nil
-            view.alphaValue = start
+    override func accessibilityChildren() -> [Any]? {
+        super.accessibilityChildren()?.filter { child in
+            guard let view = child as? NSView else { return true }
+            return isLeaving?(view) != true
         }
-        guard duration > 0, view.window != nil else {
-            current?.stop()
-            running[key] = nil
-            view.alphaValue = alpha
-            then?()
-            return
-        }
-        let tween = current ?? Tween(initial: view.alphaValue) { [weak view] in view?.alphaValue = $0 }
-        running[key] = (view, tween)
-        tween.animate(to: alpha, duration: duration) {
-            if running[key]?.tween === tween { running[key] = nil }
-            then?()
-        }
-    }
-
-    /// Changes a label with `change`. A copy of the label as it was fades out over it, and the label
-    /// fades in under the copy when its words changed, or shows at once when only their colour did.
-    static func change(_ label: NSTextField, over duration: Double, _ change: () -> Void) {
-        let before = label.attributedStringValue
-        let color = label.textColor
-        change()
-        guard duration > 0, label.window != nil, !label.isHidden, let superview = label.superview else { return }
-        let after = label.attributedStringValue
-        guard before != after else { return }
-        if before.length > 0 { fadeOut(copy(of: before, color: color, like: label), at: label.frame, in: superview, above: label, over: duration) }
-        if before.string != after.string, after.length > 0 { alpha(label, from: 0, to: 1, over: duration) }
-    }
-
-    /// `words` where `label` shows its own, fading out over `duration`: what a field's placeholder said.
-    static func fadeOut(_ words: NSAttributedString, like label: NSTextField, over duration: Double) {
-        guard duration > 0, label.window != nil, let superview = label.superview, words.length > 0 else { return }
-        fadeOut(copy(of: words, color: nil, like: label), at: label.frame, in: superview, above: label, over: duration)
-    }
-
-    /// A copy of `image` where it is, fading out over `duration`: a symbol that goes.
-    static func fadeOut(_ image: NSImageView, over duration: Double) {
-        guard duration > 0, image.window != nil, !image.isHidden, let picture = image.image, let superview = image.superview else { return }
-        let copy = NSImageView(image: picture)
-        copy.imageScaling = image.imageScaling
-        copy.contentTintColor = image.contentTintColor
-        fadeOut(copy, at: image.frame, in: superview, above: image, over: duration)
-    }
-
-    /// Changes a button's image with `change`, the old image fading out over the new one.
-    static func change(_ button: NSButton, over duration: Double, _ change: () -> Void) {
-        let before = button.image
-        change()
-        guard duration > 0, button.window != nil, button.alphaValue > 0, let before, before != button.image,
-              let superview = button.superview else { return }
-        let image = NSImageView(image: before)
-        image.imageScaling = button.imageScaling
-        image.contentTintColor = button.contentTintColor
-        fadeOut(image, at: button.frame, in: superview, above: button, over: duration)
-    }
-
-    private static func copy(of words: NSAttributedString, color: NSColor?, like label: NSTextField) -> NSTextField {
-        let copy = label.cell?.wraps == true ? NSTextField(wrappingLabelWithString: "") : NSTextField(labelWithString: "")
-        copy.font = label.font
-        if let color { copy.textColor = color }
-        copy.lineBreakMode = label.lineBreakMode
-        copy.maximumNumberOfLines = label.maximumNumberOfLines
-        copy.attributedStringValue = words
-        return copy
-    }
-
-    private static func fadeOut(_ ghost: NSView, at frame: CGRect, in superview: NSView, above view: NSView, over duration: Double) {
-        ghost.translatesAutoresizingMaskIntoConstraints = true
-        ghost.frame = frame
-        ghost.setAccessibilityElement(false)
-        superview.addSubview(ghost, positioned: .above, relativeTo: view)
-        alpha(ghost, to: 0, over: duration) { ghost.removeFromSuperview() }
     }
 }
