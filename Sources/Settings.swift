@@ -6,7 +6,7 @@ import Combine
 /// The settings file is the source of truth. The Settings window, the debug panel, agents, and
 /// dotfiles all edit it; the app reloads it when it changes on disk and pushes the relevant keys to
 /// Apple's defaults. `VIGNETTE_SETTINGS=<path>` in the environment points the app at another file,
-/// so a test run never touches the real one.
+/// and a unit test process has its own (`Launch.settingsPath`), so a test run never touches the real one.
 @MainActor
 final class Settings: ObservableObject {
     static let shared = Settings()
@@ -14,14 +14,6 @@ final class Settings: ObservableObject {
     static let fileURL: URL = {
         if let path = Launch.settingsPath {
             return URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
-        }
-        // A test process never writes the user's file, whoever launched it. The scheme in
-        // project.yml sets `VIGNETTE_SETTINGS`, but `xcrun xctest`, a hand-written `.xctestrun`,
-        // and CI running the bundle do not go through a scheme, and reading `Settings.shared` from
-        // a test bootstraps whatever path this returns. The pid keeps parallel runs apart.
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
-            return URL(fileURLWithPath: NSTemporaryDirectory())
-                .appendingPathComponent("vignette-test-\(ProcessInfo.processInfo.processIdentifier)/settings.json")
         }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/\(Identity.urlScheme)/settings.json")
     }()

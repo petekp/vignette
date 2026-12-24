@@ -23,6 +23,12 @@ final class IdentityTests: XCTestCase {
                         personHome: person, temporary: dir.appendingPathComponent("temporary")).path
     }
 
+    func testAUnitTestProcessIsATestLaunchWithASettingsFileOfItsOwn() {
+        XCTAssertTrue(Launch.isTest)
+        XCTAssertTrue(Settings.fileURL.path.hasPrefix(NSTemporaryDirectory()))
+        XCTAssertEqual(Settings.fileURL.deletingLastPathComponent().lastPathComponent, "vignette-test-\(ProcessInfo.processInfo.processIdentifier)")
+    }
+
     func testSignatureDistinguishesBundleIds() {
         XCTAssertNotEqual(Identity.hotKeySignature(for: "com.petepetrash.vignette"), Identity.hotKeySignature(for: "com.example.vignette"))
     }

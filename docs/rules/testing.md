@@ -78,6 +78,9 @@ The unit tests' pixel checks read their window back through the window server
 instead of failing, and `scripts/build.sh --test` names each skipped test and its reason after
 "tests: passed". Run them with a display awake.
 
+A unit test process counts as a test launch and has a settings file of its own, in the temporary folder
+(`Launch.settingsPath`), so a run that is stopped before it restores a setting leaves nothing for the next.
+
 The unit tests run the app's code inside xctest, whose main bundle holds no shaders. A Metal library
 loads from the bundle that holds its code (`makeDefaultLibrary(bundle: Bundle(for: PinGel.self))`),
 never `makeDefaultLibrary()`: that is the app in the app and the test bundle in a test, which
