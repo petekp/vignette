@@ -56,6 +56,7 @@ extension UITweaks {
         var peelCloseDuration = 0.22     // the others closing the gap
         var peelUndoDuration = 0.28      // Undo pressing the picture back down
         var peelRoomDuration = 0.14      // the others making room for a picture on its way back
+        var peelBackOpacity = 0.6        // how solid the back of a peeling picture is, 0 to 1
         // A flight between a stack slot and the annotator, bowed and swelled by FlightCurve
         var flightArc = 0.15             // how far the path bows, as a fraction of its length
         var flightArcMax = 240.0         // the bow never exceeds this many points

@@ -79,27 +79,21 @@ enum PushCommand {
             if let data = try? Data(contentsOf: receiptURL), let receipt = try? JSONDecoder().decode(Receipt.self, from: data) {
                 try? FileManager.default.removeItem(at: folder)
                 if receipt.accepted {
-                    emit(["status": "accepted", "decision": parsed.decision.id, "cut": parsed.cut.isEmpty ? nil : parsed.cut])
+                    ReplyCommand.emit(["status": "accepted", "decision": parsed.decision.id, "cut": parsed.cut.isEmpty ? nil : parsed.cut])
                     exit(0)
                 }
-                emit(["status": "refused", "error": receipt.error ?? "Vignette refused the push"])
+                ReplyCommand.emit(["status": "refused", "error": receipt.error ?? "Vignette refused the push"])
                 exit(2)
             }
             Thread.sleep(forTimeInterval: ReplyCommand.receiptPoll)
         }
-        emit(["status": "unconfirmed", "detail": "Vignette wrote no receipt within \(Int(ReplyCommand.receiptTimeout)) s; the card may still appear"])
+        ReplyCommand.emit(["status": "unconfirmed", "detail": "Vignette wrote no receipt within \(Int(ReplyCommand.receiptTimeout)) s; the card may still appear"])
         exit(3)
     }
 
     private static func fail(_ message: String) -> Never {
-        emit(["status": "error", "error": message])
+        ReplyCommand.emit(["status": "error", "error": message])
         exit(1)
-    }
-
-    private static func emit(_ fields: KeyValuePairs<String, Any?>) {
-        let object = Dictionary(uniqueKeysWithValues: fields.compactMap { key, value in value.map { (key, $0) } })
-        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
-        print(String(decoding: data, as: UTF8.self))
     }
 
     // MARK: The app's side

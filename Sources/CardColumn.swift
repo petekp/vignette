@@ -26,6 +26,7 @@ struct CardColumn: View, Animatable {
         let drawnNow = StackLayout(ui: layout.ui, widthScale: widthScale)
         let column = model.slots, sizes = model.slotSizes(in: drawnNow)
         model.drawnLiftLeft = liftLeft
+        model.columnDrawn(liftLeft != .zero)
         let lifts = liftLeft == .zero || model.lift.isEmpty ? [] : column.map { model.lift[$0.id].map(liftLeft.drawn) ?? 0 }
         let viewTop = scroll + model.viewport
         let reach = model.viewport * StackLayout.reach

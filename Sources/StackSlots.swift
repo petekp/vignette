@@ -39,7 +39,9 @@ struct LiftParts: VectorArithmetic {
     var left = SIMD4<Double>(repeating: 0)
 
     static let zero = LiftParts()
-    var magnitudeSquared: Double { (left * left).sum() }
+    /// SwiftUI ends a spring once this is small, and draws the rest of the way in one frame. A whole
+    /// lift can be hundreds of points, so it counts as a thousand here and what is left is too small to see.
+    var magnitudeSquared: Double { (left * left).sum() * 1_000_000 }
     mutating func scale(by factor: Double) { left *= factor }
     static func + (a: LiftParts, b: LiftParts) -> LiftParts { LiftParts(left: a.left + b.left) }
     static func - (a: LiftParts, b: LiftParts) -> LiftParts { LiftParts(left: a.left - b.left) }
@@ -51,7 +53,7 @@ struct LiftParts: VectorArithmetic {
     /// critically damped spring that started at rest has (1 + u)e^-u of its way left at u = omega t.
     func speed(_ lift: SIMD4<Double>, over duration: Double) -> CGFloat {
         guard duration > 0 else { return 0 }
-        let omega = 2 * Double.pi / duration
+        let omega = Tween.omega(swiftUI: duration)
         return CGFloat((0..<Self.count).reduce(0.0) { sum, part in
             guard left[part] > 1e-6, left[part] < 1 else { return sum }
             let passed = Self.passed(left[part])

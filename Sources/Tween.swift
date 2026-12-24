@@ -136,6 +136,9 @@ final class Tween: NSObject {
     /// 1% of its target at omega * t = 6.6.
     nonisolated static func omega(settling duration: Double) -> Double { 6.6 / duration }
 
+    /// The rate of SwiftUI's `spring(duration:bounce:)` with no bounce.
+    nonisolated static func omega(swiftUI duration: Double) -> Double { 2 * .pi / duration }
+
     /// Close enough to `target`, and slow enough, that the next tick puts the value on it and stops.
     nonisolated static func settled(value: CGFloat, velocity: CGFloat, target: CGFloat) -> Bool {
         abs(value - target) < 0.001 && abs(velocity) < 0.01

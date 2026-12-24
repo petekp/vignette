@@ -27,7 +27,8 @@ extension ThumbnailController {
             guard let self, !visible, !panel.isVisible else { return }
             peels.stackGone()
         }
-        peels.fade = { [weak self] in self?.columnFade ?? SIMD4(-2, -1, 1e6, 1e6 + 1) }
+        model.columnDrawn = { [weak self] moves in self?.peels.columnDrawn(moves: moves) }
+        peels.fade = { [weak self] in self?.columnFade ?? PeelDrawing.unfaded }
         // Any change to the stack drops what is left to make, and the wait starts again.
         badgeWatch = model.objectWillChange.map { [weak self] _ in self?.badgesAfterRest() ?? Empty().eraseToAnyPublisher() }
             .switchToLatest().sink { [weak self] in self?.prepareBadge(of: $0) }
@@ -49,7 +50,8 @@ extension ThumbnailController {
 
     private var cardsMissingBadges: [UUID] {
         guard visible, peelsRun, !peels.isRunning else { return [] }
-        return model.cards.filter { isInView($0.id) && PeelBadge.isMissing($0, size: layout.drawn($0.size), scale: screen.backingScaleFactor, ui: ui) }.map(\.id)
+        let shown = cardsInView
+        return model.cards.filter { shown.contains($0.id) && PeelBadge.isMissing($0, size: layout.drawn($0.size), scale: screen.backingScaleFactor, ui: ui) }.map(\.id)
     }
 
     private func prepareBadge(of id: UUID) {
@@ -72,15 +74,17 @@ extension ThumbnailController {
     // MARK: Deleting
 
     /// Takes deleted cards out of the stack and peels their pictures off it, while their places stay
-    /// open. False when the cards leave another way: no Delete took them, or none of them is in view.
-    func peel(_ urls: Set<URL>) -> Bool {
+    /// open. False when the cards leave another way: no Delete took them, or none of them is in view. True when
+    /// the stack has none of them any more, so nothing is left to do.
+    func peel(_ urls: Set<URL>, deleted: Bool) -> Bool {
         let leaving = model.cards.filter { urls.contains($0.shot.url) }
-        // The folder reports a deleted file after its card has gone, while the gap is still open.
-        if leaving.isEmpty { return visible && !model.gaps.isEmpty }
-        guard visible, timeline.isDeleting else { return false }
-        let ids = Set(leaving.map(\.id))
+        // The folder reports a deleted file after its card has gone. Laying the column out again then
+        // would start a second motion while the cards close the gap.
+        if leaving.isEmpty { return visible && !model.slots.isEmpty }
+        guard visible, deleted else { return false }
+        let ids = Set(leaving.map(\.id)), shown = cardsInView
         let turned = peelsRun ? ids.intersection(peels.returning) : []
-        let inView = leaving.filter { !turned.contains($0.id) && showsPicture($0.id) }
+        let inView = leaving.filter { !turned.contains($0.id) && shown.contains($0.id) && isInSlot($0.id) }
         // A card whose sheet is on its way back, or about to be, has an empty slot already.
         guard !inView.isEmpty || !model.forming.isDisjoint(with: ids) else { return false }
         let sheets = peelsRun ? inView.compactMap(peelCard) : []
@@ -88,25 +92,27 @@ extension ThumbnailController {
         model.holdGaps(for: ids, covered: ids.subtracting(inView.map(\.id)))
         if !peelsRun { fadeOut(Set(inView.map(\.id))) } else if !sheets.isEmpty { peels.peel(sheets, ui: ui) }
         if model.inSelectionMode {
-            peels.nextFrame { [weak self] in
-                guard let self else { return }
-                model.setSelection(model.selection.filter { id in self.model.cards.contains { $0.id == id } })
-            }
+            peels.nextFrame { [weak self] in self?.deselectMissing() }
         }
         if !peels.holdsSlots { closeGaps() }
         return true
     }
 
-    /// The card's picture is in its slot, and some of the slot is in view.
-    private func showsPicture(_ id: UUID) -> Bool {
-        guard !model.outCards.contains(id), !model.forming.contains(id), !model.offscreen.contains(id) else { return false }
-        return isInView(id)
+    /// Cards that have left are no longer selected.
+    func deselectMissing() {
+        let ids = Set(model.cards.map(\.id))
+        model.setSelection(model.selection.filter(ids.contains))
     }
 
-    func isInView(_ id: UUID) -> Bool {
-        guard let index = model.slots.firstIndex(where: { $0.id == id }) else { return false }
-        let span = layout.cardSpan(index: index, cards: slotSizes)
-        return span.top > model.scroll && span.bottom < model.scroll + model.viewport
+    /// The card's picture is in its slot.
+    private func isInSlot(_ id: UUID) -> Bool {
+        !model.outCards.contains(id) && !model.forming.contains(id) && !model.offscreen.contains(id)
+    }
+
+    /// The cards some of whose slots are in view.
+    var cardsInView: Set<UUID> {
+        let top = model.scroll + model.viewport
+        return Set(zip(model.slots, layout.cardSpans(slotSizes)).filter { $1.top > model.scroll && $1.bottom < top }.map(\.0.id))
     }
 
     /// The card as it is drawn now: its hover scale and dim, and a slide it is still on.
@@ -147,7 +153,11 @@ extension ThumbnailController {
         peels.nextFrame { [weak self] in
             guard let self else { return }
             guard visible else { return settleLifts(over: duration) }
+            // The card that will land under the pointer takes the hover once, as the close starts, so a
+            // click or a key pressed meanwhile acts on it.
+            holdHover(for: duration)
             layoutPanel(shrinkLater: true, animated: true, duration: duration) { self.model.liftLeft = .zero }
+            peels.nextFrame { [weak self] in self?.hoverAtRest() }
             peels.nextFrame { [weak self] in self?.keepPictures() }
         }
     }
@@ -174,9 +184,9 @@ extension ThumbnailController {
             }
             return
         }
-        let slots = slotPlaces()
+        let slots = slotPlaces(), shown = cardsInView
         let coming = cards.compactMap { card -> PeelCard? in
-            guard !model.outCards.contains(card.id), let slot = slots[card.id]?.place, isInView(card.id) || peels.sheets.sheet(of: card.shot.key) != nil else { return nil }
+            guard !model.outCards.contains(card.id), let slot = slots[card.id]?.place, shown.contains(card.id) || peels.sheets.sheet(of: card.shot.key) != nil else { return nil }
             return PeelCard(card: card, size: layout.drawn(card.size), slot: slot, centre: slot)
         }
         let away = peels.bringBack(coming, ui: ui)
@@ -248,15 +258,12 @@ extension ThumbnailController {
     }
 
     private func slotPlaces() -> [UUID: PeelSheets.Slot] {
-        let sizes = slotSizes
-        var places: [UUID: PeelSheets.Slot] = [:]
-        var y = panel.frame.minY + layout.inset + area.safeBottom - model.scroll
-        for (slot, size) in zip(model.slots, sizes) {
-            let frame = NSRect(x: panel.frame.maxX - layout.inset - size.width, y: y, width: size.width, height: size.height)
-            places[slot.id] = PeelSheets.Slot(place: place(of: frame), width: size.width)
-            y += size.height + layout.spacing
+        let sizes = slotSizes, panelFrame = panel.frame, layout = layout
+        let places = zip(sizes, layout.cardSpans(sizes)).map { size, span in
+            let frame = layout.cardFrame(size, bottom: span.bottom, panelFrame: panelFrame, scroll: model.scroll, safeBottom: area.safeBottom)
+            return PeelSheets.Slot(place: place(of: frame), width: size.width)
         }
-        return places
+        return Dictionary(zip(model.slots.map(\.id), places)) { $1 }
     }
 
     /// The column moved to a new layout over `duration`: the sheets whose cards have a slot go with it.
@@ -268,7 +275,7 @@ extension ThumbnailController {
     /// Where the column's mask fades it out (`StackView.column`).
     private var columnFade: SIMD4<Double> {
         let inset = layout.inset, bottom = Double(screen.frame.maxY - panel.frame.minY - area.safeBottom)
-        let top = bottom - Double(model.viewport + inset * 2)
+        let top = Double(screen.frame.maxY - panel.frame.maxY)
         return SIMD4(top, top + Double(inset), bottom - Double(inset - layout.cardShadowRoom), bottom)
     }
 }

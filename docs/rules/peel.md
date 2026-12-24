@@ -5,6 +5,9 @@
   clips it. Every card peels the same way and takes the same time, whatever its size. The path is
   `PeelPath`, and it never takes the sheet over the desktop left of the column. The sheet deleted first
   lies over the later ones, and in one delete the newest card's lies over the others (`PeelSheets.fromLowest`).
+- The sheets lie over every card, control and flight of the stack. Their window has a level above the
+  stack's (`PeelSurface`), because a click orders the stack to the front of its own level, which would
+  hide a sheet already in the air. The annotator's toolbar shares that level and stays over the sheets.
 - Only the picture waits. The file goes to the Trash, the focus moves and Undo is ready as the key is
   pressed. `StackModel.removeCards` takes the card out at once, and a `StackGap` holds its place.
   Actions, selection and the keys read `StackModel.cards`. What is drawn reads `StackModel.slots`:
@@ -15,8 +18,8 @@
 - What peels: Delete and its Redo, from the stack's keys, a card's button or a script's
   `vignette://trash`, the last card included. The stack closes once its last sheet has lifted. A
   recording peels its poster. What does not peel: a Stitch and its Undo, a card past the column's
-  limit, and a file something else removed from the folder. `UndoTimeline.isDeleting` tells them
-  apart. A card out of view, in the annotator or in a flight leaves without a sheet, and so does
+  limit, and a file something else removed from the folder. The timeline tells the stack which
+  (`peels`). A card out of view, in the annotator or in a flight leaves without a sheet, and so does
   every card while the stack is not on screen.
 - Undo runs the path backwards in `ui.peelUndoDuration`. Its slot opens at once and stays empty until
   the sheet lies flat on it. An Undo while the sheet is still on its way out turns it round where it
@@ -26,6 +29,12 @@
 - A closing stack turns returning sheets away and lets lifted ones leave. A change of screens drops
   every sheet (`settlePeels`) and moves the window to the stack's screen. Either way each card ends in
   its slot and no gap is left. A sheet that can't be made does not hold its gap open.
+- The cards that close a gap start together, from the last corner's release, and land together. No card
+  passing under the pointer takes the hover. The one that will land there takes it once, as the close
+  starts (`closeGaps`), so a second click or key acts on it. The column's top fade stays at the panel's
+  edge and the panel shrinks after the cards have moved, so the fade never cuts the top card.
+- The folder reports a deleted file a moment later, while its sheet is in the air. The stack has no such
+  card any more, so `peel` returns before it lays the column out again.
 - A sheet over a slot follows it on the column's spring as the column closes up, scrolls or narrows
   beside the annotator (`ThumbnailController.followSlots`), its width included. Whatever moves the
   column must call it, or `PeelStage.scroll`, or the sheets stay behind.
@@ -60,8 +69,16 @@
 - The display link runs only while a sheet is in the air or a piece waits, at the display's highest
   rate. The last frame goes with the last sheet, even while pieces wait. Half a second after the last sheet the drawing memory goes (`releaseMemory`).
   `PeelStackTests` checks that many deletes leave the GPU's memory where it started.
-- Each run of sheets logs one `[peel]` line: how long the first sheet took to start moving, the frames shown, the late ones, the longest gap between
-  two, the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and
+- The folder's listing after a delete is handled on the main thread while the sheet moves
+  (`FolderWrites.listed`). With a thousand drawings it has to stay under 2 ms, so the watcher's queue
+  makes its names and keys native Swift strings, which compare without a call into Foundation, and the sweep
+  looks for a file's name in the listing before it does anything slower. Do not compare a bridged
+  `NSString` there. A pass over 8 ms logs `[main] slow inventory`.
+- Each run of sheets logs one `[peel]` line. `start-ms`, `made-ms` and `covered-ms` count from the delete to
+  the first moving frame, to the sheets being made and to the display showing them flat. `frames`, `late`
+  and `longest-ms` are the sheets' frames, and `column`, `column-late` and `column-longest-ms` those of the cards that move.
+  `late-at` and `column-late-at` give each late frame's clock time and gap, to read beside the log's other
+  lines. The column's frames are counted when SwiftUI draws them, not when the display shows them. The line ends with the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and
   the line says `frames=0`, so read it only from an unlocked one.
 - `docs/peel-frames-2026-12-22.md` has the measurements, the mark they miss, and the check that is
-  still open.
+  still open. `docs/peel-late-frame-2026-12-23.md` has the late frame in each delete and what it was.

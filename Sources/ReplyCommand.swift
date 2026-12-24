@@ -346,7 +346,7 @@ enum ReplyCommand {
 
     /// One JSON line with its fields in the order given, so `status` reads first. A nil value is
     /// left out.
-    private static func emit(_ fields: KeyValuePairs<String, Any?>) {
+    static func emit(_ fields: KeyValuePairs<String, Any?>) {
         func json(_ value: Any) -> String {
             let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .withoutEscapingSlashes])
             return data.map { String(decoding: $0, as: UTF8.self) } ?? "\"\""

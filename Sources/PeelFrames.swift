@@ -1,0 +1,77 @@
+import QuartzCore
+
+/// When the display showed each frame of one run of sheets, added from Metal's threads, and when the
+/// column drew each frame of its own movement beside them.
+final class PeelFrames: @unchecked Sendable {
+    let gpuTimes = GPUTimes()
+    private let lock = NSLock()
+    private var shown: [CFTimeInterval] = []
+    /// The first delete of the run, its sheets being made, the display showing them flat, and the first moving frame.
+    @MainActor private var asked: CFTimeInterval?
+    @MainActor private var madeAt: CFTimeInterval?
+    @MainActor private var coveredAt: CFTimeInterval?
+    @MainActor private var movingAt: CFTimeInterval?
+    @MainActor private var column: [(time: CFTimeInterval, moves: Bool)] = []
+    /// The last sheet of the run has gone. The column's movement under way is counted to its end.
+    @MainActor private(set) var isOver: Bool
+
+    @MainActor init(isOver: Bool = false) { self.isOver = isOver }
+
+    func add(_ time: CFTimeInterval) {
+        guard time > 0 else { return }
+        lock.withLock { shown.append(time) }
+    }
+
+    @MainActor func ask() { asked = asked ?? CACurrentMediaTime() }
+    @MainActor func made() { madeAt = madeAt ?? CACurrentMediaTime() }
+    @MainActor func covered() { coveredAt = coveredAt ?? CACurrentMediaTime() }
+    @MainActor func start(_ time: CFTimeInterval) { movingAt = movingAt ?? time }
+    @MainActor func end() { isOver = true }
+
+    /// The column drew a frame. `moves` says cards are still on their way to their slots in it.
+    @MainActor func column(moves: Bool) {
+        let isMoving = column.last?.moves == true
+        guard isMoving || (moves && !isOver) else { return }
+        column.append((CACurrentMediaTime(), moves))
+    }
+
+    /// The times of one kind of frame, and the gaps between them that are longer than one and a half
+    /// refreshes of `period` seconds.
+    struct Count: Equatable {
+        let frames: Int
+        let late: [Late]
+        let longest: CFTimeInterval
+
+        /// A frame that came late, and how long after the one before.
+        struct Late: Equatable { let time, gap: CFTimeInterval }
+
+        /// `follows` says whether a frame had one to follow it, so the time from one movement to the next is no gap.
+        init(_ times: [CFTimeInterval], follows: [Bool]? = nil, period: CFTimeInterval) {
+            let gaps = times.indices.dropFirst().filter { follows?[$0 - 1] ?? true }.map { Late(time: times[$0], gap: times[$0] - times[$0 - 1]) }
+            frames = times.count
+            late = gaps.filter { $0.gap > period * 1.5 }
+            longest = gaps.map(\.gap).max() ?? 0
+        }
+    }
+
+    /// `start-ms= made-ms= covered-ms= moving-at= frames= late= longest-ms= late-at= column= column-late= column-longest-ms= column-late-at=`.
+    /// The first three are counted from the delete. Each late frame has the clock time it came at and its gap, as `15:08:06.172/16.7`.
+    @MainActor func summary(period: CFTimeInterval) -> String {
+        let sheets = Count(lock.withLock { shown.sorted() }, period: period)
+        let cards = Count(column.map(\.time), follows: column.map(\.moves), period: period)
+        let since = { [asked] (time: CFTimeInterval?) in time.flatMap { time in asked.map { String(Int(((time - $0) * 1000).rounded())) } } ?? "-" }
+        return "start-ms=\(since(movingAt)) made-ms=\(since(madeAt)) covered-ms=\(since(coveredAt)) moving-at=\(movingAt.map(Self.clock) ?? "-") "
+            + "\(Self.text(sheets, "frames", "")) \(Self.text(cards, "column", "column-"))"
+    }
+
+    private static func text(_ count: Count, _ name: String, _ prefix: String) -> String {
+        let late = count.late.map { clock($0.time) + String(format: "/%.1f", $0.gap * 1000) }.joined(separator: ",")
+        return "\(name)=\(count.frames) \(prefix)late=\(count.late.count) \(prefix)longest-ms=\(String(format: "%.1f", count.longest * 1000))"
+            + (late.isEmpty ? "" : " \(prefix)late-at=\(late)")
+    }
+
+    /// `time` as the log's own lines write it.
+    private static func clock(_ time: CFTimeInterval) -> String {
+        Log.stamp.string(from: Date(timeIntervalSinceNow: time - CACurrentMediaTime()))
+    }
+}

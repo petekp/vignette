@@ -191,7 +191,7 @@ extension AnnotatorToolbar {
             // The field cuts the message to its limit first.
             return DispatchQueue.main.async { [weak self] in self?.readSearch() }
         }
-        let menu = searchableSessions
+        lazy var menu = searchableSessions
         guard var at = atSearch else {
             guard let text = messageText else { return }
             let naming = (edited ? searchNamingASession : nil) ?? (pendingSession == nil ? nil : namePending)
@@ -240,10 +240,11 @@ extension AnnotatorToolbar {
         if let naming = searchNamingASession { pickSoon(namedAfter: naming) }
     }
 
-    /// The list closes, and the `@` and its words stay in the message. An edit there may open it again.
-    func closeSearch() {
+    /// The list closes, and the `@` and its words stay in the message. An edit there may open it again
+    /// when it is remembered.
+    func closeSearch(remembering: Bool = true) {
         guard let at = atSearch else { return }
-        closedSearches.append(at)
+        if remembering { closedSearches.append(at) }
         atSearch = nil
         publishSearching()
         typingAsTyped?.restore()

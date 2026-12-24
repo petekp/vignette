@@ -190,7 +190,7 @@ final class CommentDeliveryTests: XCTestCase {
         deliveries.renamed([(from: file, to: ScreenshotKey(asGiven: "Total.png"))])
         XCTAssertEqual(CommentDeliveries(store: store, connections: [:]).shown(comment: comment, on: ScreenshotKey(asGiven: "Total.png"))?.state, .uncertain)
         XCTAssertEqual(CommentDeliveries(store: store, connections: [:]).sends.map(\.file), [ScreenshotKey(asGiven: "Total.png").path])
-        deliveries.fileRemoved(ScreenshotKey(asGiven: "Total.png"))
+        deliveries.filesRemoved([ScreenshotKey(asGiven: "Total.png")])
         XCTAssertNil(CommentDeliveries(store: store, connections: [:]).shown(comment: comment, on: ScreenshotKey(asGiven: "Total.png")))
         XCTAssertEqual(CommentDeliveries(store: store, connections: [:]).sends, [])
     }

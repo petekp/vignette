@@ -118,7 +118,7 @@ final class ToolbarAtClosingTests: AtSearchTestCase {
             runTheMainQueue()
             _ = toolbar.keyOnImage(try key("@"), inNote: false)
             if last.keyCode != 53 { _ = toolbar.keyOnImage(last, inNote: false) }
-            runTimersDue(within: 0.2)
+            waitForKeysToLeaveTheImage(toolbar)
             if last.keyCode == 53 { toolbar.panel.sendEvent(last) }
             runTheMainQueue()
             XCTAssertNil(toolbar.atSearch)

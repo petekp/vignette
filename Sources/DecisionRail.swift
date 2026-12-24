@@ -14,7 +14,6 @@ struct DecisionRail: Equatable {
 
     struct Sent: Equatable {
         let options: [String]
-        let destructive: Bool
         let at: Date
     }
 
@@ -110,8 +109,6 @@ struct DecisionRail: Equatable {
         staged = [options[index].id]
         return true
     }
-
-    mutating func clear() { staged = [] }
 
     // MARK: Send and Return
 

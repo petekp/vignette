@@ -266,10 +266,9 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         for letter in ["@", "i", "n"] {
             XCTAssertTrue(toolbar.keyOnImage(try key(letter), inNote: false), "\(letter) must not reach the editor, where a letter picks a tool")
         }
-        runTimersDue(within: 0.2)
+        waitForKeysToLeaveTheImage(toolbar)
         XCTAssertEqual(model.message, "fix this @in")
         XCTAssertEqual(toolbar.atSearch?.highlightedRow?.id, "Inbox")
-        XCTAssertNil(toolbar.keysForMessage)
     }
 
     func testCmdReturnWhileAnAtWaitsSendsToTheSessionItNamesAndNeverToTheOneSetBefore() throws {
@@ -281,7 +280,7 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         XCTAssertTrue(toolbar.keyOnImage(try key("\r", code: 36, .command), inNote: true))
         toolbar.sendFromMessage()
         XCTAssertEqual(sent, [])
-        runTimersDue(within: 0.2)
+        waitForKeysToLeaveTheImage(toolbar)
         XCTAssertEqual(sent, ["Inbox"])
     }
 
@@ -298,8 +297,8 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
 
         XCTAssertTrue(toolbar.keyOnImage(try key("@"), inNote: false))
         model.answered(listing([]))
-        runTimersDue(within: 0.1)
-        XCTAssertNil(toolbar.keysForMessage, "no session to name, so the keys go back to the editor")
+        waitForKeysToLeaveTheImage(toolbar)
+        XCTAssertFalse(toolbar.keyOnImage(try key("a"), inNote: false), "no session to name, so the keys go back to the editor")
     }
 
     func testAnAtOnTheImageIsLeftToANoteAlreadyBegunAndToACardThatReplies() throws {

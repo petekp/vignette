@@ -44,24 +44,6 @@ final class ScreenshotWatcher: @unchecked Sendable {
         let observedAt: TimeInterval
         var directoryID: DirectoryID?
         var identities: [String: FileIdentity] = [:]
-
-        func confirmsAbsence(of url: URL) -> Bool {
-            // A positive lookup protects equivalent names and files created after the listing. It
-            // comes first because it is the cheap test and most callers' files are still listed.
-            !names.contains(url.lastPathComponent)
-                && url.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL
-                && !FileManager.default.fileExists(atPath: url.path)
-        }
-
-        func candidates(retaining previous: [String: Date]) -> [String: Date] {
-            Dictionary(uniqueKeysWithValues: names.filter(ScreenshotWatcher.isCandidate).map {
-                ($0, dates[$0] ?? previous[$0] ?? .distantPast)
-            })
-        }
-
-        func captures(since cutoff: Date) -> Set<String> {
-            Set(names.filter { ScreenshotWatcher.isCandidate($0) && dates[$0].map { $0 >= cutoff } == true })
-        }
     }
 
     /// What tells one file from another when its name changes: the same file keeps its inode, size
@@ -456,7 +438,13 @@ final class ScreenshotWatcher: @unchecked Sendable {
             if let identity = identity(from: values) { identities[url.lastPathComponent] = identity }
         }
         guard let before, before == DirectoryID(folder.path) else { return .unavailable(.unavailable) }
-        return .available(Inventory(folder: folder, names: Set(urls.map(\.lastPathComponent)), dates: files,
+        // In Swift's own storage, so that the main thread looks names up without a bridge (`ScreenshotKey.path`).
+        let names = urls.map { url in
+            var name = url.lastPathComponent
+            name.makeContiguousUTF8()
+            return name
+        }
+        return .available(Inventory(folder: folder, names: Set(names), dates: files,
                                     observedAt: observedAt, directoryID: before, identities: identities))
     }
 }

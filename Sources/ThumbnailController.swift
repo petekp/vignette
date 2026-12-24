@@ -62,8 +62,8 @@ final class ThumbnailController {
     private var hosting: NSHostingView<StackView>!
     /// When a lone thumbnail leaves the corner (`leaveCorner(after:)`).
     private var leaveTimer: Timer?
-    /// When the hover follows the pointer again after the wheel (`holdHover()`).
-    private var wheelSettling: Timer?
+    /// When the hover follows the pointer again (`holdHover(for:)`).
+    var hoverHold: Timer?
     /// Names the recent screenshots, and the log's detail about them, for the stack the shortcut
     /// opens. Asked only then, after the panel has taken the keys, so a key pressed while a large
     /// folder is listed reaches it.
@@ -479,27 +479,24 @@ final class ThumbnailController {
 
     /// The file's sender changed after its card was made: the card's tab says the one it has now.
     func refreshSender(of shot: Screenshot) {
-        let sender = Agent.sender(of: shot.url)
-        guard model.cards.contains(where: { $0.shot.url == shot.url && $0.sender != sender }) else { return }
-        model.cards = model.cards.map { card in
-            guard card.shot.url == shot.url else { return card }
-            var card = card
-            card.sender = sender
-            return card
-        }
+        setCards(of: shot, \.sender, to: Agent.sender(of: shot.url))
     }
 
     /// Sets what the tabs of `shot`'s cards say about its last send, the editor's card included.
     func setSent(_ sent: Card.Sent?, of shot: Screenshot) {
-        if model.cards.contains(where: { $0.shot.url == shot.url && $0.sent != sent }) {
-            model.cards = model.cards.map { card in
-                guard card.shot.url == shot.url else { return card }
-                var card = card
-                card.sent = sent
-                return card
-            }
-        }
+        setCards(of: shot, \.sent, to: sent)
         if sessionCard?.shot.url == shot.url { sessionCard?.sent = sent }
+    }
+
+    /// Sets one field of `shot`'s cards in the column, and publishes the cards only when it changes one.
+    func setCards<Value: Equatable>(of shot: Screenshot, _ field: WritableKeyPath<Card, Value>, to value: Value) {
+        guard model.cards.contains(where: { $0.shot.url == shot.url && $0[keyPath: field] != value }) else { return }
+        model.cards = model.cards.map { card in
+            guard card.shot.url == shot.url else { return card }
+            var card = card
+            card[keyPath: field] = value
+            return card
+        }
     }
 
     /// Reads the drawings of the cards made since the last read, together.
@@ -527,18 +524,18 @@ final class ThumbnailController {
         return marks
     }
 
-    /// Drops cards whose files no longer exist.
-    func remove(_ shots: [Screenshot]) {
+    /// Drops cards whose files no longer exist. A Delete's peel off.
+    func remove(_ shots: [Screenshot], peels: Bool = false) {
         let urls = Set(shots.map(\.url))
         send(.remove(shots.map(\.key).sorted()))
         for card in model.cards where urls.contains(card.shot.url) { flights.end(id: card.id) }
         sweep.end()
-        if peel(urls) { return }
+        if peel(urls, deleted: peels) { return }
         // When no card would be left, they slide out with the panel rather than vanish, and the
         // slide-out's end takes them out. A panel already sliding out is left to that end too.
         if !visible || model.cards.allSatisfy({ urls.contains($0.shot.url) }) { dismiss(by: .removed); return }
         removeCards { urls.contains($0.shot.url) }
-        model.setSelection(model.selection.filter { id in model.cards.contains { $0.id == id } })
+        deselectMissing()
         relayout()
     }
 
@@ -1065,38 +1062,6 @@ final class ThumbnailController {
         model.scroll = next
     }
 
-    /// How long the column stands still after the wheel moved it before the hover follows the
-    /// pointer again. A mouse wheel's events, and a script's, carry no phase that says the scroll
-    /// ended, so a quiet interval is the end every device gives. Chromium waits up to 100 ms after a
-    /// trackpad's fingers lift for momentum to begin; this is longer, so a fling's momentum keeps
-    /// the hold.
-    private static let wheelSettle: TimeInterval = 0.15
-
-    /// Keeps the hover, and with it the focus, where they are while the wheel moves the column.
-    /// Otherwise every card passing under the pointer takes the hover and runs its springs
-    /// (docs/hover-hold-2026-10-30.md).
-    private func holdHover() {
-        model.holdsHover = true
-        wheelSettling?.invalidate()
-        wheelSettling = Timer.scheduledTimer(withTimeInterval: Self.wheelSettle, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.hoverAfterWheel() }
-        }
-    }
-
-    /// The card under the pointer takes the hover, tested as `hover(landing:)` tests one card:
-    /// SwiftUI reported the cards passing under the pointer while the hover was held, and reports
-    /// nothing more once the column stops.
-    private func hoverAfterWheel() {
-        model.holdsHover = false
-        guard visible else { return }
-        let point = NSEvent.mouseLocation
-        let overThisApp = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)) != nil
-        let under = overThisApp ? layout.cardIndex(at: point, sizes: slotSizes, panelFrame: panel.frame,
-                                                    scroll: model.scroll, safeBottom: area.safeBottom) : nil
-        let id = under.flatMap { model.slots[$0].index }.map { model.cards[$0].id }
-        if model.hoveredCard != id { model.hoveredCard = id }
-    }
-
     // MARK: Internals
 
     func card(for shot: Screenshot) -> Card? {
@@ -1308,7 +1273,7 @@ final class ThumbnailController {
             if target != panel.frame || !panel.isVisible { panel.setFrame(target, display: true) }
         } else {
             let gen = shrinkGeneration
-            DispatchQueue.main.asyncAfter(deadline: .now() + ui.relayoutDuration + 0.1) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(duration ?? 0, ui.relayoutDuration) + 0.1) { [weak self] in
                 guard let self, self.shrinkGeneration == gen, self.visible else { return }
                 self.panel.setFrame(target, display: true)
             }

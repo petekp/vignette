@@ -74,9 +74,9 @@ extension ThumbnailController {
     }
 
     /// Cards of files put back in the folder come back to the open stack where they were in
-    /// `column`, on `shiftUp`'s motion (`docs/rules/undo-timeline.md`). Undoing a Delete brings their
-    /// sheets back (`docs/rules/peel.md`).
-    func putBack(_ shots: [Screenshot], in column: [ScreenshotKey]) {
+    /// `column`, on `shiftUp`'s motion (`docs/rules/undo-timeline.md`), or with `peeled` as sheets,
+    /// which undoing a Delete brings back (`docs/rules/peel.md`).
+    func putBack(_ shots: [Screenshot], in column: [ScreenshotKey], peeled: Bool) {
         guard visible, model.isStack else { return }
         let held = Dictionary(model.gaps.map { ($0.card.shot.key, $0.card.id) }, uniquingKeysWith: { first, _ in first })
         let returning = shots.filter { card(for: $0) == nil }.compactMap { makeCard($0, id: held[$0.key] ?? UUID()) }
@@ -87,7 +87,7 @@ extension ThumbnailController {
         dismissGeneration += 1
         sweep.end()
         Log.write("[stack] put back cards=\(ids.count)")
-        if timeline.isDeleting { return reopen(ids, in: next) }
+        if peeled { return reopen(ids, in: next) }
         shiftUp(to: next, entering: returning.map(\.id), scrollsHome: false)
         keepPictures()
         if ids.count > 1 || model.inSelectionMode { select(only: ids) }
@@ -130,7 +130,7 @@ extension ThumbnailController {
                 widenForStrip()
                 peels.nextFrame { [weak self] in
                     guard let self, visible else { return }
-                    model.selectionEntrance = .init(cards: Set(model.cards.map(\.id).filter(isInView)))
+                    model.selectionEntrance = .init(cards: cardsInView)
                     layoutPanel(shrinkLater: true, animated: true, duration: duration) { self.select(only: ids) }
                     showSelection()
                     build(ids)

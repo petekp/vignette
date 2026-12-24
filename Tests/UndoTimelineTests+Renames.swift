@@ -172,6 +172,35 @@ extension UndoTimelineTests {
         XCTAssertEqual(beeps, 1)
     }
 
+    func testANewFileThatAnotherAppSavedOverADeletedOnesNameIsLeftAloneByTheRedo() {
+        stack("a.png", "b.png")
+        timeline.trash([shot("a.png"), shot("b.png")])
+        timeline.undo()
+        changed.insert("a.png")
+        timeline.redo()
+        XCTAssertEqual(folder, ["a.png"])
+        XCTAssertEqual(column, ["a.png"])
+        XCTAssertEqual(beeps, 0)
+        timeline.undo()
+        XCTAssertEqual(column, ["a.png", "b.png"])
+        changed.insert("b.png")
+        timeline.redo()
+        XCTAssertEqual(folder, ["a.png", "b.png"])
+        XCTAssertEqual(beeps, 1)
+    }
+
+    func testANewFileThatAnotherAppSavedOverAStitchsNameIsLeftAloneByTheUndo() {
+        for takesOutItsPiece in [true, false] {
+            (folder, column, changed) = (["stitch.png", "a.png"], takesOutItsPiece ? ["stitch.png"] : ["stitch.png", "a.png"], [])
+            timeline.stitched(shot("stitch.png"), takenOut: takesOutItsPiece ? [shot("a.png")] : [], column: [key("a.png")])
+            changed.insert("stitch.png")
+            timeline.undo()
+            XCTAssertEqual(folder, ["stitch.png", "a.png"])
+            XCTAssertTrue(column.contains("a.png"))
+            XCTAssertEqual(beeps, takesOutItsPiece ? 0 : 1)
+        }
+    }
+
     func testAFileRenamedWhileOthersComeBackWithItIsStillTheOneTheRedoTrashes() {
         stack("a.png", "z.png")
         timeline.trash([shot("a.png"), shot("z.png")])

@@ -27,7 +27,7 @@ final class UndoTimelineTests: XCTestCase {
         timeline = UndoTimeline(beep: { [unowned self] in beeps += 1 })
         timeline.announce = { [unowned self] in announced.append($0) }
         timeline.files = UndoTimeline.Files(
-            trash: { [unowned self] shots, done in
+            trash: { [unowned self] shots, _, done in
                 column.removeAll { names(shots).contains($0) }
                 leaving.formUnion(names(shots))
                 move { [self] in
@@ -49,7 +49,7 @@ final class UndoTimelineTests: XCTestCase {
             },
             exists: { [unowned self] in folder.contains($0.key.name) && !leaving.contains($0.key.name) },
             identity: { [unowned self] in FileIdentity(size: changed.contains($0.key.name) ? 2 : 1, modified: .distantPast) })
-        let putBack: ([Screenshot], [ScreenshotKey]) -> Void = { [unowned self] shots, was in
+        let putBack: ([Screenshot], [ScreenshotKey], Bool) -> Void = { [unowned self] shots, was, _ in
             for shot in shots {
                 column.insert(shot.key.name, at: UndoTimeline.place(of: shot.key, in: was, among: column.map(key)))
             }

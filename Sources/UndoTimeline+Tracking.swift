@@ -12,8 +12,9 @@ extension UndoTimeline {
         /// `EditorHistory.maxSteps`, dropping the oldest, so one that opens with fewer moves every depth
         /// recorded for it down by as many.
         var leftAt: Int?
-        /// What it was when it last went to the Trash, which tells it from another file at its name.
-        fileprivate var trashedAs: FileIdentity?
+        /// What it was when it was stitched, or when it last went to the Trash, which tells it from another
+        /// file at its name.
+        fileprivate var lastSeenAs: FileIdentity?
         var shot: Screenshot { Screenshot(key: key) }
 
         fileprivate init(_ key: ScreenshotKey) { self.key = key }
@@ -64,7 +65,7 @@ extension UndoTimeline {
     /// The file at `place` is `file` as it went to the Trash.
     private func isStill(_ file: TrackedFile, at place: ScreenshotKey) -> Bool {
         let shot = Screenshot(key: place)
-        return file.trashedAs != nil && files.exists(shot) && files.identity(shot) == file.trashedAs
+        return file.lastSeenAs != nil && files.exists(shot) && files.identity(shot) == file.lastSeenAs
     }
 
     /// A file just written by a name that was free.
@@ -74,10 +75,27 @@ extension UndoTimeline {
         return file
     }
 
+    /// A stitched file just written.
+    func newStitch(_ key: ScreenshotKey) -> TrackedFile {
+        let file = newFile(key)
+        file.lastSeenAs = files.identity(file.shot)
+        return file
+    }
+
     /// The name `file` had is still its own, and not another file's.
     func hasItsName(_ file: TrackedFile) -> Bool { known(file.key) === file }
 
     func isInFolder(_ file: TrackedFile) -> Bool { hasItsName(file) && files.exists(file.shot) }
+
+    /// Why `file` is not at its name as it was when it was stitched or last went to the Trash, or nil when it is.
+    func whyLost(_ file: TrackedFile) -> String? { whyLost(file, since: file.lastSeenAs) }
+
+    /// Why `file` is not at its name as it was at `identity`, or nil when it is. An unknown identity counts as unchanged.
+    func whyLost(_ file: TrackedFile, since identity: FileIdentity?) -> String? {
+        guard isInFolder(file) else { return "\(file.key.name) is not in the folder" }
+        guard identity == nil || files.identity(file.shot) == identity else { return "\(file.key.name) has changed since" }
+        return nil
+    }
 
     /// The names of the files of `column`, without those whose name another file has now.
     func keys(_ column: [TrackedFile]) -> [ScreenshotKey] {
@@ -100,7 +118,7 @@ extension UndoTimeline {
     /// `file` went to the Trash as `name`. A rename heard while it moved was of another file.
     func went(_ file: TrackedFile, as name: ScreenshotKey, _ identity: FileIdentity?) {
         if inFolder[file.key] === file { inFolder[file.key] = nil }
-        (file.key, file.trashedAs) = (name, identity)
+        (file.key, file.lastSeenAs) = (name, identity)
         inTrash.append(file)
     }
 

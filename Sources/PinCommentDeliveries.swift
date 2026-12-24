@@ -303,14 +303,15 @@ final class CommentDeliveries {
         }
     }
 
-    /// The screenshot left the folder: its held changes go nowhere, and its deliveries and their
+    /// The screenshots left the folder: their held changes go nowhere, and their deliveries and their
     /// watches go.
-    func fileRemoved(_ file: ScreenshotKey) {
-        cancelHeld(of: file)
-        refusals = refusals.filter { $0.value.file != file.path }
-        let gone = Set(deliveries.filter { $0.file == file.path }.map(\.id))
+    func filesRemoved(_ files: [ScreenshotKey]) {
+        files.forEach(cancelHeld)
+        let paths = Set(files.map(\.path))
+        refusals = refusals.filter { !paths.contains($0.value.file) }
+        let gone = Set(deliveries.filter { paths.contains($0.file) }.map(\.id))
         let sent = sends.count
-        sends.removeAll { $0.file == file.path }
+        sends.removeAll { paths.contains($0.file) }
         guard !gone.isEmpty || sends.count < sent else { return }
         deliveries.removeAll { gone.contains($0.id) }
         for id in gone { forget(id) }

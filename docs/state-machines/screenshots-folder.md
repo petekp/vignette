@@ -97,12 +97,12 @@ Holds back a removal or rename reported by a listing older than the app's own la
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| current | `removed(keys, inventory)` | — | confirmed keys: `left` (cards, drawings, `fileRemoved`); unconfirmed keys deferred and a rescan asked |
+| current | `removed(keys, inventory)` | — | confirmed keys: `left` (cards, drawings, `filesRemoved`); unconfirmed keys deferred and a rescan asked |
 | older | `removed` | keys in `deferredRemovals` | — |
 | current | `renamed(renames, inventory)` | — | `rename` now; does not flush `deferredRenames` ([requests-5](plausible-findings-requests-to-live-ink.md#requests-5)) |
 | older | `renamed` | in `deferredRenames` | — |
 | older | `listed(inventory)` | — | rescan asked only |
-| current | `listed(inventory)` | deferreds applied | flush `deferredRenames`, `sweepDrawings`, `reconcileRequests`, then the confirmed deferred removals leave through `left`: cards, drawings and `fileRemoved` (**fixed**, [requests-1](findings.md#requests-1)) |
+| current | `listed(inventory)` | deferreds applied | flush `deferredRenames`, `sweepDrawings`, `reconcileRequests`, then the confirmed deferred removals leave through `left`: cards, drawings and `filesRemoved` (**fixed**, [requests-1](findings.md#requests-1)) |
 
 `rename` sends a rename to a name every listing hides (`callbacks.isVisible`) as a removal. Other renames go to `renameCards`, `renameDrawings`, `renameRequests`, in that order.
 
