@@ -3,6 +3,9 @@ import AppKit
 // MARK: The capture made as a pin is placed
 
 extension LiveInk {
+    /// The person's marks no ask has been about yet, by number.
+    var newInk: [Mark] { asks.newInk(among: ink) }
+
     /// A packet, being captured or done, and what it was captured of. With one made as a pin is placed, the ask
     /// need not capture again.
     struct Prepared {

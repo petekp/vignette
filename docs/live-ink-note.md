@@ -105,12 +105,14 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   (`SpokenTurns`, `SpokenTurnsTests`), so "this" and "that" said on two pins are two comments. A turn starts
   at the press that placed or opened the pin, or at Return. The first word heard before any pin opens the note by the
   pointer, and the first pin takes its words (`docs/live-ink-voice.md`). A key typed in the field ends listening
-  and keeps the words. Placing or opening another pin with the chord held listens again
+  and keeps the words. When listening next starts with no words in the field, as after an `@` picked a session or
+  the words were deleted, what is said fills it (`LiveInk.turnSpeech`). Words said there before and deleted stay
+  gone. An `@` still being searched is words. Placing or opening another pin with the chord held listens again
   (`LiveInk.listenForNextPin`). Esc, an ask and clearing drop what was heard. Standing aside stops listening;
   the field keeps what it heard. A pin that already has words when the field opens on it keeps them, and speech
   adds nothing to them. `ListeningEnd`
   decides the end: listening stops 0.3 s after the chord is let go, and never past 60 s; words heard
-  by then wait for the note. A release with no pin or note keeps that tail; its words open the note by the pointer. With `liveInkSendWhenQuiet`, the pins are sent once listening ends, when every pin in sight has words and none were typed. Speech is
+  by then wait for the note. A release with no pin or note keeps that tail; its words open the note by the pointer. With `liveInkSendWhenQuiet`, the pins are sent once listening ends, when some words went to a pin, every pin in sight has words and none holds typed ones. Speech is
   turned into words on the Mac only: `SpeechEngine.make` picks a `Transcriber`, and `AppleTranscriber` refuses to run without an on-device model
   rather than send audio to Apple. Only the Settings switch asks for the microphone and speech
   recognition. `[speech]` lines log listening, and `[state] liveInk.listening`

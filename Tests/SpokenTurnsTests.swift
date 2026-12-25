@@ -32,4 +32,13 @@ final class SpokenTurnsTests: XCTestCase {
         XCTAssertFalse(turns.isEmpty)
         XCTAssertTrue(SpokenTurns().isEmpty)
     }
+
+    func testAPinTakesNothingSaidBeforeItsWordsWereDeleted() {
+        var turns = SpokenTurns()
+        turns.turn(to: a, at: 0)
+        turns.turn(to: b, at: 1)
+        turns.forget(a)
+        turns.turn(to: a, at: 2)
+        XCTAssertEqual(turns.texts(of: words([("wrong", 0.2), ("blue", 1.2), ("wider", 2.2)])), [a: "wider", b: "blue"])
+    }
 }

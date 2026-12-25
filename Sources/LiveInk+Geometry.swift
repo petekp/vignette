@@ -19,6 +19,12 @@ extension LiveInk {
         return ink.insetBy(dx: -reach, dy: -reach)
     }
 
+    /// The surface among `surfaces` a mark belongs to: the one under its centre, else the first.
+    func home(of mark: Mark, among surfaces: [Surface]) -> Surface? {
+        let extent = mark.shapeExtent ?? LiveAnswerLayout.noteBox(mark, sizes: answerSizes) ?? .zero
+        return surfaces.first { $0.overlay.globalFrame.contains(CGPoint(x: extent.midX, y: extent.midY)) } ?? surfaces.first
+    }
+
     /// The visible part of the screen `frame` is on, without the menu bar and the Dock, in global
     /// top-left points.
     static func visibleScreen(around frame: CGRect) -> CGRect? {

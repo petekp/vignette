@@ -94,6 +94,27 @@ final class LivePinsTests: XCTestCase {
         XCTAssertFalse(LivePins().isAllSaid())
     }
 
+    func testSaidPinsGoOnlyWhenSomethingJustSaidWentToOne() {
+        var pins = placed([(a, "old")])
+        XCTAssertFalse(pins.goAsTalkingStops(heard: [:]))
+        XCTAssertFalse(pins.goAsTalkingStops(heard: [a: ""]))
+        XCTAssertFalse(pins.goAsTalkingStops(heard: [b: "new"]))
+        XCTAssertTrue(pins.goAsTalkingStops(heard: [a: "old"]))
+        pins.type("old, wider", on: a)
+        XCTAssertFalse(pins.goAsTalkingStops(heard: [a: "old"]))
+    }
+
+    func testOnlyAPinWhoseTypedWordsWereAllDeletedTakesSpeechAgain() {
+        var pins = placed([(a, ""), (b, "")])
+        pins.type("@inbox", on: a)
+        XCTAssertFalse(pins.takeSpeech(on: a))
+        XCTAssertEqual(pins.entry(a)?.typed, true)
+        pins.type(" ", on: a)
+        XCTAssertTrue(pins.takeSpeech(on: a))
+        XCTAssertEqual(pins.entry(a)?.typed, false)
+        XCTAssertFalse(pins.takeSpeech(on: b))
+    }
+
     func testAPinGivenBackWithNoFieldOnItIsNotSentWithTheSaidOnes() {
         var pins = placed([(a, "one")])
         _ = pins.pressReturn()

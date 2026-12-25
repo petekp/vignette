@@ -33,6 +33,7 @@ final class LiveInk {
     /// The marks drawn on an app's window, which stay on it. The
     /// surfaces keep the rest: marks drawn where no window is.
     let windows = LiveWindows()
+    let veil = LiveVeil()
     /// The working sessions Send can reach, newest first, as the candidates found so far: once from
     /// the kept lists, then again as each client's fresh answer arrives.
     var listSessions: ((@escaping (DestinationChoice.Candidates) -> Void) -> Void)?
@@ -131,6 +132,8 @@ final class LiveInk {
     private var stepTargets: [Mark.ID: (target: CGRect, at: CGPoint)] = [:]
     private var stepClicks: Any?
     var tourRunning: Bool { focusRun != nil || stepClicks != nil }
+    /// How many of the steps are still to show, counting the one on the screen, for `[state]`.
+    var stepsLeft: Int { stepClicks == nil ? 0 : steps.count + 1 }
     /// Marks that draw themselves on at the next `showMarks`.
     var drawingOn = Set<Mark.ID>()
     /// The answer's shapes whose window was dark behind them when it was captured, which are drawn
@@ -182,6 +185,8 @@ final class LiveInk {
     init(mayInk: @escaping () -> Bool) {
         self.mayInk = mayInk
         windows.onGone = { [weak self] marks in self?.windowClosed(on: marks) }
+        windows.onMoved = { [weak self] ids in self?.veil.lift(from: ids, because: "its window moved or went") }
+        windows.onLifted = { [weak self] in self?.keepVeilOverWindows() }
         windows.drawnExtent = { [weak self] mark in self.flatMap { Self.drawnExtent(of: mark, sizes: $0.answerSizes) } }
         InkBackdrop.shared.isNearInk = { [weak self] in self?.pointerIsOnInk(reach: Self.backdropReach) ?? false }
         let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { [weak self] _, _ in
@@ -285,62 +290,6 @@ final class LiveInk {
         holdField()
     }
 
-    var stateJSON: [String: Any] {
-        [
-            "on": isOn,
-            "inking": isInking,
-            "chord": chord?.isHeld ?? false,
-            "listening": listening != nil,
-            "surfaces": surfaces.map { surface -> [String: Any] in
-                [
-                    "frame": StateReport.topLeft(surface.overlay.frame, primaryHeight: StateReport.primaryHeight),
-                    "activeSpace": surface.overlay.isOnActiveSpace,
-                    "marks": surface.marks.count,
-                ]
-            },
-            "marks": marks.map { mark -> [String: Any] in
-                let extent = mark.shapeExtent ?? LiveAnswerLayout.noteBox(mark, sizes: answerSizes)
-                let frame = extent.map { [$0.minX, $0.minY, $0.width, $0.height].map { Int($0.rounded()) } } ?? []
-                return ["id": mark.id.uuidString, "type": mark.kind.rawValue, "frame": frame, "agent": mark.agent,
-                        "shown": shownMarks.contains { $0.id == mark.id }, "window": windows.window(of: mark.id).map { Int($0) } ?? NSNull()]
-            },
-            "windows": windows.stateJSON,
-            "new": newInk.count,
-            "pins": pinsJSON,
-            "steps": stepClicks == nil ? 0 : steps.count + 1,
-            "focus": focusRun.map { run -> Any in
-                ["stop": run.index + 1, "stops": run.stops.count, "zoom": run.stops.indices.contains(run.index) && run.stops[run.index].first?.focus?.zoom == true]
-            } ?? NSNull(),
-            "note": note?.globalFrame.map { [$0.minX, $0.minY, $0.width, $0.height].map { Int($0.rounded()) } } ?? NSNull(),
-            "noteKeys": note?.hasKeys ?? false,
-            "keyTap": keyTap?.fieldTakesKeys == true,
-            "noteSessions": note?.sessionCount ?? NSNull(),
-            "noteTargetSession": note?.target.session?.id ?? NSNull(),
-            "noteShown": note?.isShown ?? false,
-            "reply": asks.newest.flatMap(shownReply(of:)).map { [$0.note.minX, $0.note.minY, $0.note.width, $0.note.height].map { Int($0.rounded()) } } ?? NSNull(),
-            "actions": newestPanel.map { panel -> Any in
-                panel.buttons.map { ["title": $0.title, "frame": [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height].map { Int($0.rounded()) }] }
-            } ?? NSNull(),
-            "replyField": newestPanel?.fieldFrame.map { [$0.minX, $0.minY, $0.width, $0.height].map { Int($0.rounded()) } } ?? NSNull(),
-            "replyCancel": newestPanel?.cancelFrame.map { [$0.minX, $0.minY, $0.width, $0.height].map { Int($0.rounded()) } } ?? NSNull(),
-            "dismiss": dismissButton.map { button -> Any in StateReport.topLeft(button.frame, primaryHeight: StateReport.primaryHeight) } ?? NSNull(),
-            "noteTarget": note.map { panel -> Any in panel.target.responder.map { "responder \($0.rawValue)" } ?? "session" } ?? NSNull(),
-            "responders": responders.stateJSON,
-            "pair": Settings.shared.data.liveInkChordChoice.glyphs,
-            "escape": (escapeRepeats == nil ? LiveEscape.next(escapeSnapshot)?.rawValue : nil) ?? NSNull(),
-            "escapeHeld": escapeKey != nil,
-            "escapeAfterRelease": escapeAfterRelease != nil,
-            "ask": asks.newest.map(\.stateJSON) ?? NSNull(),
-            "asks": asks.asks.map(\.stateJSON),
-            "queued": asks.queued.count,
-        ]
-    }
-
-    /// The buttons of the newest answer that has them.
-    private var newestPanel: LiveAnswerActions? {
-        asks.asks.reversed().lazy.compactMap { self.actionsPanels[$0.id] }.first
-    }
-
     // MARK: Marks
 
     /// Pins placed over a menu. A window's marks are drawn just above it, under the menu, and a
@@ -400,9 +349,6 @@ final class LiveInk {
     /// The person's own marks on screen now, by number, but for the area being drawn: a failure's note is
     /// in their colour, but Vignette's.
     var ink: [Mark] { asks.ink(among: shownMarks).filter { $0.id != press?.id } }
-
-    /// The person's marks no ask has been about yet, by number.
-    var newInk: [Mark] { asks.newInk(among: ink) }
 
     var answerSizes: LiveAnswerLayout.Sizes { LiveAnswerLayout.Sizes(ui: Settings.shared.data.ui) }
 
@@ -666,6 +612,7 @@ final class LiveInk {
         guard let agent = answerers[id]?.agent else { return }
         let effects = asks.reduce(.arrived(.replyCame, for: id))
         guard effects.contains(.showReply) else { return }
+        veil.answerCame(for: id)
         run(effects)
         let note: Mark
         if let shown = asks.ask(id)?.say {
@@ -690,6 +637,7 @@ final class LiveInk {
         let effects = asks.reduce(.arrived(.answerCame, for: id))
         guard effects.contains(.drawAnswer) else { return nil }
         captures[id] = nil
+        veil.answerCame(for: id)
         run(effects)
         let targets = answer.marks.map { packet.target(of: $0, sent: sent) }
         let layout = LiveAnswerLayout.placed(for: answer, targets: targets, asked: asked,
@@ -800,6 +748,7 @@ final class LiveInk {
     /// picked under is put back, an answer is taken off or set aside, a note says why, and the next ask
     /// goes to the responder.
     func run(_ effects: [LiveAsks.Effect]) {
+        liftVeil(for: effects)
         for effect in effects {
             switch effect {
             case .ended(let id): release(id)
@@ -914,12 +863,6 @@ final class LiveInk {
         if let home = home(of: mark, among: active) { add(mark, on: home, among: active, markStyle: markStyle) }
     }
 
-    /// The surface among `surfaces` a mark belongs to: the one under its centre, else the first.
-    func home(of mark: Mark, among surfaces: [Surface]) -> Surface? {
-        let extent = mark.shapeExtent ?? LiveAnswerLayout.noteBox(mark, sizes: answerSizes) ?? .zero
-        return surfaces.first { $0.overlay.globalFrame.contains(CGPoint(x: extent.midX, y: extent.midY)) } ?? surfaces.first
-    }
-
     /// Takes marks of ask `id`'s answer, or its failure's note, off the screen
     /// (`LiveAsks.Effect.removeAnswer`), once its steps, its focus and its buttons are let go. The asks
     /// have already taken the answer role from `gone`, so letting go of the focus removes nothing and
@@ -970,6 +913,7 @@ final class LiveInk {
 
     /// Ends the responder's conversation and forgets what was asked, as clearing the screen does.
     private func endConversation() {
+        veil.lift(because: "the pins were cleared")
         pins = LivePins()
         press = nil
         closeNote()
