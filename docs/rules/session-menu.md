@@ -119,6 +119,8 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   Return picks. After an `@` alone no row is highlighted until a letter or an arrow (Pete, 2026-12-23). Of
   sessions with one title, the bar's own is highlighted. The list draws the menu's own items (`SessionMenu.item`) at the places AppKit gives
   them, without the search field or the projects' submenus. With only an `@` it lists the menu's top rows.
+  The menu it searches is built when the `@` is typed and kept from key to key. It is built again only when the
+  sessions, the target or the agents on the screen change (`MenuAtSearch`), because building it for every key is slow.
 - While the list is open (`FieldAtSearch.keyDown`):
   - Return, with Shift or without, Tab, or a click on a row picks the highlighted session, takes the `@` and its words
     out, and leaves the caret where the `@` was. It sends nothing: the next Return does (`returnInMessage`; Pete,

@@ -12,7 +12,7 @@ protocol AtSearchHost: AnyObject {
     /// The most characters the field keeps, or nil when it keeps them all.
     var messageLimit: Int? { get }
     var canSearchFromMessage: Bool { get }
-    var searchableSessions: SessionMenu.Menu { get }
+    var searchableSessions: SearchableSessions { get }
     /// The row the message goes to now (`SessionMenu.Row.id`).
     var targetRowID: String? { get }
     /// Where the list goes, and the window it moves with.
@@ -48,6 +48,7 @@ final class FieldAtSearch {
     /// The message's own changes, while an `@`'s words are read from it.
     private var observers: [NSObjectProtocol] = []
     private var typingAsTyped: TypingAsTyped?
+    private var menuAtSearch = MenuAtSearch()
 
     init(list: SessionList) {
         self.list = list
@@ -56,13 +57,17 @@ final class FieldAtSearch {
     /// The message with a word being composed, which `storedMessage` does not have yet.
     var message: String { host.map { $0.messageText?.string ?? $0.storedMessage } ?? "" }
 
+    private func menu(of host: any AtSearchHost) -> SessionMenu.Menu { menuAtSearch.menu(of: host.searchableSessions) }
+
     /// An `@` was typed at `place`, where a word would start: the sessions it can name are listed, and the field
     /// keeps the keyboard. False when the field cannot search now.
     @discardableResult
     func start(at place: Int) -> Bool {
         close()
+        // Built anew, so what the rows say of when a session was last active is as of now.
+        menuAtSearch = MenuAtSearch()
         guard let host, host.canSearchFromMessage, let text = host.messageText,
-              let at = AtSearch(typedAt: place, in: text.string, messageNumber: host.messageNumber, menu: host.searchableSessions,
+              let at = AtSearch(typedAt: place, in: text.string, messageNumber: host.messageNumber, menu: menu(of: host),
                                 target: host.targetRowID) else { return false }
         if observers.isEmpty {
             observers = [NSText.didChangeNotification, NSTextView.didChangeSelectionNotification].map { name in
@@ -93,7 +98,7 @@ final class FieldAtSearch {
             // The field cuts the message to its limit first.
             return DispatchQueue.main.async { [weak self] in self?.read() }
         }
-        lazy var menu = host.searchableSessions
+        lazy var menu = self.menu(of: host)
         guard var at = open else {
             guard let text = host.messageText else { return }
             let naming = (edited ? searchNamingASession : nil) ?? (pendingSession == nil ? nil : namePending)
@@ -134,7 +139,7 @@ final class FieldAtSearch {
     func sessionsChanged() {
         if var at = open {
             guard let host, host.canSearchFromMessage, host.messageNumber == at.messageNumber else { return end() }
-            at.matches.sessionsChanged(to: host.searchableSessions)
+            at.matches.sessionsChanged(to: menu(of: host))
             open = at
             showMatches()
         }
@@ -198,7 +203,7 @@ final class FieldAtSearch {
     @discardableResult
     private func pickHighlighted() -> SessionMenu.Row? {
         guard let host, let at = open, let row = at.highlightedRow else { return nil }
-        let named = at.namedSession(in: message, menu: host.searchableSessions)?.taken
+        let named = at.namedSession(in: message, menu: menu(of: host))?.taken
         end()
         host.messageText?.unmarkText()
         guard let range = named ?? at.range(in: message), takeOut(range) else { return nil }
@@ -215,7 +220,7 @@ final class FieldAtSearch {
     /// The open `@`, or one whose list closed and whose words hold the caret, when a session is named after it.
     private var searchNamingASession: AtSearch? {
         guard let host, host.canSearchFromMessage else { return nil }
-        lazy var menu = host.searchableSessions
+        lazy var menu = self.menu(of: host)
         if let at = open { return at.namedSession(in: message, menu: menu) == nil ? nil : at }
         guard let text = host.messageText else { return nil }
         return closed.last {
@@ -233,7 +238,7 @@ final class FieldAtSearch {
     /// The session a waiting pick is for, as the message is now.
     private var pendingSession: AtSearch.NamedSession? {
         guard let host, host.canSearchFromMessage, let at = namePending, at.messageNumber == host.messageNumber else { return nil }
-        return at.namedSession(in: message, menu: host.searchableSessions)
+        return at.namedSession(in: message, menu: menu(of: host))
     }
 
     /// Picks the session the message names, and takes the `@` and its title out from behind the caret,

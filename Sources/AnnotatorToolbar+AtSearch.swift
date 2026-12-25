@@ -10,8 +10,8 @@ extension AnnotatorToolbar: AtSearchHost {
             && targetFrame != nil
     }
 
-    var searchableSessions: SessionMenu.Menu {
-        SessionMenu.menu(model.listing.sessions, destination: model.offer.destination, targetNotFirst: true)
+    var searchableSessions: SearchableSessions {
+        SearchableSessions(sessions: model.listing.sessions, target: model.offer.destination, targetNotFirst: true)
     }
 
     /// Nil while the field submits, when it has let go of its text view.
@@ -48,7 +48,7 @@ extension AnnotatorToolbar: AtSearchHost {
     func choose(_ row: SessionMenu.Row, from listed: [SessionMenu.Row]?, caretAt place: Int?) {
         guard let destination = row.destination else { return }
         let menuLine = listed.flatMap { rows in
-            TargetMenuActions.menuLine(top: searchableSessions.topRows.compactMap(\.destination), list: "at",
+            TargetMenuActions.menuLine(top: searchableSessions.menu.topRows.compactMap(\.destination), list: "at",
                                        rows: rows.compactMap(\.destination), picked: destination)
         }
         choose(destination, menuLine: menuLine, caretAt: place)

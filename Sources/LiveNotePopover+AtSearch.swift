@@ -16,11 +16,11 @@ extension LiveNotePopover: AtSearchHost {
     var canSearchFromMessage: Bool { !sent && !closing && !standsAside && !menuOpen }
 
     /// The agents that can answer on the screen, then the sessions, in the order the target's menu has them.
-    var searchableSessions: SessionMenu.Menu {
+    var searchableSessions: SearchableSessions {
         let agents = responders.filter(\.canPick).map { responder in
             SessionMenu.row(onScreen: responder.client, name: responder.name, tooltip: tooltip(of: responder))
         }
-        return SessionMenu.menu(sessions, destination: target.session).leading(with: agents)
+        return SearchableSessions(sessions: sessions, target: target.session, onScreen: agents)
     }
 
     var targetRowID: String? {
