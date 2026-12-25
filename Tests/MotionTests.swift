@@ -16,7 +16,7 @@ final class MotionTests: XCTestCase {
         let off = base.scaledForMotion(0)
         let motion: Set<String> = ["flightArc", "flightDepth", "liveInkDrawOn", "inkSettle", "inkSettleStagger", "liveInkFieldFollow",
                                    "liveInkLampBreath", "liveInkLampDrift", "decisionLightMove"]
-        let notMotion: Set<String> = ["textDragDelay", "introFunnelFade", "liveInkFieldDelay", "backdropTopFadeHeight", "decisionLightFade"]
+        let notMotion: Set<String> = ["textDragDelay", "introFunnelFade", "liveInkFieldDelay", "backdropTopFadeHeight", "decisionLightFade", "liveInkVeilFade"]
         for bound in UITweaks.bounds {
             let named = ["Duration", "Fade", "Slide", "Delay", "stagger"].contains { bound.name.contains($0) }
             if motion.contains(bound.name) || (named && !notMotion.contains(bound.name)) {
