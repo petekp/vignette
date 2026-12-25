@@ -14,6 +14,14 @@ comment field. The rest of live ink's rules, and which file owns which part, are
   failed, lift it, since a reply on a window is under it. Words that stream in later and the stops of a tour do not
   (`LiveVeil.answerCame`). A letter typed in an answer's Reply lifts it too. Letting go of the chord with the field
   empty leaves it up. It does not come back for the pin it lifted from.
+- It lifts when another app comes to the front with the field still empty, by a click, Command-Tab or the Dock
+  (`LiveVeilAppWatch`). The empty comment stays where it is. macOS does not say how an app came forward, so one that
+  brings itself forward counts too. A click in the app that is already in front does not. These do not count either:
+  - The app of the window the pin was placed on, when it comes forward within half a second of the placing. Later
+    it counts, since the person went there.
+  - An app Vignette hands the keys back to, within half a second of handing them back.
+  - Vignette itself, and macOS's own permission prompts.
+  - Any app while an area is still being dragged.
 - A pin placed with words, said before it was there, gets none.
 - It covers the display the pin's tip is on, and no other.
 - It is 20% dark over a light page and 42% over a dark one (`liveInkVeilLight`, `liveInkVeilDark`). The page

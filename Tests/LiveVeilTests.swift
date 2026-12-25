@@ -120,6 +120,42 @@ final class LiveVeilTests: XCTestCase {
         XCTAssertEqual(veil.pin, second)
         veil.lift(because: "test")
     }
+
+    @MainActor
+    func testAnotherAppComingToTheFrontLiftsTheVeilOnceThePinIsPlaced() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let other = try XCTUnwrap(NSWorkspace.shared.runningApplications.first { $0 != .current && !SystemPrompts.isPromptApp($0) })
+        let opening = LiveVeilOpening(area: nil, tip: CGPoint(x: 300, y: 300), square: .null)
+        let veil = LiveVeil(), first = UUID(), second = UUID()
+        func comesForward(_ app: NSRunningApplication) {
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+                                                       userInfo: [NSWorkspace.applicationUserInfoKey: app])
+        }
+        veil.show(opening, for: first, on: screen, display: 1, strength: 0.2, placed: false)
+        comesForward(other)
+        XCTAssertEqual(veil.pin, first, "the area is still being dragged")
+        veil.liftOnceAway(from: first, pinnedOn: other.processIdentifier, returningTo: nil)
+        comesForward(other)
+        XCTAssertEqual(veil.pin, first, "the pin was placed on its window")
+        veil.show(opening, for: second, on: screen, display: 1, strength: 0.2, placed: true)
+        veil.liftOnceAway(from: second, pinnedOn: nil, returningTo: nil)
+        comesForward(.current)
+        XCTAssertEqual(veil.pin, second, "Vignette is no other app")
+        comesForward(other)
+        XCTAssertNil(veil.pin)
+    }
+
+    @MainActor
+    func testAnAppVignetteHandsTheKeysBackToOrThePinWasPlacedOnCountsOnlyLater() {
+        let pinned: pid_t = 10, before: pid_t = 20, another: pid_t = 30
+        let watch = LiveVeilAppWatch(pinnedOn: pinned, returningTo: before, placedAt: 100) {}
+        XCTAssertFalse(watch.isPersonTurning(to: pinned, at: 100.2, handedBackAt: nil))
+        XCTAssertTrue(watch.isPersonTurning(to: pinned, at: 103, handedBackAt: nil))
+        XCTAssertFalse(watch.isPersonTurning(to: before, at: 103, handedBackAt: 102.9))
+        XCTAssertTrue(watch.isPersonTurning(to: before, at: 103, handedBackAt: 101))
+        XCTAssertTrue(watch.isPersonTurning(to: before, at: 103, handedBackAt: nil))
+        XCTAssertTrue(watch.isPersonTurning(to: another, at: 100.1, handedBackAt: 100))
+    }
 }
 
 @MainActor

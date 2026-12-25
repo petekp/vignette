@@ -15,7 +15,7 @@ The names in brackets are `// MARK:` sections.
 | Which pins are unsent, their words, the pin the field is on, what Return does | `LivePins.swift`, `LiveInk+Pins.swift` |
 | How ink looks, its settling onto its shape, and its colour fading as what is behind it changes. Setup's page and the Live Ink tab's masthead draw it | `LiveInkHand.swift`, `InkStroke.swift`, `InkSettle.swift`, `InkColourFade.swift` |
 | A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift`, `PinGelPieces.swift` (its picture, in pieces) |
-| The display dimming round the pin being placed (`docs/live-ink-veil.md`) | `LiveInk+Veil.swift` (when), `LiveVeil.swift`, `LiveVeilOpening.swift`, `LiveVeilDrawing.swift` |
+| The display dimming round the pin being placed (`docs/live-ink-veil.md`) | `LiveInk+Veil.swift` (when), `LiveVeilAppWatch.swift` (the person turning to another app), `LiveVeil.swift`, `LiveVeilOpening.swift`, `LiveVeilDrawing.swift` |
 | How an agent's shapes look | `LiveInkLight.swift` |
 | The comment field, called the note in the code: opening, placing, sending, handing over to the conversation | `LiveInk+Note.swift`, `LiveInk.swift` (Asking), `LiveNotePopover.swift`, `LiveAnswerLayout+PinField.swift`, `WindowRemoval.swift` |
 | The asks: each one's phase, their turns at the responder, which late callbacks they drop, the answer put back after a failure, and each mark's role and the answer it belongs to, which a mark that leaves loses | `LiveAsks.swift`, `LiveInk.swift` (Asking, Answering) |

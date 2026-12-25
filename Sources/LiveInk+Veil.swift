@@ -14,6 +14,9 @@ extension LiveInk {
         if let field = notePlace, field.anchor == mark.id { opening = opening.taking(in: field.body) }
         let isNew = veil.show(opening, for: mark.id, on: screen, display: display, strength: Self.veilStrength(round: pin), placed: placed)
         if isNew { keepSurfacesOverVeil() }
+        guard placed else { return }
+        let app = window(of: mark.id).flatMap(windows.target(id:))?.pid
+        veil.liftOnceAway(from: mark.id, pinnedOn: app, returningTo: FocusReturn.shared.previousApp?.processIdentifier)
     }
 
     /// Darker over a dark page, where the same dim shows less. Before the screen is read, as over a light one.
