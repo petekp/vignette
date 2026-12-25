@@ -96,8 +96,7 @@ final class SessionButton: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// The list opens a turn after the press: opened inside it, the menu closed at once (measured).
-    override func mouseDown(with event: NSEvent) {
-        DispatchQueue.main.async { [weak self] in self?.onClick?() }
-    }
+    /// The list opens inside the press, as a pop-up button's does, so AppKit's menu tracking has the press: a release
+    /// with no drag leaves the list open, and dragging onto a row and releasing picks it.
+    override func mouseDown(with event: NSEvent) { onClick?() }
 }
