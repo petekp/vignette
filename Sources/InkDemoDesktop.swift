@@ -20,7 +20,6 @@ struct InkDemoDesktop: View, Equatable {
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
         .clipped()
-        .environment(\.colorScheme, .light)
     }
 }
 
@@ -40,6 +39,7 @@ private struct Wallpaper: View {
 
 private struct MenuBar: View {
     let appName: String
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         HStack(spacing: 22) {
@@ -54,13 +54,16 @@ private struct MenuBar: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 22)
         .frame(width: InkDemoDesktop.size.width, height: InkDemoDesktop.menuBarHeight)
-        .background(.white.opacity(0.18))
+        .background(colorScheme == .dark ? Color.black.opacity(0.32) : Color.white.opacity(0.18))
     }
 }
 
 /// The browser's frame: its title bar with the three buttons and the address, its corners and its
 /// shadow. Its page is left in the sky's colour for the picture to cover.
 private struct BrowserWindow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private var dark: Bool { colorScheme == .dark }
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
@@ -76,14 +79,14 @@ private struct BrowserWindow: View {
                     .font(.system(size: 15))
                     .foregroundStyle(.secondary)
                     .frame(width: 330, height: 30)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.06)))
+                    .background(RoundedRectangle(cornerRadius: 8).fill(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
             }
             .frame(height: InkDemoDesktop.titleBarHeight)
-            .background(Color(white: 0.96))
+            .background(Color(white: dark ? 0.17 : 0.96))
             Color(white: Double(InkDemoSky.skyColor) / 255)
         }
         .clipShape(RoundedRectangle(cornerRadius: InkDemoDesktop.windowCorner, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: InkDemoDesktop.windowCorner, style: .continuous).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: InkDemoDesktop.windowCorner, style: .continuous).strokeBorder(Color.white.opacity(dark ? 0.2 : 0.5), lineWidth: 1))
         .shadow(color: .black.opacity(0.4), radius: 36, y: 18)
     }
 }

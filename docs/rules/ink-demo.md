@@ -26,7 +26,11 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   `InkDemoPlayer.swift` runs the clock and moves the pointer, the pin, the area and the field.
   `InkDemoKeys.swift` is the keys.
 - `InkDemoDesktop.swift` draws the menu bar and the browser window at the desktop's size, 1200 by
-  776 points, and the masthead scales it down to the screen, 376 points wide.
+  776 points, and the masthead scales it down to the screen, 376 points wide. It follows the window's
+  appearance while it plays. In dark mode its menu bar is black at 32% over the wallpaper, and its
+  title bar is grey 0.17, with an address pill of white at 8%, a window edge of white at 20% and
+  light words, as a Mac in dark mode draws them. The wallpaper and the black sky are the same in
+  both modes (Pete, 12-25).
 
 ## The picture
 
