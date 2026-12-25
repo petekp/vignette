@@ -5,8 +5,10 @@ extension LiveNotePopover {
 
     /// The sessions after the responder, from answers `DestinationChoice` lets in.
     func setSessions(_ candidates: DestinationChoice.Candidates) {
+        let wereComing = sessionsAreComing
         guard !sent, !closing, choice.take(candidates) else { return }
         resolve()
+        if wereComing, !sessionsAreComing { answerWaitingReturn() }
     }
 
     /// What the note knows of where its ink is, which resolves its start again.

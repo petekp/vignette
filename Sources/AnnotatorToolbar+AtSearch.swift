@@ -14,6 +14,9 @@ extension AnnotatorToolbar: AtSearchHost {
         SearchableSessions(sessions: model.listing.sessions, target: model.offer.destination, targetNotFirst: true)
     }
 
+    /// The field comes with the session list, so nothing waits for more.
+    var sessionsAreComing: Bool { false }
+
     /// Nil while the field submits, when it has let go of its text view.
     var messageText: NSTextView? { panel.firstResponder as? NSTextView }
 
@@ -42,6 +45,8 @@ extension AnnotatorToolbar: AtSearchHost {
         }
         targetShade?.show(open: isOpen)
     }
+
+    func searchIsLeft() {}
 
     func messageTypingEnded() { onMessageTypingEnded?() }
 

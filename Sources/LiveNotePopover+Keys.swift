@@ -42,7 +42,7 @@ extension LiveNotePopover {
 
     /// Takes `key`, typed before the note had the keys, as NSApplication hands one on.
     func take(_ key: NSEvent) {
-        guard let window = content.window else { return }
+        guard let window = content.window, !waitsBehindReturn(key) else { return }
         keyHandedOn = key
         defer { keyHandedOn = nil }
         // The list reads its keys from the app's queue while it is up.

@@ -1,35 +1,5 @@
 import AppKit
 
-/// A message's text field in which an `@` picks the session the message goes to (`FieldAtSearch`).
-@MainActor
-protocol AtSearchHost: AnyObject {
-    /// The field's text view, or nil while it has none, as while it submits.
-    var messageText: NSTextView? { get }
-    /// The field's words, without a word being composed. Setting it puts the words in the field.
-    var storedMessage: String { get set }
-    /// Which message the field holds. A search in one message ends once the field holds another.
-    var messageNumber: Int { get }
-    /// The most characters the field keeps, or nil when it keeps them all.
-    var messageLimit: Int? { get }
-    var canSearchFromMessage: Bool { get }
-    var searchableSessions: SearchableSessions { get }
-    /// The row the message goes to now (`SessionMenu.Row.id`).
-    var targetRowID: String? { get }
-    /// Where the list goes, and the window it moves with.
-    var listPlace: (place: SessionList.Place, window: NSWindow)? { get }
-    /// The list opened or closed.
-    func searchChanged(isOpen: Bool)
-    /// What is typed next is a new undo step.
-    func messageTypingEnded()
-    /// The message goes to `row` from here on, picked from `listed` when it was picked in the list. The caret goes to
-    /// `place`, or stays where it is with nil.
-    func choose(_ row: SessionMenu.Row, from listed: [SessionMenu.Row]?, caretAt place: Int?)
-    /// The target now is the one wanted, and the caret goes to `place`.
-    func keepTarget(caretAt place: Int)
-    /// Return in the field.
-    func returnInMessage()
-}
-
 /// The `@` search of one text field: it reads the words after the `@`, lists the sessions they find while the
 /// field keeps the keyboard, and picks one (`docs/rules/session-menu.md`). The annotator's message field and live
 /// ink's comment field each have one. It knows its field only as an `AtSearchHost`.
@@ -43,6 +13,7 @@ final class FieldAtSearch {
     private var closed: [AtSearch] = []
     /// The `@` after which the message names a session, while its pick waits (`pickNamedSession`).
     private var namePending: AtSearch?
+    private var isLeaving = false
     /// The Return, Tab or Esc that closed the list, until another key comes.
     var keyThatClosedList: EditorCore.Key?
     /// The message's own changes, while an `@`'s words are read from it.
@@ -107,7 +78,7 @@ final class FieldAtSearch {
             for index in closed.indices.reversed() {
                 var at = closed[index]
                 guard at.messageNumber == host.messageNumber, at.holds(selection, in: text.string),
-                      let words = at.words(in: text.string), !AtSearch.ends(words, in: menu) else { continue }
+                      let words = at.words(in: text.string), !AtSearch.ends(words, in: menu, sessionsAreComing: host.sessionsAreComing) else { continue }
                 at.matches.search(words, in: menu)
                 guard !at.matches.rows.isEmpty else { continue }
                 closed.removeSubrange(index...)
@@ -116,8 +87,8 @@ final class FieldAtSearch {
             return
         }
         guard host.messageNumber == at.messageNumber else { return end() }
-        if at.namedSession(in: message, menu: menu) != nil { return pickSoon(namedAfter: at) }
-        guard let words = at.words(in: message), !AtSearch.ends(words, in: menu) else { return close() }
+        if named(after: at, in: message, menu: menu) != nil { return pickSoon(namedAfter: at) }
+        guard let words = at.words(in: message), !AtSearch.ends(words, in: menu, sessionsAreComing: host.sessionsAreComing) else { return close() }
         if !caretIsIn(at) {
             // A turn later: the field moves its selection as it submits, before it asks to send.
             DispatchQueue.main.async { [weak self] in self?.closeIfTheCaretLeft() }
@@ -129,7 +100,18 @@ final class FieldAtSearch {
     }
 
     private func closeIfTheCaretLeft() {
-        if let at = open, !caretIsIn(at), !settle(at) { close() }
+        guard let at = open, !caretIsIn(at), !pickAsLeft() else { return }
+        if !settle(at) { close() }
+    }
+
+    /// The field or the caret leaves words typed while sessions were still coming: what is listed counts.
+    private func pickAsLeft() -> Bool {
+        guard let host, host.sessionsAreComing || open?.wordsWithEarlyRow != nil else { return false }
+        host.searchIsLeft()
+        isLeaving = true
+        defer { isLeaving = false }
+        namePending = searchNamingASession
+        return pickNamedSession(atOnce: true) != nil
     }
 
     private func caretIsIn(_ at: AtSearch) -> Bool {
@@ -154,20 +136,21 @@ final class FieldAtSearch {
         open = nil
         typingAsTyped?.restore()
         typingAsTyped = nil
-        host?.searchChanged(isOpen: false)
         list.close()
+        host?.searchChanged(isOpen: false)
     }
 
     /// The list closes for good: the `@` and its words are plain words from here on.
     func end() {
-        close()
         closed = []
+        close(remembering: false)
         namePending = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
     }
 
     private func showMatches() {
+        if host?.sessionsAreComing == true { open?.keepEarlyRow() }
         guard let at = open, let hang = host?.listPlace else { return }
         list.show(at.matches.groups, highlighted: at.matches.highlighted, target: host?.targetRowID, from: hang.place, over: hang.window)
     }
@@ -203,10 +186,11 @@ final class FieldAtSearch {
     @discardableResult
     private func pickHighlighted() -> SessionMenu.Row? {
         guard let host, let at = open, let row = at.highlightedRow else { return nil }
-        let named = at.namedSession(in: message, menu: menu(of: host))?.taken
+        let named = named(after: at, in: message, menu: menu(of: host))?.taken
+        let range = named ?? at.range(in: message)
         end()
         host.messageText?.unmarkText()
-        guard let range = named ?? at.range(in: message), takeOut(range) else { return nil }
+        guard let range, takeOut(range) else { return nil }
         host.choose(row, from: at.matches.rows, caretAt: host.messageText?.selectedRange().location ?? range.location)
         return row
     }
@@ -217,15 +201,21 @@ final class FieldAtSearch {
         pickHighlighted()
     }
 
+    /// None while sessions are still coming: one may have a longer title.
+    private func named(after at: AtSearch, in message: String, menu: SessionMenu.Menu) -> AtSearch.NamedSession? {
+        let isUnsettled = host?.sessionsAreComing != false || at.wordsWithEarlyRow.map { $0 == at.words(in: message) } == true
+        return isLeaving || !isUnsettled ? at.namedSession(in: message, menu: menu) : nil
+    }
+
     /// The open `@`, or one whose list closed and whose words hold the caret, when a session is named after it.
     private var searchNamingASession: AtSearch? {
         guard let host, host.canSearchFromMessage else { return nil }
         lazy var menu = self.menu(of: host)
-        if let at = open { return at.namedSession(in: message, menu: menu) == nil ? nil : at }
+        if let at = open { return named(after: at, in: message, menu: menu) == nil ? nil : at }
         guard let text = host.messageText else { return nil }
         return closed.last {
             $0.messageNumber == host.messageNumber && $0.holds(text.selectedRange(), in: text.string)
-                && $0.namedSession(in: text.string, menu: menu) != nil
+                && named(after: $0, in: text.string, menu: menu) != nil
         }
     }
 
@@ -238,7 +228,7 @@ final class FieldAtSearch {
     /// The session a waiting pick is for, as the message is now.
     private var pendingSession: AtSearch.NamedSession? {
         guard let host, host.canSearchFromMessage, let at = namePending, at.messageNumber == host.messageNumber else { return nil }
-        return at.namedSession(in: message, menu: menu(of: host))
+        return named(after: at, in: message, menu: menu(of: host))
     }
 
     /// Picks the session the message names, and takes the `@` and its title out from behind the caret,
@@ -351,6 +341,18 @@ final class FieldAtSearch {
         return false
     }
 
+    var namesSession: Bool { pendingSession != nil }
+
+    func searchAgain() {
+        guard let host else { return }
+        open?.searchAgain(in: message, menu: menu(of: host))
+        showMatches()
+    }
+
+    func closeIfASpaceEndedIt() {
+        if let host, let at = open, pendingSession == nil, at.wasEndedByASpace(in: message, menu: menu(of: host)) { close() }
+    }
+
     /// Return in the field. True when the list was open and took it: it picks and sends nothing, so the next Return sends.
     func takeReturn() -> Bool {
         read()
@@ -387,6 +389,7 @@ final class FieldAtSearch {
     /// The list closes and the message stays where it is, with its target: it keeps no `@` alone, and a session
     /// it names in full is picked. Any other words stay.
     func leavePickingNamed() {
+        if pickAsLeft() { return }
         if pickNamedSession(atOnce: true) != nil { return }
         let at = open
         end()

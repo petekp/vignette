@@ -45,6 +45,7 @@ extension LiveNotePopover: AtSearchHost {
         listFollowing = []
         spellingWhileSearching?.restore()
         spellingWhileSearching = nil
+        if !isOpen { keepWordsAfterWaitingReturn() }
         guard isOpen, let window = content.window else { return }
         spellingWhileSearching = messageText.map(SpellingAsTyped.init)
         listFollowing = [NSWindow.didMoveNotification, NSWindow.didResizeNotification].map { name in
@@ -70,11 +71,17 @@ extension LiveNotePopover: AtSearchHost {
     }
 
     func returnInMessage() {
-        if !search.takeReturn() { sendFromMessage(command: false) }
+        if !returnWaits(command: false) { returnNow(command: false) }
     }
 
-    /// Return with no list open, or ⌘Return with `command`, which picks the highlighted session first.
+    /// ⌘Return in the field, or a Return with no list open.
     func sendFromMessage(command: Bool) {
+        if !returnWaits(command: command) { returnNow(command: command) }
+    }
+
+    /// Return picks from the open list or sends, and ⌘Return, with `command`, picks the highlighted session and sends.
+    func returnNow(command: Bool) {
+        if !command, search.takeReturn() { return }
         if search.settleBeforeSending() { onReturn?(command) }
     }
 

@@ -10,8 +10,12 @@ struct AtSearch {
     private let after: String
     /// What the words after the `@` find, and the row Return picks.
     var matches: SessionMenu.Matches
+    /// The words when a row was highlighted while sessions were still coming. Until they change, that row is what they pick.
+    private(set) var wordsWithEarlyRow: String?
 
     var highlightedRow: SessionMenu.Row? { matches.highlightedRow }
+    /// Whether an arrow chose the highlighted row.
+    var arrowChoseRow: Bool { highlightedRow.map { $0.id == matches.arrowRow?.id } ?? false }
     /// Only the `@` was typed, and no row was chosen: it asks for no other session than the target.
     var isAlone: Bool { matches.query.isEmpty && matches.highlighted == nil && !matches.highlightedClosed }
     /// The highlighted session, when the words are its whole title.
@@ -38,10 +42,29 @@ struct AtSearch {
     }
 
     /// Whether `query` is the message's own words and no search: it starts with a space, holds a line
-    /// break, or a space was typed and no session matches.
-    static func ends(_ query: String, in menu: SessionMenu.Menu) -> Bool {
+    /// break, or a space was typed and no session matches, nor may one still to be listed.
+    static func ends(_ query: String, in menu: SessionMenu.Menu, sessionsAreComing: Bool = false) -> Bool {
         if query.first?.isWhitespace == true || query.contains(where: \.isNewline) { return true }
-        return query.last?.isWhitespace == true && SessionMenu.Matches.groups(for: query, in: menu, stateToo: false).isEmpty
+        return !sessionsAreComing && query.last?.isWhitespace == true && SessionMenu.Matches.groups(for: query, in: menu, stateToo: false).isEmpty
+    }
+
+    mutating func keepEarlyRow() {
+        if highlightedRow != nil { wordsWithEarlyRow = matches.query }
+    }
+
+    /// Highlights the best match for the words in `message`, whatever was highlighted before.
+    mutating func searchAgain(in message: String, menu: SessionMenu.Menu) {
+        var again = matches
+        again.search(words(in: message) ?? matches.query, in: menu)
+        if again.highlighted != nil || !matches.highlightedClosed { matches = again }
+    }
+
+    /// Whether a space typed as sessions were still coming would have ended the search in `menu`. A highlighted session
+    /// that closed was there when the space was typed.
+    func wasEndedByASpace(in message: String, menu: SessionMenu.Menu) -> Bool {
+        guard !matches.highlightedClosed, let words = words(in: message),
+              let space = words.lastIndex(where: \.isWhitespace) else { return false }
+        return Self.ends(String(words[...space]), in: menu)
     }
 
     /// Whether the selection is within the words after the `@`.

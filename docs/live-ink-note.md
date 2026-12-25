@@ -61,6 +61,20 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
     words. It can cover pins.
   - When the field loses the keys or goes to another pin, the list closes: an `@` alone goes, a session named in
     full is picked, and other words stay on the pin they were typed on (`leavePickingNamed`).
+  - A comment can open before its sessions are listed, and the agents answer one by one. Until all have, a Return or
+    ⌘Return waits for them, up to 3 s, and the keys after it wait behind it (`WaitingReturn`). It does not wait when an
+    arrow chose the row. Once all have, it does what Return does with a full list, and those keys follow in order.
+    With no session found it beeps, the letters after it go into the comment, and no Return or Tab among them counts.
+    It beeps too when the row highlighted at Return has closed, or the full list has a better match whose whole title
+    is not the words. After 3 s it picks only the row that was highlighted at Return, or that an arrow chose since. A
+    comment waits out the 3 s once: from then on what is listed counts as the whole list.
+  - Until all have answered, a space does not end the search, so "@lead inbox" can wait too, and a title with more words
+    after it picks nothing, since "Lead inbox" may be listed after "Lead". When the field or the caret leaves the words
+    first, it is picked from what is listed. Return picks a row that was highlighted before all had answered.
+  - While a Return waits, Esc takes the `@` back with everything typed after it. Up and Down move the highlight, and
+    right after the Return, with a row listed, they take it back, so the next Return picks and does not send. When the
+    field or the caret leaves the words, the row highlighted at Return is picked, and nothing is sent. The comment
+    keeps the letters typed after the Return, except those typed after a held Return that sends.
   - Up does nothing new with no list open. Down then opens the list of targets, Tab and Shift+Tab step the target, and
     with the list open Shift+Tab closes it and steps.
   - A pick counts as a target picked by hand, and holds for every unsent pin.

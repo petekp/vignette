@@ -63,6 +63,9 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// The note's window moving and growing, which the sessions an `@` lists follow.
     var listFollowing: [NSObjectProtocol] = []
     var spellingWhileSearching: SpellingAsTyped?
+    var waitingReturn: WaitingReturn?
+    /// The sessions took too long to list.
+    var gaveUpOnSessions = false
     /// The words heard and the waveform, while live ink listens into the note.
     var voice: NoteVoice?
     private var place: PopoverPlace
