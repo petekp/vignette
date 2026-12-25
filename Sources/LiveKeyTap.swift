@@ -220,8 +220,9 @@ final class LiveKeyTap {
                 guard state.port != nil else { return (false, nil) }
                 if state.waiting.isWaiting {
                     switch state.keys.beforeField(keyCode, with: pressed) {
-                    case .goesOn(let flags): return (false, flags)
-                    case .waits(let flags):
+                    case .goesOn(let flags) where isDown || !state.waiting.isDown(keyCode): return (false, flags)
+                    // The release of a key that waits goes behind it, whatever modifiers are down by then.
+                    case .goesOn(let flags), .waits(let flags):
                         guard let copy = event.copy() else { break }
                         let key = WaitingKey(event: copy, isDown: isDown, fieldFlags: flags)
                         guard state.waiting.take(key, keyCode: keyCode, isDown: isDown, isRepeat: isRepeat) else { break }

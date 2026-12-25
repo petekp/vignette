@@ -52,6 +52,9 @@ struct WaitingKeys<Key> {
         return true
     }
 
+    /// Whether `keyCode` went down while waiting and has not come up.
+    func isDown(_ keyCode: UInt32) -> Bool { down.contains(keyCode) }
+
     /// A key came up with no press waiting.
     mutating func released(_ keyCode: UInt32) {
         down.remove(keyCode)
