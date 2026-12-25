@@ -89,11 +89,9 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | StackModel.carried | `StackModel`, `ThumbnailController` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
 | EditorCore | `EditorCore` | [editor-core](state-machines/editor-core.md) |
 | HeldKey | `EditorCore`, `EditorView` | [editor-core](state-machines/editor-core.md) |
-| HeldToolLetter | `HeldToolLetter` | [editor-core](state-machines/editor-core.md) |
-| EditorView session | `EditorView` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
+| EditorView session | `EditorView`, `TypingField` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | MarkLayers text bitmap | `MarkLayers` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | The open pin's popover | `PinPopoverWindow`, `PinPopover`, `HiddenPopoverKey` | [pin-popover](state-machines/pin-popover.md) |
-| TypingField | `TypingField` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | Drawings | `Drawings`, `DrawingStore` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | Rendering and clipboard promise | `RenderingQueue`, `Clipboard`, `DragItems` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | DragSourceView press | `DragSourceView`, `StackModel` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
@@ -108,7 +106,6 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | `@` search in the message field | `AnnotatorToolbar.atSearch` | [target-menu](state-machines/target-menu.md) |
 | SessionListing | `SessionListing` | [destinations](state-machines/destinations.md) |
 | AppDelegate.refreshDestinations and listDestinations | `AppDelegate` | [destinations](state-machines/destinations.md) |
-| DestinationChoice | `DestinationChoice` | [destinations](state-machines/destinations.md) |
 | ClaudeCodeConnection: submit, preflight, start | `ClaudeCodeConnection`, `ClaudeCodeConnection.Inbox` | [destinations](state-machines/destinations.md) |
 | HerdrLauncher.start | `HerdrLauncher` | [destinations](state-machines/destinations.md) |
 | CodexConnection: discover and submit | `CodexConnection` | [destinations](state-machines/destinations.md) |

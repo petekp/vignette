@@ -13,22 +13,19 @@ terminal, away from the picture the question was about.
 ## What happens
 
 A card can carry a decision: a question and two to six options. Opening the card shows the picture
-on the left and a rail on the right. The rail holds who asks, the person's own note, the session's
-words, the question, the options, a message field, Dismiss and Send. The person stages an option
+on the left and a rail on the right. The rail holds the person's own note, the session's
+words, the question, the options, a message field and Send. The person stages an option
 with a click or a digit. Staging sends nothing. They may draw, pin and comment on the picture as on
 any card, and type words. Send carries the pick, the words, the drawing and the draft comments in
 the one line Send already writes.
 
-The session's words leave the picture when there is a decision: the rail shows them. The editor
-draws each option's number beside its marks over the picture, without adding them to the drawing.
+The session's words leave the picture when there is a decision: the rail shows them.
 
 Return sends only to the session the card came from, as the toolbar's rule has it. Return with
-nothing staged, typed or drawn sends nothing. Dismiss clears the question without a message. A card
+nothing staged, typed or drawn sends nothing. A card
 with an open decision wears an "Asks" badge.
 
 While a decision is open the stack steps aside, so the picture keeps the room the rail leaves it.
-During a walk of several cards, ← and → move within the walk, and the rail's header repeats the last
-send's Don't send.
 
 ## What was weighed
 

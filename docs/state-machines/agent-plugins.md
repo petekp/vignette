@@ -14,12 +14,12 @@ Installs, updates and removes the Vignette plugin in Claude Code, Codex and Anti
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| plugin not on, legacy skill folder present | `launch` (`startAgentPlugin`, `AppDelegate.swift`, once setup is asked) | on | installs the plugin; the folder is recorded in `LegacySkillMigrations`, then removed |
+| plugin not on, legacy skill folder present, agent folder not recorded | `launch` (`startAgentPlugin`, `AppDelegate.swift`, once setup is asked) | on | installs the plugin; the folder is recorded in `LegacySkillMigrations`, then removed |
 | plugin not on, legacy skill is a link, folder not recorded | `launch` | on | installs the plugin and records the folder; the link stays ([setup-1](findings.md#setup-1), [issue 12](issues.md#issue-12)) |
-| plugin not on, legacy skill is a link, folder recorded | `launch` | — | — (the switch's off holds) |
-| plugin on, legacy skill present | `launch`, or `install(into:)` succeeding | on | records the folder (`retireLegacySkill`) |
+| plugin not on, legacy skill present (folder or link), agent folder recorded | `launch` | — | — (the switch's off holds) |
+| plugin on, legacy skill present | `launch`, or `install(into:)` succeeding | on | records the folder and removes an old skill folder; a link stays (`retireLegacySkill`) |
 | plugin not on, no legacy skill | `launch` | — | — |
-| plugin on, marketplace changed or version differs | `launch` | on | `plugin update` |
+| plugin on, marketplace changed or version differs | `launch` | on | `PluginHost.update` |
 | any | `install(into:)` (Settings switch, setup `record`, `install-skill`) | on | stage the marketplace, run the tool's install steps, remove the legacy folder |
 | any | `remove(from:)` (Settings switch) | off | the tool's uninstall steps; "not found" counts as done |
 | test launch, the person's own folder or home (`Launch.isOnPersonsHome`) | `install(into:)`, `remove(from:)`, or `launch` | — | no tool runs: `.failed` (`refusal`); `launch` only stages |
@@ -30,7 +30,7 @@ Installs, updates and removes the Vignette plugin in Claude Code, Codex and Anti
 - A test launch never reads or changes the person's `.claude`, `.codex`, `.gemini` or `.agents`, and the `.agents` skill goes only with the Codex folder the environment names. Checked by: `testATestLaunch…` and `testAnInstall…`.
 - A test launch stages its marketplace and lists inboxes only under its own data folder (`Launch.dataHome`), never the person's own app's Application Support, whatever its bundle id. Checked by: `IdentityTests.testATestLaunch…`.
 - A launch installs for the old skill at most once per agent folder, so the switch's off holds. Checked by: `testALaunchLeavesThePluginOffAfterTheSwitchTurnedItOffWhereTheOldSkillIsALink`, `testALaunchThatFindsThePluginBesideALinkedSkillLeavesItOffOnceTheSwitchTurnsItOff` ([setup-1](findings.md#setup-1)).
-- An install started by setup finishes before the app quits. Checked by: nothing; `applicationWillTerminate` (`AppDelegate.swift`) waits for `requests.releaseHeld()` and not for this queue ([setup-4](plausible-findings-requests-to-live-ink.md#setup-4)).
+- An install started by setup finishes before the app quits. Checked by: nothing; `applicationWillTerminate` (`AppDelegate+Quit.swift`) does not wait for this queue ([setup-4](plausible-findings-requests-to-live-ink.md#setup-4)).
 - `ClaudeReadRule.set` does not lose a concurrent write to Claude's `settings.json`. Checked by: nothing; it reads and rewrites without a lock.
 
 **Late and concurrent answers**
@@ -55,7 +55,7 @@ Finds the `claude`, `codex` and `agy` programs. `start()` runs once per launch.
 | not started | `start()` | started | the login shell runs off the main thread with an 8 s timeout |
 | not started | `start()` in a test launch | not started | logs the named tools, no shell |
 | started | `path(...)` on the main thread | — | answers at once from what is known |
-| started | `path(...)` off the main thread | — | waits up to 8 s for `shellDone`, then re-signals it |
+| started | `path(...)` off the main thread, the tool in none of the folders it looks in | — | waits up to 8 s for `shellDone`, then re-signals it |
 | shell finds a tool | answer | — | `found` posted on main |
 
 A test launch stays in "not started", so `path(...)` never waits.

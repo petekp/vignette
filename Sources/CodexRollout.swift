@@ -3,8 +3,8 @@ import os
 
 /// Where a Codex thread is in its turns, as far as the lines Vignette sent it go, read from the
 /// thread's rollout: the JSON lines file the engine that has the thread appends to. It is the one
-/// record of a turn's start and end that another process can read (docs/codex-issues.md,
-/// 2026-10-25). Pure: `CodexTurns` hands it the file's lines.
+/// record of a turn's start and end that another process can read. Pure: `CodexTurns` hands
+/// it the file's lines.
 ///
 /// The engine writes `event_msg` lines `task_started`, then `task_complete` or `turn_aborted`, each
 /// with the `turn_id`. A queued line becomes a turn of its own and is that turn's user message: a

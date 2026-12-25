@@ -21,11 +21,11 @@ Owner: `ClaudeDriver.swift`. Tests: none.
 
 Speaks Claude Code's streaming JSON through a `JSONLinesProcess`.
 
-**States**: `process`, `report`, `warmingUp`, `sawInit`, `partial`. The warm-up result moves it to `ready`; the first output and deltas append to `partial`; a `result` line gives `answered` or `turnFailed`. `interrupt()` writes a control request; its end is a `result` line. `send` resets `partial`.
+**States**: `process`, `report`, `warmingUp`, `sawInit`, `partial`. The warm-up result moves it to `ready`; a turn's `input_json_delta` pieces append to `partial`; a `result` line gives `answered` or `turnFailed`. `interrupt()` writes a control request; its end is a `result` line. `send` resets `partial`.
 
 **Invariants**
 
-- `sawInit` (tools list empty) must be true before `ready`, else `refused(.onceBinaryChanges)`. Checked by: nothing.
+- `sawInit` (no tool but `StructuredOutput`, no MCP server) must be true before `ready`, else `refused(.onceBinaryChanges)`. Checked by: nothing.
 
 ### JSONLinesProcess (implicit)
 
@@ -36,14 +36,13 @@ A child process read and written as lines. Lines hop to the main thread with `Di
 **Late and concurrent answers**
 
 - A write to a dead process: SIGPIPE is disabled, the error is logged and `onEnd` reports, `JSONLinesProcess.swift`.
-- A line in flight when `stop()` runs: dropped because `relay.onLine` is nil.
 - A line of output that is not a JSON object: logged as `[live-ink] responder output not JSON`, cut to 200 bytes, and not reported.
 
 ### CodexDriver and CodexRun (explicit phase inside an implicit machine)
 
 Owner: `CodexDriver.swift`; the run is `CodexRun` at `CodexDriver.swift`, with `Phase`. Tests: `CodexDriverTests`, for the account check only.
 
-Runs a Codex thread through a local provider and `AppServerSession`.
+Runs a Codex thread through `AppServerSession`, after an isolation check against a local provider.
 
 **States**: `Phase`: `starting`, `checking(thread, model)`, `warming(thread)`, `ready(thread)`. Other state: `turn` (id from `turn/started`), `interruptOnStart`, `firstTurn`, `partial`, `usage`, `lastError`, `check` (local provider), `session`, `catalogClaim`.
 
@@ -55,7 +54,8 @@ Runs a Codex thread through a local provider and `AppServerSession`.
 | `checking` | `checked` reads the provider's recorded request bodies; any refusal | stops | `.refused(.onceBinaryChanges)` |
 | `checking`, no ask waiting | `checked` clean | `warming` (a second thread) | warm-up turn |
 | `checking`, ask waiting (`askWaiting()`) | `checked` clean | `ready` | warm-up skipped, `firstTurn = true`, `report(.ready)`; a failed first turn fails the start (`firstTurnFailed`) |
-| `warming` | `turn/completed` | `ready` | `report(.ready)` |
+| `warming` | `turn/completed`, status `completed` | `ready` | `report(.ready)` |
+| `starting`, `checking`, `warming` | a call fails, or the turn ends with another status | — | `.startFailed` |
 | `ready` | `turn/started`, deltas, `turn/completed` on the ask thread | `ready` | `answerSoFar`, `answered` or `turnFailed` |
 | any | `ended` | — | reported to the responder |
 
@@ -68,17 +68,17 @@ Runs a Codex thread through a local provider and `AppServerSession`.
 
 - After stop: `run` is dropped; every callback is weak (`WeakRun`, `[weak self]`).
 - A stopped start's catalog write: `CatalogClaim` withdraws it under one lock (`CodexIsolation.swift`).
-- The provider's `ready` fires once: `Once` (`CodexDriver.swift`).
+- The provider's `ready` fires once: `Once` (`CodexIsolation.swift`).
 
 ### ResponderStatus (implicit)
 
 Owner: `ResponderStatus.swift`. Tests: none.
 
-Tells Settings, Setup and note waits which agents can answer, and runs Codex sign-in and sign-out.
+Tells live ink, Settings and Setup which agents can answer, and runs Codex sign-in and sign-out.
 
 **States**: `availability[client]` (`checking`, `ready`, `notInstalled`, `signedOut`); `signIn` (`idle`, `waiting`, `signingOut`, `failed(reason)`); `login`; `claudeAsked`, `claudeAsking`.
 
-**Events**: `check` (off-thread read, then a main-thread write; sent when live ink turns on, when a note opens, when Settings appears or becomes key, and by Setup's 0.5 s poll, `SetupWindow.swift`), `startSignIn`, `cancelSignIn`, `signOut`, the login outcome.
+**Events**: `check` (off-thread read, then a main-thread write; sent when live ink turns on, when a note opens and an agent could not answer, when Settings' Live Ink tab appears or its window becomes key, and when Setup shows a live ink page), `startSignIn`, `cancelSignIn`, `signOut`, the login outcome.
 
 **Transitions**
 
@@ -88,7 +88,7 @@ Tells Settings, Setup and note waits which agents can answer, and runs Codex sig
 | `waiting` | signed in | `idle` | `availability[.codex] = .ready`, `onCodexSignIn(true)` calls the responder's `restart(whenIdle:)` |
 | `waiting` | cancelled | `idle` | — |
 | `waiting` | failed | `failed(reason)` | — |
-| any | `signOut` | `signingOut` | `onCodexSigningOut()` calls `LiveResponder.stop(failingAsks: true)` at once (**fixed**, [asks-1](findings.md#asks-1)); logout runs off-thread (up to 15 s) |
+| not `signingOut` | `signOut` | `signingOut` | `onCodexSigningOut()` calls `LiveResponder.stop(failingAsks: true)` at once (**fixed**, [asks-1](findings.md#asks-1)); logout runs off-thread (up to 15 s) |
 | `signingOut` | logout done | `idle` | `availability = .signedOut`, `onCodexSignIn(false)` |
 | any | `check` result lands | — | `availability[client] = found`, unconditionally. A check that read before a sign-in or sign-out can overwrite its result ([asks-5](plausible-findings-requests-to-live-ink.md#asks-5)) |
 
@@ -126,13 +126,14 @@ The note panel a person types into. Created at `showNote` (`LiveInk+Note.swift`)
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | created | `reveal` | `revealed` | fade in |
-| `revealed` | `send` (Return) with words | `sent` | letter fades, keys returned |
+| `revealed` | `send` (Return) with words | `sent` | the key that asks fades, keys returned |
 | `revealed` | `send` with empty words | `closing` | `dismiss` |
 | `revealed` | `send` with words, no ink, not by the pointer (`mayAsk`) | `revealed` | beep |
 | `sent` | `handOver(when:)` | `closing`, `handingOver` | delayed `ready`, then close |
 | `handingOver` | `fadeAway` | `closing`, `handingOver = false` | closes; the delayed `ready` does not run (`handingOver = false`, `guard handingOver`) |
-| any | `dismiss` | `closing` | closes |
-| `closing` or `sent` | `put`, `takeKeys`, `send`, `hang`, `follow`, `standAside`, `setSessions` | — (ignored) | — |
+| any but `closing` | `dismiss`, `fadeAway` | `closing` | closes |
+| `closing` | `put`, `takeKeys`, `send`, `hang`, `follow`, `standAside`, `setSessions` | — (ignored) | — |
+| `sent` | `put`, `takeKeys`, `send`, `setSessions` | — (ignored) | — |
 | `choice.candidates` complete | `setSessions` with an incomplete answer, such as the first answer of the listing a return of the keys starts | — (ignored, `DestinationChoice.replacesList`) | — |
 | `choice.candidates` nil or incomplete, or the answer complete | `setSessions` | `choice.candidates` replaced | the list and the target chosen again (`DestinationChoice.choose`); a target that stays is worded again over the new list (`wordTarget`), its prompt untouched |
 | not `sent` or `closing` | `facts` changed (`LiveInk.learn`: the checkout serving the page, the ink on Herdr's window) | `choice.facts` replaced | the target chosen again over the same list (`TargetChoice.resolve`), so it can move after the note is shown; a hand pick stays |

@@ -4,11 +4,11 @@ This file continues [The corner and the stack: the long column, older shots and 
 
 ### CardColumn built cards (implicit)
 
-Owner: `CardColumn` in `StackView.swift`, with `StackModel.keptBuilt` (`StackModel.swift`) and `StackLayout.slots(meeting:visible:sizes:lifts:)` (`StackLayout+Slots.swift`). Tests: `ColumnSlotsTests`, which covers which cards meet a band and nothing of the view's building.
+Owner: `CardColumn` in `CardColumn.swift`, with `StackModel.keptBuilt` (`StackModel.swift`) and `StackLayout.slots(meeting:visible:sizes:lifts:)` (`StackLayout+Slots.swift`). Tests: `ColumnSlotsTests`, which covers which cards meet a band and nothing of the view's building.
 
-The column builds a card's view only while its slot is within one viewport of the view (`StackLayout.reach`, `StackLayout+Slots.swift`). Every other card is an empty frame of its drawn size in the `VStack`, so each card sits where a column of built cards would put it.
+The column builds a card's view only while its slot is within one viewport of the view (`StackLayout.reach`, `StackLayout+Slots.swift`). Every other card is an empty frame of its drawn size in the `VStack`, so each card sits where a column of built cards would put it. A card in `model.unbuilt`, on its way back from a Delete, stays a slot until `ThumbnailController.build` takes it out, and a gap draws its card until it is covered.
 
-**States**, per card: built or an empty slot. The inputs are `scroll`, `liftLeft` and `widthScale`, which `CardColumn` reads as its animatable data (`CardColumn.swift`), so SwiftUI hands it each frame's value while they spring, and `keptBuilt`. The selection strip's lift follows the first selected card's (`stripLift`, `StackView.swift`).
+**States**, per card: built or an empty slot. The inputs are `scroll`, `liftLeft` and `widthScale`, which `CardColumn` reads as its animatable data (`CardColumn.swift`), so SwiftUI hands it each frame's value while they spring, and `keptBuilt`. The selection strip's lift follows the first selected card's (`DrawnLift`, `StackView.swift`).
 
 **Transitions**
 
@@ -25,16 +25,12 @@ The column builds a card's view only while its slot is within one viewport of th
 
 - Every slot has its card's drawn size whether the card is built or not, so `StackLayout.cardFrame` holds for each card. Checked by: nothing.
 - A card meets the band by where it is drawn, its lift included. Checked by: `ColumnSlotsTests.testALiftedCardMeetsTheBandWhereItIsDrawn`, `testTheCardsMeetingABandAreEveryCardWithAnyPartInIt`, `testABandInTheGapBetweenTwoCardsMeetsNeither`, `testABandPastEitherEndMeetsOnlyTheCardsThere`.
-- A card whose view holds state that would end with it (a press, a drag, a hover, a notice's overlay, a drag-select's gesture) stays built. Checked by: nothing; `keptBuilt` lists them.
+- A card whose view holds state that would end with it (a press, a drag, a hover, a notice's overlay, a drag-select's gesture) stays built. Checked by: `StackModelTests.testColumnFollowsWidthOrderAndCardNotices` for a notice, nothing for the rest; `keptBuilt` lists them.
 - A relayout the column cannot read, a removal's, must not leave a card unbuilt on its way through the view. Held by `carried`, below.
-
-**Late and concurrent answers**
-
-- A frame reads `scroll`, `liftLeft` and `widthScale` as drawn then, so a spring that carries the column far builds the cards on its way. A removal's relayout is a layout animation the column cannot read; `carried` covers it.
 
 ### StackModel.liftLeft (implicit)
 
-Owner: `StackModel.addLifts` and `liftLeft` (`StackModel.swift`), `LiftParts` (`StackSlots.swift`), `ThumbnailController.lift(from:over:)` and `springLifts` (`ThumbnailController+Lifts.swift`), read in `CardColumn` (`CardColumn.swift`). Tests: none.
+Owner: `StackModel.addLifts` and `liftLeft` (`StackModel.swift`), `LiftParts` (`StackSlots.swift`), `ThumbnailController.lift(from:over:)` and `springLifts` (`ThumbnailController+Lifts.swift`), read in `CardColumn` (`CardColumn.swift`). Tests: `PeelStackTests`, only that `liftLeft` is zero at rest.
 
 A change that moves cards to new slots lifts each back to where it was drawn and springs the lifts to 0: a capture, a column shown over another, a gap closing or opening. A lift has four parts, one a change, and every card shares what is left of each part, so a card the column builds in mid-spring is drawn where the others are.
 
@@ -71,13 +67,9 @@ Takes cards out of the visible column and keeps built every card whose slot pass
 | `carried` set | the timer fires, `carried` equals the set it set | `carried = []` | — |
 | `carried` set | the timer fires, `carried` differs | — | a later removal's timer clears it |
 
-`StackModel.removeCards` has callers that do not carry, and `takeOutOfPanel` (`ThumbnailController.swift`) removes cards with `model.cards.removeAll`: the slide-out's `removeCards { _ in true }` (`ThumbnailController.swift`), `present` (`ThumbnailController.swift`) and `removeOverflow`.
+Some callers of `StackModel.removeCards` do not carry: the slide-out's `removeCards { _ in true }` and `present` (`ThumbnailController.swift`), `removeOverflow` and `holdGaps` (`StackSlots.swift`). `takeOutOfPanel` (`ThumbnailController.swift`) removes cards with `model.cards.removeAll`.
 
 **Invariants**
 
 - A card in `carried` is built (`keptBuilt` includes it) until the timer clears it. `carried` and `sweepCard` are not `@Published` (`StackModel.swift`), so clearing them redraws nothing: the card stays built until the next published change. Checked by: nothing.
 - The timer compares the set, not the removal. A second removal that carries the same cards is cleared by the first's timer, up to `2 × ui.relayoutDuration` before its own. Checked by: nothing; not run.
-
-**Late and concurrent answers**
-
-- A timer that fires with a different `carried` leaves it, so a removal in the middle of another keeps the newer set built.

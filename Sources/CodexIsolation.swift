@@ -3,10 +3,10 @@ import Network
 
 /// What holds Codex's responder to Vignette's prompt and no tools, and the check that it held. On
 /// 0.165 a turn started plainly carries the shell, patch, image, search and goal tools, the skills
-/// and the working folder's `AGENTS.md` (docs/codex-issues.md, 2026-10-30). These switches take
-/// them out, and the warm-up proves it from the request Codex sends: before any screen content, the
-/// warm-up runs on a thread whose model provider is `CodexCheckProvider`, and the real thread opens
-/// only when `refusal(of:)` finds nothing in that request but the prompt and the warm-up.
+/// and the working folder's `AGENTS.md`. These switches take them out, and the warm-up proves it
+/// from the request Codex sends: before any screen content, the warm-up runs on a thread whose
+/// model provider is `CodexCheckProvider`, and the real thread opens only when `refusal(of:)` finds
+/// nothing in that request but the prompt and the warm-up.
 enum CodexIsolation {
     /// The switches, in the order `codex app-server` takes them. A feature name a build does not
     /// know stops it at once ("Unknown feature flag"), which the responder reports.

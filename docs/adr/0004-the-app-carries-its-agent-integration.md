@@ -3,7 +3,7 @@
 Vignette carries its agent plugin, with the skill inside it, in the app bundle, and installs it with
 each agent client's own tool. The version that answers the `vignette://` commands is the version
 that should teach them, and someone who downloads Vignette has the app and nothing else. The line
-an agent receives names only the image; the skill carries the rest of the protocol.
+an agent receives carries no helper command; the skill carries the protocol.
 
 ## Considered options
 

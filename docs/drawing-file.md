@@ -75,7 +75,7 @@ One file per screenshot, at `~/Library/Application Support/<bundle id>/drawings/
 - `basis` is a SHA-256 of the marks as stored and the message the history ends at, and of the pins
   and `nextPin` when there are pins or `nextPin` is over 1. When a file's drawing or message no
   longer match it, the screenshot opens without its history, with a log line.
-  Every other writer, such as a reply's install or live ink, writes the file without one. A rename
+  A reply's install and live ink write the file without a history. A rename
   keeps it. At most 100 steps and about 256 KB, as written, are kept: the oldest undo steps go first, then the
   farthest redo steps. A file without `history`, as every file written before it was kept, opens
   with an empty history.

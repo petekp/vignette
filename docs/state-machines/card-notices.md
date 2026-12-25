@@ -4,13 +4,13 @@ This file continues [The corner and the stack: the corner](corner.md), which has
 
 ### CardNotices and its posting timers (explicit value, implicit timers)
 
-Owner: `CardNotices.swift`, held as `StackModel.notices` (`StackModel.swift`); timers in `ThumbnailController.post`. Tests: `CardNoticesTests.testEachNoticeReplacesTheOneBefore`, `testAFailedSendIsShownAfterACopyMadeWhileItWaited`, `testAnEarlierTimerLeavesALaterNoticeUp`, `testAnAnswerToAnEarlierSendIsDropped`, `testAFailedReplyWaitsBehindALaterSendButNotAFinishedOne`, `testWhatACardNobodySeesComesBackFor`, `testHolds`, `testNoticesAreKeptPerFile`, `testASendInItsGraceWaitsAndReleaseMovesItOnToSending`, `testACancelledSendLosesItsNoticeAndTheWaitForAnAnswer`, `testCancellingAnEarlierSendLeavesALaterOneInItsGrace`, `testACopiedNoticeGivesTheCountdownBackWhenItExpires`, `testANoticeOnAFileRenamedDuringItsHoldStillExpires`, `testAReleaseUnderACopiedLeavesNothingToShowWhenTheCopiedExpires`, `testTheGraceRemainingIsClampedToTheSendsOwnLength`, `testALineReleasedAndAnsweredTogetherStillShowsSending`, `testASessionWaitingOnThePersonComesBackAfterACopiedAndGoesWhenItGoesOn`, `testWentOnLeavesALaterNoticeUp`.
+Owner: `CardNotices.swift`, held as `StackModel.notices` (`StackModel.swift`); timers in `ThumbnailController.post`. Tests: `CardNoticesTests`.
 
 A value that holds the one notice each card shows, such as "Copied" or a send's state, and the send each card still waits on. The controller turns its `hold` into a timer that calls `expire`.
 
 **States**: `shown: [ScreenshotKey: (id, Notice)]`, `awaitingAnswer: [ScreenshotKey: SendNotice]`, `awaitingPerson: [ScreenshotKey: SendNotice]`, `lastID`. `Notice` is `.copied`, `.notCopied`, `.notSaved`, `.shown(Shown)` or `.send(SendNotice)`. `SendNotice.State` is `inGrace`, `sending`, `sent`, `queued`, `uncertain`, `failed`, `replyFailed`, `awaitingPerson`, `done`. A notice "explains" when it carries a reason; it holds three times as long.
 
-Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending`, `released`, `cancelled`, `answered`, `withdrawing`, `later`, `replyFailed`, `awaitingPerson`, `wentOn`, `finished`. Also `expire(_ id: Int)`, `rename(from:to:)` and `name(_:of:)` (a session list's answer names the sender in the shown notices that lack one). The controller's senders are `showCopied` (`showCopied(_:after:)` posts it once a rendering succeeds) and `showFailed` (`ThumbnailController.swift`), and `showNotCopied`, `showNotSaved`, `showSending`, `released`, `cancelled`, `delivered`, `withdrawing`, `later`, `awaitingPerson`, `wentOn`, `finished` and `replyFailed` in `ThumbnailController+Notices.swift`, called from `AppDelegate`.
+Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending`, `released`, `cancelled`, `answered`, `withdrawing`, `later`, `replyFailed`, `awaitingPerson`, `wentOn`, `finished`. Also `expire(_ id: Int)`, `rename(from:to:)` and `name(_:of:)` (a session list's answer names the sender in the shown notices that lack one). The controller's senders are `showCopied` (`showCopied(_:after:)` posts it once a rendering succeeds) and `showFailed` (`ThumbnailController.swift`), and `showNotCopied`, `showNotSaved`, `showSending`, `released`, `cancelled`, `delivered`, `withdrawing`, `later`, `awaitingPerson`, `wentOn`, `finished` and `replyFailed` in `ThumbnailController+Notices.swift`, called from `AppDelegate` and `LiveNoteCards`. `shown` and `unshown` are posted from `ThumbnailController+Show.swift` and `StackModel.swift`.
 
 **Transitions**
 
@@ -20,7 +20,7 @@ Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending
 | any | `shown` | `shown[file]` replaced with a new id | no hold: it goes with the card's shown state |
 | `shown[file]` is a `.shown` notice | `unshown` | that notice expired | — |
 | any other | `unshown` | — | — |
-| any | `replyFailed`, `finished` | as above when no later send waits; else — | hold; — |
+| any | `replyFailed`, `finished` | `shown[file]` replaced with a new id when no later send waits; else — | hold 1x, or 3x if it explains; — |
 | any | `sending` | `awaitingAnswer[file]` set, `awaitingPerson[file]` cleared; `shown` replaced; state `inGrace` if a grace is given | no hold |
 | a later send than `r` waits | `awaitingPerson(r)` | — | — (dropped) |
 | otherwise | `awaitingPerson(r)` | `awaitingPerson[file]` set; `shown` replaced | no hold; a card that was not seen comes up and leaves after 3x |
@@ -28,7 +28,7 @@ Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending
 | any other | `wentOn(r)` | — | — |
 | waiting request is `r` and `inGrace` | `released(r)` | waiting state becomes `sending`; `shown` updated only if it still shows that send | — |
 | any other | `released(r)` | — | — |
-| `shown` and waiting are both `r` | `cancelled(r)` | both cleared | — |
+| any | `cancelled(r)` | the waiting send and the shown notice are each cleared if they are `r`'s | — |
 | waiting request is not `r` | `answered(r)` | — | — (dropped) |
 | waiting request is `r`, card unseen, state does not explain | `answered(r)` | waiting cleared; matching `shown` cleared | — |
 | waiting request is `r`, otherwise | `answered(r)` | waiting cleared; new state shown | hold |
@@ -44,7 +44,7 @@ Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending
 - One notice per file, the newest wins. Checked by: `testEachNoticeReplacesTheOneBefore`.
 - A failed send is shown after a copy made while it waited. Checked by: `testAFailedSendIsShownAfterACopyMadeWhileItWaited`.
 - An earlier timer leaves a later notice up. Checked by: `testAnEarlierTimerLeavesALaterNoticeUp`.
-- An answer to an earlier send is dropped. Checked by: `testAnAnswerToAnEarlierSendIsDropped`. The written rule "a failure is never lost" disagrees for a re-sent card. ([corner-10](plausible-findings-run-to-toolbar.md#corner-10))
+- An answer to an earlier send is dropped. Checked by: `testAnAnswerToAnEarlierSendIsDropped`.
 - The grace countdown returns when a covering Copied expires. Checked by: `testACopiedNoticeGivesTheCountdownBackWhenItExpires`.
 - A notice moved by `rename` still expires. Checked by: `CardNoticesTests.testANoticeOnAFileRenamedDuringItsHoldStillExpires`: `expire` takes only the notice's id (**fixed**, [corner-1](findings.md#corner-1)).
 - `awaitingAnswer` entries for files that left, the controller's timer wiring and the `seen` computation. Checked by: nothing.

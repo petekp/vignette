@@ -14,24 +14,18 @@ full capture's marks are on a large display. Waits on Pete's call.
 
 ### Vignette without the agent features (raised 2026-09-26)
 
-After the first public release (decided 2026-09-29): it is a new setting that reaches the editor's
-bar, setup and the stack, and nothing in the release depends on it.
-
 Pete wants an option to leave out the agent features altogether and use Vignette only as a
 replacement for macOS's screenshot thumbnail. With it on, nothing about agents would show: Send,
-Reply, the target menu and the message box in the editor's bar, the Agents tab, setup's skill page,
-and the "From <Name>" tab on a pushed card. Vignette would also stop asking herdr and Codex for
-sessions, which today happens at launch, on a capture and when the stack opens. Open: where the
+Reply, the target menu and the message box in the editor's bar, the Agents tab, setup's agents page,
+and the "From <Name>" tab on a pushed card. Vignette would also stop asking Codex for
+sessions and reading Claude Code's history for sessions it could start, which today happens at
+launch, on a capture and when the stack opens. Open: where the
 switch lives (setup, Settings, or both), and whether `vignette://add` and the skill still work
 while it is on.
 
 ### The annotator's redesign: agent controls and comments (raised 2026-09-24)
 
-Pete wants Send to be first-class and Done to stop being ambiguous, and proposed comments pinned to
-the image, as in Figma, that agents leave and answer too. Part of it is built: Copy in place of
-Done on Return, a message field, Send on Cmd+Return with a target beside it, Reply on an
-agent's card, and comments pinned to the image as pins
-(`docs/rules/pins.md`), which open in a popover. What is left: the tools in a rail on the left, and
+What is left of the redesign Pete asked for: the tools in a rail on the left, and
 session tabs in place of the single target. In the design, the Comment tool leads the rail and is selected when the editor opens, with Select,
 Rectangle, Arrow and Text below it. The first five sessions of the target's menu get tabs, and a last
 tab opens the rest. A tab shows its agent's logo and the start of its name, with the full name on
@@ -49,8 +43,7 @@ approval, and the 10 px threshold should first be checked by pasting a few stitc
 ### A glint around a new thumbnail (raised 2026-09-26)
 
 Pete wants a new thumbnail to arrive with a glint: a highlight that travels around the image's
-border, with a faint bloom around it. Like every animation it goes through `Settings.motionUI`, so
-motion 0 and Reduce Motion show none. Open: whether it plays only on a capture's thumbnail or also
+border, with a faint bloom around it. Open: whether it plays only on a capture's thumbnail or also
 on a card that arrives in an open stack, such as an agent's push or reply; how many laps it runs;
 and which of its numbers become `ui` tweaks.
 
@@ -81,6 +74,21 @@ send them as a stitch with the words as text, and how to crop each frame.
 picking it up.
 
 ## Fixes
+
+### A second click on an answer's step skips the one after it (raised 2026-11-07)
+
+A click on a live ink answer's step takes it off 0.35 s later, and `LiveInk.clicked(at:)` still hears
+clicks meanwhile, so a double click takes two steps from the list and one of them is never drawn. Esc
+in that pause ends the tour, but the next step still draws. The fix: one pending advance, which a
+second click leaves alone and ending the tour cancels.
+
+### A failed Codex listing empties Codex's kept list (raised 2026-11-07)
+
+When `codex app-server` cannot start or gives no answer in time, `CodexConnection.destinations()`
+answers `[]`, as it does for no threads, and `SessionListing` keeps that as Codex's list. A target the
+person did not pick by hand can then move from a Codex thread that still exists to another session, and
+Send goes there. The fix: tell a failed listing from an empty one, and leave the kept list and the
+target as they are.
 
 ### Closing a deleted card's gap off the main thread (raised 2026-12-24)
 
@@ -138,8 +146,7 @@ Recommended: one set of source files, and a renderer native to each place.
   an import map. Without WebGL, or with reduced motion, the page shows the SVG.
 - **App.** RealityKit, since Apple deprecated SceneKit in 2025. RealityKit does not read glTF, so
   the `.glb` is converted to `.usdz` once and committed. `RealityView` needs macOS 15, and Vignette
-  supports 14: macOS 14 keeps today's icon. The motion goes through `Settings.motionUI`, so Reduce
-  Motion shows it still.
+  supports 14: macOS 14 keeps today's icon.
 - **The risk is a mismatch.** three.js and RealityKit tone-map and light differently. The same HDR,
   the same exposure and three.js's neutral tone mapping get them close. Then compare the two side
   by side and tune the JSON, not either renderer's code.
@@ -151,36 +158,6 @@ render per appearance, light and dark.
 Open: whether the logo reacts to the pointer (which rules out the video), and whether the website
 wants it in the hero or somewhere smaller.
 
-## Tooling
-
-### Xcode's JSON project format (raised 2026-09-21)
-
-Xcode 27 stores the project configuration as JSON: `project.xcproj` inside the `.xcodeproj`,
-in place of `project.pbxproj`. It is the default in 27.2 and readable by 27 and later. Apple's
-note is "Updating your Xcode project configuration file format". The point of it is a committed
-project file with readable diffs, fewer merge conflicts, and edits an agent can make.
-
-Nothing to adopt as the repo stands. `Vignette.xcodeproj/` is gitignored and `scripts/build.sh`
-regenerates it with `xcodegen generate` on every build, so the project is a build artifact.
-`project.yml` is the committed source of truth and already gives all three of those things.
-Changing the artifact's format would change a file nobody reads and nobody merges.
-
-The decision that would mean something is dropping XcodeGen: commit a native Xcode project as
-the source of truth and delete `project.yml`. Not decided. What it would cost:
-
-- `Info.plist` is generated from `project.yml` and gitignored today. It becomes a committed file.
-- The reasons travel in `project.yml`'s comments and would have nowhere to live in project
-  settings: the "Stamp git state" build phase, `ENABLE_DEBUG_DYLIB: false`, the ad-hoc default
-  with `scripts/signing.env` overriding it, and the test target compiling `Sources/` rather than
-  hosting the app.
-- `scripts/build.sh` and `scripts/run.sh` read the scheme name out of `project.yml`.
-- AGENTS.md documents the generate step in several places.
-
-Xcode 27 is the repo's minimum already (`docs/building.md`), so the format is readable here. What
-still waits is XcodeGen emitting the format, if `project.yml` stays. Tuist's XcodeProj has an
-experimental pull request for it (tuist/XcodeProj#1177). XcodeGen itself has nothing yet. Until
-then there is no path from `project.yml` to a `.xcproj` at all.
-
 ## Discussed, not decided
 
 - A drawing's marks as text for an agent: one line per mark with its kind and its position as a
@@ -190,12 +167,3 @@ then there is no path from `project.yml` to a `.xcproj` at all.
 - Agent pushes piling up in the screenshots folder. Two answers: a name rule for pushed files,
   such as `Agent <what> <state>.png`, so a card reads at a glance, or a second watched folder. Only
   if the push loop proves itself in use.
-
-## Known costs, left alone
-
-- Opening the stack reads extended attributes per card on the main thread (`Agent.of`,
-  `Agent.sender`, `Agent.sent` and the origin). Reading `Agent.of` alone took about 4 µs on APFS.
-  The card already reads each file's pixel size on the same path. If online-only Dropbox
-  placeholders at a large `recentCount` ever make it show, read the attributes where the thumbnail
-  decodes, off the main thread, and let the badge appear with the image.
-  Measure on the real folder first.

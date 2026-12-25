@@ -23,8 +23,7 @@ tag says only "send now": the session was the one the comment would go to anyway
 2026-12-22 below. A tag matches at the start of a word, in any case, and only the name of that
 session's agent. The tag stays in the words. Adding a tag while editing a draft comment posts it.
 A tag with no session running shows "Not sent" on the comment, with the reason. A draft looks
-like any comment. On a draft pin, the field's placeholder says the tag, as "Comment, or @Claude to
-send now".
+like any comment. On a draft pin, the field's placeholder says the tag.
 
 On 2026-12-21 Pete made `@` alone enough: "in comments, you should only need to do the '@' symbol to
 invoke the model". A bare `@` tags the agent when it starts or ends the comment, set off by a space. The field

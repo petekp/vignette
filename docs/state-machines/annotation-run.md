@@ -47,7 +47,7 @@ An `Opening` (`AnnotatorTransition.swift`) is one image sent to the annotator. I
 | `parking(o, close or finish)` | `remove(r)`, `r == o.key` | `parking(o, remove)` | — |
 | `parking(o, annotate(o2))` | `remove(r)`, `r == o.key` | `parking(o, remove)`: the annotator hides and nothing opens (**fixed**, [run-3](findings.md#run-3)) | — |
 | `parking(o, dismiss or remove)` | `remove` | — | — |
-| not `idle` | `newShot(n)` | unchanged | `join(n)` (the controller ignores `.join` under `dismiss` and `remove`, `ThumbnailController.swift`) |
+| not `idle` | `newShot(n)` | unchanged | `join(n)` |
 | not `idle` | `renamed(old, new)` | unchanged, `o` re-keyed (also the `o2` in `annotate(o2)`) | — |
 
 `heading` is the image a page moves on from: `o` in `flyingOut` and `annotating`, `o2` in `parking(_, annotate(o2))`, else nil.
@@ -56,17 +56,15 @@ An `Opening` (`AnnotatorTransition.swift`) is one image sent to the annotator. I
 
 - A `prepare` is never emitted while a park is in flight. Checked by: `AnnotatorTransitionTests.testRandomSequencesKeepTheInvariants`.
 - At most one park is in flight, and `park` and `abandon` name the prepared opening. Checked by: the same test.
-- An answer naming another opening changes nothing. Checked by: the same test and the guards and.
+- An answer naming another opening changes nothing. Checked by: the same test and the guards.
 - `annotating` implies the image was prepared. A dismissal ends `idle` with everything hidden. Checked by: the same test.
 - A close takes effect over a swap that is parking. Checked by: `AnnotationRunTests.testACancelDuringASwapsParkClosesInsteadOfOpeningTheNextImage` (**fixed**, [run-2](findings.md#run-2)). A close or a finish during any other park is ignored: the park already ends the image.
-- `returnCard` is never emitted for a file that no longer exists. Checked by: `AnnotatorTransitionTests.testRemovingTheFileParkingForASwapHidesItAndOpensNothing` for the swap's park (**fixed**, [run-3](findings.md#run-3)); nothing else checks it.
+- `returnCard` is never emitted for a file that no longer exists. Checked by: `AnnotatorTransitionTests.testRemovingTheFileParkingForASwapHidesItAndOpensNothing`, `testRemovingTheAnnotatedFileHidesWithoutReturn` and `testRemovingTheFileDuringAFinishHidesWithoutReturn`.
 
 **Late and concurrent answers**
 
 - `shown` and `parked` naming a past opening: dropped by the opening compare.
-- `close` or `annotate` while `flyingOut`: answered in the same turn with `abandon` and `returnCard`.
 - A swap back to the same key while parking: reopens it after the park (`AnnotatorTransitionTests.testRequestingTheImageParkingForASwapOpensItAgainAfterThePark`).
-- A removed swap target turns the swap into a close.
 
 ### AnnotationRun (explicit, composite)
 
@@ -90,10 +88,10 @@ Owns the list of files to annotate and how a hand ended the run. It wraps the tr
 - `shown(o)`, `arrived(o)`: flight closures in `perform(.prepare)`.
 - `parked(o)`: `perform(.park)`.
 - `loaded(o)`: `editorLoaded`. `takesPresses(o)`: `annotatorTakesEvents`.
-- `cancel(RunEnding)`: `annotationEnded` (Esc, Cmd+W, bar close, a click outside over lone thumbnails, decode failure) and `CornerPresentation` `.closeEditor` as `.shortcut`.
+- `cancel(RunEnding)`: `annotationEnded` (Esc, Cmd+W, bar close, a click outside over lone thumbnails, decode failure, `vignette://cancel`) and `CornerPresentation` `.closeEditor` as `.shortcut`.
 - `undo`: `ThumbnailController+Timeline.draw(nil)`, an Undo or a Redo closing the annotator over the stack.
-- `sent`: `annotationSent`. `finish`: `annotationFinished(quick: false)`. From `slideOut`, `dismiss(reason.runEnding)`: `dismiss(.finished)` for quick Done, `dismiss(.clickedAway)` for a click outside while the stack shows, `dismiss(nil)` otherwise.
-- `remove([key])`. `renamed`. `selectionChanged`. `failed(o)`: `showFailed`, from `showNotCopied(in:)` and `showNotSaved` (`ThumbnailController+Notices.swift`). `newShot`: `show`.
+- `sent`: `annotationSent`. `finish`: `annotationFinished(quick: false)`. From `slideOut`, `dismiss(reason.runEnding)`: `dismiss(.finished)` for quick Done (sent by `annotationFinished` itself when the panel is not up), `dismiss(.clickedAway)` for a click outside while the stack shows, `dismiss(nil)` otherwise.
+- `remove([key])`. `renamed`. `selectionChanged`. `failed(o)`: `showFailed`, from `showNotCopied(in:)` and `showNotSaved` (`ThumbnailController+Notices.swift`). `newShot`: `show`, and `place` for a `vignette://show`.
 
 **Transitions** (the run's own change, then the transition's result `T`)
 
@@ -137,12 +135,11 @@ After every `T` result:
 - A file that stops reading before it opens: `cannotOpen`.
 - A session-ending event clears the queue before a park can answer in the same turn.
 - `uncopied` is matched by opening id.
-- A rename re-keys the queue.
 - A flight dropped before it arrives sends no `arrived`, so `lift.lifted` stays false and a held Left/Right stops repeating. No guard ([run-5](plausible-findings-run-to-toolbar.md#run-5)).
 
 ### EventHold (explicit)
 
-Owner: `AnnotationRun.swift`, held by `ThumbnailController.hold`. Tests: `AnnotatorTransitionTests.testRandomSequencesKeepTheInvariants`.
+Owner: `AnnotationRun.swift`, held by `ThumbnailController.hold`; `CornerKeys`, `Settings` and `LiveNoteCards` each hold their own. Tests: `AnnotatorTransitionTests.testRandomSequencesKeepTheInvariants`.
 
 Runs events in order. An event sent while another is being handled waits its turn. State: `held: [Event]` and `handling: Bool`.
 
@@ -161,6 +158,6 @@ Runs events in order. An event sent while another is being handled waits its tur
 
 **Late and concurrent answers**
 
-- A same-turn `parked` from `hide` at zoom 1 (`fitBeforeHide` calls `done()` at once, `AnnotationController.swift`): held until the current event ends.
-- `loaded` from a cached decode inside `prepare` (`AnnotationController.swift`): held.
+- A same-turn `parked` from `hide` at zoom 1 (`fitBeforeHide` calls `done()` at once, `AnnotationController+ShowingAndHiding.swift`): held until the current event ends.
+- `loaded` from a cached decode inside `prepare` (`AnnotationController+Opening.swift`): held.
 - A failed `open` calling `cancel()` inside `prepare`: held.

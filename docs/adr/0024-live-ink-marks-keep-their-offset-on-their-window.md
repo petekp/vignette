@@ -29,5 +29,5 @@ screen. In Chromium apps it also waited for positions the app reported late.
   cutting it off at the edge. The first draws ink over something it was not drawn on. The second
   leaves part of a loop or an arrow showing.
 
-Source: `docs/live-ink.md`. The last commit with the content
-tracking is `89cbc3b` on `live-ink`.
+Source: `docs/live-ink-surfaces.md`. The last commit with the content
+tracking is `89cbc3b`.

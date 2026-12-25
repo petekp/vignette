@@ -8,8 +8,9 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   ask before it has answered, failed or been stopped (`[live-ink] waiting`, then `sending`). `LiveInk.held`
   holds what each waiting ask will send. A note to a session waits for none of them.
   Every answer stays beside its own pins until its × or an Esc closes it, and a new ask takes none
-  off. The × on an answer or a failure finishes it and the pins only it was about: a pin another answer on the
-  screen is about stays. The × on a question still running stops it as Esc does (`LiveInk.closeAnswer`,
+  off. The × on an answer finishes it and the pins only it was about: a pin another answer on the
+  screen is about stays. The × on a failure leaves the pins that ask was the first to be about, which
+  are unsent again. The × on a question still running stops it as Esc does (`LiveInk.closeAnswer`,
   `cancelAsk`): its pins are unsent again with their words, and the field opens on the newest. No field opens while a comment
   field or Reply's field is up, words have been heard and are still settling, or the stack or the annotator is up
   (`LiveInk.fieldMayOpen`): the pins wait unsent. An ask that sent itself as the person stopped talking takes its
@@ -32,15 +33,15 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   `LivePacketPinsTests`). Pins asked about before are listed too, so the agent knows what stands beside its
   answers. `note` holds the words only when there is no new pin, as for a question about the window under the
   pointer or a follow-up. The system prompt says how to read them (`LiveResponderPrompt.swift`).
-- `LivePacket` is the ask's content, built in about 300 ms: a ScreenCaptureKit capture of the
+- `LivePacket` is the ask's content: a ScreenCaptureKit capture of the
   topmost window under the pins below the Dock's level (the Dock has a window over the whole screen at
   its level), Vision's accurate text lines read before the pins are drawn in, with ids, the person's
   pins drawn into the picture and listed, and the app, title and the Accessibility document
   or web area URL. The picture is of the whole window, not only the part round the pins: a crop round a
-  circled total lost the word "Total" beside it, and the whole window was answered as fast (tried 2026-10-04). An ask sends the pictures, then the lines of the window's text nearest the pins, up
+  circled total lost the word "Total" beside it, and the whole window was answered as fast. An ask sends the pictures, then the lines of the window's text nearest the pins, up
   to 4,500 characters, as plain lines (`t2 12 34 640 14 words`: id, box, words), then the rest as
   JSON, so the words come after the long parts. Boxes are in
-  thousandths of the picture both ways; as JSON objects the same lines cost nearly twice the tokens.
+  thousandths of the picture both ways.
   An answer names a line by id only among those sent, and other text by its words or a box.
   Pins asked about on more than one window, or on a window and on none, get a picture of the screen
   instead. So does a pin over a window above the status bar's level, such as an open menu, because a
@@ -64,17 +65,13 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   one on the desktop of another display, still goes with its words, marked `unseen`
   (`LivePacket.named(in:new:)`, `pinItem`). The responder is told to say that it can't see what that pin points at. The text lines are Vision's
   reading of that picture. No page or URL is read. A note to a session gets the screen's picture, and its line says which pins a window
-  covers. The person's pins are kept by number, across windows (`LiveInk.shownMarks`).
-  Ink across a line garbled what Vision read of it, and the fast level garbled code. A follow-up to the same window showing the same text,
+  covers. A follow-up to the same window showing the same text,
   in the same conversation, sends no picture, only the nearby lines not sent yet. Capturing needs Screen Recording, which the switch asks
   for when turned on (`ScreenRecording.request`, macOS's alert, once); a row under the switch and
   the menu's warning item for it open its pane. A macOS prompt is never the window
   a pin is on; the note takes its keys back after it (`SystemPrompts`).
 - Vignette's own words about an ask (a failure and why) go in the conversation's row, after the
-  name (`Mark.notice`, `LiveAsks.Effect.notice`), and wrap there. A reason whose subject is the
-  answerer, such as "Claude couldn't answer", goes on from the name in the row instead of repeating
-  it. "Claude Code isn't signed in" names something else and follows a dot.
-  An ask with no conversation says it in a reply of its own hung from its first pin, which is that ask's
+  name (`Mark.notice`, `LiveAsks.Effect.notice`), and wrap there. An ask with no conversation says it in a reply of its own hung from its pins, which is that ask's
   answer, with its own ×. It is not a pin: the next ask is not about it.
 - `live-ink-ask?message=` (debug) puts its words on the pin the field is on, or the newest, and sends as ⌘Return does, and `&session=<id>` sends to that session.
   `[state] liveInk` adds `new` (how many pins no ask is about), `pins` (`docs/live-ink-inking.md`), `note`, `reply` (the newest ask's reply
@@ -85,5 +82,5 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   it sent a picture, whether it went to a session, why it failed, and the reply's length), `ask`
   (the newest of them), `queued` (how many asks to the responder wait for an earlier one), `escape`,
   `escapeHeld` and `escapeAfterRelease`, and each mark's
-  `id` and `agent`. A script that polls asks for `state?section=liveInk`: the whole report runs to tens of KB, and twice a second it rotated the 5 MB log twice in one take; `app.screenRecording`
-  says whether captures are allowed. The overlay rests under floating windows, so a test window that floats keeps the ask on it and must be lowered to be looked at.
+  `id` and `agent`. A script that polls asks for `state?section=liveInk`: the whole report runs to tens of KB, and polling it rotates the log; `app.screenRecording`
+  says whether captures are allowed.
