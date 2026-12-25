@@ -4,7 +4,7 @@ This file continues [The annotation run: the transitions and the run](annotation
 
 ### ThumbnailController, the run's effect layer (implicit)
 
-Owner: `ThumbnailController.swift` (`handle`) (`perform`). Tests: none.
+Owner: `ThumbnailController.swift` (`handle`, `perform`). Tests: none.
 
 Carries out the run's effects and keeps the stack, the dim and the keys in step with it.
 
@@ -13,9 +13,8 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 - `run`. `sessionCard`, the card the run has open: set in `perform(.prepare)`, nil at `.endRun`. `annotating` is `run.isActive ? sessionCard : nil`.
 - `annotationFrame`, `parkedMarks`, `captureOrigin`, `flightPress`.
 - `model.annotating` and `flights.staysUp`: flipped together at the end of `handle` when `model.annotating != run.isActive`, which sends `keys.send(.editorOpened)` or `.editorClosed(ending)` with the `ending` from this batch's `endRun`.
-- `model.outCards` holds the session card's id from `.prepare` until `returnCard` arrives or `.hideAnnotator`; a card that leaves with a dismissed column keeps it until the slide-out's completion empties `outCards`.
+- `model.outCards` holds the session card's id from `.prepare` until `returnCard` arrives or `.hideAnnotator`, except while a lone thumbnail is out of the panel; a card that leaves with a dismissed column keeps it until the slide-out's completion empties `outCards`.
 - `dim`: shown at `.prepare`, hidden only at `.endRun`.
-- `model.slidingOut` (set, reset and in `present`).
 
 **Transitions** (effect, guard, result)
 
@@ -25,7 +24,7 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 | any | `.show` | — | `onAnnotatorShow`; a lone card alone in the corner leaves the panel |
 | any | `.park` | `parkedMarks = annotatorMarks()` | `onAnnotatorHide` then `send(.parked(opening))` |
 | any | `.abandon` | `parkedMarks` set | `onAnnotatorAbandon` |
-| any | `.returnCard` | card home | needs `sessionCard.key == opening.key`; re-inserts the card when the panel lacks it (`returnCard`) ([run-3](findings.md#run-3)) |
+| any | `.returnCard` | card home, or off the screen for a lone thumbnail with no notice to show (`leavesAtOnce`) | needs `sessionCard.key == opening.key`; re-inserts the card when the panel lacks it (`returnCard`) ([run-3](findings.md#run-3)) |
 | any | `.hideAnnotator` | `parkedMarks = nil` | with `leavingWithColumn` naming the card and the stack not visible, flies the image to its slot's place off the screen; otherwise ends the flight; clears `leavingWithColumn` |
 | any | `.endRun` | `sessionCard = nil` | `dim.hide()` |
 | any | `.landed`, `.liftFlight` | — | each needs `sessionCard` |
@@ -44,11 +43,11 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 - `flightPress.ended` for an image no longer in the editor.
 - `perform(.park)` sends by opening id, so the reducer drops a late `parked`.
 - A rename updates `sessionCard` before `send(.renamed)`, so `returnCard`'s key compare holds.
-- `annotate(_:from:)` calls `startAnnotating` after the capture's decode with no check that anything changed, and `captureOrigin` survives an ignored annotate until the next `prepare` of that key ([run-7](plausible-findings-run-to-toolbar.md#run-7)).
+- `annotate(_:from:)` calls `startAnnotating` after the capture's decode with no check that anything changed, and `captureOrigin` survives an ignored annotate until the next `prepare` of that key or the next `startAnnotating` ([run-7](plausible-findings-run-to-toolbar.md#run-7)).
 
 ### AnnotationController session (implicit)
 
-Owner: `AnnotationController.swift` and its extensions `+Opening`, `+ShowingAndHiding` and `+Title`. Tests: none (needs AppKit).
+Owner: `AnnotationController.swift` and its extensions `+Opening`, `+ShowingAndHiding` and `+Title`. Tests: `AnnotationControllerPressTests`, for presses over the image only.
 
 The annotator window and editor for the image the run opened. It is reused; the run's effects drive it.
 
@@ -63,7 +62,7 @@ Phases, derived:
 1. Closed: `current == nil`, window hidden or absent.
 2. Prepared: `current != nil`, `windowUp == false`, alpha 0, keys held.
 3. Shown: `windowUp == true`, `outsideClick` running unless the corner is the stack, `eventProbe` running until it answers.
-4. Hiding: `current == nil` while `fitBeforeHide` is pending (zoomed only).
+4. Hiding: `current == nil` while `fitBeforeHide` is pending (zoomed, or with a re-fit in flight).
 5. Removing: `removal` pending (`hideWindows`); the window is still ordered in.
 
 **Transitions**
@@ -76,7 +75,7 @@ Phases, derived:
 | Closed | `show` | — (ignored) | — |
 | `current != nil` | `cancel(how)` | — | `onClosed(how)` only; hides nothing |
 | `current == nil` | `cancel` | — (ignored) | — |
-| any | `hide(then:)` | Hiding (zoomed) or Removing | `current = nil`, `park()`, `fitBeforeHide`, then `hideWindows` and `then()` |
+| any | `hide(then:)` | Hiding (zoomed or re-fitting) or Removing | `current = nil`, `park()`, `fitBeforeHide`, then `hideWindows` and `then()` |
 | `current != nil` | `abandon` | Removing | `zoom.reduce(.close)`, `current = nil`, `park()`, `hideWindows()` |
 | `current != nil` and `opened == opening` | `renamed` | — | re-keys `current` |
 | Hiding | `renamed` | — (ignored; `opened` keeps the old key, so the flight home loses the title, `takeTitle(of:)`) ([run-8](plausible-findings-run-to-toolbar.md#run-8)) | — |
@@ -84,25 +83,25 @@ Phases, derived:
 
 **Invariants**
 
-- `hide` is called once per `prepare` (a code comment says so). Checked by: nothing in the controller; the run emits one `park` or `abandon` per opening.
+- Each `prepare` is ended by one `hide` or one `abandon`. Checked by: nothing in the controller; the run emits one `park` or `abandon` per opening.
 - The window and editor are reused, and the last image's `removal` must not take them (a code comment says so). Checked by: `removal.cancel()`.
 - `eventProbe` never answers for an opening that ended. Checked by: the compare and `stopProbe()` in `hide` and `abandon`.
-- `landed()`, `onClosed`, `onFinished` and `onSend` rely on `current != nil` meaning "the run's current opening". That holds because `hide` clears `current` in the call that begins the park, and the run emits `prepare` only after `parked`. Checked by: nothing.
+- `onClosed`, `onFinished` and `onSend` rely on `current != nil` meaning "the run's current opening". That holds because `hide` clears `current` in the call that begins the park, and the run emits `prepare` only after `parked`. Checked by: nothing.
 
 **Late and concurrent answers**
 
 - The `loaded` decode: dropped unless `self.opening == opening`.
-- The `eventProbe` answer: compares `opening`; gives up after 0.5 s.
+- The `eventProbe` answer: compares `opening`; after 0.5 s it reports that the window takes events anyway.
 - The `revealTitle` 0.5 s wait: compares `opened == opening` and `current != nil`.
 - The ink `Task`: compares `inkMeasurement` and `current != nil`. `measureTitleInk` returns early without bumping it when the next image has no title, so a stale answer lands on a `.closed` reveal with no visible effect.
 - `offerTyping`: needs `windowUp`, `editorUntouched` and `current != nil`.
-- `fitBeforeHide`: answers once (`answered`) from the tween or its 0.3 s deadline.
+- `fitBeforeHide`: answers once (`answered`) from the tween or a deadline 0.3 s past the longest spring.
 - Esc during the zoomed fit-out: dropped by `cancel`'s `current != nil` guard.
 - `dropped:` closure of a flight: calls `onAnnotatorLanded` with no opening compare (`ThumbnailController.swift`); `TitleReveal` ignores a late `landed` once closed.
 
 ### TitleReveal (explicit)
 
-Owner: `AgentTitle.swift`. Tests: none. Driven by `AnnotationController.revealTitle`.
+Owner: `AgentTitle.swift`. Tests: `AgentTests.testATitleShowsOnceItHasLandedAndKnowsItsInkOrOnceTheWaitForItEnds`. Driven by `AnnotationController.revealTitle`.
 
 Decides when an image's title fades in: after the flight lands and its ink is known.
 
@@ -123,18 +122,17 @@ Decides when an image's title fades in: after the flight lands and its ink is kn
 
 **Invariants**
 
-- A late `landed`, `inkKnown` or `waitEnded` after `closed` is ignored. Checked by: the `default` row; no test.
+- A late `landed`, `inkKnown` or `waitEnded` after `closed` is ignored. Checked by: the `default` row and that test.
 
 **Late and concurrent answers**
 
 - The wait timer compares the opening id: `AnnotationController+Title.swift` (`revealTitle`).
-- `inkKnown` for the previous image after `closed`: ignored.
 
 ### WindowRemoval (implicit)
 
 Owner: `WindowRemoval.swift`. Tests: none.
 
-Takes the annotator window down after the flight home covers the frame. State: `generation`, `link`, `left`, `remove`.
+Takes the annotator window down after the flight home covers the frame. The live ink note's popover holds one of its own. State: `generation`, `link`, `left`, `remove`.
 
 **States**: idle, started (waiting for the next main turn), counting (display link running, `left` refreshes to go).
 
@@ -157,10 +155,10 @@ Takes the annotator window down after the flight home covers the frame. State: `
 
 Owner: `OutsideClick.swift`. Tests: none.
 
-Reports a click outside the annotator. State: `monitor: Any?`. The annotator starts it in `show` (`AnnotationController+ShowingAndHiding.swift`) unless the corner is the stack, whose own watch then decides a click outside (`show(watchesClickOutside:)`, passed `!keys.isStack` by the run's `.show` effect), and stops it in `hide` and `abandon`; `start` replaces an earlier monitor. The handler ignores clicks before `watching` (`settling`, which defaults to 0 in `OutsideClick.start`; the annotator passes 0.15 s as `outsideClickSettling`) and checks the window under the cursor first.
+Reports a click outside every window of the app. State: `monitor: Any?`. The annotator starts it in `show` (`AnnotationController+ShowingAndHiding.swift`) unless the corner is the stack, whose own watch then decides a click outside (`show(watchesClickOutside:)`, passed `!keys.isStack` by the run's `.show` effect), and stops it in `hide` and `abandon`; `start` replaces an earlier monitor. The handler ignores clicks before `watching` (`settling`, which defaults to 0 in `OutsideClick.start`; the annotator passes 0.15 s as `outsideClickSettling`) and checks the window under the cursor first.
 
 ### FocusReturn (implicit)
 
 Owner: `FocusReturn.swift`. Tests: none.
 
-Remembers where the focus goes back to. State: `previousApp` and a weak `ownWindow`. `sessionStarting` records a titled key window (only if Vignette is active); an app activation clears `ownWindow` and sets `previousApp`; `restore` prefers a visible `ownWindow` and does not clear it, so it persists until another app activates. `CornerKeys` calls it on `.restoreFocus` after `editorClosed(ending)`.
+Remembers where the focus goes back to. State: `previousApp`, `previousAppSince`, `handedBackAt` and a weak `ownWindow`. `sessionStarting` records a titled key window (only if Vignette is active); another app's activation (a regular app other than System Settings) clears `ownWindow` and sets `previousApp`; `restore` prefers a visible `ownWindow` and does not clear it, so it persists until another app activates. `CornerKeys` calls `restore` on `.restoreFocus`; live ink and Vignette's own titled windows, as they close, call it too.

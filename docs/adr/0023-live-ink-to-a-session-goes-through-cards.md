@@ -6,8 +6,9 @@ place of ink and a note.
 A live ink note sent to an agent session leaves the window as a card: the window without the ink,
 with the ink and the words as its drawing, in the screenshots folder. When the session's turn ends,
 its result comes back as a card from that session: the window captured afresh, with the session's
-answer drawn on it when it gave one. A turn that changed nothing under the ink makes no result card,
-and the note card says the session is done. Live ink's built-in responder still answers on the
+answer drawn on it when it gave one. A turn with no answer makes no result card when nothing
+changed under the ink, or when the window is the one in front, and the note card says the session is
+done. Live ink's built-in responder still answers on the
 window.
 
 Windows move, scroll, get minimized and close, and a request queued behind another turn kept the

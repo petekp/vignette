@@ -36,7 +36,7 @@ nil only when the row being left is the one pointed at, so the order of two rows
 does not matter. `AnnotationController.point(at:)` turns nil into `leave`. A digit or an arrow that
 stages an option shows it `by: .key`. `editor.onPress` clears; `editor.onKey` and typing in the
 rail's field clear a key's light; so does the pointer moving more than
-`DecisionLightLayer.pointerSlop`, watched by a local event monitor only while a key's light is on.
+`DecisionLightLayer.pointerSlop`, or any drag or scroll, watched by a local event monitor only while a key's light is on.
 `openDecision` and `hideWindows` reset it.
 
 **Invariants**

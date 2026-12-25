@@ -15,35 +15,34 @@ Holds which session Send goes to for the open image. `AnnotationController.begin
 - `listed`: every client has answered for this image.
 - `replyTo`: the session this image came from. `target`: the chosen destination.
 - `picked`: the person chose the target. `isHandPick(_:)` reads it, or a target marked `.picked`, the image's unsent pick, and a Send to a hand pick sets the kept pick (the next machine). `handPick` is its address while the bar offers Send, or the unsent pick's until the target settles, and `onHandPickChanged` says when it changes: a comment that tags its agent goes there ([live-comments.md](live-comments.md)). `carried`: the target is the image before's and waits for this image's first deciding answer.
-- `offer` is derived (next machine) from `listing`. `reportOffer` calls `onOfferChanged` only when the offer changed.
+- `offer` is derived ([ToolbarOffer](#toolbaroffer-explicit-derived)) from `replyTo`, `listing` and `target`. `reportOffer` calls `onOfferChanged` only when the offer changed.
 
-A `decided` answer is one `DestinationChoice` marks as settled: complete, or any session with a `focus` (`.picked`, `.showedIt`, `.last`, `.kept`, `.app`, `.pane` or `.tab`).
+A `decided` answer is one `DestinationChoice` marks as settled: complete, or any session with a `focus` (`.picked`, `.showedIt`, `.last`, `.kept`, `.app`, `.pane` or `.tab`). One still waiting for the unsent pick, the image's last session or the kept pick to be listed is not.
 
 **Transitions**
 
-Events: `begin(replyTo:carryingTarget:)` (sent by `beginDestinations` with `carryingTarget: toolbar.model.shown`, right after `annotator.prepare`, `AppDelegate.swift`); `answered(_:)` (once per `SessionListing.deliver`); `pick(_:)` (from the target menu a turn later, `AnnotatorToolbar+TargetPick.swift`).
+Events: `begin(replyTo:carryingTarget:unsentPick:)` (sent by `beginDestinations` with `carryingTarget: toolbar.model.shown`, right after `annotator.prepare`, `AppDelegate+Annotator.swift`); `answered(_:)` (once per `SessionListing.deliver`); `pick(_:)` (from `AnnotatorToolbar.choose` in `AnnotatorToolbar+TargetPick.swift`: the target menu, a turn later, or an `@` pick).
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `begin(carryingTarget: false)`, `target == nil`, or the image has an unsent pick | `replyTo` set; `listed`, `picked`, `carried` false; `listing` is `nothingListed`; `target` cleared | — |
-| `target != nil`, not carried | `begin(carryingTarget: true)`, no unsent pick | `carried = true`; `listing`, `target` kept; `listed`, `picked` false | — |
+| `target != nil` | `begin(carryingTarget: true)`, no unsent pick | `carried = true`; `listing`, `target` kept; `listed`, `picked` false | — |
 | any | `answered`, complete, or `listing` is not complete | the answer replaces `listing` (`DestinationChoice.replacesList`); then the rows below | — |
 | `listing.complete` | `answered`, not complete | `listing` kept; `listed` false; then the rows below | — |
 | carried | `answered`, not decided | `target` refreshed from the answer if same id; stays carried | — |
 | carried | `answered`, decided | `carried = false`; `target = answer.pick` (may be nil) | — |
 | not picked, not carried, `target == nil` | `answered`, decided | `target = answer.pick` | — |
-| not picked, not carried, target set | `answered` | target kept, unless the answer is complete, the target is absent from it (`gone`) and the answer is decided: then `target = answer.pick` | — |
+| not picked, not carried, target set | `answered` | target kept, unless the answer is complete, the target is absent from it (`gone`) and the answer is decided: then `target = answer.pick`. An `asksForPick` answer keeps the unsent pick as the target while the person writes the message | — |
 | picked | `answered` | `listed` updates, `listing` as above; `target` only refreshed to the object with the same id, never replaced | — |
 | any | `pick(d)` | `target = d`, `picked = true`, `carried = false`. No check that `d` is in a list | — |
 
 **Invariants**
 
 - The target settles once, then changes only when its session is gone from a complete list (doc comment). A nil `pick` leaves `target == nil`, so the next decided answer settles it. Checked by: `ToolbarOfferTests.testTheTargetSettlesOnHerdrsFocusAndStaysWhenCodexAnswersLater`, `testWithNoFocusTheTargetIsTheSessionUsedLastAndIsReplacedOnlyWhenItIsGone`. A failed Codex listing can break it ([toolbar-2](plausible-findings-run-to-toolbar.md#toolbar-2)).
-- A pick stays even when the list no longer has it. Checked by: the same two tests.
+- A pick stays even when the list no longer has it. Checked by: the first of those tests.
 - A swap keeps the old target until this image's first deciding answer. Checked by: `ToolbarOfferTests.testASwapKeepsTheTargetOnTheBarUntilTheNextImagesSettles`.
-- Reply stays Send until the whole list answers. Checked by: the same test.
+- With a complete carried list, a reply to a Claude Code session that list lacks stays Send until this image's whole list answers. Checked by: the same test.
 - A complete list in the menu is never replaced by an incomplete answer, the image before's included. Checked by: the same test.
-- A carried target still exists. Checked by: nothing.
 
 **Late and concurrent answers**
 
@@ -55,7 +54,7 @@ Events: `begin(replyTo:carryingTarget:)` (sent by `beginDestinations` with `carr
 
 Owner: `AnnotationController.keptPick`, driven in `AnnotationController+Send.swift`. The window is `DestinationChoice.KeptPick.lasts`. Tests: `DestinationChoiceTests` (the tests named for the kept pick); `ToolbarOfferTests.testOnlyTheTargetPickedInTheMenuIsAHandPick`, `testAKeptPickSettlesASwappedBarWithoutShowingAnotherSessionFirst`.
 
-The session Send starts on after the person picked it in the target's menu and sent to it. It spans openings and lives in memory only.
+The session Send starts on after the person picked it by hand, in the target's menu or with an `@`, and sent to it. It spans openings and lives in memory only.
 
 **States**: none (`keptPick == nil`); kept (`session`, `sentAt`).
 
@@ -75,7 +74,7 @@ The session Send starts on after the person picked it in the target's menu and s
 - A pick that is never sent keeps nothing. Checked by: `DestinationChoiceTests.testOnlyASendToAHandPickOrToTheKeptPickKeepsIt`, `ToolbarOfferTests.testOnlyTheTargetPickedInTheMenuIsAHandPick`.
 - A Reply neither sets, refreshes nor ends it. Checked by: the first of those for set and refresh; nothing ends it but time and `keptIsGone`.
 - A listing that failed does not end it: `keptIsGone` needs the kept session's agent to have listed some session. Checked by: `testAnAgentThatListedNoSessionDoesNotEndTheKeptPick`. A Codex listing that times out takes 8 s, and the target waits for it only when the kept Codex list lacks the thread.
-- Until the kept session is listed, or every client has answered afresh, no other session settles the target. Checked by: `testSendSettlesOnNothingElseUntilTheKeptPickIsListedOrEveryClientHasAnsweredAfresh`, `testAKeptPickSettlesASwappedBarWithoutShowingAnotherSessionFirst`.
+- Until the kept session is listed, or every client has answered afresh, no session but the image's unsent pick settles the target. Checked by: `testSendSettlesOnNothingElseUntilTheKeptPickIsListedOrEveryClientHasAnsweredAfresh`, `testAKeptPickSettlesASwappedBarWithoutShowingAnotherSessionFirst`.
 
 **Late and concurrent answers**
 
@@ -104,11 +103,7 @@ The offer is recomputed whenever `replyTo`, `listing` or `target` changes. `Tool
 
 **Invariants**
 
-- Return never sends to a session Vignette picked (`ToolbarOffer.finishes`). Checked by: `ToolbarOfferTests.testEachOfferSaysWhatReturnAndCmdReturnDo`.
-
-**Late and concurrent answers**
-
-- None of its own. It follows `Model`.
+- Return never sends to a session Vignette picked (`ToolbarOffer.finishes`) until the person presses or types in the message field (`Model.fieldReturn`). Checked by: `ToolbarOfferTests.testEachOfferSaysWhatReturnAndCmdReturnDo`, `testAFieldThatTookTheKeysOnItsOwnSendsOnlyOnceSomethingIsTypedOrASessionIsPicked`.
 
 ### Send progress: sending, failure (implicit)
 
@@ -122,30 +117,24 @@ Tracks one Send press from the bar to the stored request. `sendDrawing` (`AppDel
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| idle or notSent | press (button, Cmd+Return, Space on the action, field Return: `AnnotatorToolbarView+Controls.swift`) | — | `onSend` calls `editor.send(to:)` (`AnnotationController.swift`). The core emits `.send(drawing, to: destination)` only while open, and a key's send with `to: nil`. `editor.onSend` uses that destination, else `offer.destination`, then `sendDrawing` sets `sending = true`, which clears `failure` ([toolbar-1](plausible-findings-run-to-toolbar.md#toolbar-1)) |
+| idle or notSent | press (the button, Space on the action, Cmd+Return or Return in the field: `AnnotatorToolbar.sendFromMessage`; a key on the image: the editor) | — | `onSend` calls `editor.send(to:)` (`AnnotationController.swift`). The core emits `.send(drawing, to: destination)` only while open, and a key's send with `to: nil`. `editor.onSend` uses that destination, else `offer.destination`, then `sendDrawing` sets `sending = true`, which clears `failure` ([toolbar-1](plausible-findings-run-to-toolbar.md#toolbar-1)) |
 | idle or notSent | Return, no message, drawing as sent | as Done (`nothingToReply`) | — |
-| sending | press | refused at every entry (`!model.sending` in `sendDrawing`) | — |
+| sending | press | refused at every entry (`!annotator.sending` in `sendDrawing`) | — |
 | sending | render fails, or `requests.send` throws | notSent: `sending = false`, `failure = reason`, `failures += 1` (`sendFailed`) | — |
 | sending | render answers for an ended opening | dropped by the `opening` guard; `sending` untouched | next `prepare` resets |
-| sending | request stored | stays sending until the bar leaves | next `prepare` calls `resetSend` (from `AnnotationController.swift`) |
+| sending | request stored | stays sending until the bar leaves | next `prepare` calls `resetSend` (from `AnnotationController+Opening.swift`) |
 
 **Invariants**
 
-- `sending` stays on from the press until the bar has left, and `prepare` resets it. Checked by: `prepare` at `AnnotationController.swift`.
 - A press the editor ignored leaves nothing for the next image. Held by the destination travelling in the input, with no flag outside the core; `EditorCoreSendTests` checks the core's side only ([toolbar-1](plausible-findings-run-to-toolbar.md#toolbar-1)).
-
-**Late and concurrent answers**
-
-- A rendering that answers after its opening ended, and a second press while sending: as above.
-- Esc during the render: the opening ends, so the same guard drops the answer.
 
 ### Bar presence: shown, hideGeneration, sliding (implicit)
 
-Owner: `AnnotatorToolbar.swift` (`hideGeneration`). Tests: none (needs `NSPanel`).
+Owner: `AnnotatorToolbar.swift` (`hideGeneration`) and `AnnotatorToolbar+Placing.swift`. Tests: `AnnotatorToolbarFollowTests`, for `follow` against `place`.
 
 Whether the bar's panel is on screen, and when it fades out. `prepare` calls `place`, `AnnotationController.show` calls `show`, and `hideWindows` calls `hideSoon`.
 
-**States**: the properties `Model.shown`, `sliding`, `placedBelow`, `slideX` and `slideY`, `hideGeneration`, and `panel.isVisible`. Together:
+**States**: the properties `Model.shown`, `sliding`, `placedBelow`, `slideX` and `slideY`, `carried`, `hideGeneration`, and `panel.isVisible`. Together:
 - absent: panel out, `shown == false`.
 - entering: panel in, `shown` false until the next turn.
 - up: `shown == true`.
@@ -154,7 +143,7 @@ Whether the bar's panel is on screen, and when it fades out. `prepare` calls `pl
 
 **Transitions**
 
-Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `refit()` (from SwiftUI `onWidth`).
+Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `refit()` (from SwiftUI `onWidth`), `follow(top:center:fitted:)` (a zoom or re-fit).
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
@@ -166,7 +155,8 @@ Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `refit()` (from S
 | fading | `place` | fading; `shown` stays false | cancels the orderOut; content stays hidden until `show()` |
 | fading | `show` | up | cancels the orderOut |
 | fading | timer, generation unchanged | absent | `orderOut` |
-| up or fading | `refit` | — | next turn `position(slide: sliding)` if `shown || !panel.isVisible`; a bar on its way out is left alone |
+| any | `refit` | — | next turn `position(slide: sliding)` if `shown || !panel.isVisible`; a bar on its way out is left alone |
+| any, `fitted` the frame `place` was given | `follow` to a new point | — | `sliding = false`, springs stopped, the panel moved there at once; `carried` holds the point, nil at the bar's place |
 
 **Invariants**
 
@@ -174,7 +164,6 @@ Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `refit()` (from S
 
 **Late and concurrent answers**
 
-- A deferred `hide` or orderOut after a newer event: dropped by the generation compare.
 - `show()`'s deferred `shown = true` has no generation check. It is safe today because `hide()` can only run from a `hideSoon` queued after `show()`.
 
 ### Keyboard focus: focus, keyed, tookKeysOnOpen, toolLetter, heldLetter (implicit)
@@ -183,7 +172,7 @@ Owner: `Model.focus` (`AnnotatorToolbar+Model.swift`), `keyed`, `tookKeysOnOpen`
 
 Decides whether the bar's panel or the editor has the keys. Only a press on the message field or an explicit ask lets the panel take them.
 
-**States**: the panel is key or not (`panel.isKeyWindow`, mirrored by `keyed` through `didBecomeKey` and `didResignKey`). `focus` is nil, a tool (Space on the Comment tool while it is the active tool, with pins, opens the menu of pins a turn later, `docs/rules/annotator-toolbar.md`), copy, the target, an action, or `.message`. `tookKeysOnOpen` says the field got the keys without a press.
+**States**: the message field's panel is key or not (`fieldPanel.isKeyWindow`, the rail's while the card asks a question, mirrored by `keyed` through `didBecomeKey` and `didResignKey`). `focus` is nil, a tool, copy, the target, an action, or `.message`. `tookKeysOnOpen` says the field took the keys on its own, as the image opened or for an `@` typed on the image.
 
 **Transitions**
 
@@ -191,13 +180,15 @@ Decides whether the bar's panel or the editor has the keys. Only a press on the 
 |---|---|---|---|
 | any | `didBecomeKey` | `keyed = true`, `focus = .message` | whatever made the panel key |
 | any | `didResignKey` | `keyed = false`, `tookKeysOnOpen = false`, `caretOnFocus = nil`; `focus = nil` if it was `.message` | `makeFirstResponder(nil)` |
-| any | `begin` | `imageNumber += 1`, `focus = nil`, `tookKeysOnOpen = false`, `toolLetter` reset | `keyed` and `panel.isKeyWindow` untouched; `message` stays as `restore` set it when the image opened |
+| any | `begin` | `imageNumber += 1`, `focus = nil`, `tookKeysOnOpen = false`, `typedAt = false`, `toolLetter` reset | `keyed` and `panel.isKeyWindow` untouched; `message` stays as `restore` set it when the image opened |
 | any | `restore(message:)` (`AnnotationController.open`) | `message` and `messageOnOpen` set to the words stored for the image, or "" | the controller's `storedWords` set, so they are not written back |
 | bar shown, a field on it | a pick in the target's menu or after an `@` (`typeInMessage`, `AnnotatorToolbar+Focus.swift`) | `tookKeysOnOpen = false` (`Model.pick`); `focus = .message` | the controller's `editorUntouched = false` first; the panel takes the keys |
 | panel not key | `typeOnOpen` (`AnnotatorToolbar+Focus.swift`, from `offerTyping`) | `focus = .message`, `tookKeysOnOpen = true` if the panel became key, else `focus = nil` | false when it did not: logs, and `editorUntouched` stays, so a later offer tries again |
 | panel already key | `typeOnOpen` | — | refused |
-| panel key | Cmd+W, Cmd+Plus, Cmd+Minus, Cmd+0; Cmd+C in an empty field, nothing being composed; Cmd+Z and Shift+Cmd+Z, nothing being composed | — | `FieldCommand`: the window's close, the zoom, the drawing copied, or the editor's undo and redo; other Command keys go to the field |
-| any | Tab, Shift+Tab (`move`); Space (`activate`); M or P (`focusMessage`); press (`onPress`); `keyDown` | `focus` moves | — |
+| panel not key | an `@` typed on the image, once the bar has a target and a message field (`keyOnImage`) | `focus = .message`, `tookKeysOnOpen = true` | the waiting keys are typed into the field |
+| panel key | Cmd+W, Cmd+Plus, Cmd+Minus, Cmd+0; Cmd+C in an empty field, nothing being composed; Cmd+Z and Shift+Cmd+Z, nothing being composed | — | `FieldCommand`: the window's close, the zoom, the drawing copied, or the editor's undo and redo; other Command keys but Cmd+Return go to the field |
+| any | Tab, Shift+Tab (`move`); M or P (`focusMessage`); press (`onPress`) | `focus` moves or clears | — |
+| a control focused | Space (`pressFocused`) | — | presses the control |
 
 **Invariants**
 
@@ -205,7 +196,7 @@ Decides whether the bar's panel or the editor has the keys. Only a press on the 
 
 **Late and concurrent answers**
 
-- `offerTyping` gives the field the keys at most once per image (`editorUntouched`), and not after a pick. `tookKeysOnOpen` is cleared on resign and by a pick.
+- `offerTyping` gives the field the keys at most once per image (`editorUntouched`), and not after a pick.
 
 ### HeldToolLetter (explicit)
 
@@ -227,8 +218,4 @@ Holds a tool letter typed first on an untouched field, until the next key shows 
 
 **Invariants**
 
-- `heldLetter` (toolbar) and `toolBefore` (model) agree where it matters. `begin` resets `toolLetter` but not `heldLetter` (`AnnotatorToolbar.swift`), and a stale `heldLetter` is read only after a `hold` sets it again. Checked by: `testAToolLetterTypedFirstPicksItsToolUntilAWordShowsItBeganOne`.
-
-**Late and concurrent answers**
-
-- None.
+- `heldLetter` (toolbar) and `toolBefore` (model) agree where it matters. `begin` resets `toolLetter` but not `heldLetter` (`AnnotatorToolbar+Model.swift`), and a stale `heldLetter` is read only after a `hold` sets it again. Checked by: nothing.

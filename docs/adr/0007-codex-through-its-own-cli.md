@@ -3,7 +3,7 @@
 Vignette sends to Codex with `codex queue --thread <uuid>`, passing the image as a path. It lists
 threads by starting a short-lived, read-only `codex app-server` of its own. Codex keeps its threads
 on disk, so that server answers for every session, the Codex app's included. There are no
-configured endpoints, no remote sessions and no long-running connection. A send to a thread that
+configured endpoints, no remote sessions and, for sends, no long-running connection. A send to a thread that
 no Codex engine has open is stored by Codex and reported as queued.
 
 ## Considered options

@@ -1,6 +1,6 @@
 # Vignette watches macOS's screenshots folder and replaces Apple's thumbnail
 
-Vignette never captures. macOS's own shortcuts capture, and Vignette watches the folder macOS saves
+macOS's own shortcuts capture, and Vignette watches the folder macOS saves
 to, following macOS when that folder changes, so a Mac keeps one save location and one set of
 capture shortcuts. Apple's floating thumbnail holds the file back for about 5.6 s, so a paste right
 after a capture pasted what was on the clipboard before. First launch therefore turns the thumbnail

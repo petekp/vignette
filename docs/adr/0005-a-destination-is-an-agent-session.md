@@ -2,7 +2,7 @@
 
 Send addresses the conversation itself: a Codex thread by its UUID, and a Claude Code session by
 its session id. A pane can show different sessions over time, so a send addressed to a pane can
-reach the wrong conversation. A terminal host such as herdr only says which session has the focus.
+reach the wrong conversation. A terminal host such as herdr never carries a send.
 
 ## Considered options
 

@@ -30,12 +30,11 @@ The session menu lists no Antigravity conversations, which is what it shows when
 Claude Code and Codex are unaffected.
 
 The vignette skill goes into Antigravity with `agy plugin install`, and its agent pushes cards
-with `agent=antigravity&session=$ANTIGRAVITY_CONVERSATION_ID`. `docs/rules/send.md` and
-`docs/rules/agent-plugin.md` have the rules.
+with `agent=antigravity&session=$ANTIGRAVITY_CONVERSATION_ID`. `docs/rules/agent-plugin.md` has the plugin's rules.
 
 ## What was weighed
 
-- Waiting for a documented way in. None is announced. The hub file is what Antigravity's own
+- Waiting for a documented way in. None is announced. The hub file holds what Antigravity's own
   `agentapi` is given when the app starts a tool, so Vignette reads what Google's own tools use.
 - Running `agentapi` for everything. It sends but does not list, and it exits 0 for an id no
   conversation has, so the listing and the check before a send need the service anyway.

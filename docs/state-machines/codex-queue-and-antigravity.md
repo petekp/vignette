@@ -12,7 +12,7 @@ One queued line's watch, from the send's answer until Codex takes the line. It i
 
 **States**: `line` and `queued` (set once); `shown`, the reason the card shows, nil while it says Sent; `nothingSince`, since when the looks have seen nothing holding the line; `loggedUnread`; `withdrawing`, which only the driver sets and reads. `init` sets `nothingSince = queued`.
 
-**Input**: one `QueuedLine.State` per look, from `CodexConnection.look`. The line still in `thread/queue/list` is `held`, with a `Hold` from `Hold.of(RolloutEnd, loaded:)`: a stopped last turn is `stopped`; otherwise a thread no engine has open is `notOpen`; an open one is `turnRunning`, `question`, or `nothing` for an ended turn or none read. A queue refusal that says archived is `held(.archived)`; one that says the thread is missing (`isMissing`) is `threadGone`. A line gone from the queue is `taken` when the rollout holds the request's id, or when the look carries no text; it is `removed` when the rollout lacks the id. Anything else is `unread`: no answer, another refusal, a queue longer than `AppServer.queueLimit` without the line, no rollout named, a rollout that cannot be read or is compressed, no `codex` binary, or a client with no queue.
+**Input**: one `QueuedLine.State` per look, from `CodexConnection.look`. The line still in `thread/queue/list` is `held`, with a `Hold` from `Hold.of(RolloutEnd, loaded:)`: a stopped last turn is `stopped`; otherwise a thread no engine has open is `notOpen`; an open one is `turnRunning`, `question`, or `nothing` for an ended turn or none read. A queue refusal that says archived is `held(.archived)`; one that says the thread is missing (`isMissing`) is `threadGone`. A line gone from the queue is `taken` when the rollout holds the text the look carries (the request's id, or for a comment its first pin's), or when the look carries no text; it is `removed` when the rollout lacks that text. Anything else is `unread`: no answer, another refusal, a queue longer than `AppServer.queueLimit` without the line, no rollout named, a rollout that cannot be read or is compressed, no `codex` binary, or a client with no queue.
 
 **Transitions** (`look(_:at:)`)
 
@@ -69,7 +69,7 @@ Runs one `QueueWatch` per Send request whose line Codex holds, and redraws the c
 - An answer applies only to its own watch: every hop compares `queueWatches[id]?.line` with the line it carried. Checked by: the guards in `look`, `looked` and `withdrew`; `testAClearEndsTheWatch`.
 - While a withdrawal runs, a look's answer is not read, so the person's own delete never reads as removed in Codex. Checked by: the `withdrawing` guard in `looked`. No test answers a look during a withdrawal.
 - One look is scheduled or running per watch. Checked by: `testDontSendOnALineTheSessionAlreadyTookOrCouldNotRemoveKeepsTheRequest`, after a refused Don't send.
-- A clear leaves the line in Codex's queue, and only Don't send takes it out. Checked by: `clear`, which has no withdrawal. No test asserts that a clear withdraws nothing; `testDontSendTakesAQueuedLineOutAndClearsItsRequest` shows a withdrawal on Don't send.
+- A clear leaves the line in Codex's queue, and only Don't send takes it out. Checked by: `clear`, which has no withdrawal. No test asserts that a clear withdraws nothing.
 - Don't send takes out only the line of the send the tab names. Checked by: `testDontSendTakesOutOnlyTheLineOfTheSendTheCardShows`, `testDontSendTakesOutTheLineOfTheSessionTheTabNamesWhenAnswersCameBackOutOfOrder`, `testDontSendOnASendInItsGraceLeavesAnEarlierQueuedLineAndDeletingTheFileLeavesItToo`.
 
 **Late and concurrent answers**
@@ -101,7 +101,7 @@ An answer (`AntigravityServer.Answer`) is `ok`, `refused` with a status, or `unr
 | any | the listing gets no answer or a server error | — | `[antigravity] list failed: …; kept <n>`; answers the last listing's conversations, then each of `ids` read before, all without run state, and makes no further call |
 | any | the listing is refused otherwise, or answers no list | — | `[antigravity] list failed`; answers none; `LastRead` is unchanged |
 
-The answer then drops archived conversations and those with a `parentID`, and makes each an `AgentDestination`, placed by its project file (`AntigravityServer.project`), read once per project per call when the file parses, and again for each conversation when it does not.
+The answer then drops archived conversations and those with a `parentID`, and makes each an `AgentDestination`, placed by its project file (`AntigravityServer.project`).
 
 **Invariants**
 
@@ -141,7 +141,7 @@ Takes one line for a conversation, on a pool thread through the protocol's defau
 | running | a non-zero exit | `notSubmitted(.sendFailed)` | its output, quoted |
 | running | exit 0 | `accepted` | — |
 
-`turn(of:)` finds the hub and calls `GetConversation` afresh. `RUN_STATE_RUNNING` and `RUN_STATE_CANCELLING` read busy, `RUN_STATE_IDLE` idle, and anything else or any failure nil. `reportsTurns` is true, so a pin comment's turn watch ([live-comments](live-comments.md#a-delivery-implicit)) and live ink's `NoteCardWait` ([live-ink-responders-and-notes](live-ink-responders-and-notes.md)) read it.
+`turn(of:)` finds the hub and calls `GetConversation` afresh. `RUN_STATE_RUNNING` and `RUN_STATE_CANCELLING` read busy, `RUN_STATE_IDLE` idle, and anything else or any failure nil. `reportsTurns` is true, so a pin comment's turn watch ([live-comments](live-comments.md#a-delivery-implicit)) and live ink's `NoteCardWait` ([live-ink-note-cards](live-ink-note-cards.md#notecardwait-explicit)) read it.
 
 **Invariants**
 

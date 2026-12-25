@@ -29,17 +29,17 @@ Effects: `holdKeys`, `takeKeys(.current | .card(id))`, `releaseKeys`, `restoreFo
 |---|---|---|---|
 | `listing` | `cardsShown` | unchanged; `stackOnLanding = false` | — (ignored) |
 | not `listing` | `cardsShown` | `.thumbnails`; `stackOnLanding = false` | `releaseKeys` (also downgrades a `.stack`) |
-| not a stack | `shortcut` | unchanged; `listing = true` | `holdKeys`, `closeEditor` if `editorOpen`, `listRecent` |
+| not a stack | `shortcut` | unchanged; `listing = true`; `stackOnLanding = false` | `holdKeys`, `closeEditor` if `editorOpen`, `listRecent` |
 | `.stack(recent: true)`, or `.stack(false)` with `editorOpen` | `shortcut` | `.hidden` | `releaseKeys`, `slideOut` |
 | `.stack(false)`, no editor | `shortcut` | unchanged; `listing = true` | `holdKeys`, `listRecent` |
-| any | `listed(found)` | `listing = false`; `.stack(true)` if `found` | `takeKeys(.current)` unless `editorOpen`; `releaseKeys` if not a stack and not `found` |
+| any | `listed(found)` | `listing = false`; `.stack(true)` if `found` | `releaseKeys` alone if not a stack and not `found`; otherwise `takeKeys(.current)` unless `editorOpen` |
 | `.thumbnails`, no editor | `selected` | `.stack(false)` | `takeKeys(.current)` |
 | other | `selected` | — | — (ignored) |
 | any | `editorOpened` | `editorOpen = true`; `stackOnLanding = false` | `releaseKeys` |
 | any | `editorClosed(e)` | `editorOpen = false`; `stackOnLanding = (e == .back && mode == .thumbnails)` | `restoreFocus` when `e` is non-nil and not `.shortcut`; else — |
 | `.thumbnails`, `stackOnLanding`, no editor, `others` | `cardLanded` | `.stack(false)` | `takeKeys(.card(id))` |
 | `isKeyed` | `cardLanded` | — | `takeKeys(.card(id))` |
-| other | `cardLanded` | — | — |
+| other | `cardLanded` | `stackOnLanding = false` | — |
 | not `.hidden` | `dismiss` | `.hidden`; `stackOnLanding = false` | `releaseKeys`, `slideOut(reason)` |
 | `.hidden` | `dismiss` | — | — (ignored) |
 | `.hidden` | `slidOut` | — | `restoreFocus` |
@@ -47,7 +47,7 @@ Effects: `holdKeys`, `takeKeys(.current | .card(id))`, `releaseKeys`, `restoreFo
 
 **Invariants**
 
-- The backdrop and the click-outside watch exist exactly while `isStack`. Checked by: construction at `CornerKeys.swift` (rule stated at `CornerPresentation.swift`, `CornerKeys.swift`). No test builds `CornerKeys`, which needs panels.
+- The backdrop and the click-outside watch exist exactly while `isStack`. Checked by: construction in `CornerKeys.send`. No test asserts it.
 - The panel accepts keys only as the keyed stack, or while `listing`, or while the shortcut closes the editor. Checked by: `testRandomSequencesKeepTheKeysWithTheStack`.
 - `takeKeys` is emitted only once the editor is closed. Checked by: the same test.
 - `cardsShown`, `editorClosed(nil)`, `slidOut` and `dismiss` never give the corner the keys. Checked by: the same test.
@@ -58,7 +58,7 @@ Effects: `holdKeys`, `takeKeys(.current | .card(id))`, `releaseKeys`, `restoreFo
 
 **Late and concurrent answers**
 
-- Events sent inside effects (`present` sends `cardsShown`, `openRecent` sends `listed`, the run sends `editorClosed`): `EventHold` queues them and runs them in order after the current event, `CornerKeys.swift` (`EventHold` is at `AnnotationRun.swift`).
+- Events sent inside effects (`present` sends `cardsShown`, `openRecent` sends `listed`, the run sends `editorClosed`): `EventHold` queues them and runs them in order after the current event.
 - `cardsShown` inside the shortcut's own `listRecent`: ignored by `guard !listing`, `CornerPresentation.swift`.
 - A second shortcut during a listing: cannot interleave. `openRecent` always sends `listed` in the same drain, which resets `listing`.
 - `listed` while a zoomed editor is still closing: `takeKeys` is skipped (`CornerPresentation.swift`); the card landing takes the keys later (`cardLanded`, `isKeyed`).
@@ -76,7 +76,7 @@ Runs the reducer's effects on the panel, the backdrop and the click-outside watc
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `holdKeys` | `heldPanelUp = !panel.isVisible` | `orderFrontRegardless` if the panel was down; `acceptsKeys = true`; `makeKey` |
+| any | `holdKeys` | `heldPanelUp = !panel.isVisible`; `heldAt` set | `orderFrontRegardless` if the panel was down; `acceptsKeys = true`; `makeKey` |
 | any | `takeKeys` | `heldAt` cleared | `acceptsKeys = true`; `makeKey`; one retry after 0.1 s |
 | any | `releaseKeys` | `heldPanelUp`, `heldAt` cleared | `acceptsKeys = false`; resign key; `orderOut` if `heldPanelUp` |
 | any | `listed(found: true)` | `heldPanelUp = false`, before the reducer runs | a panel brought up for the listing stays once cards fill it |
@@ -92,7 +92,7 @@ Runs the reducer's effects on the panel, the backdrop and the click-outside watc
 
 ### Panel visibility and dismissal in ThumbnailController (implicit)
 
-Owner: `ThumbnailController.swift` and. Tests: none.
+Owner: `ThumbnailController.swift`. Tests: `PeelStackTests.testTheStackClosesOnceItsLastSheetsHaveLifted`, `testClosingTheStackPartwayLeavesNoSheet`, `testAStackReopenedAsItsGapsCloseStandsWhereItBelongs`.
 
 Decides when the panel is on screen, when cards slide out, and when a slide-out is cancelled. Driven by `show`, the shortcut, dismissals and the annotation run.
 
@@ -106,17 +106,16 @@ Decides when the panel is on screen, when cards slide out, and when a slide-out 
 | `visible` | `show` | card inserted through `insert` | `shiftUp` when the column is non-empty and the entrance is `.slide`; else plain insert; then `leaveCorner` |
 | not `visible` | `dismiss(by:)` | — | — (guard) |
 | `visible` | `dismiss(by:)` | `slideOut`: `visible = false`; bumps `dismissGeneration`; ends forming flights; flies every card still flying home to its slot's place off the screen; records the annotator's card in `leavingWithColumn`; `model.slidingOut = true`; `offscreen = all cards` | after the slide: if the generation is unchanged and still `!visible`: `orderOut`, remove all cards, clear selection, `outCards`, forming and scroll, `pinnedDisplay = nil`, send `slidOut` |
-| sliding out | `present` | the slide-out is reversed; cards turn around | `dismissGeneration` bumped, so the removal skips |
+| sliding out | `present` | the slide-out is reversed: the same cards turn around, and any other set replaces the column | `dismissGeneration` bumped, so the removal skips |
 | lone card in the editor | `takeOutOfPanel` | card removed; if the column is now empty, `visible = false` | `panel.orderOut`; mode stays `.thumbnails` |
 
 **Invariants**
 
-- A slide-out's removal runs only if `dismissGeneration == gen && !visible`. Checked by: the guard at `ThumbnailController.swift`; no test.
+- A slide-out's removal runs only if `dismissGeneration == gen && !visible`. Checked by: the guard in `slideOut`; `PeelStackTests.testAStackReopenedAsItsGapsCloseStandsWhereItBelongs`.
 - After a `slidOut` that finds `mode == .hidden`, focus goes back. Checked by: `CornerPresentationTests.testTheFocusGoesBackOnceTheColumnHasSlidOut`, for the reducer only. The controller path skips `slidOut` when the generation was bumped ([corner-6](plausible-findings-run-to-toolbar.md#corner-6)).
 
 **Late and concurrent answers**
 
-- The slide-out removal: generation check.
 - The shrink after a removal: `shrinkGeneration` check.
 - `present` keeps cards the new column still shows (`kept`).
 - The `offscreen = []` clear is guarded by `visible`.
@@ -133,7 +132,7 @@ Takes lone thumbnails off screen after a delay.
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `leaveCorner(after:)` from `show`, `post`, `cancelled`, `returnCard`'s arrival | newest call sets the time | — |
+| any | `leaveCorner(after:)` from `show`, a `show` call's `place`, `post`, `cancelled`, `awaitingPerson`, `returnCard`'s arrival | newest call sets the time | — |
 | `!leavesOnItsOwn` | `leaveCorner(after:)` | — | not armed (guard) |
 | armed | fires, `hoveredCard != nil` or `run.isActive` or a send awaits an answer | re-armed for 1.5 s | — |
 | armed | fires, none of those | — | `dismiss(.timeout)` (no-op when `!visible`) |
@@ -144,18 +143,15 @@ Takes lone thumbnails off screen after a delay.
 - The newest `leaveCorner` call sets the time, and no timer runs while the stack is up. Checked by: nothing (a code comment says so).
 - `leavesOnItsOwn` going false invalidates the timer but going true again does not re-arm it. ([corner-5](plausible-findings-run-to-toolbar.md#corner-5))
 
-**Late and concurrent answers**
-
-- The corner becoming the stack invalidates the timer; the editor-open guard re-arms instead of dismissing.
-
 ### Shown state and the waiting `show` calls (implicit)
 
 Owner: `ThumbnailController+Show.swift`, with the state in `StackModel.shown`, `StackModel.dimsUnshown`
 and `StackModel.openedShown`, the waiting calls in `ShowQueue` (`Shown.swift`). Tests: `StackModelTests.testTheOverflowKeepsTheCardsInTheEditorInAStitchAndShownByAnAgent`,
 `testACardThatLeavesTakesItsShownNoticeAndTheDimWithIt`, `CardNoticesTests.testAShownNoticeStaysUntilItsShownStateEndsAndTheEndTakesNoNewerNotice`.
 
-`vignette://show` points the person at screenshots already in the folder. Each card it names gets a
-shown state and the `shown` notice, and the corner's other cards dim.
+`vignette://show` points the person at screenshots already in the folder. Each card a call with
+`agent=`, `marks=` or `pins=` names gets a shown state and the `shown` notice, and the corner's other
+cards dim. A call with none of these only brings its cards up.
 
 **States**: per card, `shown[card.id]` set or nil. `dimsUnshown`, with `dimTimer`. `openedShown`,
 the opening and the session that showed its card. `showQueue`, the calls waiting, with `showWait`,
@@ -165,12 +161,12 @@ a 0.1 s timer that looks again. Marks and pins a call brings are written before 
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| `handInCorner` nil | a call | each named card's `shown` set; `dimsUnshown` true | cards come up or join; `shown` notice posted; `leaveCorner(after: 2 × thumbnailSeconds)`; one announcement; `[show] ok` |
+| `handInCorner` nil | a call | `shown` set on each named card not in the editor; `dimsUnshown` true | cards come up or join; `shown` notice posted; `leaveCorner(after: 2 × thumbnailSeconds)`; one announcement; `[show] ok` |
 | `handInCorner` names a gesture | a call | call added to `showQueue` | `[show] waits for <reason>`; `showWait` armed |
 | calls waiting | `showWait` fires with the hand gone | `showQueue` emptied | each call placed in order |
 | card's `shown` set | a later call names it | `shown` replaced | `[show] ended … by=replaced`; new notice |
 | card's `shown` set | `removeCards` takes the card | `shown` nil; `dimsUnshown` false when none is left | `unshown` posted; `[show] ended … by=left` |
-| card's `shown` set | `perform(.prepare)` opens the card | `shown` nil; `openedShown` set when it named a session | `unshown` posted; `[show] ended … by=opened` |
+| card's `shown` set | `perform(.prepare)` opens the card | `shown` nil; `dimsUnshown` false when none is left; `openedShown` set when it named a session | `unshown` posted; `[show] ended … by=opened` |
 | `dimsUnshown` true | `dimTimer` fires | `dimsUnshown` false | the dim fades out |
 
 **Invariants**

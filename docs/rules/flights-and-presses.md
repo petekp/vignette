@@ -65,7 +65,7 @@
   so the window never keeps a shadow that is switched off. The window is at the fitted frame by then
   whatever the zoom was: `hide` springs the level back to 1 first and comes down once that has
   arrived (`AnnotationController.fitBeforeHide`). A flight's pins change size with it, from the
-  card's to the editor's, on the flight's own frames (`MarkLayers.PinGrowth`, `docs/rules/pins.md`),
+  card's to the editor's, on the flight's own frames (`MarkLayers.PinGrowth`),
   so they meet the editor's at the hand-over and need no animation of their own. Their bodies turn
   from flat to gel on the same frames (`MarkLayers+Gel.swift`), so they meet the editor's gel too.
 

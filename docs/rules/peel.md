@@ -33,14 +33,13 @@
   passing under the pointer takes the hover. The one that will land there takes it once, as the close
   starts (`closeGaps`), so a second click or key acts on it. The column's top fade stays at the panel's
   edge and the panel shrinks after the cards have moved, so the fade never cuts the top card.
-- The folder reports a deleted file a moment later, while its sheet is in the air. The stack has no such
-  card any more, so `peel` returns before it lays the column out again.
 - A sheet over a slot follows it on the column's spring as the column closes up, scrolls or narrows
   beside the annotator (`ThumbnailController.followSlots`), its width included. Whatever moves the
   column must call it, or `PeelStage.scroll`, or the sheets stay behind.
 - Whatever takes the last stuck sheet away without `PeelStage.letGo` must call `closeGaps`, as an Undo does.
-- Under Reduce Motion, with `ui.motion` at 0, or without Metal, the card fades where it is and the gap
-  closes with no motion. The fade scales by `Settings.fadeScale` (`docs/rules/motion.md`).
+- Under Reduce Motion or with `ui.motion` at 0, the card fades where it is and the gap closes with no
+  motion. Without Metal the card fades too, and the gap closes on its spring. The fade scales by
+  `Settings.fadeScale` (`docs/rules/motion.md`).
 
 ## No late frame
 
@@ -71,7 +70,6 @@
   refresh's frame is on its way, and none in a refresh where the gaps start to close. So an
   Undo opens its slots, starts the motion, shows the selection and builds the cards in turn
   (`ThumbnailController.reopen`). Put new work on it instead of adding to a frame that has some.
-- A refresh draws one frame, and none when nothing in it has changed. A sheet laid down while refreshes are followed waits for the next one.
 - The display links run only while a sheet is in the air or a piece waits, at the display's highest
   rate. The last frame goes with the last sheet, even while pieces wait. Half a second after the last sheet the drawing memory goes (`releaseMemory`).
   `PeelStackTests` checks that many deletes leave the GPU's memory where it started.
@@ -94,4 +92,4 @@
   cards are within a hundredth of a point of their slots, or the refresh `closeGaps` waits between lifting the cards and starting the spring. The line ends with the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and
   the line says `frames=0`, so read it only from an unlocked one.
 - The peel is right when an unlocked 120 Hz display shows no late frame in a Release build, from a
-  sheet's first moving frame until the last card rests. That has not been measured yet.
+  sheet's first moving frame until the last card rests.

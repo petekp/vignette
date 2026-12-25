@@ -11,4 +11,4 @@ it read them is part of that choice.
 - Leaving the rule off by default.
 - A skill's `allowed-tools`, which made Claude Code ask to use the skill instead.
 
-Sources: AGENTS.md, commit f773f9c.
+Sources: `docs/rules/send.md`, commit f773f9c.

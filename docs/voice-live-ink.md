@@ -19,10 +19,9 @@ The menu bar menu names the switch as the Live Ink tab does.
 | The note's placeholder, with a session as its target (`NoteContent.sendPlaceholder`) | Send to session |
 | The note's placeholder with Claude as its target, Claude's row in the target menu under its name, and setup's live ink page in place of its line about asking Claude, when Claude Code is not found (`ClaudeDriver.problem`) | Vignette couldn't find Claude Code. You can send your comments to a session. |
 | The same, when Claude Code is signed out | Claude Code isn't signed in. You can sign in by running claude in Terminal. |
-| The note's placeholder with Codex as its target, and Codex's row in the target menu, greyed out, under its name, when Codex is not found (`CodexDriver.problem`) | Vignette couldn't find Codex. You can send your comments to a session. |
-| The same, when Vignette's Codex home is not signed in (`CodexDriver.signedOut`) | Codex isn't signed in for live ink. You can sign in under Live Ink in Settings. |
-| The same, when Codex's process could not start | Vignette couldn't start Codex. |
-| The same, when the isolation check found tools | This version of Codex starts with tools, so live ink can't use it. |
+| The note's placeholder with Codex as its target, and Codex's row in the target menu, greyed out, under its name, when Vignette's Codex home is not signed in (`CodexDriver.signedOut`) | Codex isn't signed in for live ink. You can sign in under Live Ink in Settings. |
+| The same, but not greyed out, when the agent's process could not start, with Claude or Codex as the target | Vignette couldn't start Codex (or Claude Code). |
+| The same, when the agent started with tools, with Claude or Codex as the target | This version of Codex (or Claude Code) starts with tools, so live ink can't use it. |
 | The same, when Codex rejected a switch that turns its tools off (`CodexDriver.reason(forError:)`) | This version of Codex can't turn its tools off, so live ink can't use it. |
 | Added after any of the reasons above, when the other agent can answer (`LiveNotePopover.problem(of:among:)`) | *other* can answer instead. For example: This version of Codex starts with tools, so live ink can't use it. Claude can answer instead. |
 | The note's placeholder, with speech on and its permission missing (`LiveInk.speechNotice`) | Speaking needs the microphone and speech recognition. You can allow them in System Settings. |
@@ -36,17 +35,12 @@ The menu bar menu names the switch as the Live Ink tab does.
 | macOS's microphone prompt (`NSMicrophoneUsageDescription`) | Vignette hears what you say while you comment, and turns it into words on this Mac. |
 | macOS's speech recognition prompt (`NSSpeechRecognitionUsageDescription`) | Vignette turns what you say while you comment into words, on this Mac. |
 | The note's target, and its tooltip | *agent* ⌄, "*agent* answers on the screen.", or why it can't answer / *title* ⌄, whose tooltip is the row's title, its second line and its repository |
-| The target's menu | Claude, on the screen; Codex, on the screen, unless Vignette found no Codex. One that can't answer says why under its name, ending in "…" when the reason is long; its tooltip has the reason whole. Then the sessions under a heading for each repository in mixed case, "Other folders" last |
+| The target's menu | Claude, on the screen; Codex, on the screen. "Other folders" heads the sessions in no repository |
 | The search field, the first row of both target menus | Search sessions |
 | The row when what was typed matches no session | No session matches |
-| Below the five rows, in both target menus, once more than five sessions are running: one submenu per project, after a separator | The project's header text, with the number of its running sessions at its right, before the chevron |
-| A session's row in the target menus | The herdr tab's label without a leading "*repository*:", else the session's name. The row is one line. Its tooltip, under the title, has the worktree, the branch when it is not the default, and the session's goal from the inbox mod, or its name when that adds to the title. A folder with no repository shows its path from home. A row with no herdr tab and no goal shows the session's name, then its worktree, subfolder and branch. Past the width the menu measures as one line, the title ends in "…", and the tooltip has it whole |
-| The words at a row's right | working, in lower case after a green dot that glows gently, while a turn is running, else when the session was last active: now, 5 min ago, 2 hr ago, 1 day ago, 3 days ago. Continue last session shows its session's time, and New session none, since a time there would be another session's |
-| Two rows in one group with the same title | The title and, in parentheses, the first of the herdr tab, the worktree, the subfolder, the place (both, or a folder's path) and the branch that tells them apart. The tab counts only when every row has one. One row may lack any other and keeps the plain title, as the main checkout's top folder does. Else #1 and #2 by when they started |
-| The destination control in the bar | The row's title; its tooltip is the title, the second line whole, with the time the row shows at its right when the row has no herdr tab or goal or continues a session, and the repository |
 | The destination control when no session runs and some can be started (`ToolbarView.chooseSession`) | Choose a session; its tooltip: No session is running. You can continue a past one or start a new one. |
 | The destination control when a card's unsent words were for a Codex session and Codex lists none (`ToolbarView.unlistedPickTip`) | Choose a session; its tooltip: Codex didn't list the session you picked. Choose one. |
-| A project's rows when it has no running session (`SessionMenu.continueLast`, `newSession`), found by search, or in the top rows when no session runs | Continue last session / New session. The tooltip has the worktree and branch, and for Continue last session the session's name and how long ago it was used |
+| A project's rows when it has no running session (`SessionMenu.continueLast`, `newSession`), found by search, or in the top rows when no session runs | Continue last session / New session |
 | The destination control, and the note's target, once a row of a project with no running session is picked (`SessionMenu.lastSession(in:)`, `newSession(in:)`) | Last session in *project* / New session in *project*; both add the menu row's suffix in parentheses when another such row reads the same; the tooltip keeps the menu row's words |
 
 *agent* is the note's target, Claude or Codex, and *other* is the agent that is not.
@@ -77,8 +71,9 @@ Without one, they are a note beside the pin it was about, in the person's colour
 | --- | --- |
 | A session did not take the note | Not sent. Then the reason, as on a card. |
 | No Screen Recording | Live ink needs Screen Recording permission to see the screen. |
-| The capture failed | Vignette couldn't see the screen. / Vignette couldn't capture the window. |
+| The capture failed | Vignette couldn't see the screen. / Vignette couldn't capture the window. / Vignette couldn't find the window. / Vignette couldn't draw the ink into the picture. |
 | No `claude` found | Vignette couldn't find Claude Code. You can send your comments to a session. |
+| Claude Code could not start, for no reason below | Vignette couldn't start Claude Code. |
 | Claude Code is signed out | Claude Code isn't signed in. You can sign in by running claude in Terminal. |
 | The usage limit | Claude's usage limit is reached for now. |
 | No answer in 45 s | Claude took too long to answer. You can ask again. |

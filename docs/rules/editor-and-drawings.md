@@ -8,7 +8,7 @@
   and the flights. `MarkRendering.swift` is the renderer and `MarkGeometry.swift` the geometry it
   shares; `PinTeardrop.swift` is a pin's teardrop for both; `AgentMarks.swift` turns an agent's marks into a
   drawing's, `RenderingQueue.swift` runs the renderings, and `Drawings.swift` keeps the drawings on
-  disk. `docs/editor.md` says how the editor behaves.
+  disk.
 - The editor is a pure reducer and a view that decides nothing. `EditorCore.reduce` takes one
   `Input` and returns the `Effect`s to run, in order; `EditorView` turns events into inputs, runs
   those effects, and draws the core's state in one `CATransaction`. What a press hits is
@@ -19,12 +19,10 @@
   (`Input.messageChanged`), and its text view keeps no undo of its own (`allowsUndo` is off). Each
   step has a `StepName`, which the Edit menu's items take through `validateMenuItem` on the editor
   and `validateUserInterfaceItem` on the bar's panel; `MainMenu.swift` builds plain "Undo" and
-  "Redo". The history is kept in the drawing's file under `history` (`EditorHistory.fileObject`),
-  checked on read against a hash of the marks and the message it ends at, so a drawing changed by
-  another writer opens with none (ADR 0028). Agents' marks added while it is closed are one step of
-  it (`Drawings.add`). While typing, the core takes only
+  "Redo". The history is kept in the drawing's file (`docs/drawing-file.md`, ADR 0028). While typing, the core takes only
   the keys `takesKey` names and the text view gets the rest, and an input method's composition owns
-  every key until it is confirmed. A character right after a box is drawn starts a note for it
+  every key until it is confirmed. A character right after a box or an arrow
+  is drawn starts a note for it
   (`startsNote`): the core begins typing and answers `passKeysToText`, and the view replays the key
   event into the text view, so an input method or a dead key composes as usual. A tool key then is
   held (`holdKey`, `heldKeys` in the view) until the next key shows whether it began a word. The
@@ -38,16 +36,15 @@
   badge naming the agent. `TextLayout` owns the tag's geometry,
   its padding, the 18 em cap and the balanced line breaks, and its `box` is the tag, which is what a
   press hits and what is kept inside the image. The tag, the badge and the letters are drawn only by
-  the renderer (`MarkRendering.swift`, `NoteTag.draw`), with every letter filled in one pass. An
-  agent's text is set in SF Mono and a person's in SF Pro Rounded, and an agent's badge names it:
+  the renderer (`MarkRendering.swift`, `NoteTag.draw`). An
+  agent's text is set in SF Mono and a person's in SF Pro Rounded:
   every place that lays a text out takes the style from its mark (`TextStyle.forMark`), and the
   editor's `layout(_:of:)` takes the mark, so none can forget. The text being typed wraps without
   balancing, and when typing ends its view springs to the balanced lines
   (`TypingField.settle`) before the drawn note replaces it. `EditorTextView`, the text being typed,
   draws the tag with `NoteTag.draw` under its words, wraps at the layout's `wrapWidth`, and sets
   every line's baseline from `TextLayout` through its layout manager's delegate, so typing and the
-  drawn text meet within half a point. The badge's logo comes from `AgentLogos`, which rasterizes
-  the logo `Agent.logoURL(for:)` names once so any thread can draw it.
+  drawn text meet within half a point.
 - Pins, their teardrops, their popover and an area's outline have their own rules:
   `docs/rules/pins.md`.
 - `MarkLayers` is the one on-screen drawer for a drawing's marks: the editor (`EditorPicture`), a card
@@ -56,16 +53,9 @@
   `MarkLayers.textQueue` for the editor and flights and `cardQueue` for cards, so a stack of long
   texts never delays the one being edited. The bitmap is an `IOSurface`, because Core Animation
   copies a `CGImage` on the main thread at the commit that shows it and doubles its memory.
-  The copy took up to 22 ms for a text the size of the view. A bitmap is shown only while its text still
-  wants exactly that `Target` (mark, region, scale, style), so a bitmap never crosses styles, and
-  none is shown after `park()`. A text keeps at most two bitmaps, a whole and a sharper detail, the
+  The copy took up to 22 ms for a text the size of the view. A text keeps at most two bitmaps, a whole and a sharper detail, the
   one on its way included. Each owner's plan caps them: the editor's at the view's size in device
-  pixels, a card's at the part of the image the card shows at its rest size. The comments in
-  `MarkLayers+TextBitmaps.swift` and `MarksView.swift` say how bitmaps are shared between the editor and a
-  flight, restyled, and flattened on a card.
-- Opening a screenshot reads its drawing file once (`DrawingStore.restore`). A file with no
-  drawable marks or pins supplies its numbering to the new drawing. Undo checks the stored
-  values before placement. Send reads the current editor’s pins when it chooses a destination.
+  pixels, a card's at the part of the image the card shows at its rest size.
 - Drawings are owned by the app, and every write goes through `Drawings` (`Drawings.swift`, with
   `DrawingStore` for the files): one JSON file per screenshot under
   `~/Library/Application Support/<bundle id>/drawings/` (`Identity.applicationSupportURL`, which
@@ -82,22 +72,19 @@
   or a relaunch alike. The editor's hand-overs carry the field's words, and the field's own changes
   are written 0.3 s after the last one (`Drawings.keepMessage`, `[drawing] message saved` or
   `message removed`), beside the marks the file holds. `Drawings.keys` names the screenshots with
-  a drawing, marks or pins, and `Drawings.messages` those with a message; a rename, a removal and the sweep move or
+  marks, pins or a stitch's piece numbers, and `Drawings.messages` those with a message; a rename, a removal and the sweep move or
   remove both. The field holding only those words counts as untouched until something is typed
   (`Model.messageAsOpened`, `docs/rules/annotator-toolbar.md`), since the session Vignette picked
-  may not be the one they were typed for. When the field takes the keys on its own or for M or P,
-  its caret goes after the words, where AppKit would select them all. A drawing that is not empty whose screenshot is gone is not
+  may not be the one they were typed for. A drawing that is not empty whose screenshot is gone is not
   written (`[drawing] dropped <name>: its screenshot is gone`). The editor hands its drawing over
   through `Drawings.handOver`. When that write fails after the editor let go of the drawing, the
   card says "Not saved" (`Drawings.onWriteFailed`, `ThumbnailController.showNotSaved`), and after
   Done it lands without Copied. While the editor holds the drawing, the next hand-over writes it
-  again. An empty drawing that a newer build's file refuses is not reported, since nothing drawn is
-  lost. `add`, a reply's install and live ink write through `write`, which answers its caller and
+  again. `add`, a reply's install and live ink write through `write`, which answers its caller and
   puts nothing on a card. `onChange` hands each card its
   drawing, so a write reaches the card at once. `load` takes a list and reads it in one job off the
   main thread, and a stack opening reads its cards' drawings in one such job per turn and changes
-  `cards` once (`ThumbnailController.setDrawings`). A key written or removed while it was read is
-  left out of the answer, since `onChange` already said what it is. A file that does not parse is
+  `cards` once (`ThumbnailController.setDrawings`). A file that does not parse is
   set aside as `<id>.json.invalid` only by the launch scan (`DrawingStore.scan`), which runs before
   anything reads or writes a drawing. A read at any other time logs
   `[drawing] error invalid <name>: <reason>; opened without it` and leaves the file where it is.
@@ -115,12 +102,7 @@
   watcher's report of its leaving is held back (`FolderWrites.isMoving`). A file that could not move
   keeps its drawing. Quitting waits for the moves, for at most 2 s with the lines Send hands over, and
   then starts no other (`FolderWrites.stopMoves`). A launch that replaces a running copy sweeps no
-  drawing until that copy has gone, since it may still be putting a file back (`Drawings.sweepsFrom`). A file that copy
-  puts back after the new launch's first listing is a new capture to it. `FolderWrites` holds these removals back and tells the cards, drawings and requests.
-  The launch also
-  removes what earlier builds left (`Leftovers`): the web editor's drafts, which
-  are not carried over, WebKit's data and the shadow log, `send-context.jsonl`. Each logs one
-  `[app] removed <what> <path>` line.
+  drawing until that copy has gone, since it may still be putting a file back (`Drawings.sweepsFrom`).
 - Done, Send, Copy on a card (`copyAnnotated`) and a drag of a card with a drawing render on `RenderingQueue.shared`, one
   at a time, off the main thread: one rendering of the largest capture holds two bitmaps of about
   85 MB. Done's rendering, Cmd+C with nothing selected and Copy on a card go `.first`, ahead of any
@@ -128,20 +110,11 @@
   clipboard holds only the newest copy. A Copy on a card's renderings run in card order (`WaitingRenderings`). `Clipboard.copy` puts the paths on as text at once and
   promises each rendering's PNG, TIFF and file URL, beside the file of each card without a drawing; a paste that comes first waits for the rendering on the main
   thread for up to 5 s, then gets nothing and logs `[clipboard] error`. The card goes home at once.
-  A dragged card with a drawing carries the same item, its PNG rendered from the hover or press
-  (`DragItems`). In a selection, the hovered or pressed card is rendered first, and at most two more
-  with it; the rest are rendered in turn as the drag begins. A drop target that asks for one of
-  those first holds the main thread until it is rendered, and gets nothing for it after 5 s, as a
-  paste does. Each is written as `<name>-<result-id>-annotated.png` as the drag begins; a card without
-  one drops its file.
   A rendering that fails clears the clipboard, unless something else was copied since, and the card
   says "Not copied" and why in place of its Copied notice (`ThumbnailController.showNotCopied`,
   `Rendering.Failure.reason`). `[annotate] done files=["<absolute path>"] <n> bytes, copied` is
   logged when the file is written. `copy-annotated`, once every rendering is written, and drag
-  completion report the same JSON `files=` array. `RenderingQueue` allocates each result path and `PendingRendering` owns it;
-  clipboard callers supply only the pending result. Completed files stay until the person deletes
-  them. The source-name prefix respects filename and full-path limits, including the physical
-  path behind directory symlinks, while keeping the full result id and `-annotated.png` suffix
+  completion report the same JSON `files=` array. Completed files stay until the person deletes them
   (`docs/adr/0018-rendered-files-are-immutable-results.md`). An empty drawing copies the
   original file and writes nothing. Send renders even an empty drawing through the queue, to preserve displayed orientation
   and DPI, and writes no file beside the source.
@@ -160,8 +133,7 @@
   less for a smaller one, and never so small that a new note's text reaches a model that resizes the
   image (`Stitch.readerScale`) under `ui.smallestNoteText` px. Every drawer converts through
   `pointScale` alone, so the editor, the text being typed, cards, flights, renderings and stitches
-  draw the same size, and so does an older build that shares the drawings folder. The file writes
-  `markScale` only when it is under 1, which leaves the format's version as it is
+  draw the same size
   (`docs/adr/0025-marks-are-sized-to-the-screenshot.md`). A stored drawing keeps both, so a mark
   keeps its size in the image when the drawing is opened on another screen or after the rule
   changes. A change to `ui.markScalePower` or `ui.smallestNoteText` rescales the open drawing
