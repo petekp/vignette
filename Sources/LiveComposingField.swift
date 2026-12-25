@@ -10,6 +10,25 @@ protocol LiveComposingField: AnyObject {
     var wasComposing: Bool { get set }
 }
 
+/// A field in which all marked text is text being composed. AppKit shows an inline prediction as marked text too, and its
+/// text view does not say which of the two it holds, so predictions are off here.
+class LiveTextField: NSTextField {
+    override class var cellClass: AnyClass? {
+        get { LiveTextFieldCell.self }
+        set {}
+    }
+}
+
+private final class LiveTextFieldCell: NSTextFieldCell {
+    override func setUpFieldEditorAttributes(_ textObj: NSText) -> NSText {
+        let editor = super.setUpFieldEditorAttributes(textObj)
+        guard let text = editor as? NSTextView else { return editor }
+        text.inlinePredictionType = .no
+        if #available(macOS 15.0, *) { text.mathExpressionCompletionType = .no }
+        return editor
+    }
+}
+
 extension LiveComposingField {
     var isComposing: Bool { messageText?.hasMarkedText() == true }
 

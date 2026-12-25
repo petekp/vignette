@@ -46,6 +46,9 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   comment. Without that no field gets a plain Esc (`Snapshot.escapeKeepsChord`), so Esc takes its step: it closes an
   older comment the hold has not gone to, or ends the hold when the text is in Reply's field.
 
+  macOS's inline predictions and maths completions are off in both fields (`LiveTextField`): AppKit shows them as marked
+  text, as it does text being composed, so each would cost an extra Esc.
+
   After a release that opens or keeps the field, steps 4, 5 and 8 apply wherever the pointer is, to a
   field without the keys too (`LiveEscapeAfterRelease`), until a press off the marks, a switch to
   an app (not Vignette returning the keys), until an ask fails and gives its pins back, or until no field,

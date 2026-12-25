@@ -33,7 +33,7 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField 
     private let replyButton = ActionButton(title: LiveAnswerActions.replyTitle)
     /// The field and Cancel, which take the row's place while the person types.
     private let fieldRow = NSView()
-    private let field = NSTextField()
+    private let field = LiveTextField()
     private let cancelButton = ActionButton(title: LiveAnswerActions.cancelTitle)
     /// The field is up in the row's place, and the panel has the keys.
     private(set) var isTyping = false

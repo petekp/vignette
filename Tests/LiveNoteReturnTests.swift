@@ -108,6 +108,14 @@ final class LiveNoteReturnTests: XCTestCase {
         XCTAssertEqual(escapes, 0)
     }
 
+    func testInlinePredictionsStayOffAfterASearch() throws {
+        let (note, window) = try noteSearching(for: "in")
+        defer { window.contentView = nil }
+        note.search.cancel()
+        XCTAssertNil(note.search.open)
+        XCTAssertEqual(note.messageText?.inlinePredictionType, .no)
+    }
+
     func testKeysThatWaitedAreTypedInTheNoteAsIfJustPressed() throws {
         let note = LiveNotePopover(at: PopoverPlace(at: .zero, edge: .below, body: .zero, foot: .zero))
         let window = KeyWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
