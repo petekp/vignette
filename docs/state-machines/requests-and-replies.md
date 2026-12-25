@@ -102,7 +102,7 @@ Three tables that must agree about one send: which card it was sent from, which 
 
 **Invariants**
 
-- `delivered` finds its `sentShots` entry because `submit` (`ScreenshotRequests.swift`) calls it through `DispatchQueue.main.async`, after `send` has returned. A line that never went is recorded as failed at once, inside `send`. Checked by: `ScreenshotRequestsHandOverTests.testASendThatFailsAtOnceIsReportedAfterSendReturns`.
+- `delivered` finds its `sentShots` entry because `submit` (`ScreenshotRequests.swift`) calls it through `DispatchQueue.main.async`, after `send` has returned. A line that never went is recorded as failed in `submit` at once: inside `send` with no grace, on the grace timer's turn otherwise. Checked by: `ScreenshotRequestsHandOverTests.testASendThatFailsAtOnceIsReportedAfterSendReturns`.
 
 ### Reply.Stage (explicit)
 
