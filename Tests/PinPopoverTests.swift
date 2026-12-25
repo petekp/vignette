@@ -121,6 +121,12 @@ final class PinPopoverTests: XCTestCase {
         }
         XCTAssertFalse(passes(at: CGPoint(x: frame.midX, y: frame.maxY + 10)), "past the panel")
 
+        pointer = CGPoint(x: frame.midX, y: bodyTop + 10)
+        let press = try XCTUnwrap(NSEvent.mouseEvent(with: .otherMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                                                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        panel.sendEvent(press)
+        XCTAssertTrue(panel.ignoresMouseEvents, "a press that began on it ended over it")
+
         XCTAssertFalse(passes(at: CGPoint(x: frame.midX, y: bodyTop - 10)))
         popover.window.follow(around(toolbarHeight: 320), slides: false)
         XCTAssertTrue(panel.ignoresMouseEvents, "it got shorter under a still pointer")

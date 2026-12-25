@@ -75,7 +75,10 @@ final class PinPopoverPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         let isPress = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
-        if takesKeys || !isPress { super.sendEvent(event) }
+        guard takesKeys || !isPress else { return }
+        super.sendEvent(event)
+        // A view that follows a drag itself keeps its mouse-up from the monitors.
+        if isPress { passMouseOnClearPart() }
     }
 
     override var canBecomeKey: Bool { takesKeys }
