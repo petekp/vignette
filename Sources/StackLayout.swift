@@ -1,7 +1,7 @@
 import AppKit
 
-/// A button label that comes out on hover. Measured here with AppKit, in the font the view draws it
-/// in, so the room a button makes for its label is the room the label needs.
+/// A button's label, measured with AppKit in the font the view draws it in, so the room a button
+/// makes for its label is the room the label needs.
 enum ButtonLabel {
     private static func font(size: CGFloat) -> NSFont { .systemFont(ofSize: size, weight: .semibold) }
 
@@ -12,8 +12,7 @@ enum ButtonLabel {
     }
 }
 
-/// Where the stack is laid out on a screen. `StackLayout.area(visibleFrame:screenFrame:dock:)` is
-/// the only place it is built, so the panel, the cards and the strip are placed from one reading.
+/// Where the stack is laid out on a screen.
 ///
 /// `bounds` takes its sides and its top from the screen's visible frame — the menu bar and a Dock on
 /// either side keep their room — and its bottom from the screen's own bottom edge, so the column
@@ -29,9 +28,7 @@ struct StackArea: Equatable {
 /// on where each card sits. A value over one `UITweaks`, so the math is testable without settings.
 /// `StackLayout.current` is the only place outside the tests that reads the settings, so the panel,
 /// the cards and the state report cannot be laid out from different numbers. It takes the
-/// motion-scaled tweaks (`Settings.motionUI`), which is what every animation is built from: no
-/// layout function reads a duration or an arc today, and one that did would otherwise disagree with
-/// the animation beside it, by the whole of it under Reduce Motion, where the scale is 0.
+/// motion-scaled tweaks (`Settings.motionUI`), which is what every animation is built from.
 struct StackLayout {
     let ui: UITweaks
     /// How wide the stack is drawn, 1 at rest: the recent stack narrows to make room for the
@@ -42,8 +39,6 @@ struct StackLayout {
 
     @MainActor static var current: StackLayout { StackLayout(ui: Settings.shared.motionUI) }
 
-    /// The same tweaks with the stack drawn at `widthScale`, for the callers that lay out the
-    /// column while it is narrowed for the annotator.
     func at(widthScale: CGFloat) -> StackLayout { StackLayout(ui: ui, widthScale: widthScale) }
 
     /// The card box at rest. `Card.size` is measured against this, whatever the stack's width.
@@ -62,20 +57,13 @@ struct StackLayout {
     /// The soft edge the column keeps below a card's shadow, where it fades into the panel.
     static let shadowFade: CGFloat = 7
     var margin: CGFloat { ui.screenMargin }
-    /// The column's width on screen: the card box at the stack's current width.
     var columnWidth: CGFloat { maxCardWidth * widthScale }
-    /// How narrow the stack goes, and the width it reserves for itself at that narrowest.
     var minWidthScale: CGFloat { ui.stackMinScale }
-    /// One column of button-sized rows, padded by the button spacing.
     var stripWidth: CGFloat { ui.buttonSize + ui.buttonSpacing * 2 }
     var stripGap: CGFloat { ui.selectionStripGap }
-    /// The size the strip's labels are drawn at. In code, like the size of the icons beside them.
     static let stripLabelSize: CGFloat = 12
-    /// The room between a row's label and its shortcut. In code, like the label's own size.
     static let stripShortcutGap: CGFloat = 12
 
-    /// One row of the selection strip: what the button says and the glyphs of its shortcut. The
-    /// layout measures these and `SelectionStrip` draws them, so the room and the text are one list.
     struct StripRow: Equatable {
         var label: String
         var shortcut: String
@@ -89,18 +77,15 @@ struct StackLayout {
         CGFloat(rows) * ui.buttonSize + CGFloat(max(0, rows - 1)) * ui.buttonSpacing + ui.buttonSpacing * 2
     }
 
-    /// How far the strip grows to the left when its labels come out: the widest label, the widest
-    /// shortcut beside it, and the room the icons have on their own side. The strip's right edge
-    /// stays where it is, so a label never reaches a card. The panel reserves this room whenever the
-    /// strip shows (`panelSize`), so the labels always have somewhere to go.
+    /// How far the strip grows to the left for its labels: the widest label, the widest
+    /// shortcut beside it, and the room the icons have on their own side.
     func stripReveal(rows: [StripRow]) -> CGFloat {
         guard let label = rows.map({ ButtonLabel.width($0.label, size: Self.stripLabelSize) }).max(), label > 0 else { return 0 }
         let shortcut = rows.map { $0.shortcut.isEmpty ? 0 : ButtonLabel.width($0.shortcut, size: Self.stripLabelSize) }.max() ?? 0
         return label + (shortcut > 0 ? Self.stripShortcutGap + shortcut : 0) + ui.buttonSpacing * 2
     }
 
-    /// The box a row's label and its shortcut share, inside the reveal. The same for every row, so
-    /// the shortcuts line up in a column against its trailing edge.
+    /// The box a row's label and its shortcut share, inside the reveal.
     func stripLabelBox(reveal: CGFloat) -> CGFloat { max(0, reveal - ui.buttonSpacing * 2) }
 
     func cardSize(for image: NSSize) -> NSSize {
@@ -118,7 +103,6 @@ struct StackLayout {
         return NSSize(width: (size.width * widthScale).rounded(), height: (size.height * widthScale).rounded())
     }
 
-    /// Height of the whole column: every card and the spacing between them.
     func contentHeight(cards: [NSSize]) -> CGFloat {
         cards.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(cards.count - 1, 0))
     }
@@ -152,8 +136,7 @@ struct StackLayout {
     }
 
     /// The panel makes room for the selection strip on its left while cards are selected: the icon
-    /// column, the gap to the cards, and `reveal`, the room the labels grow into. That room is
-    /// there whether the labels are out or not, so the reveal never resizes the panel's window.
+    /// column, the gap to the cards, and `reveal`, the room the labels grow into.
     /// The panel's right edge never moves, so the cards stay where they are. Always the stack's
     /// width at rest: the panel is transparent outside the column, so a stack that has narrowed for
     /// the annotator simply draws in part of it and no window is resized while it moves.
@@ -173,9 +156,7 @@ struct StackLayout {
     }
 
     /// Screen frame of card `index` (0 = newest, bottom). `scroll` is how far the column has been
-    /// pulled down to reveal older cards. `safeBottom` is the area's, and it lifts the whole column:
-    /// the newest card rests on the Dock's top edge plus the margin, the way it rests on the
-    /// screen's bottom edge plus the margin without one.
+    /// pulled down to reveal older cards. `safeBottom` is the area's, and it lifts the whole column.
     func cardFrame(index: Int, cards: [NSSize], panelFrame: NSRect, scroll: CGFloat, safeBottom: CGFloat) -> NSRect {
         cardFrame(cards[index], bottom: cardSpan(index: index, cards: cards).bottom, panelFrame: panelFrame, scroll: scroll, safeBottom: safeBottom)
     }
@@ -274,6 +255,5 @@ struct StackLayout {
                width: strip.size.width + reveal, height: strip.size.height)
     }
 
-    /// How far a card has to travel to the right to leave the screen.
     func offscreenDistance(cardWidth: CGFloat) -> CGFloat { cardWidth + inset + margin }
 }

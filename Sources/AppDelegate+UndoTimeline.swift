@@ -1,8 +1,6 @@
 import AppKit
 
 extension AppDelegate {
-    /// The undo timeline moves files through `folderWrites`, keeps each file's drawing while it is in
-    /// the Trash, and walks the editor's own steps in the annotator.
     func connectUndo() {
         thumbnail.timeline.files = UndoTimeline.Files(
             trash: { [unowned self] in folderWrites.trash($0, peels: $1, done: $2) },
@@ -28,7 +26,6 @@ extension AppDelegate {
         thumbnail.timeline.trash(shots)
     }
 
-    /// The files left the folder: the sends and the comments that wait on them go.
     func filesRemoved(_ shots: [Screenshot]) {
         shots.forEach(requests.fileRemoved)
         commentDeliveries.filesRemoved(shots.map(\.key))

@@ -1,9 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// The editor's sizes and timings that a person tunes by feel, given at open from the tweaks.
-/// Sizes are in screen pt unless they say otherwise; `standard` holds the numbers `docs/editor.md`
-/// gives.
+/// The editor's sizes and timings that a person tunes by feel, from the tweaks.
+/// Sizes are in screen pt unless they say otherwise.
 struct EditorMetrics: Equatable {
     /// How far a press travels before it is a drag.
     var dragDistance: CGFloat
@@ -33,6 +32,5 @@ struct EditorMetrics: Equatable {
     /// outside a mark's ink, so the mark's colour shows.
     var selectionOutlineWidth: CGFloat
 
-    /// The tweaks' defaults.
     static let standard = UITweaks().editorMetrics
 }

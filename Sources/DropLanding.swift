@@ -41,7 +41,7 @@ enum DropLanding {
                            width: frame.width, height: frame.height)
         let target = NSRect(x: point.x - mouth.width / 2, y: point.y - mouth.height / 2, width: mouth.width, height: mouth.height)
         // The clock starts at the first frame drawn, so that frame is the drag image's last, and
-        // the panel goes three frames after the pour ends on that clock. The last row is gone as it
+        // the panel goes just after the pour ends on that clock. The last row is gone as it
         // arrives, so a frame drawn late still draws nothing rather than ending the pour a frame early.
         var begin: CFTimeInterval?
         let progress: @MainActor () -> Double = {

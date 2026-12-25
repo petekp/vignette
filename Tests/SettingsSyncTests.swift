@@ -1,9 +1,6 @@
 import XCTest
 
 final class SettingsSyncTests: XCTestCase {
-    /// Catches a write that stops recording its own bytes, so every write echoes back as a file
-    /// edit: a spurious `onChange`, and Apple's keys pushed again. Also catches a `wrote` line for a
-    /// write that changed no `ui` value.
     func testAWriteComesAfterTheDelayAndItsOwnEchoAppliesNothing() {
         var rig = SyncRig()
         XCTAssertEqual(rig.appEdits { $0.recentCount = 12 }, [.scheduleWrite(after: SettingsSync.writeDelay)])
@@ -54,8 +51,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertEqual(rig.decoded(try Data(contentsOf: file)).recentCount, 13)
     }
 
-    /// Catches a write that does not take in the file first (C E W R): it replaces the file's edit,
-    /// and its echo is then skipped as the app's own bytes.
     func testAnAppChangeAndAFileEditOnOtherKeysBothSurviveInEveryOrder() {
         for order in Self.syncOrders {
             var rig = SyncRig()
@@ -70,13 +65,7 @@ final class SettingsSyncTests: XCTestCase {
         }
     }
 
-    /// Catches the conflict rule flipping to the app's value, a conflict that is no longer logged,
-    /// and a conflict logged where the two changes were not made at the same time.
     func testWhereBothChangedAKeyTheFileWinsAndSaysSo() {
-        // Where the app had written before the file was edited, the reload finds nothing changed in
-        // the app since, so it takes the file's value without a merge. R E C W: the reload ran
-        // before the edit, so the write's take-in finds both changed. E R C W: the reload took in
-        // the file's 7 before the app changed, so the app's 12 is the later edit and is written.
         let appWins: Set<String> = ["ERCW"]
         let fileWinsQuietly: Set<String> = ["CRWE", "CWER", "CWRE", "RCWE"]
         let fileWinsSaying: Set<String> = ["CERW", "CEWR", "CREW", "ECRW", "ECWR", "RCEW", "RECW"]
@@ -94,9 +83,6 @@ final class SettingsSyncTests: XCTestCase {
         }
     }
 
-    /// Catches a merge base set to the merged data rather than the file's: the second reload would
-    /// then find nothing changed in the app, skip the merge, and lose the app's 12. Also catches a
-    /// `wrote` line that lists the file's `ui` edits, which testers merge back as their own.
     func testAfterAReloadTheMergeBaseIsTheFilesData() {
         var rig = SyncRig()
         rig.appEdits { $0.recentCount = 12; $0.ui.cardMaxWidth = 300 }
@@ -112,9 +98,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertFalse(written.windowShadow)
     }
 
-    /// Catches a write that takes the take-in's merged data, or the app's data from before the take-in,
-    /// rather than the app's data after it: an `onChange` handler's `update` during the take-in would
-    /// then be missing from the file until one more write.
     func testAnUpdateMadeDuringAWritesTakeInIsInThatWrite() {
         var rig = SyncRig()
         rig.appEdits { $0.recentCount = 12 }
@@ -133,8 +116,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertLessThan(scheduled ?? .max, write ?? .max, "the nested update is reduced before the write")
     }
 
-    /// Catches a write to a file the launch decided not to touch, read-only blocking reloads, and a
-    /// newer file later replacing the reason the launch gave.
     func testNothingIsWrittenWhileReadOnlyButFileEditsStillArrive() {
         var rig = SyncRig(readOnly: true, reason: "~/.config cannot be written")
         let disk = rig.disk
@@ -158,8 +139,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertEqual(rig.writeFires().logLines, ["warning not written: ~/.config cannot be written"])
     }
 
-    /// Catches a newer build's keys dropped by a write already pending, and a read-only check made
-    /// before the take-in rather than inside the write.
     func testAFileFromANewerVersionMakesTheAppReadOnlyMidRun() {
         let version = Settings.currentVersion + 1
         let newer = #"{"version": \#(version), "format": "jpg"}"#
@@ -178,7 +157,6 @@ final class SettingsSyncTests: XCTestCase {
         }
         XCTAssertEqual(rig.disk, Data(newer.utf8))
 
-        // The newer file arrives with the app's write already due and no reload before it.
         var pending = SyncRig()
         pending.appEdits { $0.recentCount = 12 }
         pending.put(newer)
@@ -190,9 +168,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertEqual(pending.disk, Data(newer.utf8))
     }
 
-    /// Catches a quit that loses an edit made in the last 0.15 s, and a quit that rewrites a file
-    /// the app never changed. Also catches a quit that skips its write because the timer's write
-    /// already ran, and a second quit that writes again.
     func testAFlushTakesInAPendingFileEditBeforeItWrites() {
         var rig = SyncRig()
         rig.appEdits { $0.ui.cardMaxWidth = 300 }
@@ -216,9 +191,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertEqual(timed.quit(), [])
     }
 
-    /// Catches the migration repeating on every reload, and a pasted file erasing the record that
-    /// restore-apple-defaults needs. Also catches a stamp that writes the merged data, which would
-    /// carry the app's pending change into the merge base, so its write would no longer log it.
     func testAPreVersionFileIsStampedOnceAndKeepsTheAppsAppleOriginal() {
         var rig = SyncRig()
         rig.appEdits { $0.ui.cardMaxWidth = 300 }
@@ -241,9 +213,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertEqual(rig.decoded(rig.disk).ui.cardMaxWidth, 300)
     }
 
-    /// Catches values outside their bounds reaching the app, and a take-in that does not record the
-    /// bytes it took, which logs the clamp again at every later reload and every write. Also catches
-    /// the app's `appleOriginal` replacing one the file carries.
     func testAClampedValueIsLoggedAndTheAppTakesTheClampedValue() {
         var rig = SyncRig()
         rig.put(#"{"version": \#(Settings.currentVersion), "recentCount": 5000}"#)
@@ -262,8 +231,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertEqual(rig.app.appleOriginal, moved)
     }
 
-    /// Catches a broken hand edit resetting the app's settings, and a failed read taken for an
-    /// empty file.
     func testAFileThatDoesNotParseKeepsTheSettingsAndTheNextWriteReplacesIt() {
         var rig = SyncRig()
         let before = rig.app
@@ -280,8 +247,6 @@ final class SettingsSyncTests: XCTestCase {
         XCTAssertEqual(rig.app.recentCount, 12)
     }
 
-    /// The orders of an app change (C), a file edit (E), a reload (R) and a write (W) in which the
-    /// write comes after the change.
     static let syncOrders: [String] = {
         func permutations(_ s: [Character]) -> [[Character]] {
             s.count <= 1 ? [s] : s.indices.flatMap { i in

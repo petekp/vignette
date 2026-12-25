@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Animation helper honoring the tweakable curves.
 @MainActor
 enum Anim {
     /// The bounce of a card's slide-in spring and of the `spring` flight timing (`FlightTiming`).
@@ -15,9 +14,9 @@ enum Anim {
         }
     }
 
-    /// A SwiftUI spring that settles in about `duration`. Springs are the curve for every SwiftUI
-    /// motion here: when one is interrupted by another on the same property, SwiftUI keeps the
-    /// velocity, so a card that turns around or changes place mid-flight blends instead of jumping.
+    /// Springs are the curve for SwiftUI motion here: when one is interrupted by another on the same
+    /// property, SwiftUI keeps the velocity, so a card that turns around or changes place mid-flight
+    /// blends instead of jumping.
     static func spring(_ duration: Double, bounce: Double = 0) -> Animation {
         duration > 0 ? .spring(duration: duration, bounce: bounce) : .linear(duration: 0)
     }
@@ -49,7 +48,6 @@ enum Anim {
         }
     }
 
-    /// When `spring(duration, bounce:)` first covers `fraction` of its way.
     static func reaches(_ fraction: Double, spring duration: Double, bounce: Double = 0) -> Double {
         let spring = Spring(duration: duration, bounce: bounce)
         return reaches(fraction, duration: duration) { spring.value(target: 1.0, time: $0 * duration) }
@@ -64,8 +62,8 @@ enum Anim {
         return t
     }
 
-    /// When the same spring is within `within` points of a target `distance` points away. Its tail
-    /// runs well past its nominal duration: at 1.15 times it is still about 0.4% short, which is
+    /// When `spring(duration, bounce:)` is within `within` points of a target `distance` points away. Its tail
+    /// runs well past its nominal duration: at 1.15 times it is still about 0.4% off, which is
     /// several points across a screen. Uses SwiftUI's own spring, so it matches what it animates.
     static func settle(_ duration: Double, bounce: Double = 0, distance: CGFloat, within: CGFloat) -> Double {
         guard duration > 0, distance > within else { return 0 }

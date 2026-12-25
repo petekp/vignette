@@ -21,7 +21,6 @@ enum PushCommand {
         ReplyProtocol.isID(id) ? root.appendingPathComponent(id, isDirectory: true) : nil
     }
 
-    /// What the app says of a push that carried a decision.
     struct Receipt: Codable, Equatable {
         let accepted: Bool
         var error: String? = nil

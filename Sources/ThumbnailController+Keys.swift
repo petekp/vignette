@@ -39,7 +39,6 @@ extension ThumbnailController {
         let isReturn = code == 36 || code == 76
         let isDelete = code == 51 || code == 117
 
-        // Esc backs out one level at a time: the selection, then the stack.
         if code == 53 {
             if model.inSelectionMode {
                 model.clearSelection()

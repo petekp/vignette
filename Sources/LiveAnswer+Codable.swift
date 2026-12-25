@@ -28,7 +28,7 @@ extension LiveAnswer: Codable {
     }
 }
 
-/// An action is its words alone when it acts on every mark, as before actions named their marks.
+/// An action is its words alone when it acts on every mark.
 extension LiveAnswer.Action: Codable {
     private enum Keys: String, CodingKey { case title, marks }
 

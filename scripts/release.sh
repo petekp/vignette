@@ -37,7 +37,6 @@ appcast="$out/appcast.xml"
 
 # --- what a release cannot be built without -------------------------------------------------
 
-# An ad-hoc signature cannot be notarized, and notarization is the whole point of this script.
 if [[ ! -f scripts/signing.env ]]; then
   echo "scripts/signing.env is missing; a release needs a Developer ID certificate" >&2; exit 1
 fi
@@ -118,11 +117,9 @@ fi
 # --- check the things notarization rejects silently --------------------------------------------
 
 echo "==> checking the signature"
-# Debug builds carry get-task-allow, and the notary service refuses a binary that has it.
 if codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q 'get-task-allow'; then
   echo "the build carries the get-task-allow entitlement; notarization would reject it" >&2; exit 1
 fi
-# The hardened runtime is required for notarization.
 if ! codesign -d -v "$app" 2>&1 | grep -q 'flags=.*runtime'; then
   echo "the hardened runtime is not enabled on the built app" >&2; exit 1
 fi
@@ -148,8 +145,7 @@ rm "$staging/.background/"*.png
 if [[ -e "/Volumes/$scheme" ]]; then
   echo "a volume named $scheme is mounted; eject it before cutting a release" >&2; exit 1
 fi
-# Laid out by Finder on a writable image, then compressed: a small window with the app on the
-# left, Applications on the right, and the arrow between them. Finder asks once for this terminal
+# Laid out by Finder on a writable image, then compressed. Finder asks once for this terminal
 # to control it.
 hdiutil create -volname "$scheme" -srcfolder "$staging" -ov -format UDRW -quiet "$staging.rw.dmg"
 device=$(hdiutil attach "$staging.rw.dmg" -readwrite -noverify -noautoopen | awk '/\/Volumes\// {print $1; exit}')

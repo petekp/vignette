@@ -10,7 +10,7 @@ enum AppLocation {
     /// The argument the moved copy is opened with, followed by the disk image's volume path.
     static let ejectArgument = "--eject-disk-image"
 
-    /// Runs first in `main`, before settings exist: the moved copy is the one that sets up the
+    /// Runs in `main` before settings exist: the moved copy is the one that sets up the
     /// settings file, Apple's screenshot defaults and the watcher. Returns only when this copy
     /// should go on launching.
     @MainActor

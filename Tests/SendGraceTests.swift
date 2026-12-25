@@ -1,7 +1,5 @@
 import XCTest
 
-/// Sequences of what happens between Send and the line reaching the client. No timers: the times
-/// come in with the events.
 final class SendGraceTests: XCTestCase {
     private var grace = SendGrace()
 
@@ -10,7 +8,6 @@ final class SendGraceTests: XCTestCase {
         grace.handle(.sent(request: request, line: line, grace: length, at: time))
     }
 
-    /// A timer that runs twice, or after the deadline was handled, must not hand the line over twice.
     func testTheLineGoesOnceWhenTheDeadlineComes() {
         XCTAssertEqual(send("r", line: "the line"), [.arm(request: "r", after: 3)])
         XCTAssertEqual(grace.handle(.due(request: "r", at: 103)), [.submit(request: "r", line: "the line", waited: 3)])
@@ -18,21 +15,18 @@ final class SendGraceTests: XCTestCase {
         XCTAssertNil(grace.wait(of: "r"))
     }
 
-    /// A cancelled send must never go out, even when its timer still runs.
     func testACancelledSendIsDiscardedAndItsTimerDoesNothing() {
         _ = send("r")
         XCTAssertEqual(grace.handle(.cancelled(requests: ["r"])), [.discard(request: "r")])
         XCTAssertEqual(grace.handle(.due(request: "r", at: 103)), [])
     }
 
-    /// A cancel after the line was handed over must be refused, not clear a request the agent has.
     func testACancelAfterTheLineWentIsRefused() {
         _ = send("r")
         _ = grace.handle(.due(request: "r", at: 103))
         XCTAssertEqual(grace.handle(.cancelled(requests: ["r"])), [])
     }
 
-    /// Cancelling one send leaves another to its own deadline.
     func testSendsAreIndependent() {
         _ = send("a", length: 3, at: 100)
         _ = send("b", length: 5, at: 101)
@@ -41,7 +35,6 @@ final class SendGraceTests: XCTestCase {
         XCTAssertEqual(grace.handle(.due(request: "b", at: 106)), [.submit(request: "b", line: "line", waited: 5)])
     }
 
-    /// A cancel that left an earlier send of the same file waiting would let a line go out unseen.
     func testCancellingSeveralDiscardsThemInSendOrder() {
         _ = send("first", at: 100)
         _ = send("second", at: 101)
@@ -50,21 +43,18 @@ final class SendGraceTests: XCTestCase {
         XCTAssertNotNil(grace.wait(of: "other"))
     }
 
-    /// A setting of 0 means off: nothing may wait.
     func testNoGraceSubmitsAtOnceAndKeepsNothing() {
         XCTAssertEqual(send("r", length: 0), [.submit(request: "r", line: "line", waited: nil)])
         XCTAssertEqual(send("s", length: -1), [.submit(request: "s", line: "line", waited: nil)])
         XCTAssertTrue(grace.waiting.isEmpty)
     }
 
-    /// A timer that runs early must not shorten the grace.
     func testATimerThatRunsEarlyArmsAgainForWhatIsLeft() {
         _ = send("r")
         XCTAssertEqual(grace.handle(.due(request: "r", at: 102.25)), [.arm(request: "r", after: 0.75)])
         XCTAssertNotNil(grace.wait(of: "r"))
     }
 
-    /// A cleared request must not be submitted when its timer runs.
     func testAClearTakesAWaitingSendAndItsTimerDoesNothing() {
         _ = send("r")
         XCTAssertEqual(grace.handle(.cleared(request: "r")), [.dropped(request: "r")])
@@ -72,7 +62,6 @@ final class SendGraceTests: XCTestCase {
         XCTAssertEqual(grace.handle(.cleared(request: "r")), [])
     }
 
-    /// Quitting must hand over every waiting line, in the order they were sent, once.
     func testQuitSubmitsEveryWaitInSendOrderOnce() {
         _ = send("a", line: "one")
         _ = send("b", line: "two")

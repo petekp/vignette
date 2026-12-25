@@ -1,8 +1,5 @@
 import XCTest
 
-/// What the annotator's bar offers, and where Send goes. The two rules at risk: Return never sends
-/// to a session Vignette picked, and a target on screen is never swapped for another under the
-/// pointer when a slower client answers.
 @MainActor
 final class ToolbarOfferTests: XCTestCase {
     private func session(_ id: String, _ client: AgentClient = .claude, used: TimeInterval = 0) -> AgentDestination {
@@ -14,12 +11,10 @@ final class ToolbarOfferTests: XCTestCase {
         DestinationChoice.choose(.init(destinations: list, complete: complete, fresh: true, herdr: herdr), for: .send(cameFrom: nil))
     }
 
-    /// herdr's focus on the pane running session `id`.
     private func inPane(_ id: String) -> HerdrFocus {
         HerdrFocus(pane: "p", tab: "t", agents: [.init(pane: "p", session: id, tab: "t")])
     }
 
-    /// herdr's focus on a pane running no agent, in the tab where session `id` runs.
     private func besideFocus(_ id: String) -> HerdrFocus {
         HerdrFocus(pane: "b", tab: "t", agents: [.init(pane: "p", session: id, tab: "t")])
     }
@@ -36,8 +31,6 @@ final class ToolbarOfferTests: XCTestCase {
                        "Return replies: the image names where it came from")
     }
 
-    /// The message field takes the keys as the image opens. Until something is typed in it, Return
-    /// and Esc there are the image's, so opening and pressing Return copies rather than sending.
     func testAFieldThatTookTheKeysOnItsOwnSendsOnlyOnceSomethingIsTypedOrASessionIsPicked() {
         let model = AnnotatorToolbar.Model()
         let mew = session("mew")
@@ -103,8 +96,6 @@ final class ToolbarOfferTests: XCTestCase {
         XCTAssertFalse(model.nothingToReply)
     }
 
-    /// A Claude Code session missing from the whole list has closed, since herdr lists every pane.
-    /// Codex lists only the threads used last, so a Codex thread missing from it may still be there.
     func testAReplyGivesWayOnlyWhenItsClaudeSessionHasClosed() {
         let gone = session("gone"), other = session("other"), thread = session("thread", .codex)
         XCTAssertEqual(ToolbarOffer(replyTo: gone, destinations: [other], listed: false, target: other), .reply(gone),
@@ -143,8 +134,6 @@ final class ToolbarOfferTests: XCTestCase {
         XCTAssertNil(model.target, "each image starts over")
     }
 
-    /// A swap keeps the bar up. Emptying the target there took Send and the target off the bar for
-    /// the length of the listing, and the bar jumped narrower and back on every swap.
     func testASwapKeepsTheTargetOnTheBarUntilTheNextImagesSettles() {
         let model = AnnotatorToolbar.Model()
         model.begin(replyTo: nil, carryingTarget: false)
@@ -160,8 +149,6 @@ final class ToolbarOfferTests: XCTestCase {
         model.answered(answer([codex, session("other")], complete: false, herdr: inPane("other")))
         XCTAssertEqual(model.target?.id, "other", "this image's own focus replaces it")
 
-        // A reply to a Claude Code session the image before's whole list did not have: that session
-        // has closed, so the bar stays Send rather than narrowing to Reply until this list answers.
         model.answered(inMewsPane)
         let gone = session("gone")
         model.begin(replyTo: gone, carryingTarget: true)

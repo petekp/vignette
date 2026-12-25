@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: The target's menu
-
 extension AnnotatorToolbar {
     /// A press on the target opens its menu at once, as a macOS pop-up button does. AppKit's menu
     /// tracking then has the press: dragging onto a row and releasing picks it, and a release with no
@@ -34,7 +32,7 @@ extension AnnotatorToolbar {
     /// it closes, since `popUp` returns only then. `typing`: keys for its search, typed before it opened.
     func showTargetMenu(fromKeys: Bool = false, typing: [NSEvent] = []) {
         guard model.offer.offersTarget, let frame = targetFrame else { return }
-        endSearch()
+        search.end()
         let target = model.offer.destination
         let menu = NSMenu()
         menu.autoenablesItems = false

@@ -29,8 +29,7 @@ struct FlightTiming {
     static let slideOut = FlightTiming(bounce: 0, durationShare: 1)
 
     private let bounce: Double
-    /// The spring's own duration as a share of the flight's. The quick spring's share puts the moment
-    /// it first reaches its target where `spring`'s is.
+    /// The spring's own duration as a share of the flight's.
     private let durationShare: Double
 
     private init(bounce: Double, durationShare: Double) {
@@ -78,6 +77,6 @@ struct FlightTiming {
 
     /// How long after a flight covers its target the window or card that takes its place arrives:
     /// three refreshes at 60 Hz. The stack's panel is ordered in when the flight home covers its
-    /// slot, and it has to be on screen before the card lands in it (docs/exit-panel-2026-11-01.md).
+    /// slot, and it has to be on screen before the card lands in it.
     private static let landingAfterCover = 0.05
 }

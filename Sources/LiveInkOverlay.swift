@@ -17,9 +17,7 @@ final class LiveInkOverlay: NSPanel {
     /// Level 1: above normal windows (0), below the dim (2) and Vignette's floating windows.
     static let restingLevel = NSWindow.Level(rawValue: 1)
 
-    /// The screen it covers.
     let display: CGDirectDisplayID
-    /// What the pointer did here while inking.
     var onInput: ((Input) -> Void)? {
         get { canvas.onInput }
         set { canvas.onInput = newValue }
@@ -30,8 +28,6 @@ final class LiveInkOverlay: NSPanel {
     var tapTakesPresses = false
 
     private let canvas: Canvas
-    /// Taking presses, holding the pointer field up, and keeping pins placed over a menu above it:
-    /// each raises it to the inking level.
     private var takesInk = false
     private var holdsField = false
     private var notice: LiveNotice?
@@ -90,7 +86,6 @@ final class LiveInkOverlay: NSPanel {
         ignoresMouseEvents = !inking
     }
 
-    /// `drawingOn` names the marks that draw themselves on as they appear, in the order of `marks`.
     func show(_ marks: [Mark], markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID> = [], pulsing: Set<Mark.ID> = [],
               finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
         canvas.marksLayer.show(marks, markStyle: markStyle, textStyle: textStyle, drawingOn: drawingOn, pulsing: pulsing,
@@ -107,7 +102,6 @@ final class LiveInkOverlay: NSPanel {
         notice = view
     }
 
-    /// The input's levels while live ink listens, which the pointer field shows.
     func hearVoice(_ levels: [Float]) { canvas.field.hear(levels) }
 
     /// Holds the pointer field up in `ui`'s settings, or lets it go. Held, it raises the overlay to the

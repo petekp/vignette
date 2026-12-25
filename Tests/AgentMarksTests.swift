@@ -66,7 +66,6 @@ final class AgentMarksTests: XCTestCase {
 
     func testALongSentenceGetsTextOf1Point33PercentOfTheWidthWrappedInsideTheImage() throws {
         let pixels = PixelSize(width: 1800, height: 1200)
-        // Near the bottom right, so it has to wrap and then move up and in.
         let result = AgentMark.marks([AgentMark(type: .text, x: 0.6, y: 0.95, text: sentence)], from: nil, in: pixels, pointScale: 2, style: .standard, smallestText: UITweaks().smallestNoteText)
         XCTAssertEqual(result.tooLong, [])
         let text = try XCTUnwrap(texts(result.marks).first)
@@ -97,7 +96,6 @@ final class AgentMarksTests: XCTestCase {
     }
 
     func testATextTooTallForTheImageIsWidenedFirst() throws {
-        // At x 0.88 the room to the edge is a narrow column, which would run far past the bottom.
         let pixels = PixelSize(width: 2800, height: 600)
         let result = AgentMark.marks([AgentMark(type: .text, x: 0.88, y: 0.1, text: sentence + " " + sentence)], from: nil, in: pixels, pointScale: 2, style: .standard, smallestText: UITweaks().smallestNoteText)
         XCTAssertEqual(result.tooLong, [])
@@ -125,7 +123,6 @@ final class AgentMarksTests: XCTestCase {
             AgentMark(type: .rectangle, x: 0.1, y: 0.2, w: 0.3, h: 0.4, color: "violet"),
             AgentMark(type: .ellipse, x: 0.8, y: 0.5, w: 0.4, h: 0.2),
             AgentMark(type: .arrow, x: 0.9, y: 0.1, x2: 0.5, y2: 0.3),
-            // Not something `parse` passes, but a stored record read back could hold it.
             AgentMark(type: .rectangle, x: 0.1, y: 0.1),
         ], from: nil, in: pixels, pointScale: 2, style: .standard, smallestText: UITweaks().smallestNoteText)
         XCTAssertEqual(result.marks.map(\.geometry), [
@@ -137,14 +134,11 @@ final class AgentMarksTests: XCTestCase {
         XCTAssertEqual(result.marks.map(\.color), [.agent, .agent, .agent], "whatever colour a mark names")
     }
 
-    /// The marks are ones a drawing file's validator takes, so a drawing built from them reads back
-    /// as it was written, with nothing moved or dropped.
     func testADrawingOfAgentsMarksSurvivesAWriteAndARead() throws {
         let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("agent-marks-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let lines = LogLines()
         let store = DrawingStore(directory: dir, log: { lines.append($0) })
-        // So wide that 1.33% of it at this point scale is past the largest size a file may hold.
         let pixels = PixelSize(width: 40000, height: 2000)
         let result = AgentMark.marks([
             AgentMark(type: .rectangle, x: 0.9, y: 0.5, w: 0.3, h: 0.6, color: "white"),

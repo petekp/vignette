@@ -6,7 +6,6 @@ struct Screenshot: Sendable, Equatable {
 
     init(key: ScreenshotKey) { self.key = key }
 
-    /// A still image, or a screen recording from Cmd+Shift+5.
     enum Kind: Sendable {
         case image, recording
 
@@ -19,6 +18,6 @@ struct Screenshot: Sendable, Equatable {
 
     var kind: Kind { Kind(of: url) }
 
-    /// What Cmd+Shift+5 writes (docs/replacing-apple-capture-2026-09-22.md).
+    /// What Cmd+Shift+5 writes.
     static let recordingExtensions: Set<String> = ["mov"]
 }

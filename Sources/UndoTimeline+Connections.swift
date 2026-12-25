@@ -28,7 +28,6 @@ extension UndoTimeline {
         var putBack: ([FolderWrites.Trashed], _ done: @escaping (_ back: [Screenshot], _ failed: [String]) -> Void) -> Void = { _, done in done([], []) }
         /// Whether a screenshot is in the folder to stay: one on its way to the Trash is not.
         var exists: (Screenshot) -> Bool = { FileManager.default.fileExists(atPath: $0.url.path) }
-        /// Which file is at a screenshot's path, so a step can tell it from a file that took the name.
         var identity: (Screenshot) -> FileIdentity? = FileIdentity.init(of:)
         /// A screenshot's drawing, message and history as they are now, which the Trash does not keep.
         var saved: (Screenshot) -> Drawings.Saved? = { _ in nil }

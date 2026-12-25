@@ -5,7 +5,6 @@ extension EditorCore {
     enum HandlePosition: CaseIterable {
         case topLeft, topRight, bottomLeft, bottomRight, top, bottom, left, right
 
-        /// -1 for a handle on the left side, 1 on the right, 0 for one that moves neither.
         var xSide: Int {
             switch self {
             case .topLeft, .bottomLeft, .left: return -1
@@ -14,7 +13,6 @@ extension EditorCore {
             }
         }
 
-        /// -1 for a handle on the top side, 1 on the bottom, 0 for one that moves neither.
         var ySide: Int {
             switch self {
             case .topLeft, .topRight, .top: return -1
@@ -57,7 +55,6 @@ extension EditorCore {
     struct Overlay: Equatable {
         /// The marks with the selection outline, in drawing order.
         var selected: [Mark.ID] = []
-        /// The mark with the hover outline.
         var hovered: Mark.ID?
         /// The frame around several selected marks, or around one selected rectangle, ellipse or text.
         var frame: CGRect?
@@ -68,7 +65,6 @@ extension EditorCore {
         var wrap: CGRect?
     }
 
-    /// What a press would act on.
     enum Target: Equatable {
         case handle(Mark.ID, HandlePosition)
         case dot(Mark.ID, DotKind)

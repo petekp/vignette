@@ -93,7 +93,6 @@ enum Clipboard {
 
     /// An item whose PNG, TIFF and file URL are promised, so a paste or a drop that comes before the
     /// rendering finishes waits for it, and one after a rendering that failed gets none of the three.
-    /// Each answer logs one `[<tag>] gave` line.
     private static func promisedItem(_ rendering: PendingRendering, loggedAs tag: String) -> NSPasteboardItem {
         let item = NSPasteboardItem()
         item.setDataProvider(RenderingProvider(rendering: rendering, tag: tag), forTypes: [.png, .tiff, .fileURL])
@@ -177,8 +176,8 @@ private final class RenderingProvider: NSObject, NSPasteboardItemDataProvider, @
     private let made = CACurrentMediaTime()
     /// How long a paste waits before it gives up and gets nothing. The newest copy's renderings go
     /// ahead of any that has not started, a Copy on a card's too, so Done's or Cmd+C's waits for at
-    /// most two: one of a 3102 by 6780 image took 0.6 s, and 1.2 s behind one already running
-    /// (measured 2026-09-23). This leaves room for a Mac about four times slower.
+    /// most two: one of a 3102 by 6780 image took 0.6 s, and 1.2 s behind one already running.
+    /// This leaves room for a Mac about four times slower.
     private static let patience: TimeInterval = 5
 
     init(rendering: PendingRendering, tag: String) {

@@ -2,7 +2,7 @@ import AppKit
 
 /// How Codex's responder is signed in. Its Codex home is Vignette's own (`defaultHome`),
 /// so it is signed in on its own, once, through Codex's browser login, and Codex keeps that sign-in in
-/// `auth.json` there and renews it itself. The person's own Codex folder is never read
+/// `auth.json` there and renews it itself. The person's own sign-in is never read
 /// (docs/adr/0026-codex-answers-live-ink-too.md).
 enum CodexSignIn {
     /// Vignette's own Codex home: none of the person's config, instructions, memories or sessions. It
@@ -42,13 +42,12 @@ final class CodexLogin {
     }
 
     /// The port Codex 0.165 serves the login's callback on. When something holds it, Codex sends that
-    /// a `GET /cancel`, then after 2 to 4 s serves on 1457 instead, or fails when that is taken too
-    /// (measured 2026-10-30). Another Codex login waiting there would be sent that cancel, so the
-    /// sign-in does not start while the port is taken.
+    /// a `GET /cancel`, then after 2 to 4 s serves on 1457 instead, or fails when that is taken too.
+    /// Another Codex login waiting there would be sent that cancel, so the sign-in does not start
+    /// while the port is taken.
     nonisolated static let callbackPort: UInt16 = 1455
     /// How long `account/login/start` may take to answer: 6 s when both of Codex's ports are taken.
     static let startLimit: TimeInterval = 15
-    /// How long the person has to finish signing in in the browser.
     static let signInLimit: TimeInterval = 10 * 60
     /// How long Codex's logout may take: its request to revoke the tokens waits up to 10 s (0.165).
     nonisolated static let signOutLimit: TimeInterval = 15

@@ -15,7 +15,6 @@ final class ReplyProtocolTests: XCTestCase {
         try FileManager.default.removeItem(at: root)
     }
 
-    /// Writes a bundle and an attempt where they belong, as the helper does.
     @discardableResult
     private func stage(marks: String = #"[{"type":"ellipse","x":0.1,"y":0.1,"w":0.2,"h":0.2}]"#,
                        secret: String = "s3cret", replyID: String? = nil, extra: String = "") throws -> URL {
@@ -34,7 +33,6 @@ final class ReplyProtocolTests: XCTestCase {
 
     func testOnlyTheExactManagedNameIsAManagedReply() {
         XCTAssertEqual(ReplyProtocol.replyID(fromFileName: "Agent reply \(replyID).png"), replyID)
-        // Ordinary screenshots that merely start with the same word stay ordinary captures.
         XCTAssertNil(ReplyProtocol.replyID(fromFileName: "Agent reply notes.png"))
         XCTAssertNil(ReplyProtocol.replyID(fromFileName: "Agent standup 3.png"))
         XCTAssertNil(ReplyProtocol.replyID(fromFileName: "Agent reply \(replyID).jpg"))

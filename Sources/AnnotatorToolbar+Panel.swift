@@ -16,7 +16,6 @@ final class ToolbarPanel: NSPanel {
     var onCommandKey: ((NSEvent) -> Bool)?
     /// Tab or Shift+Tab (true) while the message field has the keys.
     var onTab: ((_ backward: Bool) -> Void)?
-    /// A press on the bar, and whether it is on the message field.
     var onPress: ((_ onField: Bool) -> Void)?
     /// A key down, before the field sees it. True when it was taken.
     var onKey: ((NSEvent) -> Bool)?
@@ -36,8 +35,7 @@ final class ToolbarPanel: NSPanel {
     /// Delivers a key that `onKey` held, past `onKey`.
     func replay(_ event: NSEvent) { super.sendEvent(event) }
 
-    /// Takes the keys for the message field without a press on it: Tab onto it, M or P, or the image
-    /// opening (`AnnotatorToolbar.typeOnOpen`).
+    /// Takes the keys for the message field without a press on it.
     func takeKeys() {
         wantsKeys = true
         makeKey()
@@ -120,25 +118,9 @@ final class ToolbarPanel: NSPanel {
                 break
             }
         }
-        let at = composing ? nil : startOfWord(typing: event)
+        let at = composing ? nil : (firstResponder as? NSTextView)?.startOfWord(typing: event)
         super.sendEvent(event)
-        if let at, typedAt(at) { onAt?(at) }
-    }
-
-    /// The caret's place when `event` types an `@` there and a word would start there. By the
-    /// character, since each keyboard layout has its own key for it.
-    private func startOfWord(typing event: NSEvent) -> Int? {
-        guard event.type == .keyDown, event.modifierFlags.isDisjoint(with: [.command, .control]), event.characters == "@",
-              let text = firstResponder as? NSTextView else { return nil }
-        let place = text.selectedRange().location
-        return AtSearch.canStart(in: text.string, at: place) ? place : nil
-    }
-
-    /// The field took the `@` as typed, and no input method is composing with it.
-    private func typedAt(_ place: Int) -> Bool {
-        guard let text = firstResponder as? NSTextView, !text.hasMarkedText(),
-              text.selectedRange() == NSRange(location: place + 1, length: 0) else { return false }
-        return (text.string as NSString).substring(with: NSRange(location: place, length: 1)) == "@"
+        if let at, (firstResponder as? NSTextView)?.typedAt(at) == true { onAt?(at) }
     }
 }
 

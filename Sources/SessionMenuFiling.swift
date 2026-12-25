@@ -8,7 +8,6 @@ extension SessionMenu {
     /// so clones of one remote share a group. One of them is the main clone (`mainFirst`), and a row
     /// in any other names its clone as a place, as a worktree's row names its worktree.
     struct Filer {
-        /// Where one session is filed.
         struct Filing: Equatable {
             /// Identifies the group across menus: `remote:` and the remote's address in lowercase,
             /// else the main checkout's path, else `name:` and the name a session alone gave; or
@@ -38,13 +37,11 @@ extension SessionMenu {
             self.filings = filings
         }
 
-        /// The group key and header for a session on offer.
         func filing(_ session: AgentDestination) -> Filing {
             guard let filing = filings[session.id] else { preconditionFailure("session \(session.id) is not on offer") }
             return filing
         }
 
-        /// Every session's row.
         func rows(now: Date) -> [String: SessionMenu.Row] {
             let suffixes = titleSuffixes()
             var rows: [String: SessionMenu.Row] = [:]

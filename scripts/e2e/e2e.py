@@ -20,8 +20,8 @@ Codex thread is listed by a fake codex (`fake_codex.py`) that `VIGNETTE_CODEX` n
 A scenario whose `copy` is 'fresh' runs on a second copy, `build.sh fresh`, granted nothing and
 reset with tccutil before it, for the paths without a permission.
 
-Before any key or click, a scenario reads the test copy's state in the same step and stops unless
-the editor or the stack is up and key. docs/e2e-suite-plan-2026-09-29.md has the design.
+Before it posts, `App.keys` reads the test copy's state and stops unless the editor or the stack is
+up and key.
 """
 import argparse
 import datetime
@@ -166,7 +166,6 @@ class App:
             self.write_settings(**settings)
         # Apple's screenshot location, moved to this copy's own domain by VIGNETTE_SETTINGS.
         self.defaults(f"{self.copy['bundle']}.screencapture", 'location', self.watch)
-        # No update checks: the test copy would ask the real feed.
         self.defaults(self.copy['bundle'], 'SUEnableAutomaticChecks', '-bool', 'false')
 
     # -- Launch and stop

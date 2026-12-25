@@ -152,8 +152,8 @@ struct ArrowBody {
         let sweep: CGFloat
     }
 
-    /// The exact arc, straight only when `bend` is 0 or the ends meet. The renderer and the editor get
-    /// a body through `Mark.Arrow.body(pointScale:)`, which applies the 8 pt rule.
+    /// The exact arc, straight only when `bend` is 0 or the ends meet. `Mark.Arrow.body(pointScale:)`
+    /// is the one that draws a slight bend straight.
     init(start: CGPoint, end: CGPoint, bend: CGFloat) {
         self.start = start
         self.end = end
@@ -212,7 +212,6 @@ struct ArrowBody {
         return CGVector(dx: (b.x - a.x) / length, dy: (b.y - a.y) / length)
     }
 
-    /// The distance from `point` to the nearest point of the body.
     func distance(to point: CGPoint) -> CGFloat {
         if let curve {
             return zip(curve.samples, curve.samples.dropFirst()).reduce(hypot(point.x - start.x, point.y - start.y)) {
@@ -235,7 +234,6 @@ struct ArrowBody {
         return hypot(point.x - (a.x + dx * t), point.y - (a.y + dy * t))
     }
 
-    /// The smallest rect holding the whole body.
     var bounds: CGRect {
         var points = curve?.samples ?? [start, end]
         if let arc {
@@ -366,16 +364,14 @@ extension ArrowBody.Arc {
 /// How a text mark is set, from settings.json's `ui` (`UITweaks.textStyle`): a person's font and an
 /// agent's, each at a weight, with lines `lineHeight` times the font size apart, the tag's padding
 /// and width cap, and where an agent's badge sits. Sizes other than `agentSize` are multiples of the
-/// note's font size. Every layout takes the style it is given, so a change reaches every note. Make a
-/// style on the main thread, where AppKit gives the system font's designs; after that it lays text out
-/// on any thread, since a size becomes a font through Core Text alone.
+/// note's font size. Make a style on the main thread, where AppKit gives the system font's designs;
+/// after that it lays text out on any thread, since a size becomes a font through Core Text alone.
 struct TextStyle: Hashable, @unchecked Sendable {
     /// A font as settings.json names it: `rounded`, `monospaced`, `serif` or `default`, the system
     /// font's designs, or an installed font family.
     let personFont: String, agentFont: String
     let personWeight: NSFont.Weight, agentWeight: NSFont.Weight
     var lineHeight: CGFloat
-    /// The tag's padding around the words.
     let padTop: CGFloat, padBottom: CGFloat, padSide: CGFloat
     /// A text without a wrap width wraps at this many times its font size, or at the image's edge if
     /// that is closer.
@@ -399,7 +395,6 @@ struct TextStyle: Hashable, @unchecked Sendable {
     private let agentFace: CTFontDescriptor
     private let badgeFace: CTFontDescriptor
 
-    /// The tweaks' defaults.
     static let standard = UITweaks().textStyle
 
     /// The names that pick one of the system font's designs rather than a family.
@@ -449,7 +444,6 @@ struct TextStyle: Hashable, @unchecked Sendable {
         return style
     }
 
-    /// The style of a note by the agent named `name`.
     func forAgent(named name: String?) -> TextStyle {
         var style = self
         style.badge = NoteBadge.label(for: name)
@@ -457,7 +451,6 @@ struct TextStyle: Hashable, @unchecked Sendable {
         return style
     }
 
-    /// The style of a person's note.
     var person: TextStyle {
         var style = self
         style.badge = nil
@@ -465,10 +458,8 @@ struct TextStyle: Hashable, @unchecked Sendable {
         return style
     }
 
-    /// The face at `size`.
     func font(size: CGFloat) -> CTFont { CTFontCreateWithFontDescriptor(agentWords ? agentFace : personFace, size, nil) }
 
-    /// The badge's face at `size`.
     func badgeFont(size: CGFloat) -> CTFont { CTFontCreateWithFontDescriptor(badgeFace, size, nil) }
 
     /// The values the faces are made from, which say everything about the style.
@@ -510,7 +501,8 @@ struct TextLayout {
     /// The tag's corner radius: half the height of a one-line tag, so one line is a pill.
     let radius: CGFloat
     /// The width the lines were broken at, in px: the narrowest that keeps as many lines as the text
-    /// takes at its full width, so no line ends with one word.
+    /// takes at its full width, so the last line is not left short, or that full width for a style that
+    /// is not `balanced`.
     let wrapWidth: CGFloat
     /// The words' inset from the tag's edges, in px.
     let padding: (top: CGFloat, side: CGFloat, bottom: CGFloat)
@@ -609,7 +601,6 @@ struct TextLayout {
         radius = (padding.top + padding.bottom + lineHeight) / 2
     }
 
-    /// The tag's outline.
     var tagPath: CGPath { Self.tagPath(box, radius: radius) }
 
     /// What the note draws, in the layout's px: the tag grown by `edge` on every side, with the agent's
@@ -633,7 +624,6 @@ struct TextLayout {
 /// multiples of the note's font size.
 struct NoteBadge {
     let fontSize: CGFloat
-    /// What it says, as `label(for:)` gives it.
     let label: String
     /// The label set in the badge's font, cut short with an ellipsis past `longestLabel`.
     let line: CTLine
@@ -672,12 +662,10 @@ struct NoteBadge {
         return first.uppercased() + name.dropFirst()
     }
 
-    /// The badge's width around its label.
     var width: CGFloat {
         fontSize * (Self.padLeading + Self.logoSize + Self.gap + Self.padTrailing) + CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
-    /// The badge's capsule on a tag at `box`.
     func frame(on box: CGRect) -> CGRect {
         CGRect(x: box.minX + inset, y: box.minY - above, width: width, height: fontSize * Self.height)
     }

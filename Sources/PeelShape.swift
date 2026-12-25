@@ -31,7 +31,6 @@ struct SheetShape {
     /// The bend at the sheet's centre: how far along `line`, how high, and the angle there.
     let middle: SIMD3<Double>
 
-    /// A sheet in the air, bent as `line`, `curlStart` and `curlEnd` say.
     init(line: SIMD2<Double>, curlStart: Double, curlEnd: Double, pose: SheetPose) {
         self.line = line
         self.curlStart = curlStart

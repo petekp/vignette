@@ -2,10 +2,6 @@ import SwiftUI
 
 /// Beside the selected cards: the bulk actions, in one vertical strip. `StackLayout` places it
 /// and sizes it; the rows here fill that size exactly. The count is on the cards themselves.
-/// The cursor on the strip names every button: the right edge stays put and the strip grows to the
-/// left, into the room the panel keeps for it, so a label never covers a card. The icons travel
-/// left with it; each row is one button, icon and label together, so the cursor is still on the row
-/// it was on when the label arrives under it.
 struct SelectionStrip: View, Equatable {
     /// The selected cards, in the order they were selected.
     let cards: [Card]
@@ -76,8 +72,6 @@ struct SelectionStrip: View, Equatable {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.15), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-        // The box stays the grown width and the strip sits against its trailing edge: the right
-        // edge never moves, and the labels grow into the room on the left that the box holds open.
         .frame(width: size.width + reveal, alignment: .trailing)
     }
 }

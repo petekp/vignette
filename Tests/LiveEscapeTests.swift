@@ -9,8 +9,11 @@ final class LiveEscapeTests: XCTestCase {
     func testEscBacksOutOneStepAtATimeInOrder() {
         var state = everything()
         state.pressing = true
+        state.sessionListOpen = true
         XCTAssertEqual(LiveEscape.next(state), .cancelPress)
         state.pressing = false
+        XCTAssertEqual(LiveEscape.next(state), .closeSessionList)
+        state.sessionListOpen = false
         XCTAssertEqual(LiveEscape.next(state), .closeField)
         state.note = .none
         state.pinsUnsent = true

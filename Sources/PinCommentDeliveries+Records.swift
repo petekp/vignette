@@ -41,7 +41,7 @@ extension CommentDeliveries {
     /// The comments on `pins` whose words now are the words `session` last got: the newest live line to
     /// it about the comment, a failed one aside, is `sent` and carried these words, and no kept Send or
     /// Reply to it carried other words, whenever it reached the session. Send and Reply leave them out. A
-    /// record without words counts as not heard, and a Send's own words never do (ADR 0038).
+    /// record without words counts as not heard, and so do a Send's own words (ADR 0038).
     func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
         let lines = unfailedLines(on: file).filter { $0.address == session }
         let sent = sends.filter { $0.file == file.path && $0.address == session }
@@ -63,7 +63,7 @@ extension CommentDeliveries {
         return records.max { $0.at < $1.at }?.carried(text, for: comment) == true
     }
 
-    /// Keeps the words the line of Send's `request` carried in `pins`, for `heard`. Whether that line
+    /// Keeps the words the line of Send's `request` carried in `pins`. Whether that line
     /// reached the session is Send's to track, so the record says `uncertain`.
     func remember(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {
         let comments = pins.flatMap(\.comments)
@@ -98,18 +98,18 @@ extension CommentDeliveries {
         case failed
     }
 
-    /// A comment that tagged `client` while no session of it was running, which did not go.
+    /// A comment that tagged `client` while no session it could go to was running, which did not go.
     struct Refusal: Equatable {
         var file: String
         let client: AgentClient
     }
 
-    /// Why such a comment did not go (`docs/voice.md`).
+    /// Why such a comment did not go (`docs/voice-live-comments.md`).
     static func notRunningReason(_ client: AgentClient) -> String {
         "\(PinLiveComments.name(of: client))'s session isn't running. You can send it with the rest."
     }
 
-    /// What a comment shows about its delivery (look A, `docs/voice.md`).
+    /// What a comment shows about its delivery (`docs/voice-live-comments.md`).
     struct Shown: Equatable {
         let state: Status
         let client: AgentClient

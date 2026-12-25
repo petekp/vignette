@@ -7,12 +7,11 @@ extension SessionMenu {
         /// The words, as typed.
         private(set) var query = ""
         private(set) var groups: [Group] = []
-        /// The highlighted row, by its place among `rows`. Nil with no word typed, when no session
-        /// matches, or when the highlighted one closed.
+        /// The highlighted row, by its place among `rows`. Nil with no word typed until an arrow or a click,
+        /// when no session matches, or when the highlighted one closed.
         private(set) var highlighted: Int?
         /// The row Up or Down chose since the last letter, or before it when the words start with its title.
         private(set) var arrowRow: Row?
-        /// The highlighted session closed since the last letter.
         private(set) var highlightedClosed = false
         /// Whether the words at a row's right, such as "working", are searched too.
         private let stateToo: Bool
@@ -71,7 +70,6 @@ extension SessionMenu {
             arrowChose(highlighted.map { min(max($0 + step, 0), rows.count - 1) } ?? (step > 0 ? 0 : rows.count - 1))
         }
 
-        /// An arrow key put the highlight on `row`.
         mutating func arrowChose(_ row: Int) {
             highlighted = row
             arrowRow = highlightedRow

@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: Keyboard focus
-
 extension AnnotatorToolbar {
     /// Tab came from the editor past its last mark, or Shift+Tab past its first.
     func enter(backward: Bool) {
@@ -48,9 +46,6 @@ extension AnnotatorToolbar {
         focus(on: .message)
     }
 
-    /// The caret goes to `place`, or after the field's words when `place` is past them, where typing goes
-    /// on. AppKit selects them all when the field takes the keys, and the first letter typed would
-    /// replace them.
     private func putCaret(at place: Int) {
         if fieldPanel.isKeyWindow, let text = fieldPanel.firstResponder as? NSTextView {
             text.putCaret(at: place)

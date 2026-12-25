@@ -1,8 +1,5 @@
 import XCTest
 
-/// Every folder here is temporary, and no agent's tool runs: the hosts get a `run` that records the
-/// command and answers as the tool would. The installer takes its folders as parameters so a test
-/// never reaches ~/.claude or ~/.codex.
 final class AgentPluginTests: XCTestCase {
     var dir: URL!
     var template: URL!
@@ -53,8 +50,6 @@ final class AgentPluginTests: XCTestCase {
 
     // MARK: The marketplace
 
-    /// The scripts find the inboxes through `inbox-root`, and the agents find the skill in the plugin,
-    /// so a copy missing either installs a plugin that delivers nothing or teaches nothing.
     func testStageWritesTheSkillAndTheInboxPath() throws {
         XCTAssertTrue(try stage())
         let plugin = AgentPlugin.pluginFolder(in: staged)
@@ -84,7 +79,6 @@ final class AgentPluginTests: XCTestCase {
                        "#!/bin/sh\napp='/Applications/Vignette.app'\nscheme='vignette-fork'\n")
     }
 
-    /// A fork's marketplace carries its own name, so its plugin id never collides with Vignette's.
     func testStageNamesBothListsForTheMarketplace() throws {
         XCTAssertTrue(try stage(marketplace: "vignette-fork"))
         for list in [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"] {
@@ -93,9 +87,6 @@ final class AgentPluginTests: XCTestCase {
         }
     }
 
-    /// A test copy's or a fork's skill and push helper name its own URL scheme, log and settings
-    /// file; left as written, its agent would drive the real Vignette. Every copy's commands name the
-    /// copy itself, since a bare `open` can start another build of the app on the person's settings.
     func testStageNamesThisCopyOfTheAppInTheSkill() throws {
         try write("---\nname: vignette\n---\nRun `open -g vignette://help`, then `open -g \"vignette://state?tag=1\"`, "
                   + "and read `~/Library/Logs/Vignette.log` and `~/.config/vignette/settings.json`.\n",
@@ -126,7 +117,6 @@ final class AgentPluginTests: XCTestCase {
         XCTAssertEqual(try read(file), "Read `~/Library/Logs/Vignette Fork.log` and `~/.config/vignette-fork/settings.json`.\n")
     }
 
-    /// Launch updates the agents only when the copy changed, so an unchanged one has to say so.
     func testStageReportsWhetherAnythingChanged() throws {
         XCTAssertTrue(try stage())
         XCTAssertFalse(try stage())
@@ -157,7 +147,6 @@ final class AgentPluginTests: XCTestCase {
         XCTAssertFalse(AgentPlugin.isInstalled(in: root, client: .antigravity, antigravityName: "vignette"))
     }
 
-    /// The table has to be the plugin's own: another plugin's `enabled = true` says nothing about it.
     func testCodexConfigSaysWhetherThePluginIsOn() {
         let config = """
         [marketplaces.vignette]
@@ -177,8 +166,6 @@ final class AgentPluginTests: XCTestCase {
 
     // MARK: The skill from before the plugin
 
-    /// A folder is what an older Vignette wrote and goes. A link is the person's own and stays, with
-    /// its target untouched.
     func testOldSkillFolderGoesAndALinkStays() throws {
         let claude = dir.appendingPathComponent(".claude"), codex = dir.appendingPathComponent(".codex")
         try write("old", to: AgentPlugin.legacyEntry(in: claude).appendingPathComponent("SKILL.md"))
@@ -207,8 +194,6 @@ final class AgentPluginTests: XCTestCase {
         XCTAssertEqual(AgentTools.parsePath(shell + "\nVIGNETTE_SHELL_PATH=/a/bin:/usr/bin\n"), "/a/bin:/usr/bin")
     }
 
-    /// npm installs a tool as a `#!/usr/bin/env node` script, with `node` in the same folder, and an
-    /// app opened from Finder has no such folder on its `PATH`.
     func testAToolWhoseInterpreterIsBesideItRuns() throws {
         let bin = dir.appendingPathComponent("node/bin")
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)

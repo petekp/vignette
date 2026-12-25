@@ -14,11 +14,9 @@ enum NoteLayout {
     static let fieldTextInset: CGFloat = 2
     static var font: NSFont { .systemFont(ofSize: NSFont.systemFontSize) }
     static var lineHeight: CGFloat { ceil(font.ascender - font.descender + font.leading) }
-    /// How wide the words wrap.
     static var wordsWidth: CGFloat { width - inset * 2 }
     static var fieldWidth: CGFloat { wordsWidth + fieldTextInset * 2 }
 
-    /// The note's body with `lines` lines of words.
     static func size(lines: Int) -> CGSize {
         CGSize(width: width, height: top + CGFloat(lines) * lineHeight + belowWords + row)
     }

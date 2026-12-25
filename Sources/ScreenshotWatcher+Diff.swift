@@ -1,7 +1,6 @@
 import Foundation
 
 extension ScreenshotWatcher {
-    /// Sorted names that appeared and disappeared since the last scan.
     static func diff(known: Set<String>, current: Set<String>) -> (added: [String], removed: [String]) {
         (current.subtracting(known).sorted(), known.subtracting(current).sorted())
     }

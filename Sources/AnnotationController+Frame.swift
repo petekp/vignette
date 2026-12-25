@@ -23,7 +23,6 @@ extension AnnotationController {
         placeDecision(beside: frame)
     }
 
-    /// The visible frame in screen coordinates.
     var frameOnScreen: NSRect? {
         guard let win = window, let frameView else { return nil }
         return win.convertToScreen(frameView.frame)

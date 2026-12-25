@@ -18,7 +18,6 @@ final class GPUTimes: @unchecked Sendable {
 
     func reset() { lock.withLock { count = 0; total = 0; worst = 0 } }
 
-    /// `drawn=<n> gpu-ms mean=<m> max=<m>` for the drawings so far, and starts again.
     func take() -> String {
         lock.withLock {
             defer { count = 0; total = 0; worst = 0 }
@@ -28,10 +27,7 @@ final class GPUTimes: @unchecked Sendable {
     }
 }
 
-/// Live ink's pointer field (docs/live-ink-cursor-2026-10-10.md): the lamp round the pointer while
-/// the chord is held (docs/live-ink-pointer-variants-2026-10-10.md). A Metal shader draws it into a
-/// layer of its own. The lamp does not bend what is under it, so the field reads no picture of the
-/// screen.
+/// Live ink's pointer field: the lamp round the pointer while the chord is held.
 ///
 /// It is hidden until its holder shows it, and fades in once its first frame is drawn. It reads the
 /// pointer and the button itself, once a refresh, from its display link, and draws only from there.
@@ -57,7 +53,6 @@ final class PointerField: NSObject {
     /// The ring's layer, as big as the ring can reach. It presents in the transaction that places it,
     /// so the ring's drawing and its place change in the same frame.
     private let ringLayer: CAMetalLayer
-    /// How long the GPU took over each drawing since the field came up, logged when it goes down.
     private let gpuTimes = GPUTimes()
     private var link: CADisplayLink?
     private var ui = UITweaks()
@@ -73,7 +68,7 @@ final class PointerField: NSObject {
 
     /// Its holder wants it up.
     private var held = false
-    /// Ticking and drawing. It fades in at its first drawing.
+    /// Ticking and drawing.
     private var isUp = false
     /// Its opacity is on, or on its way there.
     private var faded = false
@@ -119,7 +114,6 @@ final class PointerField: NSObject {
         link?.isPaused = !isUp
     }
 
-    /// The settings it draws with.
     func apply(_ ui: UITweaks) {
         self.ui = ui
         func p3(_ hex: String, _ fallback: CGColor) -> SIMD3<Float> {
@@ -141,13 +135,11 @@ final class PointerField: NSObject {
         motion.hear(CGFloat(loudest), at: CACurrentMediaTime())
     }
 
-    /// Holds it up, or lets it go: it fades out.
     func show(_ on: Bool) {
         held = on
         update()
     }
 
-    /// Runs `run` once the field is hidden: at once when it is, else when its fade-out ends.
     func whenHidden(_ run: @escaping () -> Void) {
         if isUp || fadeOut != nil { hidden.append(run) } else { run() }
     }
@@ -168,7 +160,6 @@ final class PointerField: NSObject {
         if wanted, !isUp { comeUp() } else if !wanted, isUp { goDown() }
     }
 
-    /// Up from the pointer, with the ring growing in from nothing.
     private func comeUp() {
         isUp = true
         fadeOut = nil
@@ -224,8 +215,6 @@ final class PointerField: NSObject {
         let pressed = LiveInkTap.isButtonDown && CGRect(origin: .zero, size: screenFrame.size).contains(pointer)
         let moved = motion.step(to: now, pointer: pointer, pressed: pressed, deep: deepUnderPointer(), ui: ui,
                                 colourSettling: 0.3 * Settings.shared.motionScale)
-        // It draws only when its motion or the settings changed, or every refresh while the lamp
-        // breathes or drifts.
         guard dirty || moved || ui.lampLives else { return }
         dirty = false
         draw()
@@ -255,7 +244,6 @@ final class PointerField: NSObject {
         CATransaction.commit()
     }
 
-    /// Draws the ring, and places and presents it in one transaction.
     private func draw() {
         guard let metal = Self.metal else { return }
         let size = layer.bounds.size
@@ -285,7 +273,6 @@ final class PointerField: NSObject {
         return CGRect(x: left, y: top, width: ceil(square.maxX * scale) / scale - left, height: ceil(square.maxY * scale) / scale - top)
     }
 
-    /// Draws `pipeline` into `target`, placed over `area` of the screen, and answers what to present.
     private func render(_ target: CAMetalLayer, _ pipeline: MTLRenderPipelineState, area: CGRect,
                         uniforms: FieldUniforms) -> (commands: MTLCommandBuffer, drawable: CAMetalDrawable)? {
         guard let queue = Self.metal?.queue else { return nil }
@@ -358,12 +345,10 @@ struct FieldUniforms {
     var lampLife = SIMD4<Float>(repeating: 0)
 }
 
-// What the field draws, decided from the settings in one place.
 extension UITweaks {
     /// The lamp moves on its own, so it draws every refresh.
     fileprivate var lampLives: Bool { ringShows && (self.liveInkLampBreath > 0 || self.liveInkLampDrift > 0) }
 
-    /// The ring shows round the pointer while the chord is held.
     var ringShows: Bool { self.liveInkFieldSize > 0 && self.liveInkFieldGlow > 0 }
 
     /// How far from its centre the ring draws anything, at its most stretched. The ring's layer is

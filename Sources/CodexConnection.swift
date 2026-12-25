@@ -1,9 +1,7 @@
 import Foundation
 
-/// `codex queue --thread <UUID> --message <line>` hands a message to a persistent Codex thread:
-/// the command finds the engine that owns it, an idle session starts a turn, and a busy one runs
-/// it next. That engine resolves the UUID, so a thread no engine has is an error rather than
-/// another thread. Vignette never starts, resumes, or stops a Codex session.
+/// `codex queue --thread <UUID> --message <line>` hands a message to a persistent Codex thread.
+/// Vignette never starts, resumes, or stops a Codex session.
 struct CodexConnection: AgentConnection {
     let client = AgentClient.codex
     /// The threads change only when one is used, and a discovery starts a process of its own.
@@ -43,10 +41,9 @@ struct CodexConnection: AgentConnection {
         AgentTools.forSessions("VIGNETTE_CODEX") { binary() }
     }
 
-    /// Every Codex session the machine knows about. `thread/list` reads the store all of them
-    /// share, so an app-server started for the length of this one call answers for every session,
-    /// including the ones the ChatGPT desktop app owns. No codex on the machine means no Codex
-    /// destinations, which is not an error.
+    /// The Codex sessions used last. `thread/list` reads the store every Codex session shares, so an
+    /// app-server started for the length of this one call also lists the ones the ChatGPT desktop app
+    /// owns. No codex on the machine means no Codex destinations, which is not an error.
     func destinations() -> [AgentDestination] { discover(reading: []) }
 
     /// The threads used last, and each thread in `ids` whatever its age, such as the one the Codex
@@ -80,7 +77,7 @@ struct CodexConnection: AgentConnection {
     /// A thread's name as the Codex app shows it: its own name, or for a thread with none, its first
     /// message, as plain text with its lines joined, cut to 79 characters and an ellipsis when it is
     /// longer than 80. A message an IDE sent is named by the request after its context. That is the
-    /// app's rule, read from its bundle on 2026-09-25, so Send names a thread as the app does.
+    /// app's rule, read from its bundle, so Send names a thread as the app does.
     static func name(of thread: AppServer.Thread) -> String {
         let text = [thread.name ?? "", request(in: thread.preview ?? "")].lazy.map(plainText).first { !$0.isEmpty }
         guard let text else { return "Codex \(thread.id.prefix(8))" }
@@ -239,7 +236,7 @@ struct CodexConnection: AgentConnection {
     /// within about 10 s, and a thread no engine has loaded keeps it until someone opens the thread.
     /// An engine holds `thread-writer-locks/<id>.lock` in the Codex folder while it has the thread
     /// and removes it when it lets go (`codex-rs/rollout/src/writer_lock.rs`, 0.159.2). A crash can
-    /// leave the file behind, which reads as loaded, as every send did before this check.
+    /// leave the file behind, which reads as loaded.
     static func isLoaded(_ thread: String,
                          codexHome: URL = AgentPlugin.root(of: .codex, home: URL(fileURLWithPath: NSHomeDirectory()))) -> Bool {
         guard UUID(uuidString: thread) != nil else { return true }

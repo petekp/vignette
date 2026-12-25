@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: Showing and hiding
-
 extension AnnotationController {
     /// Puts the window up behind the flight image, which is past this frame on every side and so
     /// covers it — except for a shadow, which falls outside the frame it is cast from. The flight
@@ -32,9 +30,8 @@ extension AnnotationController {
     }
 
     /// Typing goes to the agent: once the window is up, the bar's message field takes the keys, when
-    /// the bar has one, no key or press has reached the editor and no session was picked in the
-    /// target's menu. Once per image, so a field the keys left is not given them again when the
-    /// session list answers.
+    /// the bar has one, no key or press has reached the editor and no session was picked. Once per
+    /// image, so a field the keys left is not given them again when the session list answers.
     func offerTyping() {
         guard windowUp, editorUntouched, current != nil, toolbar.typeOnOpen() else { return }
         editorUntouched = false
@@ -42,7 +39,7 @@ extension AnnotationController {
 
     /// Finds the moment the window server starts giving this window the presses on its frame. The
     /// window is ordered in at alpha 0 in `prepare`, which passes every press through, and alpha 1
-    /// reaches the window server 6 to 25 ms after `show` sets it (measured 2026-09-23). Nothing
+    /// reaches the window server 6 to 25 ms after `show` sets it (measured). Nothing
     /// announces it: no occlusion change arrives with the alpha. So this asks, every millisecond,
     /// which window a press at the frame's centre would reach.
     private func probeEvents() {
@@ -123,7 +120,6 @@ extension AnnotationController {
     /// pressed during the flight may have changed it.
     func abandon() {
         guard current != nil else { return }
-        // Nothing zooms before the landing, so there is no fit to wait for.
         _ = zoom.reduce(.close)
         revealTitle(.closed)
         outsideClick.stop()
@@ -134,10 +130,10 @@ extension AnnotationController {
         hideWindows()
     }
 
-    /// Parks the drawing at once and stores it, then removes the window. While zoomed, the window
+    /// Parks the drawing at once and stores it, then removes the window. While zoomed, the frame
     /// springs back to the fitted frame first, so the card flies home from where it left. `then`
     /// runs at the fitted frame, in the turn that starts the removal, so the flight home it starts
-    /// covers the frame before it goes (`hideWindows`). Called once per `prepare`, by the reducer.
+    /// covers the frame before it goes (`hideWindows`).
     func hide(then completion: (() -> Void)? = nil) {
         revealTitle(.closed)
         outsideClick.stop()
@@ -185,20 +181,16 @@ extension AnnotationController {
     }
 
     private func hideWindows() {
-        // Nothing here is on screen any more: a spring still ticking would move a hidden frame.
         zoomTween.stop()
         refitTween.stop()
-        // `hideSoon` takes the bar down only if no other image has asked for it by the next turn
-        // of the run loop.
         toolbar.hideSoon()
         decisionRail.hide()
         decisionLight.reset()
         editor.closePinList()
         // The flight home is added at this frame in this turn, above this window, and starts moving
-        // on the next. The window server takes a window down at once, and ordered out here the
-        // window left the frame empty for 4 to 9 frames before the flight showed (measured). So the
-        // frame is hidden in the commit that starts the flight moving, and the window goes once the
-        // display has shown it. The flight casts the shadow from this turn, so it is never doubled.
+        // on the next. So the frame is hidden in the commit that starts the flight moving, and the
+        // window goes once the display has shown it (`WindowRemoval`). The flight casts
+        // the shadow from this turn, so it is never doubled.
         // The title goes in that commit too, the one the flight shows its copy in (`leavingAnnotator`).
         frameView?.layer?.shadowOpacity = 0
         removal.start(on: window?.screen, hide: { [weak self] in
@@ -226,7 +218,6 @@ extension AnnotationController {
         onClosed?(how, via)
     }
 
-    /// The drawing in the editor, stored before the app quits. The editor parks for it.
     func storeForQuit() {
         guard current != nil else { return }
         toolbar.leaveSearch()

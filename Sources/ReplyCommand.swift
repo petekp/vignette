@@ -151,8 +151,6 @@ enum ReplyCommand {
         let directory = ReplyProtocol.submissionDirectory(root: root, requestID: ticket.requestID, replyID: replyID)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            // Staged before anything is dispatched, so the agent may delete its own file the moment
-            // this returns without changing what a retry would send.
             try image?.write(to: ReplyProtocol.bundleImageURL(root: root, requestID: ticket.requestID, replyID: replyID))
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

@@ -4,7 +4,7 @@ import SwiftUI
 /// A floating panel of the settings in `settings.ui`, from `TweakCatalog`: a sidebar of sections, a
 /// search across all of them, and the values that differ from their defaults. Every change applies to
 /// whatever is on screen at once and lands in settings.json. Previews summon each UI state to tweak
-/// against (docs/tweak-panel-redesign-2026-10-12.md).
+/// against.
 @MainActor
 final class DebugPanelController: NSObject, NSWindowDelegate {
     struct Previews {
@@ -67,7 +67,6 @@ final class DebugPanelController: NSObject, NSWindowDelegate {
     }
 }
 
-/// What the panel shows: a section, or the values that differ from their defaults, and the search.
 @MainActor
 final class TweakPlace: ObservableObject {
     enum Shown: Hashable {
@@ -122,8 +121,6 @@ struct DebugPanelView: View {
             }
         } detail: {
             VStack(spacing: 0) {
-                // Which file the values write to: a test launch points at another file, and a change
-                // made there never reaches the real one.
                 if Launch.isTest {
                     Text("Test settings file: \(Settings.fileURL.path). Changes here do not reach your settings.json.")
                         .font(.caption).foregroundStyle(.black)
@@ -216,7 +213,6 @@ struct DebugPanelView: View {
         }
     }
 
-    /// Rows from several sections, each under its section's name.
     @ViewBuilder private func listing(_ found: [(TweakSection, [TweakSpec])], _ ui: UITweaks, empty: String) -> some View {
         if found.isEmpty {
             Text(empty).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -259,15 +255,12 @@ struct DebugPanelView: View {
     }
 }
 
-/// A section's groups as form sections, each with its caption under it. The labs show their sections
-/// with it too.
 @MainActor
 struct TweakGroups: View {
     let section: TweakSection
     let ui: UITweaks
 
     var body: some View {
-        // A group whose every row is for another style is left out.
         ForEach(section.groups.indices.filter { section.groups[$0].tweaks.contains { $0.applies(ui) } }, id: \.self) { index in
             let group = section.groups[index]
             Section {
@@ -351,8 +344,7 @@ struct TweakRow: View, Equatable {
     }
 }
 
-/// A slider with no tick marks and the value beside it, which takes a typed number. The slider covers
-/// `range` and rounds to `step`; a typed value may go past the slider, but not past `safe`.
+/// A slider with no tick marks and the value beside it, which takes a typed number.
 private struct NumberControl: View {
     let value: Double
     let range: ClosedRange<Double>
@@ -386,7 +378,6 @@ private struct NumberControl: View {
     }
 }
 
-/// A font's name. One that is not installed is not saved.
 private struct FontField: View {
     let value: String
     let set: (String) -> Void
@@ -402,7 +393,6 @@ private struct FontField: View {
 }
 
 extension TweakSpec {
-    /// The setting's value in `ui`, to compare.
     func value(in ui: UITweaks) -> AnyHashable {
         switch control {
         case .number(let path, _, _, _, _): ui[keyPath: path]
@@ -411,7 +401,6 @@ extension TweakSpec {
         }
     }
 
-    /// The default, as the row shows a value.
     var defaultText: String {
         let defaults = UITweaks()
         switch control {
@@ -421,7 +410,6 @@ extension TweakSpec {
         }
     }
 
-    /// `value` with as many decimals as `step` has.
     static func format(_ value: Double, step: Double) -> String {
         let decimals = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3
         return String(format: "%.\(decimals)f", value)

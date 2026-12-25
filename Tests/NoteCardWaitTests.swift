@@ -1,11 +1,8 @@
 import XCTest
 
-/// How a note card's wait ends, in any order of its reply, its turn's end and its delivery
-/// (`NoteCardWait`).
 final class NoteCardWaitTests: XCTestCase {
     private let t0 = Date(timeIntervalSinceReferenceDate: 0)
 
-    /// A note to a session that reports its turns, sent at t0.
     private func claude(window: Bool = true, before: Bool = true) -> NoteCardWait {
         var wait = NoteCardWait(reportsTurns: true, hasWindow: window, canLookAgain: before)
         _ = wait.handle(.sent, at: t0)
@@ -18,7 +15,6 @@ final class NoteCardWaitTests: XCTestCase {
         return wait
     }
 
-    /// Busy, then idle long enough to end, with `replied` on the reading that ends it.
     private func endTurn(_ wait: inout NoteCardWait, replied: Bool = false) -> [NoteCardWait.Effect] {
         XCTAssertEqual(wait.handle(.turn(.busy, replied: false), at: t0 + 0.5), [])
         XCTAssertEqual(wait.handle(.turn(.idle, replied: false), at: t0 + 1), [])
@@ -33,8 +29,6 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertFalse(wait.isWatching, "a note looked at again no longer has its turn read")
     }
 
-    /// Catches a note answered by a result card, its own or another note's, saying Done as well, or
-    /// losing the late answers that go on that card.
     func testACardMadeAnswersTheNoteAndNoCardSaysDone() {
         var answered = claude()
         _ = endTurn(&answered)
@@ -49,8 +43,6 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertEqual(unanswered.handle(.lookedAgain(.noCard), at: t0 + 5), [.sayDone])
     }
 
-    /// Catches a note whose window was in front saying nothing, or dropping an answer that comes
-    /// after the turn ended, which a result card would have taken.
     func testAWindowInFrontSaysDoneAndALateAnswerGoesOnAFreshCapture() {
         var wait = claude()
         _ = endTurn(&wait)
@@ -62,8 +54,6 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertTrue(wait.isFinished(at: t0 + 5 + TurnWatch.turnLimit + 1))
     }
 
-    /// Catches a result card made of a window the person is looking at, or one that is not in front
-    /// taken for the one in front.
     func testOnlyTheFrontAppsFrontWindowOnTheScreenIsInFront() {
         func window(_ id: CGWindowID, pid: pid_t, layer: Int = 0, height: CGFloat = 600) -> [String: Any] {
             [kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
@@ -80,7 +70,6 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertFalse(LiveNoteCards.isInFront(2, frontApp: nil, windows: onScreen))
     }
 
-    /// Catches a note left with no end state when the card that answered it could not be written.
     func testACardThatCannotBeWrittenLeavesTheNoteSayingDone() {
         var wait = claude()
         _ = endTurn(&wait)
@@ -163,8 +152,6 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertEqual(endTurn(&delivered), [.turnEnded, .lookAgain])
     }
 
-    /// Pins today's order: the window is known while it is looked at again, but the answer goes on
-    /// the sent picture. Widening the fresh capture to this phase has to be a deliberate edit.
     func testAnAnswerWhileTheWindowIsLookedAtAgainGoesOnTheSentPicture() {
         var wait = claude()
         _ = endTurn(&wait)
@@ -172,8 +159,6 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertEqual(wait.handle(.lookedAgain(.replied), at: t0 + 5), [.replyIsTheResult])
     }
 
-    /// Catches an answer that comes after the turn's result card becoming a second card: it goes on
-    /// the result card for as long as a turn may run, and on the sent picture after that.
     func testAnAnswerAfterAChangedResultCardGoesOnTheResultCard() {
         var wait = claude()
         XCTAssertEqual(endTurn(&wait), [.turnEnded, .lookAgain])
@@ -258,7 +243,6 @@ final class NoteCardWaitTests: XCTestCase {
                 looks += effects.filter { $0 == .lookAgain }.count
                 if effects.contains(.drawReplyOnResultCard) { XCTAssertTrue(madeCard, fail("no result card to draw on")) }
                 if event == .cardFailed, effects == [.sayDone] {
-                    // The card never stood, so the note ends once, with Done.
                     ended -= 1
                     madeCard = false
                 }

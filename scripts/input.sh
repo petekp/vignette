@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Runs scripts/input.swift. Compiles it with Sources/HotKeySpec.swift into build/input when the
 # binary is missing or older than either source. Not part of build.sh: the tool is only for
-# driving the app from a terminal, and that terminal's Accessibility trust is what lets it post.
+# driving the app from a terminal.
 # `input.sh build` only compiles it.
 set -e
 root="$(cd "$(dirname "$0")/.." && pwd)"

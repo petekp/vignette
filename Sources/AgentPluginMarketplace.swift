@@ -107,7 +107,6 @@ extension AgentPlugin {
                                          to: skills.appendingPathComponent(self.name))
     }
 
-    /// Sets a marketplace list's top-level `name`.
     private static func rename(list: URL, to marketplace: String) throws {
         let data = try Data(contentsOf: list)
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }

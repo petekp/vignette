@@ -1,6 +1,6 @@
 import AppKit
 
-/// Larger decodes for the flight to the annotator, by file path. Filled on hover. They are
+/// Larger decodes for the flight to the annotator, by file path. They are
 /// screen-sized, so they are kept only while the stack is up.
 @MainActor
 final class FlightImages {
@@ -28,7 +28,7 @@ final class FlightImages {
         order = order.map { $0 == old ? new : $0 }
     }
 
-    /// The best image for the flight: a larger decode if hovering fetched one, else the thumbnail,
+    /// The best image for the flight: a larger decode if one was fetched, else the thumbnail,
     /// upgraded as soon as a larger decode arrives.
     func image(for card: Card) -> NSImage {
         let key = card.shot.key

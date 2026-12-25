@@ -47,7 +47,6 @@ def stitch(app):
         raise Failed(f'stitch: {detail}')
     app.report.image(out)
     app.report.step('stitched', detail=detail)
-    # With no stack showing, the stitched card comes up wearing the Copied notice.
     app.wait_state(lambda s: (c := card_for(s, out)) is not None and c['copied'], 'the stitched card with its Copied notice')
     app.report.step('the stitched card shows the Copied notice')
     app.command('dismiss')

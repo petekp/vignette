@@ -55,9 +55,7 @@ struct CornerPresentation: Equatable {
         case editorClosed(RunEnding?)
         /// A card came home from the editor and is in its slot; `others` when other cards share the column.
         case cardLanded(UUID, others: Bool)
-        /// The column is going.
         case dismiss(DismissReason)
-        /// The column has slid off the screen.
         case slidOut
     }
 
@@ -85,7 +83,6 @@ struct CornerPresentation: Equatable {
     private var stackOnLanding = false
 
     var isStack: Bool { if case .stack = mode { return true }; return false }
-    /// The card coming home from the editor will make the corner's lone thumbnails the stack.
     var becomesStack: Bool { stackOnLanding && mode == .thumbnails }
     /// Keys pressed reach the stack.
     var isKeyed: Bool { isStack && !editorOpen }
@@ -156,7 +153,6 @@ struct CornerPresentation: Equatable {
     }
 }
 
-/// What asked for the recent stack: the shortcut, the menu's Show Recent Screenshots, or `vignette://recent`.
 enum StackRequest: String { case shortcut, menu, url }
 
 /// What closed the corner, for the `[stack] dismissed` line.

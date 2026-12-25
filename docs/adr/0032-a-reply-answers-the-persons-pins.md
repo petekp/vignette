@@ -1,8 +1,6 @@
 # A reply answers the person's pins, on a picture without their numbers
 
-Status: accepted, 2026-11-25. Pete chose this as Choice 5 of
-`docs/screenshot-comments-2026-11-24.md` ("Yes, as step 4"), and
-`docs/screenshot-comments-2026-11-24/outputs.md` has the plan it came from.
+Status: accepted, 2026-11-25. Pete chose this.
 
 When the person sends a screenshot with pins, the line cites each one ("Pin 3: …") and the request
 keeps them as `pins.json`. Before this change an agent could answer only with marks, drawn on the
@@ -55,7 +53,7 @@ The logs name the counts: `[reply] <id> accepted for <request> marks=<n> comment
   a move or a copy does not carry them together, and the list in Copy and Send leaves them out.
 - Drawing the reply on `image.png` with live pins on top. Each number would show twice, once in
   the pixels and once on the live teardrop.
-- Naming pins by id only, as `outputs.md` first said. The line cites numbers, so the agent would
+- Naming pins by id only. The line cites numbers, so the agent would
   have to open `pins.json` to answer. The helper reads it instead.
 - New pins in a reply, as `add`'s `pins=` makes them. Nobody asked for that. An agent places
   new pins on the person's screenshot with `show`, or on its own with `add`.

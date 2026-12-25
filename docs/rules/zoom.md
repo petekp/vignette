@@ -33,13 +33,19 @@
   `annotationToolbarGap`. So the frame stops the same distance from the stack as from the toolbar,
   and the toolbar that distance above the Dock. Against the menu bar and the screen's left edge the
   frame keeps no margin. `Zoom.split` divides the level in one place,
-  one division per side, so `window * camera` is the level in each direction. Zooming out stops at
+  one division per side, so `window * camera` is the level in each direction. The editor draws the
+  picture at one scale, its width over the image's. So the zoom puts the picture where the level says, in the
+  image's own shape and unrounded (`AnnotatorZoom.pictureArea`), and only the frame round it goes on the pixel
+  grid, each edge outward (`Zoom.covering`). The frame holds the whole picture, `reveal` and the pan reach the
+  image's real edges, and no edge steps back during a zoom. A picture whose scale came from the frame's rounded
+  width moved a tall image's bottom edge, and the bar, up and down by several pixels. The room is on whole
+  points, so a frame that fills it cuts nothing off the picture. The frame can be under a pixel larger than the
+  picture on each side, and the editor draws the screenshot out to its edge there (`EditorPicture.place`). Zooming out stops at
   the fitted size. Only a hand pulls below it, with a short pull that springs back when the fingers
   lift; a key or a mouse wheel's notch stops at the fit. Zoom's springs are in code rather than the
   tweaks, but the motion scale still shortens them. `Sources/Zoom.swift` is the geometry. Its
   comments, and those on `AnnotatorZoom.aimFrame`, `aimPan` and `Tween`, say how the spring, the
-  anchors and the edge pull work, and `docs/zoom-input-2026-09-19.md` has the measurements behind
-  the anchor. `docs/annotator-zoom-2026-10-01.md` has the design of `AnnotatorZoom`.
+  anchors and the edge pull work.
 
   One process draws the frame and the picture, so a zoom step is one commit. `moveFrame` is the only
   place the frame's rect is set. In one run loop turn it sets the frame from `Zoom.frame` and the

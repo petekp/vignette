@@ -1,6 +1,5 @@
 import Foundation
 
-/// What the responder tells the agent before any ask.
 extension LiveResponder {
     /// The warm-up ask, which is not the person's.
     static let warmUp = "Vignette is starting you up. Answer with say \"Ready.\" and no marks."

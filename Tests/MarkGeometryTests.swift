@@ -17,7 +17,6 @@ final class MarkGeometryTests: XCTestCase {
     }
 
     func testAPositiveBendBowsToTheRightOfTheDirectionOfTravel() {
-        // Travelling right, with y down, the right-hand side is below the line.
         let arrow = Mark.Arrow(start: CGPoint(x: 0, y: 50), end: CGPoint(x: 200, y: 50), bend: 30)
         XCTAssertEqual(arrow.bendPoint, CGPoint(x: 100, y: 80))
         var back = arrow
@@ -29,7 +28,6 @@ final class MarkGeometryTests: XCTestCase {
         let shapes = [
             Mark.Arrow(start: CGPoint(x: 10, y: 20), end: CGPoint(x: 300, y: 140), bend: 60),
             Mark.Arrow(start: CGPoint(x: 10, y: 20), end: CGPoint(x: 300, y: 140), bend: -60),
-            // Bent further than half its length: more than a semicircle.
             Mark.Arrow(start: CGPoint(x: 100, y: 100), end: CGPoint(x: 140, y: 100), bend: 90),
         ]
         for arrow in shapes {
@@ -40,12 +38,10 @@ final class MarkGeometryTests: XCTestCase {
             XCTAssertLessThan(distance(body.point(at: 0.5), arrow.bendPoint), 1e-9, "the bend point is the arc's middle")
             XCTAssertLessThan(body.distance(to: arrow.bendPoint), 1e-9)
             XCTAssertLessThan(body.distance(to: arrow.start), 1e-9)
-            // The drawn path goes through the bend point, and not through its mirror across the line.
             let stroke = body.path(upTo: 1).copy(strokingWithWidth: 2, lineCap: .round, lineJoin: .round, miterLimit: 10)
             XCTAssertTrue(stroke.contains(arrow.bendPoint), "\(arrow)")
             let mirror = CGPoint(x: arrow.start.x + arrow.end.x - arrow.bendPoint.x, y: arrow.start.y + arrow.end.y - arrow.bendPoint.y)
             XCTAssertFalse(stroke.contains(mirror), "\(arrow)")
-            // The bounds hold the whole arc, and are no bigger than it.
             let bounds = body.bounds
             let points = (0...2000).map { body.point(at: CGFloat($0) / 2000) }
             XCTAssertTrue(points.allSatisfy { bounds.insetBy(dx: -1e-9, dy: -1e-9).contains($0) }, "\(arrow)")
@@ -99,14 +95,12 @@ final class MarkGeometryTests: XCTestCase {
         XCTAssertEqual(layout.box.width, layout.lines.map(\.rect.width).max()! + 2 * side, accuracy: 0.001)
         XCTAssertEqual(layout.lines[0].rect.minX, 100 + side, "the words start inside the tag's padding")
 
-        // Balanced: the narrowest width that keeps as many lines, so the last line is not a stub.
         var narrower = text
         narrower.wrap = layout.wrapWidth + 2 * side - 2
         XCTAssertGreaterThan(TextLayout(narrower, imageWidth: 800, pointScale: 2, style: .standard).lines.count, layout.lines.count)
         let widths = layout.lines.map(\.rect.width)
         XCTAssertGreaterThan(widths.last!, widths.max()! * 0.5, "the last line is not left short")
 
-        // On a wide image it wraps at 18 times its size in px, with its padding.
         let wider = TextLayout(text, imageWidth: 6000, pointScale: 2, style: .standard)
         XCTAssertGreaterThan(wider.lines.count, 1)
         XCTAssertLessThanOrEqual(wider.box.width, TextLayout.widestTag(size: 24, pointScale: 2, style: .standard) + 0.001)

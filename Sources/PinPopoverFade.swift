@@ -45,7 +45,7 @@ enum PopoverFade {
         if before.string != after.string, after.length > 0 { alpha(label, from: 0, to: 1, over: duration) }
     }
 
-    /// `words` where `label` shows its own, fading out over `duration`: what a field's placeholder said.
+    /// `words` where `label` shows its own, fading out over `duration`.
     static func fadeOut(_ words: NSAttributedString, like label: NSTextField, over duration: Double) {
         guard duration > 0, label.window != nil, let superview = label.superview, words.length > 0 else { return }
         fadeOut(copy(of: words, color: nil, like: label), at: label.frame, in: superview, above: label, over: duration)

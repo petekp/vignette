@@ -4,9 +4,8 @@ import SwiftUI
 /// A full-screen layer that flies card images between the stack and the annotator. Flights are
 /// SwiftUI state, so a flight that is retargeted mid-way turns smoothly instead of restarting. It
 /// takes the presses on a flying card or a swallow rect and nothing else: the window server gives
-/// a window only the presses on pixels it draws, and passes one on a clear pixel or on a shadow
-/// (measured 2026-09-23). That holds only while `ignoresMouseEvents` is never set: set to false,
-/// it takes clear pixels too.
+/// a window only the presses on pixels it draws, and passes one on a clear pixel or on a shadow.
+/// That holds only while `ignoresMouseEvents` is never set: set to false, it takes clear pixels too.
 @MainActor
 final class TransitionLayer {
     /// A rect that swallows every press for a while, whatever is under it.
@@ -28,17 +27,14 @@ final class TransitionLayer {
     private let panel: NSPanel
     private let model = Model()
     private let hosting: NSHostingView<FlightsView>
-    /// The flight the press now down began on, and whether one is down: the panel stays up until
-    /// its release, since the window server sends the drag and the release to the window that took the press.
     private var pressedFlight: UUID?
     private var pressDown = false
     /// On screen, clear when it carries nothing, while the editor is open. Ordered in during the
     /// exit's first turn, the layer reached the screen up to 2 frames after the editor's change from
-    /// that turn, and the image's shadow was missing for those frames (docs/agent-title-2026-10-28.md).
+    /// that turn, and the image's shadow was missing for those frames.
     var staysUp = false {
         didSet { if !staysUp { orderOutIfIdle() } }
     }
-    /// Watches the button while a press is down, for a release that never arrives; see `watchRelease`.
     private var releaseWatch: Timer?
     private var screen: NSScreen = NSScreen.main ?? NSScreen.screens[0]
     /// Flights whose spring has settled on the target, and flights waiting to be lifted when it does.
@@ -47,7 +43,6 @@ final class TransitionLayer {
     /// How close a flight has to be to its target before something else may take its place:
     /// one pixel on a Retina display.
     static let arrivalTolerance: CGFloat = 0.5
-    /// Counts every flight this layer has started, so no two ever share a generation.
     private var nextGeneration = 0
 
     init() {
@@ -108,10 +103,10 @@ final class TransitionLayer {
                                                   modifiers: modifiers.rawValue, time: time))
     }
 
-    /// Ends a press whose release never comes, by the button's own state. In driven presses on
-    /// cards flying home the release reached no window at all 4 times in 29 (2026-09-23), which
-    /// would leave the editor mid-stroke and this panel up. The button has to read up on two ticks
-    /// running, so a release still queued behind the first tick is not overtaken.
+    /// Ends a press whose release never comes, by the button's own state. The release of a press
+    /// on a card flying home can reach no window at all, which would leave the editor mid-stroke and
+    /// this panel up. The button has to read up on two ticks running, so a release still queued behind
+    /// the first tick is not overtaken.
     private func watchRelease() {
         releaseWatch?.invalidate()
         var upTicks = 0
@@ -153,12 +148,11 @@ final class TransitionLayer {
 
     /// Moves `id` to `to`. A new flight starts at `from`; an existing one turns from where it is.
     ///
-    /// `covered` runs when the flight first reaches the target: it has travelled the whole path by
-    /// then, and from there to the end of the spring it is on the far side of the target, so it
-    /// covers the target rect on every side and something put there without a shadow is hidden
-    /// behind it. `arrived` runs when the spring has really settled on the target; whatever takes
-    /// the flight's place draws at the exact target, so it has to appear then or it steps by what
-    /// the spring still had to go. A `caption` fades out from the flight's start.
+    /// `covered` runs when the flight first covers the target (`FlightTiming.covers`), so something
+    /// put there without a shadow is hidden behind it. `arrived` runs when the spring has really
+    /// settled on the target; whatever takes the flight's place draws at the exact target, so it has
+    /// to appear then or it steps by what the spring still had to go. A `caption` fades out from the
+    /// flight's start.
     ///
     /// A flight moves by `ui.flightTiming` over `ui.expandDuration`. With `spring`, it moves on
     /// `FlightTiming.slideOut` over that many seconds instead.
@@ -324,12 +318,10 @@ final class TransitionLayer {
         model.flights.contains { $0.id == id }
     }
 
-    /// The marks the flight `id` shows, while it is in the air.
     func marks(of id: UUID) -> MarkLayers? {
         model.flights.first { $0.id == id }?.marks
     }
 
-    /// Every flight's marks shown again in a new text style and arrowhead.
     func restyle(_ style: TextStyle, markStyle: MarkStyle) {
         for flight in model.flights { flight.marks?.restyle(style, markStyle: markStyle) }
     }
@@ -354,7 +346,6 @@ final class TransitionLayer {
         if arrivedFlights.contains(id) { end(id: id) } else { pendingLift.insert(id) }
     }
 
-    /// Removes the flight. Call once whatever it was flying toward is drawn.
     func end(id: UUID) {
         end { $0 == id }
     }

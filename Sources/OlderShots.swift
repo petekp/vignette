@@ -3,7 +3,7 @@ import Foundation
 /// Brings the screenshots older than the recent stack's oldest card into the column, a chunk at a
 /// time, as the person nears the top of it. The folder's order is read and each file's header is
 /// looked up on a background queue; the person's filter runs on the main thread, and the cards are
-/// made and laid out there once the chunk is in. Opening the stack again starts over (`reset`).
+/// made and laid out there once the chunk is in.
 @MainActor
 final class OlderShots {
     typealias Place = ScreenshotWatcher.Place
@@ -15,7 +15,6 @@ final class OlderShots {
     /// been published is not shown. Main thread.
     var isShown: (ScreenshotKey) -> Bool = { _ in true }
 
-    /// A chunk is being read.
     private(set) var loading = false
     /// The last chunk reached the oldest file in the folder: nothing more loads until a reset.
     private(set) var reachedOldest = false
@@ -94,6 +93,5 @@ final class OlderShots {
         }
     }
 
-    /// The chunk just delivered put `count` cards in the column.
     func took(_ count: Int) { added += count }
 }

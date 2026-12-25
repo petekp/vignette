@@ -10,7 +10,8 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
   `Tests/NoteCardGroups*.swift` hold how the notes one turn end answers end together.
   `Tests/LiveAsksTests.swift` holds the asks' sequences: asks waiting their turn, answers on the screen together, late
   callbacks, marks that leave, follow-ups, dismiss, finish and clear, and random sequences that check the invariants.
-- `Tests/LiveKeyTapTests.swift` holds what becomes of each key typed with the chord held. The tap itself needs
+- `Tests/LiveKeyTapTests.swift` holds what becomes of each key typed with the chord held, and of
+  those typed before the field has the keys. The tap itself needs
   posted or real keys: `scripts/input.swift` posts a held chord from a process trusted for Accessibility.
 - A script reaches the note with no hand on the keys: `live-ink-chord-down`, `live-ink-stroke` per
   pin, then `live-ink-chord-up` (all need `debug`). A VM's VNC cannot press ⌃⌥, so a VM check

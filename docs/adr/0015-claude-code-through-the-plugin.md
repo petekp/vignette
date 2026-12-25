@@ -9,9 +9,11 @@ that the inbox still holds that exact session just before it writes.
 
 - Typing into the terminal, through herdr or through Accessibility.
 - Claude Code's cross-session socket, whose message format is undocumented.
+  Claude Code also tells the agent that such a message came from another session and not from the
+  person, and a session that skips permission prompts holds it for approval by default.
 - Channels, which need a launch flag on every session.
 - A `UserPromptSubmit` hook, or `claude --resume -p`.
 - Starting the monitor only after a session used the skill. Rejected because a session that had
   not used the skill yet could not receive a send.
 
-Sources: `docs/claude-code-without-herdr-2026-09-27.md`, commit 72695f0.
+Sources: commit 72695f0.

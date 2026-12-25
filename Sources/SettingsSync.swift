@@ -45,8 +45,8 @@ struct SettingsSync {
         case scheduleReload(after: TimeInterval)
     }
 
-    /// True when the file was written by a newer Vignette, whose keys a write would drop, or when it
-    /// cannot be written at all. Nothing is written then, and `readOnlyReason` says why. Never cleared.
+    /// True when the file was written by a newer Vignette, whose keys a write would drop, when it
+    /// cannot be written at all, or when the launch could not read it. Nothing is written then, and `readOnlyReason` says why. Never cleared.
     private(set) var readOnly: Bool
     private var readOnlyReason: String
     /// True from a failed write, including one at launch, until a later write succeeds. The app's settings are not in the
@@ -113,7 +113,7 @@ struct SettingsSync {
         return [.write(raw)]
     }
 
-    /// `ui.key=value` for every UI number that differs, in key order.
+    /// `ui.key=value` for every UI value that differs, in key order.
     private static func uiChanges(from old: UITweaks, to new: UITweaks) -> [String] {
         func dict(_ u: UITweaks) -> [String: Any] {
             (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(u))) as? [String: Any] ?? [:]
@@ -129,7 +129,7 @@ struct SettingsSync {
     private mutating func takeIn(_ raw: Data?, app: SettingsData) -> [Effect] {
         guard let raw, raw != syncedBytes else { return [] }
         switch Settings.parse(raw) {
-        case .missing:
+        case .missing, .unreadable:
             return []
         case .invalid(let reason):
             return [.log("error settings-invalid file changed but does not parse; keeping current settings: \(reason)")]
@@ -153,8 +153,8 @@ struct SettingsSync {
             }
             effects.append(.apply(next, source: "file"))
             syncedBytes = raw
-            syncedData = validated.data   // the next tweak-panel write logs only what it changed
-            // Stamp a pre-version file once so the migration does not repeat on every reload.
+            syncedData = validated.data
+            // Stamp an older version's file once so the migration does not repeat on every reload.
             if loaded.fileVersion < Settings.currentVersion { effects += write(loaded.data) }
             return effects
         }

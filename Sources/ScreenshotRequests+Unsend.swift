@@ -45,6 +45,14 @@ extension ScreenshotRequests {
         store(record, orLog: "pick-not-recorded")
     }
 
+    /// The deadline, in `now`'s clock, and length of a send still in its grace; nil once it was
+    /// handed over, cancelled, or had none.
+    func grace(of request: String) -> SendNotice.Grace? {
+        sendGrace.wait(of: request).map { SendNotice.Grace(deadline: $0.deadline, length: $0.length) }
+    }
+
+    var requestsInGrace: [String] { Array(sendGrace.waiting.keys) }
+
     /// `arrived` reached its session, so the picks of the sends of its screenshot before it are over, and
     /// its own when it was cleared meanwhile. A later send's pick stays.
     func endPicks(before arrived: Record) {
@@ -65,7 +73,8 @@ extension ScreenshotRequests {
 
 extension ScreenshotRequests {
     /// The options each send of `file` picked on its card's question, oldest first, counting only
-    /// the sends that reached their client: one taken back, failed or cleared never answered.
+    /// the sends that reached their client: not one taken back, failed, or cleared before its client
+    /// answered.
     func picks(of file: ScreenshotKey) -> [DecisionRail.Sent] {
         sends(of: file).compactMap { record in
             guard record.reachedClient == true, let picked = record.picked else { return nil }

@@ -29,7 +29,7 @@ final class CommentDeliveries {
     var sendArrived: (String) -> Bool = { _ in true }
 
     var deliveries: [Delivery] = []
-    /// The words each Send or Reply carried, which `heard` reads, apart from the live lines.
+    /// The words each Send or Reply carried, apart from the live lines.
     var sends: [Delivery] = []
     /// The changes in their wait, by the id their delivery will have.
     private(set) var holds: [String: Hold] = [:]
@@ -56,9 +56,10 @@ final class CommentDeliveries {
     // MARK: Changes
 
     /// Takes the person's changes from `before` to `after` to the screenshot's session, or holds them
-    /// back (ADR 0038). A new comment goes on a shared pin, or when it tags the agent. Any other new
-    /// comment, or an edit of one no session has, is a draft that waits for Send or Reply. `picked` is
-    /// the session the person picked by hand in the bar, which a comment that tags its agent goes to.
+    /// back (ADR 0038). A comment no session has, new or edited, goes when it tags the agent. A new one also
+    /// goes on a shared pin, or while a tag on its pin is held. Any other is a draft that waits for Send or
+    /// Reply. `picked` is the session the person picked by hand in the bar, which a comment that tags its
+    /// agent goes to.
     func update(on file: ScreenshotKey, from before: [Pin], to after: Drawing, running: [AgentDestination],
                 last: @autoclosure () -> AgentAddress?, picked: AgentAddress? = nil, grace: TimeInterval) {
         for (id, hold) in holds where hold.file == file {
@@ -159,7 +160,7 @@ final class CommentDeliveries {
         changed(file)
     }
 
-    /// Send or Reply took `comments` on `file`, so none of them says "Not sent" any more.
+    /// Send or Reply took `pins` on `file`, so none of their comments says "Not sent" any more.
     func sendCarried(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {
         let refused = refusals.count
         for comment in pins.flatMap(\.comments) { refusals[comment.id] = nil }
@@ -277,7 +278,6 @@ final class CommentDeliveries {
         var all: [String: SubmissionOutcome] { lock.lock(); defer { lock.unlock() }; return answers }
     }
 
-    /// A rename carries the held changes and the records to the new name.
     func renamed(_ renames: [FolderWrites.Rename]) {
         var moved = false
         for rename in renames {
@@ -295,7 +295,6 @@ final class CommentDeliveries {
         if moved { save() }
     }
 
-    /// The screenshot was deleted, or left the folder: its held changes go nowhere.
     func cancelHeld(of file: ScreenshotKey) {
         for (id, hold) in holds where hold.file == file {
             holds[id] = nil
@@ -303,8 +302,6 @@ final class CommentDeliveries {
         }
     }
 
-    /// The screenshots left the folder: their held changes go nowhere, and their deliveries and their
-    /// watches go.
     func filesRemoved(_ files: [ScreenshotKey]) {
         files.forEach(cancelHeld)
         let paths = Set(files.map(\.path))

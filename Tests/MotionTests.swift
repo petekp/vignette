@@ -11,19 +11,11 @@ final class MotionTests: XCTestCase {
         XCTAssertEqual(Motion.scale(reduceMotion: true, multiplier: 1), 0)
     }
 
-    /// Every setting is sorted by its name, so a new duration that `scaledForMotion` leaves out fails
-    /// here, and so does a dwell time or a size it scales by mistake.
     func testScaledTweaksTouchOnlyMotion() {
         let base = UITweaks()
         let off = base.scaledForMotion(0)
-        // Motion without a motion word in the name: how far a flight bows and swells, a live ink mark
-        // drawing itself on and settling onto its shape, how long the pointer field takes to catch up
-        // with the pointer, the lamp's breath and drift, and a decision's light moving between options.
         let motion: Set<String> = ["flightArc", "flightDepth", "liveInkDrawOn", "inkSettle", "inkSettleStagger", "liveInkFieldFollow",
                                    "liveInkLampBreath", "liveInkLampDrift", "decisionLightMove"]
-        // A motion word without motion: a press's wait before a drag, a share of the funnel's travel, how
-        // long the live ink chord is held before the pointer field shows, how tall the backdrop's fade
-        // below the menu bar is, and the decision light's dimming, which `fadeScale` scales because it stays under Reduce Motion.
         let notMotion: Set<String> = ["textDragDelay", "introFunnelFade", "liveInkFieldDelay", "backdropTopFadeHeight", "decisionLightFade"]
         for bound in UITweaks.bounds {
             let named = ["Duration", "Fade", "Slide", "Delay", "stagger"].contains { bound.name.contains($0) }
@@ -54,9 +46,6 @@ final class MotionTests: XCTestCase {
                        "motion off hands over in the same turn")
     }
 
-    /// The annotator's window comes up at `passesTarget`, behind the flight image. What makes that
-    /// safe is that the flight is on the far side of the frame from then until it settles, so the
-    /// window is covered on every side.
     @MainActor func testAFlightCoversItsTargetFromTheMomentItReachesIt() {
         let duration = 0.4, bounce = 0.15
         let spring = Spring(duration: duration, bounce: bounce)
@@ -96,12 +85,11 @@ final class MotionTests: XCTestCase {
         for point in [from, to] {
             XCTAssertEqual(leg.placement(at: point, from: from, to: to), FlightCurve.Placement(offset: .zero, scale: 1))
         }
-        // A spring overshoots; past the ends the card is on the line, never bowed the wrong way.
         XCTAssertEqual(leg.placement(at: CGPoint(x: 540, y: 70), from: from, to: to).offset, .zero)
     }
 
     func testFlightBowsAndSwellsMostInTheMiddle() {
-        let from = CGPoint(x: 0, y: 0), to = CGPoint(x: 400, y: 0)   // a path running sideways
+        let from = CGPoint(x: 0, y: 0), to = CGPoint(x: 400, y: 0)
         let mid = leg.placement(at: CGPoint(x: 200, y: 0), from: from, to: to)
         XCTAssertEqual(mid.offset.width, 0, accuracy: 0.001)
         XCTAssertEqual(mid.offset.height, -80, accuracy: 0.001, "0.2 of 400 points, upward")
@@ -113,16 +101,15 @@ final class MotionTests: XCTestCase {
 
     func testFlightBowIsCappedAndPerpendicular() {
         let capped = FlightCurve(arc: 0.2, arcMax: 30, depth: 0)
-        let from = CGPoint(x: 0, y: 0), to = CGPoint(x: 600, y: 800)   // 1000 points long
+        let from = CGPoint(x: 0, y: 0), to = CGPoint(x: 600, y: 800)
         let mid = capped.placement(at: CGPoint(x: 300, y: 400), from: from, to: to)
         XCTAssertEqual(hypot(mid.offset.width, mid.offset.height), 30, accuracy: 0.001)
         XCTAssertEqual(mid.offset.width * 600 + mid.offset.height * 800, 0, accuracy: 0.01, "square to the path")
     }
 
     func testFlightThatTurnsAroundKeepsBowingTheSameWay() {
-        // The side belongs to the line: a card that reverses mid-air must not snap across the path.
-        for (from, to) in [(CGPoint(x: 1400, y: 900), CGPoint(x: 756, y: 460)),   // stack slot to annotator
-                           (CGPoint(x: 1400, y: 900), CGPoint(x: 1390, y: 300))]  // up the column
+        for (from, to) in [(CGPoint(x: 1400, y: 900), CGPoint(x: 756, y: 460)),
+                           (CGPoint(x: 1400, y: 900), CGPoint(x: 1390, y: 300))]
         {
             let mid = CGPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
             XCTAssertEqual(leg.placement(at: mid, from: from, to: to).offset,
@@ -130,9 +117,6 @@ final class MotionTests: XCTestCase {
         }
     }
 
-    /// A flight aimed somewhere else in mid-air keeps the old bow and crosses to the new one, so
-    /// nothing steps sideways in a frame. What matters most is the end: at the new target the mix
-    /// is the new path's placement alone, which is nothing, so the card lands exactly there.
     func testRetargetedFlightBlendsAndStillLandsOnItsTarget() {
         let was = leg.placement(at: CGPoint(x: 300, y: 400), from: .zero, to: CGPoint(x: 600, y: 0))
         let now = leg.placement(at: CGPoint(x: 300, y: 400), from: .zero, to: CGPoint(x: 300, y: 400))
@@ -197,13 +181,9 @@ final class MotionTests: XCTestCase {
         XCTAssertEqual(tween.value, 1)
     }
 
-    /// The run loop stalls — a launch, a decode, a stitch — and the next tick arrives several
-    /// frames late. The step must land where the spring really is by then: one late tick used to
-    /// carry the value far past its target, which is what threw the stack's backdrop most of a
-    /// screen to the left and swept it back into place.
     @MainActor
     func testSpringStepNeverPassesItsTargetHoweverLateTheTickIs() {
-        let omega = 6.6 / 0.3      // the backdrop's slide-in
+        let omega = 6.6 / 0.3
         for dt in [0.008, 0.016, 0.042, 0.06, 0.1, 0.4] {
             var value: CGFloat = 0, velocity: CGFloat = 0
             for _ in 0..<400 {

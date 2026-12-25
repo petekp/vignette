@@ -89,12 +89,12 @@ extension SessionMenu {
             case count(Int)
         }
 
-        let indicator: Indicator
-        let text: String
+        private(set) var indicator: Indicator
+        private(set) var text: String
         var tabStop: CGFloat = 0
         /// Whether the row is drawn as the menu's highlighted row. The words after the tab carry
         /// colours of their own, so the highlight sets them.
-        var drawsHighlighted = false
+        private(set) var drawsHighlighted = false
         /// The shimmer's band over "working", from the word's left edge, or nil while it rests.
         var band: CGFloat?
         /// How bright the dot's glow is, in steps up to `glowSteps`. 0 under Reduce Motion.
@@ -103,6 +103,8 @@ extension SessionMenu {
         init(title: String, indicator: Indicator) {
             self.indicator = indicator
             text = title
+            textWidth = Self.width(of: title)
+            indicatorWidth = Self.width(of: indicator)
             super.init(title: title, action: nil, keyEquivalent: "")
             render()
         }
@@ -110,16 +112,34 @@ extension SessionMenu {
         required init(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
         /// How wide the row's text is drawn.
-        var textWidth: CGFloat {
+        private(set) var textWidth: CGFloat
+        private(set) var indicatorWidth: CGFloat
+
+        private static func width(of text: String) -> CGFloat {
             (text as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)]).width
         }
 
-        var indicatorWidth: CGFloat {
+        private static func width(of indicator: Indicator) -> CGFloat {
             switch indicator {
-            case .working: Self.glowPad + Self.dotWidth + Self.dotGap + Self.wordWidth
+            case .working: glowPad + dotWidth + dotGap + wordWidth
             case .lastActive(let text): (text as NSString).size(withAttributes: [.font: SessionMenu.indicatorFont]).width
             case .count(let count): ("\(count)" as NSString).size(withAttributes: [.font: SessionMenu.indicatorFont]).width
             }
+        }
+
+        /// Shows another session's title and words, in the same place and with the highlight it has.
+        func show(_ title: String, indicator: Indicator) {
+            text = title
+            self.indicator = indicator
+            textWidth = Self.width(of: title)
+            indicatorWidth = Self.width(of: indicator)
+            render()
+        }
+
+        func drawHighlighted(_ highlighted: Bool) {
+            guard drawsHighlighted != highlighted else { return }
+            drawsHighlighted = highlighted
+            render()
         }
 
         /// Sets the title: the row's text, a tab, then its words as the row is now.
@@ -246,7 +266,7 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
                 SessionMenu.subtitleWidth(of: item))
         }
         let stop = max(rows.map { $0.textWidth + SessionMenu.indicatorGap + $0.indicatorWidth }.max() ?? 0, others.max() ?? 0)
-        for row in rows {
+        for row in rows where row.tabStop != stop {
             row.tabStop = stop
             row.render()
         }
@@ -259,11 +279,12 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
     /// How wide AppKit makes `menu` without its rows that are views, such as the search row. A menu
     /// that holds a view leaves the checkmark's column out of its width (10 pt on macOS 15.7, 14 pt
     /// on 27.2), so with a checked row the titles get less room than they are measured to need. On
-    /// macOS 15 the words after a row's tab then wrap under its title.
+    /// macOS 15 the words after a row's tab then wrap under its title. The search row's own tick keeps that column too.
     private static func widthWithoutViews(of menu: NSMenu) -> CGFloat {
         let standIn = NSMenu()
         standIn.font = menu.font
         standIn.showsStateColumn = menu.showsStateColumn
+        let hasTick = menu.items.contains { $0.state == .on }
         for item in menu.items where item.view == nil {
             let copy: NSMenuItem
             if item.isSeparatorItem {
@@ -273,7 +294,7 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
             } else {
                 copy = NSMenuItem(title: item.title, action: nil, keyEquivalent: item.keyEquivalent)
                 copy.keyEquivalentModifierMask = item.keyEquivalentModifierMask
-                copy.state = item.state
+                copy.state = hasTick ? .on : item.state
                 copy.indentationLevel = item.indentationLevel
                 if item.submenu != nil { copy.submenu = NSMenu() }
                 if #available(macOS 14.4, *) { copy.subtitle = item.subtitle }
@@ -315,10 +336,7 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
     }
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
-        for row in menu.items.compactMap({ $0 as? SessionMenu.IndicatorItem }) where row.drawsHighlighted != (row === item) {
-            row.drawsHighlighted = row === item
-            row.render()
-        }
+        for case let row as SessionMenu.IndicatorItem in menu.items { row.drawHighlighted(row === item) }
     }
 
     func menuWillOpen(_ menu: NSMenu) {

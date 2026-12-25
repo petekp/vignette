@@ -24,8 +24,8 @@ struct CardView: View, Equatable {
     private var offscreen: Bool { state.offscreen }
     /// The card's image is in its slot, not in the transition layer.
     private var inSlot: Bool { !isOut && !isForming }
-    /// What is drawn over the card comes in on this as the card lands. It is the spring the notice
-    /// leaves on and its check grows on, so the scrim, the check and the rest arrive together.
+    /// What is drawn over the card comes in on this as the card lands. It lasts as long as the notice
+    /// takes to leave and its check to grow, so the scrim, the check and the rest arrive together.
     private var landing: Animation { Anim.spring(0.4 * motion) }
     /// What is drawn over the card goes on this as the card leaves: the hover state's reveal, which
     /// it already left on when the pointer was on the card.
@@ -36,7 +36,6 @@ struct CardView: View, Equatable {
     private var showsCircle: Bool { state.offersSelection && inSlot && (hovered || state.inSelectionMode || focused) }
     private var notice: CardNotices.Notice? { state.notice }
     private var showsButtons: Bool { state.showsButtons }
-    /// The padding every corner control is given.
     nonisolated static let buttonPad: CGFloat = 6
     /// How far a corner control's hit area reaches past it into the card.
     static let hitReach: CGFloat = 8
@@ -65,7 +64,7 @@ struct CardView: View, Equatable {
                     if let image = card.image {
                         Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
                     } else {
-                        Color(white: 0.16)   // thumbnail still decoding
+                        Color(white: 0.16)
                     }
                 }
                     .frame(width: size.width, height: size.height)
@@ -117,8 +116,6 @@ struct CardView: View, Equatable {
             .animation(Anim.spring(0.22 * motion), value: selected)
             .allowsHitTesting(false)
         }
-        // Copy in the bottom-left corner, delete in the bottom-right, both as icons; Copy says its
-        // name while the cursor is on it. A click anywhere else on the card draws.
         .overlay(alignment: .bottomLeading) {
             if showsButtons, let copy = Config.action(id: "copy-annotated"), let symbol = copy.symbol {
                 RevealButton(symbol: symbol, label: copy.label, ui: ui, hitSlop: CardView.hitSlop(.bottomLeading)) { model.onAction(copy, [card]) }
@@ -229,7 +226,6 @@ struct CardView: View, Equatable {
         }
     }
 
-    /// The ring a selected or focused card wears over its resting border. It is 0 wide on any other card.
     private var ringColor: Color { selected ? .accentColor : .white.opacity(0.9) }
     @ViewBuilder private var agentBand: some View {
         if let band = AgentBand.of(notice: notice) {

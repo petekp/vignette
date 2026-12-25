@@ -1,10 +1,9 @@
 import Foundation
 
-/// The agent sessions Send can go to, asked of every agent client off the main thread. It keeps the
-/// last list of each client whose list is kept, and a second ask joins the one on its way.
+/// The agent sessions Send can go to, asked of every agent client off the main thread.
 @MainActor
 final class SessionListing {
-    /// The connections, by client, asked for their sessions. Injected so a test never runs codex.
+    /// Injected so a test never runs codex.
     private let connections: [AgentClient: any AgentConnection]
     /// Reads herdr's focus. It blocks, so it runs in a client's job, never on the main thread.
     /// Injected so a test never runs herdr.
@@ -25,7 +24,6 @@ final class SessionListing {
         self.startable = startable
     }
 
-    /// Where a listing's answers come from: an agent client, or the sessions Vignette can start.
     private enum Source: Hashable {
         case client(AgentClient)
         case startable
@@ -34,11 +32,10 @@ final class SessionListing {
     /// Every session that can be addressed right now, the one used last first, and herdr's focus. A
     /// client whose list is kept (`AgentConnection.keepsList`) answers from its last list at once.
     /// Every client is also asked afresh, off the main thread, and the candidates are answered on the
-    /// main thread again as each fresh answer arrives. Claude Code's answer, with herdr's focus read in
-    /// the same job, comes about 60 to 70 ms after the editor opens. `including` asks a client for
-    /// sessions it may not list too, by id, such as the thread the Codex app shows. The sessions Vignette can
-    /// start come with the answers, apart; the list counts as complete and fresh by the clients alone,
-    /// since nothing picks one of them.
+    /// main thread again as each fresh answer arrives. `including` asks a client for sessions it may
+    /// not list too, by id, such as the thread the Codex app shows. The sessions Vignette can start come
+    /// with the answers, apart; the list counts as complete and fresh by the clients alone, since nothing
+    /// picks one of them.
     func list(including: [AgentClient: [String]] = [:],
               _ completion: @escaping @MainActor (DestinationChoice.Candidates) -> Void) {
         let clients = Array(connections.keys)
@@ -117,7 +114,6 @@ final class SessionListing {
         for source in [Source.startable] + connections.keys.map(Source.client) where keepsList(source) { ask(source) { _ in } }
     }
 
-    /// The answers one listing has so far, by source.
     private final class Answers {
         var lists: [Source: [AgentDestination]] = [:]
         var fresh: Set<Source> = []

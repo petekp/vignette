@@ -4,7 +4,7 @@ extension LiveAsks {
     enum Effect: Equatable {
         /// Ask `id` is over: let go of everything kept for it. It comes before the effects on its marks.
         case ended(Ask.ID)
-        /// Ask the responder, with ask `id`'s packet. Every ask before it to the responder has ended.
+        /// Ask the responder, with ask `id`'s packet.
         case send(Ask.ID)
         /// Stop the responder's turn: the ask it was answering was stopped.
         case interrupt
@@ -22,7 +22,7 @@ extension LiveAsks {
 
         /// The ask a `restore` ends.
         var restoredFollowUp: Ask.ID? { if case .restore(_, _, _, let followUp) = self { followUp } else { nil } }
-        /// Say `reason` in a reply hung from ask `id`'s ink, and send `answerShown`.
+        /// Say `reason` in a reply hung from ask `id`'s ink, and send `conversed`.
         case say(Ask.ID, String)
         /// Say `reason` in `reply`'s row, in place of its words, and send `replyRedrawn`.
         case notice(reply: Mark.ID, reason: String)

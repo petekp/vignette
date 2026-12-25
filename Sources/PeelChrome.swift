@@ -33,7 +33,6 @@ final class PeelChrome: ObservableObject {
     /// The cards whose controls show. The others' are built and wait.
     @Published fileprivate var shown: Set<UUID> = []
 
-    /// Builds what cards wear, for `show`.
     func prepare(_ worn: [Worn]) {
         let new = worn.filter { one in !self.worn.contains { $0.id == one.id } }
         guard !new.isEmpty else { return }
@@ -94,7 +93,6 @@ struct PeelChromeView: View {
     }
 }
 
-/// A picture of the notice on a card, as it stood.
 private struct NoticeChrome: View {
     let notice: CardNotices.Notice?
     let corner: CGFloat

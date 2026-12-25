@@ -119,7 +119,6 @@ extension EditorCore {
                 pins.compactMap { $0.moved(by: whole).placed(in: drawing.pixels) })
     }
 
-    /// Copies of the selected marks and pins 10 pt right and down, kept inside the image, selected.
     mutating func duplicate() {
         let marks = drawing.marks.filter { selection.contains($0.id) }, pins = selectedPins
         guard !marks.isEmpty || !pins.isEmpty else { return }
@@ -147,12 +146,10 @@ extension EditorCore {
         }
     }
 
-    /// A mark with the same fields and a new id.
     static func fresh(_ mark: Mark) -> Mark {
         Mark(geometry: mark.geometry, agent: mark.agent, agentName: mark.agentName)
     }
 
-    /// A pin with the same place, comments, number and state, and new ids.
     static func fresh(_ pin: Pin) -> Pin {
         Pin(id: UUID(), number: pin.number, place: pin.place, comments: pin.comments.map(\.copied), resolved: pin.resolved)
     }

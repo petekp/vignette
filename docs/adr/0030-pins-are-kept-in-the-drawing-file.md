@@ -1,7 +1,7 @@
 # Pins are kept in the drawing file
 
 Status: accepted, 2026-11-25, and built: `Pin.swift` and `DrawingFile.swift` read and write pins,
-`nextPin` and the version. `docs/screenshot-comments-2026-11-24.md` is the plan it belongs to.
+`nextPin` and the version. Changed in part by ADR 0034: a resolved pin makes it version 3.
 
 A screenshot's pins, the numbered points and areas that hold comments, are kept in its drawing file,
 under `pins`, beside its marks and its message. Each pin has a random `id` that never changes, a
@@ -23,8 +23,7 @@ share the folder.
 A pin stores its place, never how it is drawn. Its teardrop's orientation is worked out each time it
 is drawn, so a change to the pin's look needs no change to the file.
 
-A drawing with pins is a drawing everywhere. Today "no drawing" means "no marks" in 33 places.
-`Drawing.isEmpty` covers marks and pins, and those places move to it.
+A drawing with pins is a drawing everywhere: `Drawing.isEmpty` covers marks and pins.
 
 A pin is not a mark. A mark is drawn in the picture, grows with the zoom, stacks in list order and
 is named in the undo history by its index. A pin keeps one size on screen, sits above every mark,

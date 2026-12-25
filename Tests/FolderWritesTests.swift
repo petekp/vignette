@@ -21,11 +21,8 @@ final class FolderWritesTests: XCTestCase {
     var sources: URL!
     var writes: FolderWrites!
     var events: [Event] = []
-    /// The agent recorded on each presented file at the moment it was presented.
     var agentsAtPresent: [String?] = []
     var clock: TimeInterval = 10
-    /// Set to hold the join's answer in `heldJoin` until the test gives it; otherwise the join
-    /// answers `joinResult` in the same turn it is asked.
     var holdsJoin = false
     var heldJoin: ((Result<Drawings.Joined, Drawings.Failure>) -> Void)?
     var joinResult: Result<Drawings.Joined, Drawings.Failure> = .success(Drawings.Joined(marks: 1))
@@ -104,7 +101,6 @@ final class FolderWritesTests: XCTestCase {
         ScreenshotWatcher.Inventory(folder: folder, names: try listing(), dates: [:], observedAt: observedAt)
     }
 
-    /// What a current listing does before anything else.
     func settled(_ observedAt: TimeInterval) -> [Event] {
         [.sweepDrawings(observedAt), .reconcileRequests(observedAt)]
     }
@@ -115,8 +111,6 @@ final class FolderWritesTests: XCTestCase {
 
     // MARK: Adds
 
-    /// Catches the editor opening before the agent's marks are in its drawing, or a card presented
-    /// on both the report and the join.
     func testAReportBeforeTheMarksJoinPresentsOnceAfterThem() throws {
         holdsJoin = true
         writes.add(request(file: try source(), annotate: true, marks: marks))
@@ -129,8 +123,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(events, [.present(destination, true)])
     }
 
-    /// Catches presenting on the join alone, before the watcher has reported a decodable file, with
-    /// the join answering in the same turn it was asked.
     func testMarksJoiningBeforeTheReportWaitForIt() throws {
         writes.add(request(file: try source(), marks: marks))
         let destination = folder.appendingPathComponent("src.png")
@@ -139,8 +131,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(events, [.present(destination, false)])
     }
 
-    /// Catches an add of a file already in the folder waiting for a watcher report that never
-    /// comes, or its card presented before its agent is recorded, which leaves the card without its badge.
     func testAnAddAlreadyInTheFolderPresentsWithoutAReport() throws {
         let file = try source("inside.png", in: folder)
         Agent.record(agent: "claude", origin: nil, on: file)
@@ -152,7 +142,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertFalse(writes.arrived(file.screenshotKey))
     }
 
-    /// Catches `add` relabelling the person's own capture as an agent's.
     func testAnAddRefusesTheUsersOwnScreenshotInTheFolder() throws {
         let file = try source("capture.png", in: folder)
         writes.add(request(file: file, agent: "claude", marks: marks))
@@ -186,8 +175,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertFalse(writes.arrived(folder.appendingPathComponent("inside.png").screenshotKey))
     }
 
-    /// Catches a stale listing removing the card of a file an agent has just pushed: an add records
-    /// the write time, so a listing observed before it waits for a newer one.
     func testAnAddHoldsBackRemovalsFromAnOlderListing() throws {
         writes.add(request(file: try source()))
         XCTAssertTrue(writes.arrived(folder.appendingPathComponent("src.png").screenshotKey))
@@ -200,7 +187,6 @@ final class FolderWritesTests: XCTestCase {
 
     // MARK: Live ink cards
 
-    /// Writes a live ink card and waits for its answer.
     func card(from destination: AgentDestination? = nil, fails: Bool = false) async -> Screenshot? {
         let data: Data? = fails ? nil : png()
         let answered = expectation(description: "written")
@@ -213,8 +199,6 @@ final class FolderWritesTests: XCTestCase {
         return written
     }
 
-    /// Catches a live ink card shown as a capture, before its marks are in, or without the session
-    /// Reply goes back to.
     func testALiveCardWaitsForItsReportAndItsMarks() async throws {
         let thread = UUID().uuidString.lowercased()
         let written = await card(from: AgentDestination(id: thread, name: "Codex", address: .codexThread(uuid: thread)))
@@ -228,8 +212,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertFalse(writes.arrived(shot.key))
     }
 
-    /// Catches a card that is ready before the watcher reports it being shown before the file is
-    /// decodable, or not at all.
     func testALiveCardReadyBeforeItsReportWaitsForIt() async throws {
         let written = await card()
         let shot = try XCTUnwrap(written)
@@ -239,7 +221,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(events, [.present(shot.url, false)])
     }
 
-    /// Catches a stale listing removing a live ink card just written.
     func testALiveCardHoldsBackRemovalsFromAnOlderListing() async throws {
         let written = await card()
         XCTAssertNotNil(written)
@@ -247,8 +228,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(events, [.rescan("after an app write")])
     }
 
-    /// Catches a refused note leaving its file, its drawing, or a reservation that turns the
-    /// watcher's later report of that name into a card.
     func testATakenBackCardLeavesNothing() async throws {
         let written = await card()
         let shot = try XCTUnwrap(written)
@@ -258,7 +237,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertFalse(writes.arrived(shot.key))
     }
 
-    /// Catches a cancelled note card leaving its file in the folder, or its card or drawing on screen.
     func testADiscardedCardLeavesNothingBehind() async throws {
         let written = await card()
         let shot = try XCTUnwrap(written)
@@ -268,7 +246,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertFalse(writes.arrived(shot.key))
     }
 
-    /// Catches a card that was not written keeping its name reserved or recording a write.
     func testACardThatIsNotWrittenLeavesNothing() async throws {
         let shot = await card(fails: true)
         XCTAssertNil(shot)
@@ -277,8 +254,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(events, settled(5))
     }
 
-    /// Catches two cards asked for within one second taking the same name, which would write one
-    /// over the other.
     func testTwoCardsInOneSecondTakeTwoNames() async throws {
         let data = png()
         let answered = expectation(description: "both written")
@@ -295,7 +270,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(try listing().count, 2)
     }
 
-    /// Catches a failed join taking the image back out of the folder, or dropping its card.
     func testMarksThatFailKeepTheImageAndStillPresent() throws {
         joinResult = .failure(Drawings.Failure(code: .writeFailed, description: "x"))
         writes.add(request(file: try source(), marks: marks))
@@ -305,15 +279,12 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(events, [.present(destination, false)])
     }
 
-    /// Catches the copy moving ahead of the mark check: a push with bad marks is one error line and no file.
     func testBadMarksCopyNothing() throws {
         writes.add(request(file: try source(), marks: #"{"type":"ellipse"}"#))
         XCTAssertEqual(try listing(), [])
         XCTAssertFalse(writes.arrived(folder.appendingPathComponent("src.png").screenshotKey))
     }
 
-    /// Catches a copy landing on `Agent reply <uuid>.png`: it would have no reply record, so the
-    /// reply's visibility check would hide it for good.
     func testAnAddRefusesAReplyName() throws {
         let file = try source("Agent reply \(UUID().uuidString.lowercased()).png")
         writes.add(request(file: file))
@@ -322,8 +293,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(events, [])
     }
 
-    /// Catches a pending entry left behind by a failed copy, which would swallow a later capture of
-    /// that name, or a write time recorded for a write that never happened.
     func testACopyThatFailsLeavesNothingWaitingAndRecordsNoWrite() throws {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
         writes.add(request(file: try source()))
@@ -334,8 +303,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(events, leaves(gone, 5))
     }
 
-    /// Catches the attribute writes that give a pushed card its badge and its Reply going missing,
-    /// or a push from outside the folder presenting before the watcher has reported its copy.
     func testAnAddRecordsItsAgentAndSessionOnTheCopy() throws {
         let session = UUID().uuidString
         writes.add(request(file: try source(), agent: "claude", session: session,
@@ -364,8 +331,6 @@ final class FolderWritesTests: XCTestCase {
 
     // MARK: Stitches and replies
 
-    /// Catches a stitch registered as Vignette's own, which would stop annotateOnCapture opening it.
-    /// It also pins that a stitch records no write time, so changing that is a deliberate edit here.
     func testAStitchIsNotReservedAndRecordsNoWriteTime() throws {
         let bytes = png()
         let out = try writes.writeStitch(bytes, in: folder, as: "Stitch x.png").url
@@ -376,8 +341,6 @@ final class FolderWritesTests: XCTestCase {
         XCTAssertEqual(events, leaves(gone, 5))
     }
 
-    /// Catches a reply's card shown without the write time, which would let a stale listing remove
-    /// a card, or a reply presented as a capture.
     func testAPublishedReplyRecordsTheWriteTimeAndShowsItsCard() throws {
         let reply = folder.appendingPathComponent("r.png")
         writes.published(Screenshot(key: reply.screenshotKey))

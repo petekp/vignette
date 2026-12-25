@@ -110,7 +110,6 @@ struct PinPopoverRule {
         return isBeside ? CGPoint(x: at, y: along) : CGPoint(x: along, y: at)
     }
 
-    /// The tip on `side` of the teardrop nearest to `point`.
     func arrowTip(_ side: Side, nearest point: CGPoint) -> CGPoint? {
         tipOffsets.compactMap { arrowTip(side, off: $0) }.min { hypot($0.x - point.x, $0.y - point.y) < hypot($1.x - point.x, $1.y - point.y) }
     }

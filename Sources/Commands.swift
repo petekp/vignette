@@ -2,7 +2,7 @@ import Foundation
 import ImageIO
 
 /// Codes a command can end with: `[<cmd>] error <code> <detail>`. The vocabulary is fixed so an
-/// agent can match on it; add a case here before using a new code anywhere.
+/// agent can match on it.
 enum CommandError: String, CaseIterable {
     case unknownCommand = "unknown-command"
     case missingFile = "missing-file"
@@ -65,15 +65,17 @@ final class LaunchGate {
 struct CommandRequest: Equatable {
     let name: String
     let files: [URL]
-    /// `tag=` from the query, echoed in the `[state]` line so a script can find its own answer.
+    /// `tag=` from the query, echoed in the `[state]` line and in `show`'s `ok` line, so a script can
+    /// find its own answer.
     let tag: String?
     /// `annotate` in the query: `add` opens the image in the annotator instead of showing its thumbnail.
     let annotate: Bool
     /// `agent=` from the query: which agent is pushing the image. Empty when the parameter carried
     /// no name, which still marks the card; nil when it was not given at all.
     let agent: String?
-    /// `session=` from the query, as given: the agent session `add` is pushing from.
-    /// `Agent.pushOrigin` reads it as a session of the client `agent=` names.
+    /// `session=` from the query, as given: the agent session `add` or `show` comes from, which
+    /// `Agent.pushOrigin` reads as a session of the client `agent=` names, or the one `live-ink-ask`
+    /// sends to.
     var session: String? = nil
     /// `marks=` from the query, as given: a path to a JSON file, or the JSON itself. See `AgentMark.parse`.
     let marks: String?
@@ -103,7 +105,8 @@ struct CommandRequest: Equatable {
 }
 
 /// The URL command surface: what exists, how a URL parses, and which files a command may touch.
-/// Dispatch lives in AppDelegate. Every command ends with one `[<cmd>] ok …` or `[<cmd>] error …` line.
+/// Dispatch lives in AppDelegate. Every command but `state`, whose answer is its `[state]` line, ends with one
+/// `[<cmd>] ok …` or `[<cmd>] error …` line.
 enum Commands {
     struct Fixed {
         let name: String

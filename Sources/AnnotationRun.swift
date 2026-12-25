@@ -14,14 +14,14 @@ struct AnnotationRun: Equatable {
         case annotate([ScreenshotKey])      // a list: the first opens and the rest queue; replaces any queue
         case page(ScreenshotKey, isRepeat: Bool)   // Left or Right in the editor: this file opens as a click on its card would
         case shown(Opening)          // the flight landed and the annotator became visible
-        case parked(Opening)         // the editor finished parking
+        case parked(Opening)
         case cancel(RunEnding)       // Esc, a click outside, Cmd+W, the shortcut: the run ends
         case undo                    // Cmd+Z undid the opening: the run ends, and the keys stay with the stack
         case sent                    // Send: this image closes without a Copied notice, and the run goes on
         case finish                  // Done or Return: the result is on the clipboard, and the run goes on
         case dismiss(RunEnding?)     // the panel is going away, and the run with it; quick Done is `.finished`, a click outside `.clickedAway`
         case remove([ScreenshotKey])        // files trashed or deleted
-        case newShot(ScreenshotKey)         // a new file arrived
+        case newShot(ScreenshotKey)
         case renamed(from: ScreenshotKey, to: ScreenshotKey)   // a file was renamed: a queued file and the open one follow it
         case selectionChanged(added: [ScreenshotKey], removed: [ScreenshotKey])   // image files only, in the order picked
         case failed(Opening)         // Done's copy, or the drawing's save, failed before the card came home
@@ -45,7 +45,6 @@ struct AnnotationRun: Equatable {
         case handOverPresses(Opening)              // presses held on the flight go to the editor
         case liftFlight(Opening)                   // the editor is ready and seen: the flight image goes
 
-        /// The image a `prepare` opens.
         var prepares: Opening? {
             if case .prepare(let opening) = self { return opening }
             return nil
@@ -79,11 +78,9 @@ struct AnnotationRun: Equatable {
     private var ending: RunEnding?
 
     var phase: AnnotatorTransition.Phase { transition.phase }
-    /// The image in the annotator or on its way there, if any.
     var opening: Opening? { transition.opening }
     var key: ScreenshotKey? { transition.opening?.key }
     var isActive: Bool { transition.isActive }
-    /// The image Left and Right move on from: the one open or on its way, or the one a park opens next.
     var heading: ScreenshotKey? { transition.heading?.key }
     /// The editor's window takes presses now, so a press on its flight goes straight to it.
     var takesPresses: Bool { opening != nil && lift.takesPresses }
@@ -192,7 +189,6 @@ struct AnnotationRun: Equatable {
         return Opening(id: minted, key: key, paged: paged)
     }
 
-    /// The flight into the editor lifts once, when the last of its three conditions comes in.
     private mutating func liftIfReady() -> [Effect] {
         guard let opening, lift.loaded, lift.takesPresses, lift.arrived, !lift.lifted else { return [] }
         lift.lifted = true

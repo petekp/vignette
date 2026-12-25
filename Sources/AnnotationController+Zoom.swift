@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: Zoom
-
 extension AnnotationController {
     func place(_ win: NSWindow, frame: NSRect) {
         let center = NSPoint(x: frame.midX, y: frame.midY)

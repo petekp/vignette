@@ -5,14 +5,12 @@ extension LiveAsks {
     /// window under the pointer, or one following its answer.
     func drawnInk(_ ink: [Mark], for id: Ask.ID) -> [Mark] { ask(id)?.spot == nil ? ink : [] }
 
-    /// The reply the person answered with one of its buttons, and the words sent.
     struct Following: Equatable {
         var reply: Mark
         var pick: LiveAnswerActions.Pick
         var words: String
     }
 
-    /// Why an ask did not begin.
     enum Refusal: String, Equatable {
         case noInk = "There's no pin to ask about."
 

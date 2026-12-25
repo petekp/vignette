@@ -95,7 +95,6 @@ final class LiveAnswerTests: XCTestCase {
     }
 
     func testTheReplyStreamsInAsTheAnswersJSONArrives() throws {
-        // `say` streams in ahead of the marks only when the schema lists it first.
         for schema in [LiveAnswer.schema, LiveAnswer.strictSchema] {
             XCTAssertNoThrow(try JSONSerialization.jsonObject(with: Data(schema.utf8)))
             let fields = schema[try XCTUnwrap(schema.range(of: #""properties""#)).upperBound...]

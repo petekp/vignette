@@ -3,13 +3,7 @@ import Foundation
 /// Which sessions the session menu offers, in what order, under which repository, and what each
 /// row says. Pure: the menus of the editor toolbar and of live ink's note, the destination
 /// control, live ink's target button and the sent card all read it.
-///
-/// The order is the sessions the person sent to in the last `sendWindow`, newest send first, then
-/// the rest by when the agent last worked. Five are kept, with the destination among them, and then
-/// grouped under their repository. Below them, one submenu per repository lists all of its running
-/// sessions. The rows that start a session are found by search, unless no session is running.
 enum SessionMenu {
-    /// A send older than this no longer ranks a session ahead of the others.
     static let sendWindow: TimeInterval = 4 * 60 * 60
 
     static let otherFolders = "Other folders"
@@ -18,16 +12,40 @@ enum SessionMenu {
     static func lastSession(in project: String) -> String { "Last session in \(project)" }
     static func newSession(in project: String) -> String { "New session in \(project)" }
 
-    /// What one session's row says.
     struct Row: Equatable, Identifiable {
-        let destination: AgentDestination
-        var id: String { destination.id }
+        /// Where a pick of the row sends to.
+        enum Pick: Equatable {
+            case session(AgentDestination)
+            /// An agent that answers a live comment on the screen, by its name there (`onScreen`).
+            case onScreen(AgentClient)
+        }
+
+        let pick: Pick
+        /// The row's session, or nil for an agent that answers on the screen.
+        var destination: AgentDestination? {
+            if case .session(let destination) = pick { return destination }
+            return nil
+        }
+        var client: AgentClient {
+            switch pick {
+            case .session(let destination): destination.client
+            case .onScreen(let client): client
+            }
+        }
+        var id: String { Self.id(of: pick) }
+        static func id(of pick: Pick) -> String {
+            switch pick {
+            case .session(let destination): destination.id
+            case .onScreen(let client): "on-screen:\(client.rawValue)"
+            }
+        }
+        /// Whether a pick starts a session, which is not running.
+        var startsSession: Bool { destination?.startsProcess == true }
         /// The herdr tab's label without its repository prefix, else the session's name, with a
         /// suffix when another session in the group has the same title, unless it is the one row the
         /// suffix leaves plain.
         let title: String
-        /// Clone, worktree, branch and goal, or the path from home and goal, joined by " · ". The row
-        /// does not draw them; its tooltip shows them and search looks through them.
+        /// The row does not draw the details; its tooltip shows them and search looks through them.
         let details: String
         /// What the row says at its right edge: working, or when the session was last active, or none.
         let activity: Activity?
@@ -56,13 +74,13 @@ enum SessionMenu {
         /// Each session's place in the order the menu shows it, from 0, by id: the top rows as they
         /// stand, then the rest of `everyone`. What search orders its groups by.
         let rank: [String: Int]
+        let folded = FoldedWords()
         /// The rows from top to bottom, which is also live ink's Tab order after the responder.
         var topRows: [Row] { top.flatMap(\.rows) }
     }
 
     // MARK: Order
 
-    /// A project's Continue before its New.
     private static func startOrder(_ start: SessionStart) -> Int {
         if case .resume = start { return 0 }
         return 1
@@ -71,12 +89,14 @@ enum SessionMenu {
     /// Active sessions in rank order: sent to in the last `sendWindow` first, newest send first,
     /// then by `DestinationChoice.newestFirst`. Sessions that are not running come after every
     /// running one, a project's Continue before its New: sending to one starts a process, so it
-    /// never takes a row from a session that can receive now.
+    /// never takes a row from a session that can receive now. A session listed twice keeps its first
+    /// listing, so an id names one row.
     static func ranked(_ listed: [AgentDestination], now: Date) -> [AgentDestination] {
         func recentSend(_ session: AgentDestination) -> Date? {
             session.lastSent.flatMap { now.timeIntervalSince($0) < sendWindow ? $0 : nil }
         }
-        return listed.filter { $0.isActive(now: now) }.sorted { a, b in
+        var seen: Set<String> = []
+        return listed.filter { $0.isActive(now: now) && seen.insert($0.id).inserted }.sorted { a, b in
             if a.startsProcess != b.startsProcess { return !a.startsProcess }
             if a.startsProcess {
                 let (x, y) = (a.lastUsed ?? .distantPast, b.lastUsed ?? .distantPast)
@@ -139,7 +159,7 @@ enum SessionMenu {
         guard let title = startTitle(of: destination) else { return row }
         let shared = everyone.contains { $0.id != destination.id && startTitle(of: $0)?.lowercased() == title.lowercased() }
         let suffix = shared ? filer.titleSuffixes()[destination.id] : nil
-        return Row(destination: row.destination, title: suffix.map { "\(title) (\($0))" } ?? title, details: row.details,
+        return Row(pick: row.pick, title: suffix.map { "\(title) (\($0))" } ?? title, details: row.details,
                    activity: row.activity, tooltip: row.tooltip)
     }
 
@@ -172,7 +192,7 @@ enum SessionMenu {
     /// What the sent card calls `row`'s session: the row's title, or the project of a session Send
     /// starts, which the row titles by what sending to it does.
     static func cardTitle(of row: Row) -> String {
-        row.destination.startsProcess ? row.destination.project : row.title
+        row.destination.flatMap { $0.startsProcess ? $0.project : nil } ?? row.title
     }
 
     // MARK: Groups

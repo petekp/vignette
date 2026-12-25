@@ -1,7 +1,6 @@
 import CryptoKit
 import Foundation
 
-/// A mark and its place in the drawing's order.
 struct PlacedMark: Equatable {
     var mark: Mark
     var index: Int
@@ -52,7 +51,6 @@ struct EditStep {
         return EditStep(name: name, changes: changes, selectionBefore: selectionBefore, selectionAfter: later.selectionAfter, pins: pins)
     }
 
-    /// This step with `name` given to each comment `session` wrote that has no session name yet.
     func naming(_ session: AgentAddress, _ name: String) -> EditStep {
         var named = self
         named.pins = pins.map { EditStep.PinChange(id: $0.id, before: $0.before?.naming(session, name), after: $0.after?.naming(session, name)) }
@@ -70,8 +68,6 @@ struct EditStep {
         return drawing
     }
 
-    /// `marks` as they were before this step (`forward` false) or after it (true), for the marks it
-    /// touched; every other mark is left alone.
     func applied(to marks: [Mark], forward: Bool) -> [Mark] {
         Self.placing(changes.map { ($0.id, forward ? $0.after : $0.before) }, in: marks)
     }
@@ -94,7 +90,6 @@ enum StepName: String, CaseIterable {
     case rectangle, ellipse, arrow, typing, move, resize, bend, arrowEnd, duplicate, delete, paste, cut, agentMarks, comment, resolve, reopen,
          convertToComment
 
-    /// The words after Undo or Redo.
     var title: String {
         switch self {
         case .rectangle: return "Rectangle"
@@ -125,8 +120,6 @@ struct MessageStep: Equatable {
     var after: String
 }
 
-/// One step of the editor's history: a change to the drawing, its marks and its pins, or to the message
-/// field's words.
 enum HistoryStep {
     case drawing(EditStep)
     case message(MessageStep)
@@ -148,7 +141,6 @@ enum HistoryStep {
         return "\(NoteBadge.label(for: agent))'s Marks"
     }
 
-    /// This step with `name` given to each comment `session` wrote that has no session name yet.
     func naming(_ session: AgentAddress, _ name: String) -> HistoryStep {
         guard case .drawing(let step) = self else { return self }
         return .drawing(step.naming(session, name))
@@ -172,7 +164,6 @@ struct EditorHistory {
 
     var isEmpty: Bool { undo.isEmpty && redo.isEmpty }
 
-    /// Whether a step holds a comment `session` wrote that has no session name yet.
     func needsName(of session: AgentAddress) -> Bool {
         (undo + redo).contains { step in
             guard case .drawing(let step) = step else { return false }
@@ -180,12 +171,10 @@ struct EditorHistory {
         }
     }
 
-    /// This history with `name` given to each comment `session` wrote that has no session name yet.
     func naming(_ session: AgentAddress, _ name: String) -> EditorHistory {
         EditorHistory(undo: undo.map { $0.naming(session, name) }, redo: redo.map { $0.naming(session, name) })
     }
 
-    /// Adds `step` as the newest undo step, which ends what could be redone, as in the editor.
     mutating func record(_ step: HistoryStep) {
         undo.append(step)
         redo = []

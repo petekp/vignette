@@ -4,12 +4,9 @@ import Metal
 import QuartzCore
 import ScreenCaptureKit
 
-/// Draws the person's live ink as adaptive ice (`InkGel.metal`, docs/live-ink-gel-2026-10-12.md): one
+/// Draws the person's live ink as adaptive ice (`InkGel.metal`): one
 /// soft rod whose width follows the hand, its colour turning from luminous ice to deep blue with what
-/// is behind it (`InkBackdrop`). A mark is laid out as capsules, one a segment of its line, and its
-/// head as a rounded polygon. The field pass keeps each pixel's distance to the nearest, so the line,
-/// its joins and its head are one shape, and the light pass lights that shape as one surface, with
-/// its glow and its shadow (docs/live-ink-one-material-2026-10-13.md).
+/// is behind it (`InkBackdrop`).
 @MainActor
 enum InkGel {
     static let metal: (device: MTLDevice, queue: MTLCommandQueue, field: MTLRenderPipelineState, nearest: MTLDepthStencilState,
@@ -67,7 +64,8 @@ enum InkGel {
         var head: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) = (.zero, .zero, .zero, .zero)
         /// The corner count, the rounding in px, how far the head is shrunk in px, and px along the line at it.
         var headShape: SIMD4<Float> = .zero
-        /// x: the line's half width where it meets the head; y: a pin's bevel. In px.
+        /// x: the line's half width where it meets the head, px; y: a pin's bevel, px; z: its face's shade;
+        /// w: its edge opacity.
         var headMore: SIMD4<Float> = .zero
         /// The pointer's place in px of the layer, its light's height over the screen in px, and how
         /// much of the light it gives: 0 where the layer's place on the screen is not known.

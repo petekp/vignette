@@ -10,9 +10,9 @@ import Foundation
 /// those two routes refuses a stale id, so Vignette checks the session just before it sends.
 /// `AgentAddress.guardTier` is the difference, and it is recorded on every request.
 enum AgentClient: String, Codable, CaseIterable {
+    /// The raw value is also the `agent=` name a reply's card is badged with.
     case claude, codex, antigravity
 
-    /// What a person calls it. `rawValue` is also the `agent=` name a reply's card is badged with.
     var label: String {
         switch self {
         case .claude: "Claude Code"
@@ -30,7 +30,7 @@ enum AddressGuard: String, Codable {
     /// The receiving runtime resolves the conversation itself and fails when it is gone.
     case runtimeEnforced = "runtime-enforced"
     /// Vignette checks the conversation just before submitting. The window between the check and
-    /// the submission is small but real, and it belongs to the person's own terminal.
+    /// the submission is small but real.
     case preflight
 }
 
@@ -38,10 +38,8 @@ enum AddressGuard: String, Codable {
 enum AgentAddress: Equatable, Codable {
     /// A Claude Code session id. The plugin's inboxes resolve it to the process running it at send time.
     case claudeSession(String)
-    /// A Codex thread. `codex queue --thread` finds the engine that owns it, so there is nothing
-    /// else to say: the UUID is the whole address.
+    /// A Codex thread. `codex queue --thread` finds the engine that owns it.
     case codexThread(uuid: String)
-    /// A conversation in the Antigravity app. Its server finds it by this id.
     case antigravityConversation(String)
 
     init(client: AgentClient, id: String) {
@@ -60,7 +58,6 @@ enum AgentAddress: Equatable, Codable {
         }
     }
 
-    /// The session id or thread UUID.
     var id: String {
         switch self {
         case .claudeSession(let id): return id
@@ -88,35 +85,32 @@ enum AgentAddress: Equatable, Codable {
 
 /// One agent session a request may be addressed to.
 struct AgentDestination: Equatable, Identifiable {
-    /// Vignette's stable handle for it: the thread UUID for Codex, the session id for Claude
-    /// Code. It is what a request records, so a reply's card can offer the conversation it came
-    /// from.
+    /// Vignette's stable handle for it. It is what a request records, so a reply's card can offer
+    /// the conversation it came from.
     let id: String
     let name: String
-    /// The project folder the session works in, shown beside its name.
+    /// The name of the project the session works in.
     var detail: String = ""
     let address: AgentAddress
     /// When the session was last used, which is the order Send lists sessions in. Nil when its
     /// client could not say.
     var lastUsed: Date? = nil
-    /// Why Send starts on this session, when it does for a reason other than its last use: the kept
-    /// pick, its agent's own app in front, or herdr's focus on its pane or beside it. Set only by
-    /// `DestinationChoice` on the list it answers. Nil for every other session.
+    /// Why Send starts on this session, when it does for a reason other than its last use. Set only
+    /// by `DestinationChoice` on the list it answers. Nil for every other session.
     var focus: Focus? = nil
     /// Where the session works: its repository, or else its folder. Filled by the client's listing.
     var place: Place = .none
     /// The checked-out branch when it is not the repository's default. Nil on the default branch,
     /// on a detached `HEAD`, and when it could not be read.
     var branch: String? = nil
-    /// The checkout's own top-level folder (`SessionPlaces.Found.checkoutFolder`).
     var checkoutFolder: String? = nil
     /// The name of the Herdr tab the session runs in.
     var hostLabel: String? = nil
-    /// Its terminal's `fleet.role` (`HerdrFocus.loggedRole`).
+    /// Its terminal's role (`HerdrFocus.role(labels:parent:)`).
     var role: String? = nil
     /// When the session started, which numbers sessions with equal names.
     var started: Date? = nil
-    /// Where the session is in its turns. Nil when its client does not report turns.
+    /// Where the session is in its turns. Nil when its listing does not say.
     var turn: SessionTurn? = nil
     /// The process whose Claude Code inbox held the session when it was listed, which names the
     /// inbox's folder. Nil for a Codex thread and for a session not listed from an inbox.
@@ -128,7 +122,7 @@ struct AgentDestination: Equatable, Identifiable {
     /// When a drawing was last handed to this session, from the request records. Stamped by
     /// `SessionListing`; it orders the session menu.
     var lastSent: Date? = nil
-    /// The folder a Claude Code session runs in, as its inbox says (`pwd -P`). Nil for a Codex thread.
+    /// The folder a Claude Code session runs in. Nil for a Codex thread and an Antigravity conversation.
     var folder: String? = nil
     /// How Vignette starts the session when a person sends to it: set on a Claude Code project's
     /// Continue last session and New session rows, which are not running (`StartableSessions`).
@@ -136,14 +130,12 @@ struct AgentDestination: Equatable, Identifiable {
     var start: SessionStart? = nil
 
     var client: AgentClient { address.client }
-    /// Its project folder's name, or the client's name when it has none.
     var project: String { detail.isEmpty ? client.label : detail }
 
-    /// Whether this session is known to be in use, which is what Send's menu lists. A Claude Code
-    /// session is listed only while the Vignette plugin's monitor runs in it. Nothing says which threads the Codex
-    /// app has open, so a Codex thread counts when it was used in the last day: on 2026-09-25, 2 of
-    /// the 15 threads listed had been, and the rest were 33 hours to 17 days old. An Antigravity
-    /// conversation is read the same way, and one running a turn counts too.
+    /// Whether this session is known to be in use, which is what Send's menu lists. A running Claude
+    /// Code session is listed only while the Vignette plugin's monitor runs in it. Nothing says which
+    /// threads the Codex app has open, so a Codex thread counts when it was used in the last day. An
+    /// Antigravity conversation is read the same way, and one running a turn counts too.
     func isActive(now: Date = Date()) -> Bool {
         switch address {
         case .claudeSession: return true

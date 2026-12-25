@@ -1,8 +1,8 @@
 import AppKit
 
 /// Live ink notes sent to a session this launch, by request id: writing the note card, storing the
-/// request, waiting on the session's turn and making the result card
-/// (docs/live-ink-note-cards-2026-10-08.md). `NoteCardGroups` decides how the waits end; this runs it.
+/// request, waiting on the session's turn and making the result card. `NoteCardGroups` decides how
+/// the waits end; this runs it.
 @MainActor
 final class LiveNoteCards {
     /// A note card sent to a session: the window it was on, where its ink was, in global top-left

@@ -37,4 +37,44 @@ extension AnnotatorZoomTests {
         XCTAssertNil(zoom.reduce(.reveal(caret.offsetBy(dx: 0, dy: -100), image: image)), "already in view")
     }
 
+    @MainActor
+    func testAPinOnAnyEdgeIsInViewAtTheFitAndOnceItIsRevealedAtAnyZoom() {
+        let layout = StackLayout(ui: UITweaks()), screen = NSRect(x: 0, y: 77, width: 1512, height: 872)
+        let sizes: [(CGFloat, CGFloat)] = [(480, 300), (961, 601), (1283, 977), (2879, 1417), (3024, 1964), (700, 2333), (3001, 401), (1000, 1001), (517, 389)]
+        for (width, height) in sizes {
+            for pixelScale in [1, 2] as [CGFloat] {
+                let image = CGSize(width: width, height: height), points = NSSize(width: width / pixelScale, height: height / pixelScale)
+                let fitted = layout.annotationFrame(for: points, visibleFrame: screen, pixelScale: pixelScale, below: 62)
+                let editor = EditorView()
+                editor.open(Drawing(key: "/tmp/edges.png", pixels: PixelSize(width: Int(width), height: Int(height)), pointScale: pixelScale, marks: []), image: nil,
+                            picture: CGRect(origin: .zero, size: fitted.size), style: .standard, metrics: .standard, markStyle: .standard)
+                defer { _ = editor.park() }
+                var zoom = AnnotatorZoom()
+                zoom.pixelScale = pixelScale
+                _ = zoom.reduce(.prepare(fitted: fitted, room: screen, bar: bar, image: image))
+                _ = zoom.reduce(.tick(1))
+                _ = zoom.reduce(.landed)
+                _ = zoom.reduce(.lifted)
+                func shows(_ pin: CGPoint) -> Bool {
+                    editor.setSize(zoom.placed.frame.size, picture: zoom.placed.picture)
+                    let at = editor.viewPoint(forImagePoint: pin)
+                    return PinPopoverPlace.Surroundings(screen: screen, frame: editor.bounds, teardrop: CGRect(origin: at, size: .zero),
+                                                        orientation: .upRight, pin: at).showsPin
+                }
+                let pins = [0, 0.37, 1].flatMap { x in [0, 0.63, 1].map { CGPoint(x: x * width, y: $0 * height) } }
+                XCTAssertEqual(zoom.placed.frame, fitted, "\(image) at \(pixelScale)x: the flight lands in another frame")
+                for pin in pins { XCTAssertTrue(shows(pin), "\(image) at \(pixelScale)x: \(pin) at the fit in \(zoom.placed)") }
+                for level in [1.1, 1.37, 2, 3.3, 5.7, 8] as [CGFloat] where level <= zoom.maxLevel {
+                    let isAimed = zoom.reduce(.pinch(by: level / zoom.level - 1, at: CGPoint(x: 0.4, y: 0.3))) != nil
+                    XCTAssertTrue(isAimed)
+                    _ = zoom.reduce(.tick(level))
+                    for pin in pins + pins.reversed() {
+                        _ = zoom.reduce(.reveal(CGRect(origin: pin, size: .zero), image: image, lineRoom: false))
+                        XCTAssertTrue(shows(pin), "\(image) at \(pixelScale)x: \(pin) at \(level) in \(zoom.placed)")
+                    }
+                }
+            }
+        }
+    }
+
 }

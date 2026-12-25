@@ -18,7 +18,7 @@ final class CodexDriver: ResponderDriver {
     let name = "Codex"
 
     /// The model live ink answers with when the account offers it, else the account's default: the
-    /// only Codex model that answered all 12 of the spike's asks right (ADR 0026).
+    /// only Codex model that answered all 12 test asks right.
     static let model = "gpt-6-astra"
     static let effort = "low"
     /// The isolation check's model provider, as `-c model_providers.<name>` defines it.
@@ -32,7 +32,6 @@ final class CodexDriver: ResponderDriver {
     /// The start under way or running. `stop` drops it, and nothing it began reports after that.
     private var run: CodexRun?
 
-    /// `binary` finds `codex` (`CodexConnection.binaryToRun`).
     init(binary: @escaping @Sendable () -> String? = { CodexConnection.binaryToRun() }, home: URL) {
         self.binary = binary
         self.home = home
@@ -86,7 +85,6 @@ final class CodexDriver: ResponderDriver {
     /// A note offers Codex only where it is installed.
     static let alwaysOffered = false
 
-    /// Whether Vignette's own Codex home holds a sign-in (`CodexSignIn.isSignedIn`).
     nonisolated static func availability() -> LiveResponder.Availability {
         guard CodexConnection.binaryToRun() != nil, let home = CodexSignIn.defaultHome else { return .notInstalled }
         return CodexSignIn.isSignedIn(home: home) ? .ready : .signedOut
@@ -205,7 +203,6 @@ private final class CodexRun {
 
     // MARK: Starting
 
-    /// The start failed, at whichever step: one way for all of them.
     private func fail(_ detail: String) {
         report(.startFailed(detail))
     }
@@ -383,7 +380,6 @@ private final class CodexRun {
         report(.ended(status: status, tail: tail))
     }
 
-    /// A turn's error message.
     private static func message(of turn: [String: Any]) -> String? {
         AppServerSession.text(of: turn["error"])
     }

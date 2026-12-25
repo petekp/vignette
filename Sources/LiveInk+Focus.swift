@@ -6,7 +6,6 @@ extension LiveInk {
     /// The agent pulling focus: an answer's focus marks, each with its label, shown one stop at a time.
     struct FocusRun {
         let id = UUID()
-        /// The ask whose answer it is.
         let ask: LiveAsks.Ask.ID
         var stops: [[Mark]]
         let holds: [TimeInterval]
@@ -129,7 +128,7 @@ extension LiveInk {
 
     /// While a stop shows, the window's other marks fade to a fifth, so nothing else draws the eye:
     /// all but the stop, the reply, and the person's ink on the stop's target or round it. Ink that
-    /// only grazes the target, as a loop round the line below does, fades. The stop `leaving` keeps
+    /// only grazes the target fades. The stop `leaving` keeps
     /// its strength, since it is handing over to this one.
     private func lightStop(_ stop: [Mark], leaving: [Mark], on window: CGWindowID, reply: Mark.ID?) {
         let shown = windows.marks.filter { $0.window == window }.map(\.mark)

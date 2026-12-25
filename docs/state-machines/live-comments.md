@@ -9,7 +9,7 @@ Owner: `PinCommentDeliveries.swift` (`CommentDeliveries`: `update`, which reache
 
 One line of comment changes for one screenshot and one session, from its first change to its last answer. A comment on a draft pin that tags no agent never gets a hold: it stays on the pin for Send or Reply (`docs/adr/0038-a-draft-pins-comments-wait-for-send.md`).
 
-**States**: held (a `HeldChanges` and a timer); sending (submitted, no answer); queued (in a Codex thread's queue); sent; sent and working (the turn it started runs); uncertain; failed. Sent, uncertain and failed are kept until the newest 1,000 push them out.
+**States**: held (a `HeldChanges` and a timer); sending (submitted, no answer); queued (in a Codex thread's queue); sent; sent and working (the turn it started runs); uncertain; failed.
 
 **Transitions**
 
@@ -24,8 +24,8 @@ One line of comment changes for one screenshot and one session, from its first c
 | held | a comment whose deletion is held is posted again (an undo) | held | The held deletion becomes an edit with its words, so the line never says both. |
 | held | a comment whose deletion or edit is held is the agent's own again (an undo of the delete, of its pin's delete, or of the person's edit) | held or none | `update` takes the change out (`HeldChanges.takeOutUndoneChanges`) before the diff, which never counts an agent's comment, and drops a hold left empty. |
 | held | a merge leaves no change | none | The hold is removed. Its timer finds nothing to release. |
-| held | the timer fires, or quit (`releaseHeld`) | sending | the delivery is stored; `submit` runs off the main thread |
-| held | the file leaves the folder | none | `[comments] cancelled` |
+| held | the timer fires, or quit (`releaseHeld`) | sending | the delivery joins the records, saved with its answer or at quit; `submit` runs off the main thread |
+| held | the screenshot is deleted or leaves the folder (`cancelHeld`) | none | `[comments] cancelled` |
 | sending | `accepted` | sent | stored; the turn watch starts 0.5 s later |
 | sending | `queued` with a line | queued | the line is stored; the queue watch starts (`QueueWatch.nextLook`) |
 | sending | `uncertain` | uncertain | the reason stored |
@@ -35,17 +35,16 @@ One line of comment changes for one screenshot and one session, from its first c
 | queued | `taken` | sent | the turn watch starts, unless the app relaunched since the line went |
 | queued | `removed` | failed | `CommentDeliveries.removedReason` |
 | queued | `threadGone` | failed | `ScreenshotRequests.threadGoneReason` |
-| sent | the turn reads busy | sent and working | `[comments] working`; the popover shows the working row |
-| sent | idle after 10 s with no busy turn, or no turn read (nil) at any time | sent | the watch ends |
+| queued | a look says why Codex holds it (`.show`) | queued | the reason stored |
+| sent | the turn reads busy or awaiting the person | sent and working | `[comments] working`; the popover shows the working row |
+| sent | idle after 10 s with no busy turn, no turn read (nil) at any time, or 30 min | sent | the watch ends |
 | sent and working | idle or nil, or 30 min | sent | `[comments] turn ended`; the row goes |
-| any stored | a rename | the same | the delivery's file follows (`renamed`) |
+| any | a rename | the same | the hold's or delivery's file follows (`renamed`) |
 | any stored | the file leaves the folder | none | dropped (`filesRemoved`) |
-
-Every change of state calls `changed`, which reaches an open popover on that screenshot.
 
 **Invariants**
 
-- One hold per screenshot and session. Checked by: the hold's key in `add`.
+- One hold per screenshot and session. Checked by: the lookup in `add`.
 - A hold holds at most one change per comment, so its line never says a comment both was deleted and exists. Checked by: `CommentDeliveryTests.testChangesInTheWaitMergeIntoTheWordsThatGo`, and for an agent's comment `testUndoingTheDeleteOfAnAgentsCommentOrItsPinInTheWaitSendsNothing` and `testUndoingAnEditOfAnAgentsCommentInTheWaitSendsNothing`.
 - A held change on a draft pin goes only while a post that tags the agent on that pin is held with it. Checked by: `CommentDraftTests` (the deleted and the undone tag).
 - A comment's words go at most once per post: the diff counts a comment once, a post deleted inside the grace never goes, and an undo that brings back words the session has is no post. Checked by: `CommentChangeTests`, `CommentDeliveryTests`, `CommentDraftTests.testUndoingTheDeleteOfACommentOrPinThatWentWithSendSendsNothing`.

@@ -25,8 +25,7 @@ extension LiveAnswer {
 
     /// The part of the responder's `say` that has streamed in, from the partial JSON of the answer so
     /// far, cut as `init(responder:sentences:)` cuts it, so the reply stops growing where the answer will end.
-    /// Nil until its first character arrives. The schema's `say` comes first, and the model has
-    /// written it first in every answer measured.
+    /// Nil until its first character arrives.
     static func partialSay(in json: String, sentences: Int = maxSentences) -> String? {
         guard let key = json.range(of: "\"say\"") else { return nil }
         var rest = json[key.upperBound...].drop { $0 == " " || $0 == ":" || $0 == "\n" }

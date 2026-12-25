@@ -14,4 +14,4 @@ path, and the inode is used only to match a rename between two names in the same
 
 The drawing file stays named by a hash of the key's path, so existing drawings need no migration.
 A rename while the app is not running, or a move out of the folder and back, still loses the
-drawing. See `docs/screenshot-key-2026-10-17.md`.
+drawing.

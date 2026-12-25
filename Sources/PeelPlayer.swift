@@ -9,7 +9,7 @@ struct PeelScene: @unchecked Sendable {
     let materials: [ScreenshotKey: PeelMaterials.Material]
     let surround: PeelSurround
     let fade: SIMD4<Double>
-    /// How much longer than their numbers say the motions take.
+    /// What the motions' durations are multiplied by.
     let seconds: Double
     /// The part of the screen the frames cover, from the screen's top left, y down.
     let area: CGRect

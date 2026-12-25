@@ -21,7 +21,7 @@ final class LogTests: XCTestCase {
         let file = dir.appendingPathComponent("t.log")
         let previous = dir.appendingPathComponent("t.log.1")
         Log.append("first\n", to: file, rotateAt: 20)
-        Log.append("second line here\n", to: file, rotateAt: 20)   // 6 + 17 = 23 bytes: over the limit after this
+        Log.append("second line here\n", to: file, rotateAt: 20)
         XCTAssertFalse(FileManager.default.fileExists(atPath: previous.path), "rotation happens before the next write, not after this one")
         Log.append("third\n", to: file, rotateAt: 20)
         XCTAssertEqual(try String(contentsOf: previous, encoding: .utf8), "first\nsecond line here\n")

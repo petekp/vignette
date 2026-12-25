@@ -10,7 +10,7 @@
     trailer.py restore                 put back what an interrupted take changed
 
 `beats.toml` holds the wording, the timing, the framing and the marks.
-docs/trailer-pipeline-2026-09-26.md says how the pieces fit. Needs Xcode, xcodegen, ffmpeg and
+Needs Xcode, xcodegen, ffmpeg and
 Python 3.11 or later, Google Chrome, Ghostty and Claude Code.
 """
 import argparse

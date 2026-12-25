@@ -1,13 +1,11 @@
 import AppKit
 
-/// A follow-up stays with the responder that began the conversation. A new note can go to
-/// a more recent session pick (`DestinationChoice.noteTarget`, ADR 0037).
 @MainActor
 final class LiveResponders {
     private var all: [AgentClient: LiveResponder]
     /// Whether each agent is installed and signed in, as the last check found (`check`).
     private let status: ResponderStatus
-    /// The agent the asks since the screen was last cleared went to.
+    /// The agent the last ask went to, until the screen is cleared.
     private(set) var conversing: AgentClient?
     /// The picture each agent's conversation has, and the ids of the text lines sent with it, so a
     /// follow-up about the same window, showing the same text, sends no picture and only the lines
@@ -35,7 +33,7 @@ final class LiveResponders {
     /// The agents a note offers, Claude first: each one installed, and one not installed that is
     /// always offered (`ResponderDriver.alwaysOffered`), to say so. Each says why it cannot answer:
     /// its check's answer, else why its process stopped. Only one that is not installed or not signed
-    /// in cannot be picked; one that stopped starts again at the next ask.
+    /// in cannot be picked.
     var offers: [LiveNotePopover.Responder] {
         AgentClient.responders.compactMap { client in
             let checked = availability[client] ?? .checking

@@ -3,16 +3,12 @@ import XCTest
 final class AnnotatorZoomTests: XCTestCase {
     typealias Effect = AnnotatorZoom.Effect
 
-    /// A 400x300 frame in a room with 30 points above it and 110 below, 48 of them left once the bar
-    /// and its margins are kept, so the height fills first: each side reaches the room at its own
-    /// level, 2.5 across and 1.26 down.
     let fitted = CGRect(x: 300, y: 250, width: 400, height: 300)
     let room = CGRect(x: 0, y: 140, width: 1000, height: 440)
     let bar = ZoomBar(height: 44, margin: 9)
     var frameRoom: CGRect { CGRect(x: 0, y: 202, width: 1000, height: 378) }
     let edge = AnnotatorZoom.EdgePull(band: 120, pull: 0.5)
 
-    /// An image opened in `fitted` whose flight has landed.
     func landed() -> AnnotatorZoom {
         var zoom = AnnotatorZoom()
         zoom.edge = edge
@@ -23,8 +19,6 @@ final class AnnotatorZoomTests: XCTestCase {
         return zoom
     }
 
-    /// Carries the level to the spring's target, as the tween does, and answers every spring the
-    /// arrival asks for in turn.
     func settle(_ zoom: inout AnnotatorZoom, _ effect: Effect?) {
         var next = effect
         while case .spring(let level, _)? = next {
@@ -84,7 +78,6 @@ final class AnnotatorZoomTests: XCTestCase {
         XCTAssertEqual(seconds(pull), AnnotatorZoom.trackingSeconds)
         XCTAssertEqual(target(zoom.reduce(.wheel(points: -20, at: nil, fingers: true)))!, 0.7 * exp(-0.2), accuracy: 1e-9)
         XCTAssertEqual(target(zoom.reduce(.pinch(by: -0.9, at: nil))), AnnotatorZoom.minLevel)
-        // The frame shrinks by a part of the pull, which is the give a hand pulls against.
         _ = zoom.reduce(.tick(0.5))
         XCTAssertEqual(zoom.frame.width, fitted.width * (1 - 0.5 * AnnotatorZoom.overpull), accuracy: 1e-9)
     }

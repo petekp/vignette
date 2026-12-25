@@ -3,8 +3,8 @@ import Foundation
 import simd
 
 /// The pictures of deleted cards that are peeling off, in the air or being pressed back down, and
-/// what each frame does to them. It draws nothing and reads no clock: `PeelStage` gives it the time
-/// a frame will be on screen.
+/// what each frame does to them. It draws nothing and reads no clock: `PeelStage` and `PeelPlayer`
+/// give it the time a frame will be on screen.
 struct PeelSheets {
     /// Points from the top left of the stack's screen, y down.
     typealias Place = SIMD2<Double>
@@ -36,7 +36,6 @@ struct PeelSheets {
         /// How large and how dark the card was drawn when its sheet took over.
         fileprivate let scale: Double
         fileprivate let dim: Double
-        /// When the sheet starts to move.
         fileprivate var start: TimeInterval
         /// Where the first slot's centre was, across the screen.
         fileprivate let origin: Double
@@ -52,7 +51,6 @@ struct PeelSheets {
         }
     }
 
-    /// What a sheet looks like at one moment.
     struct Look {
         let shape: SheetShape
         let place: Place
@@ -63,17 +61,15 @@ struct PeelSheets {
         let loose: Double
     }
 
-    /// What happened as the time moved on.
     struct Events: Equatable {
         /// Cards whose sheet lies flat on their slot again.
         var landed: [UUID] = []
-        /// Sheets that are gone.
         var gone: [ScreenshotKey] = []
         /// The last sheet that held a slot has let go of it.
         var letGo = false
     }
 
-    /// How long the card's hover scale and dim take to leave the sheet.
+    /// How long the card's scale and dim take to leave the sheet.
     static let scaleSeconds = 0.25
     static let dimSeconds = 0.18
     /// How far apart the sheets of one delete start, and the most the last one waits.
@@ -180,7 +176,7 @@ struct PeelSheets {
         }
     }
 
-    /// The column was scrolled by hand. A sheet that is still stuck, or coming back, goes with it.
+    /// The column was scrolled by hand. A sheet whose card still has a slot goes with it.
     mutating func scroll(by step: Place, _ slots: Set<UUID>) {
         for index in sheets.indices where slots.contains(sheets[index].card) { sheets[index].place.shift(by: step) }
     }

@@ -2,7 +2,7 @@ import XCTest
 
 @MainActor
 final class ToolbarAtSearchTests: AtSearchTestCase {
-    func testReturnAfterAnAtsWordsSendsToTheHighlightedSessionAndToNoneWhenNothingMatches() throws {
+    func testReturnAfterAnAtsWordsPicksTheHighlightedSessionAndTheNextReturnSends() throws {
         let toolbar = AnnotatorToolbar(), model = toolbar.model
         var sent: [String] = []
         toolbar.onSend = { sent.append("\($0.id): \(model.message)") }
@@ -11,11 +11,22 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         XCTAssertEqual(toolbar.atSearch?.highlightedRow?.id, "Inbox")
         XCTAssertEqual(model.target?.id, "vignette", "nothing is picked while typing")
         try type("\r", in: toolbar)
+        XCTAssertEqual(sent, [])
+        XCTAssertNil(toolbar.atSearch)
+        XCTAssertEqual(model.target?.id, "Inbox")
+        XCTAssertEqual(editor.string, "fix this ")
+        XCTAssertEqual(toolbar.messageText?.selectedRange(), NSRange(location: 9, length: 0), "the field keeps the caret where the @ was")
+        try type("\r", in: toolbar)
         XCTAssertEqual(sent, ["Inbox: fix this "])
+
+        try XCTUnwrap(toolbar.messageText).putCaret(at: .max)
+        try type("@mun", in: toolbar)
+        toolbar.sendFromMessage()
+        XCTAssertEqual(sent.last, "munari: fix this ", "Cmd+Return and Send pick and send at once")
 
         try type("@zzz\r", in: toolbar)
         toolbar.sendFromMessage()
-        XCTAssertEqual(sent.count, 1, "no session matches, so nothing is sent")
+        XCTAssertEqual(sent.count, 2, "no session matches, so nothing is sent")
         XCTAssertEqual(editor.string, "fix this @zzz")
 
         try type("\u{1B}", in: toolbar)
@@ -23,7 +34,7 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         XCTAssertEqual(editor.string, "fix this ", "Esc puts the message back as it was before the @")
     }
 
-    func testTheFieldsOwnSubmitSendsToTheHighlightedSessionAndACorrectedNameIsListedAgain() throws {
+    func testTheFieldsOwnSubmitPicksTheHighlightedSessionAndACorrectedNameIsListedAgain() throws {
         let toolbar = AnnotatorToolbar()
         var sent: [String] = []
         toolbar.onSend = { sent.append($0.id) }
@@ -37,6 +48,9 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         editor.insertText("ox", replacementRange: NSRange(location: 4, length: 3))
         XCTAssertEqual(toolbar.atSearch?.highlightedRow?.id, "Inbox")
         editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(toolbar.model.target?.id, "Inbox")
+        try XCTUnwrap(toolbar.messageText).doCommand(by: #selector(NSResponder.insertNewline(_:)))
         XCTAssertEqual(sent, ["Inbox"])
     }
 

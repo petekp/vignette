@@ -16,7 +16,6 @@ struct KeysForMessage {
 }
 
 extension AnnotatorToolbar {
-    /// How long the keys wait for the session list and the field before they are dropped.
     static let keysForMessageWait: CFTimeInterval = 3
 
     /// A key typed on the image, before the editor sees it. True when it was taken: an `@` goes to the
@@ -25,7 +24,8 @@ extension AnnotatorToolbar {
     /// for a box or an arrow just drawn.
     func keyOnImage(_ event: NSEvent, inNote: Bool) -> Bool {
         if keysForMessage != nil { return holdForMessage(event) }
-        if repeatsKeyThatClosedList(event) { return true }
+        let key = EditorCore.Key(keyCode: event.keyCode, characters: nil)
+        if search.repeatsKeyThatClosedList(key, isRepeat: event.isARepeat) { return true }
         guard !inNote, !event.isARepeat, event.characters == "@", event.modifierFlags.isDisjoint(with: [.command, .control]),
               canNameASession else { return false }
         keysForMessage = KeysForMessage(image: model.imageNumber, deadline: CACurrentMediaTime() + Self.keysForMessageWait, keys: [event])
@@ -45,7 +45,7 @@ extension AnnotatorToolbar {
         if event.isARepeat, event.characters == "@" { return true }
         if key == .escape {
             keysForMessage = nil
-            keyThatClosedList = key
+            search.keyThatClosedList = key
         } else if command {
             keysForMessage?.thenSends = true
         } else if keysForMessage?.thenSends == false {
@@ -87,7 +87,9 @@ extension AnnotatorToolbar {
                     text.insertText(" ", replacementRange: text.selectedRange())
                 }
                 waiting.keys.forEach(panel.sendEvent)
-                if waiting.thenSends { returnInMessage() }
+                if waiting.thenSends {
+                    if atSearch?.isAlone == true { search.keepTarget() } else { sendFromMessage() }
+                }
                 return
             }
         }

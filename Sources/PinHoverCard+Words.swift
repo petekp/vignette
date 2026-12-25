@@ -3,7 +3,6 @@ import Foundation
 extension PinHoverCard {
     /// What the card says.
     struct Words: Equatable {
-        /// "You", or the agent's name, as "Claude".
         let name: String
         /// "1 min. ago", or nil for a comment from a file that kept no time.
         let time: String?
@@ -52,7 +51,6 @@ extension PinHoverCard {
             ago(comment.at, now: now)
         }
 
-        /// How long before `now` `date` was, as "1 min. ago". Nil for no date.
         static func ago(_ date: Date?, now: Date) -> String? {
             date.map { formatter.localizedString(for: min($0, now), relativeTo: now) }
         }

@@ -3,7 +3,7 @@
 Pete: "let's re-evaluate the stitch layout algorithm and see if we can find a better approach, while
 factoring in what image models would find easiest to work with."
 
-This is a proposal. Nothing in `Sources/` or `Tests/` has changed.
+This is a proposal, and none of it is built.
 
 ## Recommendation
 
@@ -83,7 +83,7 @@ here.
 - **Closed models read a composite worse than separate images.** RealBench (arXiv 2509.17421,
   2025-09-22): "closed-source models supporting multi-image input generally perform worse on
   composite images than when directly inputting multiple individual images." MIRB (arXiv
-  2406.12742, June 2024) found the same, as the 2026-09-17 note says. Das et al. (arXiv 2601.07812,
+  2406.12742, June 2024) found the same. Das et al. (arXiv 2601.07812,
   2026-01-12) found open models about equal or slightly better on grids. They traced multi-image
   losses to sequence length, not to the number of images.
 - **Numbered labels are the right way to name pieces.** Anthropic's guidance for several images is
@@ -164,61 +164,10 @@ Here is text height in Claude Code with wrapped rows, by piece count:
   can't say which display a capture came from. The six most recent captures in Pete's folder, all
   taken on a Retina display, report `dpiWidth: 72`. Without a reliable scale this would guess.
 - **Pre-resizing to the reader's size (rejected).** Drawing the stitch at exactly 2000 px would
-  save one resample. The stitch is also a file the person keeps, and the 2026-09-17 note's reason
-  for `ui.stitchLongSide` still holds.
+  save one resample. The stitch is also a file the person keeps, so it is not shrunk to one reader's size.
 - **A gap of one patch after the resize (not tested).** After Claude Code's resize, the current
   gap is often under one 28 px patch, so one patch can straddle two screenshots. No study measures
   whether that matters. Leave it unless a real model test shows it does.
-
-## Implementation sketch
-
-`Sources/Stitch.swift`:
-
-- **Replace the reader.** Change `readerLongSide`, `readerTokens` and `readerScale(_:)` to model
-  Claude Code: scale to a long edge of 2000, then fit within 2576 px and 4784 tokens, using
-  Anthropic's binary search. Keep a standard-tier function to break ties. Say in the comment which
-  client and tier these numbers come from, since Claude Code's 2000 px is a client behaviour that
-  can change.
-- **Replace the layout search.** Swap `layout(_:)` and `layout(_:columns:gap:)` for the wrap
-  search.
-  - For each orientation, and each candidate width, fill rows in order and record every piece's
-    frame.
-  - Pieces sit at the top of their row and rows start at the left edge, so piece 1 is always at
-    the top left.
-  - Keep `gap(for:)` and `badgeDiameter(for:)` as they are.
-  - `Layout.columns` becomes a description of the rows, such as `rows 1/3`.
-- **Report text size.** Add `textHeight`, the smallest 22 px text as it reaches the reader, to
-  `Composition`.
-
-`Sources/AppDelegate.swift`, in `finishStitch`:
-
-- Log the new fields: `[stitch] ok … rows=1/3 textPx=22.0 readerScale=…`. This changes a log line
-  that scripts can read, so it needs Pete's approval. `columns=` goes.
-- When `textHeight` is under 10, add a line to the stitch's feedback. The draft copy needs a
-  refine-prose pass and Pete's approval. Draft: "Stitched 3 images, copied. The text may be too
-  small for a model to read; copy them as separate images instead."
-
-`Tests/StitchTests.swift`:
-
-- `testTheLayoutMatchesTheTableItWasChosenFrom`: the table changes. It will pin the layout and
-  scale for the new reader.
-- A new case for mixed sizes: a window with three crops gives rows of 1 then 3, with no piece
-  scaled. This catches the failure the current grid has.
-- A reading-order check: frames run left to right and then down, and piece 1 is at the top left.
-  This matters because the search now reorders rows and columns.
-- `testPiecesAreDrawnInOrderEachWithItsOwnBadge` and the drawing test stay as they are, since
-  pieces are still drawn at their own scale.
-
-Risks:
-
-- **Stitches of equal pieces keep their shape, but the numbers change.** The reported
-  `readerScale` changes because the reader changes.
-- **The reader model can drift.** If Claude Code stops capping at 2000 px, the layout is still
-  valid but no longer tuned. The reader limits are constants in one place.
-- **Rows of different widths leave an uneven right edge.** That looks less tidy than a grid. It is
-  the cost of the space the grid wastes.
-- **The converge animation is unaffected.** `ThumbnailController.stitched` flies the pieces into
-  the finished card's slot and reads no piece frames from the layout.
 
 ## Not measured
 
@@ -254,5 +203,3 @@ All retrieved 2026-09-27.
   models.
 - Yang et al., [Set-of-Mark prompting](https://arxiv.org/abs/2310.11441), 2023-10: numbered marks
   for referring to regions.
-- `docs/stitch-2026-09-17.md`: the current design and the reasons for the gap, the badge and
-  `ui.stitchLongSide`.

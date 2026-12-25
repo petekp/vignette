@@ -13,7 +13,6 @@ extension TransitionLayer {
     }
 }
 
-/// A flight's caption, pinned to its picture's top-left corner and scaled with its frame.
 struct FlightCaption: View {
     let caption: TransitionLayer.Caption
     let frameWidth: CGFloat

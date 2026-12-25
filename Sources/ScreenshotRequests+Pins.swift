@@ -4,7 +4,7 @@ import Foundation
 
 extension ScreenshotRequests {
     /// The picture a reply's card shows: its own image, or the request's `base.png` when the request
-    /// kept one, else the request's `image.png`.
+    /// kept one and the reply has no `answer`, else the request's `image.png`.
     func picture(of reply: Reply, ownImage: URL) -> URL {
         if reply.hasImage { return ownImage }
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: reply.requestID)

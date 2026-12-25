@@ -19,8 +19,6 @@ final class ModifierTap {
     private var last: TimeInterval = 0
     private var holdTimer: Timer?
 
-    /// Key codes: 56 left shift, 60 right shift, 55 left cmd, 54 right cmd, 58 left opt,
-    /// 61 right opt, 59 left ctrl, 62 right ctrl.
     init(keyCode: UInt16, taps: Int = 2, window: TimeInterval = 0.4, holdSeconds: TimeInterval = 0.4,
          action: @escaping () -> Void, hold: (() -> Void)? = nil) {
         self.keyCode = keyCode
@@ -30,8 +28,6 @@ final class ModifierTap {
         self.action = action
         self.hold = hold
         flag = Self.flag(forKeyCode: keyCode)
-        // The double tap is the default shortcut, so this runs during every launch, and never
-        // prompts: the setup window raises macOS's dialog, as the answer to a choice just made.
         monitors = KeyMonitors(tag: "hotkey", name: "modifier tap") { [weak self] in self?.install() ?? [] }
     }
 
@@ -39,7 +35,6 @@ final class ModifierTap {
         holdTimer?.invalidate()
     }
 
-    /// The modifier a modifier key's code sets, either side of the keyboard.
     nonisolated static func flag(forKeyCode keyCode: UInt16) -> NSEvent.ModifierFlags {
         switch keyCode {
         case 56, 60: .shift
@@ -64,8 +59,8 @@ final class ModifierTap {
     private func flagsChanged(_ event: NSEvent) {
         guard event.keyCode == keyCode else { count = 0; return }
         let mods = event.modifierFlags.intersection([.shift, .command, .option, .control])
-        if !mods.contains(flag) { holdTimer?.invalidate(); return }   // released before the hold
-        guard mods == flag else { return }   // another modifier is held
+        if !mods.contains(flag) { holdTimer?.invalidate(); return }
+        guard mods == flag else { return }
         let now = event.timestamp
         count = now - last < window ? count + 1 : 1
         last = now

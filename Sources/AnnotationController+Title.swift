@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: The agent's title
-
 extension AnnotationController {
     /// The agent's title above the frame in screen coordinates, while it is shown.
     var titleFrameOnScreen: NSRect? {

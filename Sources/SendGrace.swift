@@ -5,7 +5,7 @@ import Foundation
 /// with the events (`ProcessInfo.systemUptime` in the app).
 struct SendGrace: Equatable {
     struct Wait: Equatable {
-        /// The line the client gets, built at send. Only in memory: it holds the person's message.
+        /// The line the client gets, built at send. Only in memory.
         let line: String
         let deadline: TimeInterval
         let length: TimeInterval
@@ -41,21 +41,17 @@ struct SendGrace: Equatable {
     mutating func handle(_ event: Event) -> [Effect] {
         switch event {
         case .sent(let request, let line, let grace, let at):
-            // No grace: nothing is kept, the line goes at once.
             guard grace > 0 else { return [.submit(request: request, line: line, waited: nil)] }
             waiting[request] = Wait(line: line, deadline: at + grace, length: grace, sequence: nextSequence)
             nextSequence += 1
             return [.arm(request: request, after: grace)]
         case .due(let request, let at):
-            // A timer for a request that is no longer waiting is stale and does nothing.
             guard let wait = waiting[request] else { return [] }
             // The deadline never moves: a timer that runs early arms again for what is left.
             guard at >= wait.deadline else { return [.arm(request: request, after: wait.deadline - at)] }
             waiting[request] = nil
             return [.submit(request: request, line: wait.line, waited: wait.length)]
         case .cancelled(let requests):
-            // Every one still waiting, so no earlier send goes out unseen. None means the line was
-            // handed over already, which a cancel cannot take back.
             let ids = ordered(among: Set(requests))
             for id in ids { waiting[id] = nil }
             return ids.map { .discard(request: $0) }
@@ -63,7 +59,6 @@ struct SendGrace: Equatable {
             guard waiting.removeValue(forKey: request) != nil else { return [] }
             return [.dropped(request: request)]
         case .quit:
-            // Quitting is not a retraction: every waiting send goes now.
             let all = ordered(among: nil)
             let effects = all.compactMap { id in waiting[id].map { Effect.submit(request: id, line: $0.line, waited: $0.length) } }
             waiting = [:]

@@ -3,8 +3,7 @@ import QuartzCore
 
 /// One live pin's layers, inside its mark's in `LiveMarksLayer`: its teardrop in the editor's own pin gel
 /// (`EditorPins`), lit against the screen behind it instead of a picture, over its area's outline in the
-/// same gel. The gel is kept in pieces, so a pin costs what its light covers and not what its area does
-/// (`docs/live-pin-cost-2026-12-23.md`).
+/// same gel. The gel is kept in pieces, so a pin costs what its light covers and not what its area does.
 @MainActor
 final class LivePinLayer {
     let root = CALayer()

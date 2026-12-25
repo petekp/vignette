@@ -8,16 +8,16 @@ extension LivePacket {
     enum Plan: Equatable {
         /// The ink is on one window, or with nil on none: that window alone, or the screen under the ink.
         case window(CGWindowID?)
-        /// The ink is on several windows: the part of the screen their frames cover, on the newest
-        /// ink's display, as the person sees it. `windows` hold the ink, front to back. A window holding
-        /// ink that picture does not show, under a window in front or past it, goes alone as well.
+        /// The ink is on several windows, or over a window above the menu bar: the part of the screen their frames
+        /// cover, on the newest ink's display, as the person sees it. `windows` hold the ink, front to back. A window
+        /// holding ink that picture does not show, under a window in front or past it, goes alone as well.
         case area(CGRect, windows: [CGWindowID], alone: [Alone])
 
         struct Alone: Equatable {
             let window: CGWindowID
             /// The ink asked about on the window, oldest first.
             let ink: [Mark.ID]
-            /// Of `ink`: under another app's window in front, and past the area's picture.
+            /// Of `ink`: under a window in front, and past the area's picture.
             let covered: [Mark.ID]
             let outside: [Mark.ID]
         }

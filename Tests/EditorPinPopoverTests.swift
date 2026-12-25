@@ -1,7 +1,6 @@
 import AppKit
 import XCTest
 
-/// The open pin's comment in an editor, driven with real keys.
 @MainActor
 final class EditorPinPopoverTests: XCTestCase {
     private let home = CGRect(x: 0, y: 0, width: 1000, height: 600)
@@ -29,8 +28,8 @@ final class EditorPinPopoverTests: XCTestCase {
         KeyWindows.end()
     }
 
-    private func openPin(comments: [String]) throws -> PinPopover {
-        let pin = Pin(id: UUID(), number: comments.isEmpty ? 0 : 1, place: .point(CGPoint(x: 200, y: 300)), comments: comments.map { Pin.Comment(text: $0) })
+    private func openPin(comments: [String], at point: CGPoint = CGPoint(x: 200, y: 300)) throws -> PinPopover {
+        let pin = Pin(id: UUID(), number: comments.isEmpty ? 0 : 1, place: .point(point), comments: comments.map { Pin.Comment(text: $0) })
         let context = try XCTUnwrap(CGContext(data: nil, width: 100, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         view.open(Drawing(key: "/tmp/Screenshot test.png", pixels: PixelSize(width: 1000, height: 600), pointScale: 1, marks: [], pins: [pin]),
@@ -51,6 +50,16 @@ final class EditorPinPopoverTests: XCTestCase {
     }
 
     private var comments: [String] { view.core.drawing.pins.flatMap { $0.comments.map(\.text) } }
+
+    func testAccessibilityFindsAPinWhereItIsDrawn() throws {
+        let popover = try openPin(comments: ["First"], at: CGPoint(x: 200, y: 120))
+        let drop = try XCTUnwrap(view.core.pinPlacement.drops.first { $0.id == popover.pin })
+        let drawn = window.convertToScreen(view.convert(drop.square.applying(view.toView), to: nil))
+        let element = try XCTUnwrap(view.accessibilityChildren()?.compactMap { $0 as? PinElement }.first)
+        XCTAssertEqual(element.accessibilityFrame().midX, drawn.midX, accuracy: 0.5)
+        XCTAssertEqual(element.accessibilityFrame().midY, drawn.midY, accuracy: 0.5)
+        XCTAssertGreaterThan(abs(drawn.midY - window.frame.midY), drawn.height)
+    }
 
     func testTheWorkingAndTheResolvedRowMakeTheCommentTallerWithItsArrowOnItsPin() throws {
         Settings.shared.update { $0.ui.motion = 0 }
@@ -352,7 +361,6 @@ private final class EditorWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 }
 
-/// AppKit's key window, kept here in its place: a test process that is not active has none.
 @MainActor
 private enum KeyWindows {
     private static weak var current: NSWindow?

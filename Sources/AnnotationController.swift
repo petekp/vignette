@@ -23,8 +23,6 @@ enum CloseVia: String {
 final class AnnotationController {
     /// Done: the drawing to render, copy and finish with.
     var onFinished: ((Screenshot, Drawing) -> Void)?
-    /// Esc, a click outside, or Cmd+W, and what asked (`CloseVia`). The owner decides what happens
-    /// next and calls `hide` when it is time; nothing here hides on its own.
     var onClosed: ((RunEnding, CloseVia) -> Void)?
     /// The editor has this opening's screenshot, decoded at the screen's size.
     var onLoaded: ((Opening) -> Void)?
@@ -51,7 +49,6 @@ final class AnnotationController {
     var onCopyDrawing: ((Screenshot, Drawing) -> Void)?
     /// Left or Right asked for the screenshot beside this one.
     var onPage: ((EditorCore.Page, _ isRepeat: Bool) -> Void)?
-    /// Dismiss on the decision rail set this card's question aside.
     /// The sends of a file that picked an option and reached their client (`ScreenshotRequests.picks(of:)`).
     var decisionPicks: ((ScreenshotKey) -> [DecisionRail.Sent])?
     lazy var decisionRail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
@@ -60,7 +57,6 @@ final class AnnotationController {
     /// What pressed for the send the editor is handing over (`allowsSend`).
     var decisionPress = DecisionPress.commandReturn
 
-    /// The editor, the whole content of the frame. The state report reads its core.
     let editor = EditorView()
     let toolbar = AnnotatorToolbar()
     /// The session Send keeps after a send to a hand pick, kept in memory only.
@@ -89,14 +85,12 @@ final class AnnotationController {
     var zoomDisplay: NSNumber?
     /// The current screen of `zoomDisplay`, nil once that display is gone.
     var zoomScreen: NSScreen? { zoomDisplay.flatMap { shown in NSScreen.screens.first { $0.displayNumber == shown } } }
-    /// The shot in the editor, from `prepare` until `hide` parks it. Not the session: see AnnotatorTransition.
+    /// The shot in the editor, from `prepare` until `hide` or `abandon` parks it. Not the session: see
+    /// AnnotatorTransition.
     var current: Screenshot?
     let outsideClick = OutsideClick()
-    /// Asks the window server, from `show` until it answers, whether a press on the frame reaches this window.
     var eventProbe: Timer?
-    /// Takes the frame and then the window down behind the flight home (`hideWindows`).
     let removal = WindowRemoval()
-    /// Runs out `EditorCore.handOverDelay` after the message field's last change, and stores its words.
     var messageTimer: Timer?
     /// The message field's words as last handed to `onDrawing` or `onMessage`, or as the image opened.
     var storedWords = ""
@@ -107,25 +101,20 @@ final class AnnotationController {
     /// The opening `prepare` was given, so a decode or a send's rendering only lands on the open
     /// that asked for it: the same file can be closed and opened again while the first is on its way.
     var opened: Opening?
-    /// No key or press has reached the editor since `prepare`, no session was picked in the target's
-    /// menu, and the message field has not taken the keys on its own yet (`offerTyping`).
+    /// No key or press has reached the editor since `prepare`, no session was picked, and the message
+    /// field has not taken the keys on its own yet (`offerTyping`).
     var editorUntouched = false
-    /// `show` has put this image's window up.
     var windowUp = false
-    /// The text style of the tweaks.
     var textStyle = TextStyle.standard
     /// The rule the open drawing's mark scale was last set by, so a change of the rule in the tweaks
     /// rescales it and any other tweak leaves it as it was made.
     var markScaleRule = UITweaks().markScaleRule
 
-    /// Room the annotator needs below its window: the toolbar and its gap.
     var spaceBelow: CGFloat { bar.height + bar.margin }
 
-    /// The toolbar under the frame, with the gap it keeps from the frame, and from the bottom of the
-    /// room once a zoomed frame has carried it there.
     var bar: ZoomBar { ZoomBar(height: AnnotatorToolbar.height, margin: Settings.shared.data.ui.annotationToolbarGap) }
 
-    /// Room the annotator needs above its window for `shot` when its title wraps at `wrap`
+    /// Room the annotator needs above its frame for `shot` when its title wraps at `wrap`
     /// (`StackLayout.titleWrapWidth`): its sender's line, its agent's title and the gap under them,
     /// or nothing for a screenshot no agent pushed.
     func spaceAbove(for shot: Screenshot, wrap: CGFloat) -> CGFloat {
@@ -133,7 +122,7 @@ final class AnnotationController {
         return AgentTitleView.spaceAbove(content, wrap: wrap, ui: Settings.shared.data.ui)
     }
 
-    /// The zoom's rules and where they put the frame and the picture. The spring is `zoomTween`.
+    /// The zoom's rules and where they put the frame and the picture.
     var zoom = AnnotatorZoom()
     lazy var zoomTween = Tween(initial: 1, ticks: .inkClock) { [weak self] level in self?.run(.tick(level)) }
     /// The re-fit's spring, from 0 where the room changed to 1 in the new room.
@@ -142,7 +131,6 @@ final class AnnotationController {
     var inkMeasurement = 0
     /// Where the title's ink came from, for `[state]`.
     var inkSource: String?
-    /// When the title shows: after the landing, once its ink is known.
     var titleReveal = TitleReveal()
 
     init() {
@@ -193,8 +181,8 @@ final class AnnotationController {
         editor.onPress = { [weak self] in
             self?.editorUntouched = false
             self?.toolbar.clearFocus()
-            // AppKit leaves the keys with the bar's panel when the image is pressed (observed
-            // 2026-10-11), so the press takes them back; the panel's resign ends the field's focus.
+            // AppKit leaves the keys with the bar's panel when the image is pressed, so the press takes
+            // them back; the panel's resign ends the field's focus.
             if let window = self?.window, !window.isKeyWindow { window.makeKey() }
         }
         editor.onKey = { [weak self] in self?.editorUntouched = false }
@@ -240,12 +228,9 @@ final class AnnotationController {
         wireDecisionRail()
     }
 
-    /// The opening the editor is in, or nil between them. A send compares its rendering's answer
-    /// with this rather than the path: after Esc and a reopen of the same image, the path matches
-    /// and the opening does not.
+    /// The opening the editor is in, or nil between them.
     var opening: Opening? { current == nil ? nil : opened }
 
-    /// The tweaks changed: the open editor takes their text style, sizes and arrowhead at once.
     func applyTweaks() {
         let ui = Settings.shared.data.ui
         zoom.edge = Self.edgePull(ui)

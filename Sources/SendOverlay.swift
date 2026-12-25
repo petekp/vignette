@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// The Copied notice's counterpart for a send: the destination's logo, a badge on it for the
-/// delivery, and the session it went to. On a card too narrow for the words the session's title
-/// stands alone, cut when it is too long for that too.
+/// delivery, and the session it went to.
 /// A delivery usually answers about as the card lands, so the sending state, once on screen, holds
 /// `sendingHold` before it gives way: two steps rather than one state flickering into the next.
 /// While the send waits out its grace the logo wears a ring that empties, and a Don't send button
@@ -23,7 +22,6 @@ struct SendOverlay: View {
     @State private var hasLanded = false
     @State private var shown: SendNotice.State?
     @State private var since = Date()
-    /// The logo has been on screen for `sendBadgeDelay`, so its badge may grow in.
     @State private var badgeMayShow = false
     private static let sendingHold: TimeInterval = 0.45
     /// The logo over the smallest Don't send. A card shorter than this puts the button beside it.
@@ -102,9 +100,9 @@ struct SendOverlay: View {
 
     /// What goes with the logo. While the send waits: the words, then Don't send, giving up the
     /// words, then the button's label, before the button, so a send in its grace can always be
-    /// cancelled. A line the session's queue holds: the words and why, then Don't send, giving up
-    /// the reason before the words. After: the words, with a failure's reason under them while the
-    /// card has room.
+    /// cancelled. A line the session's queue holds, or a session waiting on the person: the words
+    /// and why, then the button, giving up the reason before the words. Otherwise: the words, with
+    /// any reason under them while the card has room.
     @ViewBuilder
     private func details(stacked: Bool) -> some View {
         if state == .inGrace {

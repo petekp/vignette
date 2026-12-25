@@ -11,4 +11,4 @@ over a pure reducer, and deleted the web editor, its local server and its drafts
   on a key, for the few tldraw features Vignette used.
 - An open-source Swift drawing library.
 
-Sources: `docs/native-editor-2026-09-23.md`, commits 873c326 and 77047f4.
+Sources: commits 873c326 and 77047f4.

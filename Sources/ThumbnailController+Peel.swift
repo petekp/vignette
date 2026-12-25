@@ -98,18 +98,15 @@ extension ThumbnailController {
         return true
     }
 
-    /// Cards that have left are no longer selected.
     func deselectMissing() {
         let ids = Set(model.cards.map(\.id))
         model.setSelection(model.selection.filter(ids.contains))
     }
 
-    /// The card's picture is in its slot.
     private func isInSlot(_ id: UUID) -> Bool {
         !model.outCards.contains(id) && !model.forming.contains(id) && !model.offscreen.contains(id)
     }
 
-    /// The cards some of whose slots are in view.
     var cardsInView: Set<UUID> {
         let top = model.scroll + model.viewport
         return Set(zip(model.slots, layout.cardSpans(slotSizes)).filter { $1.top > model.scroll && $1.bottom < top }.map(\.0.id))

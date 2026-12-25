@@ -8,7 +8,6 @@ extension ScreenshotRequests {
         schedule(watch.nextLook(at: now())) { [weak self] in self?.look(id, at: watch.line) }
     }
 
-    /// Asks the connection where the line is, off the main thread.
     private func look(_ id: String, at line: QueuedLine) {
         guard queueWatches[id]?.line == line, let record = requests[id], let connection = connections[record.address.client] else { return }
         DispatchQueue.global(qos: .utility).async {
@@ -54,7 +53,7 @@ extension ScreenshotRequests {
     }
 
     /// The card's tab names the last send that reached its client, and a line taken back out never did:
-    /// the tab goes back to the newest other send of the file that reached its client, or goes.
+    /// the tab goes back to the newest other send of the file that is still `submitted`, or goes.
     private func forgetSent(_ record: Record) {
         let source = sourceKey(of: record)
         guard Agent.sent(of: source.url)?.address == record.address else { return }
@@ -103,7 +102,8 @@ extension ScreenshotRequests {
         callbacks.queueChanged(requests[id] ?? record)
     }
 
-    /// The reason the card shows for a line a session's queue holds, nil once the session took it.
+    /// The reason the card shows for a line a session's queue holds, nil while it says Sent or once the
+    /// session took it.
     func queued(_ request: String) -> String? {
         queueWatches[request]?.shown
     }

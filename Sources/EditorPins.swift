@@ -5,13 +5,13 @@ import QuartzCore
 /// zoom (`PinPlacement`), from the bottom up: the outline of each area that is hovered, selected, being
 /// placed or open as a gel rod, with a lone selected area pin's corner handles as squares of its gel,
 /// then their white cores, both masked out inside each selected teardrop's ring, then every teardrop and
-/// cluster in gel (`PinGel`) with a ring of neutral gel round each selected teardrop, then what each
+/// cluster in gel (`PinGel`) with a ring of gel round each selected teardrop, then what each
 /// teardrop wears (`PinLayer`).
 @MainActor
 final class EditorPins {
-    /// The owner puts this between the picture and the overlay.
+    /// The editor puts this between the picture and the overlay.
     let layer = CALayer()
-    /// The editor, whose window the gel is lit in.
+    /// The view whose window the gel is lit in.
     weak var host: NSView? {
         didSet {
             areaGel.host = host
@@ -31,7 +31,6 @@ final class EditorPins {
     var screenRead: (() -> Void)? { didSet { gel.screenRead = screenRead } }
     /// Whether a numbered pin blooms as it first shows, as a new one does.
     var bloomsNumbered = false
-    /// Whether the gel stops at the host's edges.
     private let clipped: Bool
     /// Called after each step of an edge's fade, once the editor's gel has drawn it.
     var edgesStepped: (() -> Void)?
@@ -43,7 +42,6 @@ final class EditorPins {
     private var clusters: [[Pin.ID]: PinLayer] = [:]
     /// The white squares in the middle of an area pin's corner handles.
     private let handleCores = CAShapeLayer()
-    /// The area gel and the handles' white squares, under one mask.
     private let areas = CALayer()
     /// Hides the areas' outlines and handles under each selected teardrop's ring, its gap included, so the
     /// gap stays clear all round and an outline ends at the ring.
@@ -57,7 +55,7 @@ final class EditorPins {
     /// Each shape's edge as it shows, on its way to the one `shownTints` gives.
     private let edges = PinEdgeFades<TintedShape>()
     private var shownTeardrops: [Pin.ID: (shape: PinTeardrop, tint: PinGel.Tint)] = [:]
-    /// The new pins, numbered 0, last shown, and those still blooming out of their tips, each with the
+    /// The new pins last shown, and those still blooming out of their tips, each with the
     /// share of its size it has grown to.
     private var newPins: Set<Pin.ID> = []
     private var blooms: [Pin.ID: Tween] = [:]
@@ -121,8 +119,8 @@ final class EditorPins {
         gel.setScale(scale)
     }
 
-    /// Shows `what`, unless it is shown already. A new pin showing for the first time, whether a drag or a
-    /// press placed it, blooms out of its tip from `ui.pinBloomFrom` of its size over `ui.pinBloomDuration`.
+    /// A new pin showing for the first time, whether a drag or a press placed it,
+    /// blooms out of its tip from `ui.pinBloomFrom` of its size over `ui.pinBloomDuration`.
     func show(_ what: Shown) {
         guard what != shown else { return }
         let moving = shown.map(what.moved(since:)) ?? false

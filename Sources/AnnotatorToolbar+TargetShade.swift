@@ -12,7 +12,6 @@ import SwiftUI
 /// faint under the pointer and darker while the menu is open, and the keyboard's focus ring,
 /// drawn inside that same rectangle.
 final class TargetShade: NSView {
-    /// How dark the shade is over the target's own fill, by appearance.
     private static let openOpacity: (dark: Float, light: Float) = (0.5, 0.14)
     private static let hoverOpacity: (dark: Float, light: Float) = (0.22, 0.06)
     private static let hairlineHeight: CGFloat = 16
@@ -21,7 +20,6 @@ final class TargetShade: NSView {
     private static let radius: CGFloat = 7
     /// 5 pixels at 2x. The box's focus ring reaches 0.5 pt inside its edge.
     private static let insetInBox: CGFloat = 2.5
-    /// 4 pixels at 2x, inside the inset rectangle.
     private static let focusRingWidth: CGFloat = 2
     private let shade = CALayer()
     private let focusRing = CALayer()
@@ -122,7 +120,6 @@ final class TargetShade: NSView {
         apply(animated: !first)
     }
 
-    /// The pointer is on the target, and the keyboard's focus is on it.
     func set(hovered: Bool, focused: Bool) {
         guard hovered != self.hovered || focused != self.focused else { return }
         self.hovered = hovered

@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: The state report
-
 extension AnnotationController {
     var stateJSON: [String: Any] {
         [

@@ -52,7 +52,6 @@ final class PeelStage: NSObject {
     private var now: TimeInterval { link?.isPaused == false && last > 0 ? max(last, surface?.drawn ?? 0) : CACurrentMediaTime() }
     private var pace: Double { Settings.shared.motionScale }
 
-    /// A sheet is on screen or being made.
     var isBusy: Bool { !sheets.isEmpty || materials.isMaking }
     /// The cards whose sheets are on their way back to a slot.
     var returning: Set<UUID> {

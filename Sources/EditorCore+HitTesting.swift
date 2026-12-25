@@ -2,8 +2,6 @@ import CoreGraphics
 import Foundation
 
 extension EditorCore {
-    /// The selection's handles and dots, the hover, and the brush, as the view draws them and as
-    /// `target(at:)` tests them.
     var overlay: Overlay {
         let chosen = drawing.marks.filter { selection.contains($0.id) }
         var overlay = Overlay(selected: chosen.map(\.id))
@@ -45,7 +43,6 @@ extension EditorCore {
         return overlay
     }
 
-    /// The part of the image a Text tool drag spans across, from the press to the pointer.
     func wrapSpan(_ gesture: Gesture) -> (minX: CGFloat, width: CGFloat) {
         let width = geometry.image.width
         let left = min(max(min(gesture.press.location.x, gesture.pointer.x), 0), width)

@@ -20,9 +20,8 @@ protocol OpenDrawing: AnyObject {
     func history(of key: ScreenshotKey) -> EditorHistory?
 }
 
-/// The app's drawings: the store on disk, the screenshots that have one, and every change a drawing
-/// takes outside the editor's own hand-over — agents' marks, a screenshot that goes, and the sweep at
-/// launch. Every change to the set is one `[drawings] <n>` line, every write one `[drawing]` line.
+/// The app's drawings: the store on disk, the screenshots that have one, and every change to a
+/// drawing. Every change to the set is one `[drawings] <n>` line, every write one `[drawing]` line.
 @MainActor
 final class Drawings {
     let store: DrawingStore
@@ -37,7 +36,6 @@ final class Drawings {
     /// The editor's drawing could not be written, so its file still holds the drawing as last stored.
     /// Only `handOver` calls it; the other writers answer their own callers.
     var onWriteFailed: ((ScreenshotKey) -> Void)?
-    /// What a card says when its drawing could not be written.
     static let notSaved = "Vignette couldn't save the drawing. The log has details."
     /// The editor's drawing, which `current` and `add` take over the stored one.
     weak var open: OpenDrawing?
@@ -72,7 +70,6 @@ final class Drawings {
         return store.readHistory(key: key.path, pixels: pixels, marks: drawing.marks, pins: drawing.pins)
     }
 
-    /// The stored drawing for the screenshot `key`, whose size as displayed is `pixels`.
     func read(_ key: ScreenshotKey, pixels: PixelSize, style: TextStyle) -> Drawing? {
         store.read(key: key.path, pixels: pixels, style: style)
     }
@@ -111,15 +108,14 @@ final class Drawings {
         }
     }
 
-    /// Writes a drawing, or removes its file when it is empty. `reason` names the moment in the
-    /// log line: saved after a change, parked, or built from an agent's marks. A drawing for a file
-    /// that is gone is not written: the editor can hand one over after its file was trashed.
+    /// Writes a drawing, or removes its file when there is nothing to keep. `reason` names the moment
+    /// in the log line. A drawing for a file that is gone is not written: the editor can hand one over
+    /// after its file was trashed.
     @discardableResult
     func write(_ drawing: Drawing, message: String? = nil, history: EditorHistory = EditorHistory(), reason: String) -> Bool {
         (try? save(drawing, message: message, history: history, reason: reason)) ?? false
     }
 
-    /// What a screenshot's file holds, as it is now.
     typealias Saved = DrawingStore.Restored
 
     /// The drawing, the message and the history of the screenshot `key` as they are now: the

@@ -30,7 +30,7 @@ final class LiveInk {
     let mayInk: () -> Bool
 
     let responders = LiveResponders()
-    /// The marks drawn on an app's window, which stay on it (docs/live-ink-step3-2026-10-05.md). The
+    /// The marks drawn on an app's window, which stay on it. The
     /// surfaces keep the rest: marks drawn where no window is.
     let windows = LiveWindows()
     /// The working sessions Send can reach, newest first, as the candidates found so far: once from
@@ -101,8 +101,8 @@ final class LiveInk {
     let heldReturn = LiveHeldReturn()
     /// Keeps Esc live ink's from the chord's release until the person goes elsewhere.
     var escapeAfterRelease: LiveEscapeAfterRelease?
-    /// Lets the note's field take keys typed with the chord held (`holdKeyTap`), and whether it ended itself
-    /// since the chord last went down.
+    /// Keeps the keys typed for the note's field (`holdKeyTap`), and whether it is off until the
+    /// chord goes down again.
     var keyTap: LiveKeyTap?
     var keyTapEnded = false
     /// The pins placed and not sent, and the sent ones whose ask is still up. The one with the field is `pins.open`.
@@ -313,7 +313,7 @@ final class LiveInk {
             } ?? NSNull(),
             "note": note?.globalFrame.map { [$0.minX, $0.minY, $0.width, $0.height].map { Int($0.rounded()) } } ?? NSNull(),
             "noteKeys": note?.hasKeys ?? false,
-            "keyTap": keyTap != nil,
+            "keyTap": keyTap?.fieldTakesKeys == true,
             "noteSessions": note?.sessionCount ?? NSNull(),
             "noteTargetSession": note?.target.session?.id ?? NSNull(),
             "noteShown": note?.isShown ?? false,

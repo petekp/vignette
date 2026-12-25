@@ -5,8 +5,7 @@ import ImageIO
 extension Thumbnailer {
     /// True when iCloud Drive has taken the file's bytes off this Mac (Optimize Mac Storage) and left
     /// a placeholder. Any read of such a file, ImageIO's header read and AVFoundation's included,
-    /// downloads all of it and waits: two such files held launch for 1.5 s, and a 333 MB recording
-    /// held the stack's opening for 14 s (measured 2026-09-25). `lstat` reads the flag without that.
+    /// downloads all of it and waits. `lstat` reads the flag without that.
     static func isDataless(_ url: URL) -> Bool {
         var info = stat()
         return lstat(url.path, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) != 0
@@ -24,7 +23,7 @@ extension Thumbnailer {
     /// The first video track's size, turned the way it plays, and the length. The async loads are
     /// waited on here because every caller of `pointSize` expects an answer in the same turn; the
     /// loads finish on AVFoundation's own queues, so waiting on the main thread cannot deadlock.
-    /// About 1.4 ms per file, once, since the result is kept (measured on 12 recordings, 2026-09-22).
+    /// About 1.4 ms per file, once, since the result is kept.
     static func readRecording(_ url: URL) -> Header? {
         let asset = AVURLAsset(url: url)
         let done = DispatchSemaphore(value: 0)

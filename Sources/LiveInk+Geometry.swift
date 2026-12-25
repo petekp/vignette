@@ -1,6 +1,5 @@
 import AppKit
 
-/// Live ink's geometry and screen facts that read no state of its own.
 extension LiveInk {
     /// The rect a mark draws in, its stroke, edge and shadows included.
     static func drawnExtent(of mark: Mark, sizes: LiveAnswerLayout.Sizes) -> CGRect? {

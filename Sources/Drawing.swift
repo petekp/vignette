@@ -33,8 +33,8 @@ struct Drawing: Equatable {
     /// px per drawing pt: the scale of the screen the annotator was on when the drawing was made,
     /// times `markScale`.
     var pointScale: CGFloat
-    /// The share of their full size the marks are drawn at, from `MarkScaleRule` when the drawing was
-    /// made: 1 on a full-screen capture, less on a smaller one.
+    /// The share of their full size the marks are drawn at, from `MarkScaleRule`:
+    /// 1 on a full-screen capture, less on a smaller one.
     var markScale: CGFloat
     /// In drawing order: the last one is on top, and it is the newest.
     var marks: [Mark]
@@ -70,7 +70,6 @@ struct Drawing: Equatable {
         resolving ? version : aboutPins ? versionWithPins : versionWithoutPins
     }
 
-    /// Whether a file's `pins` list holds a resolved pin.
     static func mentionsResolved(_ pins: [Any]) -> Bool {
         pins.contains { Pin.Resolution.isWritten(($0 as? [String: Any])?["resolved"] ?? nil) }
     }
@@ -83,7 +82,6 @@ struct Drawing: Equatable {
         return drawing
     }
 
-    /// An empty drawing, sized for an image of `pixels` annotated on `screen`.
     init(key: String, pixels: PixelSize, sizedFor screen: DrawingScreen, rule: MarkScaleRule) {
         let scale = rule.scale(for: pixels, on: screen)
         self.init(key: key, pixels: pixels, pointScale: scale.point, markScale: scale.mark, marks: [])
@@ -92,7 +90,6 @@ struct Drawing: Equatable {
     /// px per pt of the screen the drawing was made on, which the screenshot's own points are in.
     var screenScale: CGFloat { pointScale / markScale }
 
-    /// The file's JSON, in the format `DrawingStore` reads.
     func encoded() throws -> Data {
         try DrawingJSON.encode(DrawingRecord(version: Self.fileVersion(aboutPins: !pins.isEmpty || nextPin > 1, resolving: pins.contains(where: \.isResolved)), key: key,
                                              pixels: [pixels.width, pixels.height], pointScale: pointScale,
@@ -114,7 +111,7 @@ extension DrawingScreen {
     }
 }
 
-/// How big a new drawing's marks are, against the screen it is made on (`docs/mark-scale-2026-10-27.md`).
+/// How big a new drawing's marks are, against the screen it is made on.
 /// A screenshot as big as the screen keeps full-size marks. A smaller one shrinks them by `power` of its
 /// size against the screen's, measured by area, to no less than the size at which a new note's text
 /// still reaches a reader that resizes the image (`Stitch.readerScale`) at `smallestNoteText` px.
@@ -126,7 +123,6 @@ struct MarkScaleRule: Equatable {
     /// A new note's size, in drawing pt.
     var newTextSize: CGFloat
 
-    /// The mark scale for an image of `pixels` on `screen`, and the point scale it gives.
     func scale(for pixels: PixelSize, on screen: DrawingScreen) -> (mark: CGFloat, point: CGFloat) {
         let screenScale = min(max(screen.scale, Drawing.pointScales.lowerBound), Drawing.pointScales.upperBound)
         let image = CGSize(width: CGFloat(pixels.width) / screenScale, height: CGFloat(pixels.height) / screenScale)
@@ -147,8 +143,8 @@ enum MarkKind: String, Codable, CaseIterable {
 }
 
 /// The colour a mark is drawn in, which says who drew it: a person's marks are red and every agent's
-/// are indigo. A white edge around every mark keeps it visible whatever it is drawn over
-/// (`docs/mark-colour-2026-09-29.md`), so the colour carries only its author.
+/// are indigo. A white edge around every mark keeps it visible whatever it is drawn over,
+/// so the colour carries only its author.
 enum MarkColor: CaseIterable {
     case person
     case agent
@@ -227,7 +223,8 @@ struct Mark: Equatable, Identifiable {
         /// Plain text, possibly several lines. A mark read from a file or a paste holds some, within
         /// `MarkFields`' limits; the editor holds an empty one while it is being typed.
         var text: String
-        /// The width the words wrap at, in px. Nil wraps them at the image's edge (`TextLayout.lineWidth`).
+        /// The widest the tag may be, in px. Nil caps it at the style's `widthCap` or the image's edge
+        /// (`TextLayout.tagWidth`).
         var wrap: CGFloat?
         /// The font size, in pt.
         var size: CGFloat
@@ -338,7 +335,6 @@ extension AgentMark {
             y2 = end.y
         case .text:
             text = try fields.text()
-            // The box the words wrap in, optional: without it the text wraps at the image's edge.
             w = try fields.optionalSize("w").map(Double.init)
         }
     }

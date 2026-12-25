@@ -6,7 +6,6 @@ import Foundation
 /// checks them.
 struct AgentPin: Equatable {
     enum Target: Equatable {
-        /// `x` and `y` alone.
         case point(x: Double, y: Double)
         /// `x` and `y` the area's top-left corner, `w` and `h` its size, and the corner its teardrop's
         /// tip sits on, `bottomRight` unless `corner` names another, as a drag from top left to bottom
@@ -86,9 +85,7 @@ struct AgentPin: Equatable {
     }
 }
 
-/// What one call of an agent's brings to a screenshot's drawing: its marks and its pins, the agent
-/// that `agent=` names, the session that `session=` names and its name, and when it came, which the
-/// pins' comments keep.
+/// What one call of an agent's brings to a screenshot's drawing.
 struct AgentAdditions {
     var marks: [AgentMark]
     var pins: [AgentPin] = []
@@ -102,8 +99,7 @@ struct AgentAdditions {
     var author: AgentAuthor { AgentAuthor(agent: agent, session: session, sessionName: sessionName, at: at) }
 }
 
-/// Who wrote an agent's comments, which each of them keeps: the agent `agent=` names, the session
-/// that wrote them and that session's name, and when.
+/// Who wrote an agent's comments, which each of them keeps.
 struct AgentAuthor {
     var agent: String?
     var session: AgentAddress?
@@ -117,12 +113,10 @@ struct AgentAuthor {
         self.at = at
     }
 
-    /// This author's resolve of a pin, at the time of its comments.
     var resolution: Pin.Resolution {
         Pin.Resolution(agent: true, agentName: Agent.clean(agent).flatMap { $0.isEmpty ? nil : $0 }, at: at)
     }
 
-    /// `text` as this author's comment.
     func comment(_ text: String) -> Pin.Comment {
         let name = Agent.clean(agent).flatMap { $0.isEmpty ? nil : $0 }
         return Pin.Comment(text: text, agent: true, agentName: name, session: session, sessionName: sessionName, at: at)
@@ -210,7 +204,6 @@ extension AgentPin {
 }
 
 extension Drawing {
-    /// The drawing with no session names on its comments.
     var withoutSessionNames: Drawing {
         var drawing = self
         drawing.pins = pins.map { pin in

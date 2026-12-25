@@ -3,7 +3,6 @@ import XCTest
 
 final class StitchTests: XCTestCase {
     private var dir: URL!
-    /// A screenshot the size of a browser window on a Retina display, the usual piece.
     private let screenshot = CGSize(width: 1760, height: 1080)
 
     override func setUpWithError() throws {
@@ -15,9 +14,6 @@ final class StitchTests: XCTestCase {
         try FileManager.default.removeItem(at: dir)
     }
 
-    /// The table in `docs/stitch-2026-09-17.md`: for browser-window pieces, which layout the search
-    /// picks and what a standard-tier reader leaves of it. Two and three stack, four and up go in
-    /// two columns, and that choice is worth about a third at six pieces.
     func testTheLayoutMatchesTheTableItWasChosenFrom() {
         let table: [(pieces: Int, columns: Int, readerScale: CGFloat)] = [
             (2, 1, 0.54),
@@ -74,8 +70,6 @@ final class StitchTests: XCTestCase {
                        "scaled down, not cropped or stretched")
     }
 
-    /// A piece's drawing is drawn over it where it sits in the stitch, at the piece's scale there, and
-    /// a piece without one is left as it is.
     func testAPiecesDrawingIsDrawnOverItWhereItSits() throws {
         let first = try piece(600, 400, .blue)
         let second = try piece(600, 400, .green)
@@ -88,7 +82,6 @@ final class StitchTests: XCTestCase {
         let plan = Stitch.layout([CGSize(width: 600, height: 400), CGSize(width: 600, height: 400)])
         let scale = composed.size.width / plan.size.width
         XCTAssertLessThan(scale, 1, "the piece is scaled down in the stitch, and its marks with it")
-        // A point of the piece, in px, where it lands in the stitch.
         let at = { (frame: CGRect, point: CGPoint) in CGPoint(x: (frame.minX + point.x) * scale, y: (frame.minY + point.y) * scale) }
         for edge in [CGPoint(x: box.minX, y: box.midY), CGPoint(x: box.maxX, y: box.midY), CGPoint(x: box.midX, y: box.minY), CGPoint(x: box.midX, y: box.maxY)] {
             XCTAssertEqual(strongest(image, at: at(plan.frames[0], edge)), .red, "the rectangle's edge at \(edge)")
@@ -148,7 +141,6 @@ final class StitchTests: XCTestCase {
 
     private func plain(_ urls: [URL]) -> [Stitch.Piece] { urls.map { Stitch.Piece(url: $0, drawing: nil) } }
 
-    /// A solid PNG on disk, one of the pieces a stitch is made of.
     private func piece(_ width: Int, _ height: Int, _ color: NSColor) throws -> URL {
         let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
                                                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -182,10 +174,6 @@ final class StitchTests: XCTestCase {
 
     private enum Channel { case red, green, blue, none }
 
-    /// Which channel the pixel at `point` is made of. Channels rather than colour values: the
-    /// composition is drawn in device RGB and read back through a colour space, which moves every
-    /// component a little, but a blue piece stays blue. `point` is in the composition's own space:
-    /// top-left origin, y down, as `Layout.frames` are.
     private func strongest(_ image: NSBitmapImageRep, at point: CGPoint) -> Channel {
         guard let pixel = image.colorAt(x: Int(point.x), y: Int(point.y)) else { return .none }
         let (r, g, b) = (pixel.redComponent, pixel.greenComponent, pixel.blueComponent)

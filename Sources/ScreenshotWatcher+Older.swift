@@ -29,7 +29,7 @@ extension ScreenshotWatcher {
     }
 
     /// `older(from:after:top:shown:limit:)` on the index, as keys. It sorts the whole index, so it is
-    /// for a background queue: the main thread never lists the folder.
+    /// for a background queue.
     func older(after place: Place?, top: ScreenshotKey?, shown: Set<ScreenshotKey>,
                limit: Int) -> (shots: [(key: ScreenshotKey, place: Place)], more: Bool) {
         let inFolder = { (key: ScreenshotKey) in key == ScreenshotKey(folder: self.folder, name: key.name) }

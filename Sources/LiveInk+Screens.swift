@@ -17,7 +17,7 @@ extension LiveInk {
         stopInking(because: reason)
     }
 
-    /// Each surface covers its screen again; one whose screen is gone closes with its marks.
+    /// Each surface covers its screen again; one whose screen is gone closes.
     func screensChanged() {
         let screens = Dictionary(NSScreen.screens.compactMap { screen in Self.display(of: screen).map { ($0, screen) } },
                                  uniquingKeysWith: { first, _ in first })
@@ -109,7 +109,7 @@ extension LiveInk {
         Log.write("[live-ink] moved \(moves.count) onto the screen")
     }
 
-    /// A surface with no marks closes, unless it takes presses, so an idle live ink puts no
+    /// A surface with no marks closes, unless it takes presses or holds the note, so an idle live ink puts no
     /// full-screen window over every app.
     func closeEmpty(fade: TimeInterval) {
         let empty = surfaces.filter { surface in

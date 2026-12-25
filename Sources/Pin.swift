@@ -33,7 +33,6 @@ struct Pin: Equatable, Identifiable {
             self.at = at.map { Date(timeIntervalSince1970: $0.timeIntervalSince1970.rounded(.down)) }
         }
 
-        /// The person's, now.
         static func byPerson(at date: Date = Date()) -> Resolution { Resolution(at: date) }
 
         var resolver: PinMaker { agent ? .agent((agentName ?? "").lowercased()) : .person }
@@ -177,7 +176,6 @@ struct Pin: Equatable, Identifiable {
     /// Who made the pin, the writer of its first comment, which its colour says.
     var color: MarkColor { comments.first?.agent == true ? .agent : .person }
 
-    /// Whether a comment `session` wrote has no session name yet.
     func needsName(of session: AgentAddress) -> Bool {
         comments.contains { $0.session == session && $0.sessionName == nil }
     }
@@ -205,8 +203,8 @@ struct Pin: Equatable, Identifiable {
 extension Pin {
     /// The pins' words in number order, as Send's line and the clipboard's text carry them:
     /// `Pin 1: remove extra margin. Pin 3: too narrow. / can it glow?`. Each comment is put on one line
-    /// (`asOneLine`), a pin's comments are joined by " / ", and a pin's words end in a full stop unless
-    /// they end in other closing punctuation. `quoting` is applied to each pin's words after its number.
+    /// (`asOneLine`) and a pin's comments are joined by " / ". `quoting` is applied to each pin's words after
+    /// its number.
     static func lineWords(_ pins: [Pin], quoting: (String) -> String = { $0 }) -> String {
         pins.sorted { $0.number < $1.number }
             .map { pin in "Pin \(pin.number): " + quoting(ended(pin.comments.map(\.text.asOneLine).joined(separator: " / "))) }

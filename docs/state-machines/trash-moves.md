@@ -19,7 +19,7 @@ Moves files on one serial queue, in the order asked for, while the main thread g
 | key in `leaving` | its move done, the file went | out of `leaving`, `deferredRemovals` and `pendingPutBacks` | drawings (`.infinity`), `filesRemoved`, the `[trash]` line once for the batch |
 | key in `leaving` | its move done, the file stayed | out of `leaving` | the drawing stays, `UndoTimeline` brings the card back; a rescan asked if a removal was held back |
 | any | `putBack` | keys in `returning` and `pendingPutBacks` | `UndoTimeline` has written the drawings (`Drawings.restore`); the moves are queued |
-| key in `returning` | its move done | out of `returning`, `writtenAt` set; out of `pendingPutBacks` if it failed | `UndoTimeline` settles the drawing and brings back the card; if it failed and another file arrived by its name, that file's card comes up |
+| key in `returning` | its move done | out of `returning`, `writtenAt` set if any file of the batch came back; out of `pendingPutBacks` if it failed | `UndoTimeline` settles the drawing and brings back the card; if it failed and another file arrived by its name, that file's card comes up |
 | key in `leaving` or `returning` | `stopMoves` at quit, 2 s passed | — | no other move starts; `[trash] error` names the files |
 
 **Invariants**
@@ -32,5 +32,5 @@ Moves files on one serial queue, in the order asked for, while the main thread g
 **Late and concurrent answers**
 
 - Another app writes a file by a returning file's name: its arrival is taken for the returning one's, the put-back fails, and the file's card comes up then. Checked by: `FolderWritesTests.testAnotherFileThatTookTheNameOfOneComingBackGetsItsCard`.
-- Another app overwrites a leaving file in place before its move starts: the newer file goes to the Trash.
+- Another app overwrites a leaving file in place before its move starts: its size or date no longer match (`FileIdentity`), so the newer file stays. Checked by: `FolderWritesTests.testADeleteThatWaitedLeavesANewFileThatTookTheNameAlone`, for a new file under the name.
 - A newer launch lists the folder while this copy, quitting, still puts a file back: that launch sweeps no drawing until this copy has gone (`Drawings.sweepsFrom`), and takes a file that comes back after its first listing for a new capture. Checked by: nothing.

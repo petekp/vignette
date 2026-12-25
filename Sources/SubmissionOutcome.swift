@@ -1,6 +1,6 @@
 import Foundation
 
-/// What happened when a request was handed to a client. The four cases are different on purpose:
+/// What happened when a request was handed to a client. The cases are different on purpose:
 /// only `notSubmitted` permits an automatic retry, and only `uncertain` may already have arrived.
 /// `detail` is for the log. `reason` is for the person, on the card that was sent: what went wrong
 /// and what to do about it, short enough for a card.
@@ -14,7 +14,7 @@ enum SubmissionOutcome {
     /// read. `line` names it in the queue, so Vignette can watch it until the runtime takes it and
     /// take it back; nil when the runtime did not say which line it is.
     case queued(detail: String, reason: String, line: QueuedLine? = nil)
-    /// Nothing reached the client. Retrying the same request is safe.
+    /// Nothing reached the client.
     case notSubmitted(code: CommandError, detail: String, reason: String)
     /// The conversation is gone, replaced, or no longer reachable where it was.
     case destinationChanged(detail: String, reason: String)
@@ -43,7 +43,6 @@ enum SubmissionOutcome {
         }
     }
 
-    /// The line the runtime's queue still holds, which Vignette watches until the runtime takes it.
     var queuedLine: QueuedLine? {
         switch self {
         case .accepted(_, let line), .queued(_, _, let line): return line

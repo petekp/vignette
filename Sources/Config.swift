@@ -92,8 +92,7 @@ struct ShotAction: Sendable {
         let modifiers: NSEvent.ModifierFlags
         init(_ character: String, _ modifiers: NSEvent.ModifierFlags) { self.character = character; self.modifiers = modifiers }
 
-        /// The shortcut as a user reads it: ⌘C, ⌥⌘C, ↩, ⌘⌫. The one renderer; the selection
-        /// strip's rows and their tooltips both read it, so a row and its tooltip cannot differ.
+        /// The shortcut as a user reads it: ⌘C, ⌥⌘C, ↩, ⌘⌫.
         var glyphs: String {
             var s = ""
             if modifiers.contains(.control) { s += "⌃" }

@@ -11,7 +11,6 @@ extension LiveInk {
         return LivePacket.plan(for: asked, windows: LivePacket.listedWindows(), screens: StateReport.screenFrames)
     }
 
-    /// The window each of `marks` is on, for those on one.
     func inkWindows(of marks: [Mark]) -> [Mark.ID: CGWindowID] {
         Dictionary(uniqueKeysWithValues: marks.compactMap { mark in window(of: mark.id).map { (mark.id, $0) } })
     }

@@ -28,7 +28,7 @@ loop = 0.8
 beat = 0.5
 
 [caption]
-# Pixels at 1600 wide, as in the storyboard.
+# Pixels at 1600 wide.
 size = 34
 key_size = 22
 x = 44

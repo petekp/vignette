@@ -9,9 +9,8 @@ final class StackAreaReader {
     /// The tiles from the last read that answered. A read fails while the Dock is restarting — a
     /// crash, some display changes, login before it is up — and for that moment the process is
     /// there but its Accessibility tree is not. Taking a failed read as "the Dock spans the whole
-    /// edge" lifts the whole column by the Dock's reserved height, and the area is only read on a
-    /// layout pass, so it would stay lifted until something unrelated laid the panel out again. The
-    /// last rect is the better guess: a restart puts the same Dock back.
+    /// edge" lifts the whole column by the Dock's reserved height. The last rect is the better guess:
+    /// a restart puts the same Dock back.
     private var dockTiles: NSRect?
     /// The screen's frame and visible frame when the main thread last waited for the Dock, since the
     /// stack was presented.
@@ -21,9 +20,7 @@ final class StackAreaReader {
     private var waits = 0
     private var dockRetry: DispatchWorkItem?
     private var dockReadsLeft = StackAreaReader.dockReadAttempts
-    /// How often, and how many times, a failed Dock read is tried again. In code: a cadence for a
-    /// system read that has failed, not a number a user would tune. Eight at half a second covers a
-    /// `killall Dock`, which is back inside two.
+    /// Eight tries half a second apart cover a `killall Dock`, which is back inside two seconds.
     private static let dockReadDelay: TimeInterval = 0.5
     private static let dockReadAttempts = 8
 

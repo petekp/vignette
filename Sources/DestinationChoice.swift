@@ -1,10 +1,9 @@
 import Foundation
 
 /// Which agent session Send, or a live ink note, starts on before the person picks one, the order
-/// Send's menu lists the sessions in, and which answer a menu lists. Every rule for that pick is here, so a new one changes
-/// this file and its tests. It takes facts and answers the pick. Send's facts are the sessions listed
-/// so far, herdr's focus, the agent's app that was in front, the image's unsent pick, the kept pick and the session that showed
-/// the image, and it marks why it
+/// Send's menu lists the sessions in, and which answer a menu lists. It takes facts and answers the
+/// pick. Send's facts are the sessions listed so far, herdr's focus, the agent's app that was in
+/// front, the image's unsent pick, the kept pick and the image's last session, and it marks why it
 /// starts where it does. A live ink note's are in `DestinationChoice+LiveNote.swift`.
 enum DestinationChoice {
     /// Who is asking, and the facts only that asker uses.
@@ -53,12 +52,12 @@ enum DestinationChoice {
 
     /// One answer from the listing, and the pick made from it.
     struct Answer: Equatable {
-        /// The sessions in Send's order. For Send, each is marked with why it is the session you
-        /// came from; a live ink note's carry no mark.
+        /// The sessions in Send's order. For Send, a `focus` mark says why it may start on
+        /// one; a live ink note's carry no mark.
         let list: [AgentDestination]
         /// Every client has answered, and no fresher list is awaited.
         let complete: Bool
-        /// Whether this answer is enough to pick: a session is marked as the one you came from, or
+        /// Whether this answer is enough to pick: a session is marked, or
         /// the whole list is in, since the session used last is a comparison across every client. A
         /// live ink note's answer is always decided: the note starts on each answer's pick at once.
         let decided: Bool
@@ -131,7 +130,6 @@ enum DestinationChoice {
         return capture.contains { $0.app == app && $0.share >= largest }
     }
 
-    /// The pick `asker` starts on from the candidates found so far.
     static func choose(_ candidates: Candidates, for asker: Asker) -> Answer {
         switch asker {
         case .send(let cameFrom, let kept, let last, let unsentPick):
@@ -149,10 +147,6 @@ enum DestinationChoice {
         }
     }
 
-    /// Send's pick from the candidates found so far. `cameFrom` is the agent's own app that was in
-    /// front before Vignette, such as the Codex app, and the thread it shows. `kept` is the kept
-    /// pick's session, `last` the session the image last exchanged with, and `unsentPick` the one
-    /// picked by hand for this image's unsent words.
     private static func choose(forSend candidates: Candidates, cameFrom: (client: AgentClient, shown: String?)?,
                                kept: AgentDestination?, last: LastSession?, unsentPick: AgentAddress?) -> Answer {
         let unmarked = Self.unmarked(candidates)
@@ -178,7 +172,6 @@ enum DestinationChoice {
             if let index = list.firstIndex(where: { $0.address == last.address }) {
                 if index != unsentPickIndex { list[index].focus = last.showedIt ? .showedIt : .last }
             } else if !everyAnswerIsFresh, unsentPickIndex == nil {
-                // As for the kept pick below: a later answer may still list it.
                 return Answer(list: list, complete: false, decided: false, pick: nil, startable: candidates.startable)
             }
         }
@@ -227,7 +220,7 @@ enum DestinationChoice {
 
     /// Marks where herdr's focus is. `herdr.agents` is every agent herdr runs, of any kind. A focused
     /// pane running an agent is that agent's, whether or not it is a destination. One running none,
-    /// such as a browser or a shell beside the session you are working with (observed 2026-09-24),
+    /// such as a browser or a shell beside the session you are working with,
     /// passes the focus to the one agent in its tab; a tab with two says nothing about which one.
     /// Only `markedByHerdr`'s sessions are marked.
     static func marked(_ list: [AgentDestination], herdr: HerdrFocus?) -> [AgentDestination] {
@@ -248,8 +241,7 @@ enum DestinationChoice {
 
     /// The responder that answers live ink when nobody picked one: of `answering`, the agents whose
     /// responder can answer, the one whose session was used last, else the first of them. `list` is
-    /// in Send's order, so its first session of one of those agents is the one used last. A Codex
-    /// thread's time is its `recencyAt`, and a Claude Code session's its transcript's last entry.
+    /// in Send's order, so its first session of one of those agents is the one used last.
     static func responder(among list: [AgentDestination], answering: [AgentClient]) -> AgentClient? {
         list.lazy.map(\.client).first(where: answering.contains) ?? answering.first
     }

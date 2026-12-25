@@ -66,8 +66,6 @@ final class DrawingStoreTests: XCTestCase {
         XCTAssertEqual(back.marks.map(\.agent), marks.map(\.agent))
         XCTAssertEqual(lines.all, [])
 
-        // The defaults are left out: a straight arrow has no bend, a text without one no wrap, and
-        // `agent` is not written while it is false. No mark stores a colour.
         let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: store.url(for: key))) as? [String: Any])
         XCTAssertEqual(file["version"] as? Int, 1)
         XCTAssertEqual(file["pixels"] as? [Int], [3024, 1964])
@@ -112,9 +110,6 @@ final class DrawingStoreTests: XCTestCase {
         XCTAssertTrue(lines.all[0].contains("x must be a finite number"), lines.all[0])
     }
 
-    /// Only the launch's scan sets a bad file aside. A read runs off the main thread beside the
-    /// main thread's writes, and a set-aside there could move the good file a write had just put
-    /// in the bad one's place, losing its marks.
     func testAFileThatDoesNotParseIsSetAsideByTheLaunchScanOnly() throws {
         try put(#"{"version": 1, "key": "#)
         XCTAssertNil(read())
@@ -130,7 +125,6 @@ final class DrawingStoreTests: XCTestCase {
         XCTAssertEqual(lines.all.count, 2)
         XCTAssertTrue(lines.all[1].hasPrefix("[drawing] error invalid"), lines.all[1])
 
-        // A top level that parses as JSON but is not a drawing is set aside the same way.
         try put(#"{"version": 1, "key": "\#(key)", "pixels": [3024], "pointScale": 2, "marks": []}"#)
         XCTAssertNil(read())
         XCTAssertEqual(store.scan().drawings, [])
@@ -214,8 +208,6 @@ final class DrawingStoreTests: XCTestCase {
         XCTAssertEqual(store.scan().drawings, [], "it is not listed under a key whose name it does not have")
     }
 
-    /// A drawing's file is named by this id, so an update that changed it would leave every saved
-    /// drawing unread.
     func testIdIsStableAndFilenameSafe() {
         let id = DrawingStore.id(for: "/Users/p/Screenshots/Screenshot 2026-09-15 at 2.50.12 PM.png")
         XCTAssertEqual(id, "d3505803f4177afef13729ce2b67cd84")
@@ -223,7 +215,6 @@ final class DrawingStoreTests: XCTestCase {
     }
 }
 
-/// The lines a store logged, collected from whichever thread logs them.
 final class LogLines: @unchecked Sendable {
     private let lock = NSLock()
     private var lines: [String] = []
@@ -232,7 +223,6 @@ final class LogLines: @unchecked Sendable {
     var all: [String] { lock.withLock { lines } }
 }
 
-/// Agents' marks reaching a drawing, and the launch clearing out the previous editor's drafts.
 @MainActor
 final class DrawingsTests: XCTestCase {
     private var dir: URL!
@@ -248,7 +238,6 @@ final class DrawingsTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    /// A 300 by 200 screenshot in a person's red.
     private func redShot() throws -> URL {
         try writeTestImage(width: 300, height: 200, space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)), in: dir) { _, _ in (0xe0, 0x31, 0x31) }
     }
@@ -391,15 +380,12 @@ final class DrawingsTests: XCTestCase {
         XCTAssertEqual(written.map { $0?.marks.count }, [3], "one write, of the joined drawing")
         XCTAssertEqual(drawings.read(shot.screenshotKey, pixels: pixels, style: .standard)?.marks.count, 3)
 
-        // The push answers from the write, not from the marks having joined.
         try FileManager.default.removeItem(at: shot)
         XCTAssertThrowsError(try drawings.add(AgentAdditions(marks: pushed, agent: nil), to: shot.screenshotKey, style: .standard, newScreen: retinaScreen, rule: UITweaks().markScaleRule)) { error in
             XCTAssertEqual((error as? Drawings.Failure)?.code, .writeFailed)
         }
     }
 
-    /// The editor hands its drawing over 0.3 s after a change, so until then the open drawing is the
-    /// one now, for a copy, a stitch or a drag.
     func testTheDrawingNowIsTheOpenOneOverTheStoredOne() throws {
         let shot = try redShot(), other = try redShot()
         let pixels = try XCTUnwrap(PixelSize(imageAt: shot))
@@ -420,8 +406,6 @@ final class DrawingsTests: XCTestCase {
         XCTAssertNil(drawings.current(of: shot.screenshotKey, stored: { nil }), "the caller's copy, once nothing is open")
     }
 
-    /// A card reads its drawing off the main thread; a write while it reads says what the drawing is
-    /// now, and the read's older answer is dropped.
     func testALoadThatBeganBeforeAWriteDoesNotAnswer() throws {
         let shot = try redShot()
         let pixels = try XCTUnwrap(PixelSize(imageAt: shot))

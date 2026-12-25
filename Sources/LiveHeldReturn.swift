@@ -8,7 +8,10 @@ final class LiveHeldReturn {
     private var hotKey: (key: HotKey, modifiers: UInt32)?
     private var watch: Timer?
 
-    private static var down: CGKeyCode? { keyCodes.first { CGEventSource.keyState(.combinedSessionState, key: $0) } }
+    /// The session never counts a Return that waited for the field, which `LiveKeyTap` took. The hardware does.
+    private static var down: CGKeyCode? {
+        keyCodes.first { CGEventSource.keyState(.combinedSessionState, key: $0) || CGEventSource.keyState(.hidSystemState, key: $0) }
+    }
 
     /// Does nothing when Return is not down, as when the words were sent by voice.
     func swallow() {

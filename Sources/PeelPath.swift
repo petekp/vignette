@@ -1,10 +1,9 @@
 import Foundation
 import simd
 
-/// One card's peel and its sheet's exit, worked out whole when the card is deleted. Time runs from 0,
-/// flat in the slot, to `peel`, when the last corner lets go, to `total`, when the sheet and its
-/// shadow are past the screen's right edge. Playing it backwards is Undo. The numbers are in seconds,
-/// points and degrees; `UITweaks.peelDuration` plays them faster or slower.
+/// One card's peel and its sheet's exit. Time runs from 0, flat in the slot, to `peel`, when the last
+/// corner lets go, to `total`, when the sheet and its shadow are past the screen's right edge. The
+/// numbers are in seconds, points and degrees; `UITweaks.peelDuration` plays them faster or slower.
 struct PeelPath {
     /// How long the peel takes before each sheet's own small variation.
     static let peelSeconds = 0.3
@@ -70,7 +69,6 @@ struct PeelPath {
     /// How much of the card is unstuck at `time`, up to `most`.
     func loose(at time: Double) -> Double { Self.unstuck(min(max(time, 0), peel) / pace) }
 
-    /// When `part` of the card is unstuck.
     func time(loose part: Double) -> Double {
         if part <= 0 { return 0 }
         if part >= Self.most { return peel }
@@ -138,7 +136,6 @@ struct PeelReturn {
     private let release: SheetPose
     var length: Double { glide + press }
 
-    /// From the air, at `pose` and `speed`.
     init(_ path: PeelPath, from pose: SheetPose, speed: SheetPose) {
         press = Self.pressSeconds
         let slope = -1.2 * PeelPath.most / press

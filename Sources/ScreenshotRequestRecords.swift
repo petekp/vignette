@@ -1,6 +1,5 @@
 import Foundation
 
-/// The records `ScreenshotRequests` keeps on disk for each request and each reply.
 extension ScreenshotRequests {
     /// One screenshot request: where it went, and how far it got. `address` is the whole identity
     /// of the destination, so Reply goes back to the same conversation and never to a guessed one.
@@ -11,11 +10,11 @@ extension ScreenshotRequests {
         let destinationName: String
         let address: AgentAddress
         let addressGuard: AddressGuard
-        /// The screenshot the drawing was made on, for the log and the picker. Not a path: the
-        /// original stays the person's and may be moved or deleted without touching this request.
+        /// The screenshot the drawing was made on, for the log. Not a path: the original stays the
+        /// person's and may be moved or deleted without touching this request.
         let source: String
-        /// The source's path as the watch folder spelled it when the request was made. A record from
-        /// before this field has only `source`, which a current folder completes.
+        /// The source's path as the watch folder spells it. A record from before this field has only
+        /// `source`, which a current folder completes.
         var sourceKey: String? = nil
         var status: Status
         /// Why the client did not take the request, for a listing after a restart. Empty when it
@@ -35,7 +34,7 @@ extension ScreenshotRequests {
         /// The person's message, as the line carried it. Nil for a send without one, and in a record
         /// from before this field. The log never holds it.
         var message: String? = nil
-        /// The pins the send carried, in number order, each with the ids of the comments it held then.
+        /// The pins the send carried, in number order, each with the ids of the comments the line carried.
         /// Nil for a send without pins, and in a record from before this field.
         var pins: [SentPin]? = nil
         /// True when the client took the line, or may have (`uncertain`). Nil for a send that failed, one
@@ -57,7 +56,6 @@ extension ScreenshotRequests {
             let id: UUID
             let comments: [UUID]
 
-            /// What a record keeps of `pins`: nil when there are none.
             static func carried(by pins: [Pin]) -> [SentPin]? {
                 pins.isEmpty ? nil : pins.map { SentPin(id: $0.id, comments: $0.comments.map(\.id)) }
             }
@@ -86,7 +84,6 @@ extension ScreenshotRequests {
             status = .cleared
         }
 
-        /// Whether a reply may still be accepted for this request.
         var takesReplies: Bool { status != .cleared }
 
         /// This request as the send its screenshot records once it reaches the client.
@@ -95,8 +92,6 @@ extension ScreenshotRequests {
         }
     }
 
-    /// The screenshot a request was sent from. A record from before `sourceKey` keeps only its
-    /// name, and a send is made from the watch folder.
     func sourceKey(of record: Record) -> ScreenshotKey {
         record.sourceKey.map { ScreenshotKey(asGiven: $0) } ?? ScreenshotKey(folder: callbacks.watchFolder(), name: record.source)
     }
@@ -134,7 +129,7 @@ extension ScreenshotRequests {
         var notDrawn: [Int]?
 
         enum Stage: String, Codable {
-            /// Vignette owns every byte. The helper may release its bundle.
+            /// Vignette owns every byte.
             case accepted
             /// The watch-folder name is reserved and excluded from everything.
             case reserved
@@ -150,7 +145,7 @@ extension ScreenshotRequests {
         }
 
         /// What a card of this reply draws on `canvas`: its marks, or, for an answer whose window could
-        /// not be captured, the answer's words beside its first mark and a ring round each mark's box.
+        /// not be captured, what `LiveAnswer.cardMarks` draws of it.
         /// A mark that names only words is left out, since nothing finds words in the request's picture.
         func cardMarks(on canvas: LiveAnswer.Canvas?) -> [AgentMark] {
             guard let answer else { return marks }
@@ -167,7 +162,6 @@ extension ScreenshotRequests {
             return decision.map { DecisionCard(decision: $0, note: note, areas: DecisionCard.areas(of: marks), asked: accepted ?? Date()) }
         }
 
-        /// The answer's marks a card leaves out: those that name only words.
         var undrawnOnCard: [Int] {
             guard let answer else { return [] }
             return answer.marks.indices.filter { answer.marks[$0].box == nil }
@@ -185,9 +179,7 @@ extension ScreenshotRequests {
         /// The person has the reply: a card, or live ink's own result card. Clearing leaves it be.
         var isPresented: Bool { stage == .published || stage == .shown }
 
-        /// Where the published file is now.
         var publishedURL: URL? { renamedTo?.standardizedFileURL ?? outputURL }
-        /// The name in `publishedURL`.
         var publishedName: String { renamedTo?.lastPathComponent ?? fileName }
 
         var publication: ReplyProtocol.Receipt.Publication {

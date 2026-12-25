@@ -94,7 +94,7 @@ final class ThinkingBand: CALayer {
 
     /// `path`'s points up to where it comes back nearest its start, past halfway, and the length of
     /// that turn closed. A hand's loop overshoots its start or stops short of it, and live ink draws
-    /// a loop past its start (`InkHand.init(raw:mark:feel:)`).
+    /// a loop past its start (`InkHand.even(for:markStyle:feel:)`).
     private static func oneTurn(of path: CGPath) -> (points: [CGPoint], length: CGFloat)? {
         var points: [CGPoint] = []
         path.flattened(threshold: 0.5).applyWithBlock { element in
@@ -116,7 +116,6 @@ final class ThinkingBand: CALayer {
         return (turn, length)
     }
 
-    /// The closed turn through `points`, twice over, as one line.
     private static func twice(_ points: [CGPoint]) -> CGPath {
         let path = CGMutablePath()
         path.addLines(between: points + [points[0]] + points + [points[0]])

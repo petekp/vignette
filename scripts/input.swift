@@ -3,8 +3,8 @@ import ApplicationServices
 import Carbon
 
 // Synthetic input for driving Vignette from the terminal; run through scripts/input.sh.
-// System Events keystrokes do not trigger Carbon hotkeys and only reach the frontmost app;
-// CGEvent does both. Coordinates are global Core Graphics points: origin at the top-left of the
+// System Events keystrokes do not trigger Carbon hotkeys; CGEvents do.
+// Coordinates are global Core Graphics points: origin at the top-left of the
 // main display, y growing downward, so a display above the main one has negative y.
 // Events post only from a process trusted for Accessibility. Launched from a trusted terminal,
 // this tool inherits that trust; from anywhere else the events are dropped, so it refuses to run.
@@ -133,7 +133,6 @@ struct InputTool {
         for code in codes.reversed() { flags.remove(modifierFlag(code)); post(code, down: false) }
     }
 
-    /// ⌃ then ⌥ pressed and held, for live ink, or let go in reverse.
     static func holdInkChord(_ down: Bool) {
         let keys: [(code: UInt16, flag: CGEventFlags)] = [(59, .maskControl), (58, .maskAlternate)]
         var flags: CGEventFlags = down ? [] : [.maskControl, .maskAlternate]
@@ -234,7 +233,7 @@ struct InputTool {
         mouse(.leftMouseUp, CGPoint(x: to.0, y: to.1))
     }
 
-    /// A hand's movement for the recordings: ease in and out, bowed slightly to one side of the
+    /// A hand's movement: ease in and out, bowed slightly to one side of the
     /// straight line, one event every 1/120 s. `dragging` posts drags, so the button must be down.
     static func glide(to end: (Double, Double), seconds: Double, dragging: Bool = false) {
         let start = CGEvent(source: nil)?.location ?? CGPoint(x: end.0, y: end.1)

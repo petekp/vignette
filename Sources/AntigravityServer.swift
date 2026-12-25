@@ -23,12 +23,11 @@ enum AntigravityServer {
         var address: String { "127.0.0.1:\(port)" }
     }
 
-    /// What looking for the hub file found.
     enum Found: Equatable, Sendable {
         case hub(Hub)
         /// No hub file names a running server.
         case none
-        /// A running server's hub file that Vignette cannot read, such as one whose keys an update renamed.
+        /// A hub file that Vignette cannot read, such as one whose keys an update renamed.
         case unreadable(String)
     }
 
@@ -84,7 +83,6 @@ enum AntigravityServer {
 
     // MARK: ConversationService
 
-    /// One call's answer.
     enum Answer: Equatable, Sendable {
         case ok(Data)
         /// The server answered with an HTTP error. A Connect error's body is `{"code": …, "message": …}`.
@@ -123,7 +121,7 @@ enum AntigravityServer {
         return answer.withLock { $0 }
     }
 
-    /// No cache, no cookies, no proxy: the server is on this Mac.
+    /// No cache and no proxy: the server is on this Mac.
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.connectionProxyDictionary = [:]
@@ -198,7 +196,6 @@ enum AntigravityServer {
         return try? Date.ISO8601FormatStyle().parse(whole)
     }
 
-    /// Where a conversation is in its turns.
     static func turn(of runState: String?) -> SessionTurn? {
         switch runState {
         case "RUN_STATE_RUNNING", "RUN_STATE_CANCELLING": .busy

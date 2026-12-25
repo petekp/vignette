@@ -11,8 +11,6 @@ final class LiveNoteChoiceTests: XCTestCase {
         DestinationChoice.choose(.init(destinations: list, complete: complete, fresh: fresh, herdr: herdr), for: .liveNote(pick, facts))
     }
 
-    /// A live ink note starts on the session it was sent to last, found again by its id or, after
-    /// `/clear` gave it a new id, as the one session of its agent in its project; else the responder.
     func testALiveNoteStartsOnTheSessionItWasSentToLast() {
         let a = Self.claude("a"), b = Self.claude("b"), c = Self.claude("c")
         let thread = AgentDestination(id: "t", name: "x", detail: Self.project, address: .codexThread(uuid: "t"))
@@ -38,8 +36,6 @@ final class LiveNoteChoiceTests: XCTestCase {
         XCTAssertEqual(note([thread, a], .remembered(a)).pick?.id, "a", "and a later answer brings the session back")
     }
 
-    /// A session the person picked on the note stays while it is listed, as the list's own record of
-    /// it, or may still be, and drops to the responder when a whole list leaves it out. It is matched by id alone.
     func testALiveNoteKeepsAHandPickWhileItIsListed() {
         let a = Self.claude("a"), b = Self.claude("b"), c = Self.claude("c")
         let stale = Self.claude("a", name: "Named before")

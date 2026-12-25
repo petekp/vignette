@@ -28,7 +28,7 @@ The file holds:
   and `message`, the words the user typed with it.
 - `message`: the newest send's message, left out when it had none.
 
-A comment with an empty `sentIn` has not reached any session yet. A comment written after the
+A comment with an empty `sentIn` and an empty `delivered` has not reached any session yet. A comment written after the
 send that carried it, by `at`, was edited since. To answer a pin, use its `number` or `id` in
 `--pins` on the push helper's `show`, or in `--comments` on a reply.
 

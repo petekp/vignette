@@ -9,9 +9,7 @@ struct SpokenWord: Equatable, Sendable {
     var end: TimeInterval { start + duration }
 }
 
-/// Turns audio into timed words, on the Mac. Each speech engine conforms to this, so one can
-/// replace another; the audio comes from outside, from the microphone or a file
-/// (`docs/live-ink-speech-input-2026-10-06.md`).
+/// Turns audio into timed words, on the Mac.
 ///
 /// `append` is called on the audio thread. `onWords` is called on the main thread.
 protocol Transcriber: AnyObject, Sendable {
@@ -38,7 +36,6 @@ struct TranscriberFailure: Error, Equatable {
 
 /// Audio converted to a transcriber's format as it is heard.
 enum AudioFeed {
-    /// `buffer` in `format`: as it is when the formats match, or through `converter`.
     static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter?, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
         if buffer.format == format { return buffer }
         guard let converter else { return nil }

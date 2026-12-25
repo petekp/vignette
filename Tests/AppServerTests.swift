@@ -1,8 +1,6 @@
 import XCTest
 
 final class AppServerTests: XCTestCase {
-    /// A `thread/list` answer as a running app-server really writes it, cut to the fields the
-    /// parser reads (captured 2026-09-21 through `codex app-server proxy --sock`).
     private let answer = #"""
     {"id":2,"result":{"data":[{"id":"01a0c28f-7c24-7a93-82e4-a7906de82cf4","name":"Open drawing","cwd":"/tmp/loop-test","recencyAt":1789970783,"preview":"Vignette request 08e8b73a: open the drawing","status":{"type":"notLoaded"}},{"id":"01a0c14e-e536-7580-866c-c50622cecd9b","name":"Explore agent screenshot loop","cwd":"/Users/p/Code/vignette","status":{"type":"idle"}}],"nextCursor":null}}
     """#
@@ -17,13 +15,11 @@ final class AppServerTests: XCTestCase {
         XCTAssertEqual(threads[0].preview, "Vignette request 08e8b73a: open the drawing")
     }
 
-    /// An ephemeral thread and a sub-agent's thread are in the store but are nobody's conversation.
     func testEphemeralAndSubAgentThreadsAreLeftOut() {
         let listing = #"{"id":2,"result":{"data":[{"id":"a","cwd":"/x","ephemeral":true},{"id":"b","cwd":"/x","parentThreadId":"a"},{"id":"c","cwd":"/x","ephemeral":false,"parentThreadId":null}]}}"#
         XCTAssertEqual(AppServer.threads(in: [listing]).map(\.id), ["c"])
     }
 
-    /// The store pages can overlap, and a thread can have no name.
     func testARepeatedThreadIsKeptOnceAndAnUnnamedOneSurvives() {
         let repeated = #"{"id":2,"result":{"data":[{"id":"a","name":null,"cwd":"/x","status":{"type":"idle"}},{"id":"a","name":null,"cwd":"/x","status":{"type":"idle"}}]}}"#
         let threads = AppServer.threads(in: [repeated])
@@ -31,8 +27,6 @@ final class AppServerTests: XCTestCase {
         XCTAssertNil(threads[0].name)
     }
 
-    /// Anything that is not the listing's own answer is ignored rather than failing the read: the
-    /// server writes notifications down the same pipe.
     func testNoisePassesThroughWithoutProducingThreads() {
         XCTAssertEqual(AppServer.threads(in: ["", "not json", #"{"id":1,"result":{"userAgent":"x"}}"#]), [])
     }
@@ -55,7 +49,6 @@ final class AppServerTests: XCTestCase {
                        ["01a0f064-1706-76e2-8312-bebefa67f004", "01a1c6ad-0000-7000-8000-000000000001"])
     }
 
-    /// The read's thread is apart from the listing's, and a refused read is no thread.
     func testTheReadIsApartFromTheListing() {
         let listing = #"{"id":2,"result":{"data":[{"id":"a","cwd":"/x","recencyAt":300}]}}"#
         let read = #"{"id":3,"result":{"thread":{"id":"old","name":"Investigate","cwd":"/y","recencyAt":1,"status":{"type":"notLoaded"}}}}"#
@@ -68,8 +61,6 @@ final class AppServerTests: XCTestCase {
                        "a sub-agent's thread is nobody's conversation")
     }
 
-    /// An error answers a request too. A Codex that refused the read would otherwise hold every
-    /// editor opened from the Codex app until the timeout.
     func testAConversationEndsOnAnErrorAnswer() {
         let responder = """
         read line
@@ -86,8 +77,6 @@ final class AppServerTests: XCTestCase {
         XCTAssertEqual(lines.count, 3)
     }
 
-    /// The conversation stops as soon as every request carrying an id has been answered, and does
-    /// not wait for the process to exit: a real app-server keeps running until it is told not to.
     func testAConversationReturnsWhenItsAnswersHaveArrivedAndNotBefore() throws {
         let responder = """
         read line
@@ -105,7 +94,6 @@ final class AppServerTests: XCTestCase {
         XCTAssertTrue(lines.last!.contains("\"id\":2"))
     }
 
-    /// A binary that is not there is not an error to report; there is simply nothing to discover.
     func testAConversationWithNoProcessIsEmpty() {
         XCTAssertEqual(AppServer.converse("/nonexistent/codex", [], AppServer.discoveryRequests()), [])
     }

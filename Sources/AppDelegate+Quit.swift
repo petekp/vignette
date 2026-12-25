@@ -1,6 +1,5 @@
 import AppKit
 
-/// One copy of the app ends: it quits, or a newer launch of it takes its place.
 extension AppDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         setupWindow.quitting = true

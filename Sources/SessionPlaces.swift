@@ -34,7 +34,6 @@ enum SessionPlaces {
     /// What the worktrees Codex makes are called, since their folder's name is the repository's.
     static let codexWorktree = "Codex worktree"
 
-    /// The home folder's canonical path, which every `root` is below or beside.
     static let home = canonical(NSHomeDirectory()) ?? NSHomeDirectory()
 
     /// `folder`'s place. `originURL` is a Codex thread's remote: the remote of a folder that is gone,
@@ -45,7 +44,6 @@ enum SessionPlaces {
         guard let folder, !folder.isEmpty else { return Found(place: .none, branch: nil) }
         let fileManager = FileManager.default
         let canonicalHome = canonical(home) ?? home
-        // The deepest folder that still exists, made canonical, with what is gone below it.
         var existing = URL(fileURLWithPath: folder).standardizedFileURL
         var gone: [String] = []
         while !existing.path.isEmpty, existing.path != "/", !fileManager.fileExists(atPath: existing.path) {
@@ -87,7 +85,6 @@ enum SessionPlaces {
         return Found(place: .folder(fromHome: fromHome(path, home: canonicalHome)), branch: nil)
     }
 
-    /// The path from home, such as `~/Code`, and `~` for home itself. Outside home it stays absolute.
     static func fromHome(_ path: String, home: String) -> String {
         if path == home { return "~" }
         if path.hasPrefix(home + "/") { return "~" + path.dropFirst(home.count) }
@@ -166,7 +163,6 @@ enum SessionPlaces {
         let gitDirectory: URL
         /// The main repository's git folder, which holds the refs.
         let commonDirectory: URL
-        /// The main checkout's folder.
         let mainFolder: URL
         let worktree: String?
     }
@@ -178,7 +174,7 @@ enum SessionPlaces {
         if isDirectory.boolValue {
             return Checkout(gitDirectory: dot, commonDirectory: dot, mainFolder: folder, worktree: nil)
         }
-        // A `.git` file: `gitdir: <path>`, relative to its folder.
+        // A `.git` file: `gitdir: <path>`, which may be relative to its folder.
         guard let text = try? String(contentsOf: dot, encoding: .utf8),
               let line = text.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix("gitdir:") }) else { return nil }
         let gitDirectory = resolve(String(line.dropFirst("gitdir:".count)).trimmingCharacters(in: .whitespaces), from: folder)
@@ -217,7 +213,6 @@ enum SessionPlaces {
         try? URL(fileURLWithPath: path).resourceValues(forKeys: [.canonicalPathKey]).canonicalPath
     }
 
-    /// The checked-out branch, when it is not the default one.
     private static func branch(of checkout: Checkout) -> String? {
         guard let head = firstLine(checkout.gitDirectory.appendingPathComponent("HEAD")), head.hasPrefix("ref: refs/heads/") else {
             return nil
@@ -227,7 +222,6 @@ enum SessionPlaces {
         return branch
     }
 
-    /// `refs/remotes/origin/HEAD`'s target, else `main`, else `master`.
     private static func defaultBranch(in common: URL) -> String? {
         let prefix = "ref: refs/remotes/origin/"
         if let origin = firstLine(common.appendingPathComponent("refs/remotes/origin/HEAD")), origin.hasPrefix(prefix) {
@@ -247,7 +241,6 @@ enum SessionPlaces {
 
     // MARK: Paths
 
-    /// The components of `target` below `base`, with `gone` after them.
     private static func relative(from base: String, to target: String, gone: [String]) -> [String] {
         let below = target == base ? [] : target.dropFirst(base.count + 1).split(separator: "/").map(String.init)
         return below + gone

@@ -17,7 +17,6 @@ final class ThumbnailerTests: XCTestCase {
         try FileManager.default.removeItem(at: dir)
     }
 
-    /// A PNG of `w`x`h` pixels; `dpi` sets the resolution metadata a Retina capture carries.
     private func png(_ name: String, w: Int, h: Int, dpi: Double = 72, dpiY: Double? = nil, orientation: Int = 1) throws -> URL {
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4,
                                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -135,7 +134,6 @@ final class ThumbnailerTests: XCTestCase {
         XCTAssertEqual(Thumbnailer.png(from: upright), upright)
     }
 
-    /// A 30x20 image whose left third is red and the rest blue, encoded as `type` with `orientation`.
     private func photo(type: String, orientation: Int) throws -> Data {
         let context = try XCTUnwrap(CGContext(data: nil, width: 30, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpaceCreateDeviceRGB(),
@@ -154,7 +152,6 @@ final class ThumbnailerTests: XCTestCase {
     }
 
     func testCacheEvictsLeastRecentlyUsedWithinTheBudget() throws {
-        // Each decode is 100x100 RGBA = 40 000 bytes; room for two.
         Thumbnailer.budgetBytes = 90_000
         let a = try png("a.png", w: 100, h: 100), b = try png("b.png", w: 100, h: 100), c = try png("c.png", w: 100, h: 100)
         XCTAssertNotNil(Thumbnailer.image(at: a, maxPixel: 100, space: nil))
@@ -177,9 +174,6 @@ final class ThumbnailerTests: XCTestCase {
         XCTAssertNil(Thumbnailer.cached(at: big, maxPixel: 100, space: nil), "and goes as soon as something newer arrives")
     }
 
-    /// Core Animation converts an image in any other colour space at the first commit that shows it,
-    /// on the main thread, so a decode for a screen comes back in that screen's space and is cached
-    /// under it.
     func testADecodeForAScreenIsInThatScreensColorSpace() throws {
         let file = try png("space.png", w: 40, h: 20)
         let p3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))

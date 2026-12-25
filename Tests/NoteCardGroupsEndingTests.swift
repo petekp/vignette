@@ -1,11 +1,8 @@
 import XCTest
 
-/// How a look at the window ends the notes it answers (`NoteCardGroups`): a result card, Done, a
-/// reply, and where a late answer goes.
 final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
     let t0 = Date(timeIntervalSinceReferenceDate: 0)
 
-    /// Catches a grouped note's late answer going on the sent picture, or making a second card.
     func testALateAnswerForTheThirdNoteLandsOnTheSharedCard() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
@@ -21,8 +18,6 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
         for id in ids { XCTAssertNil(waits[id], "\(id) is let go once no answer can still come") }
     }
 
-    /// Catches a result card made when nothing changed, which Pete's rule forbids, and a Done on every
-    /// note, which brings a lone thumbnail for each note card that is off screen.
     func testNothingChangedMakesNoCardAndOnlyTheNewestNoteSaysDoneAloud() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
@@ -33,8 +28,6 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
         XCTAssertEqual(waits.handle(.answer("r2"), at: t0 + 10), [.note("r2", .drawReplyOnSentPicture)])
     }
 
-    /// Catches Pete's case of 2026-11-17: a result card of the Herdr window he was using. Every note
-    /// the card would have answered says Done instead, the newest aloud, and keeps its late answer.
     func testAChangeInTheWindowInFrontMakesNoCard() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
@@ -52,7 +45,6 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
                        "nothing changed, so the window's place says nothing")
     }
 
-    /// Catches a reply making a duplicate card: the reply is that note's own result.
     func testAReplyIsItsOwnResultAndNeverPartOfTheCard() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
@@ -69,7 +61,6 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
                        each(ids, .replyIsTheResult))
     }
 
-    /// Catches a note whose send failed during the look still being counted in the card, or making it.
     func testANoteWhoseSendFailedDuringTheLookIsLeftOut() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
@@ -80,8 +71,6 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
                        [.makeResultCard(for: ["r2", "r3"])])
     }
 
-    /// Catches a reply to the only note that changed leaving a card behind, which would show the
-    /// window twice: the reply is that note's result.
     func testAReplyToTheOnlyNoteThatChangedMakesNoCard() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
@@ -91,9 +80,6 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
                        [.note("r1", .replyIsTheResult), .note("r2", .sayDoneQuietly), .note("r3", .sayDone)])
     }
 
-    /// Catches a note whose part of the window could not be compared being answered by a card that
-    /// another note made, or making it: its picture is of a window it was not drawn on. It says Done
-    /// in place, since the card that comes up is already the turn's news.
     func testANoteWhoseRegionCouldNotBeComparedSaysDoneQuietlyAndIsNotPartOfTheCard() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
@@ -105,8 +91,6 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
         XCTAssertEqual(waits.handle(.answer("r2"), at: t0 + 10), [.note("r2", .drawReplyOnResultCard)])
     }
 
-    /// Catches a card that cannot be written leaving every note it was to answer with no end: none
-    /// says Done and none has a card. Only the newest says it aloud.
     func testWhenTheSharedCardCannotBeWrittenTheNewestNoteItAnsweredSaysDoneAloudAndTheRestInPlace() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
@@ -119,7 +103,6 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
         XCTAssertEqual(waits.handle(.cardFailed(["r2"]), at: t0 + 8), [], "a note says Done once")
     }
 
-    /// Catches a card that cannot be written for a group of three bringing up three thumbnails.
     func testACardThatCannotBeWrittenForThreeNotesSaysDoneAloudOnce() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
@@ -130,8 +113,6 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
                        each(["r1", "r2"], .sayDoneQuietly) + [.note("r3", .sayDone)])
     }
 
-    /// Catches the newest note being the one that could not be compared: the card that is made is
-    /// then the turn's news, and no note says Done aloud.
     func testAResizedWindowNoteSaysDoneQuietlyWhateverItsPlaceInTheGroup() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()

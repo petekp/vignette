@@ -38,7 +38,7 @@ struct SetupConditions: Equatable {
     var hasScreenshots: Bool
     /// ⌘⇧5's Save to: `file`, or where else macOS sends screenshots (`AppleScreencapture.target`).
     var saveTarget: String
-    /// Whether the menu bar icon can be seen: it is off, or macOS found no room for it.
+    /// Whether the menu bar icon can be seen: false when it is off, or macOS found no room for it.
     var menuBarIconVisible: Bool
 
     /// Screen Recording is allowed and macOS's window picker question answered, so live ink's first

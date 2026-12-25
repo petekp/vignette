@@ -1,7 +1,5 @@
 import XCTest
 
-/// A press on a card flying into the editor never reaches another app and ends up in the editor;
-/// a press on any other flight goes nowhere.
 final class FlightPressTests: XCTestCase {
     private func event(_ phase: FlightPress.Phase, _ x: CGFloat, picture: Bool = true) -> FlightPress.Event {
         FlightPress.Event(phase: phase, picture: picture ? CGPoint(x: x, y: 0.5) : nil, screen: CGPoint(x: x * 100, y: 50),
@@ -14,7 +12,6 @@ final class FlightPressTests: XCTestCase {
         XCTAssertEqual(press.move(event(.dragged, 0.2)), [])
         XCTAssertEqual(press.move(event(.dragged, 0.3)), [])
         XCTAssertEqual(press.ready("a"), [event(.pressed(clickCount: 1), 0.1), event(.dragged, 0.2), event(.dragged, 0.3)])
-        // From here the editor places the rest by where the pointer is on screen.
         XCTAssertEqual(press.move(event(.dragged, 0.4)), [event(.dragged, 0.4, picture: false)])
         XCTAssertEqual(press.move(event(.released, 0.5)), [event(.released, 0.5, picture: false)])
         XCTAssertNil(press.key)
@@ -80,7 +77,6 @@ final class FlightPressTests: XCTestCase {
         XCTAssertEqual(press.ready("a"), [event(.pressed(clickCount: 1), 0.1)])
     }
 
-    /// The flight fills its frame with the picture and crops any excess, the way the card does.
     func testAPointOnTheFlightIsItsPlaceOnThePicture() throws {
         let wide = CGSize(width: 200, height: 100)
         let centre = try XCTUnwrap(FlightSpotView.fraction(of: CGPoint(x: 50, y: 50), in: CGSize(width: 100, height: 100), picture: wide))

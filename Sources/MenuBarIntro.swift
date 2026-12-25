@@ -4,15 +4,12 @@ import SwiftUI
 
 /// The first run's introduction to the menu bar icon, played when setup closes. The setup window
 /// flies into the icon and becomes a highlight behind it, a light crosses the highlight, the icon
-/// pops, and a popover under it says what the icon is. Without it the icon appears in a busy menu
-/// bar with nothing pointing at it.
+/// pops, and a popover under it says what the icon is.
 @MainActor
 final class MenuBarIntro {
-    /// How long the popover stays. It also goes when the shortcut fires or the icon is clicked.
     static let popoverSeconds: TimeInterval = 5
 
-    /// What the popover under the icon says after its title: how to use the shortcut, drawn as a
-    /// key, or a sentence.
+    /// What the popover under the icon says after its title.
     enum Note {
         case shortcut(HotKeySpec)
         case text(String)
@@ -51,8 +48,6 @@ final class MenuBarIntro {
     /// closes and the popover opens.
     func play(from window: NSWindow, into button: NSStatusBarButton, note: Note, duration: Double,
               close: @escaping () -> Void, finished: @escaping () -> Void) {
-        // A second intro (the Intro Lab's Play on Screen) ends the first, its popover included: a
-        // popover left open lost its timer and its monitors, and nothing closed it.
         if popover != nil || finished != nil { dismiss() }
         flight?.orderOut(nil)
         flight = nil
@@ -95,8 +90,6 @@ final class MenuBarIntro {
         let start = window.frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
         let end = iconWindow.convertToScreen(button.convert(button.bounds, to: nil)).offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
         let layer = Self.cardLayer(picture, frame: start, scale: window.backingScaleFactor, appearance: window.effectiveAppearance)
-        // Above 0 the picture pours into the icon (`FunnelFlight`), drawn by SwiftUI from one
-        // bitmap of the card; at 0 the card's layers fly as one piece.
         let strength = Settings.shared.motionUI.introFunnel
         let clock = FunnelClock()
         let flat = strength > 0 ? Self.flattened(layer, scale: window.backingScaleFactor, space: screen.colorSpace?.cgColorSpace) : nil
@@ -155,7 +148,6 @@ final class MenuBarIntro {
         }
     }
 
-    /// Closes the popover and stops listening for what would have closed it.
     private func closePopover() {
         timeout?.invalidate()
         timeout = nil
@@ -175,14 +167,12 @@ final class MenuBarIntro {
         showPopover(.text(text), titled: title, on: button)
     }
 
-    /// The shortcut closed the popover. That press opens no popover of its own (`say`).
     private func closedByPress() {
         pressClosedPopover = true
         DispatchQueue.main.async { [weak self] in self?.pressClosedPopover = false }
         dismiss()
     }
 
-    /// Closes the popover and ends the intro.
     func dismiss() {
         closePopover()
         let done = finished
@@ -193,11 +183,10 @@ final class MenuBarIntro {
     // MARK: The flight
 
     /// Where the picture is over time. It goes into the icon, so it accelerates the whole way and
-    /// arrives at speed, as a thing pulled in does, and the icon's pop is the impact. A spring
-    /// settles softly instead: its last tenth took as long as the rest, a speck creeping into the
-    /// icon. The path bows as every card flight does (`FlightCurve`). The picture keeps most of its
-    /// size while it crosses the screen, so the eye can follow it, and collapses to the
-    /// highlight's height over the last stretch.
+    /// arrives at speed, as a thing pulled in does, and the icon's pop is the impact. The path bows
+    /// as every card flight does (`FlightCurve`). The picture keeps most of its size while it crosses
+    /// the screen, so the eye can follow it, and collapses to the highlight's height over the last
+    /// stretch.
     private struct FlightPath {
         let start: NSRect, end: NSRect
         let duration: Double
@@ -206,7 +195,6 @@ final class MenuBarIntro {
         /// When the picture starts handing over to the glow behind the icon: the last fifth of
         /// the way.
         let handover: Double
-        /// When it hits the icon.
         var arrival: Double { duration }
 
         /// The timing curve's control points: it starts at rest and ends at one and a half times
@@ -232,7 +220,7 @@ final class MenuBarIntro {
             CGFloat(Self.ease(min(1, max(0, time / duration))))
         }
 
-        /// The cubic Bézier through `lift` and `pull`: the fraction of the way at fraction `x` of
+        /// The cubic Bézier with control points `lift` and `pull`: the fraction of the way at fraction `x` of
         /// the time. Its x rises with its parameter, so halving finds the parameter.
         private static func ease(_ x: Double) -> Double {
             func cubic(_ a: CGFloat, _ b: CGFloat, _ t: Double) -> Double {
@@ -263,10 +251,10 @@ final class MenuBarIntro {
     }
 
     /// The window as the window server draws it. In dark mode that has what the window's own views
-    /// lack: the wallpaper's tint in the background and a light rim inside the edge, and a picture
-    /// of the views alone looked flat beside the window it replaced. From macOS 14.4 ScreenCaptureKit
-    /// captures an app's own windows without Screen Recording permission. Earlier, or when the
-    /// capture fails or takes longer than a quarter second, the views are drawn instead.
+    /// lack, the wallpaper's tint in the background, so a picture of the views alone looks flat beside
+    /// the window it replaces. From macOS 14.4 ScreenCaptureKit captures an app's own windows without
+    /// Screen Recording permission. Earlier, or when the capture fails or takes longer than a quarter
+    /// second, the views are drawn instead.
     private static func picture(of window: NSWindow, _ done: @escaping (NSImage?) -> Void) {
         guard #available(macOS 14.4, *) else { return done(viewsPicture(of: window)) }
         let id = CGWindowID(window.windowNumber), size = window.frame.size, scale = window.backingScaleFactor
@@ -294,8 +282,8 @@ final class MenuBarIntro {
 
     /// The picture on the window's own background, with what the window server adds to a window and
     /// a capture of it leaves out: its shadow, a hairline outline, and in dark mode a light rim
-    /// inside the edge. Without those the picture read as a flat panel taking the window's place. The outer layer casts the shadow and the inner one clips,
-    /// since a layer that clips its contents clips its shadow too.
+    /// inside the edge. The outer layer casts the shadow and the inner one clips, since a layer that
+    /// clips its contents clips its shadow too.
     private static func cardLayer(_ picture: NSImage, frame: NSRect, scale: CGFloat, appearance: NSAppearance) -> CALayer {
         let radius = windowCornerRadius
         let card = CALayer()
@@ -370,8 +358,8 @@ final class MenuBarIntro {
         return context.makeImage().map { ($0, margin) }
     }
 
-    /// A titled window's corner radius, which AppKit does not publish: 10 pt through macOS 15, and
-    /// larger from macOS 26. Only the first frames show it, over the window it matches.
+    /// A titled window's corner radius, which AppKit does not publish. Only the first frames show
+    /// it, over the window it matches.
     static var windowCornerRadius: CGFloat {
         if #available(macOS 26, *) { return 16 }
         return 10
@@ -393,7 +381,6 @@ final class MenuBarIntro {
             positions.append(NSValue(point: center))
             scales.append(scale)
             opacities.append(1 - Self.ramp(progress, 0.8, 1))
-            // The window's shadow, outline and rim go as it nears the bar, where the highlight takes over.
             let window = 1 - Self.ramp(progress, 0.5, 0.85)
             shadows.append(CGFloat(card.shadowOpacity) * window)
             windowLook.append(window)
@@ -430,9 +417,9 @@ final class MenuBarIntro {
     }
 
     /// The menu bar's highlight shape behind the icon, the picture's last place. It comes up as
-    /// the picture fades, from the picture's width out to the item's, then a light crosses it in
-    /// the direction the picture travelled, and it fades. It is a view under the button, since a
-    /// layer added to the button draws over the icon.
+    /// the picture fades, from the picture's width out to the item's, then a light crosses it from
+    /// left to right, and it fades. It is a view under the button, since a layer added to the button
+    /// draws over the icon.
     private static func glow(behind button: NSStatusBarButton, from width: CGFloat, at handover: CFTimeInterval,
                              arrival: CFTimeInterval, motion: Double) {
         guard let host = button.superview else { return }
@@ -458,7 +445,6 @@ final class MenuBarIntro {
         sheen.frame = CGRect(x: 0, y: 0, width: band, height: bounds.height)
         sheen.colors = [NSColor.white.withAlphaComponent(0).cgColor, NSColor.white.withAlphaComponent(0.55).cgColor,
                         NSColor.white.withAlphaComponent(0).cgColor]
-        // Tilted a little, as light catching a surface is.
         sheen.startPoint = CGPoint(x: 0, y: 0.35)
         sheen.endPoint = CGPoint(x: 1, y: 0.65)
         sheen.position = CGPoint(x: bounds.width + band / 2, y: bounds.midY)
@@ -543,15 +529,13 @@ final class MenuBarIntro {
 }
 
 extension CATransform3D {
-    /// A scale about `point`. AppKit anchors a view's layer at its corner, so a scale about the
-    /// centre has to be written as one.
+    /// AppKit anchors a view's layer at its corner, so a plain scale grows from there.
     static func scale(_ factor: CGFloat, about point: CGPoint) -> CATransform3D {
         let center = CATransform3DMakeTranslation(point.x, point.y, 0)
         return CATransform3DConcat(CATransform3DConcat(CATransform3DInvert(center), CATransform3DMakeScale(factor, factor, 1)), center)
     }
 }
 
-/// One window of this app, captured by ScreenCaptureKit.
 @available(macOS 14.4, *)
 private enum WindowCapture {
     /// The window with id `id`, at `scale`, or nil when the capture fails or has not answered

@@ -5,8 +5,6 @@ final class StackLayoutTests: XCTestCase {
         var u = UITweaks()
         u.cardMaxWidth = 200; u.cardMaxHeight = 100; u.cardMinSide = 50; u.cardSpacing = 10
         u.panelInset = 20; u.screenMargin = 16
-        // The inset is at least the card's shadow plus a fade, so these decide it too: 4 + 4*2 + 7
-        // is 19, under the 20 below, which is what the frames in these tests are written against.
         u.cardShadowY = 4; u.cardShadowRadius = 4
         u.annotationScreenInset = 60; u.annotationMinWidth = 480; u.annotationMinHeight = 140
         u.stackMinScale = 0.5; u.annotationToolbarGap = 20
@@ -14,7 +12,6 @@ final class StackLayoutTests: XCTestCase {
     }
     var layout: StackLayout { StackLayout(ui: ui) }
     let screen = NSRect(x: 0, y: 0, width: 1512, height: 944)
-    /// The whole screen, with no Dock under the column.
     var area: StackArea { StackArea(bounds: screen) }
 
     func testCardSizeFitsTheBoxAndKeepsAMinimumSide() {
@@ -25,13 +22,12 @@ final class StackLayoutTests: XCTestCase {
 
     func testAShadowBiggerThanTheInsetWidensThePanelInsteadOfBeingCutOff() {
         var big = ui
-        big.cardShadowY = 10; big.cardShadowRadius = 8   // room 26, past the 20 pt inset
+        big.cardShadowY = 10; big.cardShadowRadius = 8
         let layout = StackLayout(ui: big)
         XCTAssertEqual(layout.cardShadowRoom, 26)
         XCTAssertEqual(layout.inset, 26 + StackLayout.shadowFade, "the panel makes room rather than clipping the shadow")
         XCTAssertGreaterThanOrEqual(layout.inset - layout.cardShadowRoom, StackLayout.shadowFade,
                                     "the column always keeps a soft edge below the shadow")
-        // The cards stay where they are: the panel grows around them.
         let cards = [NSSize(width: 200, height: 100)]
         let panel = layout.panelFrame(viewport: 100, area: area, showsStrip: false)
         let card = layout.cardFrame(index: 0, cards: cards, panelFrame: panel, scroll: 0, safeBottom: 0)
@@ -60,8 +56,6 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertEqual(layout.viewportHeight(content: 5000, area: area), 944 - 32)
     }
 
-    /// A 1512 x 982 screen with a 38-point menu bar and a 72-point Dock along the bottom. The
-    /// column is the 200-wide card box inside the 16-point margin, so it spans x 1296 to 1496.
     func testTheColumnRunsToTheScreenEdgeAndStepsAroundADockUnderIt() {
         let full = NSRect(x: 0, y: 0, width: 1512, height: 982)
         let noDock = NSRect(x: 0, y: 0, width: 1512, height: 944)
@@ -77,7 +71,6 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertEqual(bare.safeBottom, 0, "no Dock along the bottom edge, no safe area")
         XCTAssertEqual(newestCard(bare).minY, 16, "the newest card rests on the screen's bottom edge plus the margin")
 
-        // The Dock's tiles, in AppKit points: 66 tall, sitting on the screen's bottom edge.
         let wide = layout.area(visibleFrame: bottomDock, screenFrame: full, dock: NSRect(x: 273, y: 6, width: 1200, height: 66))
         XCTAssertEqual(wide.safeBottom, 72, "the Dock reaches under the column, so it keeps its room")
         XCTAssertEqual(newestCard(wide).minY, 72 + 16, "the newest card rests on the Dock's top edge plus the margin")
@@ -96,7 +89,6 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertEqual(sideDock.safeBottom, 0, "a Dock on a side keeps no room at the bottom")
         XCTAssertEqual(sideDock.bounds.minX, 80, "and the column stays out of its way, as the visible frame says")
 
-        // The panel runs down to the screen's edge; the column sits in the part of it above the Dock.
         let viewport = layout.viewportHeight(content: 400, area: wide)
         let panel = layout.panelFrame(viewport: viewport, area: wide, showsStrip: true)
         XCTAssertEqual(panel.minY, 16 - 20, "the panel's bottom is the screen's, less the inset")
@@ -107,7 +99,7 @@ final class StackLayoutTests: XCTestCase {
     }
 
     func testCardIndexFromTheTopOfTheColumn() {
-        let cards = [NSSize(width: 200, height: 100), NSSize(width: 100, height: 50)]   // index 1 is on top
+        let cards = [NSSize(width: 200, height: 100), NSSize(width: 100, height: 50)]
         XCTAssertEqual(layout.cardIndex(atYFromTop: 0, cards: cards), 1)
         XCTAssertEqual(layout.cardIndex(atYFromTop: 49, cards: cards), 1)
         XCTAssertNil(layout.cardIndex(atYFromTop: 55, cards: cards), "between cards")
@@ -116,8 +108,6 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertEqual(layout.cardSpan(index: 1, cards: cards).bottom, 110)
     }
 
-    /// The slot a click opened a card from swallows presses as the hovered card drew it, so a
-    /// second click on the card's grown edge is swallowed too.
     func testAHoveredCardCoversItsFrameGrownAboutItsCentre() {
         var u = ui
         u.hoverScale = 1.25
@@ -147,13 +137,12 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertEqual(StackLayout(ui: off).autoScrollSpeed(fromTop: 0, viewport: 400), 0, "no band, no scrolling")
     }
 
-    /// buttonSize 30 and buttonSpacing 5 make a 40-wide strip; two rows are 75 tall.
     private var stripLayout: StackLayout {
         var u = ui
         u.buttonSize = 30; u.buttonSpacing = 5; u.selectionStripGap = 10
         return StackLayout(ui: u)
     }
-    private let stripCards = [NSSize(width: 200, height: 100), NSSize(width: 100, height: 50)]   // index 1 on top
+    private let stripCards = [NSSize(width: 200, height: 100), NSSize(width: 100, height: 50)]
 
     func testSelectionStripCentersOnTheSelectedCardsAndHugsTheWidestOfThem() {
         let layout = stripLayout
@@ -200,7 +189,6 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertGreaterThan(reveal, ButtonLabel.width("Draw", size: StackLayout.stripLabelSize),
                              "the widest label, and room beside it")
         XCTAssertEqual(layout.stripReveal(rows: []), 0, "no labels, no growth")
-        // The shortcut is drawn after the label, so the room the panel holds covers both.
         let plain = layout.stripReveal(rows: stripRows.map { StackLayout.StripRow(label: $0.label, shortcut: "") })
         XCTAssertGreaterThan(reveal, plain, "the shortcuts need room the labels alone did not")
         let panel = layout.panelFrame(viewport: 160, area: area, showsStrip: true, reveal: reveal)
@@ -222,7 +210,6 @@ final class StackLayoutTests: XCTestCase {
         let plain = layout.panelFrame(viewport: 160, area: area, showsStrip: true)
         XCTAssertEqual(panel.width, plain.width + reveal, "the room is there before the labels come out")
         XCTAssertEqual(panel.maxX, plain.maxX, "and it is added on the left, so the cards do not move")
-        // The widest selected card pushes the strip furthest left; it still has the room.
         let strip = layout.stripPlacement(rows: 2, selection: [0], cards: stripCards, scroll: 0, viewport: 160)!
         let grown = layout.stripFrame(strip, panelFrame: panel, scroll: 0, reveal: reveal, safeBottom: 0)
         XCTAssertGreaterThanOrEqual(grown.minX, panel.minX)

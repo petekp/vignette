@@ -7,8 +7,8 @@ extension AppDelegate {
         statusItem?.button.flatMap { MenuBarIntro.canSee($0) ? $0 : nil }
     }
 
-    /// A template disc `size` across with a hole `hole` across. The hole is half a point smaller
-    /// than the dot it frames, so the two overlap and no background shows between them.
+    /// The hole is half a point smaller than the dot it frames, so the two overlap and no background
+    /// shows between them.
     static func ring(size: CGFloat, hole: CGFloat) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
             NSBezierPath(ovalIn: rect).fill()
@@ -96,8 +96,8 @@ extension AppDelegate {
     }
 
     /// Springs the dot in or out from wherever it is drawn now, so a dot wanted again mid-exit
-    /// reverses with its motion kept. A dot that left is removed once its exit finishes, unless
-    /// it is wanted again in the meantime, which clears `statusDot.exit`.
+    /// reverses. A dot that left is removed once its exit finishes, unless it is wanted again in the
+    /// meantime, which clears `statusDot.exit`.
     private func springDot(_ badge: NSView, appearing: Bool, duration: Double, exit: DotExit? = nil) {
         guard let layer = badge.layer else { return }
         let shown = layer.presentation() ?? layer
@@ -161,7 +161,6 @@ final class StatusDot {
     var graceEnds: Timer?
 }
 
-/// A dot on its way out.
 final class DotExit {
     let badge: NSView
     init(_ badge: NSView) { self.badge = badge }

@@ -14,7 +14,7 @@ struct AgentBand: Equatable {
     }
 }
 
-/// The band: the agent's logo and "From vignette", with the agent's message under it. A band of the system's material across the card's foot, as a notification
+/// A band of the system's material across the card's foot, as a notification
 /// banner is, so the picture the agent pointed at stays in view.
 struct ShownOverlay: View {
     let band: AgentBand

@@ -2,12 +2,6 @@
 
 Live ink is pinning comments on the screen, over any app, while a pair of modifiers is held, and
 asking an agent about them (ADR 0043). This file says where each part of it lives and links its rules.
-The dated `docs/live-ink-*.md` notes have the measurements.
-
-## Releases
-
-Live ink ships from main from 0.2.0 on. `docs/live-ink-release-plan-2026-10-24.md` has the
-decisions and checks for that release.
 
 ## Where the code is
 
@@ -28,7 +22,8 @@ The names in brackets are `// MARK:` sections.
 | Where an answer's marks and words go on a result card | `ResultCard.swift`, `LiveAnswer.swift` (`cardMarks`), `AgentMarks.swift` (`AgentMark.note`) |
 | What an ask sends | `LivePacket.swift`, `LivePacket+Reading.swift` (the text in the picture), `LivePacket+Drawing.swift` (the pins drawn on it), `LivePacket+Message.swift` (the words) |
 | Where a note's target starts: the recent pick, the page's checkout, Herdr's focus (`docs/live-ink-sessions.md`) | `DestinationChoice+LiveNote.swift`, `LiveInk+NoteStart.swift`, `LivePageServer.swift` |
-| Typing in the note with the chord still held (`docs/live-ink-typing.md`) | `LiveKeyTap.swift`, `ModifierChord.swift` (`lastFieldKey`) |
+| An `@` in the note, which picks its target (`docs/live-ink-note.md`) | `LiveNotePopover+AtSearch.swift`, `LiveNotePopover+WaitingReturn.swift`, `FieldAtSearch.swift`, `AtSearchHost.swift`, `AtSearch.swift`, `SessionMenu+OnScreen.swift` |
+| Typing in the note from the click that opens it, and with the chord still held (`docs/live-ink-typing.md`) | `LiveKeyTap.swift`, `LiveFieldKeys.swift`, `LiveWaitingKeys.swift`, `LiveInk+KeyTap.swift`, `LiveNotePopover+Keys.swift` (`take`), `ModifierChord.swift` (`lastFieldKey`) |
 | Speaking while the chord is held | `LiveInk+Listening.swift`, `SpokenTurns.swift` (which pin each word goes to), `LiveListening.swift`, `Microphone.swift`, `Transcriber.swift`, `AppleTranscriber.swift` |
 | Claude and Codex on the screen (`docs/live-ink-responders.md`) | `LiveResponders.swift`, `LiveResponder.swift`, `ClaudeDriver.swift`, `CodexDriver.swift`, `CodexIsolation.swift`, `CodexSignIn.swift` |
 | Esc: which step is next, the hotkey that holds it | `LiveEscape.swift`, `LiveInk+Escape.swift`, `HotKey.swift` |

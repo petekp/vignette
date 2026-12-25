@@ -36,7 +36,7 @@ extension ScreenshotWatcher {
         return CGImageSourceCreateImageAtIndex(source, 0, nil) != nil
     }
 
-    /// The formats screencapture can write that the app can show. Outputs of the annotator are not candidates.
+    /// The formats screencapture can write that the app can show.
     static let candidateExtensions: Set<String> = Set(["png", "jpg", "jpeg", "heic"]).union(Screenshot.recordingExtensions)
 
     static func isCandidate(_ name: String) -> Bool {

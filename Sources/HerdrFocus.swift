@@ -13,11 +13,11 @@ struct HerdrFocus: Equatable, Sendable {
     let tab: String
     let agents: [AgentPane]
     /// Each tab's name, by tab id. A name that is only a number is left out: Herdr numbers a tab
-    /// nobody named (observed 2026-11-12), and the number says nothing about the session.
+    /// nobody named, and the number says nothing about the session.
     var tabLabels: [String: String] = [:]
     /// The terminals Herdr shows running no agent. Herdr names a terminal's agent only once the
-    /// program reports its status, and a Claude Code that hc started may never report (observed
-    /// 2026-11-12), so `sessions(from:)` adds one whose process is a listed Claude Code session.
+    /// program reports its status, and a Claude Code that hc started may never report,
+    /// so `sessions(from:)` adds one whose process is a listed Claude Code session.
     var unreported: [AgentPane] = []
 
     /// One terminal running an agent, of any kind.
@@ -35,7 +35,7 @@ struct HerdrFocus: Equatable, Sendable {
     }
 
     /// A `fleet.role` label as the log may hold it: the label when it is 1 to 24 letters, digits and
-    /// hyphens, else `other`. Pete's tools set the label, and it may be any text.
+    /// hyphens, else `other`. The label may be any text.
     static func loggedRole(_ label: String) -> String {
         let isName = (1...24).contains(label.count) && label.unicodeScalars.allSatisfy {
             $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "-")
@@ -53,10 +53,9 @@ struct HerdrFocus: Equatable, Sendable {
         return delegateRole
     }
 
-    /// The Herdr app's bundle id.
     static let bundleID = "dev.herdr.app"
 
-    /// How long each read may take. Each answered in 5 to 20 ms (measured 2026-11-12). The focus is
+    /// How long each read may take. Each answered in 5 to 20 ms. The focus is
     /// read in Claude Code's listing job, so a read that hangs holds back Send's target.
     static let readTimeout: TimeInterval = 1
 

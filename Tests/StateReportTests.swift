@@ -3,9 +3,7 @@ import XCTest
 
 final class StateReportTests: XCTestCase {
     func testTopLeftFlipsAgainstThePrimaryDisplay() {
-        // A 100x50 window whose bottom-left is 200 points up on a 982-point primary display.
         XCTAssertEqual(StateReport.topLeft(NSRect(x: 10, y: 200, width: 100, height: 50), primaryHeight: 982), [10, 732, 100, 50])
-        // A display above the primary has AppKit y beyond the primary's height and negative CG y.
         XCTAssertEqual(StateReport.topLeft(NSRect(x: 255, y: 982, width: 2560, height: 1440), primaryHeight: 982), [255, -1440, 2560, 1440])
         XCTAssertEqual(StateReport.topLeft(.zero, primaryHeight: 982), [0, 982, 0, 0])
     }
@@ -34,7 +32,6 @@ final class StateReportTests: XCTestCase {
         _ = core.reduce(.open(Drawing(key: "/tmp/shot.png", pixels: PixelSize(width: 1000, height: 600), pointScale: 1, marks: marks),
                               style: .standard, metrics: .standard, markStyle: .standard))
         _ = core.reduce(.zoomChanged(1))
-        // A double-click types into the text.
         core.click(50, 50, count: 2)
         _ = core.reduce(.typingChanged("Zanzibar Quixote"))
         XCTAssertNotNil(core.typing)

@@ -12,7 +12,6 @@ extension DestinationChoice {
     enum LiveNotePick: Equatable {
         /// Nobody has picked on this note yet: the target the note before it was sent to.
         case remembered(AgentDestination?)
-        /// The person picked on this note.
         case byHand(AgentDestination?)
     }
 
@@ -37,7 +36,6 @@ extension DestinationChoice {
         case hand
         /// The target the note before was sent to.
         case noteBefore = "note-before"
-        /// Send's kept pick.
         case kept
         /// The one running session in the checkout serving the page.
         case page

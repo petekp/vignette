@@ -1,7 +1,7 @@
 """A stand-in for the claude CLI that answers live ink, run as `fake_claude.py <folder> <claude args>`.
 
-A test launch runs only the claude that `VIGNETTE_CLAUDE` names (`LiveResponder`), which runs this
-with its own folder. It speaks what `LiveResponder` reads of `claude -p --input-format stream-json
+A test launch runs only the claude that `VIGNETTE_CLAUDE` names (`ClaudeDriver`), which runs this
+with its own folder. It speaks what `ClaudeDriver` reads of `claude -p --input-format stream-json
 --output-format stream-json --include-partial-messages --json-schema`, as claude 2.1.289 writes it:
 an `init` line before its first answer, the answer's JSON in `input_json_delta` pieces of a
 `StructuredOutput` call, and a `result` line carrying it as `structured_output`.
@@ -23,8 +23,7 @@ import time
 def main():
     folder, args = sys.argv[1], sys.argv[2:]
     record(folder, {'args': args})
-    # `claude auth status --json`, which Vignette asks before a note aimed at Claude. `<folder>/signed-out`
-    # makes it report that the person is not signed in.
+    # `claude auth status --json`, which Vignette asks before a note aimed at Claude.
     if args[:2] == ['auth', 'status']:
         print(json.dumps({'loggedIn': not os.path.exists(os.path.join(folder, 'signed-out'))}))
         return

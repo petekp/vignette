@@ -31,7 +31,6 @@ extension LiveAsksEnvironment {
         _ = send(.answered(reply: reply, actions: chance(2) ? [] : [LiveAnswer.Action("Fix it")], findings: shapes.map { [$0.id] },
                            shown: Set(shown.map(\.id)), for: id))
         put(shown)
-        // `pullFocus`
         if !held.isEmpty {
             letGoOfFocus()
             if chance(4) {
@@ -64,7 +63,6 @@ extension LiveAsksEnvironment {
         dropFocus(shown.stop)
     }
 
-    /// `letGoOfTour(of:)`: the focus goes only when it is that ask's.
     func letGoOfFocus(of id: LiveAsks.Ask.ID) {
         let ours = owed.contains { if case .focus(_, let owner) = $0.owed { owner == id } else { false } } || focusShown?.ask == id
         if ours { letGoOfFocus() }
@@ -101,7 +99,6 @@ extension LiveAsksEnvironment {
         }
     }
 
-    /// `release`: the focus and the buttons go when they are that ask's.
     func release(_ id: LiveAsks.Ask.ID) {
         letGoOfFocus(of: id)
         hideActions(of: id)
@@ -122,7 +119,6 @@ extension LiveAsksEnvironment {
         put([reply])
     }
 
-    /// Reply's field, when it is open, reports its words as it hides, for the reply it was made for.
     func hideActions(of id: LiveAsks.Ask.ID) {
         guard chance(3) else { return }
         let reply = chance(4) ? made.filter { $0.agent && $0.kind == .text }.randomElement(using: &rng)?.id : asks.ask(id)?.say?.id
@@ -159,14 +155,12 @@ extension LiveAsksEnvironment {
 
     // MARK: Exits
 
-    /// Esc on the newest ask Esc can stop.
     func cancel() {
         guard let id = asks.cancellable(sendsWait: chance(2)) else { return }
         owed.removeAll { $0.owed.heldBy == id && asks.ask(id)?.phase == .asking }
         run(send(.cancelled(id, shown: shown)))
     }
 
-    /// The × over an answer's reply, which shows on any ask with its reply up, while it offers one.
     func dismissAnswer() {
         let replies = asks.asks.filter { ask in
             guard asks.offersDismiss(ask.id), let said = ask.say else { return false }
@@ -178,7 +172,6 @@ extension LiveAsksEnvironment {
         run(send(stops ? .cancelled(ask.id, shown: shown) : .dismissed(ask.id)))
     }
 
-    /// Esc with no ask to stop, on a Space that shows all the marks or only some.
     func closeAnswer() {
         guard asks.cancellable(sendsWait: false) == nil else { return }
         let inSight = chance(2) ? shown : shown.filter { _ in chance(2) }
@@ -190,13 +183,11 @@ extension LiveAsksEnvironment {
         run(send(.finished(ids)))
     }
 
-    /// `clear()`, which takes the marks off first, or `setOn(false)`, which takes them off after.
     func clear() {
         let marksFirst = chance(2)
         if marksFirst { screen = [] }
         letGoOfFocus()
         run(send(.cleared))
-        // `responder.stop()` drops the ask it holds, with no answer and no failure.
         owed.removeAll { $0.owed.heldBy != nil }
         screen = []
         aside = [:]

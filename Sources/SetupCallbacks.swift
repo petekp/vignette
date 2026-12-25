@@ -39,11 +39,9 @@ extension SetupWindowController {
         /// window closes as any window does.
         var introduceMenuBar: (NSWindow, SetupConditions, _ usesLiveInk: Bool, _ close: @escaping () -> Void,
                                _ finished: @escaping () -> Void) -> Bool = { _, _, _, _, _ in false }
-        /// The answer on the live ink page: live ink on or off.
         var choseLiveInk: (Bool) -> Void = { _ in }
         /// Screen Recording was asked for, which macOS answers by asking to quit and reopen the app.
         var askedForScreenRecording: () -> Void = {}
-        /// The window closed.
         var closed: (SetupModel) -> Void = { _ in }
     }
 }

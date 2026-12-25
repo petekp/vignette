@@ -5,7 +5,7 @@ import Foundation
 /// was shown. The CLI holds the model to `schema`, and `init(json:)` checks the answer again, since
 /// the schema is a request to the model and this is what Vignette draws from.
 struct LiveAnswer: Equatable {
-    /// The reply, drawn as a note beside the person's ink. Never empty.
+    /// The reply. Never empty.
     var say: String
     var marks: [AnswerMark]
     /// The marks are steps to take in order: each shows once the one before it has been clicked.
@@ -237,13 +237,10 @@ struct LiveAnswer: Equatable {
 }
 
 /// One mark of an answer: what it points at, named by a text line of the packet, words within that
-/// line, or a box in fractions of the picture. A session's answer has no line ids, so its words are
-/// looked for in every line.
+/// line, or a box in fractions of the picture.
 struct AnswerMark: Equatable {
     enum Kind: String, CaseIterable {
-        /// Drawn round what it points at.
         case circle
-        /// Points at it from the side with the most room.
         case arrow
         /// Pulls focus to it: the rest of the window goes soft and grey for a while, and it stays sharp.
         case focus

@@ -2,14 +2,11 @@
 
 These files map every state machine in the app: the reducers written as one, and the state spread
 over flags, optionals, ids and timers that behaves as one. For each it gives the states, the
-events, the transition table and the invariants, and where each invariant is checked. After the
-machines, [Findings](state-machines/findings.md#findings) lists the invalid states and transitions the code can reach, with
-the evidence for each, and [Issues](state-machines/issues.md#issues) groups the confirmed ones into fixes.
+events, the transition table and the invariants, and where each invariant is checked.
 
 Keep them current. A change that adds a state, an event, a timer or a callback to one of these
-machines updates its section in the same commit. A new finding goes in [Findings](state-machines/findings.md#findings) with
-its evidence and status. A map names a symbol and the file it is in, never a line number, which
-drifts with every edit. The findings and issues cite lines at the commit they name.
+machines updates its section in the same commit. A flaw found and not fixed goes in `docs/TODOS.md`. A map names a symbol and the file it is in, never a line number, which
+drifts with every edit.
 `scripts/check-map-line-numbers.py`, run by `scripts/build.sh --test`, fails a map that cites a line.
 
 ## Terms
@@ -28,18 +25,11 @@ drifts with every edit. The findings and issues cite lines at the commit they na
   is recognised and dropped.
 - **Invariant**: something that holds in every state the machine can reach. Each one names where
   it is checked: a test, a guard in the code, or nothing.
-- **Reachable invalid state**: a state or transition that breaks an invariant, together with a
-  concrete sequence of events that gets there in the shipped code.
-- **Confirmed**: a reachable invalid state with a traced sequence (file and line), and a unit
-  test that fails before the fix. **Plausible**: a traced sequence that no unit test can reach yet,
-  or one with a step that could not be checked. Confirmed findings are fixed under an issue. A
-  plausible finding is fixed only when its Status line says so.
 
 ## How to read a transition table
 
 Rows are states, columns or the second cell are events, and each cell is `next state; effects`.
-`—` means the event changes nothing in that state. A cell marked **(fixed)** names a row a fix
-changed, and the finding that changed it.
+`—` means the event changes nothing in that state.
 
 This file is the index. Each file below is under `docs/state-machines/`; the table says which one holds a machine and which Swift types it maps. A new machine goes in the file for its area, with a row in the table. When no file fits, it gets a new file. A file stays under the size hook's 5,000 tokens, so a file that fills up is split between two machines.
 
@@ -89,11 +79,9 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | StackModel.carried | `StackModel`, `ThumbnailController` | [stack-column-built-cards](state-machines/stack-column-built-cards.md) |
 | EditorCore | `EditorCore` | [editor-core](state-machines/editor-core.md) |
 | HeldKey | `EditorCore`, `EditorView` | [editor-core](state-machines/editor-core.md) |
-| HeldToolLetter | `HeldToolLetter` | [editor-core](state-machines/editor-core.md) |
-| EditorView session | `EditorView` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
+| EditorView session | `EditorView`, `TypingField` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | MarkLayers text bitmap | `MarkLayers` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | The open pin's popover | `PinPopoverWindow`, `PinPopover`, `HiddenPopoverKey` | [pin-popover](state-machines/pin-popover.md) |
-| TypingField | `TypingField` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | Drawings | `Drawings`, `DrawingStore` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | Rendering and clipboard promise | `RenderingQueue`, `Clipboard`, `DragItems` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
 | DragSourceView press | `DragSourceView`, `StackModel` | [editor-view-and-drawings](state-machines/editor-view-and-drawings.md) |
@@ -105,10 +93,9 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | Keyboard focus: focus, keyed, tookKeysOnOpen, toolLetter, heldLetter | `AnnotatorToolbar.Model` | [toolbar](state-machines/toolbar.md) |
 | HeldToolLetter | `HeldToolLetter` | [toolbar](state-machines/toolbar.md) |
 | Target menu pick | `AnnotatorToolbar.Model` | [target-menu](state-machines/target-menu.md) |
-| `@` search in the message field | `AnnotatorToolbar.atSearch` | [target-menu](state-machines/target-menu.md) |
+| `@` search in the message field and in a live comment | `FieldAtSearch` | [target-menu](state-machines/target-menu.md) |
 | SessionListing | `SessionListing` | [destinations](state-machines/destinations.md) |
 | AppDelegate.refreshDestinations and listDestinations | `AppDelegate` | [destinations](state-machines/destinations.md) |
-| DestinationChoice | `DestinationChoice` | [destinations](state-machines/destinations.md) |
 | ClaudeCodeConnection: submit, preflight, start | `ClaudeCodeConnection`, `ClaudeCodeConnection.Inbox` | [destinations](state-machines/destinations.md) |
 | HerdrLauncher.start | `HerdrLauncher` | [destinations](state-machines/destinations.md) |
 | CodexConnection: discover and submit | `CodexConnection` | [destinations](state-machines/destinations.md) |
@@ -183,6 +170,3 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | NoteCardGroups | `NoteCardGroups` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | RolloutTurns and CodexTurns | `RolloutTurns`, `CodexTurns` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | LiveNotePopover | `LiveNotePopover` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
-
-The findings and the issues they group into are in
-[findings](state-machines/findings.md), [plausible findings](state-machines/plausible-findings-run-to-toolbar.md), [more plausible findings](state-machines/plausible-findings-requests-to-live-ink.md) and [issues](state-machines/issues.md).

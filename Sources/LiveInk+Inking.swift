@@ -43,6 +43,8 @@ extension LiveInk {
         releaseWatch = nil
         inking = activeSurfaces()
         inking.forEach { $0.overlay.setInking(true) }
+        keyTap?.chordBegan()
+        holdKeyTap()
         startTap(since: began)
         hover(at: Self.pointer)
         // The field waits, so holding the chord on the way to a key, as in a window manager's

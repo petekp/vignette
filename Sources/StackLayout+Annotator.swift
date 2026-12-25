@@ -41,27 +41,28 @@ extension StackLayout {
 
     /// Where the annotator goes: the image's exact aspect, centered in the rect it is given, with
     /// room below for the toolbar and above for what `above` says it needs when it wraps at a given
-    /// width, an agent's title (`titleWrapWidth`). Small crops scale up until the toolbar fits.
-    func annotationFrame(for image: NSSize, visibleFrame: NSRect, below: CGFloat = 0,
+    /// width, an agent's title (`titleWrapWidth`). Small crops scale up until the toolbar fits. `pixelScale` is
+    /// the screen's device pixels per point.
+    func annotationFrame(for image: NSSize, visibleFrame: NSRect, pixelScale: CGFloat = 1, below: CGFloat = 0,
                          above: (_ wrap: CGFloat) -> CGFloat = { _ in 0 }) -> NSRect {
         // The room above takes height, so the frame can come out narrower, and a narrower title
         // wraps onto more lines. Each fit keeps room for the lines at the width before it, until
         // the lines stop growing.
         var reserved: CGFloat = 0
-        var frame = annotationFrame(for: image, visibleFrame: visibleFrame, below: below, above: reserved)
+        var frame = annotationFrame(for: image, visibleFrame: visibleFrame, pixelScale: pixelScale, below: below, above: reserved)
         for _ in 0..<Self.titleFits {
             let needed = above(Self.titleWrapWidth(frame: frame, room: visibleFrame, minimum: ui.agentTitleMinWidth,
                                                    indent: ui.annotationCornerRadius))
             guard needed > reserved else { break }
             reserved = needed
-            frame = annotationFrame(for: image, visibleFrame: visibleFrame, below: below, above: reserved)
+            frame = annotationFrame(for: image, visibleFrame: visibleFrame, pixelScale: pixelScale, below: below, above: reserved)
         }
         return frame
     }
 
     private static let titleFits = 4
 
-    private func annotationFrame(for image: NSSize, visibleFrame: NSRect, below: CGFloat, above: CGFloat) -> NSRect {
+    private func annotationFrame(for image: NSSize, visibleFrame: NSRect, pixelScale: CGFloat, below: CGFloat, above: CGFloat) -> NSRect {
         var v = visibleFrame.insetBy(dx: ui.annotationScreenInset, dy: ui.annotationScreenInset)
         v.origin.y += below
         v.size.height -= below + above
@@ -73,13 +74,14 @@ extension StackLayout {
         let floor = max(1, ui.annotationMinWidth / w0, ui.annotationMinHeight / h0)
         let scale = min(fit, floor)
         let w = w0 * scale
-        // On whole points, so the frame is on every display's pixel grid, with the image's shape: the
-        // editor draws the picture across the frame's width, so the height follows the rounded width
-        // and the picture's bottom edge is under half a point from the frame's. Where the height fills
-        // the room, a width rounded up past it is rounded down instead.
+        // The width is on whole points, and the height follows it, since the editor draws the picture across
+        // the frame's width. The height is rounded up to a pixel, so the frame holds the picture's last row
+        // and is under a pixel taller. Where the height fills the room, a width rounded up past it is
+        // rounded down instead.
+        func height(across width: CGFloat) -> CGFloat { (width * h0 / w0 * pixelScale - 1e-6).rounded(.up) / pixelScale }
         var width = w.rounded()
-        if (width * h0 / w0).rounded() > v.height { width = w.rounded(.down) }
-        let size = NSSize(width: width, height: (width * h0 / w0).rounded())
+        if height(across: width) > v.height { width = w.rounded(.down) }
+        let size = NSSize(width: width, height: height(across: width))
         return NSRect(x: (v.midX - size.width / 2).rounded(), y: (v.midY - size.height / 2).rounded(),
                       width: size.width, height: size.height)
     }

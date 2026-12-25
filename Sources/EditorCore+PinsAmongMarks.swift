@@ -5,8 +5,8 @@ extension EditorCore {
     // MARK: Pins among the marks
 
     /// A press on pin `id` changes the selection as one on a mark does, and answers what its release
-    /// does. With the Comment tool a click without Shift or Command opens the pin's popover (`.open`),
-    /// unless the press closed it. A double-click opens it at once with either tool, and answers nil.
+    /// does. A click without Shift or Command opens a numbered pin's popover (`.open`), unless the
+    /// press closed it. A double-click opens it at once with any tool, and answers nil.
     mutating func pinPress(_ id: Pin.ID, _ modifiers: Modifiers, _ clickCount: Int, wasOpen: Bool) -> Click? {
         if clickCount >= 2 {
             if composer?.pin != id { openComposer(on: id) }
@@ -85,7 +85,6 @@ extension EditorCore {
         }
     }
 
-    /// The pins a brush selects: a point inside it, or an area it touches.
     func pins(in brush: CGRect) -> [Pin.ID] {
         drawing.pins.filter { pin in
             switch pin.place {
@@ -95,7 +94,6 @@ extension EditorCore {
         }.map(\.id)
     }
 
-    /// The marks and the pins, in reading order, for Tab.
     var readingOrder: [Mark.ID] {
         let pins = drawing.pins.filter { $0.number > 0 }.map { Mark(id: $0.id, geometry: .rectangle(CGRect(origin: $0.tip, size: CGSize(width: 1, height: 1)))) }
         return geometry.readingOrder(drawing.marks + pins)
@@ -109,7 +107,6 @@ extension EditorCore {
             .map { Handle(mark: $0.mark, position: $0.position, square: nil, hitArea: $0.hitArea) }
     }
 
-    /// A lone selected area pin and its area's corners, in image px, where its corner handles are.
     var areaPinCorners: PinCorners? {
         guard let area = loneSelectedArea else { return nil }
         let frame = area.frame
@@ -117,7 +114,6 @@ extension EditorCore {
                                                    CGPoint(x: frame.maxX, y: frame.maxY), CGPoint(x: frame.minX, y: frame.maxY)])
     }
 
-    /// The lone selected pin and its area, in image px, when it is an area pin.
     private var loneSelectedArea: (pin: Pin, frame: CGRect)? {
         guard selection.count == 1, let id = selection.first, let pin = pin(id), case .area(let frame, _) = pin.place else { return nil }
         return (pin, frame)
@@ -125,8 +121,7 @@ extension EditorCore {
 
     // MARK: Inspecting
 
-    /// What VoiceOver says for the selection: the kind of one mark, with a text's words, one pin, or how
-    /// many.
+    /// What VoiceOver says for the selection.
     var selectionWords: String? {
         let chosen = drawing.marks.filter { selection.contains($0.id) }, pins = drawing.pins.filter { selection.contains($0.id) }
         if chosen.isEmpty, pins.count == 1, let pin = pins.first { return pin.spokenName }

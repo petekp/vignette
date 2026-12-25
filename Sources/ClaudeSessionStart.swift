@@ -26,7 +26,6 @@ final class SessionStartsUnderWay: @unchecked Sendable {
     }
 }
 
-/// Starting a Claude Code session that is not running, for a send to it.
 extension ClaudeCodeConnection {
     /// Whether a started session came up: the inbox that holds it, or what the send comes to.
     enum StartAnswer {

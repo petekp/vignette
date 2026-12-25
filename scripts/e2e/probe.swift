@@ -1,5 +1,5 @@
 // The end-to-end runner's helper for what Python cannot reach on its own.
-//   probe pasteboard save <folder>     writes each item's types to <folder>, skipping a concealed item
+//   probe pasteboard save <folder>     writes each item's types to <folder>, saving none when one is concealed
 //   probe pasteboard restore <folder>  puts the saved items back, or clears the pasteboard when a
 //                                      concealed item was skipped
 //   probe pasteboard types             prints the item count and each item's types, one line each

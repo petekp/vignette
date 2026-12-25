@@ -10,7 +10,6 @@ How the drawing editor's undo and redo behave. It is section 7 of [the drawing e
 | Step | Name |
 |---|---|
 | Creating a rectangle | Rectangle |
-| Creating an ellipse | Ellipse |
 | Creating an arrow | Arrow |
 | Moving marks by a drag, or one nudge press with its repeats | Move |
 | Resizing | Resize |
@@ -18,10 +17,10 @@ How the drawing editor's undo and redo behave. It is section 7 of [the drawing e
 | Dragging an arrow's end | Move Arrow End |
 | Duplicating, with Cmd+D or an Option-drag | Duplicate |
 | Deleting | Delete |
-| Pasting, or dropping | Paste |
+| Pasting | Paste |
 | Cutting | Cut |
 | One typing session; a new text and its first session are one step | Typing |
-| Agents' marks added to the open drawing | The agent's name, as in "Claude's Marks"; "Agent's Marks" when the marks name none or several |
+| Agents' marks and comments added | The agent's name, as in "Claude's Marks"; "Agent's Marks" when the marks name none or several |
 | A box made a comment, with its first comment | Convert to Comment |
 | A new pin's first comment, or adding, editing or deleting a comment on a pin | Comment |
 | Resolving a pin, with or without a reply | Resolve |
@@ -43,14 +42,6 @@ How the drawing editor's undo and redo behave. It is section 7 of [the drawing e
 - The history is kept with the screenshot's drawing ([the drawing file](drawing-file.md)), so
   reopening the screenshot, or relaunching the app, keeps its undo and its redo steps. Redo lasts
   until the next change, as in Apple's editors.
-- Opening and closing a screenshot are steps of the app's undo timeline
-  ([Undo and Redo in the stack and the annotator](rules/undo-timeline.md)). Cmd+Z undoes the editor's
-  steps back to where this opening began, then closes the screenshot. The stored steps from before
-  come first when nothing older is left in the timeline, as after a relaunch. Otherwise they come
-  back once the timeline reopens the screenshot where an earlier opening closed it.
-- Agents' marks added while the screenshot is closed join its history as one step, as they do while
-  it is open. A drawing changed any other way outside the editor, such as by a reply's drawing
-  installed, opens with no history. An image replaced by one of another size
-  opens without its drawing, and so without its history. A rename keeps both. A drawing with no
-  marks, no pins, no stitch piece numbers and no message keeps no file, and so no history.
-- A file keeps the newest 100 steps, in about 256 KB.
+- Opening and closing a screenshot are steps of the app's undo timeline.
+  [Undo and Redo in the stack and the annotator](rules/undo-timeline.md) says how far Cmd+Z goes in
+  one opening.

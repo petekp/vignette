@@ -4,7 +4,7 @@
 `device.makeDefaultLibrary()` reads the main bundle's shaders. In a unit test the main bundle is
 xctest's, which holds none, so every gel drew nothing. `makeDefaultLibrary(bundle:)` with
 `Bundle(for:)` of one of the app's own types reads the bundle that holds the shaders in both the
-app and the tests (`docs/rules/testing.md`).
+app and the tests (`docs/rules/build-and-checks.md`).
 
 Comments and strings are not read. `scripts/build.sh --test` runs this before the build. Pass a
 repository folder to check another checkout. Exit status 1 lists each problem as `file:line: ...`.

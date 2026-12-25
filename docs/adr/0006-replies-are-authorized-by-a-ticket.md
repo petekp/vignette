@@ -11,4 +11,4 @@ Acceptance and publication are separate states. An accepted reply's file name is
 hidden from every listing until its record says it is published, so an interrupted import never
 shows half a reply.
 
-Sources: `docs/closed-agent-loop-implementation-2026-09-20.md`, commit 7761ea9.
+Sources: commit 7761ea9.

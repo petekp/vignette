@@ -9,20 +9,22 @@ extension LiveNotePopover {
     static let promptClosing: Duration = .seconds(1)
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        let isRepeat = keyUnderWay?.isARepeat ?? false
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
             // Held down, Return would go on to the pins after this one, and send them.
-            let isRepeat = NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false
-            if !isRepeat { onReturn?(false) }
+            if !isRepeat { returnInMessage() }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            onEscape?()
+            if !search.command(.escape, isRepeat: isRepeat) { onEscape?() }
             return true
+        case #selector(NSResponder.moveUp(_:)):
+            return search.command(.up, isRepeat: isRepeat)
         case #selector(NSResponder.moveDown(_:)):
-            showTargets()
+            if !search.command(.down, isRepeat: isRepeat) { showTargets() }
             return true
         case #selector(NSResponder.insertTab(_:)):
-            step(backward: false)
+            if !search.command(.tab, isRepeat: isRepeat) { step(backward: false) }
             return true
         case #selector(NSResponder.insertBacktab(_:)):
             step(backward: true)
@@ -30,6 +32,35 @@ extension LiveNotePopover {
         default:
             return false
         }
+    }
+
+    /// The key down that the field is answering now. NSApp's current event is another while `take` hands one on.
+    var keyUnderWay: NSEvent? {
+        let event = keyHandedOn ?? NSApp.currentEvent
+        return event?.type == .keyDown ? event : nil
+    }
+
+    /// Takes `key`, typed before the note had the keys, as NSApplication hands one on.
+    func take(_ key: NSEvent) {
+        guard let window = content.window, !waitsBehindReturn(key) else { return }
+        keyHandedOn = key
+        defer { keyHandedOn = nil }
+        // The list reads its keys from the app's queue while it is up.
+        if menuOpen {
+            NSApp.postEvent(key, atStart: false)
+            return
+        }
+        let isRepeatedReturn = key.type == .keyDown && key.isARepeat && [36, 76].contains(key.keyCode)
+        if isRepeatedReturn { return }
+        let mayBeShortcut = key.type == .keyDown && key.modifierFlags.contains(.command)
+        guard mayBeShortcut else { return window.sendEvent(key) }
+        if window.performKeyEquivalent(with: key) || NSApp.mainMenu?.performKeyEquivalent(with: key) == true { return }
+        // ⌘← and ⌘⌫ are no key equivalents but the field's key bindings, which AppKit looks up for no event made from a CGEvent.
+        let rebuilt = NSEvent.keyEvent(
+            with: key.type, location: .zero, modifierFlags: key.modifierFlags, timestamp: key.timestamp, windowNumber: window.windowNumber,
+            context: nil, characters: key.characters ?? "", charactersIgnoringModifiers: key.charactersIgnoringModifiers ?? "",
+            isARepeat: key.isARepeat, keyCode: key.keyCode)
+        window.sendEvent(rebuilt ?? key)
     }
 
     /// The keys went to a prompt of macOS's own, which comes up over the person's app. Once the

@@ -22,8 +22,7 @@ for a comment that goes to an agent session as it is posted are in
 | The offer on a box just drawn, its tooltip and its VoiceOver action (`EditorView.makeCommentLabel`) | Make it a comment |
 | A pin's row in a cluster's or the Comment tool's menu, to VoiceOver (`EditorView.pinListItem`) | Pin 3, area, 2 comments: *first comment* |
 | The Comment tool with pins: its tooltip, its value and action to VoiceOver (`ToolbarView.toolTip`, `pinsValue`) | Comment (C). Press again or hold for the pin list; 3 pins; 3 pins, 1 resolved; Show pins |
-| The card a pin opens under the pointer, its writer (`PinHoverCard.Words`) | You; Claude, the agent's name capitalized; An agent |
-| Beside the writer | 1 min. ago, in `RelativeDateTimeFormatter`'s abbreviated style; nothing for a comment that kept no time |
+| On the card a pin opens under the pointer, beside the writer (`PinHoverCard.Words`) | 1 min. ago, in `RelativeDateTimeFormatter`'s abbreviated style; nothing for a comment that kept no time |
 | Under the first comment's first line, on a pin with replies | 1 reply from Claude; 2 replies from you; 3 replies, from more than one writer |
 | After the replies, on a resolved pin | Resolved by Claude; Resolved by you |
 | The ✓ on an open pin's first comment, its tooltip (`ResolveAction`) | Resolve pin. It turns grey and is left out of copies and Send.; Post your reply and resolve the pin, while the field holds words |

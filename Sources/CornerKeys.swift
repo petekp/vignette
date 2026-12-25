@@ -2,7 +2,6 @@ import AppKit
 
 /// Floating, non-activating panel. It can take key focus for the recent stack without activating
 /// Vignette, so the app you are working in keeps its menu bar and gets focus back when we close.
-/// Only `CornerKeys` lets it take the keys.
 @MainActor
 final class ThumbnailPanel: NSPanel {
     fileprivate(set) var acceptsKeys = false
@@ -109,8 +108,8 @@ final class CornerKeys {
             if !effects.isEmpty || presentation.mode != old.mode {
                 Log.write("[corner] \(event) -> \(presentation.mode) effects=\(effects.map { "\($0)" }.joined(separator: " "))")
             }
-            // The rule holds by construction: the backdrop and the watch for a click outside go
-            // with the stack, whatever event made or ended it.
+            // The backdrop and the watch for a click outside go with the stack, whatever event made
+            // or ended it.
             if presentation.isStack != old.isStack {
                 if presentation.isStack {
                     backdrop.show(on: screen(), below: panel)

@@ -1,10 +1,5 @@
 import XCTest
 
-/// Random sequences of inputs against the editor's core, checked after every input: no mark lies
-/// outside the image, one Cmd+Z undoes exactly one step and puts back its marks and selection, redo
-/// brings both back, Esc during a gesture restores the drawing exactly, and a change that leaves the
-/// marks as they were adds no undo step. A failure names its seed and the inputs that led to it, so
-/// it can be replayed.
 final class EditorCoreSequenceTests: XCTestCase {
     func testRandomSequencesKeepTheInvariants() {
         for seed in 0..<250 {
@@ -26,17 +21,11 @@ struct SequenceRun {
     var buttonDown = false
     var copied: CopiedItems?
     var queued: Core.Input?
-    /// What each undo depth holds, as far as redo reaches.
     var states: [Depth] = []
-    /// The drawing and the selection a gesture began from, which Esc must put back.
     var gestureStart: (drawing: Drawing, selection: Set<Mark.ID>)?
-    /// The selection when the open gesture's changes or typing session began: what undoing its step puts back.
     var editSelection: Set<Mark.ID>?
-    /// The text being typed as the session found it, nil for one the session made.
     var typingOrigin: (id: Mark.ID, mark: Mark?)?
 
-    /// The marks at one undo depth, without their colours, and the selection undo and redo put back
-    /// around the step that reached it, where the sequence can tell.
     struct Depth {
         var marks: [Mark]
         var selectionBefore: Set<Mark.ID>?
@@ -74,14 +63,12 @@ struct SequenceRun {
         .open(drawing, style: .standard, metrics: .standard, markStyle: .standard)
     }
 
-    /// Opens `drawing` outside the sequence, as the host does after a park.
     mutating func reopen(_ drawing: Drawing) {
         let effects = core.reduce(Self.open(drawing))
         trace.append("open \(drawing.pixels.width)x\(drawing.pixels.height)@\(drawing.pointScale) marks=\(drawing.marks.count) -> \(EditorCoreTrace.describe(effects))")
         opened()
     }
 
-    /// A drawing just opened: history starts again.
     mutating func opened() {
         states = [Depth(marks: core.drawing.marks)]
         gestureStart = nil
@@ -93,8 +80,6 @@ struct SequenceRun {
     mutating func nextInput() -> Core.Input {
         clock += Double.random(in: 0.02...0.4, using: &rng)
         let modifiers = randomModifiers()
-        // What can arrive at any time: the host's calls, agents' marks, a paste, and a pointer the
-        // view reports out of order.
         if Int.random(in: 0..<(core.typing == nil ? 14 : 5), using: &rng) == 0 {
             switch Int.random(in: 0..<10, using: &rng) {
             case 0, 1: return .agentMarks((0..<Int.random(in: 1...3, using: &rng)).map { _ in randomMark(in: core.drawing.pixels, agent: true) })
@@ -131,7 +116,6 @@ struct SequenceRun {
                 return .typingChanged(words())
             }
         }
-        // Right after an undo, often redo, so redo is checked as often as undo is.
         if core.canRedo, Int.random(in: 0..<4, using: &rng) == 0 { return .keyDown(.character("z"), [.command, .shift], isRepeat: false) }
         switch Int.random(in: 0..<40, using: &rng) {
         case 0..<10: return press(modifiers)
@@ -183,7 +167,6 @@ struct SequenceRun {
         return modifiers
     }
 
-    /// A point worth pressing: on or near a mark, a handle or a dot, or anywhere, a little past the image included.
     mutating func point() -> CGPoint {
         let geometry = core.geometry
         let jitter = CGFloat.random(in: -8...8, using: &rng) / core.zoom
@@ -281,10 +264,8 @@ struct SequenceRun {
         if let problem = checkShape() { return problem }
         if let problem = checkUndo(input, before: before) { return problem }
         noteEdits(input, before: before)
-        // Agents' marks that join mid-gesture stay when Esc puts the gesture back.
         if case .agentMarks = input, core.gesture != nil, gestureStart != nil { gestureStart?.drawing = core.drawingForHost }
 
-        // Esc during a gesture restores the drawing exactly.
         if case .keyDown(.escape, _, _) = input, before.gesture != nil, before.typing == nil, let start = gestureStart {
             if core.drawing != start.drawing { return "Esc did not restore the drawing" }
             if core.selection != start.selection { return "Esc did not restore the selection" }
@@ -341,17 +322,14 @@ struct SequenceRun {
         if d1 == d0 {
             guard settled, marks != states[d1].marks else { return nil }
             guard nudge else { return "the marks changed without an undo step" }
-            // The nudges of one held arrow key are one step.
             states[d1].marks = marks
             states[d1].selectionAfter = core.selection
             return nil
         }
         if nudge, settled, d1 == d0 - 1 {
-            // A hold that nudged the marks back to where it began leaves no step.
             return marks == states[d1].marks ? nil : "a nudge that cancelled out did not put the marks back"
         }
         if d1 == d0 + 2, paste, before.typing != nil, settled {
-            // The paste ended the typing, its own step, then added its marks as another.
             let typed = core.drawing.marks.filter { mark in before.drawing.marks.contains { $0.id == mark.id } }
             if typed == states[d0].marks { return "a typing session that changed nothing added a step" }
             states = Array(states.prefix(d0 + 1)) + [Depth(marks: typed, selectionBefore: editSelection), Depth(marks: marks, selectionAfter: core.selection)]
@@ -360,23 +338,18 @@ struct SequenceRun {
         guard d1 == d0 + 1 else { return "the undo depth went from \(d0) to \(d1)" }
         let step: Depth
         if case .agentMarks = input {
-            // Agents' marks join as a step of their own while a gesture or a typing session goes on,
-            // so the step holds the marks with what those have changed so far put back.
             step = Depth(marks: joined(), selectionBefore: before.selection, selectionAfter: core.selection)
         } else if settled {
             let selectionBefore: Set<Mark.ID>?
             if settledBefore {
                 selectionBefore = before.selection
             } else if paste {
-                // The paste put a gesture back before adding its marks. Mid-typing the one step may be
-                // the typing's or the paste's, so the selection goes unchecked.
                 selectionBefore = before.gesture?.press.selectionBefore
             } else {
                 selectionBefore = editSelection
             }
             step = Depth(marks: marks, selectionBefore: selectionBefore, selectionAfter: core.selection)
         } else if before.typing != nil {
-            // A press that ends typing commits it and starts something new in the same input.
             step = Depth(marks: core.drawing.marks, selectionBefore: editSelection)
         } else if before.gesture != nil, case .pointerPressed = input {
             step = Depth(marks: core.drawing.marks, selectionBefore: editSelection)
@@ -388,13 +361,11 @@ struct SequenceRun {
         return nil
     }
 
-    /// The marks with the open gesture's or typing session's changes put back.
     func joined() -> [Mark] {
         guard let typing = core.typing, let origin = typingOrigin, origin.id == typing.id else { return core.drawingForHost.marks }
         return core.drawing.marks.compactMap { $0.id == origin.id ? origin.mark : $0 }
     }
 
-    /// Notes when a gesture starts changing marks or a typing session starts, and the selection then.
     mutating func noteEdits(_ input: Core.Input, before: Core) {
         if before.gesture?.phase == .pressed, let phase = core.gesture?.phase {
             switch phase {
@@ -404,14 +375,12 @@ struct SequenceRun {
         }
         if let typing = core.typing, typing.id != before.typing?.id {
             var base = before.selection
-            // A press puts back a gesture it cuts short, selection and all, before it starts typing.
             if case .pointerPressed = input, let gesture = before.gesture { base = gesture.press.selectionBefore }
             editSelection = base.intersection(core.drawing.marks.map(\.id))
             typingOrigin = (typing.id, before.mark(typing.id) == nil ? nil : core.mark(typing.id))
         }
     }
 
-    /// What reading `drawing` back from its file would refuse, or nil.
     static func invalid(_ drawing: Drawing) -> String? {
         guard let data = try? drawing.encoded(),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

@@ -14,7 +14,6 @@ struct DrawingStore: Sendable {
         self.log = log
     }
 
-    /// Why a drawing was not written.
     enum Refusal: Error, CustomStringConvertible {
         case newerVersion(Int)
         case incomplete(String)
@@ -207,8 +206,8 @@ struct DrawingStore: Sendable {
 
     /// Writes `message` into the file of `drawing`'s screenshot, with `history`, which ends at
     /// `drawing`'s marks, pins and `message`, and leaves its stored marks and pins as they are. With no file
-    /// that fits the image, a file with no marks and no pins holds the message; with no mark, no pin and
-    /// no message the file goes.
+    /// that fits the image, a file with no marks and no pins holds the message; with no mark, no pin, no
+    /// piece number and no message the file goes.
     /// Answers whether the file holds a message now. Throws like `write`.
     @discardableResult
     func writeMessage(_ message: String, for drawing: Drawing, history: EditorHistory = EditorHistory()) throws -> Bool {

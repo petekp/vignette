@@ -10,7 +10,6 @@ struct StackView: View {
     @ObservedObject var model: StackModel
     @ObservedObject private var settings = Settings.shared
 
-    /// The layout at the stack's current width; `StackLayout.current` is the same at rest.
     private var layout: StackLayout { StackLayout.current.at(widthScale: model.widthScale) }
 
     var body: some View {
@@ -33,9 +32,6 @@ struct StackView: View {
             column.offset(x: model.swipe)
             if let strip = stripPlacement {
                 let reveal = layout.stripReveal(rows: StackLayout.stripRows)
-                // The strip's box is always the grown width, with the strip against its
-                // trailing edge, so the right edge sits where the placement put it whether the
-                // labels are out or not and the growth goes left, away from the cards.
                 SelectionStrip(cards: model.drawnSelection(), size: strip.size, reveal: reveal,
                                ui: layout.ui, motion: settings.motionScale, builtRows: model.selectionEntrance?.rows ?? .max, model: model)
                     .equatable()
@@ -92,7 +88,6 @@ struct StackView: View {
                           liftLeft: model.liftLeft, widthScale: model.widthScale)
         .offset(y: model.scroll)
         .padding(inset)
-        // The Dock's room, so the newest card rests above the Dock rather than on it.
         .padding(.bottom, safeBottom)
         // Trailing, not centered: a lone card narrower than the widest must rest where the stack will put it.
         // As tall as the panel, which shrinks only once the cards have moved: a top edge that moved with
@@ -133,16 +128,14 @@ private struct DrawnLift: ViewModifier, Animatable {
     func body(content: Content) -> some View { content.offset(y: left.drawn(lift)) }
 }
 
-/// Buttons that react to hover and press with a small scale, so they feel physical.
 struct TactileButtonStyle: ButtonStyle {
     enum Shape { case circle, rounded, capsule }
     let shape: Shape
     /// Where the hover scale grows from. A button that grows a label to the right scales from its
     /// leading edge, so the two motions pull the same way.
     var anchor: UnitPoint = .center
-    /// 1 for the strip's rows, where the label coming out is the hover and a scale on top of it
-    /// would stretch the label and move the icon out from under the cursor. A card's Copy keeps the
-    /// scale and anchors it to its leading edge, so the scale and the label pull the same way.
+    /// 1 for the strip's rows, where a scale would stretch the label and move the icon out from
+    /// under the cursor.
     var hoverScale: CGFloat = 1.08
     /// Room the label is padded by so that presses around the button reach it (`hitSlop` on the
     /// buttons below). The hover fill stays on the button itself.
@@ -218,8 +211,8 @@ struct CopiedOverlay: View {
 /// A label beside an icon, out while `revealed`, with its shortcut after it. The width and the
 /// opacity are animated from that one bool by whatever animation the caller puts around it; the
 /// label is never inserted or removed, because a removal transition starts again from nothing and
-/// jumps when the cursor leaves halfway. `width` is the room `stripReveal` measured; `box` is the
-/// part of it the text sits in, the same for every row, so the shortcuts line up in a column.
+/// jumps when the cursor leaves halfway. `box` is the part of `width`
+/// the text sits in, the same for every row, so the shortcuts line up in a column.
 struct RevealedLabel: View {
     let text: String
     var shortcut: String = ""
@@ -235,7 +228,6 @@ struct RevealedLabel: View {
             Text(text).font(.system(size: size, weight: .semibold))
             if !shortcut.isEmpty {
                 Spacer(minLength: StackLayout.stripShortcutGap)
-                // Dimmer than the label: the name is what you read, the keys are what you use.
                 Text(shortcut).font(.system(size: size, weight: .semibold)).opacity(0.55)
             }
         }

@@ -1,7 +1,7 @@
 import AppKit
 
 /// A line that says what live ink needs, drawn beside the pointer while the chord is held: the
-/// overlay adds it, and it fades in and out with `Settings.motionUI`'s scale.
+/// overlay adds it.
 @MainActor
 final class LiveNotice: NSView {
     /// How long the notice stays up, before its fade-out.

@@ -1,8 +1,6 @@
 import AppKit
 import ImageIO
 
-// MARK: - A full rendering
-
 extension PixelSize {
     /// The size an image file's header gives, turned by its orientation flag: the size as displayed.
     init?(imageProperties properties: [CFString: Any]) {

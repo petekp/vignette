@@ -13,4 +13,4 @@ An effect can answer inside the event that asked for it, as the editor's park do
 therefore pass through one hold that runs an event arriving mid-handling right after the current
 one, so each machine sees its events in order.
 
-Sources: commits fd012b0, 1ee1067, 4c4a541 and 6e0baf2, `docs/annotation-run-2026-10-01.md`.
+Sources: commits fd012b0, 1ee1067, 4c4a541 and 6e0baf2.

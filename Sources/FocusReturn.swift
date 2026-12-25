@@ -12,8 +12,8 @@ final class FocusReturn {
     /// When `restore` last handed the keys to `previousApp`, in seconds of system uptime. The app's
     /// activation follows, and tells nobody it was not the person's.
     private(set) var handedBackAt: TimeInterval?
-    /// Vignette's own titled window (Settings, setup, the tweaks) that was key when the stack or the
-    /// annotator came up. Closing those goes back to it; going to another app forgets it.
+    /// Vignette's own titled window (Settings, setup, the tweaks) that was key when `sessionStarting` ran.
+    /// `restore` goes back to it; going to another app forgets it.
     private weak var ownWindow: NSWindow?
     private var observer: Any?
     /// Posted just before `restore` hands the keys to the app that is the notification's object.
@@ -41,8 +41,7 @@ final class FocusReturn {
         }
     }
 
-    /// The stack, the annotator or setup's demo note is coming up. Called before it can take the keys,
-    /// while the window the person was in is still key.
+    /// Called before a panel can take the keys, while the window the person was in is still key.
     func sessionStarting() {
         guard NSApp.isActive, let window = NSApp.keyWindow, window.styleMask.contains(.titled) else { return }
         ownWindow = window

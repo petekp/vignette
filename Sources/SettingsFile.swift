@@ -23,7 +23,8 @@ extension Settings {
 
     /// Reads, migrates, validates, and repairs the file at `url`. A missing file is created from
     /// Apple's current values. An invalid file is set aside as `<name>.invalid`, never overwritten,
-    /// and replaced by the same first-run defaults. A file from a newer version is used read-only.
+    /// and replaced by the defaults with Apple's current values. A file from a newer version is used read-only. A
+    /// file that is there but cannot be read is left alone, and the launch runs on defaults without writing.
     static func bootstrap(at url: URL) -> Bootstrap {
         switch load(url) {
         case .loaded(var loaded):
@@ -55,7 +56,7 @@ extension Settings {
             d.appleOriginal = AppleOriginal.capture()
             // Installing Vignette is choosing what happens after a capture, so the one Apple
             // behavior it replaces goes off here. Apple's thumbnail withholds the file for about
-            // 5.6 seconds (docs/replacing-apple-capture-2026-09-22.md), which makes copy on capture
+            // 5.6 seconds, which makes copy on capture
             // paste what was on the clipboard before. `appleOriginal` above holds the way back.
             d.appleThumbnail = false
             // With Apple's thumbnail off, a restart that does not bring Vignette back leaves every
@@ -68,8 +69,7 @@ extension Settings {
                 boot.written = raw
                 boot.log.append("created \(url.path)")
             } catch {
-                // A `~/.config` that belongs to root is common on developer Macs. Without this, every
-                // launch would find no file and start over as a first launch.
+                // A `~/.config` that belongs to root is common on developer Macs.
                 let folder = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
                 boot.readOnly = true
                 boot.readOnlyReason = "\(folder) cannot be written"
@@ -77,6 +77,17 @@ extension Settings {
                 boot.notice = Notice(title: "Settings can't be saved",
                                      detail: "Vignette can't write to \(folder). Changes last until it quits.")
             }
+            return boot
+        case .unreadable(let reason):
+            var d = SettingsData.fromSystem()
+            // The file's wish is unknown, and the launch would unregister the login item for `false`.
+            d.launchAtLogin = LoginItem.isRegistered
+            var boot = Bootstrap(data: d)
+            boot.readOnly = true
+            boot.readOnlyReason = "\(url.lastPathComponent) could not be read at launch"
+            boot.log.append("error settings-unreadable \(url.path): \(reason); running on defaults without writing")
+            boot.notice = Notice(title: "settings.json could not be opened",
+                                 detail: "Vignette is using the default settings and left your file as it was. Changes last until it quits. Open Vignette again once the file can be read.")
             return boot
         case .invalid(let reason):
             let aside = url.appendingPathExtension("invalid")
@@ -104,6 +115,7 @@ extension Settings {
 
     enum Load {
         case missing
+        case unreadable(String)
         case invalid(String)
         case loaded(Loaded)
     }
@@ -115,13 +127,18 @@ extension Settings {
     }
 
     /// Reads the file over the defaults, so missing keys (including whole sections) keep their
-    /// defaults. Distinguishes a missing file from one that does not parse.
+    /// defaults. Distinguishes a missing file from one that cannot be read and one that does not parse.
     static func load(_ url: URL) -> Load {
-        guard let raw = try? Data(contentsOf: url) else { return .missing }
-        return parse(raw)
+        do {
+            return parse(try Data(contentsOf: url))
+        } catch CocoaError.fileReadNoSuchFile {
+            return .missing
+        } catch {
+            return .unreadable(error.localizedDescription)
+        }
     }
 
-    /// Reads the file's bytes over the defaults, as `load` does once it has them. Never answers `.missing`.
+    /// Reads the file's bytes over the defaults, as `load` does once it has them. Never answers `.missing` or `.unreadable`.
     nonisolated static func parse(_ raw: Data) -> Load {
         do {
             guard let fromFile = try JSONSerialization.jsonObject(with: raw) as? [String: Any] else {

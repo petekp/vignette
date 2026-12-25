@@ -10,7 +10,7 @@ guard args.count == 3, let scale = Double(args[2]) else {
     exit(2)
 }
 
-// The window's size and the icons' centres, in points, matching release.sh. Finder's bounds include
+// The window's size and the icons' centres, in points. Finder's bounds include
 // the title bar, so the image runs past the bottom of the content and is cut there. Finder draws a
 // background picture over white, with dark labels, in dark mode too (macOS 15), so one image serves.
 let size = CGSize(width: 600, height: 360)
@@ -31,7 +31,6 @@ let start = CGPoint(x: appCenter.x + iconSize / 2 + 14, y: appCenter.y)
 let end = CGPoint(x: applicationsCenter.x - iconSize / 2 - 12, y: applicationsCenter.y)
 let span = end.x - start.x
 let loops = 2.0
-// The loops take the middle of the path; the stretches either side stay straight.
 let loopsFrom: CGFloat = 0.14, loopsTo: CGFloat = 0.86
 // The loops' horizontal swing has to beat the line's speed for the path to cross itself.
 let swing: CGFloat = 27
@@ -51,13 +50,12 @@ func point(_ t: CGFloat) -> CGPoint {
 let steps = 400
 let points = (0...steps).map { point(CGFloat($0) / CGFloat(steps)) }
 
-// The body stops where the head begins, so the round cap never shows past the head's sides.
+// The body stops inside the head, so the round cap never shows past the head's sides.
 var bodyEnd = points.count - 1
 while bodyEnd > 0, hypot(points[bodyEnd].x - end.x, points[bodyEnd].y - end.y) < headLength * 0.6 { bodyEnd -= 1 }
 let body = CGMutablePath()
 body.addLines(between: Array(points[0...bodyEnd]))
 
-// The head points along the path's last stretch.
 let back = points[max(0, points.count - 1 - steps / 40)]
 let angle = atan2(end.y - back.y, end.x - back.x)
 let tip = CGPoint(x: end.x, y: end.y)

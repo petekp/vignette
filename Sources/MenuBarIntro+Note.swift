@@ -41,7 +41,6 @@ struct MenuBarIntroNote: View {
     }
 }
 
-/// A key as it looks on the keyboard, inline in a sentence: its symbol beside its name.
 private struct Keycap: View {
     let symbol: String?
     let label: String

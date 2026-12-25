@@ -9,7 +9,6 @@ final class AnnotatorTransitionTests: XCTestCase {
     // MARK: Fixed seeds
 
     func testRapidSwapRaceSerializesParks() {
-        // Finding 3: annotate 1, then 2 and 3 before the park of 1 completes.
         var t = T()
         XCTAssertEqual(t.reduce(.annotate(one)), [.prepare(one)])
         XCTAssertEqual(t.reduce(.shown(one)), [.show])
@@ -63,8 +62,6 @@ final class AnnotatorTransitionTests: XCTestCase {
     }
 
     func testDismissingDuringTheFlightStillParks() {
-        // The panel aims the flight offscreen before this arrives, so the card stays in the layer
-        // until the park answers rather than being dropped mid-slide.
         var t = T()
         _ = t.reduce(.annotate(a))
         XCTAssertEqual(t.reduce(.dismiss), [.park(a)])
@@ -72,7 +69,6 @@ final class AnnotatorTransitionTests: XCTestCase {
     }
 
     func testNewShotDuringALoneAnnotationJoinsInsteadOfClosing() {
-        // Finding 4.
         var t = T()
         _ = t.reduce(.annotate(a))
         _ = t.reduce(.shown(a))
@@ -164,11 +160,6 @@ final class AnnotatorTransitionTests: XCTestCase {
 
     // MARK: Random sequences
 
-    /// Plays random events against the reducer with an environment that answers `park` with
-    /// `parked` and `prepare` with `shown` after a random delay, and checks the invariants. A delay
-    /// of 0 is an answer in the same turn: it arrives while its event is still being handled, and
-    /// `EventHold` runs it right after, before anything else, as `ThumbnailController` does. Late
-    /// answers for openings that have gone are part of the mix.
     func testRandomSequencesKeepTheInvariants() {
         let keys: [ScreenshotKey] = ["a", "b", "c"]
         var sameTurn = 0
@@ -182,7 +173,6 @@ final class AnnotatorTransitionTests: XCTestCase {
             var trace: [String] = []
             let hold = EventHold<T.Event>()
             for step in 0..<40 {
-                // Deliver environment answers whose time has come.
                 let due = pending.filter { $0.due <= step }
                 pending.removeAll { $0.due <= step }
                 var events = due.map(\.event)
@@ -203,8 +193,6 @@ final class AnnotatorTransitionTests: XCTestCase {
                 }
                 for sent in events {
                     hold.send(sent) { event in
-                        // When the environment answers an effect: in a later step, or in this
-                        // one, which the hold runs right after the event being handled.
                         func answer(_ answer: T.Event) {
                             let delay = Int.random(in: 0...3, using: &rng)
                             if delay == 0 { hold.send(answer) { _ in XCTFail("a held event runs in the loop that holds it") }; sameTurn += 1 }
@@ -247,7 +235,6 @@ final class AnnotatorTransitionTests: XCTestCase {
                 }
                 if case .annotating(let k) = t.phase { XCTAssertEqual(prepared, k, "annotating implies the image is loaded (seed \(seed))") }
             }
-            // Drain: a dismiss followed by every pending answer ends idle with nothing loaded.
             _ = t.reduce(.dismiss)
             for _ in 0..<6 {
                 for answer in pending.map(\.event) { _ = t.reduce(answer) }
@@ -260,7 +247,6 @@ final class AnnotatorTransitionTests: XCTestCase {
     }
 }
 
-/// A tiny deterministic generator so failures name a seed.
 struct SeededGenerator: RandomNumberGenerator {
     private var state: UInt64
     init(seed: UInt64) { state = seed &+ 0x9E3779B97F4A7C15 }

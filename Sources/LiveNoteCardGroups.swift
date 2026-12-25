@@ -72,7 +72,8 @@ struct NoteCardGroups: Equatable {
 
     var isWatchingAny: Bool { entries.values.contains { $0.wait.isWatching } }
 
-    /// Every list the answer holds is in send order, whatever order the input lists requests in.
+    /// Every list the answer holds is in send order, whatever order the input lists requests in, except
+    /// that `makeResultCard` puts the card's maker first.
     mutating func handle(_ input: Input, at now: Date) -> [Action] {
         var actions: [Action] = []
         switch input {
@@ -104,8 +105,6 @@ struct NoteCardGroups: Equatable {
             actions = step(request, .answer, at: now)
 
         case .turns(let readings):
-            // Notes that end in one `.turns` input on an equal window share a look; one that ends in
-            // a later input gets a look of its own.
             var looks: [SessionWindow: [String]] = [:]
             var windows: [SessionWindow] = []
             let known = readings.compactMap { reading in entries[reading.request].map { (reading, $0.sequence) } }
@@ -139,9 +138,7 @@ struct NoteCardGroups: Equatable {
                 let outcome: NoteCardWait.LookOutcome = replied.contains(id) ? .replied : (changedMember != nil && members.contains(id) ? answered : .noCard)
                 done += step(id, .lookedAgain(outcome), at: now)
             }
-            // The card is asked for before any Done notice.
             if let maker { actions.append(.makeResultCard(for: [maker] + members.filter { $0 != maker })) }
-            // A card that comes up says it for every note it answers, so those say Done in place.
             actions += Self.sayingDoneOnce(done, quietlyAll: maker != nil)
 
         case .cardFailed(let requests):

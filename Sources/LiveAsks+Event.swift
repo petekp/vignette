@@ -5,7 +5,7 @@ extension LiveAsks {
     enum Event: Equatable {
         /// The person placed a pin: it is the note's ink.
         case drew(Mark.ID)
-        /// The marks were taken off the screen: picked, a step or a focus stop done, the
+        /// The marks were taken off the screen: a step or a focus stop done, the
         /// marks of a display unplugged, or anything else that leaves. Each loses its roles and its
         /// finish. The asks, and the marks they are about, stay as they are, but an answer with no
         /// marks left ends.
@@ -13,7 +13,7 @@ extension LiveAsks {
         /// The marks went with their window. They keep their finish, and are no longer the note's ink.
         case windowGone(Set<Mark.ID>)
         /// Something came back for ask `for`, late or not. Unless that ask is under way, it changes
-        /// nothing and answers no effects.
+        /// nothing and answers no effects, but for a stopped ask's note stored late.
         case arrived(Arrival, for: Ask.ID)
 
         /// The responder was sent the picture of ask `for`, or none since it has it already.
@@ -22,7 +22,8 @@ extension LiveAsks {
         // What LiveInk drew for ask `for`, in the turn its packet, reply or answer was taken.
 
         /// The note the person asked in became the conversation: the reply, with no words yet, under
-        /// their question, which carries the thinking light and takes the answer's words.
+        /// their question, which carries the thinking light and takes the answer's words. Or the reply that
+        /// says why an ask with no conversation failed (`Effect.say`).
         case conversed(Mark, for: Ask.ID)
         case streamed(Mark, for: Ask.ID)
         /// The answer was drawn: its reply, and of its other marks those `shown` now. The next ask
@@ -32,9 +33,8 @@ extension LiveAsks {
         /// Reply's field closed with `words` in it, on the panel made for `reply`.
         case drafted(String, reply: Mark.ID?)
 
-        /// A reply was drawn again: to hang from a focus stop, or saying why in its header.
         case replyRedrawn(Mark)
-        /// More of ask `for`'s answer, or its failure's note, came on the screen.
+        /// More of ask `for`'s answer came on the screen.
         case answerShown(Set<Mark.ID>, for: Ask.ID)
         /// The × or the Esc that closes an answer or a failure, or the × on an ask to a session that Esc
         /// can't stop (`isCancellable`). It finishes the answer's marks, and the marks the ask is about, removed or

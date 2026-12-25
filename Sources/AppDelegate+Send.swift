@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: Send and Reply from the annotator
-
 extension AppDelegate {
     func wireAnnotatorSend() {
         annotator.onSend = { [weak self] shot, drawing, destination, title, message, picked in
@@ -14,8 +12,6 @@ extension AppDelegate {
     /// Send, from the annotator's toolbar. The drawing is rendered without closing anything; the
     /// image leaves the editor only once that rendering and the request are stored, so a failure
     /// anywhere before then leaves the drawing exactly where the hand left it.
-    /// The button shows the send from the press until the bar leaves, and says "Not sent" when it
-    /// fails before the request is stored, since the drawing is still in the editor then.
     ///
     /// A Reply to the agent's own image, with the drawing exactly as the agent sent it, sends the
     /// person's words and no picture: the agent has it (`ScreenshotRequests.Picture.unchanged`).
@@ -153,8 +149,6 @@ extension AppDelegate {
         }
     }
 
-    /// A card's tab reads where its screenshot came from and whether Codex still holds its last send
-    /// in a queue, and a queued send's later changes reach the card.
     func connectSendsToCards() {
         thumbnail.origin = { [unowned self] in requests.origin(of: $0) }
         folderWrites.callbacks.senderName = { [weak self] address, answer in self?.sessions.senderName(of: address, answer) }

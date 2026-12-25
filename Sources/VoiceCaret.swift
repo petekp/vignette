@@ -61,14 +61,12 @@ struct VoiceCaret {
         lineTop = edge.lineTop
     }
 
-    /// The bars have folded away.
     var isFolded: Bool { (folded ?? 0) >= 1 }
 
-    /// Begins folding into the caret.
     mutating func fold() { if folded == nil { folded = 0 } }
 
-    /// Moves it on by `seconds`, with the words ending at `edge` and the voice at `level`, 0 to 1. The
-    /// motion scale `motion` slows nothing it follows, but at 0 it is still and folds at once.
+    /// Moves it on by `seconds`, with the words ending at `edge` and the voice at `level`, 0 to 1. With
+    /// `motion` 0 it is still and folds at once.
     mutating func tick(_ seconds: TimeInterval, edge: Edge, level: Float, motion: Double) {
         self.edge = edge
         let step = motion > 0 ? CGFloat(1 - exp(-seconds / (Self.follow * motion))) : 1
@@ -210,7 +208,6 @@ struct VoiceLevels {
         if waiting.count > Self.mostWaiting { waiting.removeFirst(waiting.count - Self.mostWaiting) }
     }
 
-    /// The level `seconds` later.
     mutating func advance(_ seconds: TimeInterval) {
         owed += seconds
         while owed >= Self.step, !waiting.isEmpty {

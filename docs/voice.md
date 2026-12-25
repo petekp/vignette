@@ -1,7 +1,7 @@
 # How Vignette speaks
 
 Every word a person reads in Vignette is clear, short and humble, and it points to what can happen
-next. Pete set this on 2026-10-01. This file holds the rules and the messages written to them, so a
+next. This file holds the rules and the messages written to them, so a
 new message matches the ones already there. Change a message here and in the code together.
 
 ## Rules
@@ -22,16 +22,6 @@ new message matches the ones already there. Change a message here and in the cod
 - **"The log has details."** is how a message points at the log. Use it only when the person can do
   nothing else.
 - **Contractions, and no exclamation marks.** "couldn't", "can't", "isn't".
-- **Draw, not annotate.** Every string a person reads says draw. The names scripts read say
-  annotate (`docs/rules/words.md`).
-- **No toasts.** A message goes on something already on screen, usually the card it is about
-  (`docs/no-toasts-2026-09-30.md`).
-
-## Release notes
-
-Release notes are for people who use Vignette. Give the gist of what they will notice, in a few
-short bullets of one sentence each, as `docs/releasing.md` says. Leave out wording changes, internal
-rework, and how anything works inside.
 
 ## Messages
 
@@ -58,18 +48,17 @@ rework, and how anything works inside.
 | A live ink note whose session waits on the person: a permission prompt or a question in Claude Code, or a question in Codex | Waiting for you | *session* is asking you something in its terminal. / *session* is asking you something in Codex. Button: Show session |
 | A live ink note whose session finished with nothing to show as a result card, or whose window changed while the person was using it | Done in *session* | |
 
-*session* is the session's title as the toolbar or the live ink note showed it when Send was pressed: the herdr tab's label, else the session's name, with a suffix when two sessions share a title. `SessionMenu.cardTitle` decides it. A session that Send starts has no title yet, so the card names its project folder instead. On a card too narrow for the headline, the title stands alone. A title too long even for that is cut in the middle.
+*session* is the session's title as the toolbar or the live ink note showed it when Send was pressed: the herdr tab's label, else the session's name, with a suffix when two sessions share a title. `SessionMenu.cardTitle` decides it. A session that Send starts has no title yet, so the card names its project folder instead.
 
 Pressing Don't send says nothing. The press is the confirmation, the ring and the button go with
-it, and "Not sent" is the headline for a failure, not for a choice. On a queued line the overlay
-goes the same way, and the tab's clock turns to a spinner until Codex has removed the line. A line
-the person deletes in Codex also says nothing, since they did it there.
+it, and "Not sent" is the headline for a failure, not for a choice.
 
 ### The tab on a card (`CardTab`)
 
 | Card | Tab | Folded on a narrow card |
 | --- | --- | --- |
 | An agent pushed it | From *sender*, else From *Agent* ("From an agent" with no name). A card too narrow for From *sender* says From *Agent* | The logo |
+| An agent's card that asks a question | From *sender* · Asks, else From *Agent* · Asks | The logo and a question bubble |
 | A person's screenshot that was sent | Sent to *session* | The logo and a paper plane |
 | A person's screenshot whose line Codex still holds in its queue | Queued for *session*; on hover the clock is a Don't send button whose help is the queued reason | The logo and a clock |
 | An agent's card sent back to the session it came from | From *sender* · Replied, else From *Agent* · Replied | The logo and a check |
@@ -78,9 +67,7 @@ the person deletes in Codex also says nothing, since they did it there.
 
 The editor says the same words, From *sender*, else From *Agent*, in the line above an agent's title, with the logo before them. It never says Replied: the line names who the picture is from.
 
-*session* is the title the send's notice showed, as above. A newer send replaces it. The tab
-names the last send that reached its client: a send that failed, went unconfirmed or was
-cancelled with Don't send leaves the tab as it was.
+*session* is the title the send's notice showed, as above.
 
 ### Why a send did not go (`SubmissionOutcome.reason`)
 
@@ -157,70 +144,14 @@ the editor's own step names come first (the table above).
 | A screenshot opened in the annotator, or another opened in its place | Open Drawing |
 | The annotator closed | Close Drawing |
 
-### The line an agent receives (`ScreenshotRequests.requestLine`)
-
-The line starts "From the user:", for every agent. Then comes the person's message, when there is
-one, and the Vignette part in brackets. "From Vignette:" is fixed, because the skill loads on it.
-The last sentence in the brackets is `sendInstructions` from settings.json.
-
-| When | Vignette part |
-| --- | --- |
-| A drawing | From Vignette: "*folder*/image.png". If a drawing would answer better than words, you can send one back. |
-| Words alone on the agent's own image | From Vignette: about your image "*card*" ("*its title*"), unchanged since you sent it. The reply ticket is "*folder*/ticket.json". If a drawing would answer better than words, you can send one back. |
-
-A drawing with pins puts each pin's words after the message and before the bracket, in number
-order: `Pin 1: remove extra margin. Pin 3: too narrow. / can we pulse it?` A comment's words are
-joined into one line, and one pin's comments are joined with " / ". A full stop follows the message
-and each pin's words when they end in a letter or a digit (`Pin.lineWords`, `Pin.ended`).
-
 ### Settings switches
 
 Their words are in [voice-settings.md](voice-settings.md).
 
 ### Setup's shortcut page, after the hold (`SetupBanter`)
 
-These lines break the rules above on purpose. Pete wrote them on 2026-11-01, and they stay word for
-word. The first hold of the shortcut says line 1, and each later hold says the next line. A hold
-moves the script on only while its line shows on the shortcut page.
-
-| Hold | Words |
-| --- | --- |
-| 1 | You're a quick learner! Think you got it down? |
-| 2 | Amazing, you did it again! |
-| 3 | Sheesh. You're an expert now. |
-| 4 | You're THE expert, now. |
-| 5 | You've done this before, haven't you? |
-| 6 | The ease with which you do it... marvelous. |
-| 7 | Must feel nice to be so good at something. |
-| 8 | Very good. Let's move on shall we? |
-| 9 | Great. |
-| 10 | Nice. |
-| 11 | Hmm. |
-| 12 | I see what you're doing. |
-| 13 | Okay, ha ha. Let's continue on, yeah? |
-| 14 | Yes, you did it again. |
-| 15 | You're trying to get a rise out of me aren't you. |
-| 16 | Let's get a rise out of the ol' setup menu, very funny. |
-| 17 | Picking on a setup menu is an interesting choice. |
-| 18 | ... |
-| 19 | ..... |
-| 20 | What do you want from me? |
-| 21 | Bro. |
-| 22 | C'mon bro. |
-| 23 | BRUH. |
-| 24 | Okay whatever. I'll just wait here. |
-| 25 | ... |
-| 26 | ... |
-| 27 | ... |
-| 28 | Ugh. |
-| 29 | Fine, that's it. |
-| 30 | One more time and I'm pushing the button myself. |
-| 31 | Bye. Then setup goes on to the next page, as Continue would. |
-| Back on the shortcut page | Hi! Welcome to the setup... oh, it's you. |
-| 32 | Dude. No. |
-| 33 | F%@#! |
-| 34 | I'm out. ✌️ |
-| 35 and after | *The setup assistant has peaced out.* In muted italics, and it stays. |
+These lines break the rules above on purpose. Pete wrote them, and they stay word for word. They
+are `SetupBanter.script`.
 
 ### Warnings at the top of the Settings window's General tab
 
@@ -228,6 +159,7 @@ moves the script on only while its line shows on the shortcut page.
 | --- | --- | --- |
 | The last settings write failed and no later one has succeeded (`Settings.notSavedNotice`) | Settings not saved | Vignette couldn't write to *file*. It tries again with your next change. |
 | The file could not be created at launch | Settings can't be saved | Vignette can't write to *folder*. Changes last until it quits. |
+| The file is there and could not be read at launch | settings.json could not be opened | Vignette is using the default settings and left your file as it was. Changes last until it quits. Open Vignette again once the file can be read. |
 | The file did not parse at launch and was set aside | settings.json could not be read | Vignette is using the default settings. Your file was kept as settings.json.invalid. |
 | The file did not parse and could not be set aside | settings.json could not be read | Vignette is using the default settings and will not save changes until the file is fixed. |
 

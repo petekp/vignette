@@ -10,22 +10,20 @@ import QuartzCore
 /// (`Mark.shape`). Core Animation draws it sharp at any scale with nothing redrawn, and a change to it
 /// is a new path, however large the mark.
 ///
-/// A text is a bitmap the renderer draws on a serial queue, because only the renderer draws its
-/// outline. Until a new bitmap arrives the old one stays, scaled, and a text that only moved slides
-/// it; a text new here may show another picture's bitmap of it meanwhile (`adopt`). A bitmap is
-/// shown only if its text is still here, as the same record, and still wants exactly it; after
-/// `park` none is.
+/// A text is a bitmap the renderer draws on a serial queue. Until a new bitmap arrives the old one
+/// stays, scaled, and a text that only moved slides it; a text new here may show another picture's
+/// bitmap of it meanwhile (`adopt`). A bitmap is shown only if its text is still here, as the same
+/// record, and still wants exactly it; after `park` none is.
 @MainActor
 final class MarkLayers {
     /// Where the editor's and the flights' texts are drawn: apart from the renderings of Done, Copy
-    /// Drawing and Send, so a long rendering never delays the screen.
+    /// and Send, so a long rendering never delays the screen.
     nonisolated static let textQueue = DispatchQueue(label: "vignette.editor-texts", qos: .userInteractive)
     /// Where the cards' texts are drawn: apart from the editor's, so a stack of long texts never
     /// delays the one being edited.
     nonisolated static let cardQueue = DispatchQueue(label: "vignette.card-texts", qos: .userInitiated)
     /// Units are image px from the top-left corner, y down; the owner sets its transform.
     let layer = CALayer()
-    /// The image the marks are drawn on.
     let pixels: PixelSize
     /// A text's bitmap has just arrived and shows the text as it is. Called inside the transaction
     /// that put it on its layer, so whatever covered the text can go in the same frame.
@@ -44,9 +42,8 @@ final class MarkLayers {
     var shown: Shown?
     /// The scale and the part of the image of the last `show(_:scale:bound:…)`, for `restyle`.
     private var wholeShow: (scale: CGFloat, bound: CGRect)?
-    /// After `park`, nothing changes.
     private(set) var isParked = false
-    /// A flight's: how its pins change size between its ends, and the zoom it is shown at now.
+    /// A flight's: how its pins change size between its ends.
     var pinGrowth: PinGrowth? {
         didSet {
             guard pinGrowth != oldValue else { return }
@@ -59,7 +56,6 @@ final class MarkLayers {
     var gel: PinGel?
     /// The teardrops of the last `show`, its lone pins' and its clusters', in px, for the gel.
     var pinBodies: [PinBody] = []
-    /// The style of the last `show`.
     private(set) var markStyle: MarkStyle?
     /// The picture's brightness, in image px, which decides whether the gel takes its deep edge.
     var backdrop: LivePacket.Luminance?
@@ -114,8 +110,6 @@ final class MarkLayers {
         let plan: Plan
     }
 
-
-    /// Marks on an image of `pixels`, whose texts are drawn on `queue`, and its pins unless `drawsPins` is false.
     init(pixels: PixelSize, queue: DispatchQueue, drawsPins: Bool = true) {
         self.pixels = pixels
         self.queue = queue
@@ -149,7 +143,7 @@ final class MarkLayers {
     }
 
     /// Marks shown at one scale over a part of the image, a card's or a flight's, shown again in a
-    /// new text style and arrowhead. Each text keeps the bitmap it has until its new one arrives.
+    /// new text style and mark style. Each text keeps the bitmap it has until its new one arrives.
     func restyle(_ style: TextStyle, markStyle: MarkStyle) {
         guard let drawing, let wholeShow else { return }
         show(drawing, scale: wholeShow.scale, bound: wholeShow.bound, style: style, markStyle: markStyle)
@@ -173,7 +167,7 @@ final class MarkLayers {
         showGel(growth: growth, share: gelShare)
     }
 
-    /// The device pixels per point of the screen the marks are on, for the shape layers.
+    /// The device pixels per point of the screen the marks are on.
     func setScale(_ scale: CGFloat) {
         contentsScale = scale
         for record in shapes.values { record.setScale(scale) }
@@ -265,12 +259,11 @@ final class MarkLayers {
             layer.sublayers = layers
         }
         growPins()
-        // The texts in view are drawn first.
         for record in inView + outOfView { schedule(record) }
     }
 
     /// Shows `drawing` with every text drawn whole at `scale` device px to a px, over the part of
-    /// `bound` its letters may touch: the plan for a picture that does not zoom.
+    /// `bound` its note may touch: the plan for a picture that does not zoom.
     func show(_ drawing: Drawing, scale: CGFloat, bound: CGRect, style: TextStyle, markStyle: MarkStyle, adopting sources: [MarkLayers] = []) {
         guard !isParked else { return }
         wholeShow = (scale, bound)

@@ -6,7 +6,6 @@ final class DrawingTests: XCTestCase {
 
     // MARK: The validator
 
-    /// Every refusal a mark from a drawing file or a paste can meet, one case each, named by the field.
     func testAFileMarkThatFailsNamesTheOneThingWrong() {
         let long = String(repeating: "x", count: MarkFields.maxTextLength + 1)
         let cases: [(String, String)] = [
@@ -45,8 +44,6 @@ final class DrawingTests: XCTestCase {
         XCTAssertNoThrow(try Mark(validating: ["type": "text", "x": 1, "y": 1, "text": longest, "size": 1000, "color": "red"]))
     }
 
-    /// One character can carry any number of combining marks, so the character count alone would
-    /// let a single "a" hold megabytes.
     func testATextOverTheByteLimitIsRefusedWhateverItsCharacterCount() {
         let heavy = "a" + String(repeating: "\u{0301}", count: 2_000_000)
         XCTAssertEqual(heavy.count, 1)
@@ -109,7 +106,6 @@ final class DrawingTests: XCTestCase {
         XCTAssertEqual(item["via"] as? [[Double]], [[100, 5.5], [200, 90]])
         XCTAssertNil(item["bend"])
         XCTAssertEqual(try Mark(validating: item).geometry, arrow.geometry)
-        // x, y, x2 and y2 are its ends, which is all a build from before `via` reads.
         XCTAssertEqual([item["x"], item["y"], item["x2"], item["y2"]].map { $0 as? Double }, [10, 20, 300, 80])
     }
 

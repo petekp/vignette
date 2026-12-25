@@ -11,4 +11,4 @@ read-only.
 - Writing every `ui` key, which fixed each install's defaults at its first launch.
 - Per-person overrides of the tuned defaults.
 
-Sources: `docs/prerelease-fixes-2026-09-26.md`, commits 09f2ac1 and a9091fd.
+Sources: commits 09f2ac1 and a9091fd.

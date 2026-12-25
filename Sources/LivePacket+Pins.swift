@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: The person's pins in a packet and on a card
-
 extension LivePacket {
     /// The pins `marks` carry, as a drawing of a capture of `frame` at `scale` pixels a point holds them:
     /// in its pixels, cut to it, with the numbers they show on the screen, and their words as one comment.

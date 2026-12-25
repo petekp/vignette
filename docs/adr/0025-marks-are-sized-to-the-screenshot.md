@@ -6,7 +6,7 @@ times the mark scale, and the file adds `markScale`, left out at 1. The format's
 Every place that draws a mark already converts through `pointScale` alone, so the editor, cards,
 flights, renderings and stitches agree without a change, and an older build that reads a new file
 draws its marks at the new size. A note sized for the whole screen covered a fifth of a 300 by
-200 pt crop's height with one line.
+200 pt crop's height with one line. The default of `ui.smallestNoteText`, 16 px, is about what a model sees of a new note on a full capture of a 14-inch MacBook Pro's screen: 34 px text, resized to 15.4 px.
 
 ## Considered options
 
@@ -17,5 +17,6 @@ draws its marks at the new size. A note sized for the whole screen covered a fif
   reopened on another display or after the rule changed.
 - Raising the format's version. An older build would then refuse every new file instead of drawing
   it at the right size.
+- A `ui.markScalePower` of 1, where a note covers the same share of every image down to the floor. On a 1512 by 982 pt screen, a new note on a 640 by 400 pt crop then reads at about 9.6 pt in the editor, too small to type in comfortably. The default, 0.5, gives 13.2 pt.
 
-Sources: `docs/mark-scale-2026-10-27.md`, commit 570360e.
+Sources: commit 570360e.

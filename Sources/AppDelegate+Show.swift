@@ -1,8 +1,7 @@
 import AppKit
 
 extension AppDelegate {
-    /// The checks every command that names screenshots runs on each file: it is inside the folder,
-    /// and it is not a reply still being imported. Nil when the command may act on it.
+    /// The checks every command that names screenshots runs on each file. Nil when the command may act on it.
     func fileError(_ file: URL) -> (code: CommandError, detail: String)? {
         if let code = Commands.policyError(for: file, watchFolder: watchFolder, debug: settings.data.debug) { return (code, file.path) }
         // A reserved reply is Vignette's own until its import commits: opening it would show

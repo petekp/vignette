@@ -5,7 +5,7 @@ import SwiftUI
 /// the image under them. A click runs `onClick`; dragging past a few points starts a real drag of
 /// `items`, asked for then, so cards can be dropped on chat apps, Finder, or a terminal. The press
 /// becomes the drag (`onDrag`), so the card stays as the press left it while its drag image is out.
-/// The marks are drawn here rather than in an AppKit view of their own because SwiftUI updates
+/// The marks are drawn here rather than in a representable of their own because SwiftUI updates
 /// every AppKit view in the stack on every frame of its animations: a second view per card would
 /// add its update to every frame of a slide-in or a narrowing.
 struct DragSource: NSViewRepresentable {
@@ -196,8 +196,6 @@ final class DragSourceView: NSView, NSDraggingSource {
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
 
-    /// A drop that took the card pours the picture into the release point (`DropLanding`). A drop
-    /// that failed or was cancelled leaves it to macOS, which slides the drag image home.
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
         defer { drag = nil }
         let onCard = window.map { window in

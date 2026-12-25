@@ -35,7 +35,7 @@ extension Pin {
     }
 
     /// This pin inside `image`: a point stopped at the image's edge, and an area moved in where it fits
-    /// and cut to the image where it does not, as a rectangle is. Nil when nothing of an area is inside.
+    /// and cut to the image where it does not, as a rectangle is. Nil when the area is left with no size.
     func placed(in image: PixelSize) -> Pin? {
         var placed = self
         switch place {

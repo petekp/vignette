@@ -9,11 +9,9 @@ extension Drawing {
         var pieceNumbers: [CGRect] = []
     }
 
-    /// A drawing kept by a file that holds a stitch's piece numbers: it is written and swept like one
-    /// with marks, though it draws nothing.
+    /// A stitch's piece numbers alone keep a file, though they draw nothing.
     var isFiled: Bool { !isEmpty || !pieceNumbers.isEmpty }
 
-    /// This new drawing, numbered as `numbering` says.
     func numbered(_ numbering: Numbering?) -> Drawing {
         guard let numbering else { return self }
         var drawing = self

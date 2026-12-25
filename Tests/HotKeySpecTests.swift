@@ -93,7 +93,6 @@ final class HotKeySpecTests: XCTestCase {
         XCTAssertNil(HotKeySpec.parse("double-rshift")?.menuKeyEquivalent)
     }
 
-    /// A Carbon hotkey takes its key from every app, so the recorder must never register one.
     func testTheRecorderRefusesWhatEveryAppOrMacOSUses() {
         func refusal(_ text: String) -> String? {
             guard case let .key(code, mods)? = HotKeySpec.parse(text) else { return "unparsed" }

@@ -3,8 +3,7 @@
 
 `InkClock` draws every pin gel at the start of its refresh. A spring stepping on a display link of its
 own can move, resize or redraw a gel after the clock has drawn it in the same refresh, and the gel then
-shows its old picture at its new place for a frame or more (docs/zoom-start-gap-2026-12-07.md,
-docs/pin-gel-clock-order-2026-12-08.md). A `Tween` passes `ticks: .inkClock` to step at the start of
+shows its old picture at its new place for a frame or more. A `Tween` passes `ticks: .inkClock` to step at the start of
 the clock's refresh instead.
 
 The files checked are those whose code names a pin gel (`PinGel`, `PinGelRim`, `PinGelBody`), and

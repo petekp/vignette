@@ -8,7 +8,7 @@ struct PeelDrawing: @unchecked Sendable {
     /// The centre of the card's slot.
     var place: SIMD2<Double>
     var scale: Double
-    /// How dark the hover dim on the card's picture is.
+    /// How dark the dim on the card's picture is.
     var dim: Double
     var mesh: PeelMesh
     var picture: MTLTexture
@@ -20,7 +20,6 @@ struct PeelDrawing: @unchecked Sendable {
     /// Where the column fades out over a card partly out of view: its top fade's start and end, and its bottom one's.
     var fade: SIMD4<Double>
 
-    /// The `fade` of a column that shows all of every card.
     static let unfaded = SIMD4<Double>(-2, -1, 1e6, 1e6 + 1)
 
     /// Where the sheet and its shadow are on the screen.

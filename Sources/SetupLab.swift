@@ -297,7 +297,6 @@ private struct SetupLabView: View {
             }
         }
         .formStyle(.grouped)
-        // The run's buttons stay in view however far the conditions scroll.
         .safeAreaInset(edge: .bottom) {
             HStack {
                 Spacer()

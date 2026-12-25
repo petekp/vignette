@@ -1,6 +1,6 @@
 # One decision shape in reply protocol 9
 
-Status: accepted, 2026-12-20, with ADR 0039.
+Status: accepted, 2026-12-20, with ADR 0039. Amended by ADR 0042.
 
 A decision reaches Vignette three ways: a live ink answer (`reply --answer`), a reply drawn on the
 person's picture (`reply --marks`), and an image an agent pushes (`push add`). Each needs the same
@@ -14,7 +14,7 @@ pushed image. One validator, `Decision`, reads it in the helper and again in the
 refused with a message that names what to fix. A text that is too long is cut at a word, and the
 helper's JSON line names what was cut under `cut`, as a title's is.
 
-An answer's `actions` stay accepted. With no `decision`, the app reads them as one: the answer's
+An answer's `actions` stay accepted. With no `decision`, the app reads two or more as one: the answer's
 words are the question and each action an option. An answer may not carry both.
 
 `push add --decision` goes through the app's own binary, as `reply` does (ADR 0013). `push` alone
@@ -24,8 +24,7 @@ URL with `decision=<id>`, and waits for the app's `receipt.json` there. The app 
 from the id, so a URL can name neither.
 
 The decision is stored as an attribute on the card's image file, beside the agent's title and
-session (`Agent.record`). A later push onto the file replaces it. The drawing file does not change:
-its format stays version 1 (ADR 0028).
+session (`Agent.record`). A later push onto the file replaces it. The drawing file does not change (ADR 0028).
 
 ## What was weighed
 

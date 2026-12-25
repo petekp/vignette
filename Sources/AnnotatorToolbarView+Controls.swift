@@ -1,10 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The bar's controls: Copy, the message field, the action buttons and the target menu.
 extension ToolbarView {
-    /// Copy: the drawing onto the clipboard and the editor closed. The filled button when there is
-    /// nowhere to send.
     func copyButton(filled: Bool) -> some View {
         Button(action: onDone) {
             HStack(spacing: 6) {
@@ -27,8 +24,8 @@ extension ToolbarView {
     /// What goes with the drawing, typed in the bar. One line wide in the bar; while it is typed in
     /// it grows down past the bar's bottom, up to `messageLines` lines, and the bar keeps its size.
     /// Return and Cmd+Return send (`ToolbarPanel`), since typing a message is the intent to send it.
-    /// Esc hands the keys back to the editor. In a field that took the keys on its own and is still
-    /// empty, Return and Esc do what they do on the image (`Model.fieldReturn`).
+    /// Esc hands the keys back to the editor. In an untouched field (`Model.fieldUntouched`),
+    /// Return and Esc do what they do on the image.
     /// `sessionRoom` is how far the box reaches left past the field, under the target.
     func messageField(sessionRoom: CGFloat) -> some View {
         let grown = typing && !model.message.isEmpty
@@ -100,8 +97,8 @@ extension ToolbarView {
         .modifier(TipSpot(control: .message, text: typing ? nil : "Add a message (M)", hover: tip))
     }
 
-    /// The message field's box as it grows. It may reach below its slot down to the bar's bottom edge,
-    /// 7 pt under the bar's middle, and the room under the bar, less a margin that keeps it off the Dock.
+    /// The message field's box as it grows. It may reach below its slot down to the bar's bottom edge
+    /// and the room under the bar, less a margin that keeps it off the Dock.
     var fieldGrowth: FieldGrowth {
         FieldGrowth(height: fieldHeight, below: model.roomBelow + (AnnotatorToolbar.height - 30) / 2 - 8, scale: displayScale)
     }
@@ -113,8 +110,7 @@ extension ToolbarView {
     /// Send or Reply: the filled button, with the agent's logo when it goes back to one. From the
     /// press it shows the send, and after a failure before the store it says "Not sent". Its label
     /// stays in the layout under both, so the button keeps its width and nothing beside it moves.
-    /// It keeps its fill, since it is busy rather than disabled, and takes no clicks while sending.
-    /// After a failure a click sends again.
+    /// It keeps its fill, since it is busy rather than disabled.
     func actionButton(_ title: String, key: String, logo client: AgentClient?, action: @escaping () -> Void) -> some View {
         let motion = Settings.shared.motionScale
         let busy = model.sending || model.notSent
@@ -177,12 +173,11 @@ extension ToolbarView {
     /// Where Send goes: the agent's logo and the session's title, apart from Send itself. A press
     /// opens the menu for changing it before the button sees the press (`AnnotatorToolbar.pressTarget`),
     /// so the button's own action is the accessibility press.
-    /// With no target, the box asks for one, and its menu lists the sessions Vignette can start.
+    /// With no target, the box asks for one, and its menu lists the sessions.
     /// `joined`: it sits inside the message field's box, which is its fill.
     func targetMenu(_ target: AgentDestination?, joined: Bool) -> some View {
         // The name's width is set rather than left to the text, so it springs with the bar when the
-        // target changes and the controls beside it move with it. The old name leaves and the new
-        // one comes in the place between, as a control does (`slot`). A long name is cut in the
+        // target changes and the controls beside it move with it. A long name is cut in the
         // middle, where a worktree's suffix survives; the tooltip has it whole.
         let row = target.map { model.targetRow(for: $0) }
         let title = row?.title ?? Self.chooseSession

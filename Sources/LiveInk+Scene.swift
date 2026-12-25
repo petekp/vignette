@@ -7,8 +7,8 @@ extension LiveInk {
         scene(frame: packet.frame, page: packet.page, text: packet.lines.map { packet.global($0.box) }, answering: id)
     }
 
-    /// The window at `frame` with its text at `text`, both in global top-left points. The person's
-    /// notes and every answer on the screen but ask `id`'s are what a note keeps clear of.
+    /// The window at `frame` with its text at `text`, both in global top-left points. Every answer on the
+    /// screen but ask `id`'s is what a note keeps clear of.
     func scene(frame: CGRect, page: CGRect?, text: [CGRect], answering id: LiveAsks.Ask.ID? = nil) -> LiveAnswerLayout.Scene {
         let screen = StateReport.screenFrames.first { $0.intersects(frame) } ?? frame
         // A browser's page, not its tabs and toolbar: notes on those read as being about the browser.

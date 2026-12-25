@@ -1,7 +1,7 @@
 import AppKit
 import QuartzCore
 
-/// How a pin looks on screen, in the editor, on a card and in flight: a solid teardrop in its colour,
+/// How a pin looks on a card and in flight: a solid teardrop in its colour,
 /// lighter at the top and darker at the bottom, inside a white hairline that casts a soft shadow.
 /// The hairline lies outside the body, as the marks' white edge does, so the body covers what a
 /// rendering's does. Copy, Send and Stitch keep the look `Pin.draw` gives them, inside the marks'
@@ -11,7 +11,6 @@ struct PinShading {
     let rim: CGFloat, rimColor: CGColor
     let shadowRadius: CGFloat, shadowOffset: CGFloat, shadowOpacity: Float
 
-    /// A pin `maker` made, in its colour, or grey when `resolved`, on a drawing of `pointScale`.
     init(_ maker: PinMaker, resolved: Bool = false, pointScale: CGFloat, markStyle: MarkStyle) {
         let base = Self.color(of: maker, resolved: resolved, markStyle: markStyle), style = markStyle.pin
         top = Self.mix(base, toward: 1, style.gradient)
@@ -51,7 +50,7 @@ struct PinShading {
 }
 
 extension PinTeardrop {
-    /// Draws the teardrop of a pin `maker` made as it looks on screen, wearing `face`, but with no
+    /// Draws the teardrop of a pin `maker` made as it looks on a card, wearing `face`, but with no
     /// shadow, as a menu's row shows it, in a context whose y runs down.
     func drawFlat(in ctx: CGContext, maker: PinMaker, resolved: Bool = false, face: PinFace, pointScale: CGFloat, markStyle: MarkStyle) {
         let shading = PinShading(maker, resolved: resolved, pointScale: pointScale, markStyle: markStyle)
@@ -91,8 +90,6 @@ extension PinTeardrop {
         ctx.fillPath()
     }
 
-    /// Where an agent's logo sits: a square `PinStyle.logoSize` of the teardrop's side, in the middle
-    /// of the body.
     func logoFrame(style: PinStyle) -> CGRect {
         let side = square.height * style.logoSize
         return CGRect(x: square.midX - side / 2, y: square.midY - side / 2, width: side, height: side)
@@ -108,7 +105,7 @@ extension PinTeardrop {
     }
 }
 
-/// A pin's layers, in its look on screen (`PinShading`): the hairline, which casts the shadow, the
+/// A pin's layers, in its look on a card (`PinShading`): the hairline, which casts the shadow, the
 /// teardrop's fill over it, and what it wears (`PinFace`), then the dot of an agent that answered it.
 /// Without its body it draws only what the pin wears and the dot, casting `PinStyle.gelFaceShadow`, for
 /// the editor, whose gel draws the body (`PinGel`).
@@ -171,8 +168,6 @@ final class PinLayer {
         for layer in [rim, fill, fillShape, number, logo, logoShape, dot, dotLogo, dotLogoShape] { layer.contentsScale = scale }
     }
 
-    /// Draws `pin` of `drawing`, unless it is drawn already as it is, on this image, at this scale, among
-    /// these piece numbers and in this style.
     func show(_ pin: Pin, on drawing: Drawing, markStyle: MarkStyle) {
         let (pixels, pointScale, pieceNumbers) = (drawing.pixels, drawing.pointScale, drawing.pieceNumbers)
         if let shown, shown.pin == pin, shown.pixels == pixels, shown.pointScale == pointScale, shown.markStyle == markStyle,
@@ -183,8 +178,6 @@ final class PinLayer {
         shown = (pin, pixels, pointScale, markStyle, pieceNumbers)
     }
 
-    /// Draws `teardrop`, a pin's or a cluster's wherever it is, in the colour of `maker`, or grey when
-    /// `resolved`, wearing `face`, with `answeringAgent`'s dot, for a drawing of `pointScale`.
     func show(_ teardrop: PinTeardrop, maker: PinMaker, resolved: Bool = false, face: PinFace = .number, answeringAgent: PinMaker? = nil,
               pointScale: CGFloat, markStyle: MarkStyle) {
         let shading = PinShading(maker, resolved: resolved, pointScale: pointScale, markStyle: markStyle)
@@ -245,7 +238,6 @@ final class PinLayer {
         CATransaction.commit()
     }
 
-    /// Shows `image` as a shape in `color` filling `frame`, or hides `layer` for no image.
     private static func wear(_ image: CGImage?, on layer: CALayer, shape: CALayer, in frame: CGRect, color: CGColor) {
         layer.isHidden = image == nil
         layer.frame = frame

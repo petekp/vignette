@@ -1,17 +1,10 @@
 import XCTest
 
-/// The waits of grouped notes in any order of events (`NoteCardGroups`).
 final class NoteCardGroupsRandomTests: XCTestCase, NoteCardGroupsTesting {
     let t0 = Date(timeIntervalSinceReferenceDate: 0)
 
-    /// Catches a group that makes two cards from one look, a card when no note that may be answered
-    /// changed or none when one did in a window not in front, the first note to change not making it, a card with no note
-    /// behind a late answer, a note that a card answers saying Done while the card stands, more than one
-    /// Done aloud for the notes one look or one failed card ends, or a note ending twice, whatever
-    /// order the events come in.
     func testAnyOrderOfGroupEventsMakesAtMostOneCardPerLook() {
         let turns: [SessionTurn?] = [.busy, .busy, .idle, .idle, .idle, .idle, .idle, .waiting, nil]
-        // A session mostly runs a turn through: its request waits, the turn runs, then it is idle.
         let script: [SessionTurn] = [.waiting, .busy, .busy, .idle, .idle, .idle]
         var seedsWithGroupedCard = 0
         for seed in 0..<1000 {
@@ -35,7 +28,6 @@ final class NoteCardGroupsRandomTests: XCTestCase, NoteCardGroupsTesting {
             var replies: [String: Int] = [:], dones: [String: Int] = [:]
 
             func run(_ input: NoteCardGroups.Input, changed: Set<String> = [], look: Int? = nil) {
-                // What a look must answer: the notes still looking that the session has not replied to.
                 var expected: (members: Set<String>, maker: String?)?
                 var skipped = Set<String>()
                 if case .looked(let group, let changed, let replied, let uncompared, let inFront) = input {
@@ -101,19 +93,16 @@ final class NoteCardGroupsRandomTests: XCTestCase, NoteCardGroupsTesting {
             }
 
             for id in ids {
-                // Most notes share a place, since only they can be answered by one card.
                 let window = onWindow(Int.random(in: 0..<4, using: &rng) == 0 ? 2 : 1, session: Int.random(in: 0..<4, using: &rng) == 0 ? "s2" : "s1")
                 windows[id] = window
                 run(.sent(id, window, reportsTurns: Int.random(in: 0..<5, using: &rng) > 0, canLookAgain: Int.random(in: 0..<7, using: &rng) > 0))
             }
             for _ in 0..<Int.random(in: 1...60, using: &rng) {
-                // Mostly short steps, as the tick's, so waits last long enough to end together; now and then a long one.
                 now += [0.5, 0.5, 0.5, 0.5, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 5, 5, 5, 30, 1000].randomElement(using: &rng)!
                 switch Int.random(in: 0...9, using: &rng) {
                 case 0:
                     run(.delivered(ids.randomElement(using: &rng)!, failed: Int.random(in: 0..<8, using: &rng) == 0))
                 case 1, 2, 3, 4:
-                    // A session's turn is read once, so its notes on every window get the same reading.
                     var turnAt: [String: SessionTurn?] = [:]
                     var readings: [NoteCardGroups.Reading] = []
                     for id in ids where Int.random(in: 0..<12, using: &rng) > 0 {

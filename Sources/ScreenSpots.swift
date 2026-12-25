@@ -30,7 +30,6 @@ private struct ScreenSpot: NSViewRepresentable {
 }
 
 extension View {
-    /// Names this view for `spots`.
     func screenSpot(_ name: String, in spots: ScreenSpots?) -> some View {
         background { if let spots { ScreenSpot(name: name, spots: spots) } }
     }

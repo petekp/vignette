@@ -11,7 +11,6 @@ final class AnnotatorToolbar {
     /// The decision rail's panel beside the picture, which holds the message field while the open
     /// card asks a question (`Model.decides`). Its contents are the rail's.
     let railPanel: ToolbarPanel
-    /// The panel the message field is in now.
     var fieldPanel: ToolbarPanel { model.decides ? railPanel : panel }
     let model = Model()
     var onTool: ((EditorCore.Tool) -> Void)?
@@ -24,11 +23,10 @@ final class AnnotatorToolbar {
     /// A press on the bar, or the field losing the keys: typing in the message field next is a new
     /// undo step.
     var onMessageTypingEnded: (() -> Void)?
-    /// Whether the picture has the keys.
     var editorHasKeys: (() -> Bool)?
     /// A press anywhere on the bar, its message field included.
     var onPress: (() -> Void)?
-    /// Esc in a message field that took the keys on its own and is still empty: the editor closes.
+    /// Esc in an untouched message field (`Model.fieldUntouched`): the editor closes.
     var onClose: (() -> Void)?
     /// Left or Right in that same field: the screenshot beside this one, as on the image.
     var onPage: ((EditorCore.Page, _ isRepeat: Bool) -> Void)?
@@ -43,12 +41,12 @@ final class AnnotatorToolbar {
     /// The target's frame in the hosting view, where its menu drops down from.
     private(set) var targetFrame: CGRect? {
         didSet {
-            placeList()
+            search.placeList()
             if targetFrame != oldValue { onDrawnFrames?() }
         }
     }
     /// The message field's height as its text needs it.
-    private(set) var fieldHeight: CGFloat = 0 { didSet { placeList() } }
+    private(set) var fieldHeight: CGFloat = 0 { didSet { search.placeList() } }
     /// Where the bar and its message box are drawn, in the hosting view (`drawnFrames`).
     private(set) var drawn: [DrawnPart: CGRect] = [:] { didSet { if drawn != oldValue { onDrawnFrames?() } } }
     /// `drawnFrames` changed, other than as the bar follows the picture's frame (`follow`).
@@ -57,32 +55,19 @@ final class AnnotatorToolbar {
     var onPins: ((CGRect, NSView) -> Void)?
     /// The Comment tool's frame in the hosting view.
     private(set) var commentFrame: CGRect?
-    /// Lists the pins once a press on the Comment tool has been held for `pinListHold`.
     var pinHold: DispatchWorkItem?
     let targetMenuActions = TargetMenuActions()
     private var hosting: NSHostingView<ToolbarView>!
-    /// The view the bar is drawn in, where the target's frame is measured and its menu drops from.
     var barView: NSView { hosting }
-    /// How far past the target its presses reach, as for every control on the bar.
+    /// How far past the target its presses reach.
     static var targetSlop: EdgeInsets { ToolbarView.slop }
-    /// The panel's size for the bar as SwiftUI lays it out now, with `padding` on every side.
+    /// The panel's size for the bar as SwiftUI lays it out now.
     var fittingSize: NSSize { hosting.fittingSize }
     private var keyObservers: [NSObjectProtocol] = []
     /// The key `model.toolLetter` holds, replayed into the field when a character follows it.
     var heldLetter: NSEvent?
-    /// The `@` in the message whose sessions are listed, while they are.
-    var atSearch: AtSearch?
-    let sessionList = SessionList()
-    /// The message's own changes, while an `@`'s words are read from it.
-    var searchObservers: [NSObjectProtocol] = []
-    var typingAsTyped: TypingAsTyped?
+    let search = FieldAtSearch(list: SessionList())
     private var messageReader: AnyCancellable?
-    /// The `@`s of this message whose list closed, which an edit to their words may open again.
-    var closedSearches: [AtSearch] = []
-    /// The `@` after which the message names a session, while its pick waits (`pickNamedSession`).
-    var namePending: AtSearch?
-    /// The Return, Tab or Esc that closed the sessions' list, until another key comes.
-    var keyThatClosedList: EditorCore.Key?
     /// An `@` typed on the image that waits for the message field (`keyOnImage`).
     var keysForMessage: KeysForMessage?
     /// Where `place` last put the bar, so a bar whose contents change width can centre again.
@@ -162,10 +147,10 @@ final class AnnotatorToolbar {
             guard let self else { return false }
             return keysForMessage != nil ? holdForMessage(event) : searchKeyDown(event)
         }
-        sessionList.onClick = { [weak self] row in self?.pickClicked(row) }
-        model.onSessionsChanged = { [weak self] in self?.sessionsChanged() }
+        search.host = self
+        model.onSessionsChanged = { [weak self] in self?.search.sessionsChanged() }
         // Undo sets the words without the text view's own notice.
-        messageReader = model.$message.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.readSearch() }
+        messageReader = model.$message.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.search.read() }
         panel.onPress = { [weak self] onField in
             guard let self else { return }
             onPress?()
@@ -272,14 +257,13 @@ final class AnnotatorToolbar {
         }
     }
 
-    /// Fades the bar out, then orders the panel out.
     func hide() {
         hideGeneration += 1
         let gen = hideGeneration
         model.shown = false
         onDrawnFrames?()
         keysForMessage = nil
-        endSearch()
+        search.end()
         sliding = false
         slideX.stop(); slideY.stop()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2 * Settings.shared.motionScale) { [weak self] in
@@ -293,7 +277,6 @@ extension AnnotatorToolbar {
     /// How long a press rests on the Comment tool before it lists the pins: longer than a slow click.
     static let pinListHold: TimeInterval = 0.4
 
-    /// A click on a tool's button. After a hold has listed the pins, the release picks nothing.
     func clicked(_ tool: EditorCore.Tool) {
         if model.pinListHeld {
             model.pinListHeld = false
@@ -302,12 +285,10 @@ extension AnnotatorToolbar {
         press(tool)
     }
 
-    /// A press on a tool, or Space on it: the tool, or the pins when the Comment tool is already in use.
     func press(_ tool: EditorCore.Tool) {
         if model.listsPins(onPressOf: tool) { showPins() } else { onTool?(tool) }
     }
 
-    /// The pins, listed under the Comment tool.
     func showPins() {
         guard model.pinCount > 0, let frame = commentFrame else { return }
         let rect = barView.isFlipped ? frame : CGRect(x: frame.minX, y: barView.bounds.height - frame.maxY, width: frame.width, height: frame.height)

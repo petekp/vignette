@@ -9,7 +9,6 @@ final class ShapeMarkLayer {
     private let edges: [(container: CALayer, stroke: CAShapeLayer, fill: CAShapeLayer)]
     private let stroke = CAShapeLayer()
     private let fill = CAShapeLayer()
-    /// The mark drawn, or nil for a shape that is not one.
     private var mark: Mark?
     private var markStyle: MarkStyle?
     private var pointScale: CGFloat?
@@ -74,7 +73,6 @@ final class ShapeMarkLayer {
         }
     }
 
-    /// A shape that is not a mark yet, such as a live ink stroke being drawn, drawn as a mark is.
     func show(_ shape: MarkShape, color markColor: MarkColor, pointScale: CGFloat, markStyle: MarkStyle) {
         let edge = markStyle.edgeWidth * pointScale
         let size = Mark.shadowSize * pointScale

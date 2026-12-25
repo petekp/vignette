@@ -16,7 +16,6 @@ extension ThumbnailController {
     /// where they were, and otherwise to the corner, as a capture's card comes in.
     private func bringBack(_ shots: [Screenshot], in column: [ScreenshotKey], peeled: Bool) {
         guard !visible || !model.isStack else { return putBack(shots, in: column, peeled: peeled) }
-        // Cards that are sliding out with the panel are still in the column.
         let urls = Set(shots.map(\.url))
         if visible { removeCards { urls.contains($0.shot.url) } }
         for shot in shots.reversed() { show(shot) }

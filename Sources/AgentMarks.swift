@@ -1,8 +1,5 @@
 import Foundation
 
-// An agent's marks, which are fractions of the image, turned into a drawing's marks in px.
-// `docs/pushed-text-2026-09-19.md` has the numbers behind a text's size and fit.
-
 extension AgentMark {
     /// What `value` holds as JSON, nil when it does not parse: the JSON itself when the value starts with a
     /// bracket or a brace, else the path to a file holding it. Throws when it is over `maxBytes` or the

@@ -3,7 +3,7 @@ import AppKit
 struct Card: Identifiable, Equatable {
     let id: UUID
     let shot: Screenshot
-    var image: NSImage?       // thumbnail-sized; nil until decoded
+    var image: NSImage?       // thumbnail-sized; nil until decoded, and once let go (`CardPictures`)
     let pointSize: NSSize     // the screenshot in points, for the annotator frame
     let size: NSSize          // the card on screen
     let agent: String?        // the agent that added the file (see Agent); nil for a capture

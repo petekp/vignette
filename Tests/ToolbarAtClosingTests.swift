@@ -31,7 +31,7 @@ final class ToolbarAtClosingTests: AtSearchTestCase {
         }
     }
 
-    func testARowAnArrowChoseAfterAnAtAloneIsTheOneReturnSendsTo() throws {
+    func testARowAnArrowChoseAfterAnAtAloneIsTheOneReturnPicks() throws {
         let toolbar = AnnotatorToolbar(), model = toolbar.model
         var sent: [String] = []
         toolbar.onSend = { sent.append($0.id) }
@@ -42,6 +42,9 @@ final class ToolbarAtClosingTests: AtSearchTestCase {
         XCTAssertNil(toolbar.atSearch?.highlightedRow)
         try type("\u{F701}", in: toolbar)
         let chosen = try XCTUnwrap(toolbar.atSearch?.highlightedRow?.id)
+        try type("\r", in: toolbar)
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(model.target?.id, chosen)
         try type("\r", in: toolbar)
         XCTAssertEqual(sent, [chosen])
     }

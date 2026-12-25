@@ -24,12 +24,10 @@ struct EditorGeometry {
     /// `points` pt, in px.
     func pt(_ points: CGFloat) -> CGFloat { points * pointScale }
 
-    /// `text` laid out in the style of `mark` (`TextStyle.forMark`), balanced unless it is being typed.
     func layout(_ text: Mark.Text, of mark: Mark) -> TextLayout {
         layouts.layout(text, imageWidth: image.width, pointScale: pointScale, style: style(of: mark))
     }
 
-    /// The style `mark`'s text is set in here.
     func style(of mark: Mark) -> TextStyle {
         var style = style.forMark(mark)
         style.balanced = mark.id != typing
@@ -125,8 +123,6 @@ struct EditorGeometry {
         case inside
     }
 
-    /// How `point` meets `mark`: on its stroke, inside a text's box, or inside a rectangle or an
-    /// ellipse, which counts only when `insideCounts`.
     func hit(_ mark: Mark, at point: CGPoint, insideCounts: Bool) -> Hit? {
         if case .text(let text) = mark.geometry { return layout(text, of: mark).box.encloses(point) ? .box : nil }
         if let distance = Self.strokeDistance(from: point, to: mark, pointScale: pointScale), distance <= hitBand {
@@ -347,7 +343,6 @@ struct EditorGeometry {
 
     // MARK: Shapes the tools make
 
-    /// A point moved inside the image.
     func inside(_ point: CGPoint) -> CGPoint {
         CGPoint(x: min(max(point.x, 0), image.width), y: min(max(point.y, 0), image.height))
     }
@@ -382,7 +377,6 @@ struct EditorGeometry {
         let angle = (atan2(dy, dx) / EditorCore.snapAngle).rounded() * EditorCore.snapAngle
         let direction = CGVector(dx: cos(angle), dy: sin(angle))
         var length = hypot(dx, dy)
-        // Leave room to the edge the direction runs into, on each axis.
         if direction.dx > 1e-9 { length = min(length, (image.width - start.x) / direction.dx) }
         if direction.dx < -1e-9 { length = min(length, -start.x / direction.dx) }
         if direction.dy > 1e-9 { length = min(length, (image.height - start.y) / direction.dy) }
@@ -543,8 +537,7 @@ struct EditorGeometry {
     }
 
     /// `text` moved onto `anchor`: its anchored edge, or its centre, on the anchor's point, or on a
-    /// ray from it touching the point with its edge. A text without a wrap width whose tag is wider
-    /// than its room, or than `TextLayout.widestTag`, on a trailing, centred or ray anchor takes the
+    /// ray from it. A text without a wrap width whose tag is wider than its room, or than `TextLayout.widestTag`, on a trailing, centred or ray anchor takes the
     /// narrower as its wrap width, so it wraps there rather than crossing the point it hangs from; a
     /// leading one already wraps at the image's edge or its widest.
     func anchored(_ text: Mark.Text, of mark: Mark, to anchor: TextAnchor) -> Mark.Text {
@@ -645,7 +638,7 @@ struct TextAnchor: Equatable {
     var point: CGPoint
     var horizontal: Horizontal = .leading
     var vertical: Vertical = .top
-    /// A unit vector: the tag's middle lies on the ray from `point` this way, with `point` on its edge.
+    /// A unit vector: the tag's middle lies on the ray from `point` this way, with `point` just inside its edge.
     /// `horizontal` and `vertical` then say only which side's room it grows into.
     var ray: CGVector?
 

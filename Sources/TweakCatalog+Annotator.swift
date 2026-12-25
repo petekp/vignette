@@ -10,7 +10,7 @@ extension TweakCatalog {
                 .number("annotationCornerRadius", "Corner radius", \.annotationCornerRadius, 0...30, safe: 0...1000),
                 .number("annotationToolbarGap", "Annotator margin", \.annotationToolbarGap, 0...40, safe: 0...1000),
                 // `Zoom.pulledToEdges` caps the band at half a side, so any value past a frame's own size
-                // behaves the same; this is that, not a design limit. 0...400 is the slider's range.
+                // behaves the same.
                 .number("zoomEdgeBandPoints", "Zoom edge band", \.zoomEdgeBandPoints, 0...400, step: 5, unit: "pt", safe: 0...2000),
                 .number("zoomEdgePull", "Zoom edge pull", \.zoomEdgePull, 0...1, step: 0.05, safe: 0...1),
             ]),

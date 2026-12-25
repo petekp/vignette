@@ -19,13 +19,12 @@ final class AgentTitleView: NSView {
         let agent: String
         let words: String
 
-        /// The sender of the file at `url`, or nil for a file no agent pushed.
         static func of(_ url: URL) -> Sender? {
             Agent.of(url).map { Sender(agent: $0, words: Agent.label(for: $0, sender: Agent.sender(of: url))) }
         }
     }
 
-    /// What the block says: nil for a file no agent pushed, which has no block.
+    /// What the block says: nil for a file with neither a sender nor a title, which has no block.
     struct Content: Equatable {
         var sender: Sender?
         var title: AgentTitle?
@@ -63,7 +62,6 @@ final class AgentTitleView: NSView {
     /// can sit over this image's frame.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// What the image's block says, or nil for an image no agent pushed, which hides the block at once.
     func set(_ content: Content?, ui: UITweaks) {
         self.content = content
         self.ui = ui
@@ -71,7 +69,6 @@ final class AgentTitleView: NSView {
         applyText()
     }
 
-    /// Draws the text in `ink`.
     func set(ink: TitleInk) {
         self.ink = ink
         applyText()
@@ -89,7 +86,6 @@ final class AgentTitleView: NSView {
                                                            colour.withAlphaComponent(Self.descriptionOpacity))
     }
 
-    /// How much fainter the description is than the title.
     private static let descriptionOpacity: CGFloat = 0.72
 
     /// Puts the block above `frame`, in this view's superview's coordinates: its left edge where the
@@ -126,7 +122,7 @@ final class AgentTitleView: NSView {
         }
     }
 
-    /// Fades the block in or out over `duration`. A later call takes over the fade.
+    /// A later call takes over the fade.
     func show(_ shown: Bool, duration: Double) {
         let target: CGFloat = shown && content != nil ? 1 : 0
         visible = target == 1
@@ -162,7 +158,6 @@ final class AgentTitleView: NSView {
 
     private typealias Parts = (sender: NSSize, title: NSSize, description: NSSize)
 
-    /// The block's size: as wide as its widest line, and as tall as its lines.
     private static func size(of parts: Parts, ui: UITweaks) -> NSSize {
         let senderLine = parts.sender == .zero ? NSSize.zero
             : NSSize(width: ui.agentSenderLogoSize + ui.agentSenderLogoGap + parts.sender.width,
@@ -206,7 +201,6 @@ final class AgentTitleView: NSView {
         return field
     }
 
-    /// The subheadline text style in semibold, at `ui.agentSenderSize`: a byline under the title's size.
     private static func senderFont(_ ui: UITweaks) -> NSFont {
         let semibold = NSFont.preferredFont(forTextStyle: .subheadline).fontDescriptor
             .addingAttributes([.traits: [NSFontDescriptor.TraitKey.weight: NSFont.Weight.semibold]])

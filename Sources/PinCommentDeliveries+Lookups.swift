@@ -18,7 +18,6 @@ extension CommentDeliveries {
         return Set(sent + held)
     }
 
-    /// Whether the hold for `session` on `file` holds a post that tags the agent on the draft pin `pin`.
     func holdsTag(on pin: Pin.ID, in file: ScreenshotKey, to session: AgentAddress) -> Bool {
         holds.values.contains { $0.file == file && $0.destination.address == session && $0.changes.holdsTag(on: pin) }
     }
@@ -33,8 +32,7 @@ extension CommentDeliveries {
         holds.first { $0.value.file == file && $0.value.changes.comments.contains(comment) }
     }
 
-    /// The comment ids on `file` that `session` has, may have, or gets when its wait ends: every
-    /// delivery to it but a failed one, and its held changes.
+    /// The comment ids on `file` that `session` has, may have, or gets when its wait ends.
     func known(on file: ScreenshotKey, to session: AgentAddress) -> Set<UUID> {
         let sent = unfailedLines(on: file).filter { $0.address == session }.flatMap(\.comments)
         let held = holds.values.filter { $0.file == file && $0.destination.address == session }.flatMap(\.changes.comments)
@@ -44,15 +42,15 @@ extension CommentDeliveries {
     // MARK: The session a change goes to
 
     /// The sessions a change on `pin` may go to when it does not tag the hand pick's agent, in the order
-    /// they are tried. A comment that went to a session picked by hand stays with it. So does a pin no
-    /// agent commented on, and neither falls to a session the person did not pick when it has ended.
+    /// they are tried. A comment that went to a session picked by hand stays with it. So does a pin with no
+    /// agent comment that named a session, and neither falls to a session the person did not pick when it has ended.
     func candidates(for pin: Pin, comment: UUID? = nil, on file: ScreenshotKey, last: AgentAddress?) -> [AgentAddress] {
         if let comment, let session = pickedSession(of: comment, on: pin.id, in: file) { return [session] }
         if CommentTarget.session(of: pin) == nil, let session = pickedSession(of: pin.id, on: file) { return [session] }
         return CommentTarget.candidates(for: pin, last: last)
     }
 
-    /// The session `comment` last went to, when it tagged that session as the person's hand pick.
+    /// The session `comment` last went to, when a line that carried it there had a hand pick's tag on `pin`.
     private func pickedSession(of comment: UUID, on pin: Pin.ID, in file: ScreenshotKey) -> AgentAddress? {
         let lines = unfailedLines(on: file).filter { $0.carries(comment) }
         guard let session = lines.last?.address, lines.contains(where: { $0.address == session && $0.picks?[pin] != nil }) else { return nil }
@@ -112,7 +110,6 @@ extension CommentDeliveries {
 
     // MARK: What a comment shows
 
-    /// The newest delivery of `comment` on `file`, or its wait.
     func shown(comment: UUID, on file: ScreenshotKey) -> Shown? {
         if let hold = hold(on: file, comment: comment) {
             return Shown(state: .sending, client: hold.value.destination.address.client, reason: nil)

@@ -1,12 +1,11 @@
 import Foundation
 import QuartzCore
 
-/// When live ink stops listening, from the chord and a time limit: a pure value, so the rule
-/// has tests. Times are seconds on one clock, whichever the caller uses.
+/// When live ink stops listening, from the chord and a time limit. Times are seconds
+/// on one clock, whichever the caller uses.
 struct ListeningEnd: Equatable {
     /// How long listening goes on after the chord is let go, so the end of the last word is heard.
     static let tail: TimeInterval = 0.3
-    /// Listening never runs longer than this.
     static let longest: TimeInterval = 60
 
     let began: TimeInterval
@@ -92,8 +91,7 @@ final class LiveListening {
         }
     }
 
-    /// The microphone's first buffer reached the main thread: what was said before it is lost. `ms`
-    /// counts from the chord going down, `listening-ms` from `began`.
+    /// The microphone's first buffer reached the main thread: what was said before it is lost.
     private func firstSound() {
         soundCame = true
         let now = Date()

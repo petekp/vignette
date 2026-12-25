@@ -8,14 +8,13 @@ extension CommentTarget {
         let client: AgentClient
     }
 
-    /// The agent `words` tag, if any (`tags`).
     static func tagged(_ words: String, agent: AgentClient?) -> AgentClient? { tags(in: words, agent: agent).first?.client }
 
     /// Each tag in `words`: a bare `@` that starts or ends them (`isBareTag`), or `@` and the agent's
     /// name, such as `@Claude`, in any case, at the start of a word and not followed by more of one, so
     /// `pete@claude.ai` tags no one. Only `agent` counts, the agent of the session the comment goes to.
     /// With no such session, a bare `@` tags no one and any agent's name does, so a name still says the
-    /// comment did not go. The popover highlights these ranges.
+    /// comment did not go.
     static func tags(in words: String, agent: AgentClient?) -> [Tag] {
         func joins(_ index: String.Index) -> Bool {
             guard index < words.endIndex else { return false }
@@ -59,7 +58,6 @@ extension CommentTarget {
         let typed: NSRange
         /// The part not typed yet.
         let rest: String
-        /// The `@` is the first thing in the comment.
         let startsComment: Bool
     }
 

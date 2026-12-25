@@ -1,13 +1,11 @@
 import AppKit
 import Combine
 
-/// What the editor keeps for its pins beside the core: their layers, the popover by the open pin, the
-/// list a cluster opens, and a VoiceOver element for each pin.
+/// What the editor keeps for its pins beside the core.
 @MainActor
 final class EditorPinUI: NSObject {
     let pins = EditorPins()
     var composer: PinPopover?
-    /// The card the pin under the pointer opens.
     var hoverCard: PinHoverCard?
     /// The cards on screen: the one growing or grown, and any still going back into their teardrops.
     let cards = NSHashTable<PinHoverCard>.weakObjects()
@@ -46,8 +44,7 @@ final class EditorPinUI: NSObject {
     var elements: [Pin.ID: PinElement] = [:]
     /// The order VoiceOver's Pins rotor goes through, by number.
     var rotorOrder: [Pin.ID] = []
-    /// Called with how many pins have a number, and how many of those are open, when that changes: the
-    /// Comment tool's badge shows them.
+    /// Called when the count changes: the Comment tool's badge shows it.
     var onCount: ((PinCount) -> Void)?
     var count = PinCount()
     /// Show this rect of a pin, in image px, panning a magnified picture just far enough.
@@ -253,7 +250,7 @@ extension EditorView {
             element.setAccessibilityParent(self)
             element.setAccessibilityRole(.button)
             element.setAccessibilityLabel(pin.spokenName)
-            if let rect = anchor(of: pin.id, in: placement) { element.setAccessibilityFrameInParentSpace(rect) }
+            if let rect = anchor(of: pin.id, in: placement) { element.frameInEditor = rect }
             let id = pin.id
             element.press = { [weak self] in self?.openInView(id) }
             // The pin's popover opens, as a press opens it, and the resolve or the reopen is its own.
@@ -312,6 +309,13 @@ extension EditorPinUI: @preconcurrency NSAccessibilityCustomRotorItemSearchDeleg
 /// A pin as VoiceOver reads it: "Pin 3, area, 2 comments". Pressing it opens the pin.
 final class PinElement: NSAccessibilityElement {
     var press: (() -> Void)?
+    /// Its teardrop or its cluster's capsule, in the editor's own flipped coordinates.
+    var frameInEditor = CGRect.zero
+
+    override func accessibilityFrame() -> NSRect {
+        guard let editor = accessibilityParent() as? NSView else { return .zero }
+        return NSAccessibility.screenRect(fromView: editor, rect: frameInEditor)
+    }
 
     override func accessibilityPerformPress() -> Bool {
         press?()
@@ -325,7 +329,6 @@ struct PinCount: Equatable {
     var open = 0
 }
 
-/// The target of a pin list's items: a pick names its pin.
 final class PinListActions: NSObject {
     var pick: ((Pin.ID) -> Void)?
 

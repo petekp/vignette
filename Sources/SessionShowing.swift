@@ -18,7 +18,6 @@ enum SessionShowing {
         }
     }
 
-    /// How long Herdr may take to answer. Its reads answered in 5 to 20 ms (`HerdrFocus.readTimeout`).
     static let herdrTimeout: TimeInterval = 1
 
     /// Where `destination` runs. A Claude Code session runs in the process `claudeProcess`, the one
@@ -57,7 +56,6 @@ enum SessionShowing {
         }
     }
 
-    /// Brings the app `pid` forward. Answers whether macOS took it.
     @MainActor
     static func bringForward(_ pid: Int32) -> Bool {
         NSRunningApplication(processIdentifier: pid)?.activate() ?? false

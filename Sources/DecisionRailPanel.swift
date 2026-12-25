@@ -12,7 +12,7 @@ final class DecisionRailPanel {
     private let bar: AnnotatorToolbar.Model
     /// The open card's rail, nil while the open card asks nothing.
     private(set) var model: DecisionRailModel?
-    private var hosting: NSHostingView<DecisionRailView>?
+    private var hosting: NSHostingView<Root>?
     private var hideGeneration = 0
     /// Where `place` last put the rail, so a change in its height places it again.
     private var placed: (frame: NSRect, room: NSRect)?
@@ -30,6 +30,13 @@ final class DecisionRailPanel {
     var onReturn: (() -> Void)?
     var onMessageEnd: (() -> Void)?
     var onClose: (() -> Void)?
+
+    /// The rail of one opening. SwiftUI would keep the last opening's state in the next one's view: a height it
+    /// had measured already is not reported again, so the new model never got one.
+    private struct Root: View {
+        let rail: DecisionRailView
+        var body: some View { rail.id(ObjectIdentifier(rail.model)) }
+    }
 
     /// The rail's height before its content has been measured once.
     static let unmeasuredHeight: CGFloat = 380
@@ -55,7 +62,7 @@ final class DecisionRailPanel {
         let model = DecisionRailModel(rail: DecisionRail(card: card, sent: sent))
         model.shown = self.model?.shown ?? false
         self.model = model
-        let view = DecisionRailView(model: model, bar: bar,
+        let rail = DecisionRailView(model: model, bar: bar,
                                     onStage: { [weak self] in self?.onStage?($0) },
                                     onPoint: { [weak self] in self?.onPoint?($0) },
                                     onSend: { [weak self] in self?.onSend?() },
@@ -68,9 +75,9 @@ final class DecisionRailPanel {
             DispatchQueue.main.async { self?.placeAgain() }
         }
         if let hosting {
-            hosting.rootView = view
+            hosting.rootView = Root(rail: rail)
         } else {
-            let hosting = NSHostingView(rootView: view)
+            let hosting = NSHostingView(rootView: Root(rail: rail))
             hosting.sizingOptions = []
             hosting.autoresizingMask = [.width, .height]
             let content = NSView()

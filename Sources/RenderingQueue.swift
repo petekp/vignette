@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-/// Where Done, Send and Copy on a card render: one at a time, off the main thread, straight at the
+/// Where a drawing is rendered as a PNG: one at a time, off the main thread, straight at the
 /// output size. One rendering of the largest capture holds two bitmaps of about 85 MB, so two never
 /// run at once.
 final class RenderingQueue: @unchecked Sendable {
@@ -21,7 +21,6 @@ final class RenderingQueue: @unchecked Sendable {
     private let lock = NSLock()
     private var waiting = WaitingRenderings<@Sendable () -> Void>()
 
-    /// Rendered files' paths as a JSON array, for the log lines that name them.
     static func paths(_ urls: [URL]) -> String {
         let data = try? JSONEncoder().encode(urls.map(\.path))
         return data.flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
@@ -219,16 +218,12 @@ final class PendingRendering: @unchecked Sendable {
         return output
     }
 
-    /// Whether the rendering is done, without waiting.
     var isDone: Bool { wait(timeout: 0) != nil }
 
-    /// Calls `handler` on the main thread once the rendering is done.
     func whenDone(_ handler: @escaping @MainActor @Sendable (Output) -> Void) {
         whenDone(on: .main) { output in MainActor.assumeIsolated { handler(output) } }
     }
 
-    /// Calls `handler` on the main thread once every one of `renderings` is done, whatever order
-    /// they finish in.
     static func whenAllDone(_ renderings: [PendingRendering], _ handler: @escaping @MainActor @Sendable () -> Void) {
         guard let first = renderings.first else {
             DispatchQueue.main.async { MainActor.assumeIsolated { handler() } }
@@ -237,7 +232,6 @@ final class PendingRendering: @unchecked Sendable {
         first.whenDone { _ in whenAllDone(Array(renderings.dropFirst()), handler) }
     }
 
-    /// Calls `handler` on `queue` once the rendering is done.
     func whenDone(on queue: DispatchQueue, _ handler: @escaping @Sendable (Output) -> Void) {
         done.notify(queue: queue) { [self] in
             lock.lock()

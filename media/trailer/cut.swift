@@ -6,7 +6,7 @@
 // to show, the caption and how far it has turned from the one before, and how lit its key caps
 // are. The frame shown at a time is the last one the recorder wrote at or before it, since the
 // recorder writes a frame only when the screen changes. The crop is scaled with Lanczos to the
-// output size. The caption is a pill over a blur of the frame, as in the storyboard. Writes a
+// output size. The caption is a pill over a blur of the frame. Writes a
 // ProRes master and a PNG of the poster frame.
 import AppKit
 import AVFoundation
@@ -151,7 +151,7 @@ func width(of line: CTLine) -> Double {
     Double(CTLineGetTypographicBounds(line, nil, nil, nil))
 }
 
-/// The storyboard's caption: 14 px above and below, 26 px at the ends, 14 px between the words and
+/// The caption's pill: 14 px above and below, 26 px at the ends, 14 px between the words and
 /// the keys, 6 px between keys, and key caps at least 38 px wide and 40 px tall.
 func layout(_ caption: Plan.Caption, style: Plan.Style) -> CaptionLayout {
     let text = line(caption.text, size: style.size, weight: .semibold, kern: -0.2)

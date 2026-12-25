@@ -20,7 +20,7 @@ extension EditorCore {
         /// Start the `handOverDelay` timer again from now.
         case scheduleTimer
         case cancelTimer
-        /// The drawing for the host to store. With no marks, the host removes its file.
+        /// The drawing for the host to store.
         case handOver(Drawing)
         /// The marks and pins on the clipboard in Vignette's own type, and as plain text the words of
         /// any texts among them and the pins' words.
@@ -43,7 +43,6 @@ extension EditorCore {
         /// Left or Right with nothing selected, nothing typed and no drag: the host opens the
         /// screenshot beside this one, or beeps.
         case page(Page, isRepeat: Bool)
-        /// Ask the host to close the editor.
         case close
         /// The pin popover is now this, or closed with nil.
         case composer(Composer?)

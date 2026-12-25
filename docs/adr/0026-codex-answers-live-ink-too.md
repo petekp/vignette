@@ -1,5 +1,7 @@
 # Codex answers live ink too
 
+Changed in part by ADR 0037: a note starts on a session when one applies.
+
 Live ink's quick answers come from Claude Code or Codex. Each is a responder Vignette keeps
 running. A note starts on the agent the person used last among those that can answer, worked out
 as Send works it out (`DestinationChoice`). Until the ink is cleared, a note starts on the agent
@@ -37,5 +39,4 @@ person's own sign-in. On a ChatGPT sign-in, an ask counts against the plan's usa
 - A setting for which agent answers. The agent used last is already worked out for Send, and the
   target menu covers a single note.
 
-Sources: `docs/live-ink-release-plan-2026-10-24.md` (decision 11), `docs/codex-issues.md`
-(progress log, 2026-10-30). Supersedes: 0021.
+Supersedes in part: 0021.

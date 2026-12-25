@@ -13,8 +13,8 @@ extension LiveWindows {
     /// The topmost window under `point`, in global top-left points, below the Dock, whose window
     /// covers the screen. Of Vignette's windows, only its titled ones count (`titledWindows`). With
     /// `ordinary`, nil unless it is an app's ordinary window, or one of Vignette's titled windows at
-    /// most at the floating level: a panel, menu or alert over one comes and goes, so marks never go on
-    /// it.
+    /// most at the floating level: a panel or an alert over one comes and goes, so marks never
+    /// go on it.
     static func window(under point: CGPoint, ordinary: Bool = true) -> Target? {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return window(under: point, in: windows, own: ProcessInfo.processInfo.processIdentifier,
@@ -49,7 +49,7 @@ extension LiveWindows {
         return nil
     }
 
-    /// `windows(showingAt:)` in `windows`, as `window(under:in:)` reads them. A panel or a menu there hides
+    /// `windows(showingAt:)` in `windows`, as `window(under:in:)` reads them. A panel there hides
     /// what is under it, as an ordinary window does.
     nonisolated static func windows(showingAt point: CGPoint, in windows: [[String: Any]], own: pid_t,
                                     ownTitled: Set<CGWindowID> = []) -> Set<CGWindowID> {

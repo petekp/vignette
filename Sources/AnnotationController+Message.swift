@@ -34,7 +34,6 @@ extension AnnotationController {
         messageTimer = nil
     }
 
-    /// The image opens with the words it was last left with.
     func restoreMessage(_ words: String) {
         stopMessageTimer()
         storedWords = words

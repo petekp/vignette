@@ -7,7 +7,6 @@ import AppKit
 /// when its host's window comes back, since AppKit closes a popover whose host window went.
 @MainActor
 final class HangingPopover {
-    /// What `hang` did.
     enum Hung {
         /// The popover came up, for the first time or after AppKit closed it.
         case shown

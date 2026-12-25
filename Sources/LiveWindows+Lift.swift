@@ -8,7 +8,7 @@ extension LiveWindows {
             case activating
             /// Its app, already frontmost, is getting the keys back from Vignette (`FocusReturn`).
             /// macOS says nothing of it, and Dia brings its window to the front about 20 ms later,
-            /// over the overlay (docs/dia-flicker-2026-11-15.md).
+            /// over the overlay.
             case keysBack
         }
 

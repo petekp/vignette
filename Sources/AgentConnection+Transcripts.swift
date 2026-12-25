@@ -3,16 +3,14 @@ import Foundation
 extension ClaudeCodeConnection {
     // MARK: Transcripts
 
-    /// What a session's transcript says about it.
     struct Transcript: Equatable {
         /// The last `ai-title` entry's title. Claude Code rewrites it as the session goes on.
         var aiTitle: String?
         /// The last `custom-title` entry's title, which the person chose.
         var customTitle: String?
-        /// The session's own name: the one the person chose, else Claude Code's.
         var title: String? { customTitle ?? aiTitle }
-        /// The folder the session's shell was in at its last message. Only the project when herdr
-        /// does not say where the pane runs.
+        /// The folder the session's shell was in at its last message. Only the project when the inbox
+        /// gives no folder.
         var cwd: String?
         /// The time of the last user or assistant entry. The file's modification time is not it:
         /// Claude Code writes entries with no message in them to transcripts it is not using.
@@ -20,7 +18,7 @@ extension ClaudeCodeConnection {
     }
 
     /// How much of a transcript's end is read. Transcripts run to tens of MB; in the sixty used
-    /// last, the last title was never more than 34 KB from the end (measured 2026-09-24).
+    /// last, the last title was never more than 34 KB from the end.
     static let tailBytes: UInt64 = 256 * 1024
 
     /// A session's transcript, `<project folder>/<session id>.jsonl`. The folder is named for where

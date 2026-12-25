@@ -4,11 +4,11 @@ This file continues [Live ink: the hand: the chord and inking](live-ink-inking.m
 
 ### Overlay surfaces (implicit)
 
-Owner: `LiveInk.swift` (`activeSurfaces`) (`closeEmpty`); `LiveInkOverlay.swift`. Tests: none.
+Owner: `LiveInk.swift` (`activeSurfaces`); `LiveInk+Screens.swift` (`closeEmpty`, `screensChanged`); `LiveInkOverlay.swift`. Tests: none.
 
-One overlay window per screen per Space holds the marks and the pointer field. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks.
+One overlay window per screen per Space holds the marks and the pointer field. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks, unless they take presses or hold the note.
 
-**States**: `surfaces`, `inking`. Per overlay: `takesInk`, `holdsField`, `keptAboveMenus`, `level` (`raise`, `LiveInkOverlay.swift`: `.screenSaver` if kept above menus, else the resting level), `ignoresMouseEvents = !inking`, `notice`.
+**States**: `surfaces`, `inking`. Per overlay: `takesInk`, `holdsField`, `keptAboveMenus`, `level` (`raise`, `LiveInkOverlay.swift`: `.screenSaver` while it takes presses, holds the field or is kept above menus, else the resting level), `ignoresMouseEvents = !inking`, `notice`.
 
 **Transitions**
 
@@ -17,7 +17,7 @@ One overlay window per screen per Space holds the marks and the pointer field. `
 | none for a screen and Space | `activeSurfaces` | created | overlay made |
 | surface | `closeEmpty` | closed | removed from `surfaces` at once; the window closes after `fade` and the field's fade-out (`close(after:)`, `LiveInkOverlay.swift`) |
 | surface | `screensChanged` | refitted | `fit(to:)` |
-| surface | its display gone | closed with its marks, except the pins `LivePins.staying(of:asking:)` keeps, which move to the nearest screen | `LiveInk.swift` |
+| surface | its display gone | closed with its marks, except the pins `LivePins.staying(of:asking:)` keeps, which move to the nearest screen | `LiveInk+Screens.swift` |
 
 **Invariants**
 
@@ -31,11 +31,11 @@ One overlay window per screen per Space holds the marks and the pointer field. `
 
 ### Menu hand-off: overMenus and LiveMenus (implicit)
 
-Owner: `LiveInk.swift` (`place`) (`pinOverMenus`), `LiveMenus.swift` (`close`). Tests: none.
+Owner: `LiveInk+Pins.swift` (`placePin`), `LiveInk.swift` (`pinOverMenus`), `LiveMenus.swift` (`close`). Tests: none.
 
 A pin placed over an open menu cannot belong to the menu's window. It stays on the surface until the menu closes, then moves onto its window.
 
-**States**: `overMenus`, `pinsAfterMenus`, each overlay's `keptAboveMenus`, `menusWaiting`.
+**States**: `overMenus`, `pinsAfterMenus`, each overlay's `keptAboveMenus`, `menusWaiting`, `menusStayOpen` (Esc left the menu under a waiting pin open).
 
 **Transitions**
 
@@ -54,7 +54,7 @@ A pin placed over an open menu cannot belong to the menu's window. It stays on t
 
 - A mark taken off before `pinOverMenus`: filtered by `screenMarks`, `LiveInk.swift`.
 - Window gone before `pinOverMenus`: the mark stays on the surface (`windows.target(id:)` is nil).
-- `LiveMenus.close` makes up to about 41 Accessibility reads per window on the main thread, each with a 0.25 s timeout, `LiveMenus.swift` ([hand-13](plausible-findings-requests-to-live-ink.md#hand-13)).
+- `LiveMenus.close` makes up to 81 Accessibility calls per window on the main thread, each with a 0.25 s timeout, `LiveMenus.swift`.
 
 ### LiveEscape (explicit) and the Esc hotkey (implicit)
 
@@ -68,9 +68,10 @@ Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure:
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| `!isOn`, or the stack holds the screen, or the note's menu is open | any | no step | Esc goes to the app |
+| `!isOn`, or the stack or the annotator holds the screen, or the note's menu is open | any | no step | Esc goes to the app |
 | the button is down in a press (`pressing`) | Esc | step `cancelPress` | the press places nothing and its area goes; the hold goes on |
 | a pin waits for a menu to close (`pinWaitsForMenu`) | Esc | step `dropWaitingPin` | that pin goes when it has no words; the field and the other pins stay |
+| the sessions an `@` in the field lists are up (`sessionListOpen`) | Esc | step `closeSessionList` | the list closes, and the `@` and its words leave the field |
 | note has keys, or note without keys and `justLetGo` | Esc | step `closeField` | the field closes, and its pin goes when it has no words |
 | no note, and listening continues after the release (`listeningAfterRelease`) | Esc | step `closeField` | listening stops and its words go |
 | no note, an unsent pin Esc does not pass over (`pinsEscPassesOver`), and inking, `justLetGo` or the pointer on such a pin | Esc | step `discardPins` | every such pin goes; an answer's marks they took come back |
@@ -89,8 +90,7 @@ The order in the table is the order of `next`: when two things are open, the ear
 
 - Esc backs out one step per press, in the order above. Checked by: `LiveEscapeTests.testEscBacksOutOneStepAtATimeInOrder`.
 - While the chord is held, the chord does not end on the Esc press before the hotkey runs its step: `ModifierChord.checkKeys` ends the chord one poll after it reads a key, and a modifier change after a key goes down ends it as `.interrupted`, not `.ended`. Checked by: nothing; it reads the HID state.
-- The hotkey is held exactly while `next(snapshot)` is non-nil. Checked by: nothing; `LiveInk` is not constructible in a test.
-- `pointerOnInk` reads `NSEvent.mouseLocation` (`LiveInk+Escape.swift`), which stays stale after inking, so the hotkey may not be held and Esc reaches the app ([hand-9](plausible-findings-requests-to-live-ink.md#hand-9)).
+- The hotkey is held exactly while `next(snapshot)` is non-nil, or an Esc that took a step while inking is still down. Checked by: nothing; `LiveInk` is not constructible in a test.
 
 **Late and concurrent answers**
 
@@ -102,7 +102,7 @@ Owner: `LiveInk+Focus.swift` (`FocusRun`), `pullFocus`, `nextFocus`, `letGoOfFoc
 
 A focus tour dims a window's other marks and shows an answer's stops one at a time. `pullFocus` is called from the answer code, which is covered in the asks area.
 
-**States**: `focusRun: FocusRun?` with `id`, `ask`, `stops`, `holds`, `window`, `index` (-1 until the first stop shows), `timer`, `watch` (event monitors), `origin`. States: none; capturing (`focusRun != nil`, `index == -1`, no monitors); showing(index) (timer and monitors on).
+**States**: `focusRun: FocusRun?` with `id`, `ask`, `stops`, `holds`, `window`, `replies`, `index` (-1 until the first stop shows), `timer`, `watch` (event monitors), `origin`. States: none; capturing (`focusRun != nil`, `index == -1`, no monitors); showing(index) (timer and monitors on).
 
 **Transitions**
 
@@ -117,7 +117,7 @@ A focus tour dims a window's other marks and shows an answer's stops one at a ti
 | showing | key, click, scroll, or pointer beyond `Focus.pointerReach` (120 pt) (`focusHeard`) | none | `letGoOfFocus` |
 | capturing | key, click, scroll, pointer | capturing | no monitors yet, so nothing |
 | any | Esc `endTour`, `showFieldForChord("ink")`, `removeAnswer`, `setAside`, `endConversation` | none | `letGoOfTour` / `letGoOfFocus` |
-| showing | the person draws while a tour is up | showing | not ended: the ink-time `letGoOfFocus` runs only when the field was not already shown, and the tap hides events from the monitors ([hand-4](plausible-findings-requests-to-live-ink.md#hand-4)) |
+| showing | the tour came up while the chord already showed the field, and the person presses again | showing | not ended: the ink-time `letGoOfFocus` runs only when the field was not already shown, and the tap hides events from the monitors |
 
 **Invariants**
 
@@ -126,9 +126,8 @@ A focus tour dims a window's other marks and shows an answer's stops one at a ti
 
 **Late and concurrent answers**
 
-- A capture answering after replacement or let-go: run id compare, `LiveInk.swift`.
+- A capture answering after replacement or let-go: run id compare, `LiveInk+Focus.swift`.
 - The delayed `dropFocus` after the ids left: harmless, it intersects with `asks.answerMarks`.
-- `letGoOfFocus` when none: returns.
 
 ### Steps tour (implicit)
 
@@ -144,8 +143,8 @@ An answer with steps is shown one step group at a time; clicking the target of t
 |---|---|---|---|
 | running | click on the shown step | running, or none after the last | `steps.removeFirst()`, `stopSteps` if empty, then after `stepPause` (0.35 s) remove the done marks and show the next group |
 | running | click while inking | running | ignored, `guard !isInking` |
-| running | second click within `stepPause` | running | picks the same step again, pops another group, schedules a second closure ([hand-7](plausible-findings-requests-to-live-ink.md#hand-7)) |
-| running | Esc `endTour` within `stepPause` | none | `stopSteps`, but the pending closure still draws the next group ([hand-7](plausible-findings-requests-to-live-ink.md#hand-7)) |
+| running | second click within `stepPause` | running | picks the same step again, pops another group, schedules a second closure |
+| running | Esc `endTour` within `stepPause` | none | `stopSteps`, but the pending closure still draws the next group |
 
 **Invariants**
 
@@ -153,11 +152,11 @@ An answer with steps is shown one step group at a time; clicking the target of t
 
 ### LiveListening and the transcriber chain (implicit)
 
-Owner: `LiveListening.swift`; `LiveInk+Listening.swift` (`listen`) (`doneListening`) (`stopListening`); `Microphone.swift`; `AppleTranscriber.swift`. Tests: `ListeningEnd` only.
+Owner: `LiveListening.swift`; `LiveInk+Listening.swift` (`listen`) (`doneListening`) (`stopListening`); `Microphone.swift`; `AppleTranscriber.swift`. Tests: `ListeningEnd` and `SpokenTurns` only.
 
 Captures speech while the chord is held and a short time after, and turns it into the note's words.
 
-**States**: in `LiveInk`: `listening: LiveListening?` (`LiveInk.swift`), `typedOver`, `spoken`, `heardBeforeNote`, `speechProblem`. In `LiveListening`: `finishing` (one-way), `end: ListeningEnd`, the 0.1 s timer. `Microphone`: engine, `running`, a shared serial queue. `AppleTranscriber`: `request`, `task`, `latest`, `final`, `waiting`, under one lock. States of a listening: none, starting or listening, finishing (delivered or cancelled).
+**States**: in `LiveInk`: `listening: LiveListening?` (`LiveInk.swift`), `typedOver`, `spokenTurns`, `heardBeforeNote`, `tailMayOpenNote`, `speechProblem`. In `LiveListening`: `finishing` (one-way), `end: ListeningEnd`, the 0.1 s timer. `Microphone`: engine, `running`, a shared serial queue. `AppleTranscriber`: `request`, `task`, `latest`, `final`, `waiting`, under one lock. States of a listening: none, starting or listening, finishing (delivered or cancelled).
 
 **Transitions**
 
@@ -173,17 +172,16 @@ Captures speech while the chord is held and a short time after, and turns it int
 | starting, listening | `finish()` (0.1 s timer says `ListeningEnd.isOver`, or `typedInNote`) | finishing | mic stop queued behind start, `transcriber.finish(timeout: 2)`, then `onFinished` |
 | starting, listening | `cancel()` (from `stopListening`) | finishing, cancelled | mic stop, `transcriber.cancel()` |
 | finishing | `finish()`, `cancel()` | — | ignored, `guard !finishing` |
-| finishing | `pressedAgain()`, `released()` | finishing | a press sets `pressedWhileFinishing`; `listen()` drops it if no words, else a note's `doneListening` listens again ([hand-5](plausible-findings-requests-to-live-ink.md#hand-5)) |
+| finishing | `pressedAgain()`, `released()` | finishing | a press sets `pressedWhileFinishing`; `listen()` drops it if no words, else a note's `doneListening` listens again |
 | finishing | transcriber words | — | dropped, `LiveListening.swift` |
-| finishing (finish) | `onFinished`, `LiveInk.listening === listening` | none | `doneListening`: `listening = nil`; no note → `heardBeforeNote`; words from `tailMayOpenNote`'s tail open it by the pointer; note and `!typedOver` → `spoken`, `note.hear`, and `sendSaidPins()` when `liveInkSendWhenQuiet` (default true), inking is over and every pin in sight, but those in `givenBack`, has only said words |
+| finishing (finish) | `onFinished`, `LiveInk.listening === listening` | none | `doneListening`: `listening = nil`; no note and no turns → `heardBeforeNote`; words from `tailMayOpenNote`'s tail open it by the pointer; otherwise `heard` gives each pin its words (`spokenTurns`), and `sendSaidPins` runs when `liveInkSendWhenQuiet` (default true), inking is over and every pin in sight, but those in `givenBack`, has only said words |
 | finishing | `onFinished` after `stopListening` or a new listening | — | dropped by identity, `LiveInk+Listening.swift` |
-| starting | microphone start fails after `finish()` | finishing | the failure is dropped with no `speechProblem` ([hand-11](plausible-findings-requests-to-live-ink.md#hand-11)) |
+| starting | microphone start fails after `finish()` | finishing | the failure is dropped with no `speechProblem` |
 
 **Invariants**
 
 - A stop sent while a start is under way turns the mic off after it is on, and one listening's stop finishes before the next one's start. Checked by: the serial queue in `Microphone.swift`.
 - A listening ends just after the chord is let go, and not if the chord is pressed again. Checked by: `testListeningEndsJustAfterTheChordIsLetGo`, `testPressingTheChordAgainKeepsListening`.
-- `LiveListening`, `doneListening`, `heardBeforeNote` and the finishing window. Checked by: nothing.
 
 **Late and concurrent answers**
 
@@ -196,7 +194,7 @@ Captures speech while the chord is held and a short time after, and turns it int
 
 ### LiveWindows Tracked (implicit)
 
-Owner: `LiveWindows.swift` and `LiveWindows+Tick.swift`; per window `Tracked`; `update`. Tests: `LiveInkTests` covers `fits` (`testAMarkPastAShrunkWindowsEdgeNoLongerFits`, `testAnArrowFitsByItsHeadNotItsTail`, `testAReplyHangingPastTheWindowStillFits`); `LiveWindowsLiftTests` covers when an overlay is lifted as the keys go back or its app comes forward.
+Owner: `LiveWindows.swift` and `LiveWindows+Tick.swift`; per window `Tracked`; `update`. Tests: `LiveInkTests` covers `fits` (`testAMarkPastAShrunkWindowsEdgeNoLongerFits`, `testAnArrowFitsByItsHeadNotItsTail`, `testAReplyHangingPastTheWindowStillFits`); `LiveWindowsLiftTests` covers when an overlay lifted as the keys go back, or as its app comes forward, goes back down.
 
 Pins marks to the windows they were drawn on, so marks move, fade and leave with the window. A display link drives it: 10 Hz when idle, display rate while a window is moving.
 
@@ -215,7 +213,7 @@ Pins marks to the windows they were drawn on, so marks move, fade and leave with
 | any | frame origin changed | same | overlay `move(over:)` |
 | any | its app activated, or the keys go back to it while it is frontmost (front window only) | lifted | level 1 until `Lift.ends` (`keepInPlace`) |
 | any | id missing from the window list | gone | overlay closed at once, `onGone(marks)` → `LiveInk.windowClosed`, which keeps the unsent pins with words, the open one and those of an ask under way on the screen |
-| any | `pin` of a mark for a moved window before the next tick | same | uses the old `frame`, so the mark is displaced for good ([hand-8](plausible-findings-requests-to-live-ink.md#hand-8)) |
+| any | `pin` of a mark for a moved window before the next tick | same | uses the old `frame`, so the mark is displaced for good |
 | last window gone | | link stopped | `stop()` |
 
 **Invariants**
@@ -245,7 +243,3 @@ Turns live ink on and off. `isOn` is `chord != nil`.
 | on | `setOn(false)` | off | `stopInking` if inking, `endConversation`, marks and surfaces dropped, `windows.removeAll` |
 | on or off | `setOn` with the same value | — | `guard on != isOn` |
 | on | `takeChord()` | on | the chord object replaced; inking cut short |
-
-**Invariants**
-
-- Off does not clear `menusWaiting`, `listing`, `lastTarget`, `typedOver`, `fieldTimer` (invalidated only by `stopInking`, which runs only while inking) or `releaseWatch`. Checked by: nothing.

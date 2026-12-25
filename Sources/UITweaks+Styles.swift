@@ -23,7 +23,6 @@ extension UITweaks {
         return weights[Int((weight / 100).rounded()) - 1]
     }
 
-    /// The style every text is set in.
     var textStyle: TextStyle {
         TextStyle(personFont: self.textFont, personWeight: Self.weight(self.textWeight, fallback: UITweaks().textWeight),
                   agentFont: self.agentTextFont, agentWeight: Self.weight(self.agentTextWeight, fallback: UITweaks().agentTextWeight),
@@ -46,7 +45,6 @@ extension UITweaks {
     /// reported.
     private func color(_ path: KeyPath<UITweaks, String>) -> SRGB { SRGB(hex: self[keyPath: path]) ?? SRGB(hex: UITweaks()[keyPath: path])! }
 
-    /// How every mark is painted.
     var markStyle: MarkStyle {
         return MarkStyle(strokeWidth: self.strokeWidth, edgeWidth: self.edgeWidth, personColor: color(\.personColor), agentColor: color(\.agentColor),
                          edgeColor: color(\.edgeColor), wordColor: color(\.noteTextColor), shadowOpacity: self.shadowOpacity,
@@ -73,12 +71,9 @@ extension UITweaks {
                  offerSize: self.pinOfferSize, offerGap: self.pinOfferGap)
     }
 
-    /// The names a text style tweak takes: macOS's text styles, which follow the system's text size.
     static let textStyleNames = ["largeTitle", "title1", "title2", "title3", "headline", "subheadline", "body", "callout", "footnote",
                                  "caption1", "caption2"]
 
-    /// The system font in the text style named `name` (`textStyleNames`), or in `fallback` for a name
-    /// that is not one.
     static func font(textStyle name: String, fallback: NSFont.TextStyle) -> NSFont {
         let styles: [String: NSFont.TextStyle] = ["largeTitle": .largeTitle, "title1": .title1, "title2": .title2, "title3": .title3,
                                                   "headline": .headline, "subheadline": .subheadline, "body": .body, "callout": .callout,
@@ -86,22 +81,17 @@ extension UITweaks {
         return .preferredFont(forTextStyle: styles[name] ?? fallback)
     }
 
-    /// A writer's name in the pin popover, at its text style's size and its own weight.
     var pinNameFont: NSFont {
         let size = Self.font(textStyle: self.pinNameTextStyle, fallback: .subheadline).pointSize
         return .systemFont(ofSize: size, weight: Self.weight(self.pinNameWeight, fallback: UITweaks().pinNameWeight))
     }
 
-    /// A comment's words, in the popover, its field and the hover card.
     var pinWordsFont: NSFont { Self.font(textStyle: self.pinWordsTextStyle, fallback: .body) }
 
-    /// A tag in a comment's words, at their size and its own weight.
     var pinTagFont: NSFont {
         .systemFont(ofSize: pinWordsFont.pointSize, weight: Self.weight(self.pinTagWeight, fallback: UITweaks().pinTagWeight))
     }
 
-    /// The small words round a comment: its time, a delivery's status and note, who resolved the pin,
-    /// the agent at work, and the hover card's time and replies.
     var pinDetailFont: NSFont { Self.font(textStyle: self.pinDetailTextStyle, fallback: .subheadline) }
 
     /// The small words' colour: macOS's secondary label colour at `pinDetailOpacity` of its opacity, resolved in
@@ -120,7 +110,6 @@ extension UITweaks {
         }
     }
 
-    /// The writer's name on the hover card, at its text style's size and the popover's name weight.
     var pinHoverNameFont: NSFont {
         let size = Self.font(textStyle: self.pinHoverNameTextStyle, fallback: .headline).pointSize
         return .systemFont(ofSize: size, weight: Self.weight(self.pinNameWeight, fallback: UITweaks().pinNameWeight))

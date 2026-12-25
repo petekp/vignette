@@ -52,9 +52,7 @@ final class PinPopoverColumn: CommandKeyView {
     /// How far from the top the rows fade out under it while they are scrolled.
     static let fadeHeight: CGFloat = 22
 
-    /// How the foot's slot eases out: over `duration`, covering `1 - (1 - t)^power` of the way at
-    /// `t` of the duration. A power of 1 is linear, and each one above it starts faster and slows more
-    /// toward the end.
+    /// How the foot's slot eases out.
     struct Growth {
         var duration: Double
         var power: Double
@@ -374,7 +372,6 @@ final class PinPopoverColumn: CommandKeyView {
         return min(max(next, rowTop + place.rowHeight - footTop), max(0, rowTop - Self.fadeHeight) - cutTop)
     }
 
-    /// The rows fade out at the top while some are scrolled out there.
     private func fadeTop() {
         let height = scroll.bounds.height, fade = min(Self.fadeHeight, scroll.contentView.bounds.minY + cutTop)
         guard fade > 1, height > cutTop + fade else {

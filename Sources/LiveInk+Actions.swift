@@ -6,7 +6,6 @@ extension LiveInk {
     /// A reply's popover while it is up, and its body in global top-left points.
     typealias ShownReply = (popover: ReplyPopover, note: CGRect)
 
-    /// `ask`'s reply, while it is up.
     func shownReply(of ask: LiveAsks.Ask) -> ShownReply? {
         guard let say = ask.say, asks.answer(of: say.id) == ask.id, !asks.isFinishing(say.id),
               let popover = windows.popover(of: say.id) ?? surfaces.lazy.compactMap({ $0.overlay.popover(of: say.id) }).first,
@@ -15,7 +14,6 @@ extension LiveInk {
         return (popover, note)
     }
 
-    /// The replies that are up, by their asks.
     func shownReplies() -> [LiveAsks.Ask.ID: ShownReply] {
         Dictionary(uniqueKeysWithValues: asks.asks.compactMap { ask in shownReply(of: ask).map { (ask.id, $0) } })
     }

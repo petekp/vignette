@@ -5,7 +5,6 @@ import CoreGraphics
 struct ResultCard {
     /// The window, in global top-left points, when it was captured.
     let frame: CGRect
-    /// The capture's size.
     let pixels: PixelSize
     /// The capture's pixels per point (`LivePacket.scale`).
     let pointScale: CGFloat

@@ -1,7 +1,5 @@
 import SwiftUI
 
-// MARK: How the bar's controls rest, come and go, and show the keyboard's focus
-
 /// A control that cannot be used now, beside a send in progress or a Reply with nothing new: it fades
 /// back, on a spring rather than in one frame, and takes no clicks. Not `.disabled`, whose look
 /// AppKit's controls switch in one frame.
@@ -59,7 +57,6 @@ struct PartWidth: Layout {
 /// The ring around the control the keyboard's focus is on, in the system's focus colour. It comes in
 /// from a little larger, as AppKit's does.
 struct FocusRing: ViewModifier {
-    /// Where the ring sits against the control's edge.
     enum Placement {
         /// Around the control, as AppKit draws a button's ring.
         case outside

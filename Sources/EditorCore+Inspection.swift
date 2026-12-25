@@ -2,10 +2,7 @@ import CoreGraphics
 import Foundation
 
 extension EditorCore {
-    /// The `editor` section of `[state]`: the tool, each mark's type, frame in px and whether an agent
-    /// drew it, the selection as indexes into the marks, whether a text is being typed, the drawing's
-    /// point and mark scales, and the undo and redo depth and what Undo and Redo would take. Never a
-    /// text's words.
+    /// The `editor` section of `[state]`. Never a text's words.
     var inspection: [String: Any] {
         let geometry = self.geometry
         return [

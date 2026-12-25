@@ -38,8 +38,8 @@ extension FolderWrites {
     }
 
     /// Records the name the session list gives `origin`, for a push that did not give one with
-    /// `from=`. The card says "From Claude" until it answers, then the name in place. The answer is
-    /// dropped when a later push changed the file's session or gave its own name.
+    /// `from=`. The card says "From Claude" until it answers, then the name in place. The file does not
+    /// take the answer when a later push changed its session or gave its own name.
     private func nameSender(of origin: AgentAddress, on key: ScreenshotKey, at url: URL) {
         let asked = now()
         callbacks.senderName(origin) { [weak self] sender in

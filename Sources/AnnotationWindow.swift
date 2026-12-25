@@ -4,7 +4,7 @@ import AppKit
 final class AnnotationWindow: NSWindow {
     /// Above the stack's backdrop blur (19) and the Dock (20), so the blur never paints over the
     /// image, and under the stack and the flight layer (`.statusBar`, 25), so a flight image still
-    /// covers this window and the stack draws over its shadow. The toolbar shares it.
+    /// covers this window and the stack draws over its shadow.
     static let level = NSWindow.Level(rawValue: 21)
     var onCloseRequest: (() -> Void)?
     override var canBecomeKey: Bool { true }

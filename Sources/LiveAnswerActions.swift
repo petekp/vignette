@@ -11,10 +11,9 @@ import AppKit
 /// Pointing at an action's button reports its action (`onPoint`), and leaving the buttons reports nil.
 ///
 /// macOS draws them as it draws any control in an app that is not frontmost, which Vignette never is
-/// while an answer shows, so none is filled with the accent colour, the recommended first one included.
+/// while an answer shows, so none is filled with the accent colour.
 @MainActor
 final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
-    /// The button the person used.
     enum Pick: Equatable {
         case action(String)
         /// Words typed in the field Reply opens.
@@ -187,7 +186,7 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
 
     /// Sizes the panel to the row, or, with the field up, to the reply's words when they are wider,
     /// keeping its top-left corner. The field spans it inside the margin, at the row's middle, up to
-    /// Cancel, which sits where the row's last button does.
+    /// Cancel.
     private func fit() {
         let size = row.fittingSize
         let width = isTyping ? max(size.width, self.width + Self.margin * 2) : size.width

@@ -7,8 +7,8 @@ extension ScreenshotWatcher.Inventory {
     }
 
     func confirmsAbsence(of url: URL) -> Bool {
-        // A positive lookup protects equivalent names and files created after the listing. It
-        // comes first because it is the cheap test and most callers' files are still listed.
+        // The `fileExists` lookup protects equivalent names and files created after the listing. The
+        // name test comes first because it is cheap and most callers' files are still listed.
         !names.contains(url.lastPathComponent)
             && url.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL
             && !FileManager.default.fileExists(atPath: url.path)

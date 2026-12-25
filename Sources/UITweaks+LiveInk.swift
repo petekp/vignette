@@ -38,8 +38,7 @@ extension UITweaks {
         var thinkingWidth = 1.1           // the band's width at its middle, as a share of the line's
         var thinkingGlow = 12.0           // how far the band's glow reaches round the line, in points
         var thinkingRimBrightness = 0.45  // 0 to 1: the light that runs round a popover's rim
-        // The person's live ink as opal gel (InkGel; docs/live-ink-gel-2026-10-12.md): a rod of milky
-        // material under a thin film whose pale colours follow the line, with a glow under it.
+        // The person's live ink as adaptive ice (`InkGel`).
         var inkGelLight = "#0085ff"      // the ice's hue, over dark content
         var inkGelDeep = "#051a91"       // the deep blue, over light content
         var inkGelColourFade = 0.5       // seconds a stroke or a pin's edge takes to fade to a new colour when what is behind it changes

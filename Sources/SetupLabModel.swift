@@ -81,7 +81,6 @@ final class SetupLabModel: ObservableObject {
             }
         }
 
-        /// The simulated conditions, for the log.
         var summary: String {
             var parts: [String] = []
             if let trusted { parts.append("accessibility=\(trusted)") }
@@ -119,7 +118,6 @@ final class SetupLabModel: ObservableObject {
             .eraseToAnyPublisher()
     }
 
-    /// The pages a run can start on: those the run will hold.
     var startPages: [SetupModel.Page] {
         SetupModel.pages(scope: scope, usesLiveInk: true, hasAgents: !agents.isEmpty)
     }
@@ -128,7 +126,6 @@ final class SetupLabModel: ObservableObject {
         if !startPages.contains(start) { start = startPages[0] }
     }
 
-    /// Back to this Mac's own, as the lab closes.
     func forget() {
         overrides = Overrides()
         folderAnswer = .allow

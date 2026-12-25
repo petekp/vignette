@@ -19,7 +19,6 @@ final class MarkRenderingTests: XCTestCase {
 
     func testADisplayP3RenderingKeepsItsSizeItsProfileAndEveryPixelTheMarksLeaveAlone() throws {
         let p3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
-        // Every pixel differs from its neighbours, so a pixel moved or converted anywhere shows.
         let url = try writeTestImage(width: 240, height: 160, space: p3, dpi: 144, in: dir) { x, y in
             (UInt8((x * 37 + y * 11) % 256), UInt8((x * 13 + y * 57) % 256), UInt8((x * y) % 256))
         }
@@ -34,8 +33,6 @@ final class MarkRenderingTests: XCTestCase {
         let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil)), 0, nil) as? [CFString: Any])
         XCTAssertEqual(properties[kCGImagePropertyDPIWidth] as? Double, 144, "it pastes at the size the screenshot does")
 
-        // The stroke reaches half its 7 px width either side of the frame, its white edge 3 px past
-        // that, and the edge's shadow, 6 px down and blurred over 20 px, past that.
         let reach: CGFloat = 36
         let before = try pixels(of: source), after = try pixels(of: rendered)
         var changedOutside = 0, inked = 0
@@ -50,7 +47,6 @@ final class MarkRenderingTests: XCTestCase {
         }
         XCTAssertEqual(changedOutside, 0, "every pixel outside the mark is the screenshot's own")
         XCTAssertGreaterThan(inked, 700)
-        // Red is defined in sRGB and converted into the image's space.
         let red = try XCTUnwrap(MarkStyle.standard.personColor.cgColor.converted(to: p3, intent: .defaultIntent, options: nil)?.components)
         let i = (35 * 240 + 30) * 4
         XCTAssertEqual(Array(after[i..<i + 3]), red.prefix(3).map { UInt8(($0 * 255).rounded()) }, "the middle of the left stroke")
@@ -58,7 +54,6 @@ final class MarkRenderingTests: XCTestCase {
 
     func testAnImageWithAnOrientationFlagRendersAsDisplayedWithTheMarksWhereTheDrawingPutThem() throws {
         let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-        // Stored 60 by 40 in four colours, turned a quarter clockwise for display: 40 by 60.
         let url = try writeTestImage(width: 60, height: 40, space: sRGB, orientation: 6, dpi: 144, in: dir) { x, y in
             x < 30 ? (y < 20 ? (255, 0, 0) : (0, 0, 255)) : (y < 20 ? (0, 255, 0) : (255, 255, 255))
         }
@@ -68,13 +63,11 @@ final class MarkRenderingTests: XCTestCase {
         let rendered = try decode(Rendering.png(of: drawing, imageAt: url, style: .standard, markStyle: .standard))
         XCTAssertEqual([rendered.width, rendered.height], [40, 60])
 
-        // ImageIO's own turned copy says where each colour is displayed.
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
         let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
                                         kCGImageSourceThumbnailMaxPixelSize: 60]
         let displayed = try pixels(of: XCTUnwrap(CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)))
         let after = try pixels(of: rendered)
-        // Near enough rather than equal: the mark's shadow reaches a little way over some of them.
         for (x, y) in [(30, 10), (30, 50), (10, 50), (3, 25)] {
             let i = (y * 40 + x) * 4
             XCTAssertTrue(zip(after[i..<i + 3], displayed[i..<i + 3]).allSatisfy { abs(Int($0) - Int($1)) <= 8 }, "(\(x), \(y))")
@@ -108,7 +101,6 @@ final class MarkRenderingTests: XCTestCase {
         }
     }
 
-    /// This fixture matches the largest capture on this Mac.
     func testA3102By6780ImageRendersAtItsFullSize() throws {
         let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let url = try writeTestImage(width: 3102, height: 6780, space: sRGB, in: dir) { _, y in (UInt8(y % 256), 40, 90) }
@@ -245,8 +237,6 @@ final class MarkRenderingTests: XCTestCase {
                              "the emoji draws in its own yellow")
     }
 
-    /// A note is a tag filled with its mark's colour and rounded at its corners, inside a white edge,
-    /// its words white, and an agent's note carries a white badge on its top edge.
     func testANoteIsARoundedTagInItsColourWithItsWordsAndAnAgentsBadge() throws {
         let pixels = PixelSize(width: 400, height: 200)
         let person = Mark.Text(origin: CGPoint(x: 20, y: 20), text: "IIII", size: 24)
@@ -282,8 +272,6 @@ final class MarkRenderingTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(long.box.width, longBadge.leastTagWidth(padSide: long.padding.side) - 1e-9, "and the tag is as wide as its badge")
     }
 
-    /// The head is aimed from the point on the body one head-length back from the tip, and the body
-    /// stops there, so its round cap never shows past the tip or through a side, however tight the arc.
     func testTheArrowheadIsAimedAlongTheBodyAndCoversItsEnd() {
         let stroke = MarkStyle.standard.strokeWidth * 2
         let full = MarkStyle.standard.arrowheadLength * stroke
@@ -291,14 +279,10 @@ final class MarkRenderingTests: XCTestCase {
             (Mark.Arrow(start: CGPoint(x: 10, y: 10), end: CGPoint(x: 400, y: 10)), full),
             (Mark.Arrow(start: CGPoint(x: 400, y: 300), end: CGPoint(x: 20, y: 40)), full),
             (Mark.Arrow(start: CGPoint(x: 10, y: 200), end: CGPoint(x: 410, y: 200), bend: 60), full),
-            // Half circles whose radius is 8 strokes, and 4, tighter than 6.
             (Mark.Arrow(start: CGPoint(x: 100, y: 100), end: CGPoint(x: 100 + 16 * stroke, y: 100), bend: -8 * stroke), full),
             (Mark.Arrow(start: CGPoint(x: 100, y: 100), end: CGPoint(x: 100 + 8 * stroke, y: 100), bend: 4 * stroke), full),
-            // Bent past a half circle, with a radius of about 3.6 strokes.
             (Mark.Arrow(start: CGPoint(x: 100, y: 100), end: CGPoint(x: 140, y: 100), bend: 40), full),
-            // A radius of 10.625 px, 1.5 strokes: the head is as long as the circle is wide.
             (Mark.Arrow(start: CGPoint(x: 100, y: 100), end: CGPoint(x: 110, y: 100), bend: 20), 21.25),
-            // Freehand, arriving on a curve and on a hook tighter than the head.
             (Mark.Arrow(start: CGPoint(x: 50, y: 300), end: CGPoint(x: 400, y: 300), via: [CGPoint(x: 150, y: 150), CGPoint(x: 300, y: 250)]), full),
             (Mark.Arrow(start: CGPoint(x: 50, y: 300), end: CGPoint(x: 200, y: 290), via: [CGPoint(x: 200, y: 300), CGPoint(x: 210, y: 295)]), full),
         ]
@@ -307,11 +291,9 @@ final class MarkRenderingTests: XCTestCase {
             XCTAssertEqual(body.arc != nil, arrow.bend != 0, "the bent ones are drawn as arcs")
             let head = Arrowhead(body: body, strokeWidth: stroke, style: .standard)
             XCTAssertEqual(head.tip, arrow.end)
-            // The middle of the base is on the body, a head's length from the tip.
             let base = CGPoint(x: (head.corners.0.x + head.corners.1.x) / 2, y: (head.corners.0.y + head.corners.1.y) / 2)
             XCTAssertEqual(hypot(arrow.end.x - base.x, arrow.end.y - base.y), headLength, accuracy: 1e-9, "\(arrow)")
             XCTAssertLessThan(body.distance(to: base), 1e-9, "\(arrow)")
-            // The stroke stops there, and everything of its round cap ahead of the base is inside the head.
             let end = body.point(at: head.bodyEnd)
             XCTAssertLessThan(hypot(end.x - base.x, end.y - base.y), 1e-9, "\(arrow)")
             for step in 0..<72 {
@@ -330,7 +312,6 @@ final class MarkRenderingTests: XCTestCase {
         XCTAssertEqual(body.point(at: 0), arrow.start)
         XCTAssertEqual(body.point(at: 1), arrow.end)
         XCTAssertLessThan(body.bounds.minY, 150, "it bows past the highest point, as a smooth curve through it does")
-        // The stroked path is the same curve, cut where the fraction says.
         for fraction: CGFloat in [0.25, 0.5, 0.9, 1] {
             let end = body.path(upTo: fraction).currentPoint, expected = body.point(at: fraction)
             XCTAssertEqual(hypot(end.x - expected.x, end.y - expected.y), 0, accuracy: 0.05, "at \(fraction)")
@@ -348,7 +329,6 @@ final class MarkRenderingTests: XCTestCase {
         XCTAssertGreaterThan(head.bodyEnd, 0, "some body still shows")
     }
 
-    /// The drawing's marks over transparent pixels, as RGBA bytes in sRGB.
     private func marksAlone(_ drawing: Drawing) throws -> [UInt8] {
         let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let ctx = try XCTUnwrap(CGContext(data: nil, width: drawing.pixels.width, height: drawing.pixels.height, bitsPerComponent: 8,
@@ -364,8 +344,6 @@ final class MarkRenderingTests: XCTestCase {
     }
 }
 
-/// A PNG in `directory` whose pixel at (x, y), from the top-left, is `color(x, y)`: opaque, 8 bits a
-/// channel, in `space`, with an orientation flag and a DPI when given.
 func writeTestImage(width: Int, height: Int, space: CGColorSpace, orientation: Int? = nil, dpi: Double? = nil, in directory: URL,
                     color: (Int, Int) -> (UInt8, UInt8, UInt8)) throws -> URL {
     var bytes = [UInt8](repeating: 255, count: width * height * 4)
@@ -390,7 +368,6 @@ func writeTestImage(width: Int, height: Int, space: CGColorSpace, orientation: I
     return url
 }
 
-/// An image's pixels as RGBA bytes, drawn in its own colour space so nothing is converted.
 func pixels(of image: CGImage) throws -> [UInt8] {
     let space = try XCTUnwrap(image.colorSpace)
     var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
@@ -404,7 +381,6 @@ func pixels(of image: CGImage) throws -> [UInt8] {
 }
 
 extension TextStyle {
-    /// The default style with another weight for a person's notes and another line height.
     static func tweaked(weight: Double, lineHeight: Double) -> TextStyle {
         var ui = UITweaks()
         ui.textWeight = weight
@@ -414,7 +390,6 @@ extension TextStyle {
 }
 
 extension MarkStyle {
-    /// The default style with another arrowhead.
     static func tweaked(arrowheadLength: Double, arrowheadWidth: Double) -> MarkStyle {
         var ui = UITweaks()
         ui.arrowheadLength = arrowheadLength

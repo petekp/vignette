@@ -1,7 +1,7 @@
 import Foundation
 
 extension UITweaks {
-    /// One entry of `bounds`. A plain struct, not a tuple, so the array can be `Sendable`.
+    /// A plain struct, not a tuple, so the array can be `Sendable`.
     /// `@unchecked`: `WritableKeyPath` isn't marked `Sendable` in the standard library, but key
     /// paths are immutable value descriptors and safe to share across threads.
     struct Bound: @unchecked Sendable {
@@ -13,8 +13,7 @@ extension UITweaks {
         }
     }
 
-    /// Bounds outside which a value crashes, divides by zero, or makes NaN. Not design limits. Each is
-    /// defined with its tweak in `TweakCatalog`.
+    /// Bounds outside which a value crashes, divides by zero, or makes NaN. Not design limits.
     static let bounds: [Bound] = TweakCatalog.sections.flatMap(\.tweaks).compactMap { spec in
         switch spec.control {
         case .number(let path, _, _, _, let safe): Bound(spec.key, path, safe)

@@ -12,10 +12,10 @@ A deleted card's place in the drawn column. It is not in `cards`, so no key or a
 |---|---|---|---|
 | card in `cards` | a Delete, card in view (`peel`) | gap, not covered | card leaves `cards`, the slot still draws it, its sheet is made |
 | card in `cards` | a Delete with it, card out of view or its sheet on the way back | gap, covered | the slot draws nothing |
-| not covered | the display has shown the sheet and its turn has come (`covered`), or the sheet could not be made | covered | marks let go |
+| not covered | the display has shown the sheet and its turn has come (`covered`), the sheet could not be made, or, with no sheets (`peelsRun`), its fade ended | covered | marks let go |
 | all covered, no sheet holds a slot | `letGo`, or an Undo turned the last stuck sheet round | no gaps (`closeGaps`) | the others lift and spring into place, or the stack closes with no card left |
 | any | Undo (`reopen`, `fillGaps`) | card in `cards` under the gap's id | an uncovered one draws on, a covered one is in `forming` until `landed` |
-| any | the stack closes, or the screens change | no gaps (`dropGaps`) | — |
+| any | the stack closes or shows a new column, or the screens change | no gaps (`dropGaps`) | — |
 
 **Invariants**
 
@@ -37,10 +37,10 @@ Owner: `PeelSheets` (`PeelSheets.swift`), driven by `PeelStage` (`PeelStage.swif
 | leaving | past the screen's edge | none | `gone` |
 | leaving | Undo | returning, from its place and speed | the slot opens if it had closed |
 | none | Undo after it has gone (`comeIn`) | returning, from past the edge | — |
-| returning | deleted again (`leaveAgain`) | leaving, from its place and speed | — |
+| returning | deleted again, or the stack closes (`leaveAgain`) | leaving, from its place and speed | — |
 | returning | flat on its slot | `landing` | a change waits for the next frame |
 | `landing` | that frame is handed over (`land`) | `landed` | the slot draws the card again |
-| `landing` | deleted again (`leaveAgain`) | leaving, from flat | the change that waited does nothing |
+| `landing` | deleted again, or the stack closes (`leaveAgain`) | leaving, from flat | the change that waited does nothing |
 | `landed` | three frames after that card was handed over | none | `gone` |
 | returning or `landing` | the annotator opens the card (`giveUp`) | none | the card's image comes from past the edge |
 | any | `drop` | none, or loose ones go on with `keepsLoose` | — |

@@ -47,7 +47,6 @@ struct LivePin: Equatable {
         PinTeardrop(number: number, agent: false, tip: tip, orientation: orientation, side: style.side, style: style)
     }
 
-    /// The square the teardrop covers.
     func square(_ style: PinStyle) -> CGRect { PinTeardrop.square(tip: tip, orientation: orientation, side: style.side) }
 
     /// The rect the teardrop and the area cover, without their light.
@@ -56,7 +55,6 @@ struct LivePin: Equatable {
         return area.map(square.union) ?? square
     }
 
-    /// The pin as `EditorPins` places it.
     func placement(id: Pin.ID, _ style: PinStyle) -> PinPlacement {
         PinPlacement(side: style.side, drops: [PinPlacement.Drop(id: id, number: number, maker: .person, resolved: false, answeringAgent: nil,
                                                                         tip: tip, orientation: orientation, square: square(style), area: area)])
@@ -71,7 +69,6 @@ extension Mark {
         return CGRect(x: pin.tip.x - reach, y: pin.tip.y - reach, width: reach * 2, height: reach * 2)
     }
 
-    /// The mark that carries `pin`: a rectangle over its area, or over a point pin's teardrop.
     init(id: UUID = UUID(), _ pin: LivePin, markStyle: MarkStyle) {
         self.init(id: id, geometry: .rectangle(pin.area ?? pin.frame(markStyle.pin)))
         livePin = pin
