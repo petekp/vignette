@@ -15,7 +15,8 @@ struct LivePins: Equatable {
         let id: Mark.ID
         let number: Int
         var words = ""
-        /// The words are the person's to keep, typed or edited, so nothing said replaces them.
+        /// The words are the person's to keep, typed or edited, so nothing said replaces them. Deleting them all
+        /// changes nothing until listening starts on the pin (`takeSpeech`).
         var typed = false
         /// Off the screen while the pin is there, and back if the pin goes before it is asked about.
         var taken: Taken?
@@ -91,6 +92,15 @@ struct LivePins: Equatable {
         if let index = unsent.firstIndex(where: { $0.id == id }) { unsent[index].typed = true }
     }
 
+    /// Listening starts on a pin. One without words counts as typed on no longer, so what is said fills it. Answers
+    /// whether it was typed on.
+    @discardableResult
+    mutating func takeSpeech(on id: Mark.ID) -> Bool {
+        guard let index = unsent.firstIndex(where: { $0.id == id }), unsent[index].typed, !unsent[index].hasWords else { return false }
+        unsent[index].typed = false
+        return true
+    }
+
     // MARK: Return
 
     /// Return in the field. With words, the field goes on to the first pin without any, and with none
@@ -130,6 +140,12 @@ struct LivePins: Equatable {
     func isAllSaid(waiting: Set<Mark.ID> = []) -> Bool {
         let inSight = unsent.filter { !waiting.contains($0.id) }
         return !inSight.isEmpty && inSight.allSatisfy { $0.hasWords && !$0.typed }
+    }
+
+    /// Whether the pins go by themselves as the person stops talking, with `heard` what that listening heard for each:
+    /// some of it went to a pin, and `isAllSaid`.
+    func goAsTalkingStops(heard: [Mark.ID: String], waiting: Set<Mark.ID> = []) -> Bool {
+        heard.contains { entry($0.key) != nil && !$0.value.isEmpty } && isAllSaid(waiting: waiting)
     }
 
     /// The words of the pins sent together, as the conversation quotes them: each after its number, or

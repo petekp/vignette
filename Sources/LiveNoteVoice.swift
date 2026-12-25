@@ -76,7 +76,7 @@ final class NoteVoice: NSObject {
     private var link: ScreenLink?
     private var lastTick: CFTimeInterval?
     private var ending = false
-    private var listening = true
+    private(set) var listening = true
     private let layout = NoteWordsLayout()
     /// The field editor's caret colour, hidden while the waveform stands in for it.
     private var hiddenCaret: (editor: NSTextView, colour: NSColor)?
