@@ -84,6 +84,7 @@ extension LiveInk {
             let isInField = id == notePlace?.anchor
             guard !isInField || !typedOver else { continue }
             pins.write(text, on: id)
+            if !text.isEmpty { veil.lift(from: [id], because: "a word was heard") }
             if isInField { note?.hear(text) }
         }
         showReturn()
@@ -128,6 +129,7 @@ extension LiveInk {
     /// A key typed in the note takes over from speech: listening ends, and the words stay the
     /// person's to edit.
     func typedInNote() {
+        if let pin = notePlace?.anchor { veil.lift(from: [pin], because: "a letter was typed") }
         if let note { pins.type(note.content.field.stringValue, on: notePlace?.anchor) }
         showReturn()
         guard let listening, !typedOver else { return }

@@ -23,6 +23,7 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
     var onPick: ((String) -> Void)?
     var onReply: ((String) -> Void)?
     var onDraft: ((String) -> Void)?
+    var onTyped: (() -> Void)?
     var onPoint: ((LiveAnswer.Action?) -> Void)?
     /// Esc in the field, when the hotkey did not take it first: live ink decides what it does (`LiveEscape`).
     var onEscape: (() -> Void)?
@@ -250,6 +251,8 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
             MainActor.assumeIsolated { if !self.isTyping { self.fieldRow.isHidden = true } }
         }
     }
+
+    func controlTextDidChange(_ notification: Notification) { onTyped?() }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
