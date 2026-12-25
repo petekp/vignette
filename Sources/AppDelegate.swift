@@ -874,13 +874,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             watchFolder: { [weak self] in self?.watchFolder ?? FileManager.default.temporaryDirectory },
             delivered: { [weak self] record, outcome in
                 guard let self else { return }
-                let state: SendNotice.State
-                switch outcome {
-                case .accepted: state = .sent
-                case .queued: state = .queued
-                case .uncertain: state = .uncertain
-                case .notSubmitted, .destinationChanged: state = .failed
-                }
+                sendAnswered(record, outcome)
+                let state = SendNotice.State(outcome)
                 let noteCard = noteCards.delivered(record.id, failed: state == .failed)
                 guard let shot = sentShots.removeValue(forKey: record.id) ?? noteCard else { return }
                 thumbnail.delivered(shot, request: record.id, state, reason: outcome.reason)
@@ -897,6 +892,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             },
             cancelled: { [weak self] record in
                 guard let self else { return }
+                commentDeliveries.sendTakenBack(record.id)
                 if let shot = sentShots.removeValue(forKey: record.id) { thumbnail.cancelled(shot, request: record.id) }
                 else { _ = noteCards.cancelled(record.id) }
             },
@@ -904,6 +900,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         connectSendsToCards()
         connectCommentDeliveries()
         requests.load(clearingUnsent: clearingUnsent)
+        settleUnansweredSends()
     }
 
     private func present(_ shot: Screenshot, annotate: Bool, from origin: NSRect?) {

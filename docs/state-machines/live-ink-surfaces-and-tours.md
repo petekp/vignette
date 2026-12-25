@@ -6,7 +6,7 @@ This file continues [Live ink: the hand: the chord and inking](live-ink-inking.m
 
 Owner: `LiveInk.swift` (`activeSurfaces`); `LiveInk+Screens.swift` (`closeEmpty`, `screensChanged`); `LiveInkOverlay.swift`. Tests: none.
 
-One overlay window per screen per Space holds the marks and the pointer field. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks, unless they take presses or hold the note.
+One overlay window per screen per Space holds the marks and the pointer field. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks, unless they take presses, hold the note or still draw a pin on its way to its window (`isHandingOff`).
 
 **States**: `surfaces`, `inking`. Per overlay: `takesInk`, `holdsField`, `keptAboveMenus`, `level` (`raise`, `LiveInkOverlay.swift`: `.screenSaver` while it takes presses, holds the field or is kept above menus, else the resting level), `ignoresMouseEvents = !inking`, `notice`.
 
@@ -31,7 +31,7 @@ One overlay window per screen per Space holds the marks and the pointer field. `
 
 ### Menu hand-off: overMenus and LiveMenus (implicit)
 
-Owner: `LiveInk+Pins.swift` (`placePin`), `LiveInk.swift` (`pinOverMenus`), `LiveMenus.swift` (`close`). Tests: none.
+Owner: `LiveInk+Pins.swift` (`placePin`), `LiveInk+HandOff.swift` (`pinOverMenus`), `LiveMenus.swift` (`close`). Tests: none.
 
 A pin placed over an open menu cannot belong to the menu's window. It stays on the surface until the menu closes, then moves onto its window.
 
@@ -43,11 +43,10 @@ A pin placed over an open menu cannot belong to the menu's window. It stays on t
 |---|---|---|---|
 | inking | a pin is placed over an open menu | pin on the surface | recorded in `overMenus` and `pinsAfterMenus`; the menu wait starts ([live-ink-inking](live-ink-inking.md)) |
 | inking ends during the wait | `stopInking(keepingInkAboveMenus: true)` | surfaces kept above menus | level `.screenSaver` |
-| menus closed or none | `pinOverMenus` | marks on their windows | one turn, `handOff`; level dropped |
+| menus closed or none | `pinOverMenus` | marks on their windows | a hand-off each ([live-ink-pins](live-ink-pins.md)), then the level drops |
 
 **Invariants**
 
-- No frame shows two copies of a mark. Checked by: `LiveMarksLayer.handOff`, nothing tests it.
 - `clear()` empties `overMenus` and the emptied surfaces close, `LiveInk.swift`. Checked by: nothing.
 
 **Late and concurrent answers**

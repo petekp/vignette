@@ -5,6 +5,7 @@ final class CommentDraftTests: XCTestCase {
     private let claude = AgentAddress.claudeSession("6d1f0a52-0000-4000-8000-000000000001")
     private let file = ScreenshotKey(asGiven: "Checkout.png")
     private var running: [AgentDestination] { [AgentDestination(id: claude.id, name: "vignette", address: claude)] }
+    private var onBar: TagSession { TagSession(address: claude, names: ["vignette"]) }
 
     private func pin(_ comments: [Pin.Comment], id: UUID) -> Pin {
         Pin(id: id, number: 1, place: .point(CGPoint(x: 10, y: 20)), comments: comments)
@@ -18,53 +19,6 @@ final class CommentDraftTests: XCTestCase {
         CommentDeliveries(store: nil, connections: [.claude: connection], now: { 0 }, schedule: { _, work in work() })
     }
 
-    func testATagIsTheAgentsNameAfterAnAtAtTheStartOfAWord() {
-        XCTAssertEqual(CommentTarget.tagged("@Claude is this right?", agent: .claude), .claude)
-        XCTAssertEqual(CommentTarget.tagged("Thanks (@CLAUDE).", agent: .claude), .claude)
-        XCTAssertEqual(CommentTarget.tagged("ask @claude", agent: .claude), .claude)
-        XCTAssertNil(CommentTarget.tagged("mail pete@claude.ai", agent: .claude))
-        XCTAssertNil(CommentTarget.tagged("see @claude.ai", agent: .claude))
-        XCTAssertNil(CommentTarget.tagged("@Claudette", agent: .claude))
-        XCTAssertNil(CommentTarget.tagged("@Codex look", agent: .claude))
-        XCTAssertEqual(CommentTarget.tagged("@Codex look", agent: nil), .codex)
-        XCTAssertNil(CommentTarget.tagged("no one", agent: nil))
-    }
-
-    func testABareAtTagsTheAgentAtTheStartOrTheEndOfAComment() {
-        XCTAssertEqual(CommentTarget.tagged("@ make this wider", agent: .claude), .claude)
-        XCTAssertEqual(CommentTarget.tagged("make this wider @\n", agent: .codex), .codex)
-        XCTAssertEqual(CommentTarget.tagged("@", agent: .claude), .claude)
-        XCTAssertNil(CommentTarget.tagged("wraps @ 390px", agent: .claude))
-        XCTAssertNil(CommentTarget.tagged("blurry at @2x", agent: .claude))
-        XCTAssertNil(CommentTarget.tagged("@2x is blurry", agent: .claude))
-        XCTAssertNil(CommentTarget.tagged("@ make this wider", agent: nil))
-    }
-
-    func testEveryTagInACommentIsFoundWhereItStands() {
-        func tagged(_ words: String, _ agent: AgentClient? = .claude) -> [String] {
-            CommentTarget.tags(in: words, agent: agent).map { (words as NSString).substring(with: $0.range) + " at \($0.range.location)" }
-        }
-        XCTAssertEqual(tagged("👍🏽 ask @claude, then @"), ["@claude at 9", "@ at 23"])
-        XCTAssertEqual(tagged("@ wraps @ 390px"), ["@ at 0"])
-        XCTAssertEqual(tagged("@Claude or @Codex", nil), ["@Claude at 0", "@Codex at 11"])
-    }
-
-    func testAnAtThatTagsTheAgentCompletesToItsNameWhileOnlyItsStartIsTyped() {
-        func rest(_ words: String, at caret: Int? = nil, _ agent: AgentClient? = .claude) -> String? {
-            CommentTarget.completion(in: words, at: caret ?? (words as NSString).length, agent: agent)?.rest
-        }
-        XCTAssertEqual(rest("@"), "Claude")
-        XCTAssertEqual(rest("@CL"), "aude")
-        XCTAssertEqual(rest("fix this @", .codex), "Codex")
-        XCTAssertEqual(rest("@ fix this", at: 1), "Claude")
-        XCTAssertNil(rest("@claude"))
-        XCTAssertNil(rest("@2"))
-        XCTAssertNil(rest("pete@"))
-        XCTAssertNil(rest("@ "))
-        XCTAssertNil(rest("wraps @ 390px", at: 7))
-        XCTAssertNil(rest("@", nil))
-    }
-
     func testAPinIsSharedOnceAnAgentCommentedOnItOrALineTookOneOfItsComments() {
         let id = UUID()
         XCTAssertFalse(CommentTarget.isShared(pin([Pin.Comment(text: "Too tight")], id: id), shared: []))
@@ -73,48 +27,76 @@ final class CommentDraftTests: XCTestCase {
         XCTAssertTrue(CommentTarget.isShared(pin([answered], id: id), shared: []))
     }
 
-    func testACommentOnADraftPinWaitsATaggedOneTakesItAlongAndThePinThenStaysShared() throws {
+    func testATaggedCommentGoesAloneAndThePinsDraftsWaitForSendWhileWhatFollowsGoesAtOnce() throws {
         let connection = CommentLineCatcher()
         let deliveries = deliveries(connection)
         let id = UUID()
-        let draft = Pin.Comment(text: "Too tight"), tagged = Pin.Comment(text: "@Claude which font is this?"), later = Pin.Comment(text: "And the size")
-        let first = pin([draft], id: id), second = pin([draft, tagged], id: id), third = pin([draft, tagged, later], id: id)
-        deliveries.update(on: file, from: [], to: drawing([first]), running: running, last: claude, grace: 0)
+        let draft = Pin.Comment(text: "Too tight"), second = Pin.Comment(text: "Too dark")
+        let tagged = Pin.Comment(text: "@vignette which font is this?"), later = Pin.Comment(text: "And the size")
+        var reworded = draft, asked = second, resolved = pin([draft, second, tagged, later], id: id)
+        reworded.text = "Far too tight"
+        asked.text = "Too dark @"
+        resolved.comments = [reworded, asked, tagged, later]
+        resolved.resolved = Pin.Resolution(agent: false, at: Date())
+        let steps = [[], [draft, second], [draft, second, tagged], [draft, second, tagged, later], [reworded, second, tagged, later],
+                     [reworded, asked, tagged, later]].map { $0.isEmpty ? [] : [pin($0, id: id)] } + [[resolved]]
+        for (index, step) in steps.dropFirst().enumerated() {
+            deliveries.update(on: file, from: steps[index], to: drawing(step), running: running, last: claude, onBar: onBar, grace: 0)
+            runTheMainQueue()
+        }
+        let said = connection.lines.compactMap { $0.components(separatedBy: " [From Vignette").first }
+        XCTAssertEqual(said, ["@vignette which font is this?", "And the size.", "Too dark @", "resolved."].map { "From the user: Pin 1: \($0)" })
         XCTAssertNil(deliveries.shown(comment: draft.id, on: file))
-        XCTAssertTrue(connection.lines.isEmpty)
-
-        deliveries.update(on: file, from: [first], to: drawing([second]), running: running, last: claude, grace: 0)
-        runTheMainQueue()
-        XCTAssertEqual(connection.lines.count, 1)
-        let line = try XCTUnwrap(connection.lines.first)
-        XCTAssertTrue(line.hasPrefix("From the user: Pin 1: Too tight. Pin 1: @Claude which font is this? [From Vignette"), line)
-
-        deliveries.update(on: file, from: [second], to: drawing([third]), running: running, last: claude, grace: 0)
-        runTheMainQueue()
-        XCTAssertEqual(connection.lines.count, 2)
-        XCTAssertEqual(deliveries.heard([third], on: file, by: claude), [draft.id, tagged.id, later.id])
+        XCTAssertEqual(deliveries.heard([resolved], on: file, by: claude), [asked.id, tagged.id, later.id])
     }
 
-    func testDeletingATaggedCommentInTheWaitTakesBackTheDraftsItTookAlong() {
+    func testUndoBringsADeletedDraftBackAsADraftOnASharedPin() {
+        let connection = CommentLineCatcher()
+        let id = UUID()
+        let old = Date(timeIntervalSinceNow: -3600)
+        let draft = Pin.Comment(text: "Too tight", at: old), tagged = Pin.Comment(text: "@ which font is this?", at: old)
+        let both = pin([draft, tagged], id: id), without = pin([tagged], id: id)
+        let store = FileManager.default.temporaryDirectory.appendingPathComponent("comment-deliveries-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: store) }
+        func launched() -> CommentDeliveries {
+            CommentDeliveries(store: store, connections: [.claude: connection], now: { 0 }, schedule: { _, work in work() })
+        }
+        func update(_ deliveries: CommentDeliveries, _ before: [Pin], _ after: [Pin]) {
+            deliveries.update(on: file, from: before, to: drawing(after), running: running, last: claude, onBar: onBar, grace: 0)
+            runTheMainQueue()
+        }
+        let deliveries = launched()
+        update(deliveries, [pin([draft], id: id)], [both])
+        XCTAssertEqual(connection.lines.count, 1)
+        update(deliveries, [both], [without])
+        update(deliveries, [without], [both])
+        update(deliveries, [both], [without])
+        update(launched(), [without], [both])
+        XCTAssertEqual(connection.lines.count, 1)
+        XCTAssertNil(deliveries.shown(comment: draft.id, on: file))
+    }
+
+    func testACommentThatLosesItsTagInTheWaitIsADraftAgainThoughALaterTagIsHeld() {
         var timers: [@MainActor @Sendable () -> Void] = []
         let connection = CommentLineCatcher()
         let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], now: { 0 }, schedule: { _, work in timers.append(work) })
         let id = UUID()
-        let draft = Pin.Comment(text: "Too tight"), tagged = Pin.Comment(text: "@Claude which font is this?")
-        let first = pin([draft], id: id), second = pin([draft, tagged], id: id)
-        deliveries.update(on: file, from: [], to: drawing([first]), running: running, last: claude, grace: 3)
-        deliveries.update(on: file, from: [first], to: drawing([second]), running: running, last: claude, grace: 3)
-        XCTAssertEqual(deliveries.shown(comment: draft.id, on: file)?.state, .sending)
-
-        deliveries.update(on: file, from: [second], to: drawing([first]), running: running, last: claude, grace: 3)
+        let first = Pin.Comment(text: "@ which font is this?"), plain = Pin.Comment(text: "And the size"), last = Pin.Comment(text: "Is it Inter? @")
+        var untagged = first
+        untagged.text = "Which font is this?"
+        let steps = [[first], [first, plain], [first, plain, last], [untagged, plain, last]].map { [pin($0, id: id)] }
+        for (index, step) in steps.enumerated() {
+            deliveries.update(on: file, from: index == 0 ? [] : steps[index - 1], to: drawing(step), running: running, last: claude, onBar: onBar, grace: 3)
+        }
         for fire in timers { fire() }
         runTheMainQueue()
-        XCTAssertTrue(connection.lines.isEmpty)
-        XCTAssertNil(deliveries.shown(comment: draft.id, on: file))
-        XCTAssertEqual(deliveries.tag(for: first, on: file, running: running, last: claude), .claude)
+        XCTAssertEqual(connection.lines.count, 1)
+        XCTAssertTrue(connection.lines[0].hasPrefix("From the user: Pin 1: Is it Inter? @ [From Vignette"), connection.lines[0])
+        XCTAssertNil(deliveries.shown(comment: first.id, on: file))
+        XCTAssertNil(deliveries.shown(comment: plain.id, on: file))
     }
 
-    func testUndoingTheEditThatAddedATagInTheWaitTakesTheCommentAndItsDraftsBack() {
+    func testUndoingTheEditThatAddedATagInTheWaitTakesTheCommentBack() {
         var timers: [@MainActor @Sendable () -> Void] = []
         let connection = CommentLineCatcher()
         let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], now: { 0 }, schedule: { _, work in timers.append(work) })
@@ -123,17 +105,17 @@ final class CommentDraftTests: XCTestCase {
         var tagged = plain
         tagged.text = "And the font @Claude"
         let first = pin([draft, plain], id: id), second = pin([draft, tagged], id: id)
-        deliveries.update(on: file, from: [], to: drawing([first]), running: running, last: claude, grace: 3)
-        deliveries.update(on: file, from: [first], to: drawing([second]), running: running, last: claude, grace: 3)
-        XCTAssertEqual(deliveries.shown(comment: draft.id, on: file)?.state, .sending)
+        deliveries.update(on: file, from: [], to: drawing([first]), running: running, last: claude, onBar: onBar, grace: 3)
+        deliveries.update(on: file, from: [first], to: drawing([second]), running: running, last: claude, onBar: onBar, grace: 3)
+        XCTAssertEqual(deliveries.shown(comment: plain.id, on: file)?.state, .sending)
+        XCTAssertNil(deliveries.shown(comment: draft.id, on: file))
 
-        deliveries.update(on: file, from: [second], to: drawing([first]), running: running, last: claude, grace: 3)
+        deliveries.update(on: file, from: [second], to: drawing([first]), running: running, last: claude, onBar: onBar, grace: 3)
         for fire in timers { fire() }
         runTheMainQueue()
         XCTAssertTrue(connection.lines.isEmpty)
-        XCTAssertNil(deliveries.shown(comment: draft.id, on: file))
         XCTAssertNil(deliveries.shown(comment: plain.id, on: file))
-        XCTAssertEqual(deliveries.tag(for: first, on: file, running: running, last: claude), .claude)
+        XCTAssertTrue(deliveries.isDraft(first, on: file))
     }
 
     func testDeletingATaggedCommentInTheWaitTakesBackAPostThatCameAfterIt() {
@@ -143,16 +125,16 @@ final class CommentDraftTests: XCTestCase {
         let id = UUID()
         let tagged = Pin.Comment(text: "@Claude which font is this?"), later = Pin.Comment(text: "And the size")
         let first = pin([tagged], id: id), second = pin([tagged, later], id: id), third = pin([later], id: id)
-        deliveries.update(on: file, from: [], to: drawing([first]), running: running, last: claude, grace: 3)
-        deliveries.update(on: file, from: [first], to: drawing([second]), running: running, last: claude, grace: 3)
+        deliveries.update(on: file, from: [], to: drawing([first]), running: running, last: claude, onBar: onBar, grace: 3)
+        deliveries.update(on: file, from: [first], to: drawing([second]), running: running, last: claude, onBar: onBar, grace: 3)
         XCTAssertEqual(deliveries.shown(comment: later.id, on: file)?.state, .sending)
 
-        deliveries.update(on: file, from: [second], to: drawing([third]), running: running, last: claude, grace: 3)
+        deliveries.update(on: file, from: [second], to: drawing([third]), running: running, last: claude, onBar: onBar, grace: 3)
         for fire in timers { fire() }
         runTheMainQueue()
         XCTAssertTrue(connection.lines.isEmpty)
         XCTAssertNil(deliveries.shown(comment: later.id, on: file))
-        XCTAssertEqual(deliveries.tag(for: third, on: file, running: running, last: claude), .claude)
+        XCTAssertTrue(deliveries.isDraft(third, on: file))
     }
 
     func testSendCarriesTheNewWordsOfACommentEditedWhileItsSessionWasNotRunning() {
@@ -161,7 +143,7 @@ final class CommentDraftTests: XCTestCase {
         let id = UUID()
         let posted = Pin.Comment(text: "@Claude too tight")
         let edited = Pin.Comment(id: posted.id, text: "@Claude too tight, and the wrong font")
-        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, onBar: onBar, grace: 0)
         runTheMainQueue()
         XCTAssertEqual(deliveries.heard([pin([posted], id: id)], on: file, by: claude), [posted.id])
 
@@ -178,8 +160,8 @@ final class CommentDraftTests: XCTestCase {
         let id = UUID()
         let posted = Pin.Comment(text: "@Claude too tight")
         let edited = Pin.Comment(id: posted.id, text: "@Claude too tight, and the wrong font")
-        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, grace: 0)
-        deliveries.update(on: file, from: [pin([posted], id: id)], to: drawing([pin([edited], id: id)]), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, onBar: onBar, grace: 0)
+        deliveries.update(on: file, from: [pin([posted], id: id)], to: drawing([pin([edited], id: id)]), running: running, last: claude, onBar: onBar, grace: 0)
         runTheMainQueue()
         XCTAssertEqual(connection.lines.count, 2)
         XCTAssertEqual(deliveries.heard([pin([edited], id: id)], on: file, by: claude), [posted.id])
@@ -196,8 +178,8 @@ final class CommentDraftTests: XCTestCase {
         let deliveries = deliveries(connection)
         let id = UUID()
         let posted = Pin.Comment(text: "@Claude too tight")
-        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, grace: 0)
-        deliveries.update(on: file, from: [pin([posted], id: id)], to: drawing([pin([], id: id)]), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, onBar: onBar, grace: 0)
+        deliveries.update(on: file, from: [pin([posted], id: id)], to: drawing([pin([], id: id)]), running: running, last: claude, onBar: onBar, grace: 0)
         runTheMainQueue()
         XCTAssertEqual(connection.lines.count, 2)
 
@@ -211,7 +193,7 @@ final class CommentDraftTests: XCTestCase {
         let id = UUID()
         let posted = Pin.Comment(text: "@Claude too tight")
         let edited = Pin.Comment(id: posted.id, text: "@Claude too tight, and the wrong font")
-        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [], to: drawing([pin([posted], id: id)]), running: running, last: claude, onBar: onBar, grace: 0)
         runTheMainQueue()
         deliveries.update(on: file, from: [pin([posted], id: id)], to: drawing([pin([edited], id: id)]), running: [], last: claude, grace: 0)
         deliveries.sendCarried([pin([edited], id: id)], on: file, request: "r", to: running[0])
@@ -231,8 +213,8 @@ final class CommentDraftTests: XCTestCase {
             let connection = CommentLineCatcher()
             let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], schedule: { _, work in timers.append(work) })
             deliveries.sendCarried([original], on: file, request: "r", to: running[0])
-            deliveries.update(on: file, from: [original], to: drawing(deleted), running: running, last: claude, grace: 3)
-            deliveries.update(on: file, from: deleted, to: drawing([original]), running: running, last: claude, grace: 3)
+            deliveries.update(on: file, from: [original], to: drawing(deleted), running: running, last: claude, onBar: onBar, grace: 3)
+            deliveries.update(on: file, from: deleted, to: drawing([original]), running: running, last: claude, onBar: onBar, grace: 3)
             for fire in timers { fire() }
             runTheMainQueue()
             XCTAssertTrue(connection.lines.isEmpty)
@@ -240,17 +222,18 @@ final class CommentDraftTests: XCTestCase {
         }
     }
 
-    func testThePlaceholderOffersTheTagOnlyOnADraftPin() {
+    func testAnAtTagsTheBarsSessionOnADraftPinAndThePinsOwnOnASharedOne() {
         let deliveries = deliveries(CommentLineCatcher())
+        let other = TagSession(address: .claudeSession("6d1f0a52-0000-4000-8000-000000000009"), names: ["tw-fade"])
+        func tagged(_ pin: Pin, onBar: TagSession?) -> TagSession? {
+            deliveries.tagSession(for: pin, isDraft: deliveries.isDraft(pin, on: file), on: file, running: running, last: claude, picked: nil, onBar: onBar)
+        }
         let draft = pin([Pin.Comment(text: "Too tight")], id: UUID())
-        XCTAssertEqual(deliveries.tag(for: draft, on: file, running: running, last: claude), .claude)
-        XCTAssertEqual(deliveries.tag(for: draft, on: file, running: [], last: claude), .claude)
-        XCTAssertNil(deliveries.tag(for: draft, on: file, running: running, last: nil))
-        let answered = Pin.Comment(text: "Fixed", agent: true, agentName: "claude", session: claude, at: Date())
-        let shared = pin([answered], id: UUID())
-        XCTAssertNil(deliveries.tag(for: shared, on: file, running: running, last: claude))
-        XCTAssertEqual(deliveries.agent(for: shared, on: file, running: running, last: claude), .claude, "though an @ still tags the agent there")
-        XCTAssertNil(deliveries.agent(for: draft, on: file, running: running, last: nil))
+        XCTAssertEqual(tagged(draft, onBar: other), other)
+        XCTAssertNil(tagged(draft, onBar: nil))
+        let shared = pin([Pin.Comment(text: "Fixed", agent: true, agentName: "claude", session: claude, at: Date())], id: UUID())
+        XCTAssertEqual(tagged(shared, onBar: other), TagSession(address: claude))
+        XCTAssertEqual(tagged(shared, onBar: onBar), onBar)
     }
 
     func testAddingTheTagWhileEditingADraftPostsIt() throws {
@@ -260,8 +243,8 @@ final class CommentDraftTests: XCTestCase {
         let draft = Pin.Comment(text: "Too tight")
         var edited = draft
         edited.text = "Too tight @claude"
-        deliveries.update(on: file, from: [], to: drawing([pin([draft], id: id)]), running: running, last: claude, grace: 0)
-        deliveries.update(on: file, from: [pin([draft], id: id)], to: drawing([pin([edited], id: id)]), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [], to: drawing([pin([draft], id: id)]), running: running, last: claude, onBar: onBar, grace: 0)
+        deliveries.update(on: file, from: [pin([draft], id: id)], to: drawing([pin([edited], id: id)]), running: running, last: claude, onBar: onBar, grace: 0)
         runTheMainQueue()
         let line = try XCTUnwrap(connection.lines.first)
         XCTAssertTrue(line.hasPrefix("From the user: Pin 1: Too tight @claude. [From Vignette"), line)
@@ -277,7 +260,7 @@ final class CommentDraftTests: XCTestCase {
         deliveries.update(on: file, from: [], to: drawing([first]), running: [], last: claude, grace: 0)
         XCTAssertEqual(deliveries.shown(comment: tagged.id, on: file),
                        CommentDeliveries.Shown(state: .failed, client: .claude, reason: CommentDeliveries.notRunningReason(.claude)))
-        deliveries.update(on: file, from: [first], to: drawing([second]), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [first], to: drawing([second]), running: running, last: claude, onBar: onBar, grace: 0)
         runTheMainQueue()
         XCTAssertTrue(connection.lines.isEmpty)
         XCTAssertNil(deliveries.shown(comment: later.id, on: file))
@@ -302,7 +285,7 @@ final class CommentDraftTests: XCTestCase {
         let connection = CommentLineCatcher()
         let deliveries = deliveries(connection)
         let mention = Pin.Comment(text: "@Codex wrote this part")
-        deliveries.update(on: file, from: [], to: drawing([pin([mention], id: UUID())]), running: running, last: claude, grace: 0)
+        deliveries.update(on: file, from: [], to: drawing([pin([mention], id: UUID())]), running: running, last: claude, onBar: onBar, grace: 0)
         runTheMainQueue()
         XCTAssertTrue(connection.lines.isEmpty)
         XCTAssertNil(deliveries.shown(comment: mention.id, on: file))

@@ -2,10 +2,10 @@ import AppKit
 
 struct PinLiveComments: Equatable {
     var shown: [UUID: CommentDeliveries.Shown] = [:]
-    /// The agent an `@` in a comment on this pin tags: nil with no session the comment would go to,
+    /// The session an `@` in a comment on this pin tags: nil with none the comment would go to,
     /// where `@` is plain text.
-    var agent: AgentClient?
-    /// Whether the placeholder says what `@` does: on a draft pin with an `agent`. A shared pin's
+    var session: TagSession?
+    /// Whether the placeholder says what `@` does: on a draft pin with a `session`. A shared pin's
     /// comments go as posted.
     var offersTag = false
     /// The agent whose turn, started by a comment on this pin, is running.

@@ -176,7 +176,7 @@ final class LiveInk {
 
     /// Set-aside marks that were on no window (`setAside`), which come back from here.
     private var asideOnScreen: [Mark] = []
-    private var screenMarks: [Mark] {
+    var screenMarks: [Mark] {
         var seen = Set<Mark.ID>()
         return surfaces.flatMap(\.marks).filter { seen.insert($0.id).inserted }
     }
@@ -232,9 +232,10 @@ final class LiveInk {
             pinsAfterMenus = [:]
             asideOnScreen = []
             showMarks()
+            windows.removeAll()
+            cancelHandOffs()
             surfaces.forEach { $0.overlay.close(after: LiveMarksLayer.removalFade) }
             surfaces = []
-            windows.removeAll()
         }
         Log.write("[live-ink] \(on ? "on" : "off")")
     }
@@ -298,27 +299,8 @@ final class LiveInk {
     /// The window under each pin placed over a menu, which it goes onto, where it is, once the menu has
     /// closed. One placed where there is no window stays on its surface.
     var pinsAfterMenus: [Mark.ID: CGWindowID] = [:]
-
-    /// Puts the pins placed over a menu on the windows under them, and lets the surfaces that kept
-    /// them above the menu down.
-    func pinOverMenus() {
-        surfaces.forEach { $0.overlay.keepAboveMenus(false) }
-        guard !overMenus.isEmpty else { return }
-        let held = pinsAfterMenus
-        let drawnOver = overMenus.count
-        overMenus = []
-        pinsAfterMenus = [:]
-        let pins = screenMarks.compactMap { mark in held[mark.id].flatMap(windows.target(id:)).map { (mark: mark, target: $0) } }
-        let pinned = Set(pins.map(\.mark.id))
-        for surface in surfaces {
-            surface.marks.removeAll { pinned.contains($0.id) }
-            surface.overlay.marks.handOff(pinned)
-        }
-        windows.pin(pins)
-        showMarks()
-        closeEmpty(fade: 0)
-        Log.write("[live-ink] pinned \(pins.count) of \(drawnOver) marks placed over a menu")
-    }
+    /// The pins on their way from the surfaces to their windows.
+    var handOffs: [PinHandOff] = []
 
     /// Takes marks off every surface and window, and they lose their part in the asks.
     func remove(_ ids: Set<Mark.ID>) {
@@ -958,8 +940,8 @@ final class LiveInk {
         let ui = Settings.shared.data.ui
         overDark.formIntersection(asks.answerMarks)
         surfaces.forEach(draw)
-        windows.show(markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, pulsing: asks.pulsing, finishing: asks.finishing,
-                     overDark: overDark)
+        windows.show(markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, heldBack: Set(handOffs.map(\.pin)),
+                     pulsing: asks.pulsing, finishing: asks.finishing, overDark: overDark)
         drawingOn = []
         keepNoteWithItsInk()
         // Watched while the reply is out of sight too, as when its window is minimized, so its × and

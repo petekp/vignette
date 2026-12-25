@@ -89,6 +89,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: aside, encoding: .utf8), bad)
         XCTAssertNotNil(boot.notice)
         XCTAssertTrue(boot.log.contains { $0.hasPrefix("error settings-invalid") })
+        XCTAssertFalse(boot.data.appleThumbnail)
         XCTAssertEqual((try json())["version"] as? Int, Settings.currentVersion, "a fresh file replaces the bad one")
     }
 
@@ -105,6 +106,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertNil(boot.written)
         XCTAssertNotNil(boot.notice)
         XCTAssertTrue(boot.log.contains { $0.hasPrefix("error settings-unreadable") })
+        XCTAssertFalse(boot.data.appleThumbnail)
     }
 
     @MainActor
