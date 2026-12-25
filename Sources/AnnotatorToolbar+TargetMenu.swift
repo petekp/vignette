@@ -32,7 +32,7 @@ extension AnnotatorToolbar {
     /// it closes, since `popUp` returns only then. `typing`: keys for its search, typed before it opened.
     func showTargetMenu(fromKeys: Bool = false, typing: [NSEvent] = []) {
         guard model.offer.offersTarget, let frame = targetFrame else { return }
-        endSearch()
+        search.end()
         let target = model.offer.destination
         let menu = NSMenu()
         menu.autoenablesItems = false

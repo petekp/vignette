@@ -76,7 +76,7 @@ extension SessionMenu {
         case .lastActive(let ago): IndicatorItem(title: title, indicator: .lastActive(ago))
         case nil: NSMenuItem(title: title, action: nil, keyEquivalent: "")
         }
-        showLogo(of: row.destination.client, on: item)
+        showLogo(of: row.client, on: item)
         item.state = selected ? .on : .off
         item.toolTip = row.tooltip
         return item

@@ -21,7 +21,7 @@ final class TargetMenuActions: NSObject {
         } else if !open.search.isSearching {
             place = "top"
         }
-        return Self.menuLine(top: open.sessions.topRows.map(\.destination), list: place, rows: rows, picked: picked)
+        return Self.menuLine(top: open.sessions.topRows.compactMap(\.destination), list: place, rows: rows, picked: picked)
     }
 
     /// `[send] menu top=<rows> list=top|project|search|at [submenu=<n>] [rows=<rows>] picked=<row> row=<n>`:

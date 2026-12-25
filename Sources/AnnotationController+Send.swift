@@ -43,7 +43,7 @@ extension AnnotationController {
         let model = toolbar.model
         guard model.offer.offersTarget else { return }
         let top = SessionMenu.menu(model.listing.sessions, destination: model.offer.destination,
-                                   targetNotFirst: true).topRows.map(\.destination)
+                                   targetNotFirst: true).topRows.compactMap(\.destination)
         Log.write("[send] menu request=\(record.id) top=\(top.map(TargetMenuActions.loggedName).joined(separator: ","))")
     }
 

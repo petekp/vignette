@@ -22,6 +22,7 @@ The names in brackets are `// MARK:` sections.
 | Where an answer's marks and words go on a result card | `ResultCard.swift`, `LiveAnswer.swift` (`cardMarks`), `AgentMarks.swift` (`AgentMark.note`) |
 | What an ask sends | `LivePacket.swift`, `LivePacket+Reading.swift` (the text in the picture), `LivePacket+Drawing.swift` (the pins drawn on it), `LivePacket+Message.swift` (the words) |
 | Where a note's target starts: the recent pick, the page's checkout, Herdr's focus (`docs/live-ink-sessions.md`) | `DestinationChoice+LiveNote.swift`, `LiveInk+NoteStart.swift`, `LivePageServer.swift` |
+| An `@` in the note, which picks its target (`docs/live-ink-note.md`) | `LiveNotePopover+AtSearch.swift`, `FieldAtSearch.swift`, `AtSearch.swift`, `SessionMenu+OnScreen.swift` |
 | Typing in the note from the click that opens it, and with the chord still held (`docs/live-ink-typing.md`) | `LiveKeyTap.swift`, `LiveFieldKeys.swift`, `LiveWaitingKeys.swift`, `LiveInk+KeyTap.swift`, `LiveNotePopover+Keys.swift` (`take`), `ModifierChord.swift` (`lastFieldKey`) |
 | Speaking while the chord is held | `LiveInk+Listening.swift`, `SpokenTurns.swift` (which pin each word goes to), `LiveListening.swift`, `Microphone.swift`, `Transcriber.swift`, `AppleTranscriber.swift` |
 | Claude and Codex on the screen (`docs/live-ink-responders.md`) | `LiveResponders.swift`, `LiveResponder.swift`, `ClaudeDriver.swift`, `CodexDriver.swift`, `CodexIsolation.swift`, `CodexSignIn.swift` |

@@ -24,7 +24,8 @@ extension AnnotatorToolbar {
     /// for a box or an arrow just drawn.
     func keyOnImage(_ event: NSEvent, inNote: Bool) -> Bool {
         if keysForMessage != nil { return holdForMessage(event) }
-        if repeatsKeyThatClosedList(event) { return true }
+        let key = EditorCore.Key(keyCode: event.keyCode, characters: nil)
+        if search.repeatsKeyThatClosedList(key, isRepeat: event.isARepeat) { return true }
         guard !inNote, !event.isARepeat, event.characters == "@", event.modifierFlags.isDisjoint(with: [.command, .control]),
               canNameASession else { return false }
         keysForMessage = KeysForMessage(image: model.imageNumber, deadline: CACurrentMediaTime() + Self.keysForMessageWait, keys: [event])
@@ -44,7 +45,7 @@ extension AnnotatorToolbar {
         if event.isARepeat, event.characters == "@" { return true }
         if key == .escape {
             keysForMessage = nil
-            keyThatClosedList = key
+            search.keyThatClosedList = key
         } else if command {
             keysForMessage?.thenSends = true
         } else if keysForMessage?.thenSends == false {
@@ -87,7 +88,7 @@ extension AnnotatorToolbar {
                 }
                 waiting.keys.forEach(panel.sendEvent)
                 if waiting.thenSends {
-                    if atSearch?.isAlone == true { keepTarget() } else { sendFromMessage() }
+                    if atSearch?.isAlone == true { search.keepTarget() } else { sendFromMessage() }
                 }
                 return
             }

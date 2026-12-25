@@ -3,7 +3,7 @@ import Foundation
 extension SessionMenu {
     /// The groups of `menu.everyone` whose rows match `query`. A row matches when every word of the
     /// query is found, ignoring case and accents, in its title, its details, the words at its right or
-    /// its group's header. Hyphens and underscores part the query's words as spaces do, so
+    /// its group's header, which finds no agent that answers on the screen. Hyphens and underscores part the query's words as spaces do, so
     /// "lead-assignment" finds "Lead Assignment". A query with no words matches every row.
     ///
     /// The first row is the best match, the one Return picks. Running sessions come before rows that
@@ -16,7 +16,7 @@ extension SessionMenu {
         let words = searchWords(in: query)
         let found = menu.everyone.compactMap { group -> Group? in
             let rows = group.rows.filter { row in
-                let text = fold([row.title, row.details, stateToo ? badge(of: row) : nil, group.header].compactMap { $0 }.joined(separator: " "))
+                let text = fold([row.title, row.details, stateToo ? badge(of: row) : nil, row.destination == nil ? nil : group.header].compactMap { $0 }.joined(separator: " "))
                 return words.allSatisfy { text.contains($0) }
             }
             guard !rows.isEmpty else { return nil }
@@ -25,7 +25,7 @@ extension SessionMenu {
         }
         /// How far down a row belongs: whether it starts a session, then whether the query names it.
         func match(_ row: Row) -> Int {
-            (row.destination.startsProcess ? 2 : 0) + (names(row, query) ? 0 : 1)
+            (row.startsSession ? 2 : 0) + (names(row, query) ? 0 : 1)
         }
         func order(_ group: Group) -> (Int, Int) {
             group.rows.map { (match($0), menu.rank[$0.id] ?? .max) }.min { $0 < $1 } ?? (.max, .max)
@@ -63,14 +63,14 @@ extension SessionMenu {
         let typed = wordsAsTyped(in: query), folded = typed.map { fold(String($0)) }
         guard typed.first?.startIndex == query.startIndex else { return nil }
         let everyone = menu.everyone.flatMap(\.rows)
-        let whole = everyone.filter { !$0.destination.startsProcess }.flatMap(titles(of:)).filter { title in
+        let whole = everyone.filter { !$0.startsSession }.flatMap(titles(of:)).filter { title in
             guard !title.isEmpty, folded.starts(with: title) else { return false }
             let end = typed[title.count - 1].endIndex
             return end == query.endIndex || query[end].isWhitespace
         }
         guard let title = whole.max(by: { $0.count < $1.count }) else { return nil }
         let rows = matching(title.joined(separator: " "), in: menu, stateToo: false).flatMap(\.rows)
-            .filter { !$0.destination.startsProcess && titles(of: $0).contains(title) }
+            .filter { !$0.startsSession && titles(of: $0).contains(title) }
         let mayGoOn = everyone.flatMap(titles(of:)).contains { longer in
             longer.count > title.count && longer.count >= folded.count && longer.starts(with: folded.dropLast())
                 && longer[folded.count - 1].hasPrefix(folded[folded.count - 1])
@@ -80,7 +80,7 @@ extension SessionMenu {
 
     /// The words of a row's title, and of its title without the suffix that tells equal titles apart.
     private static func titles(of row: Row) -> [[String]] {
-        [searchWords(in: row.title), searchWords(in: Filer.titleParts(of: row.destination).title)]
+        [row.title, row.destination.map { Filer.titleParts(of: $0).title }].compactMap { $0 }.map(searchWords)
     }
 
     /// The words a row shows at its right edge, or nil when it shows none.

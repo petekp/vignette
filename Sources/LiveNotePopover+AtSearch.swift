@@ -1,0 +1,112 @@
+import AppKit
+
+/// The `@` in a comment, which picks the question's target (`FieldAtSearch`).
+extension LiveNotePopover: AtSearchHost {
+    var messageText: NSTextView? { content.field.currentEditor() as? NSTextView }
+
+    var storedMessage: String {
+        get { content.field.stringValue }
+        set {
+            content.field.stringValue = newValue
+            refit()
+        }
+    }
+
+    var messageLimit: Int? { nil }
+    var canSearchFromMessage: Bool { !sent && !closing && !standsAside && !menuOpen }
+
+    /// The agents that can answer on the screen, then the sessions, in the order the target's menu has them.
+    var searchableSessions: SessionMenu.Menu {
+        let agents = responders.filter(\.canPick).map { responder in
+            SessionMenu.row(onScreen: responder.client, name: responder.name, tooltip: tooltip(of: responder))
+        }
+        return SessionMenu.menu(sessions, destination: target.session).leading(with: agents)
+    }
+
+    var targetRowID: String? {
+        let pick: SessionMenu.Row.Pick = switch target {
+        case .responder(let client): .onScreen(client)
+        case .session(let destination): .session(destination)
+        }
+        return SessionMenu.Row.id(of: pick)
+    }
+
+    /// Under the comment, or over it, from the target's left edge: the list never covers its words.
+    var listPlace: (place: SessionList.Place, window: NSWindow)? {
+        guard let window = content.window else { return nil }
+        let body = window.convertToScreen(content.convert(content.bounds, to: nil))
+        let button = window.convertToScreen(content.session.convert(content.session.bounds, to: nil))
+        let hung = NSRect(x: button.minX, y: body.minY, width: button.width, height: body.height)
+        return (SessionList.Place(target: hung, boxBelow: 0, visible: window.screen?.visibleFrame ?? .infinite), window)
+    }
+
+    func searchChanged(isOpen: Bool) {
+        listFollowing.forEach(NotificationCenter.default.removeObserver)
+        listFollowing = []
+        spellingWhileSearching?.restore()
+        spellingWhileSearching = nil
+        guard isOpen, let window = content.window else { return }
+        spellingWhileSearching = messageText.map(SpellingAsTyped.init)
+        listFollowing = [NSWindow.didMoveNotification, NSWindow.didResizeNotification].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.search.placeList() }
+            }
+        }
+    }
+
+    func messageTypingEnded() { messageText?.breakUndoCoalescing() }
+
+    func choose(_ row: SessionMenu.Row, from listed: [SessionMenu.Row]?, caretAt place: Int?) {
+        switch row.pick {
+        case .session(let destination): pick(.session(sessions.first { $0.id == destination.id } ?? destination))
+        case .onScreen(let client): pick(.responder(client))
+        }
+        if let place { messageText?.putCaret(at: place) }
+    }
+
+    func keepTarget(caretAt place: Int) {
+        pick(target)
+        messageText?.putCaret(at: place)
+    }
+
+    func returnInMessage() {
+        if !search.takeReturn() { sendFromMessage(command: false) }
+    }
+
+    /// Return with no list open, or ⌘Return with `command`, which picks the highlighted session first.
+    func sendFromMessage(command: Bool) {
+        if search.settleBeforeSending() { onReturn?(command) }
+    }
+
+    /// The words changed: an `@` just typed where a word would start lists the sessions.
+    func searchFromTypedAt() {
+        guard let key = keyUnderWay, key.typesAt, let text = messageText else { return }
+        if key.isARepeat { return search.dropRepeatedAt() }
+        // Nothing says whether the search has heard of the change yet, and a session named before this `@` is still to be picked.
+        search.read(edited: true)
+        let place = text.selectedRange().location - 1
+        if place >= 0, text.typedAt(place), AtSearch.canStart(in: text.string, at: place) { search.start(at: place) }
+    }
+
+    /// Picks the row of the open list at `point`, in global top-left points. False when the list is not there.
+    func pressList(at point: CGPoint) -> Bool {
+        guard search.open != nil, search.list.globalFrame.contains(point) else { return false }
+        if let row = search.list.row(at: point) { search.pickClicked(row) }
+        return true
+    }
+}
+
+/// The text view's spelling correction, off while the words typed in it are a search.
+@MainActor
+struct SpellingAsTyped {
+    private weak var text: NSTextView?
+    private let corrects: Bool
+
+    init(in text: NSTextView) {
+        self.text = text
+        corrects = text.isAutomaticSpellingCorrectionEnabled
+        text.isAutomaticSpellingCorrectionEnabled = false
+    }
+
+    func restore() { text?.isAutomaticSpellingCorrectionEnabled = corrects }
+}

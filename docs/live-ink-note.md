@@ -51,6 +51,19 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   pins, as a card (`docs/live-ink-sessions.md`). A session can take the note before the handover is done (about 40 ms in
   the VM). The handover then stops, and the note itself leaves with the pins, on the conversation's
   timing (`LiveMarksLayer.popoverLeave`).
+- An `@` typed where a word would start lists the sessions and picks the target by name, by the rules of the
+  message field's `@` (`docs/rules/session-menu.md`, `FieldAtSearch`; Pete, 2026-12-24: "the behavior we adde to
+  the annotator prompt input"). In a comment these differ (`LiveNotePopover+AtSearch.swift`):
+  - The agents that can answer on the screen are listed too, first, under "On the screen". Only their names find
+    them, so "@screen" does not. "@claude" and Return goes to the Claude on the screen, unless a session called
+    Claude is the target.
+  - The list opens under the whole comment, or over it when the screen has no room below, so it never covers the
+    words. It can cover pins.
+  - When the field loses the keys or goes to another pin, the list closes: an `@` alone goes, a session named in
+    full is picked, and other words stay on the pin they were typed on (`leavePickingNamed`).
+  - Up does nothing new with no list open. Down then opens the list of targets, Tab and Shift+Tab step the target, and
+    with the list open Shift+Tab closes it and steps.
+  - A pick counts as a target picked by hand, and holds for every unsent pin.
 - The field hangs beside its pin's teardrop, right of it first, then left, above and below
   (`LiveAnswerLayout.fieldHang`). It keeps clear of every pin, of its pin's own area, of the answers on the
   screen and of the cards in Vignette's own stack (`LiveInk.cardFrames`). It may cover the window's text,

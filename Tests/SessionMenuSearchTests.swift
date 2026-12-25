@@ -88,7 +88,7 @@ final class SessionMenuSearchTests: XCTestCase {
 
     func testAnAtsSearchReadsTheWordsAfterItUntilTheMessageAroundThemChanges() throws {
         let menu = SessionMenu.menu([session("a", used: 1, now: Date())], destination: nil)
-        let at = try XCTUnwrap(AtSearch(typedAt: 3, in: "👍 @ this", image: 1, menu: menu))
+        let at = try XCTUnwrap(AtSearch(typedAt: 3, in: "👍 @ this", messageNumber: 1, menu: menu))
         func caret(_ place: Int, _ length: Int = 0) -> NSRange { NSRange(location: place, length: length) }
         XCTAssertEqual(at.words(in: "👍 @ this"), "")
         XCTAssertEqual(at.words(in: "👍 @pdk 👍 this"), "pdk 👍")
@@ -98,7 +98,7 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertFalse(at.holds(caret(5, 4), in: "👍 @pdk this"), "the selection reaches past the words")
         XCTAssertNil(at.words(in: "👍  this"), "the @ is gone")
         XCTAssertNil(at.words(in: "👍 @pdk that"), "the words after it changed")
-        XCTAssertNil(AtSearch(typedAt: 2, in: "👍 @", image: 1, menu: menu))
+        XCTAssertNil(AtSearch(typedAt: 2, in: "👍 @", messageNumber: 1, menu: menu))
     }
 
     func testTheBestMatchIsHighlightedAfterEachLetterAndStaysWhenTheSessionsChange() {

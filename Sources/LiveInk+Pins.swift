@@ -27,11 +27,16 @@ extension LiveInk {
         }
     }
 
-    /// A press on the comment field gives it the keys, and one on a reply does nothing. Any other starts a pin.
+    /// A press on the sessions an `@` lists picks one, one on the comment field gives it the keys, and one on a
+    /// reply does nothing. Any other starts a pin.
     func pressed(at point: CGPoint) {
         // The release of the press before never came.
         if press != nil { released() }
         showFieldForChord()
+        if note?.pressList(at: point) == true {
+            holdUsesNote = true
+            return
+        }
         if let note, note.isShown, note.globalFrame?.contains(point) == true {
             holdUsesNote = true
             let menus = LiveMenus.open()
@@ -258,6 +263,7 @@ extension LiveInk {
     /// Keeps the field's words on its pin.
     func keepWords() {
         guard let note, let id = notePlace?.anchor else { return }
+        note.search.leavePickingNamed()
         pins.write(note.content.field.stringValue, on: id)
     }
 

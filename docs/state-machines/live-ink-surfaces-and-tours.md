@@ -71,6 +71,7 @@ Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure:
 | `!isOn`, or the stack or the annotator holds the screen, or the note's menu is open | any | no step | Esc goes to the app |
 | the button is down in a press (`pressing`) | Esc | step `cancelPress` | the press places nothing and its area goes; the hold goes on |
 | a pin waits for a menu to close (`pinWaitsForMenu`) | Esc | step `dropWaitingPin` | that pin goes when it has no words; the field and the other pins stay |
+| the sessions an `@` in the field lists are up (`sessionListOpen`) | Esc | step `closeSessionList` | the list closes, and the `@` and its words leave the field |
 | note has keys, or note without keys and `justLetGo` | Esc | step `closeField` | the field closes, and its pin goes when it has no words |
 | no note, and listening continues after the release (`listeningAfterRelease`) | Esc | step `closeField` | listening stops and its words go |
 | no note, an unsent pin Esc does not pass over (`pinsEscPassesOver`), and inking, `justLetGo` or the pointer on such a pin | Esc | step `discardPins` | every such pin goes; an answer's marks they took come back |

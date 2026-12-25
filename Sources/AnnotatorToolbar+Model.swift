@@ -35,7 +35,7 @@ extension AnnotatorToolbar {
         /// The target's row among the sessions on offer, cached: wording every row is too much for a
         /// view body that runs on every keystroke.
         func targetRow(for target: AgentDestination) -> SessionMenu.Row {
-            if let cached = cachedTargetRow, cached.destination.id == target.id { return cached }
+            if let cached = cachedTargetRow, cached.id == target.id { return cached }
             return SessionMenu.row(of: target, among: listing.sessions)
         }
 
