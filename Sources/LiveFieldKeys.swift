@@ -87,6 +87,8 @@ struct FieldKeys {
 /// The keys the note's field has no use for, by key code. Read on the main thread, since the tap's thread cannot ask
 /// AppKit for a key's characters.
 struct UnusedFieldKeys {
+    /// The keys that type no character, such as F5 and the arrows.
+    private let withoutCharacter: Set<UInt32>
     private let alone: Set<UInt32>
     private let withControl: Set<UInt32>
     /// The ⌘ keys that do have a use, by the modifiers held.
@@ -103,6 +105,7 @@ struct UnusedFieldKeys {
         func unused(with flags: NSEvent.ModifierFlags) -> Set<UInt32> {
             Set((0..<128).filter { key($0, with: flags)?.isForNoteField == false })
         }
+        withoutCharacter = Set((0..<128).filter { key($0, with: [])?.typesNoCharacter == true })
         alone = unused(with: [])
         withControl = unused(with: .control)
 
@@ -124,6 +127,11 @@ struct UnusedFieldKeys {
 
     /// Whether the field has no use for this key, nor Vignette's menu for a ⌘ key.
     func contains(_ keyCode: UInt32, with flags: NSEvent.ModifierFlags) -> Bool {
+        // An Apple keyboard's top row sends codes from 128 up for Mission Control, Spotlight, Dictation and Focus.
+        let isSystemKey = keyCode >= 128
+        // The flag comes with every key that types no character too, and with the Enter that Globe-Return is.
+        let isGlobeShortcut = flags.contains(.function) && !withoutCharacter.contains(keyCode) && keyCode != 76
+        if isSystemKey || isGlobeShortcut { return true }
         if flags.contains(.command) {
             let isReturn = keyCode == 36 || keyCode == 76
             return !isReturn && usedWithCommand[flags.intersection(HeldChord.modifiers).rawValue]?.contains(keyCode) != true
@@ -156,12 +164,13 @@ private extension NSEvent {
     private static let controlLetters = "abdefhklnoptvy"
     private static let returnEnterAndDelete: Set<UInt16> = [36, 76, 51]
 
+    var typesNoCharacter: Bool { characters?.unicodeScalars.first.map { WaitingKey.functionKeys.contains($0.value) } == true }
+
     /// Whether this key, pressed alone or with ⌃, is for the note's field: it types text or edits it. The others, such as
     /// F5 and ⌃←, are the system's or another app's. A dead key has no characters yet and is the field's.
     var isForNoteField: Bool {
         guard modifierFlags.contains(.control) else {
-            guard let scalar = characters?.unicodeScalars.first, WaitingKey.functionKeys.contains(scalar.value) else { return true }
-            return Self.editingKeys.contains(Int(scalar.value))
+            return !typesNoCharacter || characters?.unicodeScalars.first.map { Self.editingKeys.contains(Int($0.value)) } == true
         }
         let letter = charactersIgnoringModifiers?.lowercased() ?? ""
         return Self.returnEnterAndDelete.contains(keyCode) || !letter.isEmpty && Self.controlLetters.contains(letter)

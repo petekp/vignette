@@ -15,8 +15,8 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
   share, so a key right behind the press waits too. With no `LiveInkTap`, the overlay's press starts it.
 - Once the field has the keys, `typeWaitingKeys` types the waiting ones into it in order, without the chord's
   modifiers. A key typed meanwhile goes behind them. When none is left, the next key goes on by itself.
-- A key the field has no use for never waits: a function key, or ⌃ with an arrow, Space, a digit or a letter that edits
-  no text (`UnusedFieldKeys`). It goes on at once, as it was pressed, to the app in front, which has the keys until the
+- A key the field has no use for never waits: a function key, a key of an Apple keyboard's top row such as Mission Control,
+  Globe with a letter, or ⌃ with an arrow, Space, a digit or a letter that edits no text (`UnusedFieldKeys`). It goes on at once, as it was pressed, to the app in front, which has the keys until the
   field takes them. Posted later, it would come to the comment. So it can pass a key that waits and then goes back. A key with ⌥ and no ⌃ stays the
   comment's when it types something, so a dead key does, and so does ⌥Space, which types a space. A launcher on ⌥Space does not
   open from a press made while keys wait.
@@ -36,8 +36,7 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
 - Esc never waits. It goes on with the modifiers its hotkey is held with, and the keys typed for the press or the
   pin it takes back go with it.
 - A key pressed with the chord and another modifier than Shift never waits: it is a shortcut. With the
-  chord up, a ⌘ key waits only when the note or Vignette's main menu has that shortcut. One of those that does nothing
-  just then is posted on once the field has the keys.
+  chord up, a ⌘ key waits only when the note or Vignette's main menu has that shortcut.
 - While Secure Event Input is on the tap hears no key, so none waits.
 
 ## With the chord held
