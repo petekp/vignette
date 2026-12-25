@@ -64,6 +64,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     var messageNumber = 0
     /// The key `take` is handing to the field.
     var keyHandedOn: NSEvent?
+    /// Set by `readComposing`.
+    var wasComposing = false
     /// The note's window moving and growing, which the sessions an `@` lists follow.
     var listFollowing: [NSObjectProtocol] = []
     var spellingWhileSearching: SpellingAsTyped?
@@ -183,8 +185,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     }
 
     var sessionCount: Int { sessions.count }
-
-    var hasKeys: Bool { content.window?.isKeyWindow == true }
 
     /// Shows where it hangs, with its ink.
     var isShown: Bool { !closing && revealed && opacity > 0 && popover.isShown }

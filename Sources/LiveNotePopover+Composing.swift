@@ -14,6 +14,26 @@ extension LiveNotePopover {
         onTyped?()
     }
 
+    var isComposing: Bool { messageText?.hasMarkedText() == true }
+
+    /// Whether the composition there was at the last call has ended. Live ink asks before each wait of the main run loop.
+    func readComposing() -> Bool {
+        let ended = wasComposing && !isComposing
+        wasComposing = isComposing
+        return ended
+    }
+
+    /// Whether the Esc under way was for the composition. After a dead key AppKit confirms the accent and then still
+    /// sends the field `cancelOperation:`. An input method with no use for Esc leaves its text, which goes here.
+    func escapeEndsComposing() -> Bool {
+        guard wasComposing || isComposing else { return false }
+        if isComposing {
+            messageText?.setMarkedText("", selectedRange: NSRange(), replacementRange: NSRange(location: NSNotFound, length: 0))
+            messageText?.inputContext?.discardMarkedText()
+        }
+        return true
+    }
+
     /// Confirms text still being composed, as the field leaves its pin. AppKit would report it as typed, and only
     /// once the field is on the next pin.
     func endComposing() {

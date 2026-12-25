@@ -10,8 +10,11 @@ final class LiveEscapeTests: XCTestCase {
         var state = everything()
         state.pressing = true
         state.sessionListOpen = true
+        state.composing = true
         XCTAssertEqual(LiveEscape.next(state), .cancelPress)
         state.pressing = false
+        XCTAssertNil(LiveEscape.next(state), "the input method takes Esc while it composes")
+        state.composing = false
         XCTAssertEqual(LiveEscape.next(state), .closeSessionList)
         state.sessionListOpen = false
         XCTAssertEqual(LiveEscape.next(state), .closeField)
@@ -134,6 +137,9 @@ final class LiveEscapeTests: XCTestCase {
         var state = LiveEscape.Snapshot(isOn: true, justLetGo: true, note: .withoutKeys, askCanBeCancelled: true, tourRunning: true,
                                         answerShown: true, marksShown: true)
         XCTAssertEqual(LiveEscape.next(state), .closeField, "a note a menu kept the keys from")
+        state.composing = true
+        XCTAssertEqual(LiveEscape.next(state), .closeField, "without the keys, no input method hears Esc")
+        state.composing = false
         state.note = .none
         XCTAssertEqual(LiveEscape.next(state), .cancelAsk)
         XCTAssertFalse(LiveEscape.needsPointer(state))
