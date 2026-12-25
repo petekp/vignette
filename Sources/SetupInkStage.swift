@@ -9,6 +9,8 @@ final class SetupInkStage: NSView {
     /// own clock, so the hand moves just before the ink is drawn.
     var onFrame: ((CFTimeInterval) -> Void)?
     var isRunning = false { didSet { if isRunning != oldValue { runClock() } } }
+    /// Runs after the view joins a window or leaves one.
+    var movedToWindow: (() -> Void)?
 
     init() {
         marks = LiveMarksLayer(scale: NSScreen.main?.backingScaleFactor ?? 2)
@@ -35,6 +37,7 @@ final class SetupInkStage: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         runClock()
+        movedToWindow?()
     }
 
     private func runClock() {

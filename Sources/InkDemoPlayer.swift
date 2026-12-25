@@ -22,6 +22,8 @@ final class InkDemoPlayer: ObservableObject {
     /// The comment on screen: its number in the story, its mark, and its press while the area is drawn.
     private var comment: (index: Int, loop: Int, id: Mark.ID, mark: Mark?, press: LivePinPress?, finished: Bool)?
     private var loops = 0
+    /// The view is on screen, between its appearing and its going.
+    private var shown = false
 
     /// Live ink's pins and areas at the size the small Mac's screen shows them.
     static let pinScale: CGFloat = 0.5
@@ -47,6 +49,7 @@ final class InkDemoPlayer: ObservableObject {
         stage.layer?.addSublayer(field.layer)
         stage.layer?.addSublayer(pointer)
         picture.showStill()
+        stage.movedToWindow = { [weak self] in self?.refreshPlaying() }
     }
 
     private var canPlay: Bool {
@@ -54,10 +57,26 @@ final class InkDemoPlayer: ObservableObject {
         return (settings.motionScale > 0 || settings.reduceMotion) && stage.window?.occlusionState.contains(.visible) == true
     }
 
-    /// Plays from the start while the demo can be seen; otherwise shows every change made, still.
+    /// The view is on screen: plays from the start whenever the demo can be seen.
     func play() {
+        shown = true
+        refreshPlaying()
+    }
+
+    /// The view has gone: stops, and shows every change made, still.
+    func stop() {
+        shown = false
+        refreshPlaying()
+    }
+
+    /// The stage joined or left a window, the window was covered or uncovered, or the motion settings
+    /// changed: plays or stops to match.
+    func refreshPlaying() {
+        if shown, canPlay { start() } else { halt() }
+    }
+
+    private func start() {
         guard !playing else { return }
-        guard canPlay else { return picture.showStill() }
         playing = true
         began = CACurrentMediaTime()
         loops = 0
@@ -66,26 +85,21 @@ final class InkDemoPlayer: ObservableObject {
         Log.write("[ink-demo] began")
     }
 
-    func stop() {
+    private func halt() {
         guard playing else { return }
         playing = false
         stage.isRunning = false
         stage.onFrame = nil
         clear()
+        pointer.opacity = 0
         picture.showStill()
         Log.write("[ink-demo] stopped")
-    }
-
-    /// The window was covered or uncovered, or the motion settings changed: plays or stops to match.
-    func refreshPlaying() {
-        if canPlay { play() } else { stop() }
     }
 
     private func clear() {
         comment = nil
         stage.marks.show([], markStyle: Self.markStyle(), textStyle: Settings.shared.data.ui.textStyle, drawingOn: [], pulsing: [])
         field.layer.opacity = 0
-        pointer.opacity = 0
         chordDown = false
         returnDown = false
     }
@@ -118,13 +132,12 @@ final class InkDemoPlayer: ObservableObject {
         if reduceMotion {
             place = InkDemoScript.rest
             if moment.isLive, let index = moment.comment, let times = moment.times, moment.time >= times.keys, moment.time < times.send + 0.3 {
-                let spot = InkDemoScript.comments[index].place
-                place = moment.time < times.open ? spot.start : spot.end
+                place = InkDemoScript.comments[index].place.end
             }
         }
-        let tip = screen(place)
-        pointer.position = CGPoint(x: (tip.x - hotSpot.x).rounded(), y: (tip.y - hotSpot.y).rounded())
-        pointer.opacity = Float(1 - InkDemoScript.clamp((moment.sinceFinale ?? 0) / 0.3))
+        let tip = screen(place), pixels = stage.window?.backingScaleFactor ?? 2
+        pointer.position = CGPoint(x: ((tip.x - hotSpot.x) * pixels).rounded() / pixels, y: ((tip.y - hotSpot.y) * pixels).rounded() / pixels)
+        pointer.opacity = 1
     }
 
     /// The pin and its field through one comment, by its times: the press, the area as it is drawn, the
@@ -145,11 +158,13 @@ final class InkDemoPlayer: ObservableObject {
         let gone = u >= times.change + LiveMarksLayer.finishDuration(.done)
         var appearing = Set<Mark.ID>()
         if var press = current.press {
-            press.move(to: screen(InkDemoScript.pointer(moment)), dragDistance: ui.dragDistance)
+            // With Reduce Motion the area is whole from the click, as the pointer waits at its far corner.
+            let hand = reduceMotion ? InkDemoScript.comments[index].place.end : InkDemoScript.pointer(moment)
+            press.move(to: screen(hand), dragDistance: ui.dragDistance)
             let released = u >= times.open
             if let place = released ? press.placed(smallest: ui.smallestRectangle) : press.area {
                 if current.mark == nil { appearing.insert(current.id) }
-                current.mark = Mark(id: current.id, LivePin(number: 1, at: place, on: stage.bounds, markStyle: style), markStyle: style)
+                current.mark = Mark(id: current.id, LivePin(number: index + 1, at: place, on: stage.bounds, markStyle: style), markStyle: style)
             }
             current.press = released ? nil : press
         }

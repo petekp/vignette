@@ -48,7 +48,11 @@ Then the sky dithers back to the stars it started with, and the loop starts agai
 
 - The pin and the area are live ink's own, drawn by `LiveMarksLayer` at half size:
   `InkDemoPlayer.markStyle()` halves every length in the person's mark style. The Mac on the screen
-  is a miniature, so its comments are too.
+  is a miniature, so its comments are too. Live ink's done check keeps its proportion to the pin
+  (`LiveMarksLayer+Finish.swift`), so it is halved with it. The pins are numbered 1, 2 and 3, as
+  live ink numbers a screen's pins.
+- The demo shows only what live ink does. Live ink does not dim the screen round a comment yet, so
+  the demo does not either. It will when live ink does, through live ink's own dimming.
 - The gesture is today's: the chord held, then a click or a drag, and the field opens at once with
   the keys still held. The area grows under a `LivePinPress`, and the pin is placed where the press
   places it.
@@ -72,9 +76,13 @@ Then the sky dithers back to the stars it started with, and the loop starts agai
   nothing clips the frame, so no edge cuts the light off.
 - Nothing runs while the demo cannot be seen. The clock (`SetupInkStage`, on `InkClock`) stops when
   the view leaves the window, when the window is covered or minimised (its occlusion state), and
-  when `ui.motion` is 0 with Reduce Motion off. The picture's queue draws only for a step the clock
+  when `ui.motion` is 0 with Reduce Motion off. It starts again as soon as all of these hold: the
+  view has appeared, its stage is in a window (`SetupInkStage.movedToWindow`), and the window is
+  visible. SwiftUI can report the view as appeared before its stage joins the window, so the
+  stage's move into the window is one of the moments the player checks. The picture's queue draws only for a step the clock
   asks for, so it stops too. A stopped demo shows a still of the finished sky.
 - With Reduce Motion, the sky shows a still of each comment's result and changes to the next by a
   dither. The whale does not swim and Mira does not beat. The pointer waits at each comment's place
-  instead of travelling.
+  instead of travelling, and an area is whole from the click.
+- The pointer stays visible while the demo plays, and moves on the display's pixels.
 - The masthead's accessibility value says what the loop shows. Change it when the story changes.

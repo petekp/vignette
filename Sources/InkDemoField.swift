@@ -35,7 +35,7 @@ final class InkDemoField {
     private let rim = CAGradientLayer()
     private let rimMask = CAShapeLayer()
     /// The agent whose logo the session wears.
-    var agent = AgentClient.claude { didSet { logo.contents = Agent.logo(for: agent.rawValue) } }
+    var agent = AgentClient.claude { didSet { paintLogo() } }
     private var shownWords: String?
     private var dark: Bool?
 
@@ -140,7 +140,7 @@ final class InkDemoField {
         let pillY = rowY + (Self.rowHeight - pillHeight) / 2
         pill.frame = CGRect(x: Self.inset - pad, y: pillY, width: pad + logoSide + 3 + nameWidth + 3 + 6 + pad, height: pillHeight)
         logo.frame = CGRect(x: Self.inset, y: pillY + (pillHeight - logoSide) / 2, width: logoSide, height: logoSide)
-        logo.contents = Agent.logo(for: agent.rawValue)
+        paintLogo()
         sessionName.string = Self.session
         sessionName.font = font
         sessionName.fontSize = Self.labelSize
@@ -158,6 +158,7 @@ final class InkDemoField {
 
     private func paint(dark: Bool) {
         self.dark = dark
+        paintLogo()
         shownWords = nil
         body.fillColor = dark ? CGColor(srgbRed: 0.173, green: 0.173, blue: 0.184, alpha: 1) : CGColor(srgbRed: 0.969, green: 0.969, blue: 0.976, alpha: 1)
         body.strokeColor = dark ? CGColor(gray: 1, alpha: 0.16) : CGColor(gray: 0, alpha: 0.18)
@@ -174,6 +175,15 @@ final class InkDemoField {
         let clear = light.copy(alpha: 0) ?? CGColor(gray: 1, alpha: 0)
         rim.colors = [clear, light, clear, clear]
         rim.locations = [0, 0.033, 0.067, 1]
+    }
+
+    /// A one-colour logo, as Codex's, is a template image: it takes the label colour, as in a menu.
+    private func paintLogo() {
+        guard let image = Agent.logo(for: agent.rawValue) else { return logo.contents = nil }
+        guard image.isTemplate, let sized = image.copy() as? NSImage else { return logo.contents = image }
+        let fit = Self.labelSize / max(image.size.width, image.size.height, 1)
+        sized.size = CGSize(width: image.size.width * fit, height: image.size.height * fit)
+        logo.contents = Self.tinted(sized, NSColor.labelColor.resolved(dark: dark ?? false))
     }
 
     private static func wordsWidth(of words: String) -> CGFloat {
