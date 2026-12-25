@@ -1,4 +1,6 @@
 import AppKit
+import Metal
+import QuartzCore
 import XCTest
 
 final class LiveVeilTests: XCTestCase {
@@ -32,6 +34,28 @@ final class LiveVeilTests: XCTestCase {
             let frames = LiveVeilDrawing.frames(round: edge, reach: 3024)
             let covered = frames.map { $0.intersection(display) }.filter { !$0.isNull }.reduce(0) { $0 + $1.width * $1.height }
             XCTAssertEqual(covered, display.width * display.height, accuracy: 0.001)
+        }
+    }
+
+    @MainActor
+    func testNoPartIsDrawnOverAnotherAsTheOpeningGrowsAndShrinks() throws {
+        let size = CGSize(width: 1100, height: 800)
+        let small = LiveVeilOpening(area: nil, tip: CGPoint(x: 400, y: 400), square: .null)
+        let large = small.taking(in: field)
+        for (from, to) in [(small, large), (large, small)] {
+            let drawing = LiveVeilDrawing(from, over: size)
+            let picture = try RenderedLayer(size: size)
+            picture.root.addSublayer(drawing.root)
+            drawing.fade(to: 0.5, duration: 0)
+            CATransaction.flush()
+            drawing.ease(to: to, duration: 0.45)
+            CATransaction.flush()
+            let start = CACurrentMediaTime()
+            for time in [0.02, 0.1, 0.2, 0.3] {
+                let greens = try picture.greens(at: start + time)
+                XCTAssertEqual(Double(greens.min() ?? 0), (255 + 6) / 2, accuracy: 2, "\(time) s in, growing: \(to == large)")
+                XCTAssertEqual(greens.max(), 255)
+            }
         }
     }
 
@@ -95,5 +119,40 @@ final class LiveVeilTests: XCTestCase {
         veil.answerCame(for: ask)
         XCTAssertEqual(veil.pin, second)
         veil.lift(because: "test")
+    }
+}
+
+@MainActor
+private struct RenderedLayer {
+    let root = CALayer()
+    private let queue: MTLCommandQueue
+    private let texture: MTLTexture
+    private let renderer: CARenderer
+
+    init(size: CGSize) throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        queue = try XCTUnwrap(device.makeCommandQueue())
+        let form = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: Int(size.width), height: Int(size.height), mipmapped: false)
+        form.usage = [.renderTarget, .shaderRead]
+        form.storageMode = .shared
+        texture = try XCTUnwrap(device.makeTexture(descriptor: form))
+        renderer = CARenderer(mtlTexture: texture, options: [kCARendererMetalCommandQueue: queue])
+        root.frame = CGRect(origin: .zero, size: size)
+        root.backgroundColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+        renderer.layer = root
+        renderer.bounds = root.frame
+    }
+
+    func greens(at time: CFTimeInterval) throws -> [UInt8] {
+        renderer.beginFrame(atTime: time, timeStamp: nil)
+        renderer.addUpdate(renderer.bounds)
+        renderer.render()
+        renderer.endFrame()
+        let drawn = try XCTUnwrap(queue.makeCommandBuffer())
+        drawn.commit()
+        drawn.waitUntilCompleted()
+        var bytes = [UInt8](repeating: 0, count: texture.width * texture.height * 4)
+        texture.getBytes(&bytes, bytesPerRow: texture.width * 4, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+        return stride(from: 1, to: bytes.count, by: 4).map { bytes[$0] }
     }
 }

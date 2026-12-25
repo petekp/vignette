@@ -125,9 +125,10 @@ final class LiveVeilDrawing {
         easings += 1
         for ((layer, old), new) in zip(zip(plates + [edge], before), frames) {
             let position = CGPoint(x: old.midX - new.midX, y: old.midY - new.midY)
-            let bounds = CGRect(x: 0, y: 0, width: old.width - new.width, height: old.height - new.height)
+            // As a rect, a smaller size to start from would be made positive, and the part drawn too large.
+            let size = CGSize(width: old.width - new.width, height: old.height - new.height)
             layer.add(Self.spring("position", from: position, to: CGPoint.zero, duration: duration), forKey: "position \(easings)")
-            layer.add(Self.spring("bounds", from: bounds, to: CGRect.zero, duration: duration), forKey: "bounds \(easings)")
+            layer.add(Self.spring("bounds.size", from: size, to: CGSize.zero, duration: duration), forKey: "size \(easings)")
         }
     }
 
