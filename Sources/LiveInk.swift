@@ -350,9 +350,6 @@ final class LiveInk {
     /// in their colour, but Vignette's.
     var ink: [Mark] { asks.ink(among: shownMarks).filter { $0.id != press?.id } }
 
-    /// The person's marks no ask has been about yet, by number.
-    var newInk: [Mark] { asks.newInk(among: ink) }
-
     var answerSizes: LiveAnswerLayout.Sizes { LiveAnswerLayout.Sizes(ui: Settings.shared.data.ui) }
 
     /// Fades the note ask `id` was asked in, where it is, even partway through handing over. With
@@ -615,6 +612,7 @@ final class LiveInk {
         guard let agent = answerers[id]?.agent else { return }
         let effects = asks.reduce(.arrived(.replyCame, for: id))
         guard effects.contains(.showReply) else { return }
+        veil.answerCame(for: id)
         run(effects)
         let note: Mark
         if let shown = asks.ask(id)?.say {
@@ -639,6 +637,7 @@ final class LiveInk {
         let effects = asks.reduce(.arrived(.answerCame, for: id))
         guard effects.contains(.drawAnswer) else { return nil }
         captures[id] = nil
+        veil.answerCame(for: id)
         run(effects)
         let targets = answer.marks.map { packet.target(of: $0, sent: sent) }
         let layout = LiveAnswerLayout.placed(for: answer, targets: targets, asked: asked,
@@ -749,6 +748,7 @@ final class LiveInk {
     /// picked under is put back, an answer is taken off or set aside, a note says why, and the next ask
     /// goes to the responder.
     func run(_ effects: [LiveAsks.Effect]) {
+        liftVeil(for: effects)
         for effect in effects {
             switch effect {
             case .ended(let id): release(id)
@@ -824,7 +824,6 @@ final class LiveInk {
     /// mark goes on the window under it, a reply or a label on the window of the mark it hangs from or
     /// names, and any other text on the leader's window.
     func put(_ placed: [Mark], window windowID: CGWindowID?, eachOnItsWindow: Bool = false, for id: LiveAsks.Ask.ID) {
-        veil.lift(because: "an answer came")
         let leaderTarget = asks.ask(id)?.leader.flatMap(windows.window(of:)).flatMap(windows.target(id:))
         let shared = windowID.flatMap(windows.target(id:)) ?? leaderTarget
         let active = activeSurfaces()

@@ -107,11 +107,12 @@ extension LiveWindows {
     private func lift(_ pid: pid_t?, _ cause: Lift.Cause, only: (Tracked) -> Bool = { _ in true }) {
         let now = CACurrentMediaTime()
         activeUntil = now + 1
-        for window in windows.values where window.pid == pid && window.host == nil && window.onScreen && only(window) {
+        let raised = windows.values.filter { $0.pid == pid && $0.host == nil && $0.onScreen && only($0) }
+        for window in raised {
             window.overlay.level = Lift.level
             window.lift = Lift(cause: cause, since: now)
         }
-        onLifted?()
+        if !raised.isEmpty { onLifted?() }
     }
 
     /// ⌘M: the frontmost app's front window goes to the Dock, and its marks fade at once rather than

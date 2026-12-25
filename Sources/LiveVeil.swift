@@ -17,6 +17,9 @@ final class LiveVeil {
     private var panels: [CGDirectDisplayID: LiveVeilPanel] = [:]
     /// The chord is held, so a press may need a panel at once.
     private var isHeldReady = false
+    /// The pin the last veil lifted from. A drag that goes on after it does not bring the veil back.
+    private var lastLifted: Mark.ID?
+    private var answered: Set<LiveAsks.Ask.ID> = []
     private var steps = 0
     private var worstStep: CFTimeInterval = 0
 
@@ -42,7 +45,7 @@ final class LiveVeil {
 
     /// Puts the panel that shows a veil in front of its level. Answers whether there is one.
     func comeForward() -> Bool {
-        guard let panel = shown.flatMap({ panels[$0.display] }) else { return false }
+        guard let panel = shown.flatMap({ panels[$0.display] }), panel.isOnActiveSpace else { return false }
         panel.orderFrontRegardless()
         return true
     }
@@ -84,10 +87,10 @@ final class LiveVeil {
     /// placed, since reading the page under a large area on every step of a drag takes the main thread's time.
     @discardableResult
     func show(_ opening: LiveVeilOpening, for pin: Mark.ID, on screen: NSScreen, display: CGDirectDisplayID, strength: @autoclosure () -> CGFloat, placed: Bool) -> Bool {
+        guard pin != lastLifted else { return false }
         let began = CACurrentMediaTime()
         defer { count(since: began) }
         if let shown, shown.pin == pin, shown.display == display {
-            guard !shown.lifting else { return false }
             if placed { settle(on: opening, strength: strength()) } else { shown.drawing.move(to: opening) }
             return false
         }
@@ -113,9 +116,16 @@ final class LiveVeil {
     func lift(from pins: Set<Mark.ID>? = nil, because reason: String) {
         guard var lifting = shown, !lifting.lifting, pins?.contains(lifting.pin) ?? true else { return }
         lifting.lifting = true
+        lastLifted = lifting.pin
         shown = lifting
         retire(lifting, duration: Settings.shared.data.ui.liveInkVeilLift * Settings.shared.fadeScale)
         Log.write("[live-ink] veil lifted: \(reason) steps=\(steps) worst=\(Int(worstStep * 1_000_000))us")
+    }
+
+    /// Ask `id`'s answer has words to read. It is drawn again as they stream in and at each stop of its tour, so
+    /// only the first time lifts the veil: a pin placed later is the person's newer place.
+    func answerCame(for id: LiveAsks.Ask.ID) {
+        if answered.insert(id).inserted { lift(because: "an answer came") }
     }
 
     var stateJSON: [String: Any]? {

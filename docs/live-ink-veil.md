@@ -10,9 +10,10 @@ comment field. The rest of live ink's rules, and which file owns which part, are
   while the one before it fades, so there is one opening, at the newest place (`LiveInk.showVeil`).
 - It lifts at the first letter typed or the first word heard, since the page must be readable while the person
   writes. It also lifts when the field closes, goes to another pin or is sent, when its pin goes, when the pin's window
-  moves, resizes, minimises or leaves the screen, and on another Space. An answer that arrives lifts it, since a
-  reply on a window is under it, and so does a letter typed in an answer's Reply. Letting go of the chord with the field
-  empty leaves it up. Once lifting it does not come back for the same pin.
+  moves, resizes, minimises or leaves the screen, and on another Space. An answer's first words, or why an ask
+  failed, lift it, since a reply on a window is under it. Words that stream in later and the stops of a tour do not
+  (`LiveVeil.answerCame`). A letter typed in an answer's Reply lifts it too. Letting go of the chord with the field
+  empty leaves it up. It does not come back for the pin it lifted from.
 - A pin placed with words, said before it was there, gets none.
 - It covers the display the pin's tip is on, and no other.
 - It is 20% dark over a light page and 42% over a dark one (`liveInkVeilLight`, `liveInkVeilDark`). The page

@@ -50,7 +50,7 @@ Owner: `LiveVeil.swift`, held as `LiveInk.veil` and driven by `LiveInk+Veil.swif
 | none, lifting | `show` for another pin | up | a new drawing fades in; one already lifting goes on lifting |
 | up | `show` for another pin | up | the old drawing fades out as the new one comes in |
 | up | `show` for its own pin | up | the opening moves at once, or settles once the pin is `placed` |
-| lifting | `show` for its own pin | lifting | nothing: the person has written |
+| none, lifting | `show` for the pin it last lifted from (`lastLifted`) | unchanged | nothing, also in the middle of a drag |
 | up, lifting | `takeIn` for its pin | unchanged | the opening grows |
 | up | `lift` for its pin, or for any | lifting | fades over `liveInkVeilLift` |
 | lifting | the fade ends | none | the drawing goes, and an empty panel closes unless `isHeldReady` |

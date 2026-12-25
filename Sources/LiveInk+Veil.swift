@@ -37,6 +37,16 @@ extension LiveInk {
         if press == nil, let veiled = veil.pin, veiled != pin { veil.lift(because: "the field went to another pin") }
     }
 
+    /// An ask that failed says why in a reply, which has to be readable.
+    func liftVeil(for effects: [LiveAsks.Effect]) {
+        for effect in effects {
+            switch effect {
+            case .say, .notice, .restore(_, .some, _, _): veil.lift(because: "an ask failed")
+            default: break
+            }
+        }
+    }
+
     /// A window's overlay floats for a moment as its app comes forward. Its marks stay as dim as they were.
     func keepVeilOverWindows() {
         if veil.comeForward() { keepSurfacesOverVeil() }

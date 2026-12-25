@@ -71,9 +71,29 @@ final class LiveVeilTests: XCTestCase {
         XCTAssertNil(veil.pin)
         show(first)
         XCTAssertNil(veil.pin, "the veil that lifted for a pin stays away from it")
+        let faded = expectation(description: "the veil faded out")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { faded.fulfill() }
+        wait(for: [faded], timeout: 5)
+        show(first)
+        XCTAssertNil(veil.pin, "the veil stays away once its fade has ended too")
         show(second)
         XCTAssertEqual(veil.pin, second)
         veil.lift(because: "test")
         XCTAssertNil(veil.pin)
+    }
+
+    @MainActor
+    func testAnAnswerLiftsTheVeilOnlyAsItFirstHasWords() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let opening = LiveVeilOpening(area: nil, tip: CGPoint(x: 300, y: 300), square: .null)
+        let veil = LiveVeil(), first = UUID(), second = UUID()
+        let ask = LiveAsks.Ask.ID(1)
+        veil.show(opening, for: first, on: screen, display: 1, strength: 0.2, placed: true)
+        veil.answerCame(for: ask)
+        XCTAssertNil(veil.pin)
+        veil.show(opening, for: second, on: screen, display: 1, strength: 0.2, placed: true)
+        veil.answerCame(for: ask)
+        XCTAssertEqual(veil.pin, second)
+        veil.lift(because: "test")
     }
 }
