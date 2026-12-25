@@ -6,7 +6,7 @@ extension LiveInk {
     /// Takes the pointer's events while inking lasts, or leaves them to the overlays when macOS refuses.
     func startTap(since began: Date) {
         guard tap == nil else { return }
-        tap = LiveInkTap.start { [weak self] input in self?.tapped(input) }
+        tap = LiveInkTap.start { [weak self] input, press in self?.tapped(input, press) }
         tap?.onTurnedOff = { [weak self] in self?.inking.forEach { $0.overlay.tapTakesPresses = false } }
         inking.forEach { $0.overlay.tapTakesPresses = tap != nil }
         let ms = Int(Date().timeIntervalSince(began) * 1000)
@@ -18,12 +18,13 @@ extension LiveInk {
         guard let tap else { return }
         tap.stop()
         self.tap = nil
+        keyTap?.heardEveryPress()
         Log.write("[live-ink] tap off")
     }
 
-    private func tapped(_ input: LiveInkOverlay.Input) {
+    private func tapped(_ input: LiveInkOverlay.Input, _ press: Int?) {
         // The gel is lit from the pointer, and its own watch hears no move the tap takes.
         if InkClock.shared.showsInk { InkClock.shared.wake() }
-        pointerActed(input)
+        pointerActed(input, press: press)
     }
 }

@@ -158,4 +158,118 @@ final class LiveKeyTapTests: XCTestCase {
         XCTAssertNil(chord.flagsChanged([]))
         XCTAssertFalse(chord.isAnyDown)
     }
+
+    // MARK: Keys typed before the field has them
+
+    func testAKeyTypedBeforeTheFieldHasTheKeysWaitsWithTheChordHeldPartlyHeldOrLetGo() {
+        eachChord { choice, field, first, second in
+            for key in keys {
+                for held in [choice.flags, first, second] {
+                    XCTAssertEqual(field.beforeField(key.code, with: held), .waits([]), "\(choice.glyphs) \(key.name)")
+                }
+            }
+            var letGo = field
+            letGo.flagsChanged([])
+            for flags in [NSEvent.ModifierFlags(), .shift, .option, .command, choice.flags] {
+                for key in keys { XCTAssertEqual(letGo.beforeField(key.code, with: flags), .waits(flags), "\(choice.glyphs) \(key.name)") }
+            }
+            letGo.chordBegan()
+            XCTAssertEqual(letGo.beforeField(4, with: choice.flags), .waits([]), "\(choice.glyphs) pressed again")
+        }
+    }
+
+    func testAShortcutWithTheChordAndAnotherModifierNeverWaits() {
+        eachChord { choice, field, _, _ in
+            for other in [NSEvent.ModifierFlags.control, .option, .command] where !choice.flags.contains(other) {
+                let flags = choice.flags.union(other)
+                for key in everyKey { XCTAssertEqual(field.beforeField(key.code, with: flags), .goesOn(flags), "\(choice.glyphs) \(key.name)") }
+            }
+        }
+    }
+
+    func testEscapeNeverWaitsAndGoesOnAsItsHotkeyIsHeld() {
+        eachChord { choice, field, first, _ in
+            for held in [choice.flags, choice.flags.union(.shift), first, []] {
+                var field = field
+                XCTAssertEqual(field.beforeField(LiveEscape.keyCode, with: held), .goesOn(choice.flags), choice.glyphs)
+                field.escapeKeepsChord = false
+                XCTAssertEqual(field.beforeField(LiveEscape.keyCode, with: held), .goesOn([]), choice.glyphs)
+            }
+        }
+    }
+
+    private func typed(_ text: String, into waiting: inout WaitingKeys<String>) -> String {
+        text.enumerated().filter { !waiting.take(String($0.element), keyCode: UInt32($0.offset), isDown: true, isRepeat: false) }.map { String($0.element) }.joined()
+    }
+
+    private func given(_ press: Int, by waiting: inout WaitingKeys<String>) -> String {
+        var text = ""
+        while let key = waiting.next(for: press) { text += key }
+        return text
+    }
+
+    func testKeysWaitFromThePressUntilTheFieldHasTakenThemAllInOrder() {
+        var waiting = WaitingKeys<String>()
+        XCTAssertEqual(typed("ab", into: &waiting), "ab", "before a press a key goes on")
+        let press = waiting.pressed(at: 0)
+        XCTAssertEqual(typed("hell", into: &waiting), "")
+        XCTAssertEqual(waiting.next(for: press), "h")
+        XCTAssertEqual(typed("o", into: &waiting), "", "a key typed as the field takes the others goes behind them")
+        XCTAssertEqual(given(press, by: &waiting), "ello")
+        XCTAssertFalse(waiting.isWaiting)
+        XCTAssertEqual(typed("!", into: &waiting), "!")
+    }
+
+    func testKeysTypedAfterASecondPressWaitForItsField() {
+        var waiting = WaitingKeys<String>()
+        let first = waiting.pressed(at: 0)
+        XCTAssertEqual(typed("one", into: &waiting), "")
+        let second = waiting.pressed(at: 0.1)
+        XCTAssertEqual(typed("two", into: &waiting), "")
+        XCTAssertEqual(given(first, by: &waiting), "one")
+        XCTAssertTrue(waiting.isWaiting)
+        XCTAssertFalse(waiting.isWaiting(for: first))
+        XCTAssertEqual(typed("!", into: &waiting), "")
+        XCTAssertEqual(given(second, by: &waiting), "two!")
+        XCTAssertFalse(waiting.isWaiting)
+    }
+
+    func testAPressThatOpensNoFieldGivesItsKeysBackOnce() {
+        var waiting = WaitingKeys<String>()
+        let press = waiting.pressed(at: 0)
+        XCTAssertEqual(typed("abc", into: &waiting), "")
+        XCTAssertEqual(waiting.end(press), ["a", "b", "c"])
+        XCTAssertEqual(waiting.end(press), [])
+        XCTAssertNil(waiting.next(for: press))
+        XCTAssertEqual(typed("d", into: &waiting), "d")
+    }
+
+    func testKeysGoBackOnceTheyHaveWaitedTheLimitWithTheButtonUp() {
+        var waiting = WaitingKeys<String>()
+        let limit = WaitingKeys<String>.limit
+        _ = waiting.pressed(at: 10)
+        XCTAssertEqual(typed("ab", into: &waiting), "")
+        XCTAssertEqual(waiting.endIfLate(isButtonDown: true, at: 10 + limit * 3), [], "an area is still being drawn")
+        XCTAssertEqual(waiting.endIfLate(isButtonDown: false, at: 10 + limit * 3.9), [])
+        XCTAssertEqual(waiting.endIfLate(isButtonDown: false, at: 10 + limit * 4), ["a", "b"])
+        XCTAssertFalse(waiting.isWaiting)
+        XCTAssertEqual(waiting.endIfLate(isButtonDown: false, at: 10 + limit * 5), [])
+    }
+
+    func testTheRepeatsAndTheReleaseOfAKeyGoWhereItsPressWent() {
+        var waiting = WaitingKeys<String>()
+        _ = waiting.pressed(at: 0)
+        XCTAssertFalse(waiting.take("repeat", keyCode: 4, isDown: true, isRepeat: true), "it went down before the press")
+        XCTAssertFalse(waiting.take("up", keyCode: 4, isDown: false, isRepeat: false))
+        XCTAssertTrue(waiting.take("down", keyCode: 5, isDown: true, isRepeat: false))
+        XCTAssertTrue(waiting.take("repeat", keyCode: 5, isDown: true, isRepeat: true))
+        XCTAssertTrue(waiting.take("up", keyCode: 5, isDown: false, isRepeat: false))
+        XCTAssertFalse(waiting.take("up", keyCode: 5, isDown: false, isRepeat: false), "it came up already")
+
+        XCTAssertTrue(waiting.take("down", keyCode: 6, isDown: true, isRepeat: false))
+        _ = waiting.end(1)
+        waiting.released(6)
+        _ = waiting.pressed(at: 1)
+        XCTAssertFalse(waiting.take("repeat", keyCode: 6, isDown: true, isRepeat: true), "it came up between the presses")
+    }
 }

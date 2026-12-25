@@ -9,12 +9,13 @@ extension LiveInk {
         let id = UUID()
     }
 
-    /// What the pointer did while inking, on any screen.
-    func pointerActed(_ input: LiveInkOverlay.Input) {
+    /// What the pointer did while inking, on any screen. `press` is a press's number when the pointer's tap took it.
+    func pointerActed(_ input: LiveInkOverlay.Input, press number: Int? = nil) {
         switch input {
         case .moved(let point):
             if press == nil { hover(at: point) }
         case .pressed(let point):
+            keysWait(for: number)
             pressed(at: point)
         case .dragged(let point):
             dragged(to: point)

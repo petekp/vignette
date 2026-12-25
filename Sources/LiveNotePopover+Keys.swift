@@ -32,6 +32,23 @@ extension LiveNotePopover {
         }
     }
 
+    /// Takes `key`, typed before the note had the keys. False for a ⌘ shortcut Vignette does not have, as the system's are.
+    func take(_ key: NSEvent) -> Bool {
+        guard let window = content.window else { return false }
+        // The list reads its keys from the app's queue while it is up.
+        if menuOpen {
+            NSApp.postEvent(key, atStart: false)
+            return true
+        }
+        let isRepeatedReturn = key.type == .keyDown && key.isARepeat && [36, 76].contains(key.keyCode)
+        if isRepeatedReturn { return true }
+        if key.type == .keyDown, key.modifierFlags.contains(.command) {
+            return window.performKeyEquivalent(with: key) || NSApp.mainMenu?.performKeyEquivalent(with: key) == true
+        }
+        window.sendEvent(key)
+        return true
+    }
+
     /// The keys went to a prompt of macOS's own, which comes up over the person's app. Once the
     /// prompt has left and the keys are back with that app, the note takes them. The keys reaching
     /// any other app, or that app while the prompt stays up, is the person moving on, so it stops.

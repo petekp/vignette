@@ -19,11 +19,11 @@ import os
 final class LiveInkTap {
     private let link: Link
     private var source: CFRunLoopSource?
-    private let take: (LiveInkOverlay.Input) -> Void
+    private let take: (LiveInkOverlay.Input, _ press: Int?) -> Void
     /// macOS turned the tap off for the person's input: the overlay takes the presses from then.
     var onTurnedOff: (() -> Void)?
 
-    private init(take: @escaping (LiveInkOverlay.Input) -> Void) {
+    private init(take: @escaping (LiveInkOverlay.Input, _ press: Int?) -> Void) {
         self.take = take
         link = Link()
     }
@@ -35,8 +35,9 @@ final class LiveInkTap {
         .rightMouseDown, .rightMouseDragged, .rightMouseUp, .otherMouseDown, .otherMouseDragged, .otherMouseUp,
     ]
 
-    /// Starts taking events and handing each to `take`, on the main thread, in global top-left points.
-    static func start(taking take: @escaping (LiveInkOverlay.Input) -> Void) -> LiveInkTap? {
+    /// Starts taking events and handing each to `take`, on the main thread, in global top-left points, a press
+    /// with its number when the keys wait for its field (`LiveKeyTap.keysWait`).
+    static func start(taking take: @escaping (LiveInkOverlay.Input, _ press: Int?) -> Void) -> LiveInkTap? {
         let tap = LiveInkTap(take: take)
         tap.link.tap = tap
         let mask = types.reduce(CGEventMask(0)) { $0 | CGEventMask(1) << $1.rawValue }
@@ -127,8 +128,8 @@ final class LiveInkTap {
         }
     }
 
-    /// Runs on the tap's thread, and only hands the event on: whatever it leads to happens on the main
-    /// thread, after the window server has the answer to drop it.
+    /// Runs on the tap's thread, and only makes the keys wait after a press and hands the event on: whatever
+    /// else it leads to happens on the main thread, after the window server has the answer to drop it.
     private static let callback: CGEventTapCallBack = { _, type, event, info in
         guard let info else { return Unmanaged.passUnretained(event) }
         let link = Unmanaged<Link>.fromOpaque(info).takeUnretainedValue()
@@ -136,8 +137,11 @@ final class LiveInkTap {
         let turnedOff = type == .tapDisabledByTimeout || type == .tapDisabledByUserInput
         if !turnedOff { taken.withLock { $0.last = point } }
         let input: LiveInkOverlay.Input
+        var press: Int?
         switch type {
-        case .leftMouseDown: input = .pressed(point)
+        case .leftMouseDown:
+            input = .pressed(point)
+            press = LiveKeyTap.keysWait()
         case .leftMouseDragged: input = .dragged(point)
         case .leftMouseUp: input = .released(point)
         case .mouseMoved: input = .moved(point)
@@ -155,13 +159,13 @@ final class LiveInkTap {
             return Unmanaged.passUnretained(event)
         default: return nil
         }
-        DispatchQueue.main.async { MainActor.assumeIsolated { link.tap?.handOn(input) } }
+        DispatchQueue.main.async { [press] in MainActor.assumeIsolated { link.tap?.handOn(input, press) } }
         return nil
     }
 
-    private func handOn(_ input: LiveInkOverlay.Input) {
+    private func handOn(_ input: LiveInkOverlay.Input, _ press: Int?) {
         guard source != nil else { return }
-        take(input)
+        take(input, press)
     }
 }
 

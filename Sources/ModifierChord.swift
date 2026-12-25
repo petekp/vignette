@@ -101,14 +101,16 @@ final class ModifierChord {
     var isHeld: Bool { chord.isHeld }
     var isAnyDown: Bool { chord.isAnyDown }
 
-    /// When the last key that was typed into the note's field went down, in seconds since the Mac started,
-    /// while the field takes keys with the chord held (`LiveKeyTap`). Those keys do not end the chord, and
-    /// Shift may join it.
+    /// When the last key typed for the note's field went down, in seconds since the Mac started, while
+    /// `LiveKeyTap` is on. Those keys do not end the chord.
     var lastFieldKey: (() -> TimeInterval)? {
-        didSet {
-            if let last = oldValue?() { beganAt = max(beganAt, last) }
-            chord.shiftMayJoin = lastFieldKey != nil
-        }
+        didSet { if let last = oldValue?() { beganAt = max(beganAt, last) } }
+    }
+
+    /// Shift may join the chord, while the note's field has the keys or keys wait for it.
+    var shiftMayJoin: Bool {
+        get { chord.shiftMayJoin }
+        set { chord.shiftMayJoin = newValue }
     }
 
     /// `tag` and `name` are for the `KeyMonitors` lines.
