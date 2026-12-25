@@ -2,7 +2,9 @@ import CoreGraphics
 
 extension AnnotatorZoom {
     enum Input: Equatable {
-        case prepare(fitted: CGRect, room: CGRect, bar: ZoomBar)   // an image opens in `fitted`, with `bar` under it; the frame grows within `room`
+        /// An image of `image` px opens in `fitted`, with `bar` under it, and the frame grows within `room`. An image
+        /// whose size is not known has the frame's shape.
+        case prepare(fitted: CGRect, room: CGRect, bar: ZoomBar, image: CGSize? = nil)
         case landed                                    // the flight put the image down
         case lifted                                    // the flight's image is gone: only the window draws the image
         case refit(fitted: CGRect, room: CGRect, bar: ZoomBar)     // the room changed under the open image, which fits in `fitted` now

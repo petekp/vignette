@@ -54,6 +54,15 @@ enum Zoom {
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
+    /// `rect`, on a grid of `scale` per point, with its bottom edge moved down the grid until `height` fits
+    /// in it, as far as `limit` allows.
+    static func lowered(_ rect: CGRect, toHold height: CGFloat, to scale: CGFloat, within limit: CGRect) -> CGRect {
+        guard scale > 0, height > rect.height + 1e-6 else { return rect }
+        let lowest = (limit.minY * scale - 1e-6).rounded(.up) / scale
+        let bottom = min(rect.minY, max(lowest, ((rect.maxY - height) * scale + 1e-6).rounded(.down) / scale))
+        return CGRect(x: rect.minX, y: bottom, width: rect.width, height: rect.maxY - bottom)
+    }
+
     /// Aims a zoom at `cursor`, a fraction of `shown`, the frame on screen now: the window ends up
     /// at `target`, where it is drawn at `window`, as far as `limit` allows. The anchor it starts
     /// from reproduces `shown`, so the step begins where the window already is.

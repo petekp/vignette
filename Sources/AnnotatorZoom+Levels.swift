@@ -12,12 +12,24 @@ extension AnnotatorZoom {
     /// A re-fit is on its way: its spring has not reached 1.
     var refitting: Bool { refitFrom != nil }
 
-    /// Where the whole picture sits in the frame: magnified by `camera` and slid so that the part of
+    /// Where the whole picture sits in the frame: `cover` times the frame and slid so that the part of
     /// the image `center` names fills it. In the editor's coordinates, which run down from the top.
     var picture: CGRect {
         let bounds = CGRect(origin: .zero, size: frame.size)
-        let up = Zoom.picture(in: bounds, camera: camera, center: center)
+        let up = Zoom.picture(in: bounds, camera: cover, center: center)
         return CGRect(x: up.minX, y: bounds.height - up.maxY, width: up.width, height: up.height)
+    }
+
+    /// How tall the picture is drawn across a frame of `size`, at the one scale its width gives it.
+    func pictureHeight(in size: CGSize) -> CGFloat {
+        let shape = image ?? fitted.size
+        guard shape.width > 0 else { return size.height * camera.height }
+        return size.width * camera.width * shape.height / shape.width
+    }
+
+    /// `cover` for a frame of `size`. A picture a fraction of a pixel short of the frame counts as filling it.
+    func cover(in size: CGSize) -> CGSize {
+        CGSize(width: camera.width, height: size.height > 0 ? max(1, pictureHeight(in: size) / size.height) : 1)
     }
 
     /// How far a pinch may pull below the fitted size before the level stops following it.

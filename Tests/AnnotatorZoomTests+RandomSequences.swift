@@ -103,7 +103,10 @@ extension AnnotatorZoomTests {
                                 y: .random(in: lowestFittedBottom...(room.maxY - h), using: &rng), width: w, height: h)
                 // `StackLayout.annotationFrame` fits the frame to whole points.
                 if zoom.pixelScale != nil { fitted = fitted.integral }
-                send(.prepare(fitted: fitted, room: room, bar: bar))
+                // The image is up to a pixel shorter than the frame, or no size is known for it.
+                let short = zoom.pixelScale.map { .random(in: 0..<1, using: &rng) / $0 } ?? 0
+                let shape = Bool.random(using: &rng) ? CGSize(width: fitted.width, height: fitted.height - short) : nil
+                send(.prepare(fitted: fitted, room: room, bar: bar, image: shape))
                 spring = nil
                 send(.tick(1))
                 // Most flights land before anything else happens; the rest meet inputs on the way.

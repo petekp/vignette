@@ -33,7 +33,11 @@
   `annotationToolbarGap`. So the frame stops the same distance from the stack as from the toolbar,
   and the toolbar that distance above the Dock. Against the menu bar and the screen's left edge the
   frame keeps no margin. `Zoom.split` divides the level in one place,
-  one division per side, so `window * camera` is the level in each direction. Zooming out stops at
+  one division per side, so `window * camera` is the level in each direction. The editor draws the
+  picture at one scale, its width over the image's, while the frame's sides are rounded to pixels.
+  So the zoom takes the picture's height from its width and the image's shape, never from the frame's
+  height (`AnnotatorZoom.cover`), and `reveal` and the pan reach the image's real edges. While a side
+  still grows, the frame is rounded so that it holds the picture's last row (`Zoom.lowered`). Zooming out stops at
   the fitted size. Only a hand pulls below it, with a short pull that springs back when the fingers
   lift; a key or a mouse wheel's notch stops at the fit. Zoom's springs are in code rather than the
   tweaks, but the motion scale still shortens them. `Sources/Zoom.swift` is the geometry. Its
