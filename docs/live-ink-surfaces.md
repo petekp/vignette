@@ -21,7 +21,7 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   `--force-renderer-accessibility`, as the demo's Chrome does.
 - An overlay joins no other Space, so macOS keeps it where it was put up; it is closed, never
   ordered out, since ordered in again it would come up on the active Space. A surface exists while
-  it has marks, and the active Space's while the chord is held, so an idle live ink puts no
+  it has marks or hands one to its window, and the active Space's while the chord is held, so an idle live ink puts no
   full-screen window over every app. Captures show every live ink window as the person sees it. An
   ask's own pictures leave Vignette's windows out, since the packet draws the pins in itself
   (`LivePacket.shownInArea`). macOS's window picker (Space during ⌘⇧4, or ⌘⇧5's window
@@ -63,9 +63,8 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   and counting it as a menu kept the note from opening until the release. A window's marks are drawn just above that window, so they would sit under
   a menu. A pin placed over a menu therefore stays on the screen's surface
   (`LiveInk.placePin`, `overMenus`), and the surface stays at the inking level until the menu has
-  closed. Then each of those marks moves onto the window under it, in place, and no frame shows two
-  copies (`pinOverMenus`, `LiveMarksLayer.handOff`). A mark with no window under it stays on the
-  surface.
+  closed. Then each of those marks moves onto the window under it, in place (`pinOverMenus`). A mark with
+  no window under it stays on the surface.
   An open menu would take the note's keys, so placing a pin closes the menus before the field opens, with
   the chord still held, and letting go closes them for a note with no pin. They close once the pin's capture has the screen, menu included, or after
   `revealLimit` (0.8 s). `LiveMenus.close` performs Accessibility's cancel action on the outermost
@@ -77,6 +76,20 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   `[live-ink] menus closing count=<n> refused=<n>`, then `menus closed` or
   `menus still open after 0.5 s`, and `pinned <n> of <m> marks placed over a menu` once the marks
   have moved.
+- A pin goes from the surface to its window without leaving the screen: an area's as the button comes up,
+  and one placed over a menu once the menu has closed (`LiveInk+HandOff.swift`). The two are different
+  windows, and what a window's overlay draws can reach the display a refresh or two after a change on the
+  surface does. Taken off the surface in the turn that drew it on the overlay, the pin was missing for a
+  frame in 27 of 32 releases on a window with no mark, and in 5 of 18 on one with pins (filmed at 60 Hz,
+  2026-12-25). So the surface keeps its drawing, and the overlay draws its own at an opacity too low to see.
+  Six refreshes later, one commit shows the overlay's and the next takes the surface's away. The order means a
+  frame that falls between the two shows the pin twice, with its outline's edges up to a quarter
+  stronger, rather than not at all. The surface's drawing goes under the pointer field at the release,
+  where the overlay is, so the two look the same when they change places. The surface stays at the inking
+  level until then, since a window of Vignette's own can be above its resting level.
+  The mark itself is on the window from the release on, so a click, the comment field, VoiceOver and `[state]`
+  find one pin. Meanwhile the surface's drawing moves with the window, fades when the pin goes, and is the pin's
+  drawing again when its window closes and the pin stays on the screen.
 - Inking never covers the stack or the annotator. The chord does nothing while
   `ThumbnailController.holdsScreen`, and either coming up while it is held ends the inking
   (`onTakesScreen`). A chord let go during a press keeps the overlays raised until the button is up,

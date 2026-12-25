@@ -34,7 +34,7 @@ The names in brackets are `// MARK:` sections.
 | Where the person's note, the reply, labels and pointing marks go | `LiveAnswerLayout.swift` (Pointing, Notes) |
 | The agent pulling focus: rack focus, the tour, the loupe | `LiveFocus.swift`, `LiveInk+Focus.swift` |
 | The answer's ×, its buttons and Reply's field, pointing at an action | `LiveInk+Actions.swift`, `LiveAnswerActions.swift`, `LiveDismissButton.swift` |
-| Marks staying on their window: moving with it, covered by windows in front, fading as it minimises | `LiveWindows.swift`, `LiveWindows+Tick.swift` (following the window), `LiveWindows+Marks.swift`, `LiveWindowOverlay.swift` |
+| Marks staying on their window: moving with it, covered by windows in front, fading as it minimises | `LiveWindows.swift`, `LiveWindows+Tick.swift` (following the window), `LiveWindows+Marks.swift`, `LiveWindowOverlay.swift`, `LiveInk+HandOff.swift` (a pin going from the screen's overlay to its window's) |
 | The pointer field (the lamp round the pointer) while inking | `PointerField.swift`, `PointerField.metal`, `LiveInk+PointerField.swift` |
 | Whether a session's turn changed what the pins were on | `LiveChange.swift`, `LiveNoteCards.swift` (`look(again:)`, which compares the notes on one window), `LiveNoteCards+Before.swift` (`before`) |
 
