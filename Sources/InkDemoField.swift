@@ -38,8 +38,12 @@ final class InkDemoField {
     var agent = AgentClient.claude { didSet { paintLogo() } }
     private var shownWords: String?
     private var dark: Bool?
+    /// Text layers not yet given their words. Each first draws in a frame of its own (`prepareNext`),
+    /// not all together in the frame the field first opens.
+    private var unwritten: [(layer: CATextLayer, words: String)]
 
     init() {
+        unwritten = [(sessionName, Self.session), (returnKey, "↩"), (words, NoteContent.sendPlaceholder)]
         layer.anchorPoint = .zero
         layer.bounds.size = CGSize(width: Self.width, height: Self.height)
         layer.actions = Self.still
@@ -96,8 +100,23 @@ final class InkDemoField {
         rimMask.path = path
     }
 
+    /// Draws one more part of the field for the first time while it is still closed: its colours, then
+    /// each text layer. Returns false once every part has drawn, so its first opening draws nothing new.
+    func prepareNext(dark: Bool) -> Bool {
+        if dark != self.dark {
+            paint(dark: dark)
+            return true
+        }
+        guard !unwritten.isEmpty else { return false }
+        let next = unwritten.removeFirst()
+        next.layer.string = next.words
+        return true
+    }
+
     func show(_ state: State, dark: Bool, motion: Bool) {
         if dark != self.dark { paint(dark: dark) }
+        unwritten.forEach { $0.layer.string = $0.words }
+        unwritten = []
         let opening = InkDemoScript.easeOut(state.open)
         layer.opacity = Float(opening * (1 - state.leaving))
         let scale = motion ? 0.96 + 0.04 * opening : 1
@@ -141,12 +160,10 @@ final class InkDemoField {
         pill.frame = CGRect(x: Self.inset - pad, y: pillY, width: pad + logoSide + 3 + nameWidth + 3 + 6 + pad, height: pillHeight)
         logo.frame = CGRect(x: Self.inset, y: pillY + (pillHeight - logoSide) / 2, width: logoSide, height: logoSide)
         paintLogo()
-        sessionName.string = Self.session
         sessionName.font = font
         sessionName.fontSize = Self.labelSize
         sessionName.frame = CGRect(x: logo.frame.maxX + 3, y: pillY + 1, width: nameWidth + 1, height: pillHeight)
         chevron.frame = CGRect(x: sessionName.frame.maxX + 2, y: pillY + 4, width: 6, height: 4)
-        returnKey.string = "↩"
         returnKey.font = font
         returnKey.fontSize = Self.labelSize
         returnKey.alignmentMode = .right

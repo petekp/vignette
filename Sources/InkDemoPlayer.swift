@@ -23,6 +23,14 @@ final class InkDemoPlayer: ObservableObject {
     private var loops = 0
     /// The view is on screen, between its appearing and its going.
     private var shown = false
+    /// What placing the first comment's pin would otherwise build for the first time in that one frame,
+    /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`).
+    private enum Preparation { case gel, backdropWatch, unseenPin, letPinGo }
+    private var preparations: [Preparation] = [.gel, .backdropWatch, .unseenPin, .letPinGo]
+    /// A pin drawn in a layer nothing shows, until the next frame lets it go.
+    private var unseenPin: LiveMarksLayer?
+    /// Preparation waits this long into the sky's opening, past the page's own entrance.
+    private static let preparingFrom: TimeInterval = 0.5
 
     /// Live ink's pins and areas at the size the small Mac's screen shows them.
     static let pinScale: CGFloat = 0.5
@@ -120,6 +128,36 @@ final class InkDemoPlayer: ObservableObject {
         showComment(moment, loop: loop, reduceMotion: reduceMotion)
         CATransaction.commit()
         keys.set(chord: InkDemoScript.chordDown(moment), enter: InkDemoScript.returnDown(moment))
+        if moment.comment == nil, moment.loop >= Self.preparingFrom { prepareNext() }
+    }
+
+    private var dark: Bool { stage.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+
+    /// While only the sky moves, does one piece a frame of what the first comment would otherwise do
+    /// for the first time in one frame: the field's colours and words, then a pin.
+    private func prepareNext() {
+        if field.prepareNext(dark: dark) || preparations.isEmpty { return }
+        switch preparations.removeFirst() {
+        case .gel: _ = InkGel.metal
+        // A pin starts it as it first shows: it asks the window server and waits for the answer.
+        case .backdropWatch: InkBackdrop.shared.keepFresh()
+        case .unseenPin: unseenPin = drawUnseenPin()
+        case .letPinGo:
+            unseenPin?.removeFromSuperlayer()
+            unseenPin = nil
+        }
+    }
+
+    private func drawUnseenPin() -> LiveMarksLayer {
+        let unseen = LiveMarksLayer(scale: stage.marks.contentsScale)
+        unseen.opacity = 0
+        stage.layer?.addSublayer(unseen)
+        let style = Self.markStyle(), ui = Settings.shared.data.ui
+        var press = LivePinPress(at: screen(InkDemoScript.comments[0].place.start))
+        press.move(to: screen(InkDemoScript.comments[0].place.end), dragDistance: ui.dragDistance)
+        let pin = LivePin(number: 1, at: press.placed(smallest: ui.smallestRectangle), on: stage.bounds, markStyle: style)
+        unseen.show([Mark(id: UUID(), pin, markStyle: style)], markStyle: style, textStyle: ui.textStyle, drawingOn: [], pulsing: [])
+        return unseen
     }
 
     /// The keys' gap from the browser window's left and bottom edges.
@@ -208,7 +246,7 @@ final class InkDemoPlayer: ObservableObject {
                                        leaving: InkDemoScript.clamp((u - times.send - 0.6) / 0.35),
                                        settled: InkDemoScript.smooth(times.send, times.send + 0.2, u), thinking: u >= times.send,
                                        time: u, typing: typed > 0 && typed < words.count)
-        field.show(state, dark: stage.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, motion: !reduceMotion)
+        field.show(state, dark: dark, motion: !reduceMotion)
     }
 
     /// Where the field hangs from `pin`, in the screen's points: beside its teardrop and its area, on

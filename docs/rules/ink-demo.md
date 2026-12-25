@@ -61,6 +61,11 @@ Then the sky dithers back to the stars it started with, captions and all, and th
 - The keys sit in the browser window's bottom left corner, 8 points in from both edges
   (`InkDemoPlayer.keysInset`). They sit on a plate of the sky's own colour, so no star shows
   through a key and reads as part of its symbol.
+- Nothing in the first comment builds or draws for the first time in the frame it appears. In the sky's
+  opening, from 0.5 s, `InkDemoPlayer.prepareNext` does one piece a frame: the field's colours and
+  each of its words (`InkDemoField.prepareNext`), the gel's Metal state, the screen backdrop's watch
+  for clicks, and a pin drawn in a layer at opacity 0. In an optimized test build on the M4 Max,
+  together they cost 4.6 to 10 ms in the frame of the first pin, and 1.5 to 3.6 ms each when spread.
 - Everything that moves while the demo plays is a layer, the keys included: nothing SwiftUI
   watches changes until it stops. Setup's window can be dragged by its background, so each layout
   of its hosting view makes AppKit work out the window's drag region again. The next commit then
