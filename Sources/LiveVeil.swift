@@ -22,6 +22,7 @@ final class LiveVeil {
     private var answered: Set<LiveAsks.Ask.ID> = []
     /// From the pin being placed until its veil lifts.
     private var appWatch: LiveVeilAppWatch?
+    private var screenshotWatch: LiveVeilScreenshotWatch?
     private var steps = 0
     private var worstStep: CFTimeInterval = 0
 
@@ -97,7 +98,7 @@ final class LiveVeil {
             return false
         }
         let isNew = putUp(on: screen, display: display)
-        appWatch = nil
+        stopWatching()
         steps = 0
         worstStep = 0
         let strength = strength()
@@ -115,12 +116,27 @@ final class LiveVeil {
         count(since: began)
     }
 
-    /// `pin` is placed, on a window of `pinnedOn`: the veil lifts once the person turns to another app.
+    /// `pin` is placed, on a window of `pinnedOn`: the veil lifts once the person turns to another app or takes a
+    /// screenshot.
     func liftOnceAway(from pin: Mark.ID, pinnedOn: pid_t?, returningTo: pid_t?) {
         guard self.pin == pin, appWatch == nil else { return }
+        let began = CACurrentMediaTime()
+        defer { count(since: began) }
         appWatch = LiveVeilAppWatch(pinnedOn: pinnedOn, returningTo: returningTo) { [weak self] in
             self?.lift(because: "another app came to the front")
         }
+        screenshotWatch = LiveVeilScreenshotWatch { [weak self] in self?.goAtOnce(because: "a screenshot started") }
+    }
+
+    /// Lifts the veil with no fade and closes every panel, so macOS's window picker finds none of them.
+    func goAtOnce(because reason: String) {
+        lift(because: reason)
+        for (display, panel) in panels { retire(panel, of: display) }
+    }
+
+    private func stopWatching() {
+        appWatch = nil
+        screenshotWatch = nil
     }
 
     /// Lifts the veil that is up for one of `pins`, or any with nil.
@@ -128,7 +144,7 @@ final class LiveVeil {
         guard var lifting = shown, !lifting.lifting, pins?.contains(lifting.pin) ?? true else { return }
         lifting.lifting = true
         lastLifted = lifting.pin
-        appWatch = nil
+        stopWatching()
         shown = lifting
         retire(lifting, duration: Settings.shared.data.ui.liveInkVeilLift * Settings.shared.fadeScale)
         Log.write("[live-ink] veil lifted: \(reason) steps=\(steps) worst=\(Int(worstStep * 1_000_000))us")

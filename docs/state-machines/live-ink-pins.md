@@ -53,8 +53,9 @@ Owner: `LiveVeil.swift`, held as `LiveInk.veil` and driven by `LiveInk+Veil.swif
 | none, lifting | `show` for the pin it last lifted from (`lastLifted`) | unchanged | nothing, also in the middle of a drag |
 | up, lifting | `takeIn` for its pin | unchanged | the opening grows |
 | up | `lift` for its pin, or for any | lifting | fades over `liveInkVeilLift` |
-| up | `liftOnceAway` for its pin, as it is placed | unchanged | `appWatch` starts, and ends as the veil lifts or another comes in |
+| up | `liftOnceAway` for its pin, as it is placed | unchanged | `appWatch` and `screenshotWatch` start, and end as the veil lifts or another comes in |
 | up | another app comes to the front while `appWatch` runs (`isPersonTurning`) | lifting | as `lift` |
+| up | a macOS screenshot that can pick a window starts while `screenshotWatch` runs | none | `goAtOnce`: no fade, and every panel closes, also while `isHeldReady` |
 | lifting | the fade ends | none | the drawing goes, and an empty panel closes unless `isHeldReady` |
 | up, lifting | its display goes or changes size, or the chord goes down on another Space | none | the panel closes with it |
 

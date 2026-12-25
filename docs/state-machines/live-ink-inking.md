@@ -43,7 +43,7 @@ Letting go of one modifier and pressing it again while the other stays down give
 
 Owner: `ModifierChord.swift`. Tests: none.
 
-Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it) and a poll that detects a key pressed during the chord. `LiveInk.makeChord` creates it and `LiveInk.takeChord()` replaces it.
+Owns a `HeldChord`, the modifier tap (`LiveListeningTap`, or the key monitors without it) and a poll that detects a key pressed during the chord. `LiveInk.makeChord` creates it and `LiveInk.takeChord()` replaces it.
 
 **States**: `chord`, `flagsTap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll), `lastFieldKey` (when a key typed for the note's field last went down, nil with no `LiveKeyTap`). Such a key does not count as one that went down. The states: not held (no `keyWatch`), held (`keyWatch` running).
 

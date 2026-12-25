@@ -146,6 +146,37 @@ final class LiveVeilTests: XCTestCase {
     }
 
     @MainActor
+    func testAScreenshotTakesTheVeilAndItsWindowAwayAtOnce() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        func panels() -> [NSWindow] { NSApp.windows.filter { $0 is LiveVeilPanel && $0.isVisible } }
+        let before = panels().count
+        let veil = LiveVeil(), pin = UUID()
+        veil.holdReady(on: [(1, screen)])
+        veil.show(LiveVeilOpening(area: nil, tip: CGPoint(x: 300, y: 300), square: .null), for: pin, on: screen, display: 1, strength: 0.2, placed: true)
+        XCTAssertEqual(panels().count, before + 1)
+        veil.goAtOnce(because: "test")
+        XCTAssertEqual(panels().count, before)
+        XCTAssertNil(veil.stateJSON)
+    }
+
+    func testTheScreenshotShortcutsAreThePersonsOwn() throws {
+        func pressed(_ keyCode: UInt16, _ flags: NSEvent.ModifierFlags, saved: [String: Any]) throws -> Bool {
+            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                                                       characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode))
+            return MacScreenshotShortcut.withAPicker(saved: saved).contains { $0.isPressed(by: event) }
+        }
+        XCTAssertTrue(try pressed(21, [.command, .shift], saved: [:]))
+        XCTAssertTrue(try pressed(21, [.command, .shift, .control, .capsLock], saved: [:]))
+        XCTAssertTrue(try pressed(23, [.command, .shift], saved: [:]))
+        XCTAssertFalse(try pressed(20, [.command, .shift], saved: [:]), "a picture of the whole screen shows the veil")
+        XCTAssertFalse(try pressed(21, [.command], saved: [:]))
+        let moved: [String: Any] = ["30": ["enabled": 1, "value": ["parameters": [65535, 97, 8_388_608 + 262_144], "type": "standard"]], "184": ["enabled": 0]]
+        XCTAssertTrue(try pressed(97, [.control, .function], saved: moved))
+        XCTAssertFalse(try pressed(21, [.command, .shift], saved: moved))
+        XCTAssertFalse(try pressed(23, [.command, .shift], saved: moved))
+    }
+
+    @MainActor
     func testAnAppVignetteHandsTheKeysBackToOrThePinWasPlacedOnCountsOnlyLater() {
         let pinned: pid_t = 10, before: pid_t = 20, another: pid_t = 30
         let watch = LiveVeilAppWatch(pinnedOn: pinned, returningTo: before, placedAt: 100) {}

@@ -22,6 +22,15 @@ comment field. The rest of live ink's rules, and which file owns which part, are
   - An app Vignette hands the keys back to, within half a second of handing them back.
   - Vignette itself, and macOS's own permission prompts.
   - Any app while an area is still being dragged.
+- It goes at once, with no fade, and its windows close when macOS starts a screenshot that can pick a window
+  (`LiveVeilScreenshotWatch`). That picker takes the window whose pixels are under the pointer, at any level, so it
+  would take the veil's. No window property was found that keeps the veil out of the picker and in recordings.
+  - The person's own shortcuts count: the ones Keyboard settings has for a selection, saved or copied, and for the
+    Screenshot app. A listening tap hears the key about 60 ms before macOS shows anything (measured on macOS 15 in a
+    VM). Without access to listen to keys, only the next sign is left.
+  - macOS's process for screenshots starting counts too, for the Screenshot app opened from the Dock or Spotlight. It
+    keeps running for a while after a screenshot, so opening the app twice in a row keeps the veil the second time.
+  - A picture of the whole screen has no picker, so the veil stays and is in it.
 - A pin placed with words, said before it was there, gets none.
 - It covers the display the pin's tip is on, and no other.
 - It is 20% dark over a light page and 42% over a dark one (`liveInkVeilLight`, `liveInkVeilDark`). The page
@@ -44,7 +53,7 @@ comment field. The rest of live ink's rules, and which file owns which part, are
 - The panels go up as the chord goes down. An ask lists the windows to leave out of its picture before it takes
   the picture, so a panel that came up in between would be in it.
 - Pictures an ask sends, and the brightness the pins' colours are chosen from, leave Vignette's windows out.
-  The person's own screenshot shows the veil.
+  The person's own picture of the whole screen, and a recording, show the veil.
 
 ## Drawing it
 
