@@ -105,7 +105,9 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   (`SpokenTurns`, `SpokenTurnsTests`), so "this" and "that" said on two pins are two comments. A turn starts
   at the press that placed or opened the pin, or at Return. The first word heard before any pin opens the note by the
   pointer, and the first pin takes its words (`docs/live-ink-voice.md`). A key typed in the field ends listening
-  and keeps the words. When listening next starts with no words in the field, as after an `@` picked a session or
+  and keeps the words, and so does the first text an input method or a dead key composes there, before it is confirmed
+  (`LiveNotePopover+Composing.swift`). AppKit reports no change to the field for composed text, only a new selection.
+  Nothing Vignette draws ends the composition or changes its look. When listening next starts with no words in the field, as after an `@` picked a session or
   the words were deleted, what is said fills it (`LiveInk.turnSpeech`). Words said there before and deleted stay
   gone. An `@` still being searched is words. Placing or opening another pin with the chord held listens again
   (`LiveInk.listenForNextPin`). So does an `@` pick that leaves the field without words with the chord held

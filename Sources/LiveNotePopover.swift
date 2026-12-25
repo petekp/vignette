@@ -108,6 +108,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         popover.animates = false
         content.field.delegate = self
         search.host = self
+        watchComposing()
         content.onCommandReturn = { [weak self] in self?.sendFromMessage(command: true) }
         content.session.onClick = { [weak self] in self?.showTargets() }
         show(target)

@@ -97,8 +97,10 @@ extension LiveInk {
         spokenTurns.takers.contains { $0 != pin && pins.entry($0)?.typed == false }
     }
 
-    /// The field moves to another pin. When the comment a pick listened for went, its listening stops.
+    /// The field moves to another pin. Text still being composed stays on the pin it leaves. When the comment a pick
+    /// listened for went, its listening stops.
     func fieldLeavesPin() {
+        note?.endComposing()
         guard let pin = emptiedByPick?.pin, pins.entry(pin) == nil else { return }
         endListeningAfterPick()
     }

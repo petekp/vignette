@@ -56,7 +56,7 @@ extension LiveNotePopover {
         guard !sent, !closing else { return }
         search.end()
         messageNumber += 1
-        content.field.stringValue = words
+        replaceWords(with: words)
         caret = nil
         (content.field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: (words as NSString).length, length: 0))
         refit()

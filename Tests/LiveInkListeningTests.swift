@@ -94,6 +94,11 @@ final class LiveInkListeningTests: XCTestCase {
         }
     }
 
+    private func compose(_ text: String, in note: LiveNotePopover) throws {
+        let end = NSRange(location: (text as NSString).length, length: 0)
+        try XCTUnwrap(note.messageText).setMarkedText(text, selectedRange: end, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
     private func deleteAll(in note: LiveNotePopover) throws {
         try type(String(repeating: "\u{7F}", count: note.content.field.stringValue.count), in: note)
         XCTAssertEqual(note.content.field.stringValue, "")
@@ -172,6 +177,7 @@ final class LiveInkListeningTests: XCTestCase {
             ("other words", { try self.type("fix @inb\r", in: $0) }),
             ("a letter behind the Return", { try self.type("@inb\rx", in: $0) }),
             ("a letter behind the Return, deleted", { try self.type("@inb\rx\u{7F}", in: $0) }),
+            ("a composed letter", { try self.type("@inb\r", in: $0); try self.compose("に", in: $0) }),
             ("Command-Return", { try self.type("@inb", in: $0); try self.type("\r", .command, in: $0) }),
             ("Esc", { try self.type("@inb\u{1B}", in: $0); try self.deleteAll(in: $0) }),
             ("deleted words", { try self.type("x", in: $0); try self.deleteAll(in: $0) }),
@@ -328,6 +334,70 @@ final class LiveInkListeningTests: XCTestCase {
         XCTAssertEqual(note.content.field.stringValue, "wider!")
         XCTAssertEqual(liveInk.pins.entry(a)?.words, "wider!")
         XCTAssertFalse(liveInk.pins.isAllSaid())
+    }
+
+    func testAComposedWordTakesOverFromSpeech() throws {
+        for (said, composed, confirmed) in [("", "に", "日"), ("make", "に", "日"), ("make", "´", "é")] {
+            let note = openNote(on: a)
+            try listen()
+            if !said.isEmpty { try say(said) }
+            try compose(composed, in: note)
+            XCTAssertFalse(isListening)
+            try say("lost", at: 1)
+            let now = CACurrentMediaTime()
+            for refresh in 1...120 { note.voice?.step(to: now + Double(refresh) / 60) }
+            endListening()
+            let text = try XCTUnwrap(note.messageText)
+            XCTAssertEqual(text.markedRange(), NSRange(location: (said as NSString).length, length: 1))
+            XCTAssertEqual(note.content.field.stringValue, said + composed)
+
+            text.insertText(confirmed, replacementRange: NSRange(location: NSNotFound, length: 0))
+            XCTAssertEqual(note.content.field.stringValue, said + confirmed)
+            XCTAssertEqual(liveInk.pins.entry(a)?.words, said + confirmed)
+            XCTAssertFalse(liveInk.pins.isAllSaid())
+        }
+    }
+
+    func testAComposedWordTakenBackCountsAsDeletedWords() throws {
+        let note = openNote(on: a)
+        try listen()
+        try compose("に", in: note)
+        try compose("", in: note)
+        try say("lost")
+        endListening()
+        XCTAssertEqual(note.content.field.stringValue, "")
+        XCTAssertEqual(liveInk.pins.entry(a)?.words, "")
+
+        try listen()
+        try say("wider")
+        endListening()
+        XCTAssertEqual(liveInk.pins.entry(a)?.words, "wider")
+    }
+
+    func testASearchComposedAfterAnAtIsLeftAlone() throws {
+        let note = openNote(on: a, sessions: [inbox])
+        try listen()
+        try type("@", in: note)
+        try compose("に", in: note)
+        try say("lost")
+        endListening()
+        XCTAssertEqual(note.messageText?.markedRange(), NSRange(location: 1, length: 1))
+        XCTAssertEqual(note.content.field.stringValue, "@に")
+    }
+
+    func testAComposedWordStaysOnItsPinWhenTheFieldMoves() throws {
+        for (pin, moved) in [(a, ""), (nil, "に")] {
+            let note = openNote(on: pin)
+            try listen()
+            try compose("に", in: note)
+            try moveField(to: b, at: 1, in: note)
+            if pin != nil { XCTAssertEqual(liveInk.pins.entry(a)?.words, "に") }
+            XCTAssertEqual(liveInk.pins.entry(b)?.words, moved)
+            XCTAssertEqual(liveInk.pins.entry(b)?.typed, !moved.isEmpty)
+            XCTAssertEqual(note.messageText?.hasMarkedText(), false)
+            try type("x", in: note)
+            XCTAssertEqual(liveInk.pins.entry(b)?.words, moved + "x")
+        }
     }
 
     func testSpeechGoesToTheEmptyPinOfTwoTypedOn() throws {
