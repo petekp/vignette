@@ -11,7 +11,7 @@ The names in brackets are `// MARK:` sections.
 |---|---|
 | The chord, inking, the overlays per screen and Space | `LiveInk+Inking.swift`, `LiveInk.swift` (Surfaces), `LiveInkOverlay.swift`, `LiveMarksLayer.swift` (the layers that draw the marks), `ModifierChord.swift` |
 | Inking over an open menu: the event tap, closing the menu before the note | `LiveInkTap.swift`, `LiveMenus.swift`, `LiveInk+Inking.swift` |
-| A press on the screen: placing a pin, drawing an area, what a click lands on (`docs/live-ink-pins.md`) | `LivePinPress.swift`, `LiveInk+Pins.swift` |
+| A press on the screen: placing a pin, drawing an area, what a click lands on (`docs/live-ink-pins.md`) | `LivePinPress.swift`, `LiveInk+Pins.swift`, `LiveInk+Hits.swift` |
 | Which pins are unsent, their words, the pin the field is on, what Return does | `LivePins.swift`, `LiveInk+Pins.swift` |
 | How ink looks, its settling onto its shape, and its colour fading as what is behind it changes. Setup's page and the Live Ink tab's masthead draw it | `LiveInkHand.swift`, `InkStroke.swift`, `InkSettle.swift`, `InkColourFade.swift` |
 | A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift`, `PinGelPieces.swift` (its picture, in pieces) |
