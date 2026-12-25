@@ -21,7 +21,6 @@ enum Log {
     /// running the queue, so a caller that exits flushes first.
     static func flush() { queue.sync {} }
 
-    /// The first line of a launch: the date, so a log spanning days can be read.
     static func writeLaunch(_ message: String) {
         let now = Date()
         queue.async { append("\(stamp.string(from: now)) \(oneLine(message)) date=\(dateStamp.string(from: now))\n", to: url, rotateAt: rotateAtBytes) }
@@ -32,7 +31,6 @@ enum Log {
         text.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
     }
 
-    /// Appends `line` to `file`, first rotating it to `file.1` once it is `rotateAt` bytes or more.
     static func append(_ line: String, to file: URL, rotateAt: Int) {
         let fm = FileManager.default
         if let size = (try? fm.attributesOfItem(atPath: file.path))?[.size] as? Int, size >= rotateAt {

@@ -1,8 +1,8 @@
 import Foundation
 
 extension UITweaks {
-    /// The annotator window's tweaks: its size, an agent's title above the image and the zoom
-    /// (`TweakCatalog+Annotator.swift`).
+    /// The annotator window's tweaks: its size, an agent's title above the image, the zoom and the
+    /// decision light (`TweakCatalog+Annotator.swift`).
     struct Annotator: Decodable, Equatable {
         // Annotator window
         var annotationMinWidth = 770.0

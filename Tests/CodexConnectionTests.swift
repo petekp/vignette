@@ -8,8 +8,6 @@ final class CodexConnectionTests: XCTestCase {
         return url
     }
 
-    /// A thread is named as the Codex app names it: the app's rule, read from its bundle and checked
-    /// against its own titles for 144 threads on 2026-09-25. A first message is plain text with its lines joined, and an IDE's is its request.
     func testAThreadIsNamedAsTheCodexAppNamesIt() {
         func name(_ name: String?, _ preview: String) -> String {
             CodexConnection.name(of: AppServer.Thread(id: "01a0ab02-0000", name: name, cwd: "/x", preview: preview))
@@ -64,7 +62,6 @@ final class CodexConnectionTests: XCTestCase {
     }
 
     func testAThreadTheServerDoesNotHaveIsTheDestinationHavingChanged() {
-        // What codex queue 0.159.2 prints for a thread id no thread has (2026-10-01).
         let deleted = "Error: failed to queue session message: thread/queue/add failed: failed to read thread: invalid thread-store request: no rollout found for thread id 01a0fa10-0000-7000-8000-00000000dead (code -32603)"
         guard case .destinationChanged(_, let reason) = CodexConnection.failure(output: deleted, thread: "t") else {
             return XCTFail("a missing thread is not a retryable failure")
@@ -83,8 +80,6 @@ final class CodexConnectionTests: XCTestCase {
         }
     }
 
-    /// `codex queue` answers the same whether or not an engine has the thread, so a send to a thread
-    /// nobody has open says it waits, and the lock an engine holds on a loaded thread is what tells.
     func testASendToAThreadNoEngineHasLoadedIsQueued() throws {
         let thread = "01a0c176-bfab-7662-9ffb-a30cc3490835"
         var connection = CodexConnection()
@@ -225,8 +220,6 @@ final class CodexConnectionTests: XCTestCase {
         XCTAssertEqual(asks.withLock { $0.count }, before)
     }
 
-    /// Every thread the listing reports becomes a destination, named, with its own project and
-    /// the time it was last used, and addressed by its UUID alone.
     func testEveryListedThreadBecomesADestinationWithItsProject() {
         let answer = """
         {"id":2,"result":{"data":[\
@@ -246,8 +239,6 @@ final class CodexConnectionTests: XCTestCase {
         XCTAssertEqual(found[1].lastUsed, Date(timeIntervalSince1970: 1789970783))
     }
 
-    /// Discovery starts an app-server of its own. `thread/list` reads the store on disk, so that
-    /// server sees the same sessions the desktop app's does.
     func testDiscoveryAsksAnAppServerItStarts() {
         var argv: [String] = []
         var connection = CodexConnection()
@@ -257,7 +248,6 @@ final class CodexConnectionTests: XCTestCase {
         XCTAssertEqual(argv, ["app-server"])
     }
 
-    /// No Codex on the machine is not an error: there is nothing to discover and nothing is spawned.
     func testWithNoCodexThereAreNoDestinationsAndNothingIsSpawned() {
         var asked = false
         var connection = CodexConnection()

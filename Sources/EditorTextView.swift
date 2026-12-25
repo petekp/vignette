@@ -2,7 +2,7 @@ import AppKit
 import CoreText
 
 /// One typing session: a plain-text view over a text mark, laid out and drawn as `TextLayout` and the
-/// renderer lay the mark out and draw it, tag and all, so nothing moves or changes when typing ends.
+/// renderer lay the mark out and draw it, tag and all.
 /// The view is laid out in image px and scaled by the zoom.
 @MainActor
 final class TypingField: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate {
@@ -10,7 +10,6 @@ final class TypingField: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate {
     let textView: EditorTextView
     /// The session's own undo, so Cmd+Z never reaches past the session's start.
     let undo = UndoManager()
-    /// The text changed; the core takes it.
     var onChange: ((String) -> Void)?
     /// The text view gave up the keys to something else, ending the session on its own.
     var onResign: (() -> Void)?
@@ -18,18 +17,17 @@ final class TypingField: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate {
     var onCaretMoved: (() -> Void)?
 
     /// Where `TextLayout` puts each line's baseline below the line's top, in px. TextKit would put it
-    /// lower (27.4 px against 25.27 at 24 px); every line fragment is given this one instead.
+    /// lower; every line fragment is given this one instead.
     private var baseline: CGFloat = 0
     /// Room around the tag, in px, for its edge, its shadows and its badge.
     private var margin: CGFloat = 0
     /// The tag's edge, in px.
     private var edge: CGFloat = 0
-    /// How the tag and its words are painted.
     private var paint = MarkStyle.standard
     /// Where the words start in the view, in px: whole numbers, since the text view puts its text at
     /// a whole number and would otherwise move the words off where the renderer draws them.
     private var inset = CGSize.zero
-    /// The view's top-left corner in image px, where `place` last put it.
+    /// The view's top-left corner in image px, where `place` or `settle` last put it.
     private var origin: CGPoint = .zero
     /// The size the words are set at, in pt: the text's, which shrinks as it grows while typing.
     private(set) var size: CGFloat = 0
@@ -385,7 +383,6 @@ private final class FilledLayoutManager: NSLayoutManager {
         }
     }
 
-    /// The glyphs of the text view's selection inside `range`.
     private func selectedGlyphRanges(within range: NSRange) -> [NSRange] {
         guard let textView = firstTextView else { return [] }
         // Glyphs are drawn on the main thread, as the text view that asks for them is.

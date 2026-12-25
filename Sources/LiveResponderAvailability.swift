@@ -1,6 +1,5 @@
 import Foundation
 
-/// Whether each agent can answer live ink, checked without sending a message.
 extension LiveResponder {
     /// Whether an agent can answer, as its own tools report it (`ResponderDriver.availability()`).
     enum Availability: Equatable {

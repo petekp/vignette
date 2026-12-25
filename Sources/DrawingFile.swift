@@ -75,7 +75,6 @@ struct CopiedItemsRecord: Encodable {
     let pins: [PinRecord]?
 }
 
-/// Reading and writing the JSON that drawings and copied marks travel in.
 enum DrawingJSON {
     static func encode(_ value: some Encodable) throws -> Data {
         let encoder = JSONEncoder()
@@ -107,13 +106,11 @@ enum DrawingJSON {
         }
     }
 
-    /// A whole number JSONSerialization decoded, or nil for anything else.
     static func wholeNumber(_ raw: Any?) -> Int? {
         guard let number = number(raw), number == number.rounded(), abs(number) < 1e15 else { return nil }
         return Int(number)
     }
 
-    /// `data` with every number outside strings that a Double cannot hold replaced by `null`.
     static func nullingOverflow(_ data: Data) -> Data {
         let bytes = [UInt8](data)
         var out = Data(capacity: bytes.count)

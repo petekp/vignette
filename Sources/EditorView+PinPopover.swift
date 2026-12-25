@@ -1,6 +1,5 @@
 import AppKit
 
-/// The open pin's popover: what it opens on, what it keeps clear of, and its keys while its pin is out of view.
 extension EditorView {
     func showComposer(_ composer: EditorCore.Composer?) {
         guard let composer, let pin = core.pin(composer.pin), let around = surroundings(of: pin.id, in: core.pinPlacement) else {

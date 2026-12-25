@@ -164,7 +164,6 @@ extension AnnotatorToolbar {
         messageText.map { at.holds($0.selectedRange(), in: $0.string) } ?? false
     }
 
-    /// The sessions on offer changed, or the image they are for.
     func sessionsChanged() {
         if var at = atSearch {
             guard canSearchFromMessage, model.imageNumber == at.image else { return endSearch() }
@@ -287,7 +286,6 @@ extension AnnotatorToolbar {
         return row.destination
     }
 
-    /// A row of the list was clicked.
     func pickClicked(_ row: Int) {
         guard atSearch?.matches.rows.indices.contains(row) == true else { return }
         atSearch?.matches.highlight(row)
@@ -299,7 +297,6 @@ extension AnnotatorToolbar {
         sessionList.show(at.matches.groups, highlighted: at.matches.highlighted, target: model.offer.destination?.id, from: place, over: panel)
     }
 
-    /// The target moved, or the message field's box grew: the list goes with them.
     func placeList() {
         guard atSearch != nil, let place = listPlace else { return }
         sessionList.move(to: place)

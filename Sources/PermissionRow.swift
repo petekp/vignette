@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One row for every permission, in setup and in Settings: a symbol, what is needed, why, and
 /// Allow…. A check replaces the button once it is granted. A refusal swaps the symbol for a
-/// warning, and Allow… then opens Privacy & Security, since macOS doesn't ask twice.
+/// warning.
 struct PermissionRow: View {
     enum Status { case ask, refused, granted }
     let symbol: String

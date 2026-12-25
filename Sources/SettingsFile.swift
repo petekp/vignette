@@ -23,7 +23,7 @@ extension Settings {
 
     /// Reads, migrates, validates, and repairs the file at `url`. A missing file is created from
     /// Apple's current values. An invalid file is set aside as `<name>.invalid`, never overwritten,
-    /// and replaced by the same first-run defaults. A file from a newer version is used read-only. A
+    /// and replaced by the defaults with Apple's current values. A file from a newer version is used read-only. A
     /// file that is there but cannot be read is left alone, and the launch runs on defaults without writing.
     static func bootstrap(at url: URL) -> Bootstrap {
         switch load(url) {
@@ -69,8 +69,7 @@ extension Settings {
                 boot.written = raw
                 boot.log.append("created \(url.path)")
             } catch {
-                // A `~/.config` that belongs to root is common on developer Macs. Without this, every
-                // launch would find no file and start over as a first launch.
+                // A `~/.config` that belongs to root is common on developer Macs.
                 let folder = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
                 boot.readOnly = true
                 boot.readOnlyReason = "\(folder) cannot be written"

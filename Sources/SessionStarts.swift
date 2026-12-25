@@ -22,7 +22,6 @@ enum SessionStart: Equatable, Codable, Sendable {
     /// herdr tab.
     var label: String { (folder as NSString).lastPathComponent }
 
-    /// The arguments to `claude` that start session `id`.
     func arguments(session id: String) -> [String] {
         switch self {
         case .resume: return ["--resume", id]
@@ -49,30 +48,27 @@ extension AgentDestination {
 
 // MARK: Which projects
 
-/// The Claude Code projects a person used lately, each as its two rows: Continue last session and New
+/// The Claude Code projects a person used lately, each as up to two rows: Continue last session and New
 /// session. Read off the main thread, in a listing job of its own (`SessionListing`), since it reads a
 /// transcript per project. A project that has a running session is left out when the listing joins
 /// this list to the running sessions (`SessionListing.startable(_:beside:)`).
 ///
 /// Claude Code's prompt history (`history.jsonl` in `AgentPlugin.claudeRoot`) is the index: one line per prompt the
 /// person typed, with the folder Claude Code ran in and the session. It holds interactive sessions
-/// only, and its last 2 MB went back 45 days on Pete's Mac (2026-10-25). The transcripts have 11,606
-/// project folders there, most of them from scripted runs, so listing them is not the index. Each
+/// only, and its last 2 MB went back 45 days on one Mac. The transcripts there had 11,606
+/// project folders, most of them from scripted runs, so listing them is not the index. Each
 /// candidate session's facts then come from its own transcript, by the rule a running session's do
 /// (`ClaudeCodeConnection.transcript(tail:)`): its title and when it was last used.
 struct StartableSessions: Sendable {
     /// None in a test launch on the person's own Claude Code folder (`AgentPlugin.claudeRoot`).
     var history = AgentPlugin.claudeRoot?.appendingPathComponent("history.jsonl")
     var transcripts = AgentPlugin.claudeRoot?.appendingPathComponent("projects")
-    /// Whether Vignette can start a session at all. Without a launcher no row is offered.
     var canStart: @Sendable () -> Bool = { HerdrFocus.appToRun() != nil && HerdrFocus.coreToRun() != nil }
     var now: @Sendable () -> Date = { Date() }
     var home = NSHomeDirectory()
 
-    /// A project last used longer ago than this is not offered. On Pete's Mac on 2026-10-25, 16
-    /// projects had been used in it with no session running and their folder still there.
+    /// A project last used longer ago than this is not offered.
     static let window: TimeInterval = 14 * 24 * 60 * 60
-    /// How much of the history's end is read.
     static let historyBytes: UInt64 = 2 * 1024 * 1024
     /// How many of a project's sessions are read to find the one used last.
     static let sessionsPerProject = 3
@@ -203,7 +199,6 @@ struct HerdrLauncher: Sendable {
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + $0, execute: $1)
     }
 
-    /// How long `herdr-app status` and `hc run` may take.
     static let timeout: TimeInterval = 10
     /// The Herdr app renames only a tab it shows, and it shows a new terminal's tab a moment after
     /// `hc run`, so the rename is tried every `renameStep` for up to `renameWait`.

@@ -11,7 +11,6 @@ final class AnnotatorToolbar {
     /// The decision rail's panel beside the picture, which holds the message field while the open
     /// card asks a question (`Model.decides`). Its contents are the rail's.
     let railPanel: ToolbarPanel
-    /// The panel the message field is in now.
     var fieldPanel: ToolbarPanel { model.decides ? railPanel : panel }
     let model = Model()
     var onTool: ((EditorCore.Tool) -> Void)?
@@ -24,11 +23,10 @@ final class AnnotatorToolbar {
     /// A press on the bar, or the field losing the keys: typing in the message field next is a new
     /// undo step.
     var onMessageTypingEnded: (() -> Void)?
-    /// Whether the picture has the keys.
     var editorHasKeys: (() -> Bool)?
     /// A press anywhere on the bar, its message field included.
     var onPress: (() -> Void)?
-    /// Esc in a message field that took the keys on its own and is still empty: the editor closes.
+    /// Esc in an untouched message field (`Model.fieldUntouched`): the editor closes.
     var onClose: (() -> Void)?
     /// Left or Right in that same field: the screenshot beside this one, as on the image.
     var onPage: ((EditorCore.Page, _ isRepeat: Bool) -> Void)?
@@ -57,15 +55,13 @@ final class AnnotatorToolbar {
     var onPins: ((CGRect, NSView) -> Void)?
     /// The Comment tool's frame in the hosting view.
     private(set) var commentFrame: CGRect?
-    /// Lists the pins once a press on the Comment tool has been held for `pinListHold`.
     var pinHold: DispatchWorkItem?
     let targetMenuActions = TargetMenuActions()
     private var hosting: NSHostingView<ToolbarView>!
-    /// The view the bar is drawn in, where the target's frame is measured and its menu drops from.
     var barView: NSView { hosting }
-    /// How far past the target its presses reach, as for every control on the bar.
+    /// How far past the target its presses reach.
     static var targetSlop: EdgeInsets { ToolbarView.slop }
-    /// The panel's size for the bar as SwiftUI lays it out now, with `padding` on every side.
+    /// The panel's size for the bar as SwiftUI lays it out now.
     var fittingSize: NSSize { hosting.fittingSize }
     private var keyObservers: [NSObjectProtocol] = []
     /// The key `model.toolLetter` holds, replayed into the field when a character follows it.
@@ -272,7 +268,6 @@ final class AnnotatorToolbar {
         }
     }
 
-    /// Fades the bar out, then orders the panel out.
     func hide() {
         hideGeneration += 1
         let gen = hideGeneration
@@ -293,7 +288,6 @@ extension AnnotatorToolbar {
     /// How long a press rests on the Comment tool before it lists the pins: longer than a slow click.
     static let pinListHold: TimeInterval = 0.4
 
-    /// A click on a tool's button. After a hold has listed the pins, the release picks nothing.
     func clicked(_ tool: EditorCore.Tool) {
         if model.pinListHeld {
             model.pinListHeld = false
@@ -302,12 +296,10 @@ extension AnnotatorToolbar {
         press(tool)
     }
 
-    /// A press on a tool, or Space on it: the tool, or the pins when the Comment tool is already in use.
     func press(_ tool: EditorCore.Tool) {
         if model.listsPins(onPressOf: tool) { showPins() } else { onTool?(tool) }
     }
 
-    /// The pins, listed under the Comment tool.
     func showPins() {
         guard model.pinCount > 0, let frame = commentFrame else { return }
         let rect = barView.isFlipped ? frame : CGRect(x: frame.minX, y: barView.bounds.height - frame.maxY, width: frame.width, height: frame.height)

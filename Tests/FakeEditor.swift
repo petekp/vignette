@@ -1,6 +1,5 @@
 import Foundation
 
-/// The editor's open drawing, without a window: a join adds the marks and answers the drawing.
 @MainActor
 final class FakeEditor: OpenDrawing {
     var drawing: Drawing

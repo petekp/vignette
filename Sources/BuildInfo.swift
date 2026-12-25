@@ -1,6 +1,6 @@
 import Foundation
 
-/// Version and build id as build.sh stamps them into Info.plist: `MARKETING_VERSION` for the
+/// Version and build id as the build stamps them into Info.plist: `MARKETING_VERSION` for the
 /// version, the git commit count for `CFBundleVersion`, and `git describe` for `VignetteBuild`.
 struct BuildInfo: Equatable {
     let version: String

@@ -3,8 +3,7 @@ import Foundation
 
 /// Everything the drawing editor decides, as a reducer with no view in it. The view turns events
 /// into `Input`s, runs the `Effect`s each one returns in order, and draws `drawing`, `overlay` and
-/// the text being typed. It hit-tests nothing itself: `target(at:)` tests a press against the
-/// overlay's handles and dots as drawn, then against the marks by `EditorGeometry.hit`.
+/// the text being typed. It hit-tests nothing itself: `target(at:)` does.
 ///
 /// Locations are image px from the image's top-left corner, y down. A size in screen pt becomes px
 /// through `zoom`, so it keeps its size on screen; one in pt becomes px through the drawing's point
@@ -13,7 +12,7 @@ struct EditorCore {
     // MARK: Inputs
 
     enum Input {
-        /// A screenshot opens with its drawing, or an empty one whose point scale is the display's.
+        /// A screenshot opens with its drawing, or an empty one.
         /// `markStyle` is the renderer's, which the selection frame goes around. `selectsNewest` is
         /// false for a screenshot reached by Left or Right, which opens with nothing selected.
         /// `message` is the message field's words, and `history` the undo and redo steps the screenshot
@@ -22,7 +21,6 @@ struct EditorCore {
                   history: EditorHistory = EditorHistory())
         /// The pointer moved with no button held.
         case pointerMoved(Pointer)
-        /// The pointer left the canvas.
         case pointerExited
         /// The primary button went down. `clickCount` follows the system's double-click interval.
         case pointerPressed(Pointer, clickCount: Int)
@@ -32,16 +30,13 @@ struct EditorCore {
         case modifiersChanged(Modifiers)
         case keyDown(Key, Modifiers, isRepeat: Bool)
         case keyUp(Key)
-        /// A tool button in the toolbar.
         case setTool(Tool)
-        /// Tab or Shift+Tab came back from the toolbar: the first mark in reading order is selected,
+        /// Tab or Shift+Tab came back from the toolbar: the first mark or pin in reading order is selected,
         /// or the last one going backward.
         case enterCanvas(backward: Bool)
         /// The host's zoom: screen pt per image px.
         case zoomChanged(CGFloat)
-        /// The part of the image in view, in px.
         case viewChanged(visible: CGRect)
-        /// The pin popover's composer: its words, its keys, or a comment or a pin chosen in a popover.
         case composer(ComposerInput)
         /// VoiceOver's Add Pin: a new pin at the middle of the picture in view.
         case addPin
@@ -56,7 +51,6 @@ struct EditorCore {
         /// The host's rule for how big marks are changed: the drawing is drawn at these point and mark
         /// scales from now on, and goes to the host. The marks keep their places and their sizes in pt.
         case rescaled(pointScale: CGFloat, markScale: CGFloat)
-        /// The text of the typing session is now this.
         case typingChanged(String)
         /// The text view ended the session on its own.
         case typingEnded
@@ -72,11 +66,8 @@ struct EditorCore {
         case agentMarks([Mark], pins: AgentPin.Join = .empty)
         /// The session list named `session` after its comments joined (`EditorCore.name`).
         case sessionNamed(String, of: AgentAddress)
-        /// Done in the toolbar.
         case done
-        /// Send in the toolbar, to the destination it chose.
         case send(AgentDestination)
-        /// The host parks the drawing: for Esc, a swap, or a click outside.
         case park
     }
 
@@ -109,7 +100,6 @@ struct EditorCore {
         }
     }
 
-    /// A key as the editor reads it.
     enum Key: Hashable {
         /// A key that types a character: as the layout gives it with no modifier but Shift, lowercased.
         case character(Character)
@@ -268,7 +258,6 @@ struct EditorCore {
 
     var canUndo: Bool { !undoSteps.isEmpty || convertsUnposted }
     var canRedo: Bool { !redoSteps.isEmpty }
-    /// What the Edit menu says for Undo: "Undo Arrow", or "Undo" with nothing to undo.
     var undoTitle: String { convertsUnposted ? Self.convertUndoTitle : HistoryStep.menuTitle(undoSteps.last, redo: false) }
     var redoTitle: String { HistoryStep.menuTitle(redoSteps.last, redo: true) }
     var history: EditorHistory { EditorHistory(undo: undoSteps, redo: redoSteps) }
@@ -355,8 +344,6 @@ struct EditorCore {
         }
     }
 
-    /// Reports what an input changed that the view shows on its own: the tool, the cursor, and the
-    /// selection for VoiceOver.
     private mutating func settle() {
         if let hovered = hover, !exists(hovered) { hover = nil }
         reportComposer()
@@ -396,7 +383,6 @@ struct EditorCore {
         self.metrics = metrics
         self.markStyle = markStyle
         tool = drawing.isEmpty ? .rectangle : .select
-        // The newest mark the person drew, never an agent's.
         if selectsNewest, let newest = drawing.marks.last(where: { !$0.agent }) { selection = [newest.id] }
         announcedSelection = selection
         reportedTool = tool
@@ -404,8 +390,6 @@ struct EditorCore {
         emit(.tool(tool))
     }
 
-    /// Ends what is under way the way park, Done and Send need: a drag as if released, and typing
-    /// with its empty text removed.
     private mutating func finishForHost() {
         if gesture != nil { released(nil) }
         if typing != nil { endTyping() }
@@ -431,7 +415,6 @@ struct EditorCore {
     }
 
     private mutating func timerFired() {
-        // The button is held: the drawing waits for the release.
         if gesture != nil { return emit(.scheduleTimer) }
         if unsaved { handOver() }
     }
@@ -454,8 +437,6 @@ struct EditorCore {
         handOver()
     }
 
-    /// The drawing as the host stores it: without what a held button is still drawing, and without a
-    /// text being typed that holds no text yet.
     var drawingForHost: Drawing {
         var result = drawing
         if gesture != nil, let edit {
@@ -472,7 +453,6 @@ struct EditorCore {
         return result
     }
 
-    /// Something changed that the host must receive.
     mutating func changed() {
         unsaved = true
         emit(.scheduleTimer)
@@ -484,14 +464,12 @@ struct EditorCore {
 
     func index(of id: Mark.ID) -> Int? { drawing.marks.firstIndex { $0.id == id } }
 
-    /// Replaces the mark with the same id, kept inside the image, noting it in the open edit.
     private mutating func replace(_ mark: Mark) {
         guard let index = index(of: mark.id), let placed = geometry.placedKeepingLines(mark) else { return }
         edit?.note(mark.id)
         drawing.marks[index] = placed
     }
 
-    /// Puts a new mark on top, kept inside the image, noting it in the open edit.
     mutating func add(_ mark: Mark) {
         guard index(of: mark.id) == nil, let placed = geometry.placedKeepingLines(mark) else { return }
         edit?.note(mark.id)
@@ -528,7 +506,6 @@ struct EditorCore {
         return true
     }
 
-    /// Puts back every mark the open edit touched, exactly as it was.
     mutating func revertEdit() {
         guard let edit else { return }
         self.edit = nil
@@ -579,9 +556,7 @@ struct EditorCore {
         }
     }
 
-    /// The message field's words changed. Typing runs into the step it began until the field loses
-    /// the keys, its caret moves, or another step comes; a paste or a cut is a step of its own. The
-    /// host stores the message itself, so this hands nothing over.
+    /// The host stores the message itself, so this hands nothing over.
     private mutating func messageChanged(_ words: String, _ name: StepName) {
         guard words != message else { return }
         if typingMessage, name == .typing, case .message(var open)? = undoSteps.last {
@@ -706,7 +681,6 @@ struct EditorCore {
         self.gesture = gesture
     }
 
-    /// Opens the edit of a drag that changes marks, and notes the marks it starts from.
     private mutating func startDrag(_ gesture: inout Gesture) {
         hover = nil
         switch gesture.phase {
@@ -972,8 +946,6 @@ struct EditorCore {
         newText(TextAnchor(geometry.textOrigin(at: geometry.inside(point), size: metrics.newTextSize)), wrap: wrap)
     }
 
-    /// A note for the box or arrow `id`, where `EditorGeometry.notePlace` finds room: beside a box,
-    /// and beyond an arrow's tail.
     private mutating func newNote(for id: Mark.ID) {
         let size = metrics.newTextSize
         switch mark(id)?.geometry {
@@ -1008,10 +980,6 @@ struct EditorCore {
         emit(.beginTyping(id, caret))
     }
 
-    /// The text view's text changed: the mark takes it, capped at what a drawing file may hold, and
-    /// grows: a text without a wrap width first gets smaller to fit its room, down to half the new-text
-    /// size, and then by the rules in `Mark.placed` it wraps at the image's edge less the margin, moves
-    /// left when it started near the right edge, moves up at the bottom, and keeps its start showing.
     private mutating func typed(_ string: String) {
         guard let typing, var mark = mark(typing.id), case .text(var text) = mark.geometry else { return }
         text.text = Self.capped(string)
@@ -1027,7 +995,6 @@ struct EditorCore {
         changed()
     }
 
-    /// Ends the session. A text left with no words goes; otherwise the text stays selected.
     mutating func endTyping() {
         guard let typing else { return }
         self.typing = nil
@@ -1080,7 +1047,6 @@ struct EditorCore {
             if case .character(let character) = key, command, let request = Self.zoomRequest(for: character) {
                 return emit(.zoom(request))
             }
-            // Esc, a tool key, Cmd+Z, and every key the gesture does not expect cancel it.
             cancelGesture()
             if let tool = toolKey(key, modifiers) { self.tool = tool }
             return
@@ -1173,8 +1139,6 @@ struct EditorCore {
         return true
     }
 
-    /// The editor's own Command keys when nothing is typed, by the character held with Command.
-    /// Shift+Cmd+Z is `undo` with Shift, which redoes.
     private enum Command: Character {
         case undo = "z", selectAll = "a", copy = "c", cut = "x", paste = "v", duplicate = "d"
     }
@@ -1187,8 +1151,7 @@ struct EditorCore {
         return Tool.allCases.first { $0.key == character }
     }
 
-    /// Moves the selection one nudge along every arrow key held, stopping together at the image's
-    /// edges. The presses and repeats of one hold are one undo step.
+    /// The presses and repeats of one hold are one undo step.
     private mutating func nudge(by points: CGFloat) {
         let marks = drawing.marks.filter { selection.contains($0.id) }, pins = drawing.pins.filter { selection.contains($0.id) }
         guard let extent = movingExtent(of: marks, pins: pins) else { return }

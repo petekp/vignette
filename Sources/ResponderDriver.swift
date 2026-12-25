@@ -45,8 +45,7 @@ struct BinaryStamp: Equatable {
 
 /// What a driver's process said, in the responder's terms.
 enum ResponderEvent {
-    /// The warm-up answered and the process has nothing but the answer to give. The detail is for
-    /// the log.
+    /// The process passed its isolation check and takes asks. The detail is for the log.
     case ready(String)
     /// The start failed before it was ready, with the detail for the log.
     case startFailed(String)
@@ -84,7 +83,6 @@ protocol ResponderDriver: AnyObject, Sendable {
     /// Answers why it could not start, for the log. `askWaiting` says whether an ask is waiting for
     /// the start to end, which a warm-up that only warms the cache can give way to.
     func start(binary: String, askWaiting: @escaping () -> Bool, report: @escaping (ResponderEvent) -> Void) -> String?
-    /// Writes one ask's message.
     func send(_ parts: [LiveResponder.Part])
     /// Ends the turn under way. Its end is still reported.
     func interrupt()

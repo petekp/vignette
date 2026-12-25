@@ -16,7 +16,7 @@ struct SendNotice: Equatable {
     /// (`SessionMenu.cardTitle`).
     let sessionTitle: String
     var state: State
-    /// What went wrong and what to do about it, once a delivery has failed or gone unconfirmed.
+    /// The sentence under the state, such as what went wrong and what to do about it. Nil for none.
     var reason: String? = nil
     /// Set while `inGrace`.
     var grace: Grace? = nil
@@ -84,7 +84,6 @@ struct CardNotices {
         }
     }
 
-    /// What happened to a file.
     enum Event: Equatable {
         case copied(label: String)
         case notCopied(reason: String)
@@ -119,8 +118,8 @@ struct CardNotices {
         case unshown
     }
 
-    /// A notice the card now shows. `hold`: when to call `expire(_:)`, nil while a send waits for
-    /// its answer.
+    /// A notice the card now shows. `hold`: when to call `expire(_:)`, nil for one that
+    /// only a later event takes down.
     struct Posted: Equatable {
         let id: Int
         let hold: TimeInterval?
@@ -239,7 +238,6 @@ struct CardNotices {
         }
     }
 
-    /// A send on one of `files` is still waiting for its answer.
     func awaitsAnswer(on files: some Sequence<ScreenshotKey>) -> Bool {
         files.contains { awaitingAnswer[$0] != nil }
     }

@@ -203,13 +203,12 @@ final class ScreenshotWatcherTests: XCTestCase {
         XCTAssertNil(watcher.newest())
         XCTAssertFalse(watcher.contains { _ in true })
         try FileManager.default.createDirectory(at: later, withIntermediateDirectories: true)
-        // A volume mounting brings files older than the watcher, which are not new captures.
         _ = try png("later/old.png", mtime: Date().addingTimeInterval(-3600))
         let first = try png("later/first.png")
         XCTAssertEqual(watcher.newest(), first.screenshotKey, "an unwatched folder is listed on every read")
         XCTAssertEqual(watcher.recent(limit: 10).files, 2)
         XCTAssertTrue(watcher.contains { $0 == first.screenshotKey }, "the check lists an unwatched folder as recent does")
-        watcher.rescan(reason: "test")   // retries the watch; the file that arrived meanwhile is reported too
+        watcher.rescan(reason: "test")
         let second = try png("later/second.png")
         wait(for: [newSeen], timeout: 5)
         XCTAssertEqual(reported, [first.screenshotKey, second.screenshotKey])
@@ -288,7 +287,6 @@ final class ScreenshotWatcherTests: XCTestCase {
             }, onRemoved: { _, _ in }, onInventory: { inventory in
                 guard inventory.names.contains("added.png"), !interrupted else { return }
                 interrupted = true
-                // Hold main delivery while stable-file admission queues its result.
                 Thread.sleep(forTimeInterval: 0.3)
                 do {
                     if missing { try FileManager.default.moveItem(at: folder, to: away) }

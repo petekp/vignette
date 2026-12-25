@@ -25,7 +25,6 @@ struct AntigravityConnection: AgentConnection {
     /// does not answer in time.
     private let lastRead = LastRead()
 
-    /// Each conversation as the server last answered it, and the ids of its last listing.
     private final class LastRead: Sendable {
         private struct Held {
             var listed: [String] = []
@@ -72,7 +71,6 @@ struct AntigravityConnection: AgentConnection {
     static let notStarted = "Antigravity couldn't take it. The log has details."
     static let unconfirmed = "Antigravity didn't confirm it. It may still have arrived."
 
-    /// The hub of a running server, or why there is none.
     private func hub() -> AntigravityServer.Found {
         AntigravityServer.find(in: gemini, isRunning: isRunning)
     }
@@ -155,8 +153,6 @@ struct AntigravityConnection: AgentConnection {
         }
     }
 
-    /// One conversation as a destination: named as the app names it, its title else its summary, and
-    /// placed in its project's folder.
     static func destination(_ conversation: AntigravityServer.Conversation, project: AntigravityServer.Project?,
                             home: String = NSHomeDirectory()) -> AgentDestination {
         let found = SessionPlaces.resolve(folder: project?.folder, home: home)

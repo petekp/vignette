@@ -12,9 +12,7 @@ final class Updater: NSObject {
     /// The version a scheduled check found and the person has not looked at yet, as Sparkle
     /// displays it.
     private(set) var waiting: String? { didSet { if waiting != oldValue { onChange?() } } }
-    /// Called when `waiting` changes, to put the dot on the status item or take it off.
     var onChange: (() -> Void)?
-    /// Whether the status item is there to carry a reminder.
     var hasStatusItem: () -> Bool = { false }
 
     private var controller: SPUStandardUpdaterController!
@@ -27,7 +25,7 @@ final class Updater: NSObject {
         controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
     }
 
-    /// False while a check or an update is already under way.
+    /// False while Sparkle downloads the feed or an update in the background.
     var canCheck: Bool { controller.updater.canCheckForUpdates }
 
     /// Checks now, or brings forward the update a scheduled check already found.
@@ -80,7 +78,6 @@ extension Updater: SPUUpdaterDelegate {
 extension Updater: SPUStandardUserDriverDelegate {
     nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
 
-    /// Sparkle shows a scheduled update itself only when there is no status item to show it on.
     nonisolated func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
         MainActor.assumeIsolated { !hasStatusItem() }
     }

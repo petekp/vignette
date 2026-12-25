@@ -113,7 +113,7 @@ struct SettingsSync {
         return [.write(raw)]
     }
 
-    /// `ui.key=value` for every UI number that differs, in key order.
+    /// `ui.key=value` for every UI value that differs, in key order.
     private static func uiChanges(from old: UITweaks, to new: UITweaks) -> [String] {
         func dict(_ u: UITweaks) -> [String: Any] {
             (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(u))) as? [String: Any] ?? [:]
@@ -153,8 +153,8 @@ struct SettingsSync {
             }
             effects.append(.apply(next, source: "file"))
             syncedBytes = raw
-            syncedData = validated.data   // the next tweak-panel write logs only what it changed
-            // Stamp a pre-version file once so the migration does not repeat on every reload.
+            syncedData = validated.data
+            // Stamp an older version's file once so the migration does not repeat on every reload.
             if loaded.fileVersion < Settings.currentVersion { effects += write(loaded.data) }
             return effects
         }

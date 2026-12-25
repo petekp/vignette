@@ -21,15 +21,14 @@ extension AnnotatorToolbar {
         /// decision rail beside the picture, and the bar keeps the tools.
         @Published var decides = false
         /// The answer whose sessions the target's menu lists (`DestinationChoice.replacesList`). Whether
-        /// a reply's Claude Code session has closed is read from its `complete`, so the bar shows no
-        /// Reply for a closed one until this image's list does.
+        /// a reply's Claude Code session has closed is read from its `complete`.
         @Published private(set) var listing = DestinationChoice.Answer.nothingListed { didSet { refreshTargetRow(); reportOffer() } }
         /// Every client has answered. Until then a session missing from the list may only be late.
         @Published private(set) var listed = false
         /// The session the open image came from, when it names one: an agent's reply, or a push
-        /// that said which session it was. The bar is Reply alone, so the target is never guessed at.
+        /// that said which session it was.
         @Published private(set) var replyTo: AgentDestination? { didSet { reportOffer() } }
-        /// Where Send goes: the default until someone picks another in the menu.
+        /// Where Send goes: the default until someone picks another.
         @Published private(set) var target: AgentDestination? { didSet { refreshTargetRow(); reportOffer() } }
         private var cachedTargetRow: SessionMenu.Row?
 
@@ -43,10 +42,10 @@ extension AnnotatorToolbar {
         private func refreshTargetRow() {
             cachedTargetRow = target.map { SessionMenu.row(of: $0, among: listing.sessions) }
         }
-        /// The target was picked in the menu, so no later answer changes it.
+        /// The target was picked, so no later answer changes it.
         private var picked = false
         /// The target is the image before's, kept while the bar stays up so Send does not leave it
-        /// for the 60 to 90 ms the listing takes. The first answer that settles a target replaces it.
+        /// while the listing is on its way. The first answer that settles a target replaces it.
         private var carried = false
         /// The session picked by hand for the image's unsent words, as the image opened. The target
         /// settles on it while it runs (`DestinationChoice`).
@@ -66,7 +65,7 @@ extension AnnotatorToolbar {
         var notSent: Bool { failure != nil }
         /// The open image's drawing is exactly what its agent sent (`Agent.hasSentDrawing`).
         @Published var drawingAsSent = false
-        /// Counts those failures; each one shakes the button.
+        /// Counts the failed sends; each one shakes the button.
         @Published private(set) var failures = 0
 
         func sendFailed(_ reason: String) {
@@ -75,7 +74,6 @@ extension AnnotatorToolbar {
             failures += 1
         }
 
-        /// A new image opens with a button that offers Send.
         func resetSend() {
             sending = false
             failure = nil
@@ -85,9 +83,7 @@ extension AnnotatorToolbar {
         /// send, a failed send, Copy or a close alike.
         @Published var message = "" { didSet { if message != oldValue { onMessageChanged?() } } }
         var onMessageChanged: (() -> Void)?
-        /// The words the image opened with.
         private(set) var messageOnOpen = ""
-        /// The image opened with `message`, the words it was last left with, or "".
         func restore(message: String) {
             messageOnOpen = message
             self.message = message
@@ -96,7 +92,7 @@ extension AnnotatorToolbar {
         private var isWritingMessage: Bool { message != messageOnOpen || keyed && !tookKeysOnOpen }
         /// The words being typed in the message search for a session (`AtSearch`).
         @Published var searching = false
-        /// The bar's panel holds the keys, which it does only while the message field is typed in.
+        /// The bar's or the rail's panel holds the keys, which it does only while the message field is typed in.
         @Published var keyed = false
         /// The message field took the keys on its own as the image opened, or for an `@` typed on the
         /// image, and has kept them since.
@@ -120,7 +116,7 @@ extension AnnotatorToolbar {
         /// The control the keyboard's focus is on, drawn with a ring. The editor keeps the keys
         /// meanwhile, and gives Tab and Space to the bar; the message field takes the keys itself.
         @Published var focus: Control?
-        /// Counts the asks to type in the message field: Tab onto it, or M or P in the editor.
+        /// Counts the asks to type in the message field.
         @Published private(set) var messageAsks = 0
         func askForMessage() { messageAsks += 1 }
         /// Counts presses on the bar. A press puts a tooltip away, as AppKit's does.
@@ -133,7 +129,6 @@ extension AnnotatorToolbar {
         /// when it is there. The message field grows down into it, and up out of the bar past it.
         @Published var roomBelow: CGFloat = .greatestFiniteMagnitude
 
-        /// The controls on the bar for this offer.
         var controls: [Control] {
             let offer = self.offer
             var controls = EditorCore.Tool.allCases.map(Control.tool)
@@ -150,10 +145,8 @@ extension AnnotatorToolbar {
                          asksForPick: listing.asksForPick)
         }
 
-        /// Called with the offer each time it changes, whatever changed it: an answer, a new image or a pick.
         var onOfferChanged: ((ToolbarOffer) -> Void)?
         private var reportedOffer = ToolbarOffer.copy
-        /// Called when `handPick` changes.
         var onHandPickChanged: (() -> Void)?
         private var reportedHandPick: AgentAddress?
         /// The sessions on offer changed, or the target, or the image they are for.

@@ -16,8 +16,8 @@ extension ClaudeCodeConnection {
         var past: [String] = []
         /// When the monitor last said it was running.
         var alive: Date?
-        /// When the `session` file was created and last written: when the session started in this
-        /// process, and a time to order it by when its transcript has no message yet.
+        /// When the `session` file was created and last written: when this process first had a
+        /// session, and a time to order the current one by when its transcript has no message yet.
         var started: Date?
         var written: Date?
     }

@@ -42,7 +42,6 @@ final class DimPanel: NSPanel {
 
     var stateJSON: [String: Any] { ["visible": isVisible, "alpha": alphaOnScreen] }
 
-    /// How opaque the scrim is on screen now.
     private var alphaOnScreen: CGFloat {
         guard isVisible, let layer = contentView?.layer else { return 0 }
         return alphaValue * CGFloat(layer.presentation()?.opacity ?? layer.opacity)
@@ -60,7 +59,6 @@ final class DimPanel: NSPanel {
         tint.layer?.backgroundColor = NSColor.black.withAlphaComponent(ui.dimOpacity).cgColor
         let wasHidden = !isVisible
         orderFront(nil)
-        // The blur and the tint arrive together.
         fade(to: 1, duration: ui.dimFade, fromNothing: wasHidden)
     }
 
@@ -87,7 +85,7 @@ final class DimPanel: NSPanel {
     ///
     /// The layer's own opacity stays where the fade started until the spring ends. Set to the
     /// target in the same transaction as the spring, it showed for one or two frames before the
-    /// spring in recordings of exits in a VM, and the whole scrim vanished.
+    /// spring, and the whole scrim vanished.
     private func fade(to target: CGFloat, duration: Double, fromNothing: Bool = false, completion: (() -> Void)? = nil) {
         guard let root = contentView, let layer = root.layer else { return }
         let now = CACurrentMediaTime()

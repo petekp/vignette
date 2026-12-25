@@ -1,8 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Cards moving to new slots. The layout changes in one update with no animation, every card is lifted
-/// back to where it was, and the lifts spring to nothing on the next turn (`shiftUp`).
 extension ThumbnailController {
     /// The bottom of each slot, up from the bottom of the column.
     func slotBottoms() -> [UUID: CGFloat] {

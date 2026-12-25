@@ -24,8 +24,7 @@ extension TransitionLayer {
         var blend: CGFloat = 1
         var generation = 0
         /// Runs when `end(id:)` or `endAll()` removes this flight before it arrived, so whatever it
-        /// was covering can take over. Aiming the flight again replaces it; arriving clears it. The
-        /// annotator's outbound flight and each of `converge`'s pieces set it.
+        /// was covering can take over. Aiming the flight again replaces it; arriving clears it.
         var dropped: (() -> Void)?
     }
 }

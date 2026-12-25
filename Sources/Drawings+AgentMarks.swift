@@ -68,7 +68,6 @@ extension Drawings {
         write(drawing.naming(session, sender), history: history.naming(session, sender), reason: "named")
     }
 
-    /// `AgentPin.join` of `additions`' pins onto `drawing`, with one line for those left out.
     private func pins(_ additions: AgentAdditions, onto drawing: Drawing, name: String) -> AgentPin.Join {
         guard !additions.pins.isEmpty else { return .empty }
         let joined = AgentPin.join(additions.pins, by: additions.author, onto: drawing)
@@ -91,7 +90,6 @@ extension Drawings {
         return (onto, drawable)
     }
 
-    /// `AgentMark.marks`, with its one line for texts that do not fit, and one for colours named.
     func marks(_ agentMarks: [AgentMark], from agent: String?, in pixels: PixelSize, pointScale: CGFloat, style: TextStyle,
                        rule: MarkScaleRule, name: String) -> [Mark] {
         if agentMarks.contains(where: { $0.color != nil }) {

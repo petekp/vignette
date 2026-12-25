@@ -2,8 +2,6 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// MARK: What a request sends, and the line the agent receives
-
 extension ScreenshotRequests {
     /// What a send carries to the agent.
     enum Picture {
@@ -86,7 +84,7 @@ extension ScreenshotRequests {
         /// The drawing, rendered.
         case drawing
 
-        /// What a press carries. Words alone only to the session the card came from, since another
+        /// Words alone only to the session the card came from, since another
         /// has not seen the image, and only for a card whose path the line can quote: a line break
         /// in it would split the line into two messages. An option picked on a card that asks is new.
         static func of(card: URL, origin: AgentAddress?, destination: AgentAddress, asTheAgentSent: Bool,
@@ -114,7 +112,6 @@ extension ScreenshotRequests {
         return type as String == UTType.png.identifier
     }
 
-    /// The drawing rendered as a PNG and sent to `destination` (`send(_:source:to:…)`).
     @discardableResult
     func send(png: Data, source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
               instructions: String = SettingsData.defaultSendInstructions, grace: TimeInterval = 0,
@@ -133,7 +130,7 @@ extension ScreenshotRequests {
     /// A drawing names only the image; the skill says the `ticket.json` beside it answers with a
     /// drawing. An unchanged image (`Record.unchanged`) names the card's file, which the agent knows
     /// from its push or its reply, and the title it gave, and says the image is as the agent sent
-    /// it, so the agent opens nothing. No image is beside that file, so it names the ticket.
+    /// it, so the agent opens nothing. No ticket is beside that file, so it names the ticket.
     ///
     /// The pins' words follow the message, as `Pin.lineWords` writes them, and come first when
     /// there is no message. `apps`, the apps the screenshot shows (`CaptureApps`), follow the image.
@@ -167,13 +164,11 @@ extension ScreenshotRequests {
         "From the user: " + (words.map { "\($0) " } ?? "") + "[\(note)]"
     }
 
-    /// The line for `picture`, with the title, the pins and the apps it carries.
     static func requestLine(record: Record, root: URL, message: String?, instructions: String, picture: Picture) -> String {
         requestLine(record: record, root: root, message: message, instructions: instructions, title: picture.title,
                     pins: picture.pins, apps: picture.apps)
     }
 
-    /// "Safari", "Safari and Xcode", "Safari, Xcode and Finder".
     private static func listed(_ names: [String]) -> String {
         guard names.count > 1, let last = names.last else { return names.first ?? "" }
         return names.dropLast().joined(separator: ", ") + " and " + last

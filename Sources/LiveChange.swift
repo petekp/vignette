@@ -1,10 +1,11 @@
 import AppKit
 
-/// Whether a session's turn changed what is under the person's ink: the window under the ink when
-/// the ask was sent, against the window when the turn ended. Both are read on a coarse grid of colour, so a change of a few pixels of anti-aliasing
-/// is not one. Colour rather than grey, since a recolour can keep its brightness: a green button
-/// turned red reads as no change in grey. Cells that change between two captures of the ended turn, half a second
-/// apart, are moving on their own, as a caret or a spinner does, and never count.
+/// Whether a session's turn changed what is under the person's ink: the window under the ink as
+/// the ask's packet shows it, against the window when the turn ended. Both are read on a coarse grid of
+/// colour, so a change of a few pixels of anti-aliasing is not one. Colour rather than grey, since
+/// a recolour can keep its brightness: a green button turned red reads as no change in grey. Cells that change
+/// between two captures of the ended turn, half a second apart, are moving on their own, as a caret or a
+/// spinner does, and never count.
 enum LiveChange {
     /// What the comparison saw: the fraction of the cells under the ink that changed, and where
     /// anything in the picture changed, in its points.
@@ -24,8 +25,7 @@ enum LiveChange {
     static let fewestCells = 4
     /// How far the part that decides reaches past the ink, in points.
     static let pad: CGFloat = 12
-    /// How far the part compared reaches past the ink, in points: a change that spills past the ink,
-    /// as a button that grew does, is played back whole.
+    /// How far the part compared reaches past the ink, in points.
     static let reach: CGFloat = 64
     /// How long to wait between the two captures at the end of a turn.
     static let settle: TimeInterval = 0.5
@@ -83,8 +83,6 @@ enum LiveChange {
         return changedInside >= fewestCells && share >= changedShare ? .changed(share, around: around) : .unchanged(share)
     }
 
-    /// Whether cell `index` of two grids from `colours` differs by more than `cellThreshold` in any of
-    /// red, green and blue.
     private static func differ(_ a: [UInt8], _ b: [UInt8], at index: Int) -> Bool {
         let first = index * 4
         return (first..<first + 3).contains { abs(Int(a[$0]) - Int(b[$0])) > cellThreshold }

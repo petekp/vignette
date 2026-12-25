@@ -156,8 +156,6 @@ extension CommentsLabStage {
         }
     }
 
-    /// A label's colour where it sits: dark on the light band, light on the dark band, and the
-    /// appearance's own on the popovers' band.
     private func labelColor(at point: CGPoint) -> NSColor {
         if Self.lightBand.contains(point) { return NSColor(white: 0, alpha: 0.55) }
         if Self.darkBand.contains(point) { return NSColor(white: 1, alpha: 0.6) }

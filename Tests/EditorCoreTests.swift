@@ -1,7 +1,5 @@
 import XCTest
 
-/// The behaviour `docs/editor.md` gives tools, selection, keys, typing, undo and the clipboard, run
-/// against the editor's core with no view. At point scale 1 and zoom 1, px, pt and screen pt are one.
 final class EditorCoreTests: XCTestCase {
     typealias Core = EditorCore
     private static let image = PixelSize(width: 1000, height: 600)
@@ -72,7 +70,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(frame(core.drawing.marks.last), CGRect(x: 640, y: 260, width: 120, height: 80))
         core.drag(from: (200, 450), to: (230, 510), [.shift, .option])
         XCTAssertEqual(frame(core.drawing.marks.last), CGRect(x: 140, y: 390, width: 120, height: 120))
-        // A modifier pressed mid-drag reshapes the rectangle at once, with no move.
         core.press(850, 100)
         core.dragTo(900, 120)
         _ = core.reduce(.modifiersChanged(.shift))
@@ -95,7 +92,6 @@ final class EditorCoreTests: XCTestCase {
         var core = core(zoom: 2)
         core.drag(from: (100, 100), to: (101.5, 100))
         XCTAssertTrue(core.drawing.marks.isEmpty)
-        // Past the drag distance, but one side is still under 4 screen pt at release.
         core.drag(from: (100, 100), to: (150, 101.5))
         XCTAssertTrue(core.drawing.marks.isEmpty)
         XCTAssertEqual(core.undoSteps.count, 0)
@@ -108,7 +104,6 @@ final class EditorCoreTests: XCTestCase {
         var metrics = EditorMetrics.standard
         metrics.dragDistance = 20
         var tuned = core(metrics: metrics)
-        // 17 pt: past the standard 4, short of 20.
         tuned.drag(from: (100, 100), to: (112, 112))
         XCTAssertTrue(tuned.drawing.marks.isEmpty)
         tuned.drag(from: (100, 100), to: (130, 130))
@@ -215,7 +210,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(core.layout(grown).box.maxY, 600, accuracy: 1e-9)
         _ = core.reduce(.typingEnded)
 
-        // Started with under 15% of the width to its right, a text moves left as it grows.
         core.click(900, 100)
         _ = core.reduce(.typingChanged("hello wonderful world"))
         let moved = try XCTUnwrap(textOf(core.drawing.marks.last))
@@ -229,7 +223,6 @@ final class EditorCoreTests: XCTestCase {
         let longer = "a line longer than the room it has"
         let tag = core.layout(Mark.Text(origin: .zero, text: longer, wrap: 5000, size: size)).box.width
         XCTAssertLessThan(tag, TextLayout.widestTag(size: size, pointScale: 1, style: .standard), "it fits one line of the widest tag")
-        // Room for all but 20 px of it.
         let x = right - tag + 20
         _ = core.reduce(.setTool(.text))
         core.click(x, 300)
@@ -243,7 +236,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(core.layout(fitted).lines.count, 1)
         XCTAssertLessThanOrEqual(core.layout(fitted).box.maxX, right + 1e-6)
 
-        // Once its widest tag fits the room it stops getting smaller and wraps.
         _ = core.reduce(.typingChanged(String(repeating: "wrap these words ", count: 12)))
         let wrapping = try XCTUnwrap(textOf(core.drawing.marks.first))
         XCTAssertEqual(TextLayout.widestTag(size: wrapping.size, pointScale: 1, style: .standard), right - x, accuracy: 0.5)
@@ -253,7 +245,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(textOf(core.drawing.marks.first)).size, size)
         _ = core.reduce(.typingEnded)
 
-        // A text dragged to a width wraps in it at its own size.
         core.press(100, 450, time: 1)
         core.dragTo(300, 450, time: 1.3)
         core.release(300, 450, time: 1.4)
@@ -261,14 +252,12 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(textOf(core.drawing.marks.last)).size, size)
     }
 
-    /// A press, drags through `points`, and a release at the last.
     private func stroke(_ core: inout Core, _ points: [(CGFloat, CGFloat)], _ modifiers: Core.Modifiers = []) {
         core.press(points[0].0, points[0].1, modifiers)
         for (index, point) in points.dropFirst().enumerated() { core.dragTo(point.0, point.1, modifiers, time: 0.01 * Double(index + 1)) }
         core.release(points[points.count - 1].0, points[points.count - 1].1, modifiers)
     }
 
-    /// Points along the top half of a circle from (100, 400) to (500, 400).
     private let arch: [(CGFloat, CGFloat)] = (0...40).map { (step: Int) -> (CGFloat, CGFloat) in
         let angle: CGFloat = .pi * (1 - CGFloat(step) / 40)
         let x: CGFloat = 300 + 200 * cos(angle), y: CGFloat = 400 - 200 * sin(angle)
@@ -290,7 +279,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(core.selection, [core.drawing.marks.last!.id])
         XCTAssertEqual(core.geometry.dotCenters(of: arrow).map(\.kind), [.start, .end], "no bend dot on a freehand arrow")
 
-        // The same stroke with Shift draws the straight arrow, at a 15° step.
         stroke(&core, arch.map { ($0.0, $0.1 + 100) }, .shift)
         guard case .arrow(let straight)? = core.drawing.marks.last?.geometry else { return XCTFail("no arrow") }
         XCTAssertTrue(straight.via.isEmpty)
@@ -322,7 +310,6 @@ final class EditorCoreTests: XCTestCase {
         guard case .arrow(let turned)? = core.drawing.marks.last?.geometry else { return XCTFail("no arrow") }
         XCTAssertEqual(turned.start, arrow.start)
         XCTAssertEqual(turned.end, CGPoint(x: 300, y: 500))
-        // An eighth of a turn clockwise, at √2/2 of the length.
         XCTAssertEqual(turned.via[0].x, 250, accuracy: 1e-9)
         XCTAssertEqual(turned.via[0].y, 350, accuracy: 1e-9)
     }
@@ -342,11 +329,9 @@ final class EditorCoreTests: XCTestCase {
 
         _ = core.reduce(.typingChanged("Fix"))
         _ = core.reduce(.typingEnded)
-        // The note and its typing are one step.
         core.key(.character("z"), .command)
         XCTAssertEqual(core.drawing.marks.map(\.id), [box.id])
 
-        // Once anything else has happened, a character is not a note.
         core.drag(from: (100, 300), to: (300, 400))
         core.click(600, 500)
         XCTAssertFalse(core.key(.character("f")).contains(.passKeysToText))
@@ -365,15 +350,12 @@ final class EditorCoreTests: XCTestCase {
         _ = low.reduce(.typingChanged("n"))
         let above = low.layout(try XCTUnwrap(textOf(low.drawing.marks.last))).box
         XCTAssertEqual(above.maxY, 450 - edge, accuracy: 0.001)
-        // A second line grows it upward, away from the box.
         _ = low.reduce(.typingChanged("n\nsecond line"))
         let grownLayout = low.layout(try XCTUnwrap(textOf(low.drawing.marks.last)))
         XCTAssertEqual(grownLayout.box.maxY, above.maxY, accuracy: 0.001)
         XCTAssertEqual(grownLayout.box.height, above.height + grownLayout.lineHeight, accuracy: 0.001)
     }
 
-    /// The tag sits on the arrow's line carried back past its tail, with the tail one stroke width
-    /// inside its edge, so the arrow runs straight out of the note.
     func testANoteForAnArrowSitsOnItsLineBeyondItsTailAndGrowsAwayFromIt() throws {
         let inside = MarkStyle.standard.strokeWidth
         var core = core()
@@ -384,7 +366,6 @@ final class EditorCoreTests: XCTestCase {
         let first = core.layout(try XCTUnwrap(textOf(core.drawing.marks.last))).box
         XCTAssertEqual(first.maxX, 300 + inside, accuracy: 0.001)
         XCTAssertEqual(first.midY, 300, accuracy: 0.001)
-        // It grows leftward, and past its widest it wraps rather than crossing the tail.
         _ = core.reduce(.typingChanged(String(repeating: "a note longer than the room left of the tail ", count: 3)))
         let grown = core.layout(try XCTUnwrap(textOf(core.drawing.marks.last))).box
         XCTAssertEqual(grown.maxX, first.maxX, accuracy: 0.001)
@@ -392,7 +373,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(grown.minX, 0)
         XCTAssertGreaterThan(grown.height, first.height)
 
-        // An arrow drawn upward hangs its note below its tail, centred on it.
         var up = self.core()
         _ = up.reduce(.setTool(.arrow))
         up.drag(from: (500, 400), to: (500, 150))
@@ -402,7 +382,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(below.midX, 500, accuracy: 0.001)
         XCTAssertEqual(below.minY, 400 - inside, accuracy: 0.001)
 
-        // A diagonal arrow's note lies on the diagonal, the tail just inside its rounded corner.
         var slant = self.core()
         _ = slant.reduce(.setTool(.arrow))
         slant.drag(from: (400, 300), to: (600, 500))
@@ -431,7 +410,6 @@ final class EditorCoreTests: XCTestCase {
         _ = core.reduce(.typingChanged("first"))
         core.key(.escape)
 
-        // 30 px is past the drag distance and under one em of a 17 pt text at point scale 2.
         core.press(500, 450, time: 1)
         core.dragTo(530, 450, time: 1.3)
         core.release(530, 450, time: 1.4)
@@ -497,7 +475,6 @@ final class EditorCoreTests: XCTestCase {
     }
 
     func testTabGoesThroughTheMarksInReadingOrder() {
-        // Drawn out of order; A and B share a row, C is below them, D below C.
         let b = rect(500, 110, 50, 50), a = rect(100, 100, 50, 50), d = arrow(100, 400, 300, 450), c = text("c", 300, 250)
         var core = core([b, a, d, c])
         core.click(900, 550)
@@ -507,7 +484,6 @@ final class EditorCoreTests: XCTestCase {
             visited.append(contentsOf: core.selection)
         }
         XCTAssertEqual(visited, [a.id, b.id, c.id, d.id])
-        // Past the last mark the toolbar's controls come next, and they hand back to either end.
         XCTAssertTrue(core.key(.tab).contains(.leaveCanvas(backward: false)))
         XCTAssertEqual(core.selection, [])
         _ = core.reduce(.enterCanvas(backward: true))
@@ -559,8 +535,6 @@ final class EditorCoreTests: XCTestCase {
         let geometry = core.geometry, inset = geometry.outlineOffset
         let ink = geometry.inkExtent(of: core.drawing.marks[0])
         XCTAssertLessThan(ink.minX, inset, "the stroke runs along the image's edge")
-        // The frame runs outside the stroke and its white edge except where the image ends, where it stays inside by
-        // half the outline's width, so all of the outline is seen.
         let frame = try XCTUnwrap(core.overlay.frame)
         XCTAssertEqual(frame.origin, CGPoint(x: inset, y: inset))
         XCTAssertEqual(frame.maxX, ink.maxX + inset, accuracy: 1e-9)
@@ -572,7 +546,6 @@ final class EditorCoreTests: XCTestCase {
             XCTAssertEqual(handle.hitArea.width, width, "\(handle.position)")
         }
         for corner in handles where corner.position.isCorner {
-            // The hit area's outer corner.
             let point = CGPoint(x: corner.position.xSide < 0 ? corner.hitArea.minX : corner.hitArea.maxX,
                                 y: corner.position.ySide < 0 ? corner.hitArea.minY : corner.hitArea.maxY)
             XCTAssertEqual(core.target(at: point), .handle(id, corner.position))
@@ -623,7 +596,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(core.overlay.dots.count, 3)
         core.key(.character("a"), .command)
         XCTAssertTrue(core.overlay.dots.isEmpty)
-        // A drag from an arrow's end moves the whole selection rather than that end.
         core.drag(from: (300, 300), to: (320, 320))
         XCTAssertEqual(arrowOf(core.drawing.marks[0])?.start, CGPoint(x: 120, y: 120))
         XCTAssertEqual(arrowOf(core.drawing.marks[1])?.start, CGPoint(x: 120, y: 320))
@@ -639,7 +611,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(frame(core.drawing.marks[1]), CGRect(x: 400, y: 200, width: 100, height: 100))
         XCTAssertEqual(core.selection, [core.drawing.marks[1].id])
         XCTAssertEqual(core.undoSteps.count, 1)
-        // Releasing Option mid-drag takes the copy away and moves the original.
         core.press(100, 150, .option)
         core.dragTo(200, 150, .option)
         XCTAssertEqual(core.drawing.marks.count, 3)
@@ -770,7 +741,6 @@ final class EditorCoreTests: XCTestCase {
     }
 
     func testRightShiftArrowAndLeftShiftArrowBothNudgeTenPoints() {
-        // NSEvent flags: Shift, and the device bit for the right key (0x04) or the left one (0x02).
         for flags: UInt in [0x20004, 0x20002] {
             var core = core([rect(100, 100, 100, 100)], scale: 2)
             core.key(.right, Core.Modifiers(eventFlags: flags))
@@ -1016,11 +986,9 @@ final class EditorCoreTests: XCTestCase {
     }
 
     func testAMarkPastedTooThinToHaveAnAreaIsDropped() {
-        // 5e-324 px passes the validator; from point scale 8 to 0.5 it is scaled to nothing.
         var core = core(scale: 0.5)
         _ = core.reduce(.paste(.items(CopiedItems(pointScale: 8, marks: [rect(0, 100, 5e-324, 100)]))))
         XCTAssertTrue(core.drawing.marks.isEmpty)
-        // Where its left handle would be, a drag now meets empty space.
         core.drag(from: (0, 150), to: (40, 150))
         for mark in core.drawing.marks {
             XCTAssertGreaterThan(frame(mark)?.width ?? 1, 0)
@@ -1080,7 +1048,6 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertEqual(core.layout(try XCTUnwrap(textOf(core.drawing.marks.last))).lineHeight,
                        EditorMetrics.standard.newTextSize * 2, "its lines are set in the new style")
 
-        // Typing goes on in the same session, which ends as one step with the text it made.
         _ = core.reduce(.typingChanged("a note, longer"))
         core.key(.escape)
         XCTAssertEqual(textOf(core.drawing.marks.last)?.text, "a note, longer")
@@ -1145,13 +1112,10 @@ final class EditorCoreTests: XCTestCase {
         XCTAssertTrue(core.drawing.marks.isEmpty)
     }
 
-    /// An agent's note is the person's once they change its words, and stays the agent's when they
-    /// only move it or leave its words as they were.
     func testAnAgentsNoteBecomesThePersonsWhenTheyChangeItsWords() throws {
         let note = Mark(geometry: .text(Mark.Text(origin: CGPoint(x: 100, y: 100), text: "agent words", wrap: nil, size: 17)),
                         agent: true, agentName: "claude")
         var core = core([note])
-        // What the editor redraws and outlines for the note is its tag with the white edge, and the badge.
         let geometry = core.geometry, opened = core.drawing.marks[0]
         guard case .text(let text) = opened.geometry else { return XCTFail("not a note") }
         let layout = geometry.layout(text, of: opened), ink = geometry.inkExtent(of: opened)
@@ -1193,8 +1157,6 @@ final class EditorCoreTests: XCTestCase {
 }
 
 extension EditorCore {
-    /// `text` laid out as the core lays out the mark holding it: as typed while it is being typed, and
-    /// balanced otherwise. A text no mark holds is laid out as a person's.
     func layout(_ text: Mark.Text) -> TextLayout {
         let mark = drawing.marks.first { $0.geometry == .text(text) } ?? Mark(geometry: .text(text))
         return geometry.layout(text, of: mark)

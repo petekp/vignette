@@ -11,7 +11,6 @@ struct PinLiveComments: Equatable {
     /// The agent whose turn, started by a comment on this pin, is running.
     var working: AgentClient?
 
-    /// What a person calls the agent in these words.
     static func name(of client: AgentClient) -> String {
         switch client {
         case .claude: "Claude"

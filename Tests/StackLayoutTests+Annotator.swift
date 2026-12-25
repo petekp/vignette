@@ -48,7 +48,6 @@ extension StackLayoutTests {
         XCTAssertEqual(room.maxX, screen.maxX - 16 - 100 - 20, "the margin, the stack at half width, and the gap")
         XCTAssertEqual(room.minX, screen.minX)
         XCTAssertEqual(room.height, screen.height, "only the right edge moves")
-        // A frame filling the room leaves the narrowest stack exactly a gap of clear screen.
         let narrowest = StackLayout(ui: ui, widthScale: layout.minWidthScale)
         let panel = narrowest.panelFrame(viewport: 100, area: area, showsStrip: false)
         let card = narrowest.cardFrame(index: 0, cards: [narrowest.drawn(NSSize(width: 200, height: 100))],
@@ -77,7 +76,6 @@ extension StackLayoutTests {
         XCTAssertEqual(scale(frameMaxX: layout.annotatorRoom(visibleFrame: screen).maxX), 0.5, "at the edge of the room, the narrowest")
         XCTAssertEqual(scale(frameMaxX: 2000), 0.5, "and never narrower, whatever is beside it")
         XCTAssertEqual(scale(frameMaxX: 1300), 0.88, accuracy: 0.0001)
-        // In between, the column's left edge sits exactly a gap from the frame.
         let narrowed = StackLayout(ui: ui, widthScale: scale(frameMaxX: 1300))
         let panel = narrowed.panelFrame(viewport: 100, area: area, showsStrip: false)
         let card = narrowed.cardFrame(index: 0, cards: [narrowed.drawn(NSSize(width: 200, height: 100))],

@@ -1,20 +1,14 @@
 import AppKit
 
 /// A debug window that shows every state of the comments at once, beside the tweak panel, and redraws
-/// as the Comments tweaks change: the editor's pins in gel on a light and a dark backdrop (a point
-/// pin, a selected area pin with its outline and handles, a cluster, Claude's and Codex's pins, pins
-/// they answered, a resolved pin, a pin grown into its hover card) and the pins as a card draws them,
-/// then six pin popovers (a thread with the buttons of the comment under the pointer, a new pin, a
-/// draft with the agent at work, a resolved pin, Codex's pin with a reply that did not go, and a
-/// comment that comes and goes). It draws them with the editor's own views and layers (\`EditorPins\`,
-/// \`PinLayer\`, \`PinPopover\`, \`PinHoverCard\`) on sample pins. The popovers take typing, posting,
+/// as the Comments tweaks change. It draws them with the editor's own views and layers (`EditorPins`,
+/// `PinLayer`, `PinPopover`, `PinHoverCard`) on sample pins. The popovers take typing, posting,
 /// Delete and Resolve on their samples. Opened from the tweak panel's Comments section.
 @MainActor
 final class CommentsLabController: NSObject, NSWindowDelegate {
     private var panel: NSPanel?
     private var stage: CommentsLabStage?
 
-    /// Shows the lab beside \`window\`, the tweak panel, on the side with more room.
     func show(beside window: NSWindow?) {
         let p = panel ?? make()
         if !p.isVisible { place(p, beside: window) }
@@ -44,7 +38,7 @@ final class CommentsLabController: NSObject, NSWindowDelegate {
         return p
     }
 
-    /// Beside \`window\` on the side with more room, level with it, and inside the screen.
+    /// Beside `window` on the side with more room, level with it, and inside the screen.
     private func place(_ lab: NSWindow, beside window: NSWindow?) {
         guard let screen = window?.screen ?? NSScreen.main else { return }
         let room = screen.visibleFrame, size = lab.frame.size
@@ -63,7 +57,6 @@ final class CommentsLabController: NSObject, NSWindowDelegate {
     }
 }
 
-/// The lab's bar: the popovers' appearance and Replay.
 @MainActor
 private final class CommentsLabBar: NSView {
     private let stage: CommentsLabStage

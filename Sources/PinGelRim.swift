@@ -1,6 +1,6 @@
 import AppKit
 
-/// A rim of gel round a pin's hover card, in the pin's colour, or `deep` in light mode when it has one:
+/// A rim of gel round a pin's hover card, in the pin's colour, deep in light mode:
 /// a rod `ui.pinGelRim` wide along the inside of the card's edge, its corners `radius` round but the
 /// one `sharp` names.
 @MainActor

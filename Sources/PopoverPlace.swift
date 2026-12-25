@@ -1,6 +1,6 @@
 import AppKit
 
-/// Where a live answer's reply hangs as a popover, in the coordinates of the marks: the rect its
+/// Where a live ink popover hangs, in the coordinates of the marks: the rect its
 /// arrow points at, the edge of that rect it hangs from, and where its body is expected. AppKit
 /// places the popover itself, centred on its arrow, so `body` is the layout's estimate, which the
 /// answer's other marks keep clear of.

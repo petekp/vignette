@@ -1,7 +1,6 @@
 import AppKit
 
 extension AppDelegate {
-    /// The corner and the annotator hand each other the image, its frame and its flight.
     func connectAnnotator() {
         thumbnail.onAnnotatorPrepare = { [weak self] shot, opening, frame, room in
             guard let self else { return }

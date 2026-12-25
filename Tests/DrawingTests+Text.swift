@@ -18,8 +18,6 @@ extension DrawingTests {
         XCTAssertEqual(TextLayout(cut, imageWidth: 400, pointScale: 1, style: .standard).box.maxX, 400, accuracy: 0.001, "and its tag moves in")
     }
 
-    /// A text with less than 15% of the image's width to its right moves left instead of wrapping
-    /// into a column of single characters.
     func testATextNearTheRightEdgeMovesLeftInsteadOfWrappingIntoAColumn() throws {
         let wide = PixelSize(width: 1600, height: 1000)
         func place(_ text: Mark.Text, in image: PixelSize, pointScale: CGFloat) throws -> (text: Mark.Text, layout: TextLayout) {
@@ -39,15 +37,12 @@ extension DrawingTests {
         XCTAssertEqual(hello.layout.lines.count, 1)
         XCTAssertLessThan(hello.text.origin.x, 380)
 
-        // With 20% of the width to its right a text keeps its place and wraps there.
         let roomy = try place(Mark.Text(origin: CGPoint(x: 1248, y: 100), text: "The header should not scroll", size: 24), in: wide, pointScale: 2)
         XCTAssertEqual(roomy.text.origin.x, 1248)
         XCTAssertGreaterThan(roomy.layout.lines.count, 1)
 
-        // A text with a wrap width keeps its x; one wider than the image starts at its left edge.
         let wrapped = Mark.Text(origin: CGPoint(x: 1560, y: 100), text: "The header", wrap: 30, size: 24)
         XCTAssertEqual(TextLayout.leftEdge(of: wrapped, imageWidth: 1600, pointScale: 2, style: .standard), 1560)
-        // A long one moves left until its widest tag fits before the margin.
         let long = Mark.Text(origin: CGPoint(x: 1560, y: 100), text: String(repeating: "the header should not scroll ", count: 6), size: 24)
         let left = TextLayout.leftEdge(of: long, imageWidth: 1600, pointScale: 2, style: .standard)
         var moved = long

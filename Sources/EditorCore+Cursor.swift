@@ -1,8 +1,6 @@
 import CoreGraphics
 
-/// The cursor says what a press will do.
 extension EditorCore {
-    /// The box of the text being typed.
     var typingBox: CGRect? {
         guard let typing, let mark = mark(typing.id), case .text(let text) = mark.geometry else { return nil }
         return geometry.layout(text, of: mark).box

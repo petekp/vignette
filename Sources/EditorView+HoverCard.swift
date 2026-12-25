@@ -67,7 +67,6 @@ extension EditorView {
         pinUI.hoverCard?.show(pin, teardrop: teardrop.shape, tint: teardrop.tint, room: roomBesideStack, in: self)
     }
 
-    /// A press on the editor. A pressed pin grows no card until the pointer has left it.
     func press(_ event: NSEvent) {
         let doubleClickOnCard = event.clickCount > 1 && pinUI.cardClick?.contains(event.locationInWindow) == true
         pinUI.cardClick = nil

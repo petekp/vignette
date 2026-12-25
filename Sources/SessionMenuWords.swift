@@ -1,7 +1,5 @@
 import Foundation
 
-/// What each session's row says: its title and the suffix that tells equal titles apart, its
-/// details, its tooltip and the words at its right.
 extension SessionMenu.Filer {
     /// The suffix of each session whose title another in its group has.
     func titleSuffixes() -> [String: String] {
@@ -15,10 +13,10 @@ extension SessionMenu.Filer {
     }
 
     /// What tells apart sessions with one title: the first of the herdr tab, the worktree, the
-    /// subfolder, the place (both of those, or a folder's path) and the branch that no two share,
-    /// each after the clone's path in a clone other than the main one. The tab counts only when every
-    /// one has one. One may lack any other and keeps the plain title, as the main checkout's top
-    /// folder does. Else "#1", "#2" by when they started.
+    /// subfolder, the place (both of those, or a folder's path) and the branch that no two share.
+    /// The worktree, subfolder and place follow the clone's path in a clone other than the main one.
+    /// The tab counts only when every one has one. One may lack any other and keeps the plain title,
+    /// as the main checkout's top folder does. Else "#1", "#2" by when they started.
     func suffixes(for members: [AgentDestination]) -> [String: String] {
         func inRepository(_ session: AgentDestination) -> (worktree: String?, subfolder: String?) {
             guard case .repository(_, _, _, let worktree, let subfolder) = session.place else { return (nil, nil) }
@@ -86,7 +84,6 @@ extension SessionMenu.Filer {
         let purpose = session.goal ?? named
         let lastActive = session.lastUsed.map { age(since: $0, now: now) }
         var parts: [String?]
-        // The time at the row's right, which the tooltip keeps beside the details.
         var tooltipAge: String?
         if let start = session.start {
             // Where it would run, then which session it continues.

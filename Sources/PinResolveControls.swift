@@ -1,15 +1,13 @@
 import AppKit
 
-/// The line over a resolved pin's comments: who resolved it and when, in the small words' colour,
-/// from the writers' names' left edge (`PinPopover.wordsIndent`). The ✓ that resolves and reopens the
-/// pin ends its first comment's top line (`CommentRow`, `ResolveAction`).
+/// The line over a resolved pin's comments: who resolved it and when. The ✓ that resolves and reopens
+/// the pin is on its first comment's top line (`CommentRow`, `ResolveAction`).
 @MainActor
 final class PinResolveControls {
     /// "Resolved by Claude, 1 min. ago".
     let resolvedLine = NSView()
     private let resolvedWords = NSTextField(labelWithString: "")
 
-    /// The line is `width` wide.
     init(width: CGFloat) {
         resolvedWords.font = Settings.shared.data.ui.pinDetailFont
         resolvedWords.textColor = Settings.shared.data.ui.pinDetailColor
@@ -24,7 +22,6 @@ final class PinResolveControls {
                                      resolvedWords.bottomAnchor.constraint(equalTo: resolvedLine.bottomAnchor)].forEach { $0.isActive = true }
     }
 
-    /// Who resolved `pin`, said as of `now`, a change fading over `duration`.
     func show(_ pin: Pin, now: Date, over duration: Double) {
         guard let resolution = pin.resolved else { return }
         let ago = PinHoverCard.Words.ago(resolution.at, now: now)
@@ -48,7 +45,6 @@ enum ResolveAction: Equatable {
         }
     }
 
-    /// Its tooltip.
     var help: String {
         switch self {
         case .resolve(replying: false): "Resolve pin. It turns grey and is left out of copies and Send."

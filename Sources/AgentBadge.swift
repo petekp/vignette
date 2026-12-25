@@ -36,7 +36,6 @@ struct AgentBadgeFit {
         cardWidth < cardWidthForWords + (wasFolded ? Self.hysteresis : 0)
     }
 
-    /// The folded tab with a glyph beside the logo: the logo's circle, the gap and the glyph.
     var foldedWidthWithGlyph: CGFloat { size * (1 + Self.glyphGap + Self.glyphSide) }
 
     /// Whether a folded tab keeps its glyph: only while it stays clear of the selection circle, by the
@@ -45,8 +44,8 @@ struct AgentBadgeFit {
         cardWidth >= foldedWidthWithGlyph + size + Self.inset * 3
     }
 
-    /// The fit for `label` at `size`. The words are measured once per label and size: the stack
-    /// asks on every frame while it narrows, for every card it has built.
+    /// The words are measured once per label and size: the stack asks on every frame while it
+    /// narrows, for every card it has built.
     @MainActor static func of(_ label: String, size: CGFloat) -> AgentBadgeFit {
         let key = TextKey(label: label, size: size)
         if let width = textWidths[key] { return AgentBadgeFit(size: size, textWidth: width) }
@@ -75,7 +74,7 @@ struct AgentBadge: View {
     let label: String
     /// The words the tab says on a card too narrow for `label`, before it folds to the logo.
     var shorterLabel: String? = nil
-    /// An SF Symbol the folded tab keeps beside the logo: a paper plane for sent, a check for replied.
+    /// An SF Symbol the folded tab keeps beside the logo.
     var glyph: String? = nil
     let size: CGFloat
     /// The card's width as drawn: the stack's narrowing included.
@@ -93,7 +92,6 @@ struct AgentBadge: View {
 
     private var labels: [String] { [label] + (shorterLabel.map { [$0] } ?? []) }
 
-    /// The fit of `words`, with room for the clock beside them while the send is queued.
     private func fit(of words: String) -> AgentBadgeFit {
         let measured = AgentBadgeFit.of(words, size: size)
         // The clock takes the room a folded tab's glyph takes, beside the words or the logo alone.
@@ -209,7 +207,6 @@ struct CardTab: Equatable {
     /// that names its session. Nil when there are no shorter words.
     var shorterLabel: String? = nil
     let glyph: String?
-    /// Set while the session holds the send's line in its queue: the tab offers Don't send.
     var queued: Card.Queued? = nil
 
     /// Nil for a card with no tab: a person's screenshot that was never sent.

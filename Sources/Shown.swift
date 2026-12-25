@@ -50,7 +50,6 @@ struct ShowQueue<Call> {
 
     mutating func add(_ call: Call) { waiting.append(call) }
 
-    /// Changes every waiting call in place.
     mutating func update(_ change: (inout Call) -> Void) {
         for index in waiting.indices { change(&waiting[index]) }
     }

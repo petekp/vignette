@@ -73,7 +73,6 @@ final class JSONLinesProcess {
         }
     }
 
-    /// Ends the process. Its lines and its end are not reported from now on.
     func stop() {
         relay.onLine = nil
         relay.onEnd = nil

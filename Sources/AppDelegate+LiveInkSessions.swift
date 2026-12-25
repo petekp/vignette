@@ -1,12 +1,6 @@
 import AppKit
 
-// MARK: Live ink's sessions
-
 extension AppDelegate {
-    /// Gives `liveInk` the sessions Send lists, Send's kept pick while it holds, and the way a note reaches
-    /// a session. Codex and
-    /// Antigravity list only the sessions used last, so the kept pick and the session the note before
-    /// went to are each asked for by id (`SessionListing.readByID`).
     func connectSessions(to liveInk: LiveInk) {
         liveInk.cardFrames = { [weak self] in
             guard let thumbnail = self?.thumbnail, thumbnail.visible else { return [] }

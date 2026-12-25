@@ -1,11 +1,8 @@
 import AppKit
 
 /// The undo timeline: Cmd+Z undoes the last thing Vignette did to a screenshot, in the stack or in
-/// the annotator, and Shift+Cmd+Z redoes it, as Finder's Undo does. Delete's files come back from
-/// the Trash with their drawings, and their cards come back where they were. Stitch's file goes to
-/// the Trash, and the cards it took out of the column come back. Opening a screenshot in the
-/// annotator and closing it are steps too: undoing a close opens it again, with its history, and
-/// undoing an opening closes it. While a screenshot is in the editor, Cmd+Z undoes the editor's own
+/// the annotator, and Shift+Cmd+Z redoes it, as Finder's Undo does. Opening a screenshot in the
+/// annotator and closing it are steps too. While a screenshot is in the editor, Cmd+Z undoes the editor's own
 /// steps back to where this opening began (`EditorHistory`), and the next one goes on through the
 /// timeline. The steps last while the app runs, through the stack closing and opening again. A step
 /// whose file has moved since is used up with a beep and a log line, as Finder uses one up with an
@@ -139,7 +136,6 @@ final class UndoTimeline {
     /// Cmd+Z. With nothing to undo, it beeps, as a disabled menu item's shortcut does.
     func undo() { walk(redo: false) }
 
-    /// Shift+Cmd+Z.
     func redo() { walk(redo: true) }
 
     /// Cmd+Z, or with `redo` Shift+Cmd+Z. A key held down repeats only the editor's own steps, so
@@ -216,7 +212,6 @@ final class UndoTimeline {
         let then: Shown?
     }
 
-    /// What a step does when it runs.
     enum Action {
         case putBack(Removal, column: [TrackedFile])
         case trashAgain([TrackedFile])
@@ -274,7 +269,6 @@ final class UndoTimeline {
         steps.removeLast()
     }
 
-    /// The editor made a step since the timeline last looked, which ends what the timeline could redo.
     private var editorStepped: Bool {
         guard let open, let seen, seen.file === open.file else { return false }
         return (seen.undo, seen.redo) != (open.undo, open.redo)

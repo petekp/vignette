@@ -5,7 +5,7 @@ extension LiveNotePopover {
     enum Target: Equatable {
         /// An agent Vignette keeps running, which draws its answer on the screen (`LiveResponders`).
         case responder(AgentClient)
-        /// A working session, through Send. Its answer is drawn beside the ink when it comes.
+        /// A working session, through Send.
         case session(AgentDestination)
 
         var session: AgentDestination? {

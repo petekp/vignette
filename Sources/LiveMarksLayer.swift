@@ -8,9 +8,8 @@ import QuartzCore
 final class LiveMarksLayer: CALayer {
     @MainActor
     struct Drawn {
-        /// Faded as its window minimises or shrinks past it (`LiveWindows`).
         let holder = CALayer()
-        /// Inside the holder: dimmed for a tap's preview.
+        /// Inside the holder: what `finish` fades out.
         let previewed = CALayer()
         /// A person's shape, or an agent's shown as the person's while a click would pick it.
         var ink: InkMarkLayer?
@@ -22,7 +21,7 @@ final class LiveMarksLayer: CALayer {
         /// An agent's focus, under every other mark.
         var focus: FocusLayer?
         var mark: Mark?
-        /// The done animation has started on it; the mark is removed once it ends.
+        /// `finish` has started on it; the mark is removed once that ends.
         var finished = false
     }
 
@@ -207,7 +206,6 @@ final class LiveMarksLayer: CALayer {
 
     private func showPicked(_ id: Mark.ID, _ picked: Bool) {
         guard var record = drawn[id], let mark = record.mark, let markStyle, let light = record.light else { return }
-        // The light gives way to the person's ink.
         let ink: InkMarkLayer
         if let shown = record.ink {
             ink = shown
@@ -227,7 +225,6 @@ final class LiveMarksLayer: CALayer {
         light.root.opacity = picked ? 0 : 1
     }
 
-    /// An answer's mark drawn as the person's.
     private static func persons(_ mark: Mark) -> Mark {
         var own = mark
         own.agent = false
@@ -285,7 +282,6 @@ final class LiveMarksLayer: CALayer {
     /// Whether a mark is meant to show, whatever a fade under way has got to.
     func isShown(_ id: Mark.ID) -> Bool { (drawn[id]?.holder.opacity ?? 0) > 0 }
 
-    /// Fades a mark in or out over `duration`, from wherever a fade under way has got to.
     func fade(_ id: Mark.ID, shown: Bool, duration: CFTimeInterval) {
         fade(id, to: shown ? 1 : 0, duration: duration)
     }

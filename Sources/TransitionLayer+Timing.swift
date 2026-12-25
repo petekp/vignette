@@ -29,8 +29,7 @@ struct FlightTiming {
     static let slideOut = FlightTiming(bounce: 0, durationShare: 1)
 
     private let bounce: Double
-    /// The spring's own duration as a share of the flight's. The quick spring's share puts the moment
-    /// it first reaches its target where `spring`'s is.
+    /// The spring's own duration as a share of the flight's.
     private let durationShare: Double
 
     private init(bounce: Double, durationShare: Double) {

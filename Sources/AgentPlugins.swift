@@ -4,14 +4,13 @@ import Foundation
 /// one or two runs of an agent's command line tool, which take a second or more. Answers come back
 /// on the main thread, and every change logs one `[plugin]` line.
 ///
-/// Every folder it reads or changes comes from `home`, `environment` and `personHome`. `init()` gives
+/// Every agent folder it reads or changes comes from `home`, `environment` and `personHome`. `init()` gives
 /// the app's own; a test names all three.
 final class AgentPlugins: @unchecked Sendable {
     private let queue = DispatchQueue(label: "vignette.agent-plugin")
     private let home: URL
     /// Names the agents' folders (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) and marks a test launch.
     private let environment: [String: String]
-    /// The home folder in the user database, whose agent folders a test launch leaves alone.
     private let personHome: URL
     private let template: URL?
     private let skill: URL?
@@ -20,7 +19,6 @@ final class AgentPlugins: @unchecked Sendable {
     private let requestsRoot: URL
     private let marketplace: String
     private let migrations: LegacySkillMigrations
-    /// Makes the host for an agent; tests give one whose tool is a script.
     private let host: (AgentClient, URL) -> PluginHost
     /// A test launch on the person's own home folder (`Launch.isOnPersonsHome`) runs no agent tool:
     /// the tool would get the person's `HOME`, and Codex reads `$HOME/.agents/skills` whatever folder
@@ -48,19 +46,17 @@ final class AgentPlugins: @unchecked Sendable {
         runsNoTool = Launch.isOnPersonsHome(home, environment: environment, personHome: personHome)
     }
 
-    /// The app's: its home folder, which `CFFIXED_USER_HOME` moves, and its own environment.
     convenience init() {
         self.init(home: AgentPlugin.appHome, environment: AgentPlugin.appEnvironment, personHome: AgentPlugin.personHome)
     }
 
-    /// The version this copy of the app carries.
     var bundledVersion: String? { template.flatMap { AgentPlugin.version(inMarketplace: $0) } }
 
     /// Launch. Writes the marketplace, then for each agent on this Mac: installs the plugin where the
     /// skill from before the plugin is (that person chose the skill, and the plugin is what carries it
     /// now), once per agent folder, takes that skill's folders away once the plugin is in, and updates
-    /// a plugin older than this app's. Nothing is installed where neither is. A test launch on the
-    /// person's own home folder stops after the marketplace.
+    /// a plugin when the marketplace changed or its version is not this app's. Nothing is installed
+    /// where neither is. A test launch on the person's own home folder stops after the marketplace.
     func launch(completion: @escaping @MainActor @Sendable ([AgentPlugin.Result]) -> Void = { _ in }) {
         queue.async { [self] in
             var results: [AgentPlugin.Result] = []
@@ -154,10 +150,10 @@ final class AgentPlugins: @unchecked Sendable {
 
     /// Where the skill from before the plugin may be for an agent: `<root>/skills/vignette`, and for
     /// the Codex folder this launch's environment names, `<home>/.agents/skills/vignette` too.
-    /// Antigravity had no skill before the plugin. Every
-    /// Codex folder of this home reads that one, so an install into another folder leaves it for the
-    /// Codex that uses the folder `roots` lists. A test launch never gets an entry whose folder is in
-    /// the person's own, through a link included; the entry itself may be the person's link.
+    /// Every Codex folder of this home reads that one, so an install into another folder leaves it
+    /// for the Codex that uses the folder `roots` lists. Antigravity had no skill before the plugin.
+    /// A test launch never gets an entry whose folder is in the person's own, through a link
+    /// included; the entry itself may be the person's link.
     func legacyEntries(for client: AgentClient, root: URL) -> [URL] {
         guard client != .antigravity else { return [] }
         var entries = [AgentPlugin.legacyEntry(in: root)]

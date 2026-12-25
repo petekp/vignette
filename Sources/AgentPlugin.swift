@@ -23,12 +23,10 @@ enum AgentPlugin {
     static var bundled: URL? { Bundle.main.url(forResource: "agent-plugin", withExtension: nil) }
     /// The skill, bundled from `skills/vignette`, which stays there in the repo because people link to it.
     static var bundledSkill: URL? { Bundle.main.url(forResource: name, withExtension: nil) }
-    /// Where the app writes the marketplace the agents install from.
     static let marketplaceFolder = Identity.applicationSupportURL.appendingPathComponent("agent-plugin")
     /// Where each running Claude Code session's inbox is, one folder per Claude Code process.
     static let inboxRoot = Identity.applicationSupportURL.appendingPathComponent("claude-sessions")
 
-    /// The plugin's folder inside a marketplace.
     static func pluginFolder(in marketplace: URL) -> URL {
         marketplace.appendingPathComponent("plugins").appendingPathComponent(name)
     }
@@ -77,9 +75,7 @@ enum AgentPlugin {
         }
     }
 
-    /// Whether `folder` is in one of the person's own agent folders and this is a test launch, which
-    /// `VIGNETTE_SETTINGS` marks. A test copy that must install the plugin moves the home folder
-    /// with `CFFIXED_USER_HOME`.
+    /// A test copy that must install the plugin moves the home folder with `CFFIXED_USER_HOME`.
     static func isGuarded(_ folder: URL, environment: [String: String], personHome: URL) -> Bool {
         isPersons(folder, environment: environment, personHome: personHome)
     }
@@ -92,8 +88,6 @@ enum AgentPlugin {
         }
     }
 
-    /// Which agent a config folder belongs to: `.claude`, `.codex` and `.gemini/config` by name, and a
-    /// folder `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names by that.
     static func client(of root: URL, environment: [String: String]) -> AgentClient? {
         let path = root.standardizedFileURL.path
         if environment["CLAUDE_CONFIG_DIR"].map({ URL(fileURLWithPath: $0).standardizedFileURL.path }) == path { return .claude }
@@ -107,9 +101,7 @@ enum AgentPlugin {
     }
 
     /// Whether the agent's own settings have the plugin enabled. These are the files the command line
-    /// tools write, read here so a window can ask without running one: Claude Code's `enabledPlugins`
-    /// in `settings.json`, Codex's `[plugins."<id>"]` table in `config.toml`, and for Antigravity the
-    /// plugin's folder under `plugins`, unless `config.json`'s `plugins` map turned it off.
+    /// tools write, read here so a window can ask without running one.
     static func isInstalled(in root: URL, client: AgentClient, id: String = AgentPlugin.id,
                             antigravityName: String = AgentPlugin.antigravityName) -> Bool {
         switch client {
@@ -131,7 +123,6 @@ enum AgentPlugin {
         }
     }
 
-    /// `enabled = true` in the `[plugins."<id>"]` table of a Codex `config.toml`.
     static func codexEnabled(id: String, config: String) -> Bool {
         var inTable = false
         for raw in config.components(separatedBy: .newlines) {
@@ -152,7 +143,6 @@ enum AgentPlugin {
                           hasTool: PluginHost.binary(for: client, environment: appEnvironment) != nil)
     }
 
-    /// One row per agent on this Mac, in the order `roots` lists them.
     static func statuses(home: URL, environment: [String: String], personHome: URL) -> [AgentPluginStatus] {
         roots(home: home, environment: environment, personHome: personHome).compactMap { root in
             client(of: root, environment: environment).map { status(of: root, client: $0) }

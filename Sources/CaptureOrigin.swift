@@ -187,7 +187,7 @@ final class CaptureOrigin {
         pollUntil = Date().addingTimeInterval(Self.pollSeconds)
         guard poll == nil else { return }
         wasDown = NSEvent.pressedMouseButtons & 1 != 0
-        // 30 Hz is enough: the press gives only the drag's direction.
+        // 30 Hz is enough: `dragTolerance` allows for what the pointer moves in a tick.
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -297,7 +297,7 @@ final class CaptureOrigin {
     }
 
     /// The frame of the topmost ordinary window under `point`, which is the one a window capture
-    /// takes. Window bounds need no Screen Recording permission; only their titles do.
+    /// takes.
     private func windowFrame(under point: CGPoint) -> CGRect? {
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []

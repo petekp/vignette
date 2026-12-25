@@ -1,6 +1,6 @@
 import AppKit
 
-/// The × that takes a session's answer off the screen, shown at the top-right corner of the answer's
+/// The × that takes an answer off the screen, shown at the top-right corner of the answer's
 /// note while the pointer is over it. A panel of its own, so a click on it never reaches the window
 /// under the answer, and one that never takes the keys. It is a child of the reply's window, so a
 /// window raised over the answer covers it too.
@@ -90,7 +90,6 @@ final class LiveDismissButton: NSPanel {
         setFrame(CGRect(origin: origin, size: CGSize(width: side, height: side)), display: true)
     }
 
-    /// Fades out and closes.
     func hide() {
         guard !hiding else { return }
         hiding = true

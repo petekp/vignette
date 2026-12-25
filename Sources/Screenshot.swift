@@ -6,7 +6,6 @@ struct Screenshot: Sendable, Equatable {
 
     init(key: ScreenshotKey) { self.key = key }
 
-    /// A still image, or a screen recording from Cmd+Shift+5.
     enum Kind: Sendable {
         case image, recording
 

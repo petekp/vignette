@@ -43,7 +43,6 @@ struct AgentName: View {
     }
 }
 
-/// The switch that lets Send name the apps a screenshot shows (`sendCaptureApps`, `CaptureApps`).
 struct CaptureAppsSetting: View {
     @Binding var isOn: Bool
 

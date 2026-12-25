@@ -22,7 +22,6 @@ enum LiveInkChord: String, CaseIterable {
         }
     }
 
-    /// The pair as the keys read on the menu bar, such as "⌃⌥".
     var glyphs: String { HotKeySpec.modifierGlyphs(HotKeySpec.carbonModifiers(flags)) }
 
     /// The pair's keys in the order macOS writes them, each with its glyph and its name for VoiceOver.

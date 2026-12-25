@@ -11,7 +11,7 @@ import simd
 final class PinGelPieces {
     /// Holds the pieces' layers, in the coordinates of the gel's frame.
     let layer = CALayer()
-    /// Called when a sheet has more room than its pieces need once nothing has drawn for a while, so the
+    /// Called when a sheet has more room than its pieces need once nothing has been laid out for a while, so the
     /// gel draws them again in a smaller one.
     var shrank: (() -> Void)?
     /// Tall pieces stand side by side in one sheet and the others are stacked in the other, so neither sheet
@@ -286,7 +286,6 @@ final class GelSheet {
         next = nil
     }
 
-    /// Lets go of every picture but the one on show.
     func dropSpares() {
         pictures.removeAll { $0.surface !== shown?.surface }
         replaced = nil
@@ -302,7 +301,7 @@ final class GelSheet {
 
     /// Says the picture is sRGB by its primaries and its transfer function. Core Animation decodes a colour
     /// space set on the surface itself again for every layer in every frame, a third of what showing the
-    /// pieces cost (measured 2026-12-23).
+    /// pieces cost.
     private static func tagAsSRGB(_ surface: IOSurface) {
         var made: Unmanaged<CVPixelBuffer>?
         CVPixelBufferCreateWithIOSurface(nil, surface, nil, &made)

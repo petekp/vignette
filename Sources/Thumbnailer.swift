@@ -3,8 +3,8 @@ import AVFoundation
 import ImageIO
 import QuickLookThumbnailing
 
-/// Downsampled copies of screenshots, cached by file and size. Decoding a 3000-pixel PNG for a
-/// 220-point card wastes memory and Core Animation's minification shimmers; ImageIO resamples
+/// Downsampled copies of screenshots, cached by file and size. Decoding a whole screenshot for a
+/// card wastes memory and Core Animation's minification shimmers; ImageIO resamples
 /// during decode instead. The cache is what makes the stack appear at once: it is warmed at
 /// launch and whenever a screenshot lands, so opening the stack rarely decodes anything. The cache
 /// is bounded by `budgetBytes`, least recently used first, so a long session stays flat.
@@ -58,13 +58,11 @@ enum Thumbnailer: @unchecked Sendable {
 
     nonisolated(unsafe) private static var loading: [String: [Load]] = [:]
     private static let lock = NSLock()
-    // Guarded by `lock`, not by an actor: reads happen inline on the caller's thread (`cached`) as
-    // well as after a background decode (`image`), and only the lock's mutual exclusion keeps that safe.
     nonisolated(unsafe) private static var cache: [String: Entry] = [:]
     /// Keys from least to most recently used.
     nonisolated(unsafe) private static var order: [String] = []
     nonisolated(unsafe) private static var bytes = 0
-    /// What a file's header says, by path, valid while the file's date matches; reading a header is a
+    /// What a file's header says, by path, valid while the file's `Version` matches; reading a header is a
     /// file open per card, and a recording's is an AVFoundation load.
     nonisolated(unsafe) private static var headers: [String: (version: Version, header: Header)] = [:]
     /// A file's size in points as displayed and, for a recording, its length. `exact` is false for a
@@ -73,7 +71,7 @@ enum Thumbnailer: @unchecked Sendable {
     /// its size in points too; nil for a recording and for a shape taken from iCloud's thumbnail.
     struct Header { let size: NSSize; let duration: TimeInterval?; var exact = true; var pixels: NSSize? = nil }
     /// Decoded pixels the cache may hold, as RGBA bytes. About 30 cards at Retina card size plus a few
-    /// screen-size flight decodes fit; beyond that the oldest go.
+    /// screen-size flight decodes fit.
     nonisolated(unsafe) private static var budget = 96 << 20
     private static let queue = DispatchQueue(label: "vignette.thumbnails", qos: .userInitiated, attributes: .concurrent)
 
@@ -82,7 +80,6 @@ enum Thumbnailer: @unchecked Sendable {
         set { lock.lock(); budget = newValue; evict(); lock.unlock() }
     }
 
-    /// Decoded bytes held right now.
     static var cacheBytes: Int { lock.lock(); defer { lock.unlock() }; return bytes }
 
     /// The screenshot's size in points, from the file header only: its pixels as displayed, turned by
@@ -122,7 +119,6 @@ enum Thumbnailer: @unchecked Sendable {
         return read(url)
     }
 
-    /// Reads the header from the file, whatever is kept, and keeps it.
     private static func read(_ url: URL) -> Header? {
         let version = Version(url)
         let read = Screenshot.Kind(of: url) == .recording ? readRecording(url) : readImageHeader(of: url)
@@ -200,7 +196,7 @@ enum Thumbnailer: @unchecked Sendable {
 
     /// The image redrawn in `space`. Core Animation converts an image in any other space at the first
     /// commit that shows it, on the main thread: 21 ms for a 3024x1964 sRGB image, against 0.05 ms
-    /// once redrawn here (measured 2026-09-23). The redraw is 8-bit, so a deeper image is left as it is.
+    /// once redrawn here. The redraw is 8-bit, so a deeper image is left as it is.
     private static func converted(_ image: CGImage, to space: CGColorSpace?) -> CGImage {
         guard let space, image.colorSpace != space, image.bitsPerComponent == 8 else { return image }
         let opaque = [.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
@@ -213,7 +209,7 @@ enum Thumbnailer: @unchecked Sendable {
     }
 
     /// Quick Look answers for a file that is not downloaded from iCloud's own thumbnail, without
-    /// downloading it: 0.3 to 0.9 s, and the file stayed a placeholder (measured 2026-09-25).
+    /// downloading it.
     private static func cloudThumbnail(_ url: URL, maxPixel: Int) -> CGImage? {
         let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: maxPixel, height: maxPixel),
                                                    scale: 1, representationTypes: .thumbnail)
@@ -265,8 +261,7 @@ enum Thumbnailer: @unchecked Sendable {
         order.append(key)
     }
 
-    /// Drops least recently used entries until the cache fits the budget. The newest entry stays
-    /// even if it alone exceeds the budget, so a request is never answered from nothing.
+    /// The newest entry stays even if it alone exceeds the budget, so a request is never answered from nothing.
     private static func evict() {
         while bytes > budget, order.count > 1, let key = order.first {
             order.removeFirst()

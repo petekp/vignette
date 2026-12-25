@@ -14,8 +14,7 @@ enum Stitch {
     /// What a vision model does to an image before reading it, from Anthropic's vision docs
     /// (standard tier, the smallest of the three vendors'): it scales the image to the largest size
     /// whose long edge is at most 1568 px and whose cost, in visual tokens of 28 x 28 px, is at
-    /// most 1568. Used to choose the layout and to report what the composition costs; nothing here
-    /// sends anything anywhere.
+    /// most 1568.
     static let readerLongSide: CGFloat = 1568
     static let readerTokens = 1568
     static let readerPatch: CGFloat = 28
@@ -40,11 +39,10 @@ enum Stitch {
         let size: CGSize
         let frames: [CGRect]
         let gap: CGFloat
-        /// What a reader's resize leaves of the composition: 1 is untouched, 0.45 halves the text.
+        /// What a reader's resize leaves of the composition: 1 is untouched.
         let readerScale: CGFloat
     }
 
-    /// The finished image with the numbers a caller reports.
     struct Composition {
         let png: Data
         let size: CGSize
@@ -69,9 +67,8 @@ enum Stitch {
     /// they were drawn on. Its pins are not drawn: they become the composition's `pins`. The app calls
     /// this off the main thread.
     static func compose(_ pieces: [Piece], style: TextStyle, markStyle: MarkStyle, longSideLimit: CGFloat) -> Composition? {
-        // Sizes come from the files' headers, so the layout is chosen without decoding anything and
-        // only the piece being drawn is ever in memory: six 5K screenshots held at once as bitmaps
-        // is several hundred megabytes.
+        // Sizes come from the files' headers, so only the piece being drawn is ever in memory: six 5K
+        // screenshots held at once as bitmaps is several hundred megabytes.
         let sources = pieces.compactMap { piece -> (url: URL, size: CGSize, drawing: Drawing?)? in
             guard let size = pixelSize(of: piece.url) else { return nil }
             return (piece.url, size, piece.drawing)
@@ -126,10 +123,6 @@ enum Stitch {
         guard let image = ctx.makeImage(),
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return nil }
         let size = CGSize(width: width, height: height)
-        // What the reader's resize leaves of the screenshots themselves, which is what the layout
-        // was chosen for: the cap this drawing applied and then the reader's own resize of it.
-        // Reporting the second alone said a six-piece 5K stitch arrived at 0.38 when it arrived at
-        // 0.29, because the cap had already taken a quarter of it.
         return Composition(png: png, size: size, columns: plan.columns, pieces: drawn,
                            readerScale: scale * readerScale(size), pins: pins, badges: badges,
                            unread: pieces.map(\.url).filter(unread.contains))

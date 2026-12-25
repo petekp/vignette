@@ -30,7 +30,7 @@ It also answers as live ink's responder (`CodexDriver`): `debug models` prints a
 `app-server` reads the account, lists two models, and runs turns. The account is signed in while
 `auth.json` is in the `CODEX_HOME` Vignette gives it. A turn on a thread whose provider is the
 isolation check's posts that provider the request the real codex sends, with `<folder>/tools` adding
-a tool to it. Any other turn answers `<folder>/answer.json`, or "A fake answer.".
+a tool to it. Any other turn with a picture answers `<folder>/answer.json`, or "A fake answer.".
 
 And as Vignette's sign-in to Codex (`CodexLogin`): `account/login/start` with type `chatgpt` answers
 a page on a closed port of this Mac, so the browser that opens it reaches nothing, then with

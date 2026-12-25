@@ -25,7 +25,6 @@ enum LivePageServer {
         return first
     }
 
-    /// The processes listening for TCP connections on `port`.
     static func listeners(on port: UInt16) -> [pid_t] {
         let room = proc_listpids(UInt32(PROC_ALL_PIDS), 0, nil, 0)
         guard room > 0 else { return [] }

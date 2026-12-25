@@ -25,7 +25,6 @@ final class ScreenshotWatcher: @unchecked Sendable {
     private var retryDue = false
     private let openFolder: FolderOpen
 
-    /// Opens a folder for its events: a descriptor, or the error the open failed with.
     typealias FolderOpen = @Sendable (String) -> Result<Int32, POSIXError>
     static let openForEvents: FolderOpen = { path in
         let fd = open(path, O_EVTONLY)
@@ -218,8 +217,8 @@ final class ScreenshotWatcher: @unchecked Sendable {
         }
     }
 
-    /// Compares the folder with what was last seen. Called on every directory event, on wake, and on
-    /// every stack open, which is how a file changed in place or one that never settled is picked up.
+    /// Compares the folder with what was last seen. Called on wake and on every stack open, which is
+    /// how a file changed in place or one that never settled is picked up.
     func rescan(reason: String) {
         queue.async { [weak self] in
             Log.write("[watcher] rescan \(reason)")
@@ -228,16 +227,16 @@ final class ScreenshotWatcher: @unchecked Sendable {
     }
 
     /// The newest `limit` screenshots and how many candidates the folder holds, from the index.
-    /// While the folder cannot be watched (a volume that is not mounted yet) it lists the folder
-    /// instead, and the watch is retried. Before any listing has worked it answers from the empty
-    /// index: that listing may be waiting on macOS's permission prompt, and a read here would wait
-    /// with it on the main thread. `include` filters before the limit is taken, so a file the app
-    /// is hiding does not cost the stack one of its cards.
+    /// While the folder cannot be watched it lists the folder instead, and the watch is retried.
+    /// Before any listing has worked it answers from the empty index: that listing may be waiting on
+    /// macOS's permission prompt, and a read here would wait with it on the main thread. `include`
+    /// filters before the limit is taken, so a file the app is hiding does not cost the stack one of
+    /// its cards.
     func recent(limit: Int, include: (ScreenshotKey) -> Bool = { _ in true }) -> (recent: [ScreenshotKey], files: Int) {
         Self.recent(from: candidates(), in: folder, limit: limit, include: include)
     }
 
-    /// Whether any candidate passes `include`, read as `recent` reads them. It stops at the first.
+    /// Whether any candidate passes `include`, read as `recent` reads them.
     func contains(where include: (ScreenshotKey) -> Bool) -> Bool {
         candidates().keys.contains { include(ScreenshotKey(folder: folder, name: $0)) }
     }
@@ -412,8 +411,8 @@ final class ScreenshotWatcher: @unchecked Sendable {
     }
 
     /// The folder's inventory, from one bulk listing. Asking the listing for each file's date is what
-    /// keeps this cheap: a per-file attribute call reads extended attributes too and costs about 20
-    /// times more (measured on 1300 files: 7 ms against 110 ms).
+    /// keeps this cheap: a per-file attribute call reads extended attributes too and costs more
+    /// (measured on 1300 files: 7 ms against 110 ms).
     private static func read(_ folder: URL) -> Listing {
         let observedAt = ProcessInfo.processInfo.systemUptime
         let before = DirectoryID(folder.path)

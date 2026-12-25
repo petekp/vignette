@@ -26,8 +26,7 @@ struct LiveAsks: Equatable {
         let rawValue: UInt8
         /// Some ask has been about it. The person's marks without it are new, and the next ask is about them.
         static let asked = Roles(rawValue: 1 << 0)
-        /// The note's: drawn by the person, or picked, and no ask about it under way or answered. Esc in
-        /// the note takes it back.
+        /// The note's: a pin no ask under way or answered is about.
         static let noteInk = Roles(rawValue: 1 << 1)
     }
 
@@ -45,7 +44,6 @@ struct LiveAsks: Equatable {
     private(set) var asks: [Ask] = []
     /// By the id of the ask from a picked button.
     private var picks: [Ask.ID: ButtonPick] = [:]
-    /// Only marks with a role or leaving have one.
     private var records: [Mark.ID: Record] = [:]
     /// The id given last, above every ask's, whatever order they are in.
     private(set) var lastID: Ask.ID = 0
@@ -56,15 +54,12 @@ struct LiveAsks: Equatable {
 
     func ask(_ id: Ask.ID) -> Ask? { asks.first { $0.id == id } }
 
-    /// The ask sent last.
     var newest: Ask? { asks.last }
 
-    /// The ask whose reply is `reply`.
     func ask(withReply reply: Mark.ID) -> Ask? { index(withReply: reply).map { asks[$0] } }
 
     func isAnswer(_ id: Mark.ID) -> Bool { records[id]?.answer != nil }
 
-    /// The ask whose answer the mark is.
     func answer(of id: Mark.ID) -> Ask.ID? { records[id]?.answer }
 
     var answerMarks: Set<Mark.ID> { Set(records.compactMap { $0.value.answer == nil ? nil : $0.key }) }
@@ -77,11 +72,8 @@ struct LiveAsks: Equatable {
         return ask(owner).map { !$0.isUnderWay } ?? true
     }
 
-    /// The note's ink, on the screen or away with its window: the person's ink no ask has been about.
-    /// The note is up while there is some.
     var noteInk: Set<Mark.ID> { marks(with: .noteInk) }
 
-    /// The marks leaving, and how.
     var finishing: [Mark.ID: LiveMarksLayer.Finish] { records.compactMapValues(\.finishing) }
 
     func isFinishing(_ id: Mark.ID) -> Bool { records[id]?.finishing != nil }
@@ -116,21 +108,17 @@ struct LiveAsks: Equatable {
         return !ask.toSession || sendsWait
     }
 
-    /// Not while the ask from one of the answer's buttons is under way, unless its send was queued or
-    /// not confirmed, when its answer may be a long time coming.
+    /// Not for an ask from one of an answer's buttons until it is answered, unless its reply has a notice,
+    /// as a failed one does.
     func offersDismiss(_ id: Ask.ID) -> Bool {
         guard let ask = ask(id) else { return false }
         return ask.picked == nil || ask.say?.notice != nil
     }
 
-    /// The person's own marks among `shown`, oldest first: a failure's note is in their colour, but
-    /// Vignette's.
     func ink(among shown: [Mark]) -> [Mark] { shown.filter { !$0.agent && !isAnswer($0.id) } }
 
-    /// The person's marks among `shown` no ask has been about yet, oldest first.
     func newInk(among shown: [Mark]) -> [Mark] { ink(among: shown).filter { !isAsked($0.id) } }
 
-    /// What the next ask is about: the new ink among `shown`, or with none, the ink asked about.
     func about(among shown: [Mark]) -> [Mark] {
         let fresh = newInk(among: shown)
         return fresh.isEmpty ? askedInk(among: shown) : fresh
@@ -145,7 +133,6 @@ struct LiveAsks: Equatable {
         return own.isEmpty ? asked.filter { !pulsing.contains($0.id) } : own
     }
 
-    /// The ink leads, not the person's note: the answer goes on the window the ink is on.
     static func leader(of about: [Mark]) -> Mark.ID? { about.last { $0.kind != .text }?.id ?? about.last?.id }
 
     private func isAsked(_ id: Mark.ID) -> Bool { records[id]?.roles.contains(.asked) == true }
@@ -197,8 +184,6 @@ struct LiveAsks: Equatable {
         return .began(lastID, about: about, point: point, effects: ended(since: before))
     }
 
-    /// Following a reply, the answer it hangs from comes back as it was, saying why the ask did not
-    /// begin, and the words sent wait in Reply when they were typed there.
     private mutating func refuse(_ refusal: Refusal, following: Following?) -> Begun {
         guard let following, let at = index(withReply: following.reply.id) else {
             return .refused(refusal, effects: [])
@@ -230,7 +215,6 @@ struct LiveAsks: Equatable {
             forgetAside(ids)
             endAnswersWithNoMarks()
 
-        // What comes back for an ask no longer under way, or after a clear or a finish, changes nothing.
         case .arrived(let arrival, let id):
             if withdrawn.remove(id) != nil {
                 if case .sentToSession = arrival { return [.withdraw] }
@@ -323,20 +307,16 @@ struct LiveAsks: Equatable {
         return []
     }
 
-    /// The oldest ask to the responder still under way goes to it, once it has its packet. Answers
-    /// nothing while that ask is still looking, or is with the responder already.
     private mutating func sendNext() -> [Effect] {
         guard let at = asks.firstIndex(where: { $0.isUnderWay && !$0.toSession }), asks[at].phase == .waiting else { return [] }
         asks[at].phase = .asking
         return [.send(asks[at].id)]
     }
 
-    /// The marks the asks but `id` are about.
     private func aboutOfOtherAsks(than id: Ask.ID) -> Set<Mark.ID> {
         asks.reduce(into: Set()) { about, ask in if ask.id != id { about.formUnion(ask.about) } }
     }
 
-    /// The ask is over: it leaves the list, with the answer its button was picked under.
     private mutating func end(_ id: Ask.ID) {
         asks.removeAll { $0.id == id }
         picks[id] = nil
@@ -367,7 +347,7 @@ struct LiveAsks: Equatable {
         return [removal]
     }
 
-    /// The pins only `ask` was about are asked about no more. A pin another ask is about stays asked. Answers
+    /// The pins `ask` was the first to be about, and no other ask is about, are asked about no more. Answers
     /// those still there: a removed one has no record left.
     private mutating func unask(_ ask: Ask) -> Set<Mark.ID> {
         let new = ask.fresh.subtracting(aboutOfOtherAsks(than: ask.id))

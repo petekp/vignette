@@ -88,7 +88,6 @@ enum InboxModStore {
             .appendingPathComponent("plugins/store")
     }
 
-    /// Reads the store for this launch.
     static func read() -> [String: Entry] { entries(in: folder()) }
 
     private nonisolated(unsafe) static var complained = false

@@ -37,8 +37,7 @@ enum AppleScreencapture {
     }
 
     /// Calls `changed` on the main thread whenever `key` changes, whoever changed it: the
-    /// preferences daemon tells every process observing the key. Measured for `location` with a
-    /// `defaults write` from another process: 10 to 35 ms.
+    /// preferences daemon tells every process observing the key.
     static func observe(_ key: String, _ changed: @escaping @MainActor @Sendable () -> Void) -> Observer? {
         UserDefaults(suiteName: domainName).map { Observer(defaults: $0, key: key, changed: changed) }
     }

@@ -17,7 +17,7 @@ final class LiveResponder {
         case starting
         case ready
         case asking
-        /// Why it cannot answer, in words a person reads under the switch and on the ink.
+        /// Why it cannot answer, in words a person reads in the note and on the ink.
         case failed(String)
 
         var name: String {
@@ -191,7 +191,6 @@ final class LiveResponder {
 
     // MARK: The process
 
-    /// Finds the driver's command off the main thread, then starts it on the main thread.
     private func start() {
         starts += 1
         let start = starts

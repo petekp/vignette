@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: Copy, Done and Cmd+C
-
 extension AppDelegate {
     func copyPaths(_ shots: [Screenshot]) {
         guard !shots.isEmpty else { Commands.error("paths", .missingFile, "nothing selected"); return }
@@ -41,7 +39,7 @@ extension AppDelegate {
     }
 
     /// Done: the rendering goes on the clipboard at once as a promise and the card goes home; the
-    /// file is written when the rendering finishes. With nothing drawn, the original file is copied.
+    /// file is written when the rendering finishes.
     func finishAnnotation(_ shot: Screenshot, _ drawing: Drawing) {
         copyRendering(of: drawing, shot: shot, verb: "done", in: annotator.opening)
         // Quick annotate: the drawing was the point; nothing comes back.

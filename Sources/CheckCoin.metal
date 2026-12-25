@@ -98,7 +98,7 @@ struct Trace {
     float closest;
 };
 
-// The ray from `eye` toward `through` on the face's plane, in the coin's own frame, which is the world
+// The ray from `eye` through `p` on the face's plane, in the coin's own frame, which is the world
 // turned back by `turn` about y. `world` is the same ray in the world's frame.
 struct Ray {
     float3 o, d, world;
@@ -238,7 +238,7 @@ static Shade shade(float3 at, Ray r, Coin c, Studio s, float ct, float st, float
         Ray sub = rayThrough(p + offsets[k] * pixel, eye, c, ct, st);
         Trace subTrace = march(sub, c, bound);
         // Only a ray that meets the coin counts: one that passes it is coloured by the rim's most
-        // grazing point, and brightened the outline again.
+        // grazing point, and would brighten the outline.
         if (!subTrace.hit) continue;
         Shade subShade = shade(sub.o + sub.d * subTrace.t, sub, c, s, ct, st, pixel);
         sum += clamp(subShade.light, 0.0, 1.0);

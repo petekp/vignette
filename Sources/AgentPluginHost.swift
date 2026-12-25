@@ -25,16 +25,13 @@ struct PluginHost {
         self.binary = binary ?? { PluginHost.binary(for: client, environment: AgentPlugin.appEnvironment) }
     }
 
-    /// Where Claude Code's installer puts its tool. `AgentTools` looks past these.
     static let claudePaths = [
         "\(NSHomeDirectory())/.local/bin/claude", "\(NSHomeDirectory())/.claude/local/claude",
         "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
     ]
 
-    /// Where Antigravity's installer puts `agy`, its command line tool.
     static let agyPaths = ["\(NSHomeDirectory())/.local/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy"]
 
-    /// The command that installs the plugin, as a person types it.
     static func tool(for client: AgentClient) -> String {
         switch client {
         case .claude: "claude"
@@ -124,7 +121,7 @@ struct PluginHost {
 
     /// The installed version, from the tool's own list: Claude Code's `plugin list --json` is an
     /// array of `{id, version}`, Codex's an `installed` array of `{pluginId, version}`, and
-    /// Antigravity's an array of `{name, version}` (agy 1.5.18).
+    /// Antigravity's an array of `{name, version}`.
     func installedVersion() -> String? {
         guard let tool = binary(), let listed = run(tool, ["plugin", "list", "--json"], Self.timeout, environment),
               listed.status == 0 else { return nil }

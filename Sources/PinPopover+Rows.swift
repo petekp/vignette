@@ -59,9 +59,6 @@ extension PinPopover {
                 delivery?.noteHasClock ?? false)
     }
 
-    /// A comment's row: a line with the writer's avatar, as the pin's hover card shows it, their name,
-    /// "You" or the agent's as "Claude", and how long ago they wrote, and under it their words, all in
-    /// the system's face.
     private func makeRow(_ comment: Pin.Comment, author: String) -> CommentRow {
         let ui = Settings.shared.data.ui
         let avatar = NSImageView()

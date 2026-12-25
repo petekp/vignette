@@ -37,7 +37,6 @@ enum ToolbarOffer: Equatable {
         return false
     }
 
-    /// Whether the bar has the target and its menu.
     var offersTarget: Bool { isSend || self == .choose }
 
     /// Where the drawing goes when the offer's filled button is pressed, or nil for Copy.

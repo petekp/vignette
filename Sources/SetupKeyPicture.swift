@@ -3,8 +3,7 @@ import SwiftUI
 
 /// The shortcut as keys on a keyboard: one wide keycap marked ×2 for a double tap, or a keycap for
 /// each key of a combination. A modifier's keycap goes down while the person holds that key, so
-/// the picture answers their hand before the shortcut works. Each time the shortcut fires, the ×2
-/// turns into a check.
+/// the picture answers their hand before the shortcut works.
 struct KeyPicture: View {
     let spec: HotKeySpec?
     var fires = 0

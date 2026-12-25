@@ -49,7 +49,6 @@ extension AnnotationController {
         decisionOfferChanged(toolbar.model.offer)
     }
 
-    /// Puts the rail beside the frame as it is now.
     func placeDecision(beside frame: NSRect) {
         let center = NSPoint(x: frame.midX, y: frame.midY)
         guard decision != nil, let room = (NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main)?.visibleFrame else { return }

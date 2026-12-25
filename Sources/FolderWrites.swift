@@ -1,14 +1,13 @@
 import Foundation
 
-/// What Vignette itself puts into the screenshots folder and takes out of it: an agent's push
-/// (`add`), a stitch, a published reply, and the trash. It holds back removals the watcher reports
-/// from a listing older than the app's last write, and tells the cards, the drawings and the
-/// requests when a file has left.
+/// What Vignette itself puts into the screenshots folder and takes out of it. It holds back removals
+/// the watcher reports from a listing older than the app's last write, and tells the cards, the
+/// drawings and the requests when a file has left.
 @MainActor
 final class FolderWrites {
     typealias Rename = (from: ScreenshotKey, to: ScreenshotKey)
 
-    /// What `add` still owes a file it put in the watch folder, by its key. The watcher reports
+    /// What `add` or `writeCard` still owes a file it put in the watch folder, by its key. The watcher reports
     /// the file like a capture; this is what makes that report skip the capture toggles.
     struct PendingAdd {
         var annotate = false
@@ -60,11 +59,11 @@ final class FolderWrites {
 
     // MARK: Writes
 
-    /// `add?file=<path>[&annotate][&agent=<name>][&session=<id>][&marks=<json>][&title=…][&description=…]`: a copy of an image
-    /// from anywhere lands in the watch folder, where the watcher reports it like a capture;
-    /// `pendingAdds` makes that report skip the capture toggles. `agent=` is recorded on the copy,
-    /// which is what puts the badge on its card, and `session=` beside it, which is where Reply goes, and `title=` and `description=` beside them. `marks=` joins the screenshot's drawing before the card appears, so the
-    /// user opens the agent's drawing and edits it like their own.
+    /// A copy of an image from anywhere lands in the watch folder, where the watcher reports it like a
+    /// capture; `pendingAdds` makes that report skip the capture toggles. `agent=` is recorded on the
+    /// copy, which is what puts the badge on its card, and `session=` beside it, which is where Reply
+    /// goes, and `title=` and `description=` beside them. `marks=` and `pins=` join the screenshot's
+    /// drawing before the card appears, so the user opens the agent's drawing and edits it like their own.
     func add(_ request: CommandRequest) {
         // A push that asks a question has a binary waiting for its answer (`PushCommand`).
         func refuse(_ code: CommandError, _ detail: String) {
@@ -108,7 +107,7 @@ final class FolderWrites {
             guard ScreenshotWatcher.isCandidate(source.lastPathComponent) else {
                 refuse(.unsupportedType, "\(source.lastPathComponent): needs a png, jpg, jpeg, or heic name without \(Config.annotatedSuffix)"); return
             }
-            // `Agent reply <uuid>.png` is the one name Vignette writes itself. A copy landing on it
+            // `Agent reply <uuid>.png` names an agent reply. A copy landing on it
             // would have no reply record, and `isVisible` fails closed, so it would never be shown.
             guard ReplyProtocol.replyID(fromFileName: source.lastPathComponent) == nil else {
                 refuse(.unsupportedType, "\(source.lastPathComponent): that name belongs to an agent reply"); return
@@ -176,13 +175,13 @@ final class FolderWrites {
         if agentsDrawing { Agent.record(sentDrawing: callbacks.storedDrawing(key), on: url) } else { Agent.forgetSentDrawing(on: url) }
     }
 
-    /// The watcher reported `key`. True when it is a file `add` is waiting for or one `putBack`
+    /// The watcher reported `key`. True when it is a file in `pendingAdds` or one `putBack`
     /// returned, so it is not a capture.
     func arrived(_ key: ScreenshotKey) -> Bool {
         if pendingPutBacks.remove(key) != nil { return true }
         guard pendingAdds[key] != nil else { return false }
         pendingAdds[key]?.waiting = Screenshot(key: key)
-        presentAdd(key)   // waits when the push's marks are still joining its drawing
+        presentAdd(key)
         return true
     }
 

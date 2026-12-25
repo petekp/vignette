@@ -38,7 +38,6 @@ enum Identity {
     static let statusItemAutosaveName = defaultsDomain
     static let hotKeySignature = hotKeySignature(for: bundleID)
 
-    /// The first scheme under CFBundleURLTypes.
     static func urlScheme(in info: [String: Any]) -> String? {
         (info["CFBundleURLTypes"] as? [[String: Any]])?.first.flatMap { ($0["CFBundleURLSchemes"] as? [String])?.first }
     }

@@ -4,7 +4,7 @@ import AppKit
 /// column as long as the folder, and a card's picture is about 0.8 MB, so a card far from the view
 /// lets its picture go and takes it back as the view comes near: from `Thumbnailer`'s cache when it
 /// is still there, decoded off the main thread when it is not. A column no longer than `keptAlways`
-/// or `recentCount`, whichever is larger, lets no picture go, as it always has, and still takes
+/// or `recentCount`, whichever is larger, lets no picture go, and still takes
 /// back the pictures it let go while it was longer.
 @MainActor
 final class CardPictures {
@@ -13,7 +13,7 @@ final class CardPictures {
     static let near: CGFloat = 2
     /// How far from the view, in viewports, a card's picture may go.
     static let far: CGFloat = 4
-    /// Pictures go only this many at a time, since every change to the column's cards lays the
+    /// Pictures go only once this many can go together, since every change to the column's cards lays the
     /// whole column out again.
     static let batch = 30
 

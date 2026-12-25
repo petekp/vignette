@@ -49,7 +49,6 @@ extension LiveNotePopover {
         guard !sent, !closing else { return }
         content.field.stringValue = words
         caret = nil
-        // The caret follows the words, so typing after them adds to the end.
         (content.field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: (words as NSString).length, length: 0))
         refit()
     }

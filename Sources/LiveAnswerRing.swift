@@ -11,8 +11,6 @@ extension LiveAnswerLayout {
         if target.width > height * longLine {
             return .rectangle(target.insetBy(dx: -max(4, height * 0.3), dy: -max(3, height * 0.25)))
         }
-        // An ellipse through a rect's corners is √2 its size; a little less keeps it off the
-        // neighbouring lines while the words stay inside.
         return .ellipse(target.insetBy(dx: -max(8, target.width * 0.18), dy: -max(6, height * 0.4)))
     }
 

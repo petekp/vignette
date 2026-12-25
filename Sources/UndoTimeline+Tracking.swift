@@ -62,27 +62,24 @@ extension UndoTimeline {
         return back
     }
 
-    /// The file at `place` is `file` as it went to the Trash.
+    /// The file at `place` is `file` as it was when it was stitched or last went to the Trash.
     private func isStill(_ file: TrackedFile, at place: ScreenshotKey) -> Bool {
         let shot = Screenshot(key: place)
         return file.lastSeenAs != nil && files.exists(shot) && files.identity(shot) == file.lastSeenAs
     }
 
-    /// A file just written by a name that was free.
     func newFile(_ key: ScreenshotKey) -> TrackedFile {
         let file = TrackedFile(key)
         inFolder[key] = file
         return file
     }
 
-    /// A stitched file just written.
     func newStitch(_ key: ScreenshotKey) -> TrackedFile {
         let file = newFile(key)
         file.lastSeenAs = files.identity(file.shot)
         return file
     }
 
-    /// The name `file` had is still its own, and not another file's.
     func hasItsName(_ file: TrackedFile) -> Bool { known(file.key) === file }
 
     func isInFolder(_ file: TrackedFile) -> Bool { hasItsName(file) && files.exists(file.shot) }

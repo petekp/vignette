@@ -1,8 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// Pins in the editor: the Comment tool's pins, the popover's composer, and pins among the marks
-/// for selection, moving, resizing, deleting and Tab.
 extension EditorCore {
     /// The pin popover: the pin it is open on, and its composer, the field a comment is written in.
     struct Composer: Equatable {
@@ -28,7 +26,7 @@ extension EditorCore {
         /// The words changed, or the name the field offers did: `offered` is the words with it accepted.
         case changed(String, offered: String? = nil)
         /// Return: posts the words, and the composer stays open on the pin for another comment. In an
-        /// empty composer it closes.
+        /// empty new comment it closes.
         case post
         /// Esc, or the popover closing: posts the words and closes.
         case close
@@ -46,17 +44,14 @@ extension EditorCore {
         /// The popover's Resolve, or Reply and Resolve when the field holds words: the words are posted
         /// and the pin resolved, as one "Resolve" undo step. The popover stays open on the pin.
         case resolve
-        /// The popover's Reopen: the pin is open again, as one "Reopen" undo step, after any words the
-        /// field holds are posted.
+        /// The popover's Reopen: the field's words are posted first, and a new comment reopens the pin by itself.
         case reopen
     }
 
     func pin(_ id: Pin.ID) -> Pin? { drawing.pins.first { $0.id == id } }
 
-    /// An edit beginning now, for what a gesture, a typing session, the composer or a command changes.
     var newEdit: MarkEdit { MarkEdit(marks: drawing.marks, pins: drawing.pins, selectionBefore: selection) }
 
-    /// Whether what `target` names is still in the drawing.
     func exists(_ target: Target) -> Bool {
         switch target {
         case .handle(let id, _), .dot(let id, _), .mark(let id): return mark(id) != nil || pin(id) != nil
@@ -79,8 +74,6 @@ extension EditorCore {
         composer = Composer(pin: pin.id, draft: "")
     }
 
-    /// A new point pin at the middle of the part of the picture in view, once a drag, typing or another
-    /// pin's popover is put away.
     mutating func placePinInView() {
         if gesture != nil { cancelGesture() }
         if typing != nil { endTyping() }
@@ -282,9 +275,6 @@ extension EditorCore {
         composerSelectionBefore = nil
     }
 
-    /// Posts what was typed and closes the popover. The pin stays selected; a new one with nothing
-    /// posted goes, and took no number.
-    /// What the pin popover shows: the composer, and its pin's number, comments and resolution.
     struct Popover: Equatable {
         let composer: Composer
         let number: Int?
