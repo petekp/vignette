@@ -5,10 +5,10 @@ final class DecisionRailTests: XCTestCase {
         ["id": "pill", "title": "Pill", "recommended": true],
         ["id": "corner", "title": "Folded corner with a long shadow"],
         ["id": "none", "title": "Delete all 14", "risk": "destructive"],
-    ], kind: String = "single") throws -> DecisionCard {
+    ], kind: String = "single", note: String? = nil) throws -> DecisionCard {
         let decision = try Decision.parse(["id": "flip-style", "prompt": "Which flip style?", "kind": kind, "options": options],
                                           marks: 0).decision
-        return DecisionCard(decision: decision, say: nil, note: nil, areas: [], asked: Date(timeIntervalSince1970: 0))
+        return DecisionCard(decision: decision, say: nil, note: note, areas: [], asked: Date(timeIntervalSince1970: 0))
     }
 
     func testNothingIsStagedOnOpenAndADigitOrAClickStagesOne() throws {
@@ -185,22 +185,88 @@ final class DecisionRailTests: XCTestCase {
         XCTAssertEqual(crowded.maxY, 988)
     }
 
+    func testTheMessageBoxGrowsUntilTheRailFillsTheRoomAndThenItsWordsScroll() {
+        func fit(words: CGFloat, options: CGFloat = 400, noteOpen: Bool = false) -> DecisionRailFit {
+            DecisionRailFit(.init(head: 90, note: 70, options: options, words: words), noteOpen: noteOpen, fixed: 64, oneLine: 26, room: 782)
+        }
+        let empty = fit(words: 26)
+        XCTAssertEqual(empty.height, 580)
+        XCTAssertEqual(fit(words: 126).height, 680, "the rail grows with the message")
+
+        let long = fit(words: 600)
+        XCTAssertEqual(long.height, 782, "it stops at the screen's margins")
+        XCTAssertEqual(long.words, 228, "the words scroll in what the options leave")
+        XCTAssertEqual(long.shownQuestion, 490, "no option is cut for the message")
+        XCTAssertEqual(DecisionRailFit.top(height: long.height, pictureTop: 200, room: 782), 0)
+        XCTAssertEqual(DecisionRailFit.top(height: empty.height, pictureTop: 200, room: 782), 200)
+        XCTAssertEqual(fit(words: 600, noteOpen: true).words, 158, "an open note takes its room from the words")
+
+        let crowded = fit(words: 600, options: 900)
+        XCTAssertEqual(crowded.height, 782)
+        XCTAssertEqual(crowded.words, 26, "options taller than the screen scroll over one line of words")
+        XCTAssertEqual(crowded.shownQuestion, 692)
+    }
+
     @MainActor
-    func testACardOpenedAgainGetsARailAsTallAsTheFirstTime() throws {
+    func testAFullMessageBoxScrollsToTheCaret() throws {
         let toolbar = AnnotatorToolbar()
         let rail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
+        rail.open(try card(), sent: [])
+        rail.place(beside: NSRect(x: -29900, y: -29900, width: 600, height: 300), in: NSRect(x: -30000, y: -30000, width: 1400, height: 420))
+        rail.show()
+        let content = try XCTUnwrap(toolbar.railPanel.contentView)
+        func views(in view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + views(in: $0) } }
+        runTheMainQueue(within: 1) { views(in: content).contains { $0 is NSTextField } }
+        let field = try XCTUnwrap(views(in: content).first { $0 is NSTextField })
+        if !(toolbar.railPanel.firstResponder is NSTextView) { toolbar.railPanel.makeFirstResponder(field) }
+        let text = try XCTUnwrap(toolbar.railPanel.firstResponder as? NSTextView)
+        let scroll = try XCTUnwrap(field.enclosingScrollView)
+        func scrolled() -> CGFloat { scroll.contentView.bounds.minY }
+        func hidden() -> CGFloat { (scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height }
+
+        text.insertText(String(repeating: "keep the words for screen readers. ", count: 40), replacementRange: NSRange(location: NSNotFound, length: 0))
+        runTheMainQueue(within: 2) { hidden() > 100 && abs(scrolled() - hidden()) < 1 }
+        XCTAssertGreaterThan(hidden(), 100)
+        XCTAssertEqual(scrolled(), hidden(), accuracy: 1, "the last line is in view")
+
+        text.setSelectedRange(NSRange(location: 0, length: 0))
+        runTheMainQueue(within: 1) { scrolled() < 1 }
+        XCTAssertEqual(scrolled(), 0, accuracy: 1, "the first line is in view")
+    }
+
+    @MainActor
+    func testACardOpenedAgainGetsARailAsTallAsTheFirstTimeWithItsNoteClosed() throws {
+        let toolbar = AnnotatorToolbar()
+        let rail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
+        let panel = toolbar.railPanel
         func heightOnOpen() throws -> CGFloat {
-            rail.open(try card(), sent: [])
-            rail.place(beside: NSRect(x: 100, y: 100, width: 600, height: 700), in: NSRect(x: 0, y: 0, width: 1400, height: 1000))
-            toolbar.railPanel.contentView?.layoutSubtreeIfNeeded()
+            rail.open(try card(note: "the corner looks flat, try a shadow under it"), sent: [])
+            rail.place(beside: NSRect(x: -29900, y: -29900, width: 600, height: 700), in: NSRect(x: -30000, y: -30000, width: 1400, height: 1000))
+            panel.contentView?.layoutSubtreeIfNeeded()
             runTheMainQueue(within: 1) { (rail.model?.naturalHeight ?? 0) > 0 }
-            let height = try XCTUnwrap(rail.model).naturalHeight
-            rail.open(nil, sent: [])
-            return height
+            return try XCTUnwrap(rail.model).naturalHeight
         }
         let first = try heightOnOpen()
         XCTAssertGreaterThan(first, 100)
+
+        panel.animationBehavior = .none
+        rail.show()
+        defer { panel.orderOut(nil) }
+        runTheMainQueueBlocksDue(within: 0.6)
+        let railTop = try XCTUnwrap(rail.model).place.pictureTop + DecisionRailView.padding
+        for down in stride(from: CGFloat(20), through: 80, by: 6) where rail.model?.naturalHeight == first {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let place = NSPoint(x: DecisionRailView.padding + 30, y: panel.frame.height - railTop - down)
+                panel.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                 windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(rail.model).naturalHeight, first, "a press on the note's line opens it")
+
+        rail.open(nil, sent: [])
         XCTAssertEqual(try heightOnOpen(), first)
+        rail.open(nil, sent: [])
     }
 
     @MainActor
