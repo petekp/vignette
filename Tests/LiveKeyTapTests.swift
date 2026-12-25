@@ -260,6 +260,19 @@ final class LiveKeyTapTests: XCTestCase {
         XCTAssertEqual(waiting.endToGiveBack(next), ["down"])
     }
 
+    func testAKeyTheFieldTookIsGivenBackWhenTypedAgainForAPressWithNoField() {
+        var waiting = WaitingKeys<String>()
+        let press = waiting.pressed(at: 0)
+        XCTAssertTrue(waiting.take("h", keyCode: 4, isDown: true, isRepeat: false))
+        XCTAssertEqual(waiting.next(for: press), "h")
+        XCTAssertNil(waiting.next(for: press))
+        waiting.released(4)
+
+        let next = waiting.pressed(at: 1)
+        XCTAssertTrue(waiting.take("h again", keyCode: 4, isDown: true, isRepeat: false))
+        XCTAssertEqual(waiting.endToGiveBack(next), ["h again"])
+    }
+
     func testAKeyTypedWhileOthersGoBackFollowsThem() {
         var waiting = WaitingKeys<String>()
         let press = waiting.pressed(at: 0)

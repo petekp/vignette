@@ -16,7 +16,8 @@ extension LiveInk {
             if press == nil { hover(at: point) }
         case .pressed(let point):
             keysWait(for: number)
-            pressed(at: point)
+            // Keys of the press before, given back, may have ended the hold.
+            if isInking { pressed(at: point) }
         case .dragged(let point):
             dragged(to: point)
         case .released(let point):

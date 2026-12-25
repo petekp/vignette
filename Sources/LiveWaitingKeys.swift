@@ -20,7 +20,7 @@ struct WaitingKeys<Key> {
     private var down: Set<UInt32> = []
     private(set) var lastPress = 0
     private var settledPress = 0
-    /// The keys whose press the field took and whose release still waits.
+    /// The keys whose press the field took and that have not come up.
     private var takenByField: Set<UInt32> = []
     /// How many key events are on their way back to the app in front.
     private var goingBack = 0
@@ -53,7 +53,10 @@ struct WaitingKeys<Key> {
     }
 
     /// A key came up with no press waiting.
-    mutating func released(_ keyCode: UInt32) { down.remove(keyCode) }
+    mutating func released(_ keyCode: UInt32) {
+        down.remove(keyCode)
+        takenByField.remove(keyCode)
+    }
 
     /// The next key for the field that press `press` opened. Nil once none is left, and from then on that
     /// press's keys go on as they are typed.
