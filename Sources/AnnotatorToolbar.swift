@@ -41,12 +41,12 @@ final class AnnotatorToolbar {
     /// The target's frame in the hosting view, where its menu drops down from.
     private(set) var targetFrame: CGRect? {
         didSet {
-            placeList()
+            search.placeList()
             if targetFrame != oldValue { onDrawnFrames?() }
         }
     }
     /// The message field's height as its text needs it.
-    private(set) var fieldHeight: CGFloat = 0 { didSet { placeList() } }
+    private(set) var fieldHeight: CGFloat = 0 { didSet { search.placeList() } }
     /// Where the bar and its message box are drawn, in the hosting view (`drawnFrames`).
     private(set) var drawn: [DrawnPart: CGRect] = [:] { didSet { if drawn != oldValue { onDrawnFrames?() } } }
     /// `drawnFrames` changed, other than as the bar follows the picture's frame (`follow`).
@@ -66,19 +66,8 @@ final class AnnotatorToolbar {
     private var keyObservers: [NSObjectProtocol] = []
     /// The key `model.toolLetter` holds, replayed into the field when a character follows it.
     var heldLetter: NSEvent?
-    /// The `@` in the message whose sessions are listed, while they are.
-    var atSearch: AtSearch?
-    let sessionList = SessionList()
-    /// The message's own changes, while an `@`'s words are read from it.
-    var searchObservers: [NSObjectProtocol] = []
-    var typingAsTyped: TypingAsTyped?
+    let search = FieldAtSearch(list: SessionList())
     private var messageReader: AnyCancellable?
-    /// The `@`s of this message whose list closed, which an edit to their words may open again.
-    var closedSearches: [AtSearch] = []
-    /// The `@` after which the message names a session, while its pick waits (`pickNamedSession`).
-    var namePending: AtSearch?
-    /// The Return, Tab or Esc that closed the sessions' list, until another key comes.
-    var keyThatClosedList: EditorCore.Key?
     /// An `@` typed on the image that waits for the message field (`keyOnImage`).
     var keysForMessage: KeysForMessage?
     /// Where `place` last put the bar, so a bar whose contents change width can centre again.
@@ -158,10 +147,10 @@ final class AnnotatorToolbar {
             guard let self else { return false }
             return keysForMessage != nil ? holdForMessage(event) : searchKeyDown(event)
         }
-        sessionList.onClick = { [weak self] row in self?.pickClicked(row) }
-        model.onSessionsChanged = { [weak self] in self?.sessionsChanged() }
+        search.host = self
+        model.onSessionsChanged = { [weak self] in self?.search.sessionsChanged() }
         // Undo sets the words without the text view's own notice.
-        messageReader = model.$message.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.readSearch() }
+        messageReader = model.$message.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.search.read() }
         panel.onPress = { [weak self] onField in
             guard let self else { return }
             onPress?()
@@ -274,7 +263,7 @@ final class AnnotatorToolbar {
         model.shown = false
         onDrawnFrames?()
         keysForMessage = nil
-        endSearch()
+        search.end()
         sliding = false
         slideX.stop(); slideY.stop()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2 * Settings.shared.motionScale) { [weak self] in

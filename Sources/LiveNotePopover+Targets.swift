@@ -3,6 +3,27 @@ import AppKit
 extension LiveNotePopover {
     // MARK: Targets
 
+    /// The sessions after the responder, from answers `DestinationChoice` lets in.
+    func setSessions(_ candidates: DestinationChoice.Candidates) {
+        let wereComing = sessionsAreComing
+        guard !sent, !closing, choice.take(candidates) else { return }
+        resolve()
+        if wereComing, !sessionsAreComing { answerWaitingReturn() }
+    }
+
+    /// What the note knows of where its ink is, which resolves its start again.
+    var facts: DestinationChoice.NoteFacts {
+        get { choice.facts }
+        set { if !sent, !closing, newValue != choice.facts { choice.facts = newValue; resolve() } }
+    }
+
+    func resolve() {
+        guard !sent, !closing, let (found, listed) = choice.resolve(conversing: conversing, responders: responders) else { return }
+        sessions = listed
+        if found == target { wordTarget() } else { show(found) }
+        search.sessionsChanged()
+    }
+
     /// Words the target's button and `targetTitle` over the sessions listed now, which a session's
     /// words depend on (`SessionMenu.row`).
     func wordTarget() {
@@ -10,7 +31,7 @@ extension LiveNotePopover {
         case .responder(let client):
             let name = responders.first { $0.client == client }?.name ?? client.label
             content.session.show(logo: Agent.logo(for: client.rawValue), title: name)
-            content.session.toolTip = Self.problem(of: responder, among: responders) ?? "\(name) answers on the screen."
+            content.session.toolTip = responder.map(tooltip) ?? Self.tooltip(name)
             content.session.setAccessibilityLabel("Goes to \(name)")
             targetTitle = name
         case .session(let destination):
@@ -30,12 +51,17 @@ extension LiveNotePopover {
         refit()
     }
 
+    /// Why `responder` cannot answer, or where it does.
+    func tooltip(of responder: Responder) -> String { Self.problem(of: responder, among: responders) ?? Self.tooltip(responder.name) }
+    private static func tooltip(_ name: String) -> String { "\(name) answers on the screen." }
+
     /// The responder the note is aimed at, as offered.
     private var responder: Responder? { responders.first { $0.client == target.responder } }
 
     /// Opens the list of targets where `menuPoint` puts it.
     func showTargets() {
         guard let window = content.window else { return }
+        self.search.leave()
         onTargetsOpening?()
         let menu = NSMenu()
         for responder in responders {
@@ -63,7 +89,7 @@ extension LiveNotePopover {
     /// The sessions Tab steps through after the responders, in the menu's order. The submenu's are
     /// left out: Tab goes through a short list.
     private var menuSessions: [AgentDestination] {
-        sessions.isEmpty ? [] : SessionMenu.menu(sessions, destination: target.session).topRows.map(\.destination)
+        sessions.isEmpty ? [] : SessionMenu.menu(sessions, destination: target.session).topRows.compactMap(\.destination)
     }
 
     /// Tab, or Shift+Tab with `backward`: the target after this one in the menu's order, or the one
@@ -86,7 +112,8 @@ extension LiveNotePopover {
         }
     }
 
-    private func pick(_ target: Target) {
+    func pick(_ target: Target) {
+        search.leave()
         logStart()
         show(target)
         choice.handPick = target

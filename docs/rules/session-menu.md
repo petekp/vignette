@@ -94,6 +94,10 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
     moves its highlight with the same key, before the field gets it or after, so the row is read once the key is handled
     (`SessionMenuSearch.noteArrowsChoice`). With words typed the field ignores Up and Down, since it would move its caret
     to the start of the words, where the next letter would land.
+- `FieldAtSearch` runs the `@` search of one text field: the list, what it finds, its keys, and the pick. It knows the
+  field only as an `AtSearchHost`. The annotator's message field has one (`AnnotatorToolbar+AtSearch.swift`), and so has live ink's
+  comment field, whose own rules are in `docs/live-ink-note.md`. The rules below are the message field's, and the comment's
+  where that file says nothing else.
 - An `@` typed in the message field lists the sessions under the target, where a word would start:
   in an empty field, or after a space or a line break (`AtSearch`, `ToolbarPanel.onAt`; Pete,
   2026-12-22). It goes by the character typed, since layouts have it on different keys. Elsewhere in
@@ -115,7 +119,10 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   Return picks. After an `@` alone no row is highlighted until a letter or an arrow (Pete, 2026-12-23). Of
   sessions with one title, the bar's own is highlighted. The list draws the menu's own items (`SessionMenu.item`) at the places AppKit gives
   them, without the search field or the projects' submenus. With only an `@` it lists the menu's top rows.
-- While the list is open (`AnnotatorToolbar.searchKeyDown`):
+  The menu it searches is built when the `@` is typed and kept from key to key. It is built again only when the
+  sessions, the target or the agents on the screen change (`MenuAtSearch`), and it keeps its rows' words folded for search
+  (`SessionMenu.FoldedWords`), because every letter typed compares them all.
+- While the list is open (`FieldAtSearch.keyDown`):
   - Return, with Shift or without, Tab, or a click on a row picks the highlighted session, takes the `@` and its words
     out, and leaves the caret where the `@` was. It sends nothing: the next Return does (`returnInMessage`; Pete,
     2026-12-24: "it should assume the user meant to select the currently focused menu item").
@@ -140,7 +147,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   - Repeats of the Return, Tab or Esc that closed the list do nothing (`repeatsKeyThatClosedList`): a
     key held a moment too long would send, or close the annotator.
   - An edit that makes the words match a session again opens the list again, as when "@inbxo " is
-    corrected (`closedSearches`). After Esc, a pick or the panel losing the keys it stays closed,
+    corrected (`FieldAtSearch.closed`). After Esc, a pick or the panel losing the keys it stays closed,
     and its words name nobody.
   - A session's whole title, a space and the message's first letter pick that session without Tab
     (`AtSearch.namedSession`; Pete, 2026-12-23). The bar shows it, the `@`, the title and the space
@@ -169,6 +176,6 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
     (`TypingAsTyped`) are off.
   - The field also submits on its own, as when an input method passes on the Return that ended a word.
     It has let go of its text view by then, so the words are read from `Model.message`, and the search
-    outlasts the caret leaving its words by one turn (`closeSearchTheCaretLeft`).
+    outlasts the caret leaving its words by one turn (`closeIfTheCaretLeft`).
 - The words are read from the text view again before a key acts, so a key typed fast acts on what is
   in the field.

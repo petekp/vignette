@@ -64,6 +64,10 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
 - A key that waited or lost the chord's modifiers does not end the chord. The tap notes when it went down, and
   `ModifierChord` counts only keys after that (`lastFieldKey`). Shift may join the chord meanwhile, for a
   capital. Any other modifier still ends it.
+- An `@` lists the sessions with the chord held too, and the hold goes on. The letters, the arrows and Return reach the list as
+  they reach the field. A press on a row picks it, and one anywhere else on the list does nothing; neither places a pin
+  (`LiveNotePopover.pressList`). With a chord that has Shift in it, or a layout whose `@` needs ⌥, no `@` can be typed until
+  both keys are up.
 - Down opens the list of targets, which needs the pointer, so it ends the hold as a shortcut's key does
   (`ModifierChord.cutShort`).
 - With ⌃⇧ or ⌥⇧ no capital can be typed until both are up, since Shift is taken off. With ⌃⌘ or ⌥⌘, ⌘Return

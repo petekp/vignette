@@ -29,6 +29,7 @@ extension LiveInk {
             inking: isInking,
             pressing: press != nil,
             pinWaitsForMenu: pinWaitsForMenu,
+            sessionListOpen: note?.search.open != nil,
             pinsUnsent: pins.unsent.contains { !passedOver.contains($0.id) },
             pinsPassedOver: !passedOver.isEmpty,
             justLetGo: escapeAfterRelease != nil,
@@ -110,6 +111,8 @@ extension LiveInk {
             cancelPress()
         case .dropWaitingPin:
             dropWaitingPin()
+        case .closeSessionList:
+            note?.search.cancel()
         case .closeField:
             closeField()
         case .discardPins:

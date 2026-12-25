@@ -1,7 +1,7 @@
 import AppKit
 
-/// The sessions an `@`'s words find, listed under the target while the message field keeps the
-/// keyboard (`AtSearch`). An `NSMenu` takes the keyboard for itself, so this list draws the menu's own items (`SessionMenu.item`) as AppKit draws them in the
+/// The sessions an `@`'s words find, listed while the field they are typed in keeps the
+/// keyboard (`FieldAtSearch`). An `NSMenu` takes the keyboard for itself, so this list draws the menu's own items (`SessionMenu.item`) as AppKit draws them in the
 /// target's menu.
 @MainActor
 final class SessionList {
@@ -102,7 +102,18 @@ final class SessionList {
         }
         fit()
         rows.showHighlighted()
-        if parent.isVisible, panel.parent == nil { parent.addChildWindow(panel, ordered: .above) }
+        if parent.isVisible, panel.parent !== parent {
+            panel.parent?.removeChildWindow(panel)
+            parent.addChildWindow(panel, ordered: .above)
+        }
+    }
+
+    /// The list's frame, in global top-left points.
+    var globalFrame: CGRect { StateReport.flipped(panel.frame) }
+
+    /// The row at `point`, in global top-left points, by its place among the rows. Nil on a header.
+    func row(at point: CGPoint) -> Int? {
+        rows.row(at: panel.convertPoint(fromScreen: StateReport.flipped(CGRect(origin: point, size: .zero)).origin))
     }
 
     func move(to place: Place) {
@@ -318,8 +329,9 @@ final class SessionListRows: NSView {
 
     // MARK: The pointer
 
-    private func row(at event: NSEvent) -> Int? {
-        let point = convert(event.locationInWindow, from: nil)
+    /// `location` is in the window's coordinates.
+    func row(at location: NSPoint) -> Int? {
+        let point = convert(location, from: nil)
         guard visibleRect.contains(point) else { return nil }
         return lines.indices.first { frame(ofLine: $0).contains(point) }.flatMap { lines[$0].row }
     }
@@ -330,10 +342,10 @@ final class SessionListRows: NSView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
     }
 
-    override func mouseMoved(with event: NSEvent) { hovered = row(at: event) }
+    override func mouseMoved(with event: NSEvent) { hovered = row(at: event.locationInWindow) }
     override func mouseExited(with event: NSEvent) { hovered = nil }
-    override func mouseDown(with event: NSEvent) { pressed = row(at: event) }
-    override func mouseDragged(with event: NSEvent) { pressed = row(at: event) }
+    override func mouseDown(with event: NSEvent) { pressed = row(at: event.locationInWindow) }
+    override func mouseDragged(with event: NSEvent) { pressed = row(at: event.locationInWindow) }
     override func mouseUp(with event: NSEvent) {
         let row = pressed
         pressed = nil

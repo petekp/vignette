@@ -102,7 +102,7 @@ extension SessionMenu.Filer {
         }
         let details = distinct(parts).joined(separator: " · ")
         let tooltip = [title, distinct(parts + [tooltipAge]).joined(separator: " · "), filing.header].filter { !$0.isEmpty }.joined(separator: "\n")
-        return SessionMenu.Row(destination: session, title: title, details: details, activity: activity(for: session, lastActive: lastActive), tooltip: tooltip)
+        return SessionMenu.Row(pick: .session(session), title: title, details: details, activity: activity(for: session, lastActive: lastActive), tooltip: tooltip)
     }
 
     /// Working while the session is busy, else when it was last active. A New session row has

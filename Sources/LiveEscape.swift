@@ -17,6 +17,8 @@ enum LiveEscape {
         /// The field is on its way to a pin and waits for a menu to close: it stays on the pin it was on, and
         /// a pin it was waiting for that has no words goes.
         case dropWaitingPin = "drop-waiting-pin"
+        /// The sessions an `@` in the field lists close, and the `@` and the words after it go.
+        case closeSessionList = "close-session-list"
         /// The comment field closes, and a pin without words goes with it. While the field has the keys, or
         /// right after the chord is let go. Words heard after the release for no pin go too.
         case closeField = "close-field"
@@ -52,6 +54,8 @@ enum LiveEscape {
         var pressing = false
         /// The field goes to a pin placed or opened over a menu once the menu has closed.
         var pinWaitsForMenu = false
+        /// The sessions an `@` in the field lists are up.
+        var sessionListOpen = false
         /// An unsent pin is there that Esc may take.
         var pinsUnsent = false
         /// An unsent pin is there that Esc passes over (`LiveInk.pinsEscPassesOver`).
@@ -95,6 +99,7 @@ enum LiveEscape {
         guard state.isOn, state.screenIsFree, !state.menuOpen else { return nil }
         if state.pressing { return .cancelPress }
         if state.pinWaitsForMenu { return .dropWaitingPin }
+        if state.sessionListOpen { return .closeSessionList }
         let fieldIsNext = switch state.note {
         case .hasKeys: true
         case .withoutKeys: state.justLetGo

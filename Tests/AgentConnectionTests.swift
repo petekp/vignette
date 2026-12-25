@@ -258,7 +258,7 @@ final class AgentConnectionTests: XCTestCase {
         let found = connection.destinations()
         XCTAssertEqual(found.map(\.id), [session])
         _ = SessionMenu.menu(found, destination: found.first)
-        XCTAssertEqual(SessionMenu.row(of: found[0], among: found).destination.id, session)
+        XCTAssertEqual(SessionMenu.row(of: found[0], among: found).id, session)
     }
 
     func testASessionInNoInboxIsAnErrorAndNeverAnother() throws {

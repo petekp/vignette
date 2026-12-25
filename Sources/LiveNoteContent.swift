@@ -148,6 +148,7 @@ extension NoteContent {
 
     static func makeReady() {
         if ready == nil { ready = NoteContent() }
+        _ = LiveNotePopover.sessionList
     }
 
     /// A field's views, made ahead when they are ready. The next ones follow once this field has opened.
