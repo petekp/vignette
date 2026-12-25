@@ -25,6 +25,29 @@ final class ScreenshotRequestsHandOverTests: XCTestCase {
         }
     }
 
+    private func png() throws -> Data {
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
+                                                 hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+    }
+
+    func testASendThatFailsAtOnceIsReportedAfterSendReturns() throws {
+        let requests = ScreenshotRequests(root: base.appendingPathComponent("requests"), connections: [:])
+        var sent: String?
+        var sentWhenDelivered: [String?] = []
+        let answered = expectation(description: "answered")
+        requests.callbacks.delivered = { _, outcome in
+            guard case .notSubmitted = outcome else { return XCTFail("\(outcome)") }
+            sentWhenDelivered.append(sent)
+            answered.fulfill()
+        }
+        let record = try requests.send(png: png(), source: ScreenshotKey(asGiven: base.appendingPathComponent("Shot.png").path),
+                                       to: AgentDestination(id: "s", name: "A session", address: .claudeSession("session-1")), grace: 0)
+        sent = record.id
+        wait(for: [answered], timeout: 1)
+        XCTAssertEqual(sentWhenDelivered, [record.id])
+    }
+
     func testASendWhoseRecordCannotBeStoredAsItsLineGoesIsRefusedAndSendsNothing() throws {
         let root = base.appendingPathComponent("requests"), folder = base.appendingPathComponent("shots")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -35,9 +58,7 @@ final class ScreenshotRequestsHandOverTests: XCTestCase {
         requests.callbacks = ScreenshotRequests.Callbacks(installDrawing: { _, _, _, _, _, done in done(nil) }, present: { _ in },
                                                           watchFolder: { folder }, replyFailed: { _, _ in })
         requests.callbacks.delivered = { _, outcome in delivered.append(outcome) }
-        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
-                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        let png = try png()
         let source = folder.appendingPathComponent("Shot.png")
         try png.write(to: source)
         requests.reconcile(ScreenshotWatcher.Inventory(folder: folder, names: ["Shot.png"], dates: [:], observedAt: ProcessInfo.processInfo.systemUptime))

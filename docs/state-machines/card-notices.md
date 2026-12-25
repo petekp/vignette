@@ -46,7 +46,7 @@ Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending
 - An earlier timer leaves a later notice up. Checked by: `testAnEarlierTimerLeavesALaterNoticeUp`.
 - An answer to an earlier send is dropped. Checked by: `testAnAnswerToAnEarlierSendIsDropped`.
 - The grace countdown returns when a covering Copied expires. Checked by: `testACopiedNoticeGivesTheCountdownBackWhenItExpires`.
-- A notice moved by `rename` still expires. Checked by: `CardNoticesTests.testANoticeOnAFileRenamedDuringItsHoldStillExpires`: `expire` takes only the notice's id (**fixed**, [corner-1](findings.md#corner-1)).
+- A notice moved by `rename` still expires. Checked by: `CardNoticesTests.testANoticeOnAFileRenamedDuringItsHoldStillExpires`: `expire` takes only the notice's id.
 - `awaitingAnswer` entries for files that left, the controller's timer wiring and the `seen` computation. Checked by: nothing.
 
 **Late and concurrent answers**

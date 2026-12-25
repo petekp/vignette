@@ -38,7 +38,7 @@ Events: `begin(replyTo:carryingTarget:unsentPick:)` (sent by `beginDestinations`
 
 **Invariants**
 
-- The target settles once, then changes only when its session is gone from a complete list (doc comment). A nil `pick` leaves `target == nil`, so the next decided answer settles it. Checked by: `ToolbarOfferTests.testTheTargetSettlesOnHerdrsFocusAndStaysWhenCodexAnswersLater`, `testWithNoFocusTheTargetIsTheSessionUsedLastAndIsReplacedOnlyWhenItIsGone`. A failed Codex listing can break it ([toolbar-2](plausible-findings-run-to-toolbar.md#toolbar-2)).
+- The target settles once, then changes only when its session is gone from a complete list (doc comment). A nil `pick` leaves `target == nil`, so the next decided answer settles it. Checked by: `ToolbarOfferTests.testTheTargetSettlesOnHerdrsFocusAndStaysWhenCodexAnswersLater`, `testWithNoFocusTheTargetIsTheSessionUsedLastAndIsReplacedOnlyWhenItIsGone`. A failed Codex listing can break it.
 - A pick stays even when the list no longer has it. Checked by: the first of those tests.
 - A swap keeps the old target until this image's first deciding answer. Checked by: `ToolbarOfferTests.testASwapKeepsTheTargetOnTheBarUntilTheNextImagesSettles`.
 - With a complete carried list, a reply to a Claude Code session that list lacks stays Send until this image's whole list answers. Checked by: the same test.
@@ -117,7 +117,7 @@ Tracks one Send press from the bar to the stored request. `sendDrawing` (`AppDel
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| idle or notSent | press (the button, Space on the action, Cmd+Return or Return in the field: `AnnotatorToolbar.sendFromMessage`; a key on the image: the editor) | — | `onSend` calls `editor.send(to:)` (`AnnotationController.swift`). The core emits `.send(drawing, to: destination)` only while open, and a key's send with `to: nil`. `editor.onSend` uses that destination, else `offer.destination`, then `sendDrawing` sets `sending = true`, which clears `failure` ([toolbar-1](plausible-findings-run-to-toolbar.md#toolbar-1)) |
+| idle or notSent | press (the button, Space on the action, Cmd+Return or Return in the field: `AnnotatorToolbar.sendFromMessage`; a key on the image: the editor) | — | `onSend` calls `editor.send(to:)` (`AnnotationController.swift`). The core emits `.send(drawing, to: destination)` only while open, and a key's send with `to: nil`. `editor.onSend` uses that destination, else `offer.destination`, then `sendDrawing` sets `sending = true`, which clears `failure` |
 | idle or notSent | Return, no message, drawing as sent | as Done (`nothingToReply`) | — |
 | sending | press | refused at every entry (`!annotator.sending` in `sendDrawing`) | — |
 | sending | render fails, or `requests.send` throws | notSent: `sending = false`, `failure = reason`, `failures += 1` (`sendFailed`) | — |
@@ -126,7 +126,7 @@ Tracks one Send press from the bar to the stored request. `sendDrawing` (`AppDel
 
 **Invariants**
 
-- A press the editor ignored leaves nothing for the next image. Held by the destination travelling in the input, with no flag outside the core; `EditorCoreSendTests` checks the core's side only ([toolbar-1](plausible-findings-run-to-toolbar.md#toolbar-1)).
+- A press the editor ignored leaves nothing for the next image. Held by the destination travelling in the input, with no flag outside the core; `EditorCoreSendTests` checks the core's side only.
 
 ### Bar presence: shown, hideGeneration, sliding (implicit)
 

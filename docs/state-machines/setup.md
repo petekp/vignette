@@ -45,8 +45,8 @@ A test launch asks only when the file says `unasked`. Setting the file back to `
 `record(_:)`, per close:
 
 - `quitting`: logs `[setup] quit before it was done` and writes nothing. `setup` stays `unasked`, so the next launch asks again.
-- Otherwise: `askFolder()` if the last look saw `.ask`. One `settings.update` runs `SetupModel.record`: it writes `setup = done`, records live ink's offer if its page was reached (`liveInkOffered = true`, and `liveInkOfferedOnThisMac` in this Mac's defaults, through `ThisMac.recordLiveInkOffer`), and writes `launchAtLogin` only if the switch moved. Then `setupDoneOnThisMac = true` and `returnsToLiveInkSetup = false`. ([setup-2](plausible-findings-requests-to-live-ink.md#setup-2))
-- If the agents page was reached (`sawAgents`): install the chosen agents that are not installed (`installAgentPlugin(roots)`), apply `ClaudeReadRule` if Claude's plugin is already in, and write `agentSkill = off`. The install is only queued; nothing waits for it. ([setup-4](plausible-findings-requests-to-live-ink.md#setup-4)) If the page was not reached, `agentSkill` stays `unasked` and the next launch makes the offer in Settings (`AppDelegate.swift`).
+- Otherwise: `askFolder()` if the last look saw `.ask`. One `settings.update` runs `SetupModel.record`: it writes `setup = done`, records live ink's offer if its page was reached (`liveInkOffered = true`, and `liveInkOfferedOnThisMac` in this Mac's defaults, through `ThisMac.recordLiveInkOffer`), and writes `launchAtLogin` only if the switch moved. Then `setupDoneOnThisMac = true` and `returnsToLiveInkSetup = false`.
+- If the agents page was reached (`sawAgents`): install the chosen agents that are not installed (`installAgentPlugin(roots)`), apply `ClaudeReadRule` if Claude's plugin is already in, and write `agentSkill = off`. The install is only queued; nothing waits for it. If the page was not reached, `agentSkill` stays `unasked` and the next launch makes the offer in Settings (`AppDelegate.swift`).
 - `applyLoginItem()` (defers while the intro plays), then `FocusReturn.restore` next turn.
 
 What a normal close leaves, by the page the window was on:
@@ -57,7 +57,7 @@ What a normal close leaves, by the page the window was on:
 | liveInk, liveInkSetup | done | true | `unasked` unless the agents page was visited | none |
 | agents | done | true if visited | `off` | chosen agents not yet installed |
 
-On a quit, none of this is written. `liveInk` was already written when Use Live Ink or Not Now was pressed (`SetupWindow.swift`, `SetupModel.useLiveInk`). ([setup-16](plausible-findings-requests-to-live-ink.md#setup-16))
+On a quit, none of this is written. `liveInk` was already written when Use Live Ink or Not Now was pressed (`SetupWindow.swift`, `SetupModel.useLiveInk`).
 
 **Invariants**
 
@@ -191,8 +191,8 @@ There is no enum. The phases are idle (`finished == nil`), capturing (up to 0.25
 | idle | `play`, picture ok | flying | panel up, `window.hasShadow = false` at +0.02 s, `close()` at +0.05 s |
 | flying | arrival | popover | panel out, popover at +0.12 times the motion scale |
 | popover | timeout, click on the icon, or `.hotKeyFired` | idle | `dismiss`: `closePopover`, then `finished()` |
-| capturing, flying or popover | `play` again | restarts | `dismiss()` runs the first intro's `finished`; the first intro's deferred closures still run against the second ([setup-7](plausible-findings-requests-to-live-ink.md#setup-7)) |
-| flying | icon hidden by `settingsChanged` | unchanged | the popover still shows on the kept `button` ([setup-11](plausible-findings-requests-to-live-ink.md#setup-11)) |
+| capturing, flying or popover | `play` again | restarts | `dismiss()` runs the first intro's `finished`; the first intro's deferred closures still run against the second |
+| flying | icon hidden by `settingsChanged` | unchanged | the popover still shows on the kept `button` |
 
 While an intro plays, `AppDelegate.applyLoginItem` (`AppDelegate.swift`) sets `loginItemAfterIntro`. The intro's `finished` clears it and calls `applyLoginItem()` again. A quit before then drops nothing: every later launch applies the setting.
 
@@ -202,10 +202,10 @@ While an intro plays, `AppDelegate.applyLoginItem` (`AppDelegate.swift`) sets `l
 
 **Late and concurrent answers**
 
-- A second `play` while one is up calls `dismiss()` and orders out the old panel, guard at `MenuBarIntro.swift`. The first intro's closures are not cancelled. ([setup-7](plausible-findings-requests-to-live-ink.md#setup-7))
+- A second `play` while one is up calls `dismiss()` and orders out the old panel, guard at `MenuBarIntro.swift`. The first intro's closures are not cancelled.
 - The capture races its 250 ms limit through `Gate`, guard.
 - The popover timer, monitors and shortcut observer are removed together in `closePopover`.
-- `canSee` is checked once, when setup closes (`AppDelegate.swift`). ([setup-11](plausible-findings-requests-to-live-ink.md#setup-11))
+- `canSee` is checked once, when setup closes (`AppDelegate.swift`).
 
 ### Accessibility.request (implicit)
 
@@ -221,8 +221,8 @@ Raises macOS's Accessibility alert from a button press and brings the asking win
 |---|---|---|---|
 | alert up | `request` | unchanged | `bringForward(alert)`, no new Task |
 | no alert yet | `request` | Task started | `trusted(prompt: true)`; waits up to 1.5 s for the alert; if it came, waits until it is gone; else opens the pane |
-| alert already up but not yet seen | `request` | second Task | a second prompt and Task start ([setup-5](plausible-findings-requests-to-live-ink.md#setup-5)) |
-| already trusted | `request` | Task started | no alert appears, the wait times out, and System Settings opens ([setup-6](plausible-findings-requests-to-live-ink.md#setup-6)) |
+| alert already up but not yet seen | `request` | second Task | a second prompt and Task start |
+| already trusted | `request` | Task started | no alert appears, the wait times out, and System Settings opens |
 | Task, after alert or pane | System Settings in front | waits | polls every 250 ms for trust or System Settings quitting |
 | Task end | not trusted and `asking` visible | — | `makeKeyAndOrderFront` on the asking window |
 
@@ -230,8 +230,8 @@ A grant is left to each window's own poll: `SetupModel.look` 0.5 s, `SettingsVie
 
 **Invariants**
 
-- One alert at a time. Checked by: the guard at `SettingsWindow.swift`, which only sees an alert already on screen ([setup-5](plausible-findings-requests-to-live-ink.md#setup-5)).
-- No pane opens for a permission already granted. Checked by: nothing (`ScreenRecording.request` has this guard at `ScreenRecording.swift`; this one does not) ([setup-6](plausible-findings-requests-to-live-ink.md#setup-6)).
+- One alert at a time. Checked by: the guard at `SettingsWindow.swift`, which only sees an alert already on screen.
+- No pane opens for a permission already granted. Checked by: nothing (`ScreenRecording.request` has this guard at `ScreenRecording.swift`; this one does not).
 
 **Late and concurrent answers**
 

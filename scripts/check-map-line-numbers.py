@@ -11,9 +11,7 @@ alone in parentheses (`guard (854)`, `(77-83)`). A colon between two numbers, as
 ratio, is not read. A count written the same way, such as `batch (30)`, is read as a citation too:
 write `30 cards` instead.
 
-`DATED` names the files that cite lines on purpose, each with why: the findings and the issues
-cite lines at the commit `findings.md` names. A file there that no longer exists fails too, so the
-list stays true. `scripts/build.sh --test` runs this before the build. Pass a repository folder
+`scripts/build.sh --test` runs this before the build. Pass a repository folder
 to check another checkout. Exit status 1 lists each problem as `file:line: ...`.
 """
 import pathlib
@@ -31,13 +29,6 @@ LINE_NUMBER = re.compile(
     r"|\(\d{2,}(?:-\d+)?[):]"
 )
 
-DATED = {
-    "findings.md": "cites lines at commit 358d988 unless a finding names another, as its opening says",
-    "issues.md": "each issue cites the lines of the finding it fixes, at that finding's commit",
-}
-DATED_PATTERN = "plausible-findings-*.md"
-DATED_PATTERN_WHY = "plausible findings cite lines at the commit findings.md names"
-
 
 def line_numbers(text):
     """`(line, citation)` for each line-number citation in a map."""
@@ -49,20 +40,13 @@ def line_numbers(text):
 def main():
     repo = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else HERE.parent)
     folder = repo / MAPS
-    dated = set(DATED) | {path.name for path in folder.glob(DATED_PATTERN)}
     problems, maps = [], 0
     for path in sorted(folder.glob("*.md")):
-        if path.name in dated:
-            continue
         maps += 1
         for line, citation in line_numbers(path.read_text()):
             problems.append(f"{path.relative_to(repo)}:{line}: `{citation}` is a line number, and a map "
                             "names a symbol and its file only, because line numbers drift; name the "
                             "function, type or test instead")
-    for name in sorted(DATED):
-        if not (folder / name).exists():
-            problems.append(f"scripts/check-map-line-numbers.py: {MAPS}/{name} may cite lines but does "
-                            "not exist; take it out of DATED")
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:

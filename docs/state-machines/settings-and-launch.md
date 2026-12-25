@@ -42,7 +42,7 @@ Bootstrap (`Settings.bootstrap`, `SettingsFile.swift`): `loaded` (a failed fill-
 
 - Nothing is written while read-only; no value is clamped silently; a conflict is logged for exactly the keys both sides changed; every edit survives or loses to a logged file conflict. Checked by: `SettingsSyncRandomTests.testRandomSequencesKeepTheInvariants`.
 - A failed `write` is logged and a later reload keeps the app's change. Checked by: `testAFailedWriteIsLoggedAndALaterReloadKeepsTheAppsChange`.
-- The directory watch is lost when the folder is replaced: `directorySource` is made once with mask `.write` (`Settings.swift`) ([setup-15](plausible-findings-requests-to-live-ink.md#setup-15)).
+- The directory watch is lost when the folder is replaced: `directorySource` is made once with mask `.write` (`Settings.swift`).
 
 **Late and concurrent answers**
 
@@ -68,13 +68,13 @@ Keeps Apple's `com.apple.screencapture` defaults the way Vignette needs them: it
 | launch | `reconcileApple()` (`AppDelegate.swift`, before the watcher) | — | `show-thumbnail` forced to `data.appleThumbnail`; `followAppleLocation()` once; observers installed for `location` and `target` |
 | running | Apple's `location` changes (KVO, async to main) | `screenshotsFolder` follows | `followAppleLocation` re-reads Apple's value; no-op when it equals `data.screenshotsFolder` (`samePath`) |
 | running | Apple's `target` changes (KVO, async to main) | `appleTarget` follows | logs it |
-| running | Apple's `show-thumbnail` turned on | unchanged | no observer, so it stays on until the next launch ([setup-9](plausible-findings-requests-to-live-ink.md#setup-9)) |
+| running | Apple's `show-thumbnail` turned on | unchanged | no observer, so it stays on until the next launch |
 | running | a Vignette setting changes (`apply` with `pushApple`) | — | `pushToApple` writes only changed keys |
 | quit | `handBackAppleThumbnail()` (`AppDelegate+Quit.swift`) | — | `show-thumbnail = true` only when Vignette had it off, Apple showed it before, and no other instance of this bundle id runs |
 
 **Invariants**
 
-- Apple's thumbnail is off while Vignette runs. Checked by: only at launch (`Settings.swift`) ([setup-9](plausible-findings-requests-to-live-ink.md#setup-9)).
+- Apple's thumbnail is off while Vignette runs. Checked by: only at launch (`Settings.swift`).
 - Vignette's own write to `location` coming back is ignored. Checked by: `samePath` in `followAppleLocation`.
 
 **Late and concurrent answers**
@@ -143,12 +143,12 @@ Runs from `main` before settings exist, when the app starts from a disk image.
 | otherwise | launch | alert | offer to move |
 | alert | Quit | exits | — |
 | alert | Move | exits | copy to a staging folder, clear quarantine, trash an older copy, move into place, reopen as a new instance (waits up to 10 s) |
-| Move | the final move throws | exits with code 1 | failure alert; the older copy is already in the Trash ([setup-13](plausible-findings-requests-to-live-ink.md#setup-13)) |
+| Move | the final move throws | exits with code 1 | failure alert; the older copy is already in the Trash |
 | moved copy running | launch | — | ejects the image, up to 10 attempts 0.5 s apart |
 
 **Invariants**
 
-- The installed app survives a failed move. Checked by: nothing; the older copy is trashed before the move (`AppLocation.swift`) ([setup-13](plausible-findings-requests-to-live-ink.md#setup-13)).
+- The installed app survives a failed move. Checked by: nothing; the older copy is trashed before the move (`AppLocation.swift`).
 
 ### Launch sequence (implicit, ordered)
 
@@ -171,7 +171,7 @@ The order of `applicationDidFinishLaunching`. Order that matters:
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | `watcherWaitsForSetup` | first launch, protected folder | — | no watcher until setup's Allow…, Continue or close, or the folder changes to one macOS doesn't protect; `askForFolder` is the only place that clears it |
-| `watcherWaitsForSetup` false | `settingsChanged` with a folder in a protected area (`ScreenshotWatcher.protectedArea`) | watcher started | macOS's prompt appears with no row in setup to explain it ([setup-14](plausible-findings-requests-to-live-ink.md#setup-14)) |
+| `watcherWaitsForSetup` false | `settingsChanged` with a folder in a protected area (`ScreenshotWatcher.protectedArea`) | watcher started | macOS's prompt appears with no row in setup to explain it |
 | gate closed | `application(_:open:)` | command held | logs `[url]` |
 | gate closed | `launchGate.open()`, after `[app] ready` | gate open | held commands run in arrival order, each logging `[url] waited for setup`; one arriving meanwhile goes behind them |
 | gate open | `application(_:open:)` | — | command runs at once |
@@ -179,7 +179,7 @@ The order of `applicationDidFinishLaunching`. Order that matters:
 **Invariants**
 
 - No URL command runs before launch has wired what it runs on. Checked by: `launchGate.open()` being the last line of `applicationDidFinishLaunching`; the gate's order by its test.
-- A first launch with a protected folder starts no watcher until setup asks. Checked by: `watcherWaitsForSetup`, cleared only in `askForFolder` (`AppDelegate.swift`); a later folder change bypasses it ([setup-14](plausible-findings-requests-to-live-ink.md#setup-14)).
+- A first launch with a protected folder starts no watcher until setup asks. Checked by: `watcherWaitsForSetup`, cleared only in `askForFolder` (`AppDelegate.swift`); a later folder change bypasses it.
 
 ### Hotkey press and hold pair (implicit)
 
@@ -198,14 +198,14 @@ A stitch request composes off the main thread, then `finishStitch` runs on main:
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | composing | pieces gone | — | `ThumbnailController.stitched` returns false (`ThumbnailController.swift`); `showCopied` is used |
-| composing | two stitches finish in the same second | two files | **(fixed)** `writeStitch` asks `Commands.destination` for a free name, so the second gets a counter, and writes with `.withoutOverwriting` ([setup-8](plausible-findings-requests-to-live-ink.md#setup-8)) |
+| composing | two stitches finish in the same second | two files | `writeStitch` asks `Commands.destination` for a free name, so the second gets a counter, and writes with `.withoutOverwriting` |
 
 **Invariants**
 
-- Each stitch gets its own file. Checked by: `FolderWritesStitchTests.testAStitchWhoseNameIsTakenGetsACounterAndLeavesTheFirstAlone` ([setup-8](plausible-findings-requests-to-live-ink.md#setup-8)).
+- Each stitch gets its own file. Checked by: `FolderWritesStitchTests.testAStitchWhoseNameIsTakenGetsACounterAndLeavesTheFirstAlone`.
 
 ### Setup Lab and Intro Lab (debug)
 
 Owner: `SetupLab.swift`, `IntroLab.swift`. Tests: none.
 
-Debug windows that run setup and the intro without recording anything. Each Setup Lab `Run` holds its own controller and `closing`; the lab keeps the `current` run and the `replaced` ones. Its `answerLater` guard compares the override with the value it was asked from (`SetupLab.swift`). The Intro Lab uses a stand-in window with 0.4 s and 0.6 s delays. Both share the app's single `MenuBarIntro`, so they can meet its second-play case ([setup-7](plausible-findings-requests-to-live-ink.md#setup-7)).
+Debug windows that run setup and the intro without recording anything. Each Setup Lab `Run` holds its own controller and `closing`; the lab keeps the `current` run and the `replaced` ones. Its `answerLater` guard compares the override with the value it was asked from (`SetupLab.swift`). The Intro Lab uses a stand-in window with 0.4 s and 0.6 s delays. Both share the app's single `MenuBarIntro`, so they can meet its second-play case.

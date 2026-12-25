@@ -27,9 +27,9 @@ The view owns the timers, the text view being typed, and the hand-over to the ho
 | Typing | text view resigns to another responder | Typing or Open | `onResign` sends `.typingEnded` only if `typingField === field`. |
 | Lingering | text drawn or mark gone | Open | `dropLingering` (`onTextDrawn`, `refresh`). |
 | Open | zoom or size step | Open | `pictureMoved` sets `zoomMoving`, re-arms `restTimer`, and re-hovers through `zoomChanged` (`pointerOverMovedPicture`: a move, or an exit once the pointer is off the view or over another window; none during a gesture or with a button down). At rest, `zoomCameToRest` only redraws texts. |
-| Open | `applyTweaks` | Open | `.tweaksChanged` then `.rescaled`. Typing and lingering fields are restyled, with no check for a composition. ([editor-3](plausible-findings-run-to-toolbar.md#editor-3)) |
-| Typing | Cmd+Z | Typing | `performKeyEquivalent` takes it before `typingKey`'s composition check; `walk` reaches `step`, which calls `field.undo.undo()` when `canUndo`. ([editor-4](plausible-findings-run-to-toolbar.md#editor-4)) |
-| Typing | text view `onChange` | Typing | Sends `.typingChanged` with no check that the field is still `typingField`. ([editor-5](plausible-findings-run-to-toolbar.md#editor-5)) |
+| Open | `applyTweaks` | Open | `.tweaksChanged` then `.rescaled`. Typing and lingering fields are restyled, with no check for a composition. |
+| Typing | Cmd+Z | Typing | `performKeyEquivalent` takes it before `typingKey`'s composition check; `walk` reaches `step`, which calls `field.undo.undo()` when `canUndo`. |
+| Typing | text view `onChange` | Typing | Sends `.typingChanged` with no check that the field is still `typingField`. |
 
 **Invariants**
 
@@ -61,7 +61,7 @@ Each text mark's words are drawn off the main thread into a bitmap and shown on 
 |---|---|---|---|
 | no `pending`, `want != drawn` | `show` calls `schedule` | `pending = (part, target)` | Draw queued on `queue`. |
 | `pending` | queue turn | draw runs, or is skipped | Skipped when `wanted` no longer holds the target. Else a scaled copy of the bitmap on screen when only a smaller one is wanted, else a `recent` cache hit, else a full draw. |
-| `pending` | draw arrives (`arrived`) | `pending = nil` | Dropped when parked, the record is gone, or the identity differs. Else the bitmap is stored only if `target == wantWhole` or `wantDetail`; then `update` and `schedule` the next. A draw that returned nil is recorded as drawn. ([editor-8](plausible-findings-run-to-toolbar.md#editor-8)) |
+| `pending` | draw arrives (`arrived`) | `pending = nil` | Dropped when parked, the record is gone, or the identity differs. Else the bitmap is stored only if `target == wantWhole` or `wantDetail`; then `update` and `schedule` the next. A draw that returned nil is recorded as drawn. |
 | any | `park` | parked | `isParked = true`, `wanted = []`, `pending = nil`. No bitmap arrives after. `show` is a no-op after. |
 | any | `clear` | cleared | `park`, then all layers and records dropped. |
 | mark renamed by a reload | `show` calls `renamed` | record under the new id | `pending = nil`, so the old draw's answer finds no record at `texts[old]` and is dropped. |
@@ -71,7 +71,7 @@ Each text mark's words are drawn off the main thread into a bitmap and shown on 
 **Invariants**
 
 - A draw's bitmap is shown only if its text still wants exactly that target. Checked by: `EditorViewTests.testABitmapThatArrivesAfterItsTextMovedIsNotShown`, `testNoBitmapIsShownAfterParkOrOnAnotherImage`.
-- `drawn != nil` implies the whole layer shows that target. Checked by: nothing; a failed draw breaks it. ([editor-8](plausible-findings-run-to-toolbar.md#editor-8))
+- `drawn != nil` implies the whole layer shows that target. Checked by: nothing; a failed draw breaks it.
 
 ### Drawings (implicit, per screenshot key)
 
@@ -91,7 +91,7 @@ Owner: `Drawings.swift` and `Drawings+AgentMarks.swift`; files in `DrawingStore.
 | any | `keepMessage(words, for: d, history:)` | the file's marks as stored, its message `words`, the editor's `history` | `DrawingStore.writeMessage`, which ends the history at `d`'s marks and pins; while the stored ones lag them, a read drops the history. With no stored file, words go in one with no marks or pins; a file with no marks, pins, piece numbers or words is removed. `messages` follows, `changedAt` set; no `revisions` change and no `onChange`. Refused when the screenshot file is gone and `words` is not empty. |
 | key in `keys` or `messages` | `remove` | no file | Only if `changedAt <= observedAt`. Removes the file, `changed(key, nil)`. |
 | key in `keys` or `messages` | `sweep` | no file | Only with an inventory observed from `sweepsFrom` on that confirms absence, `changedAt <= observedAt`, and no `restored` entry. |
-| key in `keys` or `messages`, or editor open | `rename(old, new)` | stored under `new` | Store rewrites under `new`, message included; then `open?.rekey`; `onChange(old, nil)`, `onChange(new, d)` when a drawing moved, stored or open. If the store throws, returns before `rekey`, and the open editor keeps the old key, so its later writes are refused. ([editor-2](plausible-findings-run-to-toolbar.md#editor-2)) Then `revisions[old] = nil`, which reads as 0 again. ([editor-9](plausible-findings-run-to-toolbar.md#editor-9)) |
+| key in `keys` or `messages`, or editor open | `rename(old, new)` | stored under `new` | Store rewrites under `new`, message included; then `open?.rekey`; `onChange(old, nil)`, `onChange(new, d)` when a drawing moved, stored or open. If the store throws, returns before `rekey`, and the open editor keeps the old key, so its later writes are refused. Then `revisions[old] = nil`, which reads as 0 again. |
 | editor open for key | `add` | stored, open drawing joined | `open.join` takes the marks and `AgentPin.Join`. The same pin changes supply the drawing and undo step. A refused write throws `writeFailed`. |
 | no editor | `add` | stored, its history one step longer | Read the stored drawing (or a new one) and its history, append the marks, take the pins (`Drawing.taking`), record one `agentMarks` step holding both, `write(.., history:, "built")`. Checked by: `testAgentsMarksJoinTheStoredDrawing`. |
 | any | `load(keys)` | — | Records `revisions` now; reads on `loads`; on the main thread, drops each key whose revision changed. |
@@ -105,7 +105,7 @@ Owner: `Drawings.swift` and `Drawings+AgentMarks.swift`; files in `DrawingStore.
 - `keys` mirrors the files with marks, pins or piece numbers that this build can read, and `messages` those with a message: the launch scan, then every write and remove. Checked by: `DrawingFileTests.testKeysListTheDrawingsThisBuildCanRead`, `testAMessageIsKeptBesideTheMarksAndWithoutThem`, `DrawingMessageTests.testAMessageFollowsARenameAndGoesWithItsScreenshot`.
 - The open editor's drawing wins over the stored one for `current(of:)`. Checked by: `testTheDrawingNowIsTheOpenOneOverTheStoredOne`.
 - A load never answers older than a write. Checked by: `testALoadThatBeganBeforeAWriteDoesNotAnswer`.
-- A rename moves the stored file and the open drawing. Checked by: `testARenamedScreenshotKeepsItsDrawingUnderTheNewKey`, `testTheOpenDrawingFollowsARenameAndItsLaterWritesLandUnderTheNewKey`. A failing store is not tested. ([editor-2](plausible-findings-run-to-toolbar.md#editor-2))
+- A rename moves the stored file and the open drawing. Checked by: `testARenamedScreenshotKeepsItsDrawingUnderTheNewKey`, `testTheOpenDrawingFollowsARenameAndItsLaterWritesLandUnderTheNewKey`. A failing store is not tested.
 - One write per agent push. Checked by: `testAPushToTheOpenDrawingWritesWhatTheJoinAnswersOnce`.
 - A file from a newer build is never written or removed (`DrawingStore.swift`). Checked by: `testANewerVersionIsReadAsNoDrawingAndNeverOverwritten`.
 - A read never moves a file; only the launch scan does (`DrawingStore.swift`). Checked by: `testAFileThatDoesNotParseIsSetAsideByTheLaunchScanOnly`.
@@ -138,7 +138,7 @@ Done, Cmd+C, Copy on a card and a card drag render a drawing to a PNG on one ser
 | pending | job runs | finished | Reads the screenshot file now, so a trash or rename before this fails as `unreadableImage`; the card says Not copied. |
 | clipboard promised | paste before finish | waits | `RenderingProvider` waits up to 5 s on the main thread (`Clipboard.swift`); gives nothing if the rendering failed. |
 | clipboard promised | rendering fails | clipboard cleared, or kept | Cleared only if `changeCount` is unchanged (`Clipboard.swift`). |
-| dragged item | rendering fails | path text stays | Only logged ("the drop gets no image for it", `DragItems.swift`). The string set at `Clipboard.swift` stays on the item. ([editor-6](plausible-findings-run-to-toolbar.md#editor-6)) |
+| dragged item | rendering fails | path text stays | Only logged ("the drop gets no image for it", `DragItems.swift`). The string set at `Clipboard.swift` stays on the item. |
 | Copy on a card | every rendering done | answered | `finishCopyAnnotated` logs `[copy-annotated] ok files=…` and the cards say Copied, or it logs an error line and each failed card says Not copied. The clipboard was written at the press. |
 
 **Invariants**

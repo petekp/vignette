@@ -39,7 +39,7 @@ final class ScreenshotRequests {
     /// Cancellation takes effect in memory even when its record cannot yet be written.
     private var pendingCleanupWrites: Set<String> = []
     private var clearedFolders: ClearedRequestFolders
-    private var sendGrace = SendGrace()
+    private(set) var sendGrace = SendGrace()
     /// The requests not handed over yet whose session's turn a note will read (`send`'s `watchingTurn`).
     private var watchedTurns: Set<String> = []
     /// The requests whose line a session's queue holds, by request id, until the session takes it.
@@ -287,14 +287,16 @@ final class ScreenshotRequests {
 
     private func submit(_ record: Record, line: String) {
         let id = record.id
-        let noClient = handOver(record, line: line, detail: "Vignette handed the line over and has no answer yet") { outcome in
+        let unsent = handOver(record, line: line, detail: "Vignette handed the line over and has no answer yet") { outcome in
             DispatchQueue.main.async { MainActor.assumeIsolated { self.finishSubmission(id, outcome) } }
         }
-        if let noClient { finishSubmission(id, noClient) }
+        if let unsent, let failed = recordOutcome(unsent, for: id) {
+            DispatchQueue.main.async { self.callbacks.delivered(failed, unsent) }
+        }
     }
 
-    /// Asks the record's client to take `line`, off the main thread, and answers `completion` there.
-    /// Answers the outcome at once, and never calls `completion`, when the line does not go.
+    /// Hands `line` to the record's client off the main thread, where `completion` runs, or returns
+    /// why it did not go.
     private func handOver(_ record: Record, line: String, detail: String,
                           completion: @escaping @Sendable (SubmissionOutcome) -> Void) -> SubmissionOutcome? {
         let watchingTurn = watchedTurns.remove(record.id) != nil
@@ -374,14 +376,6 @@ final class ScreenshotRequests {
         run(effects)
         return cancelled
     }
-
-    /// The deadline, in `now`'s clock, and length of a send still in its grace; nil once it was
-    /// handed over, cancelled, or had none.
-    func grace(of request: String) -> SendNotice.Grace? {
-        sendGrace.wait(of: request).map { SendNotice.Grace(deadline: $0.deadline, length: $0.length) }
-    }
-
-    var requestsInGrace: [String] { Array(sendGrace.waiting.keys) }
 
     /// Quit: hands every waiting send to its client now and waits up to `limit` for the answers,
     /// since quitting is not a retraction and the process ends right after. Records what came back
