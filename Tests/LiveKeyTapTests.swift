@@ -1,7 +1,9 @@
 import AppKit
 import XCTest
 
+@MainActor
 final class LiveKeyTapTests: XCTestCase {
+    private let unused = UnusedFieldKeys()
     private let everyKey: [(name: String, code: UInt32)] = [
         ("h", 4), ("space", 49), ("return", 36), ("tab", 48), ("delete", 51), ("left", 123), ("right", 124), ("down", 125), ("up", 126),
         ("dead circumflex on a French keyboard", 33), ("keypad enter", 76), ("escape", 53),
@@ -12,7 +14,7 @@ final class LiveKeyTapTests: XCTestCase {
     private func eachChord(_ check: (LiveInkChord, FieldKeys, _ first: NSEvent.ModifierFlags, _ second: NSEvent.ModifierFlags) -> Void) {
         for choice in LiveInkChord.allCases {
             let flags = choice.keys.map(\.flag)
-            check(choice, FieldKeys(chord: choice.flags), flags[0], flags[1])
+            check(choice, FieldKeys(chord: choice.flags, unused: unused), flags[0], flags[1])
         }
     }
 
@@ -121,7 +123,7 @@ final class LiveKeyTapTests: XCTestCase {
         }
         for choice in LiveInkChord.allCases {
             for code: UInt32 in [0, 4, 12, 14, 49] {
-                let flags = try XCTUnwrap(FieldKeys(chord: choice.flags).flags(for: code, with: choice.flags))
+                let flags = try XCTUnwrap(FieldKeys(chord: choice.flags, unused: unused).flags(for: code, with: choice.flags))
                 XCTAssertEqual(try typed(code, flags), try typed(code, []), choice.glyphs)
                 XCTAssertNotEqual(try typed(code, flags), "", choice.glyphs)
             }
@@ -170,7 +172,7 @@ final class LiveKeyTapTests: XCTestCase {
             }
             var letGo = field
             letGo.flagsChanged([])
-            for flags in [NSEvent.ModifierFlags(), .shift, .option, .command, choice.flags] {
+            for flags in [NSEvent.ModifierFlags(), .shift, .option, .command] {
                 for key in keys where !(key.name == "tab" && flags.contains(.command)) {
                     XCTAssertEqual(letGo.beforeField(key.code, with: flags), .waits(flags), "\(choice.glyphs) \(key.name)")
                 }
@@ -186,6 +188,24 @@ final class LiveKeyTapTests: XCTestCase {
                 let flags = choice.flags.union(other)
                 for key in everyKey { XCTAssertEqual(field.beforeField(key.code, with: flags), .goesOn(flags), "\(choice.glyphs) \(key.name)") }
             }
+        }
+    }
+
+    func testAKeyTheFieldHasNoUseForGoesOnAtOnceAsItWasPressed() {
+        let f5: UInt32 = 96, f6: UInt32 = 97, left: UInt32 = 123, space: UInt32 = 49, one: UInt32 = 18, h: UInt32 = 4
+        eachChord { choice, field, _, _ in
+            var letGo = field
+            letGo.flagsChanged([])
+            for key in [f5, f6] {
+                XCTAssertEqual(field.beforeField(key, with: choice.flags), .goesOn(choice.flags), choice.glyphs)
+                for flags in [NSEvent.ModifierFlags(), .function, .shift, .option, .control] {
+                    XCTAssertEqual(letGo.beforeField(key, with: flags), .goesOn(flags), "\(choice.glyphs) \(key)")
+                }
+            }
+            for key in [left, space, one] { XCTAssertEqual(letGo.beforeField(key, with: .control), .goesOn(.control), "\(choice.glyphs) \(key)") }
+            XCTAssertEqual(letGo.beforeField(h, with: [.control, .option]), .goesOn([.control, .option]), choice.glyphs)
+            for key in [left, space, one, h] { XCTAssertEqual(letGo.beforeField(key, with: []), .waits([]), "\(choice.glyphs) \(key)") }
+            XCTAssertEqual(letGo.beforeField(h, with: .control), .waits(.control), "\(choice.glyphs) deletes")
         }
     }
 
@@ -290,7 +310,6 @@ final class LiveKeyTapTests: XCTestCase {
         XCTAssertTrue(waiting.followsKeysGoingBack(), "the field had no use for a key")
     }
 
-    @MainActor
     func testWhatTheTapsHandOverRunsInOrderAndAMenuOpenedFromItHoldsUpNothing() {
         let closed = expectation(description: "the menu closed")
         var order: [String] = [], queueRan = false
@@ -308,23 +327,6 @@ final class LiveKeyTapTests: XCTestCase {
         XCTAssertEqual(order, ["press", "release", "chord let go"])
     }
 
-    func testAKeyGivenBackThatReachesVignetteGoesOnToTheAppInFrontAndTheKeyBehindItStays() throws {
-        func key(_ code: CGKeyCode, _ mark: LiveKeyTap.Mark?) throws -> NSEvent {
-            let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
-            mark?.put(on: event)
-            return try XCTUnwrap(NSEvent(cgEvent: event))
-        }
-        var posted: [String] = []
-        func goesOn(_ event: NSEvent, to app: pid_t?) -> Bool {
-            LiveKeyTap.passOn(event, to: app) { posted.append("\($0.getIntegerValueField(.keyboardEventKeycode)) to \($1)") }
-        }
-        XCTAssertTrue(goesOn(try key(96, .forAppInFront), to: 7))
-        XCTAssertFalse(goesOn(try key(4, .behindKeysGoingBack), to: 7), "typed for the comment while F5 went back")
-        XCTAssertFalse(goesOn(try key(4, nil), to: 7))
-        XCTAssertFalse(goesOn(try key(96, .forAppInFront), to: nil), "Vignette is in front")
-        XCTAssertEqual(posted, ["96 to 7"])
-    }
-
     func testCommandTabNeverWaits() {
         eachChord { choice, field, _, _ in
             var letGo = field
@@ -336,7 +338,6 @@ final class LiveKeyTapTests: XCTestCase {
         }
     }
 
-    @MainActor
     func testKeysTheFieldCannotTakeAreAddedToThePinsWords() throws {
         func key(_ code: CGKeyCode, _ flags: NSEvent.ModifierFlags = [], isDown: Bool = true) throws -> WaitingKey {
             WaitingKey(event: try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)), isDown: isDown, fieldFlags: flags)
@@ -345,12 +346,6 @@ final class LiveKeyTapTests: XCTestCase {
         let keys = try [key(4), key(4, isDown: false), key(49), key(0), key(51), key(1), key(36), key(125), key(9, .command)]
         XCTAssertEqual(WaitingKey.words("ok ", thenTyping: keys), try "ok " + letter(4) + letter(49) + letter(1))
         XCTAssertEqual(WaitingKey.words("", thenTyping: [try key(51)]), "")
-
-        let mixed = try [key(4), key(123, .control), key(4, isDown: false), key(123, isDown: false), key(96), key(1), key(96, isDown: false), key(125)]
-        let (forComment, others) = WaitingKey.split(mixed)
-        func codes(_ keys: [WaitingKey]) -> [Int64] { keys.map { $0.event.getIntegerValueField(.keyboardEventKeycode) } }
-        XCTAssertEqual(codes(forComment), [4, 4, 1, 125])
-        XCTAssertEqual(codes(others), [123, 123, 96, 96])
     }
 
     func testKeysGoBackOnceTheyHaveWaitedTheLimitWithTheButtonUp() {

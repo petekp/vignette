@@ -74,7 +74,10 @@ final class LiveNoteReturnTests: XCTestCase {
             (18, .maskControl, "Control-1"), (0, [.maskControl, .maskAlternate], "Control-Option-A"),
             (96, .maskSecondaryFn, "F5"), (103, [.maskSecondaryFn, .maskShift], "Shift-F11"),
         ]
-        for (code, flags, name) in othersKeys { XCTAssertFalse(take(try key(code, flags)), "\(name) is the system's or another app's") }
+        let unused = UnusedFieldKeys()
+        for (code, flags, name) in othersKeys {
+            XCTAssertTrue(unused.contains(UInt32(code), with: try key(code, flags).modifierFlags), "\(name) is the system's or another app's")
+        }
         XCTAssertEqual(note.content.field.stringValue, words)
 
         XCTAssertTrue(take(try key(14, .maskControl)), "Control-E goes to the end")

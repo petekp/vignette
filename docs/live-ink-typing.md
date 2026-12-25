@@ -10,17 +10,16 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
 
 ## Before the field has the keys
 
-- From a press on until the field it opens has the keys, every key waits, with the chord held or let go
+- From a press on until the field it opens has the keys, every key it has a use for waits, with the chord held or let go
   (`WaitingKeys`, a pure value). `LiveInkTap` starts the wait in its own callback, on the thread the two taps
   share, so a key right behind the press waits too. With no `LiveInkTap`, the overlay's press starts it.
 - Once the field has the keys, `typeWaitingKeys` types the waiting ones into it in order, without the chord's
   modifiers. A key typed meanwhile goes behind them. When none is left, the next key goes on by itself.
-- A waiting key the field has no use for is posted on in its turn, so the system and other apps get it: a function key,
-  or ⌃ with an arrow, Space, a digit or a letter that edits no text (`NSEvent.isForNoteField`). A key with ⌥ and no ⌃ stays the
+- A key the field has no use for never waits: a function key, or ⌃ with an arrow, Space, a digit or a letter that edits
+  no text (`UnusedFieldKeys`). It goes on at once, as it was pressed, to the app in front, which has the keys until the
+  field takes them. Posted later, it would come to the comment. So it can pass a key that waits and then goes back. A key with ⌥ and no ⌃ stays the
   comment's when it types something, so a dead key does, and so does ⌥Space, which types a space. A launcher on ⌥Space does not
-  open from a press made while keys wait. Posted so, a key that is no shortcut of macOS's or of a hotkey comes to the comment, which
-  has the keyboard by then. Vignette passes it on to the app in front (`LiveKeyTap.passOn`), unless Vignette is in front.
-  While the list of targets is up it is lost.
+  open from a press made while keys wait.
 - A press that comes while keys wait starts its own wait, and the earlier keys go to their own pin first: typed into
   its field when that has the keys, or added to its words while a menu still keeps the field from opening
   (`WaitingKey.words`). Down there opens the
@@ -29,7 +28,7 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
 - A menu that does not close would take the keys. They are added to the words of the comment open under it instead.
 - A press that opens no field, as one on a sent pin or on a reply, gives its keys to the field that has the keys,
   or back to the app in front. They go back as they were pressed, in order, posted at the session's taps and
-  marked so the tap passes them on. A key typed before the last of them has passed is posted behind them, with a mark of its own, since it is for whichever window has the keys. That ends
+  marked so the tap passes them on. A key typed before the last of them has passed is posted behind them. That ends
   the chord, as a shortcut's key does. The release of a key the field took, such as the Return that sent it, is dropped.
 - Keys wait up to `WaitingKeys.limit` after the button comes up, checked every 0.25 s on the tap's thread. The field
   opens over a menu only once the menu has closed, which takes up to about 1.3 s. After the limit the keys go back

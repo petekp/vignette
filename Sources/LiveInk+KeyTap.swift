@@ -88,12 +88,10 @@ extension LiveInk {
         }
     }
 
-    /// Adds what the waiting keys type to pin `id`'s words, since its field cannot take keys now. The ones no field
-    /// has a use for go back.
+    /// Adds what the waiting keys type to pin `id`'s words, since its field cannot take keys now.
     private func writeWaitingKeys(on id: Mark.ID) {
         guard let keyTap else { return }
-        let (keys, others) = WaitingKey.split(keyTap.endWait())
-        keyTap.giveBack(others)
+        let keys = keyTap.endWait()
         guard !keys.isEmpty else { return }
         let noteOnPin = notePlace?.anchor == id ? note : nil
         let words = WaitingKey.words(noteOnPin?.content.field.stringValue ?? pins.entry(id)?.words ?? "", thenTyping: keys)

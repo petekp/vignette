@@ -9,14 +9,16 @@ struct FieldKeys {
     private static let tabKey: UInt32 = 48
 
     private let chord: NSEvent.ModifierFlags
+    private let unused: UnusedFieldKeys
     /// The chord was let go: every key is left alone from then on.
     private(set) var isOver = false
     /// The hotkey that cancels the hold (`LiveInk.holdEscape`) takes Esc with the whole chord, not Esc alone.
     var escapeKeepsChord = true
     private var readUpSince: TimeInterval?
 
-    init(chord: NSEvent.ModifierFlags) {
+    init(chord: NSEvent.ModifierFlags, unused: UnusedFieldKeys) {
         self.chord = chord.intersection(HeldChord.modifiers)
+        self.unused = unused
     }
 
     /// The flags a key pressed, repeated or let go with `flags` goes on with, or nil to leave it alone.
@@ -41,7 +43,8 @@ struct FieldKeys {
 
     /// Esc takes back the press or the pin, so it goes on at once, with the modifiers its hotkey is held with. A
     /// key pressed with the chord and another modifier that is not Shift is a shortcut, and so is ⌘Tab, whose
-    /// switcher closes when ⌘ comes up.
+    /// switcher closes when ⌘ comes up. A key the field has no use for goes on as it was pressed, to the app in
+    /// front, which still has the keys.
     func beforeField(_ keyCode: UInt32, with flags: NSEvent.ModifierFlags) -> BeforeField {
         let held = flags.intersection(HeldChord.modifiers)
         let hasOtherModifier = !held.subtracting(chord).subtracting(.shift).isEmpty
@@ -52,7 +55,8 @@ struct FieldKeys {
         let commandIsTheChords = !isOver && chord.contains(.command)
         let switchesApp = keyCode == Self.tabKey && held.contains(.command) && !commandIsTheChords
         let isShortcut = switchesApp || !isOver && !held.isDisjoint(with: chord) && hasOtherModifier
-        return isShortcut ? .goesOn(flags) : .waits(self.flags(for: keyCode, with: flags) ?? flags)
+        let fieldFlags = self.flags(for: keyCode, with: flags) ?? flags
+        return isShortcut || unused.contains(keyCode, with: fieldFlags) ? .goesOn(flags) : .waits(fieldFlags)
     }
 
     /// The chord is down again.
@@ -84,7 +88,36 @@ struct FieldKeys {
     }
 }
 
-extension NSEvent {
+/// The keys the note's field has no use for, by key code. Read on the main thread, since the tap's thread cannot ask
+/// AppKit for a key's characters.
+struct UnusedFieldKeys {
+    private let alone: Set<UInt32>
+    private let withControl: Set<UInt32>
+
+    /// In the keyboard layout in use.
+    @MainActor init() {
+        func unused(with flags: NSEvent.ModifierFlags) -> Set<UInt32> {
+            Set((0..<128).filter { code in
+                guard let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: true) else { return false }
+                event.modifierFlags = flags
+                // A modifier's own code makes a flagsChanged event, which has no characters.
+                guard let key = NSEvent(cgEvent: event), key.type == .keyDown else { return false }
+                return !key.isForNoteField
+            })
+        }
+        alone = unused(with: [])
+        withControl = unused(with: .control)
+    }
+
+    /// Whether the field has no use for this key. A ⌘ key may be a shortcut of the field's or of Vignette's menu.
+    func contains(_ keyCode: UInt32, with flags: NSEvent.ModifierFlags) -> Bool {
+        guard !flags.contains(.command) else { return false }
+        guard flags.contains(.control) else { return alone.contains(keyCode) }
+        return flags.contains(.option) || withControl.contains(keyCode)
+    }
+}
+
+private extension NSEvent {
     /// The keys AppKit gives a character of its own that a text field, or the list opened from the note's, has a use for.
     private static let editingKeys: Set<Int> = [
         NSUpArrowFunctionKey, NSDownArrowFunctionKey, NSLeftArrowFunctionKey, NSRightArrowFunctionKey,
@@ -94,15 +127,13 @@ extension NSEvent {
     private static let controlLetters = "abdefhklnoptvy"
     private static let returnEnterAndDelete: Set<UInt16> = [36, 76, 51]
 
-    /// Whether this key, pressed without ⌘, is for the note's field: it types text or edits it. The others, such as F5
-    /// and ⌃←, are the system's or another app's. A dead key has no characters yet and is the field's.
+    /// Whether this key, pressed alone or with ⌃, is for the note's field: it types text or edits it. The others, such as
+    /// F5 and ⌃←, are the system's or another app's. A dead key has no characters yet and is the field's.
     var isForNoteField: Bool {
-        let held = modifierFlags.intersection(HeldChord.modifiers)
-        guard held.contains(.control) else {
+        guard modifierFlags.contains(.control) else {
             guard let scalar = characters?.unicodeScalars.first, WaitingKey.functionKeys.contains(scalar.value) else { return true }
             return Self.editingKeys.contains(Int(scalar.value))
         }
-        guard held.subtracting([.control, .shift]).isEmpty else { return false }
         let letter = charactersIgnoringModifiers?.lowercased() ?? ""
         return Self.returnEnterAndDelete.contains(keyCode) || !letter.isEmpty && Self.controlLetters.contains(letter)
     }

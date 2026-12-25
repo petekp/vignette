@@ -88,7 +88,8 @@ Keeps the keys typed after a press until the field it opens has the keys, and ta
 | field | the note is about to give the keys back, or before a wait: the note has no keys and no list up | passing | log |
 | passing, field | `LiveInkTap` takes a press, or the overlay does without it | waiting | `WaitingKeys.pressed`; on the tap's thread for the first |
 | waiting | another press | waiting | the earlier keys go into their own pin's field, or its words while a menu closes; the keys after it wait for it alone |
-| waiting | before a wait: no press under way, no menu closing, and the note has the keys | field, or passing with the chord up | `typeWaitingKeys`: the keys go into the field, in order, and one it has no use for goes back in its turn |
+| waiting | a key the field has no use for (`UnusedFieldKeys`) | waiting | it goes on at once, to the app in front |
+| waiting | before a wait: no press under way, no menu closing, and the note has the keys | field, or passing with the chord up | `typeWaitingKeys`: the keys go into the field, in order, and a ⌘ shortcut neither it nor Vignette has goes back in its turn |
 | waiting | before a wait: the same without the keys | passing | the keys go back to the app in front, and the chord is cut short; with a menu still open over a comment, they go into its words |
 | waiting | `WaitingKeys.limit` since the button came up | passing | the same, on the tap's thread |
 | waiting | Esc | passing | the keys go with the press or the pin |
@@ -100,7 +101,7 @@ Keeps the keys typed after a press until the field it opens has the keys, and ta
 
 **Invariants**
 
-- A key goes to one place, once, and in order: the field, the app in front, or nowhere with what Esc took back. Checked by: `testKeysWaitFromThePressUntilTheFieldHasTakenThemAllInOrder`, `testAPressThatOpensNoFieldGivesItsKeysBackOnce`, `testAKeyTypedWhileOthersGoBackFollowsThem`; nothing tests the callback.
+- A key goes to one place, once: the field, the app in front, or nowhere with what Esc took back. The field's keys keep their order, and so do the ones that go back. Checked by: `testKeysWaitFromThePressUntilTheFieldHasTakenThemAllInOrder`, `testAPressThatOpensNoFieldGivesItsKeysBackOnce`, `testAKeyTypedWhileOthersGoBackFollowsThem`; nothing tests the callback.
 - A repeat or a release goes where its press went. Checked by: `testTheRepeatsAndTheReleaseOfAKeyGoWhereItsPressWent`, `testTheReleaseOfAKeyTheFieldTookNeverGoesBackAlone`.
 - Once `FieldKeys.isOver`, no key is changed. Checked by: `testEveryKeyIsLeftAloneOnceTheChordIsLetGo`.
 
