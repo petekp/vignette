@@ -173,8 +173,8 @@ Derived states:
 - Inking never covers the stack or the annotator. Checked by: the `mayInk()` gate at `.began` and `standAside()` mid-ink.
 - A chord let go during a press keeps the overlays raised until the button is up. Checked by: `watchRelease`.
 - An unsent pin keeps its words with no field open. Checked by: `LivePinsTests`.
-- No frame shows two copies of a mark handed from a surface to its window. Checked by: `LiveMarksLayer.handOff`, nothing tests it.
-- A surface exists only while it has marks, is inking or holds the note. Checked by: `closeEmpty`.
+- Every frame shows a pin handed from a surface to its window. Checked by: `PinHandOff` ([live-ink-pins](live-ink-pins.md)).
+- A surface exists only while it has marks, is inking, holds the note or is handing a pin to its window. Checked by: `closeEmpty`.
 
 **Late and concurrent answers**
 

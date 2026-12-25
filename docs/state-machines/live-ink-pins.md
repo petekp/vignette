@@ -134,3 +134,26 @@ unsent pins, so a pin placed after another pin's window closed starts a new one,
 - Esc after a pin is placed over a menu, before its field opens: `dropWaitingPin` takes that pin off, and a field up on another pin stays. It ends the wait too, so the menu stays open, also when the chord is let go after it (`menusStayOpen`).
 - An answer that ended while a pin held its mark: `drop` puts the mark back only while `asks.isAnswer` still holds.
 - Return while the field has not moved to the newest pin yet, as a menu closes: `pressReturn` does nothing (`notePlace?.anchor == open`).
+
+### PinHandOff, a pin going from a surface to its window (implicit)
+
+Owner: `LiveInk+HandOff.swift` (`PinHandOff`, `handOff`, `follow`, `end`, `cancel`), `LiveMarksLayer.swift` (`handedOff`, `allButClear`). Tests: `LiveHandOffTests`.
+
+Started by `placePin` for an area the drag drew, and by `pinOverMenus`. Only the drawing is in two places, as `docs/live-ink-surfaces.md` says.
+
+**States**: `LiveInk.handOffs`, one per pin, with the refreshes `left`; per layer, `handedOff`.
+
+**Transitions**
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| none | `handOff` | handing off | the surface keeps its level, its drawing goes under the pointer field; the overlay's is `allButClear` |
+| handing off | a refresh | handing off | the surface's drawing moves with the window |
+| handing off | the sixth refresh, or the pin shows no more (window away, set aside) | none | the overlay's drawing shown and flushed, then the surface's taken off; `closeEmpty` |
+| handing off | the pin is on no window (Esc, clear), or live ink turns off | none | the surface's drawing fades out |
+| handing off | its window closed and the pin stays (`keepOnScreen`) | none | the surface takes its drawing back |
+
+**Invariants**
+
+- Every frame shows the pin. Meant by the order of the two commits in `end`; only a film can check it.
+- The pin counts once. Checked by: `marks` and `hit` never read the drawings.

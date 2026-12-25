@@ -20,6 +20,7 @@ extension LiveInkOverlay {
             layer = host
             wantsLayer = true
             host.contentsScale = scale
+            host.addSublayer(marksLayer.handedOffLayer)
             host.addSublayer(field.layer)
             marksLayer.anchorPoint = .zero
             host.addSublayer(marksLayer)
@@ -31,7 +32,9 @@ extension LiveInkOverlay {
             self.origin = origin
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            marksLayer.setAffineTransform(CGAffineTransform(translationX: -origin.x, y: -origin.y))
+            for layer in [marksLayer, marksLayer.handedOffLayer] {
+                layer.setAffineTransform(CGAffineTransform(translationX: -origin.x, y: -origin.y))
+            }
             field.layer.frame = bounds
             CATransaction.commit()
             marksLayer.placePopovers()
