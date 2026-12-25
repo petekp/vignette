@@ -113,6 +113,7 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(resigned), name: NSWindow.didResignKeyNotification, object: self)
 
         let motion = Settings.shared.motionScale
+        passOverInWindowScreenshots()
         alphaValue = 0
         reply.carry(self)
         orderFrontRegardless()

@@ -128,7 +128,7 @@ final class LiveVeil {
         screenshotWatch = LiveVeilScreenshotWatch { [weak self] in self?.goAtOnce(because: "a screenshot started") }
     }
 
-    /// Lifts the veil with no fade and closes every panel, so macOS's window picker finds none of them.
+    /// Lifts the veil with no fade and closes every panel, so no picture of an area or a window has the veil.
     func goAtOnce(because reason: String) {
         lift(because: reason)
         for (display, panel) in panels { retire(panel, of: display) }
@@ -247,6 +247,7 @@ final class LiveVeilPanel: NSPanel {
         content.wantsLayer = true
         contentView = content
         setFrame(screen.frame, display: false)
+        passOverInWindowScreenshots()
         orderFrontRegardless()
     }
 
