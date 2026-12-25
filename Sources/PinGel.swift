@@ -193,8 +193,8 @@ final class PinGel: CALayer, GelLayer {
     /// When `show` last drew shapes that changed with something else on screen.
     private var movedAt: CFTimeInterval = -.infinity
     /// How long the clock leaves the gel alone after `show` drew shapes that changed with something else
-    /// on screen. With both drawing during a zoom, the outline often showed another step than the picture's
-    /// (`docs/pin-zoom-jitter-2026-12-06.md`). A redraw the clock asks for meanwhile, such as for a
+    /// on screen. With both drawing during a zoom, the outline often showed another step than the picture's.
+    /// A redraw the clock asks for meanwhile, such as for a
     /// pointer move, waits for the hold to end. Other draws leave the clock lighting the gel each frame,
     /// so the light follows a pointer that moves on as an outline comes or goes.
     private static let clockHold: CFTimeInterval = 0.3

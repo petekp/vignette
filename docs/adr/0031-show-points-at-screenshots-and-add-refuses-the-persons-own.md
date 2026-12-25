@@ -2,8 +2,7 @@
 
 Status: accepted, 2026-11-25, and partly superseded by ADR 0033 (2026-11-26): `show` now joins its
 marks and pins to the drawing at once, and Keep and Clear are gone. Built: `AppDelegate+Show.swift`, `ThumbnailController+Show.swift`,
-`Shown.swift` and the refusal in `FolderWrites.add`. `docs/agent-single-out-api-2026-11-25.md` is
-the spec, with Pete's answers to its open choices.
+`Shown.swift` and the refusal in `FolderWrites.add`.
 
 An agent needed a way to point the person at screenshots they already have. The only command that
 could bring one to the corner was `add`. Given a file inside the screenshots folder, `add`

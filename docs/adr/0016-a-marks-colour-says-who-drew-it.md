@@ -10,5 +10,6 @@ reader could not tell that the difference meant nothing.
 - A palette the person picks from.
 - A hue picked for each mark from the background behind it.
 - Violet for agents, and blue, which is too close to the selection outline.
+- Each agent's brand colour, as its pins use. White words on Claude's orange are about 3 to 1, and the orange is close to the person's red.
 
-Sources: `docs/mark-colour-2026-09-29.md`, commit 72695f0.
+Sources: commit 72695f0.

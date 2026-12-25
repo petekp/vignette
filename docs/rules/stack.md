@@ -12,7 +12,7 @@
   and ask again off the main thread (`StackAreaReader`). `CGWindowListCopyWindowInfo` reports the Dock's window as the whole
   screen on macOS 15. Untrusted for Accessibility, the Dock is taken to span the whole edge.
   `annotatorRoom` and `annotationFrame` keep reading `visibleFrame`: the annotator must not go
-  under the Dock. `docs/stack-dock-2026-09-18.md` has the numbers.
+  under the Dock.
 - A presentation keeps to one screen, and `ThumbnailController` pins that screen's display number
   (`pinnedDisplay`), never its `NSScreen`. AppKit makes new `NSScreen` objects when the screens
   change, a Dock that moves or hides included, and an old object keeps the visible frame it had.
@@ -72,9 +72,9 @@
   otherwise, and `Drawing.draw` draws it into the piece's pixels as Done does, off the main thread.
   A piece is sized and drawn as displayed, turned or mirrored by its file's orientation flag as the
   editor shows it (`PixelSize(imageAt:)`, `kCGImageSourceCreateThumbnailWithTransform`), so its
-  drawing and pins land on the pixels they were made on.
-  Its pins become the stitch's live pins (`docs/rules/editor-and-drawings.md`). `docs/stitch-2026-09-17.md` has the numbers;
-  separate images are better when the model has to read the text.
+  drawing and pins land on the pixels they were made on. A piece's marks are not copied into the stitch's drawing as its pins are: a stroke is a fixed number of points, so a mark copied from a scaled-down piece would look thicker than it did.
+  Its pins become the stitch's live pins (`docs/rules/editor-and-drawings.md`). Separate images are better when the model has to read the text: three 1760 x 1080
+  screenshots stitched reach a standard-tier reader at 45% of their size.
 - A sideways two-finger swipe over the corner moves the column with the fingers, and a release
   toward the screen's edge closes it (`StackSwipe`, a pure value, tested in
   `Tests/StackSwipeTests.swift`; `StackSwipeDriver` runs it). Each gesture locks to one axis once it
@@ -106,7 +106,7 @@
   closing Vignette leaves the screen as Vignette found it. `FocusReturn` follows every activation
   of a regular app other than Vignette and System Settings. It does not judge how that app came
   forward, by the person's hand or on its own: macOS does not say, and a wrong guess sends the
-  person to an app they had left (`docs/focus-return-codex-2026-11-18.md`). Each hand-back logs
+  person to an app they had left. Each hand-back logs
   `[focus] <reason>: returned to <app>, in front since <time>`, the time that app last became
   active, or `in front when Vignette launched`. The hand-back is the only time Vignette brings
   another app forward on its own; the rest open what the person asked for.
@@ -117,7 +117,7 @@
   and Return act on a card without a first click. While the stack has the keys and no card is in
   the annotator, the pointer moves the focus too: moving onto a card focuses it, and leaving it
   leaves the focus there. While the wheel moves the column, the hover and the focus stay; 0.15 s
-  after it stops, the card under the pointer takes both (`docs/hover-hold-2026-10-30.md`). A
+  after it stops, the card under the pointer takes both. A
   shortcut runs on the selection, else on the focused card (`targetCards`). The ring shows the
   focus: accent on a selected card, white on a focused one. It grows out of the card's resting
   border and back into it, and the selection circle fades in with it.
@@ -130,7 +130,7 @@
   (`StackLayout.stripPlacement` places it, `panelSize(viewport:showsStrip:reveal:)` makes the room:
   the icon column, the gap to the cards, and the room the labels grow into, whether they are out or
   not). Its right edge never moves, so the cards stay where they are. The gap to the cards is
-  `ui.selectionStripGap`, measured from the widest selected card (`docs/selection-strip-2026-09-18.md`).
+  `ui.selectionStripGap`, measured from the widest selected card, not the column's widest, so the strip stays beside the cards it acts on.
   Only the column carries the hair of alpha that catches clicks and scrolls; the strip's side of
   the panel stays clear, so a click there still reaches the window underneath.
 - The strip's labels are out for as long as a selection exists, whichever hand built it: a selection
@@ -165,8 +165,6 @@
   stack does this: a lone thumbnail alone in the corner leaves the panel when the annotator opens,
   one of several keeps its slot and the corner does not narrow, and a `vignette://annotate` with no
   stack showing gets the whole visible frame.
-  `docs/stack-room-2026-09-17.md` has the numbers, and `docs/stack-narrowing-2026-09-23.md` what a
-  frame of the narrowing costs and the options for making it cheaper.
 - A deleted card's picture peels off while a gap holds its place, so the drawn column is
   `StackModel.slots`, not `StackModel.cards`. `docs/rules/peel.md` has its rules.
 - Cmd+Z and Shift+Cmd+Z in the stack undo and redo Delete and Stitch. `docs/rules/undo-timeline.md` has
@@ -183,8 +181,9 @@
   grows at its top edge at once, and SwiftUI animates in coordinates whose origin is that edge, so
   an animated insert moved the cards half a slot in one frame and carried the new card along with
   the column. The new card slides on the lone thumbnail's spring, after `CardView.insertLead`, so it
-  reaches the column's width only once the card above has cleared its slot.
-  `docs/stack-insert-2026-09-26.md` has the frames.
+  reaches the column's width only once the card above has cleared its slot. `shiftUp` changes the column inside `layoutPanel`'s closure, not under a transaction of its own first. With two,
+  SwiftUI moved the hover to the new card inside the second, where animations are off, so the card that had the
+  pointer lost its dim, ring and buttons in one frame (measured in a VM, 2026-10-30).
 - A card's thumbnail fills the card, so a screenshot whose shape differs from the card's box hangs
   outside the card's frame, and the clip that hides it does not shrink the hit area. The
   `contentShape` in `CardView` holds each card's hover and clicks to its own frame; without it a

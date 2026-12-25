@@ -137,4 +137,4 @@ secondary label colour of the appearance that matches the ink (dark for white in
 the words in place (`AnnotationController.refreshSender`): the line is there from the open, so the
 block keeps its height and the frame does not move. `[state] annotator.sender` is the line's words,
 or null for a file no agent pushed. The reply helper takes the same two as `--title` and `--description`, and the published
-reply records them as `add` does. `docs/agent-title-2026-10-28.md` has the measurements.
+reply records them as `add` does.

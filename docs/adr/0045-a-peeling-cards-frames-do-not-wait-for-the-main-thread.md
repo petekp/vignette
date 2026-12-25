@@ -27,8 +27,7 @@ layer. Main-thread work at that moment still makes a frame late.
 
 ## What was weighed
 
-- Only making the main thread's work shorter. That was done too, for the requests
-  (`docs/peel-late-frame-2026-12-23.md`). Alone it leaves the sheet at the mercy of the next thing to run there.
+- Only making the main thread's work shorter. That was done too, for the requests. Alone it leaves the sheet at the mercy of the next thing to run there.
 - Core Animation playing the sheet. It has no curl that bends along a path, and an Undo has to turn the sheet
   round from its exact place and speed.
 - `CAMetalDisplayLink`. It hands out the drawable itself. The frames that go back to the main thread need a

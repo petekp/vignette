@@ -38,13 +38,13 @@
   which reach `AnnotationRun` as events for the opening and come back as `liftFlight`: `arrived`,
   which `lift(id:)` waits for itself; the editor's `loaded`; and its window taking presses
   (`takesPresses`). The wait for `loaded` matters at motion 0, where the
-  flight can arrive before the image, and lifting it then would show an empty editor;
-  `docs/native-editor-2026-09-23.md` has the timings. The wait for presses keeps the flight over the
+  flight can arrive before the image, and lifting it then would show an empty editor:
+  in a measurement on 2026-09-23 the flight arrived 34 ms before the image did. The wait for presses keeps the flight over the
   window until the window takes presses itself, so a press there never falls through to the app
   behind. `fly` answers a second time, earlier, when the flight covers its target: at
   `Anim.passesTarget`, or once it is within half a point of it if that comes first, as it does for
   the spring with no bounce and for most flights on the quick spring (0.26 s on a 1,210 pt path). The landing comes at least three refreshes later, which the flight
-  home needs to put the stack's panel on screen first (`docs/exit-panel-2026-11-01.md`). From the
+  home needs to put the stack's panel on screen first. From the
   moment a bouncing spring first reaches its target the flight's rect contains the target on every
   side. A flight that covers within half a point is still up to half a point short then, which
   uncovers only the same picture underneath. So the
@@ -68,8 +68,6 @@
   card's to the editor's, on the flight's own frames (`MarkLayers.PinGrowth`, `docs/rules/pins.md`),
   so they meet the editor's at the hand-over and need no animation of their own. Their bodies turn
   from flat to gel on the same frames (`MarkLayers+Gel.swift`), so they meet the editor's gel too.
-  `docs/shadow-2026-09-17.md` and `docs/handover-2026-09-18.md` have the frames and what each
-  moment cost.
 
   The way home is the same handover the other way round. The flight starts at the editor's frame,
   the editor's frame is hidden in the commit that starts the flight moving, and its window is ordered
@@ -77,8 +75,7 @@
   server takes a window down at once, so ordered out in the turn the flight was added, the window
   left the frame empty for 4 to 9 frames before the flight showed. The flight starts from the
   editor's own decode, from Thumbnailer's cache: a lone thumbnail's flight images are dropped when
-  its stack hides, and its card's picture showed for one blurred frame. `docs/e2e-2026-09-26.md` has
-  the frames.
+  its stack hides, and its card's picture showed for one blurred frame.
 - The flight layer takes the presses on a flying card or a swallow rect, and nothing else; the matte
   rule below says why nothing else reaches it. Its content view, `PressCatcher`, takes each press
   with its drags and its release, and `FlightPress` decides where they go. Its comment and
@@ -106,12 +103,16 @@
   (`orderOutIfIdle`), because the window server sends a press's drag and release to the window that
   took the press. `watchRelease` ends a press whose release never arrives, from the button's own
   state, and logs `[flight] release missed`. The layer stays up while the editor is open, and a lone
-  card's panel goes on screen under it once the flight home covers the slot
-  (`docs/exit-panel-2026-11-01.md`). A pointer over a flight gives the stack a hover
+  card's panel goes on screen under it once the flight home covers the slot. Ordered in together with a change to the layer, the panel holds that change back for a frame or
+  more: the image lost its shadow in 10 of 12 recordings, and in none of 12 with the panel ordered in
+  0.15 s later (2026-10-31, in the VM). When the flight covers the slot, the display has shown both turns
+  of the exit, and the panel still has three refreshes to come up before the card lands. At motion 0 the
+  two moments come together, and that case was not measured. A pointer over a flight gives the stack a hover
   exit, so a card landing from the editor takes its hover from where the pointer is
-  (`ThumbnailController.hover(landing:)`). `docs/flight-press-2026-09-23.md` has the measurements
-  and the two limits that remain: the window server's lag of 6 to about 30 ms, and a press at
-  motion 0 that passed through, which needs no fix.
+  (`ThumbnailController.hover(landing:)`). One limit remains: the window server applies a
+  window's new pixels or alpha 6 to about 30 ms late, so a press in that interval goes to what was
+  there before. One press passed through at motion 0, probably that way, 27 ms after `show`. A hand's
+  second click does not meet it, since it lands on the card's slot and not where the editor appears.
 - "Click outside" detection goes through `OutsideClick`. A plain global mouse monitor also
   reports clicks on this app's own floating windows, so the topmost window under the cursor is
   checked first. The stack and the annotator each own one; the monitor's token never leaves that

@@ -5,7 +5,7 @@ import SwiftUI
 /// appears, its face and rim flashing as they pass the studio's strip light, and settles face on
 /// with a spring. The glow and the brightest reflections bloom. Its look is the `check` settings,
 /// and every length is a fraction of `diameter`, so it looks the same at every size. With no motion
-/// it does not spin (docs/check-lab-2026-10-11.md).
+/// it does not spin.
 struct CheckCoin: View {
     let diameter: CGFloat
     /// False holds the coin face on from the start, where something around it already animates it in.
@@ -46,7 +46,8 @@ struct CheckCoin: View {
         let side = diameter + 2 * reach
         let shaded = Rectangle().fill(Color.white).frame(width: side, height: side)
             .colorEffect(Self.coinShader(ui, diameter: diameter, side: side, turn: turn, pixel: 1 / displayScale))
-        // The bloom: the bright pass blurred and added over the coin.
+        // The bloom: the bright pass blurred and added over the coin. The blur is SwiftUI's, since one
+        // sampled in the shader drew ghost copies of thin highlights.
         return shaded
             .overlay {
                 if reach > 0 {

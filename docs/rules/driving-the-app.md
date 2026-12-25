@@ -162,7 +162,7 @@ domain, under a key of the test launch's own. `scripts/check-app-data-paths.py` 
 login item. It runs no updater, and logs `[update] test launch: no updater`, unless `VIGNETTE_FEED`
 names a feed. With one, it checks that feed in place of the release feed. Each of these gates reads
 `Launch.isTest`. To test the plugin, also launch with `CFFIXED_USER_HOME=<scratch home>`
-(`docs/test-isolation-2026-09-29.md`). It runs no codex, claude, herdr-app, hc or agy (Antigravity's
+(`docs/rules/agent-plugin.md`). It runs no codex, claude, herdr-app, hc or agy (Antigravity's
 command line tool) unless `VIGNETTE_CODEX`, `VIGNETTE_CLAUDE`, `VIGNETTE_HERDR_APP`, `VIGNETTE_HC`
 or `VIGNETTE_AGY` names one (`AgentTools.forSessions`), since any other found on the Mac reaches the
 person's own sessions or account. This covers the plugin too: setup, the Agents tab, the launch's

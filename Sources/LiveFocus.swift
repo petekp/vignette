@@ -4,7 +4,7 @@ import QuartzCore
 
 /// For a live answer's `focus` mark, how the agent pulls focus to its target: the rest of the window
 /// goes soft and grey and the target stays sharp (rack focus), or the target is magnified under a
-/// lens (the loupe) (docs/live-ink-look-2026-10-07.md, plan step 8). Never written to a file.
+/// lens (the loupe). Never written to a file.
 struct FocusPlace: Equatable {
     /// What stays sharp, in the mark's coordinates: global top-left points, or the window's own once
     /// the mark is pinned to it (`LiveWindows.translated`).
@@ -37,8 +37,7 @@ struct FocusPlace: Equatable {
     }
 }
 
-/// The geometry and timing of pulling focus, which the layout and the drawing share. The numbers are
-/// the lab's (`.scratch/look-lab`, rendered for Pete on 2026-10-07).
+/// The geometry and timing of pulling focus, which the layout and the drawing share.
 enum Focus {
     /// How far the sharp spot reaches past the target, in points.
     static let pad = CGSize(width: 8, height: 6)

@@ -37,8 +37,7 @@
   the main thread, so `ClearedRequestFolders` remembers each one's cleared date and its folder's
   stamp from the last pass that found its sent image and submissions gone. A remembered fact
   only skips a check: pruning reads the date from disk again before it removes a folder, and a
-  folder whose stamp changed is looked at again. `docs/request-safety-plan-2026-10-02.md` is the plan
-  these rules came from, with how it was verified.
+  folder whose stamp changed is looked at again.
 - A `vignette://` URL has no authenticated sender, so a reply is authorized by a per-request bearer
   secret in the request's own directory. The request line names only the image
   (`ScreenshotRequests.requestLine`, "From the user: [From Vignette: …]", then "The screenshot shows Safari and Xcode." when
@@ -100,7 +99,10 @@
   itself to sh, for agents that still hold the version 3 instructions. The command checks the marks
   with `AgentMark.parse` and converts the image to PNG before anything is sent, and the app refuses
   a reply image that is not a PNG, since it is published as `Agent reply <id>.png` and Copy puts a
-  file's bytes on the pasteboard as PNG. `docs/reply-command-2026-09-26.md` has the reasons.
+  file's bytes on the pasteboard as PNG. The command writes its bundle into the requests folder, which is under
+  `~/Library/Application Support`. Codex's sandbox refuses that write, so the helper's first run there
+  exits 1 with "cannot write the reply bundle", and it works once Codex is approved to run it outside
+  the sandbox (measured 2026-10-01).
 - The reply helper returns to the app that issued the request: `ticket.app` names the bundle and the
   helper passes it to `open -a`. Plain `open` hands a `vignette://` URL to whichever copy of the
   bundle id LaunchServices registered last, which on a Mac with a second build is a different app

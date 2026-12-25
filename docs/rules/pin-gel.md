@@ -43,16 +43,16 @@ In the editor a pin is live ink's gel. The rest of the pins' rules are in `pins.
   nudge with the arrow keys. The zoom's springs (`zoomTween`, `refitTween`) tick on that clock, at the start
   of each of its refreshes (`Tween.Ticks.inkClock`), so a step always draws the gel before the clock looks at
   it. With display links of their own, the outline was off in the first 200 ms of a zoom in about a quarter
-  of the recorded takes (`docs/zoom-start-gap-2026-12-07.md`). A hover card's spring and the pins' blooms
+  of the recorded takes. A hover card's spring and the pins' blooms
   tick on the clock too: on their own, a leaving card's rim showed its old picture at its new place on
-  6 leaves in 12, and on none of 8 on the clock (`docs/pin-gel-clock-order-2026-12-08.md`).
+  6 leaves in 12, and on none of 8 on the clock, in the `vignette-e2e` VM.
   `scripts/check-gel-clock.py`, run by `build.sh --test`, fails a spring near a pin gel that does not tick on
-  the clock. A redraw the clock asks for meanwhile, such as for a pointer move, waits for the hold
+  the clock. A move that no spring steps, such as a pan or a zoom at motion 0, does not get this order: its first step after `PinGel.clockHold` of stillness can still meet a clock draw in the same refresh. A redraw the clock asks for meanwhile, such as for a pointer move, waits for the hold
   to end, since at motion 0 nothing else would move the light to where the pointer stopped. A draw
   for anything else, such as an outline coming or going or a card going back into its teardrop,
   holds nothing back, so the light keeps following a pointer that moves on.
   With both drawing during a zoom, the outline often showed another step than the picture's, up to
-  61 px off (`docs/pin-zoom-jitter-2026-12-06.md`). `scripts/check-gel-presenters.py`, run by
+  61 px off. `scripts/check-gel-presenters.py`, run by
   `build.sh --test`, fails a drawable presented outside `InkClock` except in the files its
   `ALLOWED` list names, so a new presenter is a decision made in review. An area's outline is a gel rod `ui.pinGelRod` wide in its pin's colour, under its
   pin's teardrop, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
@@ -79,9 +79,9 @@ In the editor a pin is live ink's gel. The rest of the pins' rules are in `pins.
 - A white border runs outside every pin shape in the editor and in a flight: an area's outline and
   handles, a teardrop and a cluster. It is `ui.pinGelBorder` wide, 1 pt as it ships, chosen by eye as thinner than the measured 1.25 pt, at
   `ui.pinGelBorderOpacity`, and 0 turns it off. It is always white. The gel's edge and the white
-  line are two tones, so one of them stands out where the gel alone matched mid-grey text and a
-  blue band (`docs/pin-contrast-2026-12-09.md`). At 1 pt a teardrop over mid-grey text measured
-  2.64:1, under the 3:1 minimum for a graphic; 1.25 pt measured 3.21:1. The shader draws it from under
+  line are two tones, which raises the contrast where the gel alone matched mid-grey text and a
+  blue band. At 1 pt a teardrop over mid-grey text measured
+  2.64:1, under the 3:1 minimum for a graphic; 1.25 pt measured 3.21:1. At 1 pt an area's outline also stays under 3:1 along much of its length over mid-grey text, a blue band and a photo. The shader draws it from under
   the gel's soft edge and over its glow (`lit` in `InkGelLight.h`). A selected pin's ring and
   its teardrop have none (`PinGel.Shape.bordered`): theirs would fill the gap between them and merge
   the ring into the teardrop. The hover card's rim and body have none (`PinGel(bordered:)`).

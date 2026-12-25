@@ -94,4 +94,4 @@
   as `off` (`validated()`). The app carries the plugin because someone who downloads Vignette needs
   their agent to learn the `vignette://` contract and, for Claude Code, to receive what Send sends.
   The app is the one thing they are sure to have and the one thing that knows which commands its
-  version supports. `docs/claude-code-without-herdr-2026-09-27.md` has the design and its tests.
+  version supports.

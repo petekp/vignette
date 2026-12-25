@@ -1,7 +1,7 @@
 import CoreGraphics
 
-/// Where an answer's marks go on the screen, in global top-left points
-/// (docs/live-ink-integration-2026-10-04.md, "The answer on the screen"). Pure, so a test places
+/// Where an answer's marks go on the screen, in global top-left points.
+/// Pure, so a test places
 /// an answer with no window.
 ///
 /// The spike drew answers whose loop sat inside the person's loop and whose label covered the number

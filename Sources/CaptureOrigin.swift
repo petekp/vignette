@@ -155,7 +155,7 @@ enum CaptureRect {
 /// stopped writing it for weeks. So a short poll runs as well: macOS's capture overlay keeps its drag
 /// from every other app's event monitors, but not the button's state, so ⌘⇧ held together starts a
 /// poll of the button and the pointer. None of it needs a permission: a `flagsChanged` monitor
-/// works without Accessibility. `docs/capture-origin-spike-2026-10-03.md` has the measurements.
+/// works without Accessibility.
 @MainActor
 final class CaptureOrigin {
     private var monitors: [Any] = []

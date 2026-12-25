@@ -34,7 +34,7 @@ final class TransitionLayer {
     private var pressDown = false
     /// On screen, clear when it carries nothing, while the editor is open. Ordered in during the
     /// exit's first turn, the layer reached the screen up to 2 frames after the editor's change from
-    /// that turn, and the image's shadow was missing for those frames (docs/agent-title-2026-10-28.md).
+    /// that turn, and the image's shadow was missing for those frames.
     var staysUp = false {
         didSet { if !staysUp { orderOutIfIdle() } }
     }

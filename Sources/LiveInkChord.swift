@@ -1,6 +1,6 @@
 import AppKit
 
-/// The two modifiers that hold live ink on (decision 7 in docs/live-ink-release-plan-2026-10-24.md).
+/// The two modifiers that hold live ink on.
 /// ⌃⌥ is the default. VoiceOver also uses ⌃⌥, and some window managers do, so a person can choose
 /// another pair.
 enum LiveInkChord: String, CaseIterable {

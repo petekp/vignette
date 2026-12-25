@@ -10,7 +10,7 @@ one labelled image, and `track` prints a rect's mean colour in every frame. A re
 the recording's top-left, at the main display's scale; `FRAMES_SCALE` sets another. A fault
 that shows for a frame on some repeats only is counted over many: a scenario that repeats the
 motion in one recording, both builds run twice in one boot, and a script that finds the fault in
-every frame (`docs/pin-gel-clock-order-2026-12-08.md`). A `[gel]` line in the log says a pin gel's
+every frame. A `[gel]` line in the log says a pin gel's
 draw got no drawable or no command buffer.
 
 Measuring a stutter: launch the app under Instruments and drive it as `docs/rules/driving-the-app.md` says.
@@ -26,8 +26,7 @@ the code. Trace time zero is about `[app] launched` minus the first sample insid
 `scripts/measure/commits.py <trace>` prints that table as quarter seconds of work, or `--at` the
 windows after given times. Compare before and after on the same driven sequence; a single run
 varies, and so does the build: `scripts/run.sh` builds Debug and the stage copy is Release, and a
-Debug build's narrowing dropped four frames where the Release build's dropped at most one
-(`docs/prerelease-fixes-2026-09-26.md`). Check that the driven sequence does what it is meant to:
+Debug build's narrowing dropped four frames where the Release build's dropped at most one. Check that the driven sequence does what it is meant to:
 the stack narrows only when the annotator's frame comes near it, so a trace of 1600 by 1000
 images opening measured no narrowing at all, and `stack.widthScale` in `[state]` says whether it did.
 
@@ -54,7 +53,6 @@ can raise a prompt asking whether the terminal may "bypass the system private wi
 picker". While that prompt is up, the test copy cannot become active (observed 2026-10-01 in a
 clean VM), so every scenario that needs the keys stops at its gate.
 Allow it and run again.
-`docs/e2e-suite-plan-2026-09-29.md` has the design of the suite, which is built.
 
 Testing Send without a real session: a Claude Code session is an inbox folder under the copy's
 Application Support (`Identity.applicationSupportURL`, which for a copy on your own home is

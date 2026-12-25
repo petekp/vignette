@@ -3,7 +3,7 @@ import AppKit
 /// Where a live answer's reply hangs as a popover, in the coordinates of the marks: the rect its
 /// arrow points at, the edge of that rect it hangs from, and where its body is expected. AppKit
 /// places the popover itself, centred on its arrow, so `body` is the layout's estimate, which the
-/// answer's other marks keep clear of (docs/live-ink-look-2026-10-07.md, plan step 6).
+/// answer's other marks keep clear of.
 struct PopoverPlace: Equatable {
     enum Edge: CaseIterable {
         case below, above, right, left

@@ -1,12 +1,12 @@
 # Working on Vignette
 
 Vignette is meant to be modified. This file is the onboarding for a person or an agent: the
-guardrails, and a map to `docs/rules/`. The dated notes in `docs/`
-hold the measurements and the reasoning; a rule points at its note. `docs/adr/` records the
+guardrails, and a map to `docs/rules/`. `docs/adr/` records the
 decisions that are hard to reverse, one file each, with what was weighed. Add one when a change
-makes such a decision, and mark the old one superseded when one reverses it. A dated note or
-a superseded ADR says what was true when it was written: where one disagrees with `docs/rules/`
-or the code, the rule and code are current.
+makes such a decision, and mark the old one superseded when one reverses it. A superseded ADR says
+what was true when it was written: where one disagrees with `docs/rules/` or the code, the rule and
+code are current. A dated note in `docs/` is either a proposal that is
+not built, which `docs/TODOS.md` names, or one that a public guide still links.
 
 ## Before you change an area
 
@@ -142,7 +142,7 @@ These files hold code for several areas. Read the file for the part you change:
   of the app with its own bundle id, sets up a desktop with Postcard in Chrome and the trailer's own
   Claude Code in Ghostty, with the stage copy's plugin, drives every beat while it records the
   screen, and cuts the result from `beats.toml`. `trailer.py claude` signs that Claude Code in once.
-  A take holds the screen for 5 to 8 minutes. `docs/trailer-pipeline-2026-09-26.md` says how.
+  A take holds the screen for 5 to 8 minutes.
 - `Sources/Identity.swift` reads the bundle id, name, and URL scheme from the bundle and derives
   the log name, the status item's autosave name, the Application Support folder, and the Carbon
   hotkey signature from them, so a fork renames in project.yml only. A second launch of

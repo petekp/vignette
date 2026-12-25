@@ -103,7 +103,7 @@ Brings the zoom back to the fitted size before the annotator's window comes down
 
 ### DimPanel (implicit)
 
-Owner: `DimPanel.swift`. Used by `ThumbnailController.swift` (`dim.show`, at `.prepare`) and (`dim.hide`, at `.endRun`). Tests: none. The written contract is `docs/scrim-fade-2026-10-31.md`.
+Owner: `DimPanel.swift`. Used by `ThumbnailController.swift` (`dim.show`, at `.prepare`) and (`dim.hide`, at `.endRun`). Tests: none.
 
 The scrim behind the annotator. It fades in and out on a spring.
 

@@ -5,7 +5,7 @@ This file tracks every known problem between Vignette and Codex, the CLI and the
 issue has a status, what happens, the cause, the fix, and how it is verified. The progress log at
 the end records what was done, newest first.
 
-The live test that found these is `docs/codex-live-test-2026-10-01.md`. The end-to-end tests fake
+The end-to-end tests fake
 Codex with `scripts/e2e/fake_codex.py`. A fix is verified against the real CLI and the real app,
 and gets an end-to-end scenario wherever the fake can show it.
 
@@ -44,7 +44,7 @@ on this Mac on 2026-10-01.
 - **`codex queue` writes to a shared queue, not to an engine.** It sends `thread/queue/add` to a
   server of its own, which stores the message in `~/.codex/queue_1.sqlite`. Every engine checks that
   queue every 10 s and when it loads a thread, and starts a turn for any thread it has loaded and
-  that is idle. A thread no engine has loaded keeps its message until someone opens it. Codex's
+  that is idle. It starts nothing while the thread's last turn is a stopped one (C7). A thread no engine has loaded keeps its message until someone opens it. Codex's
   maintainers call that intended (openai/codex#44491). The command prints the same line and exits
   0 either way.
 - **An engine locks each thread it has loaded.** It holds an exclusive `flock` on
@@ -65,6 +65,9 @@ on this Mac on 2026-10-01.
   since at least 2026-09-18, the oldest log on this Mac, before and after the move off Electron.
 - **`thread/read` finds a thread by id whatever its age.** It answers for a thread no engine has
   loaded, with `status: notLoaded`, and refuses an id the store does not have.
+- **`thread/list` leaves out `codex exec` threads.** With no `sourceKinds` it returns only the
+  interactive ones (`cli` and `vscode`). Vignette sends none, since nobody sends a drawing to an
+  `exec` run.
 
 ## What changed in Codex plugins, and what Vignette takes from it
 
@@ -179,16 +182,15 @@ left as given. `ScreenshotKeyTests` covers a link to the folder.
 **What happens.** A send to a thread an engine has open reads as Sent while Codex's queue still
 holds the line. The line waits behind a running turn, or behind one of Codex's dialogs until the
 person answers it. When the thread's last turn was stopped, the line waits until the person's next
-message has run, with no time limit. C4 covers a thread no engine has open.
+message has run, with no time limit. Closing and reopening the thread does not release it, because
+Codex reads the stop back from the rollout (read in the source at `rust-v0.169.0-alpha.11.1`, not
+run). C4 covers a thread no engine has open.
 
 **Fix.** Vignette watches each Codex send with `thread/queue/list` until Codex takes the line. The
 card says "Queued for *session*" with the reason from the rollout, then the tab says it with a
 clock, and Don't send on the tab removes the line with `thread/queue/delete`. A stopped turn still
 holds the line until the person's next message: the card says so and points to Codex.
 `docs/rules/send.md` has the rules.
-
-`docs/codex-queued-sends-2026-11-16.md` has the dialogs, the queue's source, five live runs, what
-Vignette can see from outside the engine, the card's wording and the options.
 
 ### C8: Some Codex pushes name no thread, so their cards offer Send, not Reply
 
@@ -269,8 +271,10 @@ until the person clicks it away or switches apps; on 2026-11-18 one stayed up si
 **Evidence.** On 2026-11-18, thread `01a1ec12` right-clicked 13 times while Codex was behind
 another app, and each time Codex took the keys 0.1 to 11 s later. Its 3 right-clicks while Codex
 was in front logged no theft. Five times Pete went to Codex himself within 3.3 s of a menu closing.
-He reported it as being pulled into Codex with a context menu open.
-`docs/focus-return-codex-2026-11-18.md` has the table and how to find it in the logs.
+He reported it as being pulled into Codex with a context menu open. To find a theft, search WindowServer's unified log, which keeps these lines for a few days:
+`log show --start <time> --end <time> --predicate 'process == "WindowServer" AND (eventMessage CONTAINS "StealKeyFocus" OR eventMessage CONTAINS "keyThief")'`.
+The `key thief updated <connection id> … (<name>)` lines name the app that took the keys. Keep the
+time range short: a search of three hours took over five minutes.
 
 **What Vignette can do.** Nothing in Codex's menus or another app's key theft. Vignette brings
 Codex forward only when it hands the focus back to the app that was in front before Vignette

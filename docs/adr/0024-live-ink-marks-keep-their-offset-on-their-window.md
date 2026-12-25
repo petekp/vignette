@@ -21,7 +21,7 @@ screen. In Chromium apps it also waited for positions the app reported late.
 
 ## Considered options
 
-- Following the content, as step 3 built it (`docs/live-ink-step3-2026-10-05.md`). Marks hid on
+- Following the content. Marks hid on
   every scroll and could stay lost.
 - Following the content only in apps that report positions on every frame. That gives two
   behaviours, and Chromium apps would still not follow.
@@ -29,5 +29,5 @@ screen. In Chromium apps it also waited for positions the app reported late.
   cutting it off at the edge. The first draws ink over something it was not drawn on. The second
   leaves part of a loop or an arrow showing.
 
-Source: `docs/live-ink.md`, `docs/live-ink-step3-2026-10-05.md`. The last commit with the content
+Source: `docs/live-ink.md`. The last commit with the content
 tracking is `89cbc3b` on `live-ink`.

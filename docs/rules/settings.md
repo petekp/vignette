@@ -18,7 +18,8 @@
   `UITweaks`, the Editor, Comments, Marks and Notes sections of the panel: the colours, the stroke
   and edge widths, the shadows' strength, the arrowhead and every pin number (`PinStyle`) reach the
   drawing as `MarkStyle`, and the fonts, weights, sizes, padding, width cap and the badge's place as
-  `TextStyle` (`docs/mark-style-settings-2026-09-29.md`). A change
+  `TextStyle`. Both are passed in, not read from a global, so a rendering off the main thread keeps
+  the values it started with. A change
   reaches every place that draws marks at once: the open editor (`AnnotationController.applyTweaks`),
   the cards and flights (`ThumbnailController.applyTweaks`), live ink (`LiveInk.applyTweaks`), and
   the next stitch, drag image and rendering, which read the settings when they draw. How much
@@ -26,7 +27,7 @@
   drawing's mark scale when it is made, and a change reaches only the drawing open in the editor
   (`docs/rules/editor-and-drawings.md`). What a user would tune belongs in `UITweaks`,
   with an entry in `TweakCatalog`, which gives it its row in the tweak panel and its safety range
-  (`UITweaks.bounds` is made from it); when in doubt, put it there. A tweak goes in the group whose
+  (`UITweaks.bounds` is made from it); when in doubt, put it there. The panel's slider rounds to the tweak's step in its own binding (`NumberControl` in `DebugPanel.swift`): given to `Slider` as its `step`, it draws a tick mark at every step, 200 of them from 0 to 2 in steps of 0.01. A tweak goes in the group whose
   file is named as its `TweakCatalog` file is (`UITweaks+Stack.swift` beside `TweakCatalog+Stack.swift`).
   `ui` stays one flat object: each group decodes its keys from it, `UITweaks.fields` lists every
   tweak by its own name for the encoding, and `ui.<name>` reads a tweak in any group. Inside an
@@ -76,7 +77,7 @@
 - Settings changes push to Apple's `com.apple.screencapture` defaults (location, show-thumbnail,
   disable-shadow, type). Only keys that changed are written. First run is the one exception, and it
   writes one key: `show-thumbnail` goes off, because Apple's thumbnail withholds the file for about
-  5.6 seconds (measured; `docs/replacing-apple-capture-2026-09-22.md`) and `copyOnCapture` fills the
+  5.6 seconds (measured 2026-09-22; under 0.1 s with it off) and `copyOnCapture` fills the
   clipboard when the watcher reports the file, so with both on a Cmd+V inside that gap pastes what
   was there before. Installing Vignette is choosing what happens after a capture, so that is not a
   question the setup window asks and there is no toggle for it; `appleOriginal`, captured in the

@@ -921,7 +921,7 @@ final class ThumbnailController {
             // to the corner as an empty slot the flight lands on. No slide-in: the flight is the entrance.
             // The panel goes on screen once the flight covers the slot. Ordered in during this turn,
             // directly under the flight layer, it held this turn's change to the layer back, and the
-            // image's shadow went missing (docs/exit-panel-2026-11-01.md).
+            // image's shadow went missing.
             if visible { insert(card, entrance: .inPlace) } else { present(cards: [card], entrance: .inPlace, ordersPanel: false) }
             _ = model.outCards.insert(card.id)
         }

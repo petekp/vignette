@@ -36,12 +36,12 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   topmost window under the pins below the Dock's level (the Dock has a window over the whole screen at
   its level), Vision's accurate text lines read before the pins are drawn in, with ids, the person's
   pins drawn into the picture and listed, and the app, title and the Accessibility document
-  or web area URL. An ask sends the pictures, then the lines of the window's text nearest the pins, up
+  or web area URL. The picture is of the whole window, not only the part round the pins: a crop round a
+  circled total lost the word "Total" beside it, and the whole window was answered as fast (tried 2026-10-04). An ask sends the pictures, then the lines of the window's text nearest the pins, up
   to 4,500 characters, as plain lines (`t2 12 34 640 14 words`: id, box, words), then the rest as
   JSON, so the words come after the long parts. Boxes are in
   thousandths of the picture both ways; as JSON objects the same lines cost nearly twice the tokens.
-  An answer names a line by id only among those sent, and other text by its words or a box
-  (`docs/live-ink-ask-cost-2026-10-06.md`).
+  An answer names a line by id only among those sent, and other text by its words or a box.
   Pins asked about on more than one window, or on a window and on none, get a picture of the screen
   instead. So does a pin over a window above the status bar's level, such as an open menu, because a
   window's own capture leaves the menu out. The picture then covers the menu as well. The unsent pins
@@ -65,8 +65,7 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   (`LivePacket.named(in:new:)`, `pinItem`). The responder is told to say that it can't see what that pin points at. The text lines are Vision's
   reading of that picture. No page or URL is read. A note to a session gets the screen's picture, and its line says which pins a window
   covers. The person's pins are kept by number, across windows (`LiveInk.shownMarks`).
-  Ink across a line garbled what Vision read of it, and the fast level garbled code
-  (`docs/live-ink-step2-spike-2026-10-04.md`). A follow-up to the same window showing the same text,
+  Ink across a line garbled what Vision read of it, and the fast level garbled code. A follow-up to the same window showing the same text,
   in the same conversation, sends no picture, only the nearby lines not sent yet. Capturing needs Screen Recording, which the switch asks
   for when turned on (`ScreenRecording.request`, macOS's alert, once); a row under the switch and
   the menu's warning item for it open its pane. A macOS prompt is never the window

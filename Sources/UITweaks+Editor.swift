@@ -115,7 +115,7 @@ extension UITweaks {
         var pinGelRim = 2.0              // the rim of a pin's hover card, screen pt
         var pinGelFaceShadow = 0.5       // the shadow under a gel pin's number or logo
         var pinGelFaceShadowRadius = 1.5 // its blur, screen pt
-        // Marks (`MarkStyle`, `TextStyle`, `docs/mark-style-settings-2026-09-29.md`)
+        // Marks (`MarkStyle`, `TextStyle`)
         var personColor = "#e03131"      // a person's marks, as #rrggbb
         var agentColor = "#364fc7"       // every agent's marks
         var edgeColor = "#ffffff"        // the edge around every mark

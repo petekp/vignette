@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// A debug window for tuning how setup's window goes into the menu bar icon
-/// (docs/intro-funnel-2026-09-30.md). Its preview draws the funnel over a picture of the screen at
+/// A debug window for tuning how setup's window goes into the menu bar icon.
+/// Its preview draws the funnel over a picture of the screen at
 /// any moment of the flight, and Play on Screen runs the real intro from a stand-in for setup's
 /// window. The sliders are the `ui` settings the intro reads, so a value chosen here is the one it
 /// plays with. Opened from the tweak panel or `vignette://intro-lab` (needs `debug`).

@@ -19,6 +19,6 @@ struct Screenshot: Sendable, Equatable {
 
     var kind: Kind { Kind(of: url) }
 
-    /// What Cmd+Shift+5 writes (docs/replacing-apple-capture-2026-09-22.md).
+    /// What Cmd+Shift+5 writes.
     static let recordingExtensions: Set<String> = ["mov"]
 }

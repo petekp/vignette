@@ -37,5 +37,5 @@ person's own sign-in. On a ChatGPT sign-in, an ask counts against the plan's usa
 - A setting for which agent answers. The agent used last is already worked out for Send, and the
   target menu covers a single note.
 
-Sources: `docs/live-ink-release-plan-2026-10-24.md` (decision 11), `docs/codex-issues.md`
+Sources: `docs/codex-issues.md`
 (progress log, 2026-10-30). Supersedes: 0021.
