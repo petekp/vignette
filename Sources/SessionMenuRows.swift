@@ -6,7 +6,7 @@ import AppKit
 @MainActor
 final class SessionMenuRows {
     /// Where the rows start: after the search row and whatever the menu held before it.
-    var start = 0
+    private(set) var start = 0
     private let sessions: SessionMenu.Menu
     private let menu: NSMenu
     private let make: (SessionMenu.Row) -> NSMenuItem
@@ -38,6 +38,16 @@ final class SessionMenuRows {
         self.sessions = sessions
         self.menu = menu
         self.make = make
+    }
+
+    /// Adds the rows after `searchRow` and what the menu holds already. With a session that has a tick, the search row
+    /// has one too, which a row that is a view does not draw. So the tick's column stays while the ticked session moves
+    /// or matches nothing, and no title moves sideways.
+    func start(after searchRow: NSMenuItem, showing matches: SessionMenu.Matches) {
+        start = menu.numberOfItems
+        show(matches)
+        let items = menu.items.flatMap { [$0] + ($0.submenu?.items ?? []) }
+        if items.contains(where: { $0.state == .on }) { searchRow.state = .on }
     }
 
     var first: NSMenuItem? { menu.items.dropFirst(start).first { $0.action != nil } }

@@ -179,8 +179,7 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         item.view = holder
         menu.insertItem(item, at: 0)
         searchRow = item
-        rows.start = menu.numberOfItems
-        rows.show(matches)
+        rows.start(after: item, showing: matches)
         indicators.refresh()
         holder.field = field
         if !typing.isEmpty {

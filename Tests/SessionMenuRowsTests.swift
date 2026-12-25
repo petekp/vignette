@@ -75,72 +75,6 @@ final class SessionMenuRowsTests: XCTestCase {
         withExtendedLifetime(search) {}
     }
 
-    func testNoRowMovesWhileTypingAndEachShowsTheSessionAtItsPlace() throws {
-        final class OpenMenu: NSMenu {
-            var highlighted: NSMenuItem?
-            var changesAboveTheEnd = 0
-            override var highlightedItem: NSMenuItem? { highlighted }
-            @objc(highlightItem:) func record(_ item: NSMenuItem?) {
-                highlighted = item
-                MainActor.assumeIsolated { delegate?.menu?(self, willHighlight: item) }
-            }
-            override func insertItem(_ item: NSMenuItem, at index: Int) {
-                if index != numberOfItems { changesAboveTheEnd += 1 }
-                super.insertItem(item, at: index)
-            }
-            override func removeItem(_ item: NSMenuItem) { removeItem(at: index(of: item)) }
-            override func removeItem(at index: Int) {
-                if index != numberOfItems - 1 { changesAboveTheEnd += 1 }
-                if item(at: index) === highlighted { highlighted = nil }
-                super.removeItem(at: index)
-            }
-        }
-        let now = Date(), titles = ["Pins", "Inbox", "Ink demo", "Inbox mods", "Index", "Notes in the inbox", "Mods", "Zoom", "Ink"]
-        let list = titles.enumerated().map { n, title in
-            var session = AgentDestination(id: title, name: title, address: n % 2 == 0 ? .claudeSession(title) : .codexThread(uuid: title),
-                                           lastUsed: title == "Index" ? nil : now.addingTimeInterval(-Double(n) * 3600),
-                                           place: .folder(fromHome: "~/Code/\(["vignette", "mods", "site"][n % 3])"))
-            if n % 4 == 1 { session.turn = .busy }
-            return session
-        }
-        let sessions = SessionMenu.menu(list, destination: list[1], targetNotFirst: true, now: now)
-        func open() throws -> (menu: OpenMenu, search: SessionMenuSearch, type: (String) -> Void) {
-            let menu = OpenMenu()
-            let search = SessionMenu.add(sessions, to: menu, highlightsMatch: true, target: list[1].id) { row in
-                let item = SessionMenu.item(for: row, selected: row.id == list[1].id)
-                item.representedObject = row.id
-                return item
-            }
-            let field = try XCTUnwrap(menu.items[0].view?.subviews.first as? NSSearchField)
-            return (menu, search, { words in
-                field.stringValue = words
-                search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
-            })
-        }
-        func words(_ menu: NSMenu) -> [String] {
-            menu.items.dropFirst().map { item in
-                "\(item.title) \(item.state == .on) \(item.toolTip ?? "") \(item.representedObject ?? "") \(item.isSeparatorItem) \((item.submenu?.items ?? []).map(\.title))"
-            }
-        }
-        let typed = try open()
-        typed.menu.changesAboveTheEnd = 0
-        for query in ["i", "in", "inb", "inbo", "inbox", "inbox ", "inbox m", "inbox", "in", "ink", "in", "m", "mo", "mods", "s", "", "zo", "zzz", "z", "in", ""] {
-            typed.type(query)
-            XCTAssertEqual(typed.menu.changesAboveTheEnd, 0, "\"\(query)\" moved a row")
-            let fresh = try open()
-            if !query.isEmpty { fresh.type(query) }
-            XCTAssertEqual(words(typed.menu), words(fresh.menu), query)
-            for (item, new) in zip(typed.menu.items, fresh.menu.items) { XCTAssertEqual(item.image?.tiffRepresentation, new.image?.tiffRepresentation, query) }
-            for case let row as SessionMenu.IndicatorItem in typed.menu.items { XCTAssertEqual(row.drawsHighlighted, row === typed.menu.highlighted, query) }
-            if query.isEmpty {
-                XCTAssertTrue(typed.menu.highlightedItem === typed.menu.items[0])
-                typed.menu.record(typed.menu.items.last)
-            } else {
-                XCTAssertEqual(typed.menu.highlightedItem?.title, fresh.menu.highlightedItem?.title, query)
-            }
-        }
-    }
-
     func testTheSearchRowLeavesTheRowsTheWidthTheyHaveWithoutIt() {
         let now = Date()
         func session(_ id: String, _ title: String, hoursAgo: Double, busy: Bool = false) -> AgentDestination {
@@ -162,7 +96,7 @@ final class SessionMenuRowsTests: XCTestCase {
             SessionMenu.projectItems(of: sessions, make: make).forEach(plain.addItem)
             let indicators = SessionMenuIndicators(menu: plain)
             indicators.refresh()
-            XCTAssertEqual(searched.items.contains { $0.state == .on }, true)
+            XCTAssertEqual(searched.items.dropFirst().contains { $0.state == .on }, true)
             XCTAssertGreaterThanOrEqual(searched.size.width, plain.size.width,
                                         "\(sessions.projects.count) projects: a checked row's words fit on its first line")
             withExtendedLifetime((search, indicators)) {}

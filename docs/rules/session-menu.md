@@ -85,6 +85,9 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
     it came or went landed on another session's row (measured on macOS 15.7.7). A header, a project or a row without
     words at its right in the place of another kind of row takes out every row from there and adds new ones.
     Taking every row out at each letter draws the names right too, but the highlight blinks.
+  - The tick's column stays while the menu is open. A menu has that column while some item has a tick, so the search
+    row has one, which a row that is a view does not draw, whenever a listed session does. On macOS 15.7.7 a tick that moved
+    to a new last row left the logos of the rows above on their titles.
   - A row chosen with Up or Down after a letter keeps the highlight while the words start with its title, as in the
     `@` list, and it is what Return picks after the pointer clears the highlight. Up stops at the first match. The menu
     moves its highlight with the same key, before the field gets it or after, so the row is read once the key is handled

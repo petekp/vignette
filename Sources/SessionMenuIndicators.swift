@@ -279,11 +279,12 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
     /// How wide AppKit makes `menu` without its rows that are views, such as the search row. A menu
     /// that holds a view leaves the checkmark's column out of its width (10 pt on macOS 15.7, 14 pt
     /// on 27.2), so with a checked row the titles get less room than they are measured to need. On
-    /// macOS 15 the words after a row's tab then wrap under its title.
+    /// macOS 15 the words after a row's tab then wrap under its title. The search row's own tick keeps that column too.
     private static func widthWithoutViews(of menu: NSMenu) -> CGFloat {
         let standIn = NSMenu()
         standIn.font = menu.font
         standIn.showsStateColumn = menu.showsStateColumn
+        let hasTick = menu.items.contains { $0.state == .on }
         for item in menu.items where item.view == nil {
             let copy: NSMenuItem
             if item.isSeparatorItem {
@@ -293,7 +294,7 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
             } else {
                 copy = NSMenuItem(title: item.title, action: nil, keyEquivalent: item.keyEquivalent)
                 copy.keyEquivalentModifierMask = item.keyEquivalentModifierMask
-                copy.state = item.state
+                copy.state = hasTick ? .on : item.state
                 copy.indentationLevel = item.indentationLevel
                 if item.submenu != nil { copy.submenu = NSMenu() }
                 if #available(macOS 14.4, *) { copy.subtitle = item.subtitle }
