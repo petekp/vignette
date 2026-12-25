@@ -24,11 +24,10 @@ final class InkDemoPlayer: ObservableObject {
     /// The view is on screen, between its appearing and its going.
     private var shown = false
     /// What placing the first comment's pin would otherwise build for the first time in that one frame,
-    /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`).
-    private enum Preparation { case gel, backdropWatch, unseenPin, letPinGo }
-    private var preparations: [Preparation] = [.gel, .backdropWatch, .unseenPin, .letPinGo]
-    /// A pin drawn in a layer nothing shows, until the next frame lets it go.
-    private var unseenPin: LiveMarksLayer?
+    /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`). The pin's
+    /// letters and gel pictures are made off the main thread.
+    private enum Preparation { case gel, backdropWatch, pinParts }
+    private var preparations: [Preparation] = [.gel, .backdropWatch, .pinParts]
     /// Preparation waits this long into the sky's opening, past the page's own entrance.
     private static let preparingFrom: TimeInterval = 0.5
 
@@ -141,23 +140,13 @@ final class InkDemoPlayer: ObservableObject {
         case .gel: _ = InkGel.metal
         // A pin starts it as it first shows: it asks the window server and waits for the answer.
         case .backdropWatch: InkBackdrop.shared.keepFresh()
-        case .unseenPin: unseenPin = drawUnseenPin()
-        case .letPinGo:
-            unseenPin?.removeFromSuperlayer()
-            unseenPin = nil
+        case .pinParts:
+            let pin = Self.markStyle().pin, scale = stage.marks.contentsScale
+            DispatchQueue.global(qos: .userInitiated).async { PinTeardrop.readFace(side: pin.side * scale, style: pin) }
+            if let device = InkGel.metal?.device {
+                GelSheet.makeAhead(GelSheet.most, fitting: PinGelPieces.teardropRoom(scale: scale), device: device)
+            }
         }
-    }
-
-    private func drawUnseenPin() -> LiveMarksLayer {
-        let unseen = LiveMarksLayer(scale: stage.marks.contentsScale)
-        unseen.opacity = 0
-        stage.layer?.addSublayer(unseen)
-        let style = Self.markStyle(), ui = Settings.shared.data.ui
-        var press = LivePinPress(at: screen(InkDemoScript.comments[0].place.start))
-        press.move(to: screen(InkDemoScript.comments[0].place.end), dragDistance: ui.dragDistance)
-        let pin = LivePin(number: 1, at: press.placed(smallest: ui.smallestRectangle), on: stage.bounds, markStyle: style)
-        unseen.show([Mark(id: UUID(), pin, markStyle: style)], markStyle: style, textStyle: ui.textStyle, drawingOn: [], pulsing: [])
-        return unseen
     }
 
     /// The keys' gap from the browser window's left and bottom edges.

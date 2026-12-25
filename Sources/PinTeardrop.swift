@@ -113,6 +113,13 @@ struct PinTeardrop {
         }
     }
 
+    /// Sets every digit in a person's pin face at the size a teardrop `side` px across wears them, so the
+    /// face's tables are read before the first pin needs them. It can run off the main thread.
+    static func readFace(side: CGFloat, style: PinStyle) {
+        _ = letters("0123456789", centredIn: CGRect(x: 0, y: 0, width: side, height: side), size: side * style.numberSize,
+                    widest: .greatestFiniteMagnitude, agent: false, weight: style.numberWeight)
+    }
+
     /// The face the number is set in, at `weight`, 100 to 900: a person's in SF Pro Rounded and an
     /// agent's in SF Mono, as their notes are by default.
     private static func face(agent: Bool, weight: CGFloat) -> CTFontDescriptor {

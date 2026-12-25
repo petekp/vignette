@@ -63,9 +63,13 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   through a key and reads as part of its symbol.
 - Nothing in the first comment builds or draws for the first time in the frame it appears. In the sky's
   opening, from 0.5 s, `InkDemoPlayer.prepareNext` does one piece a frame: the field's colours and
-  each of its words (`InkDemoField.prepareNext`), the gel's Metal state, the screen backdrop's watch
-  for clicks, and a pin drawn in a layer at opacity 0. In an optimized test build on the M4 Max,
-  together they cost 4.6 to 10 ms in the frame of the first pin, and 1.5 to 3.6 ms each when spread.
+  each of its words (`InkDemoField.prepareNext`), the gel's Metal state, and the screen backdrop's
+  watch for clicks. Then it reads the pin number's face (`PinTeardrop.readFace`) and makes the gel's
+  pictures for a teardrop (`GelSheet.makeAhead`) off the main thread, and the first pin takes those
+  pictures. Never draw a pin early in a hidden layer: in the VM that frame took 12.7 ms, and the
+  next commit waited 68 ms on the window server. On the M4 Max, in an optimized test build, the
+  first pin's frame takes 2.1 ms with the preparation and 4.6 ms without it. Its letters take 0.4 ms
+  after the face is read and 2.7 to 3.1 ms before.
 - Everything that moves while the demo plays is a layer, the keys included: nothing SwiftUI
   watches changes until it stops. Setup's window can be dragged by its background, so each layout
   of its hosting view makes AppKit work out the window's drag region again. The next commit then

@@ -83,9 +83,7 @@ final class PinGelPieces {
             stacked.fit(heights, atLeast: CGSize(width: dragged ? longest.width : heights.width + spare, height: across))
             standing.fit(widths, atLeast: CGSize(width: across, height: dragged ? longest.height : widths.height + spare))
         } else {
-            // A whole teardrop, from the first step of its bloom.
-            let drop = CGFloat(pin.side + 2 * PinGel.lightMargin) * scale + 4
-            stacked.fit(heights, atLeast: CGSize(width: drop, height: drop))
+            stacked.fit(heights, atLeast: Self.teardropRoom(scale: scale))
             standing.fit(widths, atLeast: .zero)
         }
         var corners: [SIMD4<Float>] = []
@@ -98,6 +96,13 @@ final class PinGelPieces {
             }
         }
         vertices = corners.isEmpty ? nil : device.makeBuffer(bytes: corners, length: corners.count * MemoryLayout<SIMD4<Float>>.stride)
+    }
+
+    /// The least room a sheet keeps for a pin with no area: its whole teardrop, from the first step of
+    /// its bloom, px.
+    static func teardropRoom(scale: CGFloat) -> CGSize {
+        let drop = CGFloat(Settings.shared.data.ui.markStyle.pin.side + 2 * PinGel.lightMargin) * scale + 4
+        return CGSize(width: drop, height: drop)
     }
 
     /// The pixels `boxes` light, as rects that never overlap: a rod's four bands, or a box's whole rect.
@@ -231,14 +236,19 @@ final class PinGelPieces {
 /// One sheet of a gel's pieces: an IOSurface on show, and one or two more to draw the next into.
 @MainActor
 final class GelSheet {
-    struct Picture {
+    /// `@unchecked Sendable`: made off the main thread by `makeAhead`, and never changed once made.
+    struct Picture: @unchecked Sendable {
         let surface: IOSurface
         let texture: MTLTexture
     }
 
+    /// Pictures made off the main thread before any sheet needed them, each taken by the next sheet
+    /// of its size.
+    private static var madeAhead: [Picture] = []
+
     /// The most pictures a sheet keeps: the one on show, the one before it, which the window server may
     /// still be reading, and one to draw into.
-    private static let most = 3
+    static let most = 3
 
     /// The room in its pictures, px, and what its pieces take of it.
     private(set) var size = CGSize.zero
@@ -263,7 +273,20 @@ final class GelSheet {
         (size, needed) = (.zero, .zero)
     }
 
-    private static func room(for needed: CGSize, _ atLeast: CGSize) -> CGSize {
+    /// Makes pictures off the main thread until `count` wait for sheets whose pieces fit in `needed` px,
+    /// so those sheets make none of their own.
+    static func makeAhead(_ count: Int, fitting needed: CGSize, device: MTLDevice) {
+        let size = room(for: needed, .zero)
+        let missing = count - madeAhead.count { $0.fits(size) }
+        guard missing > 0 else { return }
+        nonisolated(unsafe) let device = device
+        DispatchQueue.global(qos: .userInitiated).async {
+            let made = (0..<missing).compactMap { _ in picture(size, device: device) }
+            DispatchQueue.main.async { MainActor.assumeIsolated { madeAhead += made } }
+        }
+    }
+
+    nonisolated private static func room(for needed: CGSize, _ atLeast: CGSize) -> CGSize {
         CGSize(width: (max(needed.width, atLeast.width) / 16).rounded(.up) * 16, height: (max(needed.height, atLeast.height) / 16).rounded(.up) * 16)
     }
 
@@ -272,7 +295,7 @@ final class GelSheet {
         // One replaced in this turn of the run loop may be on its way to the window server, not yet in use there.
         let sent = replaced.flatMap { CACurrentMediaTime() - $0.at < 0.004 ? $0.surface : nil }
         next = pictures.first { $0.surface !== shown?.surface && $0.surface !== sent && !$0.surface.isInUse }
-        if next == nil, pictures.count < Self.most, let made = Self.picture(size, device: device) {
+        if next == nil, pictures.count < Self.most, let made = Self.takeMadeAhead(size) ?? Self.picture(size, device: device) {
             pictures.append(made)
             next = made
         }
@@ -304,7 +327,7 @@ final class GelSheet {
     /// Says the picture is sRGB by its primaries and its transfer function. Core Animation decodes a colour
     /// space set on the surface itself again for every layer in every frame, a third of what showing the
     /// pieces cost (measured 2026-12-23).
-    private static func tagAsSRGB(_ surface: IOSurface) {
+    nonisolated private static func tagAsSRGB(_ surface: IOSurface) {
         var made: Unmanaged<CVPixelBuffer>?
         CVPixelBufferCreateWithIOSurface(nil, surface, nil, &made)
         guard let buffer = made?.takeRetainedValue() else { return }
@@ -312,7 +335,11 @@ final class GelSheet {
         CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
     }
 
-    private static func picture(_ size: CGSize, device: MTLDevice) -> Picture? {
+    private static func takeMadeAhead(_ size: CGSize) -> Picture? {
+        madeAhead.firstIndex { $0.fits(size) }.map { madeAhead.remove(at: $0) }
+    }
+
+    nonisolated private static func picture(_ size: CGSize, device: MTLDevice) -> Picture? {
         let width = Int(size.width), height = Int(size.height)
         guard let surface = IOSurface(properties: [.width: width, .height: height, .bytesPerElement: 4, .pixelFormat: 0x4247_5241]) else { return nil }  // BGRA
         tagAsSRGB(surface)
@@ -322,4 +349,8 @@ final class GelSheet {
         guard let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else { return nil }
         return Picture(surface: surface, texture: texture)
     }
+}
+
+extension GelSheet.Picture {
+    func fits(_ size: CGSize) -> Bool { CGFloat(texture.width) == size.width && CGFloat(texture.height) == size.height }
 }
