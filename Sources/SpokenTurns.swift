@@ -19,6 +19,11 @@ struct SpokenTurns: Equatable {
         turns.append(Turn(pin: pin, from: turns.isEmpty ? 0 : time))
     }
 
+    /// What was said on `pin` so far goes to no pin: the person deleted it.
+    mutating func forget(_ pin: Mark.ID) {
+        turns = turns.map { $0.pin == pin ? Turn(pin: nil, from: $0.from) : $0 }
+    }
+
     /// What was said on each pin, for every pin that took words.
     func texts(of words: [SpokenWord]) -> [Mark.ID: String] {
         var texts: [Mark.ID: String] = Dictionary(turns.compactMap { turn in turn.pin.map { ($0, "") } }, uniquingKeysWith: { first, _ in first })

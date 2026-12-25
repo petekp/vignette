@@ -21,6 +21,10 @@ extension LiveInk {
             speechProblem = AppleTranscriber.noModel
             return
         }
+        listen(through: transcriber)
+    }
+
+    func listen(through transcriber: Transcriber) {
         speechProblem = nil
         let listening = LiveListening(transcriber: transcriber, keysDown: keysDown)
         listening.onWords = { [weak self] words in self?.heard(words) }
@@ -40,8 +44,16 @@ extension LiveInk {
         self.listening = listening
         typedOver = note.map { !$0.isEmpty } ?? false
         spokenTurns = SpokenTurns()
-        if note != nil, let id = notePlace?.anchor { spokenTurns.turn(to: typedOver ? nil : id, at: 0) }
+        if note != nil, let id = notePlace?.anchor { turnSpeech(to: id, at: 0) }
         if !typedOver { note?.startListening() }
+    }
+
+    /// The field is on pin `id`, so what is said from `time` on goes there, or nowhere while the field's words are the
+    /// person's. A pin whose typed words were all deleted takes speech again, without what was said on it before.
+    func turnSpeech(to id: Mark.ID, at time: TimeInterval) {
+        guard !typedOver else { return spokenTurns.turn(to: nil, at: time) }
+        if pins.takeSpeech(on: id) { spokenTurns.forget(id) }
+        spokenTurns.turn(to: id, at: time)
     }
 
     /// A pin placed or opened with the keys held is listened to, though typing ended the listening before.
@@ -102,9 +114,9 @@ extension LiveInk {
     var heardWordsForNoPin: Bool { spokenTurns.isEmpty && (listening?.words.isEmpty == false || heardBeforeNote?.isEmpty == false) }
 
     /// Listening ended: the final words replace the partial ones, and with `liveInkSendWhenQuiet` the
-    /// ask goes once the chord is let go, when every pin has words and none were typed, but for those an ask
-    /// gave back with no field opening on them since. Words heard before
-    /// the note opened wait for it. With `listensAgain`, a pin was placed or a hold began while they were
+    /// ask goes once the chord is let go, when some words went to a pin, every pin has words and none are typed,
+    /// but for those an ask gave back with no field opening on them since. Words heard before the note opened
+    /// wait for it. With `listensAgain`, a pin was placed or a hold began while they were
     /// finishing, and it listens once they are in place. With no note for them, it does not: listening
     /// again would drop the words waiting for one.
     func doneListening(_ words: [SpokenWord], listensAgain: Bool = false) {
@@ -118,12 +130,12 @@ extension LiveInk {
             return
         }
         defer { if listensAgain, isInking, chordShowsField { listen() } }
-        if spokenTurns.isEmpty, let id = notePlace?.anchor { spokenTurns.turn(to: typedOver ? nil : id, at: 0) }
+        if spokenTurns.isEmpty, let id = notePlace?.anchor { turnSpeech(to: id, at: 0) }
         if !words.isEmpty { heard(words) }
         note?.stopListening()
         let sendsNow = Settings.shared.data.liveInkSendWhenQuiet && !isInking && note != nil
         let passedOver = waitingPins.union(pins.givenBack)
-        if sendsNow, !words.isEmpty, pins.isAllSaid(waiting: passedOver) { sendSaidPins(passingOver: passedOver) }
+        if sendsNow, pins.goAsTalkingStops(heard: spokenTurns.texts(of: words), waiting: passedOver) { sendSaidPins(passingOver: passedOver) }
     }
 
     /// A key typed in the note takes over from speech: listening ends, and the words stay the
@@ -132,7 +144,7 @@ extension LiveInk {
         if let pin = notePlace?.anchor { veil.lift(from: [pin], because: "a letter was typed") }
         if let note { pins.type(note.content.field.stringValue, on: notePlace?.anchor) }
         showReturn()
-        guard let listening, !typedOver else { return }
+        guard let listening else { return }
         typedOver = true
         listening.finish()
     }

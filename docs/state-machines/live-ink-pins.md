@@ -68,7 +68,7 @@ Owner: `LiveVeil.swift`, held as `LiveInk.veil` and driven by `LiveInk+Veil.swif
 
 ### LivePins (explicit)
 
-Owner: `LivePins.swift`, held as `LiveInk.pins` and driven by `LiveInk+Pins.swift`, `LiveInk+Note.swift`, `LiveInk+Listening.swift`, `LiveInk+Inking.swift` and `LiveInk+Screens.swift`. Tests: `LivePinsTests`.
+Owner: `LivePins.swift`, held as `LiveInk.pins` and driven by `LiveInk+Pins.swift`, `LiveInk+Note.swift`, `LiveInk+Listening.swift`, `LiveInk+Inking.swift` and `LiveInk+Screens.swift`. Tests: `LivePinsTests`, `LiveInkListeningTests`.
 
 A pure value: the pins no ask has taken, the ones an ask took that are still on the screen, and the one the field is on.
 
@@ -82,6 +82,7 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | gone, no number left (`nextNumber` nil) | `place` | unchanged | `placePin` beeps before it gets here |
 | unsent | `open(id)` | open | the pin it leaves keeps its words, or stays without any |
 | unsent | `write`, `type` | with or without words | `type` also marks the words the person's, which speech no longer replaces |
+| unsent without words, `typed` | `takeSpeech`: listening starts on it, or the field comes to it while listening | the same, not `typed` | what is said fills it; `SpokenTurns.forget` drops what was said on it before |
 | open, with words | `pressReturn`, another pin has none | the other pin open | `.open` |
 | open, with words | `pressReturn`, no pin is without words | all sent, none open | `.send(ids)` |
 | open, without words | `pressReturn` | gone; the first without words, else the newest, open | `.open`, or `.close` with none left |
@@ -127,6 +128,8 @@ unsent pins, so a pin placed after another pin's window closed starts a new one,
 
 **Late and concurrent answers**
 
+- Words heard for a pin whose words the person deleted: `typed` keeps them off it, and `SpokenTurns.forget` does once it takes speech again. Checked by: `LiveInkListeningTests`.
+- Words said by the pointer, and then a pin with words clicked: the pin keeps its own, and those said go (`showWords`). Checked by: `LiveInkListeningTests`.
 - Words heard after the field moved: `SpokenTurns` gives each word to the pin the field was on when the word began. A turn starts at the press that placed or opened its pin, so words said before the field got there move to the new pin (`heard` in `showWords`).
 - Esc after a pin is placed over a menu, before its field opens: `dropWaitingPin` takes that pin off, and a field up on another pin stays. It ends the wait too, so the menu stays open, also when the chord is let go after it (`menusStayOpen`).
 - An answer that ended while a pin held its mark: `drop` puts the mark back only while `asks.isAnswer` still holds.

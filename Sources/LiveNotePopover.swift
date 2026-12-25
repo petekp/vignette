@@ -186,9 +186,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// Shows where it hangs, with its ink.
     var isShown: Bool { !closing && revealed && opacity > 0 && popover.isShown }
 
-    /// No words typed or heard.
-    var isEmpty: Bool { content.field.stringValue.isEmpty }
-
     /// Takes the keys back, with the caret where it was, as a click on it does.
     func takeKeys() {
         guard !closing, !sent, !standsAside, popover.isShown, let window = content.window else { return }
