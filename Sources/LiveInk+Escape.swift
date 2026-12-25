@@ -102,7 +102,7 @@ extension LiveInk {
         typeWaitingKeys()
         guard let step = LiveEscape.next(escapeSnapshot) else { return }
         Log.write("[live-ink] esc \(step.rawValue)")
-        dropWaitingKeys()
+        dropWaitingKeys(everyPress: step == .cancelHold)
         let wasInking = isInking
         defer { if wasInking { swallowEscapeRepeats() } }
         switch step {

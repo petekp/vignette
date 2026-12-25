@@ -18,7 +18,7 @@ extension LiveInk {
         guard let tap else { return }
         tap.stop()
         self.tap = nil
-        keyTap?.heardEveryPress()
+        keyTap?.hearEveryPress()
         Log.write("[live-ink] tap off")
     }
 

@@ -8,11 +8,22 @@ struct WaitingKeys<Key> {
     /// waits up to `LiveInk.revealLimit` for the menu's picture and then for the menu to close.
     static var limit: TimeInterval { 2 }
 
-    private var keys: [(press: Int, key: Key)] = []
+    private struct Waiting {
+        let press: Int
+        let keyCode: UInt32
+        let isDown: Bool
+        let key: Key
+    }
+
+    private var keys: [Waiting] = []
     /// The keys that went down while waiting and have not come up: their repeats and releases wait too.
     private var down: Set<UInt32> = []
     private(set) var lastPress = 0
     private var settledPress = 0
+    /// The keys whose press the field took and whose release still waits.
+    private var takenByField: Set<UInt32> = []
+    /// How many key events are on their way back to the app in front.
+    private var goingBack = 0
     private var since: TimeInterval = 0
 
     var isWaiting: Bool { isWaiting(for: lastPress) }
@@ -37,7 +48,7 @@ struct WaitingKeys<Key> {
         } else {
             guard down.remove(keyCode) != nil else { return false }
         }
-        keys.append((lastPress, key))
+        keys.append(Waiting(press: lastPress, keyCode: keyCode, isDown: isDown, key: key))
         return true
     }
 
@@ -47,22 +58,49 @@ struct WaitingKeys<Key> {
     /// The next key for the field that press `press` opened. Nil once none is left, and from then on that
     /// press's keys go on as they are typed.
     mutating func next(for press: Int) -> Key? {
-        if let first = keys.first, first.press <= press { return keys.removeFirst().key }
+        if let first = keys.first, first.press <= press {
+            if first.isDown { takenByField.insert(first.keyCode) } else { takenByField.remove(first.keyCode) }
+            return keys.removeFirst().key
+        }
         settledPress = max(settledPress, min(press, lastPress))
         return nil
     }
 
-    /// Every key up to press `press`, which has no field to come. Later keys go on as they are typed.
+    /// Every key up to press `press`, which no field will take, but not the repeats and the release of a key the
+    /// field took. Later keys go on as they are typed.
     mutating func end(_ press: Int) -> [Key] {
         var ended: [Key] = []
-        while let key = next(for: press) { ended.append(key) }
+        while let first = keys.first, first.press <= press {
+            let isFieldsKey = takenByField.contains(first.keyCode)
+            if isFieldsKey, !first.isDown { takenByField.remove(first.keyCode) }
+            if !isFieldsKey { ended.append(first.key) }
+            keys.removeFirst()
+        }
+        settledPress = max(settledPress, min(press, lastPress))
         return ended
     }
 
-    /// Every key, once they have waited `limit` with the button up.
+    /// `end`, for keys that go back to the app in front. Until each has `cameBack`, a key typed goes back behind them.
+    mutating func endToGiveBack(_ press: Int) -> [Key] {
+        let ended = end(press)
+        goingBack += ended.count
+        return ended
+    }
+
+    /// Whether a key typed now must be posted behind the ones on their way back. If so, it is on its way too.
+    mutating func followsKeysGoingBack() -> Bool {
+        guard goingBack > 0 else { return false }
+        goingBack += 1
+        return true
+    }
+
+    /// A key given back passed the tap on its way to the app in front.
+    mutating func cameBack() { goingBack = max(0, goingBack - 1) }
+
+    /// Every key, to give back, once they have waited `limit` with the button up.
     mutating func endIfLate(isButtonDown: Bool, at now: TimeInterval) -> [Key] {
         if isButtonDown { since = now }
         guard isWaiting, now - since >= Self.limit else { return [] }
-        return end(lastPress)
+        return endToGiveBack(lastPress)
     }
 }

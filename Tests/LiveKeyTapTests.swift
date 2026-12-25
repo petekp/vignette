@@ -171,7 +171,9 @@ final class LiveKeyTapTests: XCTestCase {
             var letGo = field
             letGo.flagsChanged([])
             for flags in [NSEvent.ModifierFlags(), .shift, .option, .command, choice.flags] {
-                for key in keys { XCTAssertEqual(letGo.beforeField(key.code, with: flags), .waits(flags), "\(choice.glyphs) \(key.name)") }
+                for key in keys where !(key.name == "tab" && flags.contains(.command)) {
+                    XCTAssertEqual(letGo.beforeField(key.code, with: flags), .waits(flags), "\(choice.glyphs) \(key.name)")
+                }
             }
             letGo.chordBegan()
             XCTAssertEqual(letGo.beforeField(4, with: choice.flags), .waits([]), "\(choice.glyphs) pressed again")
@@ -242,6 +244,57 @@ final class LiveKeyTapTests: XCTestCase {
         XCTAssertEqual(waiting.end(press), [])
         XCTAssertNil(waiting.next(for: press))
         XCTAssertEqual(typed("d", into: &waiting), "d")
+    }
+
+    func testTheReleaseOfAKeyTheFieldTookNeverGoesBackAlone() {
+        var waiting = WaitingKeys<String>()
+        let press = waiting.pressed(at: 0)
+        for (key, isDown, isRepeat) in [("down", true, false), ("repeat", true, true), ("up", false, false)] {
+            XCTAssertTrue(waiting.take(key, keyCode: 36, isDown: isDown, isRepeat: isRepeat))
+        }
+        XCTAssertEqual(waiting.next(for: press), "down", "Return closes the field")
+        XCTAssertEqual(waiting.endToGiveBack(press), [])
+
+        let next = waiting.pressed(at: 1)
+        XCTAssertTrue(waiting.take("down", keyCode: 36, isDown: true, isRepeat: false))
+        XCTAssertEqual(waiting.endToGiveBack(next), ["down"])
+    }
+
+    func testAKeyTypedWhileOthersGoBackFollowsThem() {
+        var waiting = WaitingKeys<String>()
+        let press = waiting.pressed(at: 0)
+        XCTAssertFalse(waiting.followsKeysGoingBack())
+        XCTAssertEqual(typed("ab", into: &waiting), "")
+        XCTAssertEqual(waiting.endToGiveBack(press), ["a", "b"])
+        waiting.cameBack()
+        XCTAssertTrue(waiting.followsKeysGoingBack(), "b has not reached the app")
+        waiting.cameBack()
+        XCTAssertTrue(waiting.followsKeysGoingBack(), "the key behind b has not")
+        waiting.cameBack()
+        waiting.cameBack()
+        XCTAssertFalse(waiting.followsKeysGoingBack())
+    }
+
+    func testCommandTabNeverWaits() {
+        eachChord { choice, field, _, _ in
+            var letGo = field
+            letGo.flagsChanged([])
+            for flags in [NSEvent.ModifierFlags.command, [.command, .shift]] {
+                XCTAssertEqual(letGo.beforeField(48, with: flags), .goesOn(flags), choice.glyphs)
+                XCTAssertEqual(letGo.beforeField(9, with: flags), .waits(flags), "\(choice.glyphs) a shortcut the field may have")
+            }
+        }
+    }
+
+    @MainActor
+    func testKeysTheFieldCannotTakeAreAddedToThePinsWords() throws {
+        func key(_ code: CGKeyCode, _ flags: NSEvent.ModifierFlags = [], isDown: Bool = true) throws -> WaitingKey {
+            WaitingKey(event: try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)), isDown: isDown, fieldFlags: flags)
+        }
+        func letter(_ code: CGKeyCode) throws -> String { try XCTUnwrap(key(code).forField?.characters) }
+        let keys = try [key(4), key(4, isDown: false), key(49), key(0), key(51), key(1), key(36), key(125), key(9, .command)]
+        XCTAssertEqual(WaitingKey.words("ok ", thenTyping: keys), try "ok " + letter(4) + letter(49) + letter(1))
+        XCTAssertEqual(WaitingKey.words("", thenTyping: [try key(51)]), "")
     }
 
     func testKeysGoBackOnceTheyHaveWaitedTheLimitWithTheButtonUp() {

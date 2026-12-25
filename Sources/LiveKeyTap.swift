@@ -1,86 +1,6 @@
 import AppKit
 import os
 
-/// What becomes of each key typed while the note's field has the keys and a modifier of live ink's chord is
-/// still down: it goes on without the chord's modifiers, so the field gets the letter and not the start of
-/// a shortcut. Before the field has the keys, the key waits for it (`WaitingKeys`).
-struct FieldKeys {
-    /// How long the keyboard must read as let go before a release no event told of counts.
-    static let releaseWait: TimeInterval = 1
-
-    private let chord: NSEvent.ModifierFlags
-    /// The chord was let go: every key is left alone from then on.
-    private(set) var isOver = false
-    /// The hotkey that cancels the hold (`LiveInk.holdEscape`) takes Esc with the whole chord, not Esc alone.
-    var escapeKeepsChord = true
-    private var readUpSince: TimeInterval?
-
-    init(chord: NSEvent.ModifierFlags) {
-        self.chord = chord.intersection(HeldChord.modifiers)
-    }
-
-    /// The flags a key pressed, repeated or let go with `flags` goes on with, or nil to leave it alone.
-    /// Shift stays, for a capital, unless it is one of the chord's. With any other modifier the key is a
-    /// shortcut. Esc the hotkey takes with the chord loses only a Shift that joined it.
-    func flags(for keyCode: UInt32, with flags: NSEvent.ModifierFlags) -> NSEvent.ModifierFlags? {
-        let held = flags.intersection(HeldChord.modifiers)
-        let isShortcut = !held.subtracting(chord).subtracting(.shift).isEmpty
-        guard !isOver, !held.isDisjoint(with: chord), !isShortcut else { return nil }
-        let cancelsHold = keyCode == LiveEscape.keyCode && escapeKeepsChord && held.isSuperset(of: chord)
-        if cancelsHold { return held == chord ? nil : flags.subtracting(Self.withSides(.shift)) }
-        return flags.subtracting(Self.withSides(chord))
-    }
-
-    /// What becomes of a key typed after a press and before the field it opens has the keys.
-    enum BeforeField: Equatable {
-        /// It goes on now, with these modifiers.
-        case goesOn(NSEvent.ModifierFlags)
-        /// It waits for the field, which gets it with these modifiers.
-        case waits(NSEvent.ModifierFlags)
-    }
-
-    /// Esc takes back the press or the pin, so it goes on at once, with the modifiers its hotkey is held with. A
-    /// key pressed with the chord and another modifier that is not Shift is a shortcut.
-    func beforeField(_ keyCode: UInt32, with flags: NSEvent.ModifierFlags) -> BeforeField {
-        let held = flags.intersection(HeldChord.modifiers)
-        let hasOtherModifier = !held.subtracting(chord).subtracting(.shift).isEmpty
-        if keyCode == LiveEscape.keyCode {
-            guard !hasOtherModifier else { return .goesOn(flags) }
-            return .goesOn(flags.subtracting(Self.withSides(HeldChord.modifiers)).union(escapeKeepsChord ? chord : []))
-        }
-        let isShortcut = !isOver && !held.isDisjoint(with: chord) && hasOtherModifier
-        return isShortcut ? .goesOn(flags) : .waits(self.flags(for: keyCode, with: flags) ?? flags)
-    }
-
-    /// The chord is down again.
-    mutating func chordBegan() {
-        isOver = false
-        readUpSince = nil
-    }
-
-    /// The modifiers changed to `held`.
-    mutating func flagsChanged(_ held: NSEvent.ModifierFlags) {
-        if held.isDisjoint(with: chord) { isOver = true }
-    }
-
-    /// The keyboard itself reads `held` at `now`, in seconds.
-    mutating func read(_ held: NSEvent.ModifierFlags, at now: TimeInterval) {
-        guard held.isDisjoint(with: chord) else { return readUpSince = nil }
-        let since = readUpSince ?? now
-        readUpSince = since
-        if now - since >= Self.releaseWait { isOver = true }
-    }
-
-    /// `modifiers` with the bits that say which side's key is down (`NX_DEVICELCTLKEYMASK` and the rest).
-    private static func withSides(_ modifiers: NSEvent.ModifierFlags) -> NSEvent.ModifierFlags {
-        let sides: [(NSEvent.ModifierFlags, Int32)] = [
-            (.control, NX_DEVICELCTLKEYMASK | NX_DEVICERCTLKEYMASK), (.shift, NX_DEVICELSHIFTKEYMASK | NX_DEVICERSHIFTKEYMASK),
-            (.command, NX_DEVICELCMDKEYMASK | NX_DEVICERCMDKEYMASK), (.option, NX_DEVICELALTKEYMASK | NX_DEVICERALTKEYMASK),
-        ]
-        return sides.filter { modifiers.contains($0.0) }.reduce(modifiers) { $0.union(.init(rawValue: UInt($1.1))) }
-    }
-}
-
 /// An active event tap on the keys, for comments typed as live ink's field opens and with its chord still held.
 /// Every app's keys go through it while it is on, so `LiveInk.holdKeyTap` keeps it on only while inking, while
 /// keys wait for the field, and while the field has the keys with a modifier of the chord down.
@@ -171,14 +91,29 @@ final class LiveKeyTap {
     /// before the main thread hears of either. Nil with no tap on.
     nonisolated static func keysWait() -> Int? { current.withLock { $0 }?.pressed() }
 
-    /// The pointer's tap stopped, so no press it counted is still to be heard of.
-    func heardEveryPress() { heardPress = link.lastPress }
+    /// The pointer's tap stopped, so no press it counted is still to be heard of. A callback under way on the
+    /// tap's thread may still count one, and finishes before this reads the number there.
+    func hearEveryPress() {
+        let loop = EventTapThread.shared.loop
+        CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [weak self, link] in
+            let last = link.lastPress
+            DispatchQueue.main.async { MainActor.assumeIsolated { if let self { self.heardPress = max(self.heardPress, last) } } }
+        }
+        CFRunLoopWakeUp(loop)
+    }
 
     /// The next key for the field, which has the keys. Once it is nil the keys go on as they are typed.
     func nextKey() -> WaitingKey? { link.nextKey(for: heardPress) }
 
-    /// Takes the keys that wait for the presses heard of, which no field will take.
-    func endWait() -> [WaitingKey] { link.endWait(heardPress) }
+    /// Takes the keys that wait for the presses heard of, or for `everyPress`, which no field will take.
+    func endWait(everyPress: Bool = false) -> [WaitingKey] { link.endWait(everyPress ? .max : heardPress) }
+
+    /// Posts the keys that wait for the presses heard of for the app in front. Answers how many.
+    func giveBackWaitingKeys() -> Int {
+        let keys = link.endToGiveBack(heardPress)
+        Self.giveBack(keys)
+        return keys.count
+    }
 
     /// Posts `keys` as they were pressed, for the app in front. The tap passes them on.
     nonisolated static func giveBack(_ keys: [WaitingKey]) {
@@ -249,6 +184,8 @@ final class LiveKeyTap {
         func nextKey(for press: Int) -> WaitingKey? { state.withLockUnchecked { $0.waiting.next(for: press) } }
         func endWait(_ press: Int = .max) -> [WaitingKey] { state.withLockUnchecked { $0.waiting.end(press) } }
 
+        func endToGiveBack(_ press: Int) -> [WaitingKey] { state.withLockUnchecked { $0.waiting.endToGiveBack(press) } }
+
         func pressed() -> Int? {
             state.withLockUnchecked { $0.port == nil ? nil : $0.waiting.pressed(at: ProcessInfo.processInfo.systemUptime) }
         }
@@ -265,7 +202,10 @@ final class LiveKeyTap {
 
         /// The event as it goes on, or nil when it waits.
         func pass(_ event: CGEvent, isDown: Bool) -> CGEvent? {
-            guard event.getIntegerValueField(.eventSourceUserData) != givenBack else { return event }
+            guard event.getIntegerValueField(.eventSourceUserData) != givenBack else {
+                state.withLockUnchecked { $0.waiting.cameBack() }
+                return event
+            }
             let keyCode = UInt32(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
             let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             let pressed = event.modifierFlags
@@ -281,8 +221,12 @@ final class LiveKeyTap {
                         if isDown { state.lastKey = ProcessInfo.processInfo.systemUptime }
                         return (true, nil)
                     }
-                } else if !isDown {
-                    state.waiting.released(keyCode)
+                } else {
+                    if !isDown { state.waiting.released(keyCode) }
+                    if let copy = event.copy(), state.waiting.followsKeysGoingBack() {
+                        giveBack([WaitingKey(event: copy, isDown: isDown, fieldFlags: pressed)])
+                        return (true, nil)
+                    }
                 }
                 guard state.fieldTakesKeys, let flags = state.keys.flags(for: keyCode, with: pressed) else { return (false, nil) }
                 if isDown { state.lastKey = ProcessInfo.processInfo.systemUptime }
@@ -339,6 +283,28 @@ final class LiveKeyTap {
         default: break
         }
         return Unmanaged.passUnretained(event)
+    }
+}
+
+extension WaitingKey {
+    private static let deleteKey: UInt16 = 51
+
+    /// `words` with what `keys` type after them, for a comment whose field cannot take them. Return, an arrow and
+    /// a shortcut type nothing, and an accent typed as a dead key is lost.
+    @MainActor static func words(_ words: String, thenTyping keys: [WaitingKey]) -> String {
+        var words = words
+        for key in keys where key.isDown {
+            guard let event = key.forField, !event.modifierFlags.contains(.command) else { continue }
+            if event.keyCode == deleteKey {
+                _ = words.popLast()
+                continue
+            }
+            let functionKeys: ClosedRange<UInt32> = 0xF700...0xF8FF
+            words.unicodeScalars += (event.characters ?? "").unicodeScalars.filter {
+                $0.properties.generalCategory != .control && !functionKeys.contains($0.value)
+            }
+        }
+        return words
     }
 }
 

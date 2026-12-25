@@ -15,17 +15,21 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
   share, so a key right behind the press waits too. With no `LiveInkTap`, the overlay's press starts it.
 - Once the field has the keys, `typeWaitingKeys` types the waiting ones into it in order, without the chord's
   modifiers. A key typed meanwhile goes behind them. When none is left, the next key goes on by itself.
-- A press that comes while keys wait starts its own wait: each key goes to the field its press opened.
+- A press that comes while keys wait starts its own wait, and the earlier keys go to their own pin first: typed into
+  its field when that has the keys, or added to its words while a menu still keeps the field from opening
+  (`WaitingKey.words`). Added so, a delete takes a letter away, and Return, an arrow, a shortcut and a dead key's accent do nothing.
+- A menu that does not close would take the keys. They are added to the words of the comment open under it instead.
 - A press that opens no field, as one on a sent pin or on a reply, gives its keys to the field that has the keys,
   or back to the app in front. They go back as they were pressed, in order, posted at the session's taps and
-  marked so the tap passes them on. That ends the chord, as a shortcut's key does.
+  marked so the tap passes them on. A key typed before the last of them has passed is posted behind them. That ends
+  the chord, as a shortcut's key does. The release of a key the field took, such as the Return that sent it, is dropped.
 - Keys wait up to `WaitingKeys.limit` after the button comes up, checked every 0.25 s on the tap's thread. The field
   opens over a menu only once the menu has closed, which takes up to about 1.3 s. After the limit the keys go back
   as above, and a field that opens later gets only what is typed from then on.
 - Esc never waits. It goes on with the modifiers its hotkey is held with, and the keys typed for the press or the
   pin it takes back go with it.
-- A key pressed with the chord and another modifier than Shift never waits: it is a shortcut. With the chord up, a ⌘ key
-  waits, and one the note and Vignette's menu have no use for, such as ⌘Tab, is posted on once the field has the keys.
+- A key pressed with the chord and another modifier than Shift never waits: it is a shortcut. Neither does ⌘Tab. With the
+  chord up, any other ⌘ key waits, and one the note and Vignette's menu have no use for is posted on once the field has the keys.
 - While Secure Event Input is on the tap hears no key, so none waits.
 
 ## With the chord held
