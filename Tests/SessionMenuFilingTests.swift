@@ -1,6 +1,18 @@
 import XCTest
 
 final class SessionMenuFilingTests: XCTestCase {
+    func testASessionListedTwiceHasOneRow() {
+        let now = Date()
+        func fix(_ id: String, _ minutes: Double) -> AgentDestination {
+            AgentDestination(id: id, name: "Fix", address: .claudeSession(id), lastUsed: now.addingTimeInterval(-minutes * 60), place: .folder(fromHome: "~/site"))
+        }
+        let listed = [fix("a", 2), fix("a", 1), fix("b", 3)]
+        let menu = SessionMenu.menu(listed, destination: listed[1], now: now)
+        XCTAssertEqual(menu.topRows.map(\.id), ["a", "b"])
+        XCTAssertEqual(menu.everyone.flatMap(\.rows).map(\.id), ["a", "b"])
+        XCTAssertEqual(SessionMenu.row(of: listed[1], among: listed, now: now).title, menu.topRows[0].title)
+    }
+
     func testClonesOfOneRemoteShareOneGroupAndEveryCloneButTheMainOneIsAPlace() {
         let now = Date()
         let home = SessionPlaces.home

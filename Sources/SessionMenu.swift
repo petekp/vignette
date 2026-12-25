@@ -71,12 +71,14 @@ enum SessionMenu {
     /// Active sessions in rank order: sent to in the last `sendWindow` first, newest send first,
     /// then by `DestinationChoice.newestFirst`. Sessions that are not running come after every
     /// running one, a project's Continue before its New: sending to one starts a process, so it
-    /// never takes a row from a session that can receive now.
+    /// never takes a row from a session that can receive now. A session listed twice keeps its first
+    /// listing, so an id names one row.
     static func ranked(_ listed: [AgentDestination], now: Date) -> [AgentDestination] {
         func recentSend(_ session: AgentDestination) -> Date? {
             session.lastSent.flatMap { now.timeIntervalSince($0) < sendWindow ? $0 : nil }
         }
-        return listed.filter { $0.isActive(now: now) }.sorted { a, b in
+        var seen: Set<String> = []
+        return listed.filter { $0.isActive(now: now) && seen.insert($0.id).inserted }.sorted { a, b in
             if a.startsProcess != b.startsProcess { return !a.startsProcess }
             if a.startsProcess {
                 let (x, y) = (a.lastUsed ?? .distantPast, b.lastUsed ?? .distantPast)
