@@ -33,12 +33,13 @@ final class LiveInkListeningTests: XCTestCase {
                                          lastUsed: Date(timeIntervalSince1970: 0))
     private var liveInk = LiveInk(mayInk: { true })
     private var window: NSWindow?
-    private var transcriber: StandInTranscriber?
+    private var standIns: [StandInTranscriber] = []
+    private var transcriber: StandInTranscriber? { standIns.last }
 
     override func tearDown() async throws {
         liveInk.stopListening()
-        transcriber?.end()
-        transcriber = nil
+        standIns.forEach { $0.end() }
+        standIns = []
         window = nil
     }
 
@@ -48,9 +49,20 @@ final class LiveInkListeningTests: XCTestCase {
         return place
     }
 
+    private func standIn() throws -> StandInTranscriber {
+        let transcriber = StandInTranscriber(format: try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)))
+        standIns.append(transcriber)
+        return transcriber
+    }
+
     private func openNote(on pin: Mark.ID?, sessions: [AgentDestination]? = []) -> LiveNotePopover {
+        liveInk.stopListening()
         liveInk = LiveInk(mayInk: { true })
+        standIns.forEach { $0.end() }
+        standIns = []
+        liveInk.transcriberForHold = { [weak self] in (try? self?.standIn()).map { .success($0) } }
         liveInk.isInking = true
+        liveInk.chordShowsField = true
         liveInk.keyTapEnded = true
         let note = LiveNotePopover(at: place(on: pin))
         let window = KeyWindow(contentRect: CGRect(x: 200, y: 400, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
@@ -60,6 +72,8 @@ final class LiveInkListeningTests: XCTestCase {
         XCTAssertTrue(window.makeFirstResponder(note.content.field))
         list(sessions, in: note)
         note.onTyped = { [weak liveInk] in liveInk?.typedInNote() }
+        note.onPicked = { [weak liveInk] in liveInk?.pickedInNote() }
+        note.onReturn = { [weak liveInk] in liveInk?.pressReturn(command: $0) }
         liveInk.note = note
         liveInk.notePlace = place(on: pin)
         if let pin { liveInk.pins.place(pin) }
@@ -70,12 +84,12 @@ final class LiveInkListeningTests: XCTestCase {
         note.setSessions(.init(destinations: sessions ?? [], complete: sessions != nil, fresh: sessions != nil))
     }
 
-    private func type(_ keys: String, in note: LiveNotePopover) throws {
-        let codes: [Character: UInt16] = ["\r": 36, "\u{7F}": 51]
+    private func type(_ keys: String, _ flags: NSEvent.ModifierFlags = [], in note: LiveNotePopover) throws {
+        let codes: [Character: UInt16] = ["\r": 36, "\t": 48, "\u{1B}": 53, "\u{7F}": 51]
         for key in keys {
             note.content.field.currentEditor()?.inputContext?.activate()
             note.take(try XCTUnwrap(NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
                 characters: String(key), charactersIgnoringModifiers: String(key), isARepeat: false, keyCode: codes[key] ?? 0)))
         }
     }
@@ -86,20 +100,18 @@ final class LiveInkListeningTests: XCTestCase {
     }
 
     private func listen() throws {
-        let transcriber = StandInTranscriber(format: try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)))
-        self.transcriber = transcriber
-        liveInk.listen(through: transcriber)
+        liveInk.listen(through: try standIn())
     }
 
-    private func say(_ text: String, at time: TimeInterval = 0) throws {
+    private func say(_ text: String, at time: TimeInterval = 0, heard: Bool = true) throws {
         let transcriber = try XCTUnwrap(transcriber)
         transcriber.said.append(SpokenWord(text: text, start: time, duration: 0.2))
-        transcriber.onWords?(transcriber.said)
+        if heard { transcriber.onWords?(transcriber.said) }
     }
 
     private func endListening() {
         liveInk.listening?.finish()
-        transcriber?.end()
+        standIns.forEach { $0.end() }
         let deadline = Date().addingTimeInterval(5)
         while liveInk.listening != nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
         XCTAssertNil(liveInk.listening)
@@ -109,26 +121,171 @@ final class LiveInkListeningTests: XCTestCase {
         liveInk.keepWords()
         if liveInk.pins.entry(pin) == nil { liveInk.pins.place(pin) } else { liveInk.pins.open(pin) }
         liveInk.turnedAt = try XCTUnwrap(liveInk.listening).began.addingTimeInterval(time)
+        liveInk.fieldLeavesPin()
         let byThePointer = liveInk.noteHangsAtPointer
         liveInk.notePlace = place(on: pin)
         liveInk.showWords(of: pin, in: note, keeping: byThePointer)
     }
 
-    func testSpeechFillsACommentAfterAPickLeavesItEmpty() throws {
+    private var isListening: Bool { liveInk.listening?.finishing == false }
+
+    func testEveryPickThatLeavesACommentEmptyListensAgain() throws {
+        let press: (LiveNotePopover) throws -> Void = { note in
+            let list = note.search.list.globalFrame
+            XCTAssertTrue(note.pressList(at: CGPoint(x: list.midX, y: list.maxY - 16)))
+        }
+        let picks: [(sessions: [AgentDestination]?, pick: (LiveNotePopover) throws -> Void)] = [
+            ([inbox], { try self.type("@inb\r", in: $0) }),
+            ([inbox], { try self.type("@inb\t", in: $0) }),
+            ([inbox], { try self.type("@inb", in: $0); try press($0) }),
+            (nil, { try self.type("@inbox\r", in: $0); self.list([self.inbox], in: $0) }),
+        ]
+        for (sessions, pick) in picks {
+            for pin in [a, nil] {
+                let note = openNote(on: pin, sessions: sessions)
+                try listen()
+                try pick(note)
+                XCTAssertFalse(isListening)
+                runTheMainQueue()
+                XCTAssertTrue(isListening)
+                XCTAssertNotNil(note.voice)
+                try say("wider")
+                endListening()
+                XCTAssertEqual(note.content.field.stringValue, "wider")
+                XCTAssertEqual(note.target.session?.id, "i")
+                if pin != nil { XCTAssertEqual(liveInk.pins.entry(a)?.words, "wider") }
+            }
+        }
+    }
+
+    func testAPickOfTheTargetAsItIsListensAgain() throws {
         let note = openNote(on: a, sessions: [inbox])
         try listen()
-        try type("@inb\r", in: note)
-        endListening()
-        XCTAssertEqual(note.target.session?.id, "i")
+        try type("@\r", in: note)
+        runTheMainQueue()
         XCTAssertEqual(note.content.field.stringValue, "")
+        XCTAssertTrue(isListening)
+    }
 
+    func testAPickListensAgainOnlyForAnEmptyCommentWithTheKeysHeld() throws {
+        let cases: [(name: String, act: (LiveNotePopover) throws -> Void)] = [
+            ("other words", { try self.type("fix @inb\r", in: $0) }),
+            ("a letter behind the Return", { try self.type("@inb\rx", in: $0) }),
+            ("a letter behind the Return, deleted", { try self.type("@inb\rx\u{7F}", in: $0) }),
+            ("Command-Return", { try self.type("@inb", in: $0); try self.type("\r", .command, in: $0) }),
+            ("Esc", { try self.type("@inb\u{1B}", in: $0); try self.deleteAll(in: $0) }),
+            ("deleted words", { try self.type("x", in: $0); try self.deleteAll(in: $0) }),
+            ("the keys up", { self.liveInk.isInking = false; try self.type("@inb\r", in: $0) }),
+            ("the keys let go after it", { try self.type("@inb\r", in: $0); self.liveInk.isInking = false }),
+            ("another hold", { try self.type("@inb\r", in: $0); self.liveInk.inkings += 1 }),
+            ("speech off", { self.liveInk.transcriberForHold = { nil }; try self.type("@inb\r", in: $0) }),
+        ]
+        for (name, act) in cases {
+            let note = openNote(on: a, sessions: [inbox])
+            try listen()
+            try act(note)
+            runTheMainQueue()
+            XCTAssertFalse(isListening, name)
+            XCTAssertNotEqual(liveInk.listening?.pressedWhileFinishing, true, name)
+        }
+    }
+
+    func testKeysThatWaitedBehindAPicksReturnAreTypedAndNotListenedOver() throws {
+        let note = openNote(on: a, sessions: nil)
+        try listen()
+        try type("@inbox\rfix this", in: note)
+        list([inbox], in: note)
+        runTheMainQueue()
+        XCTAssertEqual(note.content.field.stringValue, "fix this")
+        XCTAssertFalse(isListening)
+    }
+
+    func testAnEmptyCommentPickedWithTheKeysUpIsFilledFromTheNextHold() throws {
+        let note = openNote(on: a, sessions: [inbox])
+        liveInk.isInking = false
+        try type("@inb\r", in: note)
+        runTheMainQueue()
+        XCTAssertNil(liveInk.listening)
+
+        liveInk.isInking = true
         try listen()
         try say("wider")
-        XCTAssertEqual(note.content.field.stringValue, "wider")
         endListening()
         XCTAssertEqual(liveInk.pins.entry(a)?.words, "wider")
         XCTAssertTrue(liveInk.pins.isAllSaid())
         XCTAssertEqual(note.target.session?.id, "i")
+    }
+
+    func testWordsSaidWhileTheAtWasTypedStayOutOfTheComment() throws {
+        let note = openNote(on: a, sessions: [inbox])
+        try listen()
+        try type("@", in: note)
+        try say("lost")
+        try type("inb\r", in: note)
+        runTheMainQueue()
+        XCTAssertTrue(isListening)
+        XCTAssertEqual(note.content.field.stringValue, "")
+        try say("wider")
+        endListening()
+        XCTAssertEqual(liveInk.pins.entry(a)?.words, "wider")
+    }
+
+    func testAPickWaitsForTheFinalWordsOfAnotherPin() throws {
+        let cases: [(typed: String?, heard: Bool)] = [("", true), ("x", true), ("", false), (nil, true), (nil, false)]
+        for (typed, heard) in cases {
+            let note = openNote(on: b, sessions: [inbox])
+            try listen()
+            try say("blue", heard: heard)
+            try moveField(to: a, at: 1, in: note)
+            try type("@inb\r", in: note)
+            try say("green", at: 0.5)
+            runTheMainQueue()
+            XCTAssertEqual(liveInk.listening?.finishing, true)
+            if let typed { try type(typed, in: note) } else { liveInk.letGoOfNotePanel() }
+
+            transcriber?.end()
+            let waiting = liveInk.listening
+            runTheMainQueue(within: 5) { self.liveInk.listening !== waiting }
+            XCTAssertEqual(liveInk.pins.entry(b)?.words, "blue green")
+            XCTAssertEqual(note.content.field.stringValue, typed ?? "")
+            XCTAssertEqual(isListening, typed == "")
+        }
+    }
+
+    func testTheListeningAPickBeganEndsAsTheCommentClosesOrGoes() throws {
+        for pin in [a, nil] {
+            let note = openNote(on: pin, sessions: [inbox])
+            try type("@inb\r", in: note)
+            runTheMainQueue()
+            XCTAssertTrue(isListening)
+            liveInk.letGoOfNotePanel()
+            XCTAssertNil(liveInk.listening)
+        }
+
+        let note = openNote(on: b, sessions: [inbox])
+        liveInk.pins.place(a)
+        liveInk.notePlace = place(on: a)
+        try type("@inb\r", in: note)
+        runTheMainQueue()
+        XCTAssertTrue(isListening)
+        XCTAssertEqual(liveInk.pins.pressReturn().step, .open(b))
+        try moveField(to: b, at: 1, in: note)
+        XCTAssertNil(liveInk.pins.entry(a))
+        XCTAssertNil(liveInk.listening)
+    }
+
+    func testAPinPlacedAfterAPickIsListenedToAsAnyOther() throws {
+        let note = openNote(on: a, sessions: [inbox])
+        try type("@inb\r", in: note)
+        runTheMainQueue()
+        try say("wider")
+        try moveField(to: b, at: 1, in: note)
+        liveInk.listenForNextPin()
+        try say("blue", at: 1.2)
+        XCTAssertTrue(isListening)
+        endListening()
+        XCTAssertEqual(liveInk.pins.entry(a)?.words, "wider")
+        XCTAssertEqual(liveInk.pins.entry(b)?.words, "blue")
     }
 
     func testSpeechFillsACommentWhoseTypedWordsWereDeleted() throws {
@@ -171,24 +328,6 @@ final class LiveInkListeningTests: XCTestCase {
         XCTAssertEqual(note.content.field.stringValue, "wider!")
         XCTAssertEqual(liveInk.pins.entry(a)?.words, "wider!")
         XCTAssertFalse(liveInk.pins.isAllSaid())
-    }
-
-    func testAPickThatComesWhileTheKeysAreHeldIsFilledFromTheNextHold() throws {
-        let note = openNote(on: a, sessions: nil)
-        try type("@inbox\r", in: note)
-        XCTAssertNotNil(note.waitingReturn)
-        try listen()
-        try say("lost")
-        list([inbox], in: note)
-        XCTAssertEqual(note.target.session?.id, "i")
-        XCTAssertEqual(liveInk.listening?.finishing, true)
-        endListening()
-        XCTAssertEqual(note.content.field.stringValue, "")
-
-        try listen()
-        try say("wider")
-        endListening()
-        XCTAssertEqual(liveInk.pins.entry(a)?.words, "wider")
     }
 
     func testSpeechGoesToTheEmptyPinOfTwoTypedOn() throws {

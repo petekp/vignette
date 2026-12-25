@@ -12,6 +12,9 @@ extension LiveNotePopover {
     /// No words typed or heard.
     var isEmpty: Bool { content.field.stringValue.allSatisfy(\.isWhitespace) }
 
+    /// It has the keys and no words, and no `@` lists sessions, so what is said can fill it.
+    var waitsForWords: Bool { hasKeys && canSearchFromMessage && search.open == nil && isEmpty }
+
     /// Live ink is listening into the empty note: the waveform stands where the words will go, and the
     /// prompt fades for it. One still folding away from the listening before goes.
     func startListening() {

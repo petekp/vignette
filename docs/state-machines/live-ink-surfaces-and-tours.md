@@ -152,11 +152,11 @@ An answer with steps is shown one step group at a time; clicking the target of t
 
 ### LiveListening and the transcriber chain (implicit)
 
-Owner: `LiveListening.swift`; `LiveInk+Listening.swift` (`listen`) (`doneListening`) (`stopListening`); `Microphone.swift`; `AppleTranscriber.swift`. Tests: `ListeningEnd` and `SpokenTurns` only.
+Owner: `LiveListening.swift`; `LiveInk+Listening.swift` (`listen`) (`doneListening`) (`stopListening`); `Microphone.swift`; `AppleTranscriber.swift`. Tests: `ListeningEnd`, `SpokenTurns`, `LiveInkListeningTests`.
 
 Captures speech while the chord is held and a short time after, and turns it into the note's words.
 
-**States**: in `LiveInk`: `listening: LiveListening?` (`LiveInk.swift`), `typedOver`, `spokenTurns`, `heardBeforeNote`, `tailMayOpenNote`, `speechProblem`. In `LiveListening`: `finishing` (one-way), `end: ListeningEnd`, the 0.1 s timer. `Microphone`: engine, `running`, a shared serial queue. `AppleTranscriber`: `request`, `task`, `latest`, `final`, `waiting`, under one lock. States of a listening: none, starting or listening, finishing (delivered or cancelled).
+**States**: in `LiveInk`: `listening: LiveListening?` (`LiveInk.swift`), `typedOver`, `spokenTurns`, `heardBeforeNote`, `tailMayOpenNote`, `speechProblem`, `emptiedByPick` (nil, waiting, listened). In `LiveListening`: `finishing` (one-way), `end: ListeningEnd`, the 0.1 s timer. `Microphone`: engine, `running`, a shared serial queue. `AppleTranscriber`: `request`, `task`, `latest`, `final`, `waiting`, under one lock. States of a listening: none, starting or listening, finishing (delivered or cancelled).
 
 **Transitions**
 
@@ -169,9 +169,12 @@ Captures speech while the chord is held and a short time after, and turns it int
 | listening | first words, chord held, no note or menu | same | `showNoteOnTheVoice`: note by the pointer, no keys |
 | starting, listening | `released()` | same | `end.release(at:)`; ends 0.3 s later |
 | starting, listening | start fails and `!finishing` | none | `failed` → `LiveInk.listening = nil`, `speechProblem = reason` |
-| starting, listening | `finish()` (0.1 s timer says `ListeningEnd.isOver`, or `typedInNote`) | finishing | mic stop queued behind start, `transcriber.finish(timeout: 2)`, then `onFinished` |
+| starting, listening | `finish()` (0.1 s timer says `ListeningEnd.isOver`) | finishing | mic stop queued behind start, `transcriber.finish(timeout: 2)`, then `onFinished` |
 | starting, listening | `cancel()` (from `stopListening`) | finishing, cancelled | mic stop, `transcriber.cancel()` |
+| any but none | `finishForGood()` (`typedInNote`, `endListeningAfterPick`) | finishing | as `finish()`; clears `pressedWhileFinishing` |
 | finishing | `finish()`, `cancel()` | — | ignored, `guard !finishing` |
+| none, finishing | `listenAfterPick`, a turn after `pickedInNote`: same hold and pin, keys held, field empty | starting, or finishing | `listen()`, or `pressedAgain()` while words are finishing |
+| any but none | the field closes, or the picked pin goes, in the hold a pick listened again in | none, or finishing | `endListeningAfterPick` |
 | finishing | `pressedAgain()`, `released()` | finishing | a press sets `pressedWhileFinishing`; `listen()` drops it if no words, else a note's `doneListening` listens again |
 | finishing | transcriber words | — | dropped, `LiveListening.swift` |
 | finishing (finish) | `onFinished`, `LiveInk.listening === listening` | none | `doneListening`: `listening = nil`; no note and no turns → `heardBeforeNote`; words from `tailMayOpenNote`'s tail open it by the pointer; otherwise `heard` gives each pin its words (`spokenTurns`), and `sendSaidPins` runs when `liveInkSendWhenQuiet` (default true), inking is over and every pin in sight, but those in `givenBack`, has only said words |

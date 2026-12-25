@@ -9,19 +9,15 @@ extension LiveInk {
         if let listening, listening.finishing, listening.words.isEmpty { stopListening() }
         guard listening == nil else { return }
         heardBeforeNote = nil
-        let settings = Settings.shared.data
-        guard settings.liveInkSpeech else { speechProblem = nil; return }
-        guard SpeechPermission.granted else {
-            Log.write("[speech] not listening: the microphone or speech recognition is not allowed")
-            speechProblem = Self.speechNotice
-            return
+        switch transcriberForHold() {
+        case .success(let transcriber):
+            listen(through: transcriber)
+        case .failure(let problem):
+            Log.write("[speech] \(problem.detail)")
+            speechProblem = problem.reason
+        case nil:
+            speechProblem = nil
         }
-        guard let transcriber = SpeechEngine.make() else {
-            Log.write("[speech] error no recognizer for \(Locale.current.identifier)")
-            speechProblem = AppleTranscriber.noModel
-            return
-        }
-        listen(through: transcriber)
     }
 
     func listen(through transcriber: Transcriber) {
@@ -58,12 +54,62 @@ extension LiveInk {
 
     /// A pin placed or opened with the keys held is listened to, though typing ended the listening before.
     func listenForNextPin() {
+        emptiedByPick = nil
         guard isInking, chordShowsField else { return }
         if let listening {
             if listening.finishing { listening.pressedAgain() }
         } else {
             listen()
         }
+    }
+
+    /// A comment an `@` pick left without words, with the keys held: typing the `@` ended the listening, and the
+    /// pick starts it again.
+    struct EmptiedByPick {
+        let pin: Mark.ID?
+        let hold: Int
+        var isWaiting = true
+    }
+
+    /// The `@` in the comment picked. Its listening waits a turn, in which the keys behind that Return are typed.
+    func pickedInNote() {
+        guard isInking else { return }
+        emptiedByPick = EmptiedByPick(pin: notePlace?.anchor, hold: inkings)
+        DispatchQueue.main.async { [weak self] in self?.listenAfterPick() }
+    }
+
+    private func listenAfterPick() {
+        guard let picked = emptiedByPick, picked.isWaiting else { return }
+        emptiedByPick = nil
+        let keysAreHeld = isInking && releaseWatch == nil && chordShowsField && picked.hold == inkings
+        let fieldIsOnIt = notePlace?.anchor == picked.pin && pins.open == picked.pin
+        guard keysAreHeld, fieldIsOnIt, note?.waitsForWords == true else { return }
+        emptiedByPick = EmptiedByPick(pin: picked.pin, hold: picked.hold, isWaiting: false)
+        if let listening, listening.finishing, !listening.words.isEmpty || pinsAwaitWords(besides: picked.pin) {
+            listening.pressedAgain()
+        } else {
+            listen()
+        }
+    }
+
+    /// Whether pins but `pin` may still get final words, though none may have been heard yet.
+    private func pinsAwaitWords(besides pin: Mark.ID?) -> Bool {
+        spokenTurns.takers.contains { $0 != pin && pins.entry($0)?.typed == false }
+    }
+
+    /// The field moves to another pin. When the comment a pick listened for went, its listening stops.
+    func fieldLeavesPin() {
+        guard let pin = emptiedByPick?.pin, pins.entry(pin) == nil else { return }
+        endListeningAfterPick()
+    }
+
+    /// The field closed or its comment went in the hold a pick listened again in: the microphone goes off, and the
+    /// other pins get their final words.
+    func endListeningAfterPick() {
+        guard let picked = emptiedByPick, picked.hold == inkings else { return }
+        emptiedByPick = nil
+        let wordsWereHeard = !spokenTurns.isEmpty && listening?.words.isEmpty == false
+        if wordsWereHeard || pinsAwaitWords(besides: picked.pin) { listening?.finishForGood() } else { stopListening() }
     }
 
     /// The field shows what was said so far on its pin, or before any pin, with the waveform.
@@ -141,12 +187,13 @@ extension LiveInk {
     /// A key typed in the note takes over from speech: listening ends, and the words stay the
     /// person's to edit.
     func typedInNote() {
+        emptiedByPick = nil
         if let pin = notePlace?.anchor { veil.lift(from: [pin], because: "a letter was typed") }
         if let note { pins.type(note.content.field.stringValue, on: notePlace?.anchor) }
         showReturn()
         guard let listening else { return }
         typedOver = true
-        listening.finish()
+        listening.finishForGood()
     }
 
     /// Stops listening and drops what was heard.

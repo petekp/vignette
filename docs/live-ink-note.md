@@ -108,7 +108,10 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   and keeps the words. When listening next starts with no words in the field, as after an `@` picked a session or
   the words were deleted, what is said fills it (`LiveInk.turnSpeech`). Words said there before and deleted stay
   gone. An `@` still being searched is words. Placing or opening another pin with the chord held listens again
-  (`LiveInk.listenForNextPin`). Esc, an ask and clearing drop what was heard. Standing aside stops listening;
+  (`LiveInk.listenForNextPin`). So does an `@` pick that leaves the field without words with the chord held
+  (`LiveInk.pickedInNote`), by Return, Tab or a click, by a Return that waited for the sessions, and by the caret leaving a name typed in full.
+  ⌘Return picks and sends, so it does not. Final words of another pin still on their way come first, for up to 2 s, and the waveform shows
+  once it listens. That listening ends when the field closes, though the chord is held, or when the picked pin goes. Esc, an ask and clearing drop what was heard. Standing aside stops listening;
   the field keeps what it heard. A pin that already has words when the field opens on it keeps them, and speech
   adds nothing to them. `ListeningEnd`
   decides the end: listening stops 0.3 s after the chord is let go, and never past 60 s; words heard
