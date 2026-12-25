@@ -43,6 +43,8 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
     var fieldWidthConstraint: NSLayoutConstraint?
     var composerIndent = PinPopover.capsuleIndent(rowsShown: true)
     var indentTween: Tween?
+    /// The field held words when it was last shown, so its placeholder was out of sight.
+    var wordsHidPlaceholder = false
     /// Closed, so what the field says as it goes changes nothing.
     private(set) var closing = false
     /// False while the popover the editor opened on its own leaves the keys with the editor, until

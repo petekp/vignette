@@ -93,7 +93,8 @@
   shows (`docs/rules/agent-push.md`). A failed or uncertain
   send writes nothing, and a send cancelled with Don't send never gets an outcome.
 - While the line waits, the card shows `.inGrace`: a ring round the logo that empties to the
-  deadline, and a Don't send button, the only part of the overlay that takes presses. The button
+  deadline, and a Don't send button, the only part of the overlay that takes presses. It takes them at its
+  full place while the notice still grows out of the card's middle (`GrowsFromCentre`). The button
   and `vignette://unsend` both run the `unsend` action, which cancels every send of that file
   still waiting and clears the request: the card shows only the newest, and an older one would go
   out unseen. An editor card keeps its screenshot and goes back to no
