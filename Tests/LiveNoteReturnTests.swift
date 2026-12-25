@@ -67,6 +67,9 @@ final class LiveNoteReturnTests: XCTestCase {
         XCTAssertTrue(take(try key(53)))
         XCTAssertEqual(escapes, 1)
         XCTAssertFalse(take(try key(48, .maskCommand)), "Cmd+Tab is the system's")
+        XCTAssertFalse(take(try key(1, .maskCommand)), "the comment has no Cmd+S")
+        window.sendEvent(try key(1, .maskCommand))
+        XCTAssertEqual(note.content.field.stringValue, words, "posted again, Cmd+S does nothing here")
         for code in [123, 124, 115, 119] as [CGKeyCode] { XCTAssertTrue(take(try key(code, .maskSecondaryFn)), "\(code) moves the caret") }
         XCTAssertTrue(take(try key(123, [.maskSecondaryFn, .maskAlternate])))
         let othersKeys: [(CGKeyCode, CGEventFlags, String)] = [
@@ -74,7 +77,7 @@ final class LiveNoteReturnTests: XCTestCase {
             (18, .maskControl, "Control-1"), (0, [.maskControl, .maskAlternate], "Control-Option-A"),
             (96, .maskSecondaryFn, "F5"), (103, [.maskSecondaryFn, .maskShift], "Shift-F11"),
         ]
-        let unused = UnusedFieldKeys()
+        let unused = UnusedFieldKeys(menu: MainMenu.make())
         for (code, flags, name) in othersKeys {
             XCTAssertTrue(unused.contains(UInt32(code), with: try key(code, flags).modifierFlags), "\(name) is the system's or another app's")
         }

@@ -24,7 +24,7 @@ final class LiveKeyTap {
     private let gaveUp: () -> Void
 
     private init(chord: NSEvent.ModifierFlags, gaveUp: @escaping () -> Void, ended: @escaping (String) -> Void) {
-        link = Link(FieldKeys(chord: chord, unused: UnusedFieldKeys()))
+        link = Link(FieldKeys(chord: chord, unused: UnusedFieldKeys(menu: NSApp.mainMenu)))
         self.gaveUp = gaveUp
         self.ended = ended
     }

@@ -6,7 +6,6 @@ import AppKit
 struct FieldKeys {
     /// How long the keyboard must read as let go before a release no event told of counts.
     static let releaseWait: TimeInterval = 1
-    private static let tabKey: UInt32 = 48
 
     private let chord: NSEvent.ModifierFlags
     private let unused: UnusedFieldKeys
@@ -42,9 +41,8 @@ struct FieldKeys {
     }
 
     /// Esc takes back the press or the pin, so it goes on at once, with the modifiers its hotkey is held with. A
-    /// key pressed with the chord and another modifier that is not Shift is a shortcut, and so is ⌘Tab, whose
-    /// switcher closes when ⌘ comes up. A key the field has no use for goes on as it was pressed, to the app in
-    /// front, which still has the keys.
+    /// key pressed with the chord and another modifier that is not Shift is a shortcut. A key the field has no use for
+    /// goes on as it was pressed, to the app in front, which still has the keys.
     func beforeField(_ keyCode: UInt32, with flags: NSEvent.ModifierFlags) -> BeforeField {
         let held = flags.intersection(HeldChord.modifiers)
         let hasOtherModifier = !held.subtracting(chord).subtracting(.shift).isEmpty
@@ -52,9 +50,7 @@ struct FieldKeys {
             guard !hasOtherModifier else { return .goesOn(flags) }
             return .goesOn(flags.subtracting(Self.withSides(HeldChord.modifiers)).union(escapeKeepsChord ? chord : []))
         }
-        let commandIsTheChords = !isOver && chord.contains(.command)
-        let switchesApp = keyCode == Self.tabKey && held.contains(.command) && !commandIsTheChords
-        let isShortcut = switchesApp || !isOver && !held.isDisjoint(with: chord) && hasOtherModifier
+        let isShortcut = !isOver && !held.isDisjoint(with: chord) && hasOtherModifier
         let fieldFlags = self.flags(for: keyCode, with: flags) ?? flags
         return isShortcut || unused.contains(keyCode, with: fieldFlags) ? .goesOn(flags) : .waits(fieldFlags)
     }
@@ -93,27 +89,60 @@ struct FieldKeys {
 struct UnusedFieldKeys {
     private let alone: Set<UInt32>
     private let withControl: Set<UInt32>
+    /// The ⌘ keys that do have a use, by the modifiers held.
+    private let usedWithCommand: [UInt: Set<UInt32>]
 
-    /// In the keyboard layout in use.
-    @MainActor init() {
+    /// In the keyboard layout in use, with `menu` as Vignette's main menu.
+    @MainActor init(menu: NSMenu?) {
+        func key(_ code: UInt32, with flags: NSEvent.ModifierFlags) -> NSEvent? {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: true) else { return nil }
+            event.modifierFlags = flags
+            // A modifier's own code makes a flagsChanged event, which has no characters.
+            return NSEvent(cgEvent: event).flatMap { $0.type == .keyDown ? $0 : nil }
+        }
         func unused(with flags: NSEvent.ModifierFlags) -> Set<UInt32> {
-            Set((0..<128).filter { code in
-                guard let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: true) else { return false }
-                event.modifierFlags = flags
-                // A modifier's own code makes a flagsChanged event, which has no characters.
-                guard let key = NSEvent(cgEvent: event), key.type == .keyDown else { return false }
-                return !key.isForNoteField
-            })
+            Set((0..<128).filter { key($0, with: flags)?.isForNoteField == false })
         }
         alone = unused(with: [])
         withControl = unused(with: .control)
+
+        let arrows: Set<UInt32> = [123, 124, 125, 126], delete: UInt32 = 51
+        var used: [UInt: Set<UInt32>] = [
+            NSEvent.ModifierFlags.command.rawValue: arrows.union([delete]),
+            NSEvent.ModifierFlags([.command, .shift]).rawValue: arrows,
+        ]
+        // Some layouts type other letters with ⌘ than without, and a menu may match either.
+        let typed = (0..<128).map { code in
+            key(code, with: .command).map { [$0.characters, $0.charactersIgnoringModifiers].compactMap { $0?.lowercased() } } ?? []
+        }
+        // ⌘. cancels in a text field, as Esc does.
+        for (letter, modifiers) in (menu?.shortcuts ?? []) + [(".", .command)] where modifiers.contains(.command) {
+            used[modifiers.rawValue, default: []].formUnion((0..<128).filter { typed[Int($0)].contains(letter) })
+        }
+        usedWithCommand = used
     }
 
-    /// Whether the field has no use for this key. A ⌘ key may be a shortcut of the field's or of Vignette's menu.
+    /// Whether the field has no use for this key, nor Vignette's menu for a ⌘ key.
     func contains(_ keyCode: UInt32, with flags: NSEvent.ModifierFlags) -> Bool {
-        guard !flags.contains(.command) else { return false }
+        if flags.contains(.command) {
+            let isReturn = keyCode == 36 || keyCode == 76
+            return !isReturn && usedWithCommand[flags.intersection(HeldChord.modifiers).rawValue]?.contains(keyCode) != true
+        }
         guard flags.contains(.control) else { return alone.contains(keyCode) }
         return flags.contains(.option) || withControl.contains(keyCode)
+    }
+}
+
+private extension NSMenu {
+    /// Its key equivalents and its submenus', in lower case. A capital stands for Shift.
+    var shortcuts: [(letter: String, modifiers: NSEvent.ModifierFlags)] {
+        items.flatMap { item -> [(letter: String, modifiers: NSEvent.ModifierFlags)] in
+            if let submenu = item.submenu { return submenu.shortcuts }
+            let letter = item.keyEquivalent.lowercased()
+            guard !letter.isEmpty else { return [] }
+            let shift: NSEvent.ModifierFlags = letter == item.keyEquivalent ? [] : .shift
+            return [(letter, item.keyEquivalentModifierMask.intersection(HeldChord.modifiers).union(shift))]
+        }
     }
 }
 

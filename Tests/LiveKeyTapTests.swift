@@ -3,7 +3,7 @@ import XCTest
 
 @MainActor
 final class LiveKeyTapTests: XCTestCase {
-    private let unused = UnusedFieldKeys()
+    private let unused = UnusedFieldKeys(menu: MainMenu.make())
     private let everyKey: [(name: String, code: UInt32)] = [
         ("h", 4), ("space", 49), ("return", 36), ("tab", 48), ("delete", 51), ("left", 123), ("right", 124), ("down", 125), ("up", 126),
         ("dead circumflex on a French keyboard", 33), ("keypad enter", 76), ("escape", 53),
@@ -172,8 +172,8 @@ final class LiveKeyTapTests: XCTestCase {
             }
             var letGo = field
             letGo.flagsChanged([])
-            for flags in [NSEvent.ModifierFlags(), .shift, .option, .command] {
-                for key in keys where !(key.name == "tab" && flags.contains(.command)) {
+            for flags in [NSEvent.ModifierFlags(), .shift, .option] {
+                for key in keys {
                     XCTAssertEqual(letGo.beforeField(key.code, with: flags), .waits(flags), "\(choice.glyphs) \(key.name)")
                 }
             }
@@ -206,6 +206,26 @@ final class LiveKeyTapTests: XCTestCase {
             XCTAssertEqual(letGo.beforeField(h, with: [.control, .option]), .goesOn([.control, .option]), choice.glyphs)
             for key in [left, space, one, h] { XCTAssertEqual(letGo.beforeField(key, with: []), .waits([]), "\(choice.glyphs) \(key)") }
             XCTAssertEqual(letGo.beforeField(h, with: .control), .waits(.control), "\(choice.glyphs) deletes")
+        }
+    }
+
+    func testACommandKeyWaitsOnlyWhenTheCommentOrVignettesMenuHasIt() {
+        let s: UInt32 = 1, a: UInt32 = 0, z: UInt32 = 6, c: UInt32 = 8, v: UInt32 = 9
+        let returnKey: UInt32 = 36, delete: UInt32 = 51, left: UInt32 = 123, pageDown: UInt32 = 121
+        let used: [(UInt32, NSEvent.ModifierFlags)] = [
+            (a, .command), (z, .command), (z, [.command, .shift]), (c, .command), (v, .command), (v, [.command, .capsLock]),
+            (returnKey, .command), (returnKey, [.command, .shift]), (delete, .command), (47, .command),
+            (left, [.command, .function, .numericPad]), (left, [.command, .shift, .function, .numericPad]),
+        ]
+        let unused: [(UInt32, NSEvent.ModifierFlags)] = [
+            (s, .command), (s, [.command, .shift]), (c, [.command, .shift]), (v, [.command, .option]), (a, [.command, .control]),
+            (left, [.command, .option, .function, .numericPad]), (pageDown, [.command, .function]), (48, .command), (48, [.command, .shift]), (49, .command), (96, [.command, .function]),
+        ]
+        eachChord { choice, field, _, _ in
+            var letGo = field
+            letGo.flagsChanged([])
+            for (key, flags) in used { XCTAssertEqual(letGo.beforeField(key, with: flags), .waits(flags), "\(choice.glyphs) \(key) \(flags.rawValue)") }
+            for (key, flags) in unused { XCTAssertEqual(letGo.beforeField(key, with: flags), .goesOn(flags), "\(choice.glyphs) \(key) \(flags.rawValue)") }
         }
     }
 
@@ -325,17 +345,6 @@ final class LiveKeyTapTests: XCTestCase {
         wait(for: [closed], timeout: 10)
         XCTAssertTrue(queueRan)
         XCTAssertEqual(order, ["press", "release", "chord let go"])
-    }
-
-    func testCommandTabNeverWaits() {
-        eachChord { choice, field, _, _ in
-            var letGo = field
-            letGo.flagsChanged([])
-            for flags in [NSEvent.ModifierFlags.command, [.command, .shift]] {
-                XCTAssertEqual(letGo.beforeField(48, with: flags), .goesOn(flags), choice.glyphs)
-                XCTAssertEqual(letGo.beforeField(9, with: flags), .waits(flags), "\(choice.glyphs) a shortcut the field may have")
-            }
-        }
     }
 
     func testKeysTheFieldCannotTakeAreAddedToThePinsWords() throws {

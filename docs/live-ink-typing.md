@@ -35,8 +35,9 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
   as above, and a field that opens later gets only what is typed from then on.
 - Esc never waits. It goes on with the modifiers its hotkey is held with, and the keys typed for the press or the
   pin it takes back go with it.
-- A key pressed with the chord and another modifier than Shift never waits: it is a shortcut. Neither does ⌘Tab. With the
-  chord up, any other ⌘ key waits, and one the note and Vignette's menu have no use for is posted on once the field has the keys.
+- A key pressed with the chord and another modifier than Shift never waits: it is a shortcut. With the
+  chord up, a ⌘ key waits only when the note or Vignette's main menu has that shortcut. One of those that does nothing
+  just then is posted on once the field has the keys.
 - While Secure Event Input is on the tap hears no key, so none waits.
 
 ## With the chord held

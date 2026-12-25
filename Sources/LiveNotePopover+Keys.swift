@@ -32,7 +32,7 @@ extension LiveNotePopover {
         }
     }
 
-    /// Takes `key`, typed before the note had the keys. False for a ⌘ shortcut Vignette does not have, as the system's are.
+    /// Takes `key`, typed before the note had the keys. False for a ⌘ shortcut that does nothing here.
     func take(_ key: NSEvent) -> Bool {
         guard let window = content.window else { return false }
         let hasCommand = key.modifierFlags.contains(.command)
