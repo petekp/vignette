@@ -102,7 +102,10 @@ extension LiveInk {
             panel.onPick = { [weak self] action in self?.respond(action, by: .action(action), to: id) }
             panel.onReply = { [weak self] words in self?.respond(words, by: .reply, to: id) }
             let replyID = ask.say?.id
-            panel.onDraft = { [weak self] words in _ = self?.asks.reduce(.drafted(words, reply: replyID)) }
+            panel.onDraft = { [weak self] words in
+                self?.veil.lift(because: "a letter was typed in a reply")
+                _ = self?.asks.reduce(.drafted(words, reply: replyID))
+            }
             panel.onPoint = { [weak self] action in self?.point(at: action, of: id) }
             panel.onEscape = { [weak self] in self?.escape() }
             actionsPanels[id] = panel

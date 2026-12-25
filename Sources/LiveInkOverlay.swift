@@ -121,7 +121,11 @@ final class LiveInkOverlay: NSPanel {
     }
 
     private func raise() {
-        level = takesInk || holdsField || keptAboveMenus ? .screenSaver : Self.restingLevel
+        let isRaised = takesInk || holdsField || keptAboveMenus
+        let drops = !isRaised && level != Self.restingLevel
+        level = isRaised ? .screenSaver : Self.restingLevel
+        // A window whose level drops lands behind the others there, and so behind the veil (`LiveVeilPanel`).
+        if drops, isVisible, isOnActiveSpace { orderFrontRegardless() }
     }
 
     override func close() {

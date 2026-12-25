@@ -35,6 +35,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     var onEscape: (() -> Void)?
     /// The person typed in the note, which takes over from what they say.
     var onTyped: (() -> Void)?
+    /// The sessions an `@` lists are up, in this rect of global top-left points.
+    var onListShown: ((CGRect) -> Void)?
     /// Whether it may ask with words: false while there is nothing to ask about.
     var mayAsk: (() -> Bool)?
     private(set) var target: Target

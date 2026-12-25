@@ -5,6 +5,7 @@ import AppKit
 extension LiveInk {
     /// Inking stops, since its surfaces are on the Space just left.
     func spaceChanged() {
+        veil.lift(because: "the Space changed")
         guard isInking else { return }
         cutInkingShort(because: "the Space changed")
     }
@@ -25,6 +26,7 @@ extension LiveInk {
         if isInking, inking.contains(where: { screens[$0.overlay.display]?.frame != $0.overlay.frame }) {
             cutInkingShort(because: "the screens changed")
         }
+        veil.screensChanged(to: screens.mapValues(\.frame))
         var dropped: [Mark.ID: Mark] = [:]
         for surface in surfaces {
             if let screen = screens[surface.overlay.display] {

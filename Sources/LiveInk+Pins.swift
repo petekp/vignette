@@ -79,6 +79,7 @@ extension LiveInk {
     func cancelPress() {
         guard let press else { return }
         self.press = nil
+        veil.lift(from: [press.id], because: "the press was cut short")
         for surface in surfaces where surface.marks.contains(where: { $0.id == press.id }) {
             surface.marks.removeAll { $0.id == press.id }
             draw(surface)
@@ -112,6 +113,7 @@ extension LiveInk {
         add(mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle)
         for surface in among where surface.marks.contains(where: { $0.id == id }) || drawing.contains(where: { $0 === surface }) { draw(surface) }
         drawingOn.remove(id)
+        showVeil(round: mark, placed: false)
     }
 
     private func pinMark(_ id: Mark.ID, number: Int, at place: Pin.Place) -> Mark {
@@ -161,6 +163,7 @@ extension LiveInk {
         prefetch(at: mark.livePin?.tip ?? LiveWindows.point(of: mark), showingMenu: !overMenus.isEmpty)
         moveFieldToPin(past: menus)
         listenForNextPin()
+        showVeil(round: mark, placed: true)
         if case .area = place { return .placed(.area) }
         return .placed(.point)
     }
@@ -313,6 +316,7 @@ extension LiveInk {
     func drop(_ entries: [LivePins.Entry]) {
         guard !entries.isEmpty else { return }
         for taken in entries.compactMap(\.taken) where asks.isAnswer(taken.mark.id) { putBack(taken) }
+        veil.lift(from: Set(entries.map(\.id)), because: "its pin went")
         remove(Set(entries.map(\.id)))
         showMarks()
         closeEmpty(fade: LiveMarksLayer.removalFade)
@@ -321,6 +325,7 @@ extension LiveInk {
     /// These marks left the screen, or went with their window. An answer's marks a pin took go for good
     /// with it, and the field moves off a pin that went.
     func pinsLeft(_ ids: Set<Mark.ID>) {
+        veil.lift(from: ids, because: "its pin went")
         let hadKeys = note?.hasKeys == true
         let (gone, step) = pins.left(ids, waiting: waitingPins)
         let taken = Set(gone.compactMap { $0.taken?.mark.id })

@@ -33,6 +33,7 @@ final class LiveInk {
     /// The marks drawn on an app's window, which stay on it. The
     /// surfaces keep the rest: marks drawn where no window is.
     let windows = LiveWindows()
+    let veil = LiveVeil()
     /// The working sessions Send can reach, newest first, as the candidates found so far: once from
     /// the kept lists, then again as each client's fresh answer arrives.
     var listSessions: ((@escaping (DestinationChoice.Candidates) -> Void) -> Void)?
@@ -184,6 +185,8 @@ final class LiveInk {
     init(mayInk: @escaping () -> Bool) {
         self.mayInk = mayInk
         windows.onGone = { [weak self] marks in self?.windowClosed(on: marks) }
+        windows.onMoved = { [weak self] ids in self?.veil.lift(from: ids, because: "its window moved or went") }
+        windows.onLifted = { [weak self] in self?.keepVeilOverWindows() }
         windows.drawnExtent = { [weak self] mark in self.flatMap { Self.drawnExtent(of: mark, sizes: $0.answerSizes) } }
         InkBackdrop.shared.isNearInk = { [weak self] in self?.pointerIsOnInk(reach: Self.backdropReach) ?? false }
         let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { [weak self] _, _ in
@@ -821,6 +824,7 @@ final class LiveInk {
     /// mark goes on the window under it, a reply or a label on the window of the mark it hangs from or
     /// names, and any other text on the leader's window.
     func put(_ placed: [Mark], window windowID: CGWindowID?, eachOnItsWindow: Bool = false, for id: LiveAsks.Ask.ID) {
+        veil.lift(because: "an answer came")
         let leaderTarget = asks.ask(id)?.leader.flatMap(windows.window(of:)).flatMap(windows.target(id:))
         let shared = windowID.flatMap(windows.target(id:)) ?? leaderTarget
         let active = activeSurfaces()
@@ -858,12 +862,6 @@ final class LiveInk {
     /// Adds a mark on no window to the surface under its centre, and to the others it draws on.
     private func addToScreen(_ mark: Mark, among active: [Surface], markStyle: MarkStyle) {
         if let home = home(of: mark, among: active) { add(mark, on: home, among: active, markStyle: markStyle) }
-    }
-
-    /// The surface among `surfaces` a mark belongs to: the one under its centre, else the first.
-    func home(of mark: Mark, among surfaces: [Surface]) -> Surface? {
-        let extent = mark.shapeExtent ?? LiveAnswerLayout.noteBox(mark, sizes: answerSizes) ?? .zero
-        return surfaces.first { $0.overlay.globalFrame.contains(CGPoint(x: extent.midX, y: extent.midY)) } ?? surfaces.first
     }
 
     /// Takes marks of ask `id`'s answer, or its failure's note, off the screen
@@ -916,6 +914,7 @@ final class LiveInk {
 
     /// Ends the responder's conversation and forgets what was asked, as clearing the screen does.
     private func endConversation() {
+        veil.lift(because: "the pins were cleared")
         pins = LivePins()
         press = nil
         closeNote()

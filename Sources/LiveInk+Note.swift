@@ -73,6 +73,7 @@ extension LiveInk {
         panel.onTargetsOpening = { [weak self] in self?.chord?.cutShort() }
         panel.onEscape = { [weak self] in self?.escape() }
         panel.onTyped = { [weak self] in self?.typedInNote() }
+        panel.onListShown = { [weak self] list in self?.notePlace?.anchor.map { self?.veil.takeIn(list, for: $0) } }
         note = panel
         hang(panel, from: mark, at: first, takingKeys: takingKeys)
         panel.reveal()
@@ -120,6 +121,7 @@ extension LiveInk {
         place.anchor = mark?.id
         notePlace = place
         hangNote(takingKeys: takingKeys)
+        fieldHung(at: place)
     }
 
     /// Hands the note to the overlays: the one that draws the mark it hangs from, its window's or its
@@ -153,6 +155,7 @@ extension LiveInk {
 
     /// The note is no longer this one's to place: it was asked in, and hands over or fades where it is.
     func letGoOfNotePanel() {
+        if let pin = notePlace?.anchor { veil.lift(from: [pin], because: "the field closed") }
         note = nil
         notePlace = nil
         hangNote()
@@ -193,6 +196,7 @@ extension LiveInk {
             note.standAside(true)
             Log.write("[live-ink] note hidden: the stack or the annotator is up")
         }
+        veil.lift(because: "the stack or the annotator is up")
         stopListening()
         guard isInking else { return }
         stopInking(because: "the stack or the annotator is up")

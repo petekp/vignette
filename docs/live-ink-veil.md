@@ -1,0 +1,52 @@
+# Live ink's veil
+
+The veil dims the display a person comments on, but for a soft opening round the pin being placed and its
+comment field. The rest of live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
+
+## When it shows
+
+- With a drag it comes in as the area is drawn, and the opening is the area, following each step. With a click
+  it comes in as the pin blooms, and the opening is a circle round the pin. A further pin brings a new veil in
+  while the one before it fades, so there is one opening, at the newest place (`LiveInk.showVeil`).
+- It lifts at the first letter typed or the first word heard, since the page must be readable while the person
+  writes. It also lifts when the field closes, goes to another pin or is sent, when its pin goes, when the pin's window
+  moves, resizes, minimises or leaves the screen, and on another Space. An answer that arrives lifts it, since a
+  reply on a window is under it, and so does a letter typed in an answer's Reply. Letting go of the chord with the field
+  empty leaves it up. Once lifting it does not come back for the same pin.
+- A pin placed with words, said before it was there, gets none.
+- It covers the display the pin's tip is on, and no other.
+- It is 20% dark over a light page and 42% over a dark one (`liveInkVeilLight`, `liveInkVeilDark`). The page
+  round the pin decides, by `InkBackdrop`'s reading and the limit the packet uses for dark.
+
+## Where it is in the windows
+
+- It has a window per display, `LiveVeilPanel`, which exists only while the chord is held or a veil shows. The
+  surface that holds the pins cannot draw it: that window rises over menus with the chord, drops when the chord
+  comes up, and closes once its pin is on a window. A window's overlay covers only its own window.
+- The panel is at level 1, under menus, the menu bar and the Dock, which stay as they are. The stack and the
+  annotator are over it.
+- **A pin on a window, its comment field and the sessions an `@` lists are under the panel.** They read as
+  above it because the opening keeps them fully clear: `LiveVeilOpening.taking(in:)` grows it for the field
+  and the list. Whatever else comes up beside the field while the veil shows needs the same.
+- A surface at level 1 has to be over the panel. macOS puts a new window, and one whose level drops, on its own
+  terms: a new panel comes up in front, and a surface that drops from `.screenSaver` lands behind. So
+  `LiveInk.keepSurfacesOverVeil` and `LiveInkOverlay.raise` put the surfaces back in front. A window's overlay that
+  floats as its app comes forward lands in front too, and `LiveInk.keepVeilOverWindows` puts the panel back over it.
+- The panels go up as the chord goes down. An ask lists the windows to leave out of its picture before it takes
+  the picture, so a panel that came up in between would be in it.
+- Pictures an ask sends, and the brightness the pins' colours are chosen from, leave Vignette's windows out.
+  The person's own screenshot shows the veil.
+
+## Drawing it
+
+- `LiveVeilDrawing` draws one veil, in points of the view it is in, and knows nothing of live ink, so the Live Ink tab's
+  masthead can use it. It is four flat plates round a stretched picture of the soft edge.
+- Core Animation moves it. The main thread sets a few layers' frames for each step of a drag and does nothing
+  between steps, so it needs no display link. A mask, a gradient over the whole display or group opacity would
+  each add a pass over every pixel of the screen.
+- The edge's picture is drawn once, off the main thread, as the chord first goes down.
+- With Reduce Motion on, the opening keeps its size as it comes in, and a veil with the grown opening fades in
+  over the one before. A drag too thin for an area does the same as it becomes a point pin, since the edge's
+  picture is another one.
+- `[live-ink] veil lifted` logs how many steps the veil took and the slowest one's time on the main thread.
+  Core Animation's own commit is not in that time.

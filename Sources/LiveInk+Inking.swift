@@ -43,6 +43,7 @@ extension LiveInk {
         releaseWatch = nil
         inking = activeSurfaces()
         inking.forEach { $0.overlay.setInking(true) }
+        holdVeilReady()
         keyTap?.chordBegan()
         holdKeyTap()
         startTap(since: began)
@@ -70,6 +71,7 @@ extension LiveInk {
         holdField()
         stopTap()
         inking.forEach { $0.overlay.setInking(false) }
+        veil.letGo()
         let raised = inking
         inking = []
         if keepingInkAboveMenus {

@@ -25,6 +25,7 @@ extension LiveInk {
             "windows": windows.stateJSON,
             "new": newInk.count,
             "pins": pinsJSON,
+            "veil": veil.stateJSON ?? NSNull(),
             "steps": stepsLeft,
             "focus": focusRun.map { run -> Any in
                 ["stop": run.index + 1, "stops": run.stops.count, "zoom": run.stops.indices.contains(run.index) && run.stops[run.index].first?.focus?.zoom == true]

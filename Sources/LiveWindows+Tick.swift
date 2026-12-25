@@ -111,6 +111,7 @@ extension LiveWindows {
             window.overlay.level = Lift.level
             window.lift = Lift(cause: cause, since: now)
         }
+        onLifted?()
     }
 
     /// ⌘M: the frontmost app's front window goes to the Dock, and its marks fade at once rather than
@@ -143,6 +144,7 @@ extension LiveWindows {
     }
 
     private func fadeForMinimise(_ window: Tracked) {
+        onMoved?(Set(window.pins.map(\.mark.id)))
         window.minimisingSince = CACurrentMediaTime()
         fadeOut(window, duration: Settings.shared.motionUI.liveInkHideFade)
         Log.write("[live-ink] window=\(window.id) minimising")
@@ -184,6 +186,7 @@ extension LiveWindows {
         let onScreen = info[kCGWindowIsOnscreen as String] as? Bool ?? false
         if onScreen != window.onScreen {
             window.onScreen = onScreen
+            onMoved?(Set(window.pins.map(\.mark.id)))
             if onScreen {
                 // Back from the Dock, another Space or a hidden app: the marks come back once the
                 // window has landed.
@@ -200,6 +203,7 @@ extension LiveWindows {
         }
         guard onScreen, let frame = WindowList.bounds(info) else { return }
         if frame != window.frame {
+            onMoved?(Set(window.pins.map(\.mark.id)))
             let resized = frame.size != window.frame.size
             window.frame = frame
             if resized {

@@ -11,6 +11,10 @@ import QuartzCore
 final class LiveWindows {
     /// Marks whose window closed, given where they stood on the screen.
     var onGone: (([Mark]) -> Void)?
+    /// Marks whose window moved, changed size, or is leaving the screen.
+    var onMoved: ((Set<Mark.ID>) -> Void)?
+    /// Overlays were raised to the level `LiveInkOverlay` rests at, in front of what is there.
+    var onLifted: (() -> Void)?
     /// The rect a mark draws in, its stroke, edge and shadows included, in the mark's own coordinates.
     var drawnExtent: ((Mark) -> CGRect?)?
 
