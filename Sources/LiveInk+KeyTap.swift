@@ -127,21 +127,13 @@ extension LiveInk {
 
     /// Types the keys that waited into the field, one at a time, since a key such as Return may close it.
     func typeWaitingKeys() {
-        var typed = 0, returned = 0
-        var givenBack: Set<UInt16> = []
+        var typed = 0
         while !fieldIsComing, noteHasTheKeys, let note, let keyTap, let key = keyTap.nextKey() {
             guard let event = key.forField else { continue }
-            let isReleaseOfGivenBack = !key.isDown && givenBack.remove(event.keyCode) != nil
-            guard isReleaseOfGivenBack || !note.take(event) else {
-                typed += 1
-                continue
-            }
-            keyTap.giveBack([key])
-            returned += 1
-            if key.isDown { givenBack.insert(event.keyCode) }
+            note.take(event)
+            typed += 1
         }
         if typed > 0 { Log.write("[live-ink] the note took \(typed) key events typed before it had the keys") }
-        if returned > 0 { Log.write("[live-ink] \(returned) key events the note has no use for went back") }
     }
 
     /// Esc took back the press or the pin these keys were typed for, so they go with it. With `everyPress`, so do

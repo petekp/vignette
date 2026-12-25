@@ -32,22 +32,25 @@ extension LiveNotePopover {
         }
     }
 
-    /// Takes `key`, typed before the note had the keys. False for a ⌘ shortcut that does nothing here.
-    func take(_ key: NSEvent) -> Bool {
-        guard let window = content.window else { return false }
-        let hasCommand = key.modifierFlags.contains(.command)
+    /// Takes `key`, typed before the note had the keys, as NSApplication hands one on.
+    func take(_ key: NSEvent) {
+        guard let window = content.window else { return }
         // The list reads its keys from the app's queue while it is up.
         if menuOpen {
             NSApp.postEvent(key, atStart: false)
-            return true
+            return
         }
         let isRepeatedReturn = key.type == .keyDown && key.isARepeat && [36, 76].contains(key.keyCode)
-        if isRepeatedReturn { return true }
-        if key.type == .keyDown, hasCommand {
-            return window.performKeyEquivalent(with: key) || NSApp.mainMenu?.performKeyEquivalent(with: key) == true
-        }
-        window.sendEvent(key)
-        return true
+        if isRepeatedReturn { return }
+        let mayBeShortcut = key.type == .keyDown && key.modifierFlags.contains(.command)
+        guard mayBeShortcut else { return window.sendEvent(key) }
+        if window.performKeyEquivalent(with: key) || NSApp.mainMenu?.performKeyEquivalent(with: key) == true { return }
+        // ⌘← and ⌘⌫ are no key equivalents but the field's key bindings, which AppKit looks up for no event made from a CGEvent.
+        let rebuilt = NSEvent.keyEvent(
+            with: key.type, location: .zero, modifierFlags: key.modifierFlags, timestamp: key.timestamp, windowNumber: window.windowNumber,
+            context: nil, characters: key.characters ?? "", charactersIgnoringModifiers: key.charactersIgnoringModifiers ?? "",
+            isARepeat: key.isARepeat, keyCode: key.keyCode)
+        window.sendEvent(rebuilt ?? key)
     }
 
     /// The keys went to a prompt of macOS's own, which comes up over the person's app. Once the

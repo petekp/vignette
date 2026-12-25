@@ -326,8 +326,6 @@ final class LiveKeyTapTests: XCTestCase {
         waiting.cameBack()
         waiting.cameBack()
         XCTAssertFalse(waiting.followsKeysGoingBack())
-        waiting.goBack(1)
-        XCTAssertTrue(waiting.followsKeysGoingBack(), "the field had no use for a key")
     }
 
     func testWhatTheTapsHandOverRunsInOrderAndAMenuOpenedFromItHoldsUpNothing() {

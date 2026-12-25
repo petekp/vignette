@@ -115,12 +115,6 @@ final class LiveKeyTap {
         return keys.count
     }
 
-    /// Posts `keys`, which the field has no use for, as `giveBackWaitingKeys` does.
-    func giveBack(_ keys: [WaitingKey]) {
-        link.goBack(keys.count)
-        Self.giveBack(keys)
-    }
-
     /// Posts `keys` as they were pressed, for the app in front. The tap passes them on.
     nonisolated static func giveBack(_ keys: [WaitingKey]) {
         for key in keys {
@@ -162,7 +156,7 @@ final class LiveKeyTap {
     }
 
     /// What the callback reaches from the tap's thread.
-    private final class Link: @unchecked Sendable {
+    final class Link: @unchecked Sendable {
         private struct State {
             var keys: FieldKeys
             var waiting = WaitingKeys<WaitingKey>()
@@ -191,7 +185,6 @@ final class LiveKeyTap {
         func endWait(_ press: Int = .max) -> [WaitingKey] { state.withLockUnchecked { $0.waiting.end(press) } }
 
         func endToGiveBack(_ press: Int) -> [WaitingKey] { state.withLockUnchecked { $0.waiting.endToGiveBack(press) } }
-        func goBack(_ count: Int) { state.withLockUnchecked { $0.waiting.goBack(count) } }
 
         func pressed() -> Int? {
             state.withLockUnchecked { $0.port == nil ? nil : $0.waiting.pressed(at: ProcessInfo.processInfo.systemUptime) }

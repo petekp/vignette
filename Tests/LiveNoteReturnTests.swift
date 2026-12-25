@@ -35,9 +35,9 @@ final class LiveNoteReturnTests: XCTestCase {
         window.contentView = note.content
         XCTAssertTrue(window.makeFirstResponder(note.content.field))
         var returns: [Bool] = [], escapes = 0
-        func take(_ key: NSEvent) -> Bool {
+        func take(_ key: NSEvent) {
             note.content.field.currentEditor()?.inputContext?.activate()
-            return note.take(key)
+            note.take(key)
         }
         note.onReturn = { returns.append($0) }
         note.onEscape = { escapes += 1 }
@@ -45,33 +45,31 @@ final class LiveNoteReturnTests: XCTestCase {
         let codes: [CGKeyCode] = [0, 1, 2, 49, 3]
         let expected = try codes.map { try XCTUnwrap(key($0).characters) }.joined()
         for code in codes {
-            XCTAssertTrue(take(try key(code)))
-            XCTAssertTrue(take(try key(code, isDown: false)))
+            take(try key(code))
+            take(try key(code, isDown: false))
         }
         XCTAssertEqual(note.content.field.stringValue, expected)
 
         let accent = try key(14, .maskAlternate)
         let isDeadKey = accent.characters?.isEmpty == true
         if isDeadKey {
-            XCTAssertTrue(take(accent))
-            XCTAssertTrue(take(try key(14)))
+            take(accent)
+            take(try key(14))
         }
         let words = expected + (isDeadKey ? "é" : "")
         XCTAssertEqual(note.content.field.stringValue, words)
 
-        XCTAssertTrue(take(try key(36)))
-        XCTAssertTrue(take(try key(36, isRepeat: true)))
+        take(try key(36))
+        take(try key(36, isRepeat: true))
         XCTAssertEqual(returns, [false], "Return held down counts once")
-        XCTAssertTrue(take(try key(36, .maskCommand)))
+        take(try key(36, .maskCommand))
         XCTAssertEqual(returns, [false, true])
-        XCTAssertTrue(take(try key(53)))
+        take(try key(53))
         XCTAssertEqual(escapes, 1)
-        XCTAssertFalse(take(try key(48, .maskCommand)), "Cmd+Tab is the system's")
-        XCTAssertFalse(take(try key(1, .maskCommand)), "the comment has no Cmd+S")
-        window.sendEvent(try key(1, .maskCommand))
-        XCTAssertEqual(note.content.field.stringValue, words, "posted again, Cmd+S does nothing here")
-        for code in [123, 124, 115, 119] as [CGKeyCode] { XCTAssertTrue(take(try key(code, .maskSecondaryFn)), "\(code) moves the caret") }
-        XCTAssertTrue(take(try key(123, [.maskSecondaryFn, .maskAlternate])))
+        for code in [48, 1] as [CGKeyCode] { take(try key(code, .maskCommand)) }
+        XCTAssertEqual(note.content.field.stringValue, words, "Cmd+Tab and Cmd+S type nothing")
+        for code in [123, 124, 115, 119] as [CGKeyCode] { take(try key(code, .maskSecondaryFn)) }
+        take(try key(123, [.maskSecondaryFn, .maskAlternate]))
         let othersKeys: [(CGKeyCode, CGEventFlags, String)] = [
             (123, .maskControl, "Control-Left"), (126, .maskControl, "Control-Up"), (49, .maskControl, "Control-Space"),
             (18, .maskControl, "Control-1"), (0, [.maskControl, .maskAlternate], "Control-Option-A"),
@@ -83,11 +81,21 @@ final class LiveNoteReturnTests: XCTestCase {
         }
         XCTAssertEqual(note.content.field.stringValue, words)
 
-        XCTAssertTrue(take(try key(14, .maskControl)), "Control-E goes to the end")
+        take(try key(14, .maskControl))
         let space = try key(49, .maskAlternate)
-        XCTAssertTrue(take(space), "Option-Space types a space")
+        take(space)
         XCTAssertEqual(note.content.field.stringValue, words + (try XCTUnwrap(space.characters)))
-        XCTAssertTrue(take(try key(4, .maskControl)), "Control-H deletes")
+        take(try key(4, .maskControl))
         XCTAssertEqual(note.content.field.stringValue, words)
+
+        let arrow: CGEventFlags = [.maskCommand, .maskSecondaryFn, .maskNumericPad]
+        let letter = try XCTUnwrap(key(0).characters)
+        take(try key(123, arrow))
+        take(try key(0))
+        XCTAssertEqual(note.content.field.stringValue, letter + words, "Cmd+Left goes to the start before the next letter")
+        take(try key(124, arrow))
+        take(try key(51, .maskCommand))
+        take(try key(0))
+        XCTAssertEqual(note.content.field.stringValue, letter, "Cmd+Delete clears the line before the next letter")
     }
 }

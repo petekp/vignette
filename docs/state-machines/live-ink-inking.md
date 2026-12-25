@@ -72,7 +72,7 @@ Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it
 
 ### LiveKeyTap (explicit)
 
-Owner: `LiveKeyTap.swift`, `LiveFieldKeys.swift`, `LiveWaitingKeys.swift`, driven by `LiveInk+KeyTap.swift`. Tests: `LiveKeyTapTests` for `FieldKeys` and `WaitingKeys`; none for the tap or `LiveInk.holdKeyTap`.
+Owner: `LiveKeyTap.swift`, `LiveFieldKeys.swift`, `LiveWaitingKeys.swift`, driven by `LiveInk+KeyTap.swift`. Tests: `LiveKeyTapTests` for `FieldKeys` and `WaitingKeys`, `LiveKeyTapPassTests` for what the tap passes on; none for `LiveInk.holdKeyTap`.
 
 Keeps the keys typed after a press until the field it opens has the keys, and takes the chord's modifiers off each key typed while the note has them. `WaitingKeys` and `FieldKeys` are the pure parts. Its rules are in `docs/live-ink-typing.md`.
 
@@ -89,7 +89,7 @@ Keeps the keys typed after a press until the field it opens has the keys, and ta
 | passing, field | `LiveInkTap` takes a press, or the overlay does without it | waiting | `WaitingKeys.pressed`; on the tap's thread for the first |
 | waiting | another press | waiting | the earlier keys go into their own pin's field, or its words while a menu closes; the keys after it wait for it alone |
 | waiting | a key the field has no use for, nor Vignette's menu for a ⌘ key (`UnusedFieldKeys`) | waiting | it goes on at once, to the app in front |
-| waiting | before a wait: no press under way, no menu closing, and the note has the keys | field, or passing with the chord up | `typeWaitingKeys`: the keys go into the field, in order, and a ⌘ shortcut that does nothing there goes back in its turn |
+| waiting | before a wait: no press under way, no menu closing, and the note has the keys | field, or passing with the chord up | `typeWaitingKeys`: the keys go into the field, in order |
 | waiting | before a wait: the same without the keys | passing | the keys go back to the app in front, and the chord is cut short; with a menu still open over a comment, they go into its words |
 | waiting | `WaitingKeys.limit` since the button came up | passing | the same, on the tap's thread |
 | waiting | Esc | passing | the keys go with the press or the pin |
@@ -101,7 +101,7 @@ Keeps the keys typed after a press until the field it opens has the keys, and ta
 
 **Invariants**
 
-- A key goes to one place, once: the field, the app in front, or nowhere with what Esc took back. The field's keys keep their order, and so do the ones that go back. Checked by: `testKeysWaitFromThePressUntilTheFieldHasTakenThemAllInOrder`, `testAPressThatOpensNoFieldGivesItsKeysBackOnce`, `testAKeyTypedWhileOthersGoBackFollowsThem`; nothing tests the callback.
+- A key goes to one place, once: the field, the app in front, or nowhere with what Esc took back. The field's keys keep their order, and so do the ones that go back. Checked by: `testKeysWaitFromThePressUntilTheFieldHasTakenThemAllInOrder`, `testAPressThatOpensNoFieldGivesItsKeysBackOnce`, `testAKeyTypedWhileOthersGoBackFollowsThem`, and for what the callback passes on, `LiveKeyTapPassTests`.
 - A repeat or a release goes where its press went. Checked by: `testTheRepeatsAndTheReleaseOfAKeyGoWhereItsPressWent`, `testTheReleaseOfAKeyTheFieldTookNeverGoesBackAlone`.
 - Once `FieldKeys.isOver`, no key is changed. Checked by: `testEveryKeyIsLeftAloneOnceTheChordIsLetGo`.
 
