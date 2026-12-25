@@ -232,12 +232,17 @@ struct HeldChanges: Equatable {
         return taken
     }
 
-    /// Takes out the held change of each comment that is an agent's own on `pins` again, as an undo of the
-    /// person's edit or deletion of it makes it. `CommentChange.between` never reports an agent's comment,
-    /// so nothing else takes the change back, and a change the session never got needs no line.
-    mutating func takeOutUndoneChanges(on pins: [Pin]) {
-        let agents = Set(pins.flatMap(\.comments).filter(\.agent).map(\.id))
-        items.removeAll { $0.change.comment.map(agents.contains) == true }
+    /// Takes out the held change of each comment on `pins` that an undo made what the session has again: an
+    /// agent's own, whose edit or deletion was undone, and one whose deletion was undone with words the session
+    /// `has`. Such an undo is no change to tell, so nothing else takes the held one back.
+    mutating func takeOutUndoneChanges(on pins: [Pin], sessionHas has: (Pin.Comment) -> Bool) {
+        let comments = Dictionary(pins.flatMap(\.comments).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        items.removeAll { item in
+            guard let comment = item.change.comment.flatMap({ comments[$0] }) else { return false }
+            if comment.agent { return true }
+            guard case .deleted = item.change else { return false }
+            return has(comment)
+        }
     }
 
     /// Takes out the changes on `pin` held for a tag that no tag is held before any more.

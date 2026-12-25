@@ -24,7 +24,8 @@ One line of comment changes for one screenshot and one session, from its first c
 | held | an edit makes a comment name the hand pick and no longer this session (`movesPick`) | held or none | The comment leaves this line and is held for the pick. |
 | held | another change for the same session and screenshot | held | `HeldChanges.add` merges the change and keeps the deadline. |
 | held | a post that tags the session on a draft pin is deleted, or an edit or undo takes its tag out | held or none | Each post, Resolve and Reopen on the pin stays only while a tag posted before it is held (`HeldChanges.retag`, `Reason.heldTag`). The rest leave, and with no tag held the pin stays a draft pin. |
-| held | a comment whose deletion is held is posted again (an undo) | held | The held deletion becomes an edit with its words, so the line never says both. |
+| held | a comment whose deletion is held is posted again (an undo), with the words the session has (`sessionHas`) | held or none | `update` takes the deletion out (`HeldChanges.takeOutUndoneChanges`), and drops a hold left empty. |
+| held | the same, with words the session does not have, from an edit that never went | held | The held deletion becomes an edit with its words, so the line never says both. |
 | held | a comment whose deletion or edit is held is the agent's own again (an undo of the delete, of its pin's delete, or of the person's edit) | held or none | `update` takes the change out (`HeldChanges.takeOutUndoneChanges`) before the diff, which never counts an agent's comment, and drops a hold left empty. |
 | held | a merge leaves no change | none | The hold is removed. Its timer finds nothing to release. |
 | held | the timer fires, or quit (`releaseHeld`) | sending | the delivery joins the records, saved with its answer or at quit; `submit` runs off the main thread |
@@ -57,6 +58,7 @@ One line of comment changes for one screenshot and one session, from its first c
 
 - One hold per screenshot and session. Checked by: the lookup in `add`.
 - A hold holds at most one change per comment, so its line never says a comment both was deleted and exists. Checked by: `CommentDeliveryTests.testChangesInTheWaitMergeIntoTheWordsThatGo`, and for an agent's comment `testUndoingTheDeleteOfAnAgentsCommentOrItsPinInTheWaitSendsNothing` and `testUndoingAnEditOfAnAgentsCommentInTheWaitSendsNothing`.
+- An undone deletion tells the session nothing in the wait, and brings the comment back to it once the deletion went. Checked by: `CommentDeliveryTests.testAnUndoneDeletionTellsTheSessionOnlyWhatItDoesNotHave`.
 - A held change on a draft pin goes only while a post that tags the session on that pin, made before it, is held with it. Checked by: `CommentDraftTests` (the deleted and the undone tag).
 - A comment waiting for a session goes once: in the line of a Send to that session, or in its own. A second Send pressed before the first is answered carries it again, since the first can still fail or be taken back. Checked by: `CommentPickTests.testSendTakesTheCommentsWaitingForItsSessionAndLeavesThemToGoWhenItGoesToAnother`.
 - A comment in a Send that failed or was taken back is on its pin and goes with the next Send. Checked by: `CommentPickTests.testACommentInASendThatFailedOrWasTakenBackGoesWithTheNextOne`.

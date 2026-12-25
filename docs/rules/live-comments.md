@@ -92,7 +92,7 @@ or Reply. `pins.md` has the pins themselves, `send.md` how a line reaches a sess
 - Changes wait `ui.sendGraceSeconds`, Send's grace, from the first one, held per screenshot and
   session (`CommentDeliveries.add`, `HeldChanges`). The wait does not restart. During it, an edit
   of a held post changes the post's words, a delete of a held post takes both out, a delete
-  replaces a held edit, an undo of a held delete becomes an edit, and a Resolve and a Reopen of the
+  replaces a held edit, an undo of a held delete takes the delete out, or becomes an edit when the session lacks its words, and a Resolve and a Reopen of the
   same pin cancel. An undo that makes a comment the agent's own again, by bringing it or its pin back
   or by taking back the person's edit of it, takes its held delete or edit out, since the diff never
   counts an agent's comment and the session never got that change (`HeldChanges.takeOutUndoneChanges`). A hold left with nothing is dropped (`[comments] held <id> went empty`). At quit

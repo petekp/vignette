@@ -70,7 +70,9 @@ final class CommentDeliveries {
     func update(on file: ScreenshotKey, from before: [Pin], to after: Drawing, running: [AgentDestination],
                 last: @autoclosure () -> AgentAddress?, picked: AgentAddress? = nil, onBar: TagSession? = nil, grace: TimeInterval) {
         for (id, hold) in holds where hold.file == file {
-            holds[id]?.changes.takeOutUndoneChanges(on: after.pins)
+            var changes = hold.changes
+            changes.takeOutUndoneChanges(on: after.pins) { sessionHas($0.text, for: $0.id, on: file, session: hold.destination.address) }
+            holds[id]?.changes = changes
             guard holds[id]?.changes != hold.changes else { continue }
             dropIfEmpty(id, on: file)
             changed(file)

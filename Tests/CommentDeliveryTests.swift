@@ -128,6 +128,40 @@ final class CommentDeliveryTests: XCTestCase {
         }
     }
 
+    func testAnUndoneDeletionTellsTheSessionOnlyWhatItDoesNotHave() {
+        let file = ScreenshotKey(asGiven: "Checkout.png")
+        let running = [AgentDestination(id: claude.id, name: "vignette", address: claude)]
+        let answered = answer("Moved it", from: claude)
+        let posted = Pin.Comment(text: "Too tight")
+        let changed = Pin.Comment(id: posted.id, text: "Too loose")
+        let start = pin(1, [answered])
+        let had = pin(1, [answered, posted], id: start.id), edited = pin(1, [answered, changed], id: start.id)
+        let cases: [(name: String, steps: [(pins: [Pin], waits: Bool)], lines: [String])] = [
+            ("undone in the wait", [([start], false), ([had], true)], []),
+            ("the pin's deletion undone in the wait", [([], false), ([had], true)], []),
+            ("undone after it went", [([start], true), ([had], true)], ["Pin 1: deleted the comment \"Too tight\".", "Pin 1: Too tight."]),
+            ("an edit in the wait, deleted and undone", [([edited], false), ([start], false), ([edited], true)], ["Pin 1's comment now reads: Too loose."]),
+            ("an edit that went, deleted and undone", [([edited], true), ([start], false), ([edited], true)], ["Pin 1's comment now reads: Too loose."])
+        ]
+        for undo in cases {
+            var timers: [@MainActor @Sendable () -> Void] = []
+            let connection = CommentLineCatcher()
+            let deliveries = CommentDeliveries(store: nil, connections: [.claude: connection], schedule: { _, work in timers.append(work) })
+            var before = [start]
+            for step in [([had], true)] + undo.steps {
+                deliveries.update(on: file, from: before, to: drawing(file, pins: step.0), running: running, last: claude, grace: 3)
+                before = step.0
+                guard step.1 else { continue }
+                for fire in timers { fire() }
+                timers = []
+                runTheMainQueue()
+            }
+            let said = connection.lines.compactMap { $0.components(separatedBy: " [From Vignette").first }
+            XCTAssertEqual(said, (["Pin 1: Too tight."] + undo.lines).map { "From the user: " + $0 }, undo.name)
+            XCTAssertEqual(deliveries.shown(comment: posted.id, on: file)?.state, .sent, undo.name)
+        }
+    }
+
     func testUndoingAnEditOfAnAgentsCommentInTheWaitSendsNothing() {
         let file = ScreenshotKey(asGiven: "Checkout.png")
         let running = [AgentDestination(id: claude.id, name: "vignette", address: claude)]
