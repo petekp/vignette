@@ -9,10 +9,14 @@ extension LiveNotePopover {
         voice.hear(words)
     }
 
+    /// No words typed or heard.
+    var isEmpty: Bool { content.field.stringValue.allSatisfy(\.isWhitespace) }
+
     /// Live ink is listening into the empty note: the waveform stands where the words will go, and the
-    /// prompt fades for it.
+    /// prompt fades for it. One still folding away from the listening before goes.
     func startListening() {
-        guard voice == nil, !sent, !closing, isEmpty else { return }
+        guard voice?.listening != true, !sent, !closing, isEmpty else { return }
+        dropVoice()
         let voice = NoteVoice(content: content)
         voice.onResize = { [weak self] in self?.refit() }
         voice.onDone = { [weak self, weak voice] in

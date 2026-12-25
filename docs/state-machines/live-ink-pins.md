@@ -37,9 +37,38 @@ One press of the pointer while inking.
 - A release after the chord came up: `releaseWatch` is set, so `pointerActed(.released)` also ends the inking.
 - A release the tap never saw: the 50 ms `watchRelease` ends the press once the chord is up, and the next press ends it while the chord is held.
 
+### LiveVeil
+
+Owner: `LiveVeil.swift`, held as `LiveInk.veil` and driven by `LiveInk+Veil.swift`, `LiveInk+Pins.swift`, `LiveInk+Note.swift`, `LiveInk+Listening.swift` and `LiveInk+Screens.swift`. Tests: `LiveVeilTests`. Rules: `docs/live-ink-veil.md`.
+
+**States**: none (`shown` nil), up, lifting (`shown.lifting`). Beside it, `isHeldReady`: the chord is held, so empty panels stay.
+
+**Transitions**
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| none, lifting | `show` for another pin | up | a new drawing fades in; one already lifting goes on lifting |
+| up | `show` for another pin | up | the old drawing fades out as the new one comes in |
+| up | `show` for its own pin | up | the opening moves at once. Once the pin is `placed`, a drawing with the new opening fades in over the old one |
+| none, lifting | `show` for the pin it last lifted from (`lastLifted`) | unchanged | nothing, also in the middle of a drag |
+| up | `takeIn` for its pin | up | a drawing with the wider opening fades in over the old one |
+| lifting | `takeIn` for its pin | lifting | the opening widens on a spring |
+| up | `lift` for its pin, or for any | lifting | fades over `liveInkVeilLift` |
+| up | `liftOnceAway` for its pin, as it is placed | unchanged | `appWatch` and `screenshotWatch` start, and end as the veil lifts or another comes in |
+| up | another app comes to the front while `appWatch` runs (`isPersonTurning`) | lifting | as `lift` |
+| up | a macOS screenshot that can pick a window starts while `screenshotWatch` runs | none | `goAtOnce`: no fade, and every panel closes, also while `isHeldReady` |
+| lifting | the fade ends | none | the drawing goes, and an empty panel closes unless `isHeldReady` |
+| up, lifting | its display goes or changes size, or the chord goes down on another Space | none | the panel closes with it |
+
+**Invariants**
+
+- One veil at most is up. Checked by: `shown` is one value; `LiveVeilTests`.
+- A panel exists only while `isHeldReady` or while it holds a drawing. Checked by: `closeIdle`, nothing tests it.
+- A drawing fades out once, since a second fade would end the first and take the drawing away. Checked by: `show` and `lift` both pass over a lifting one.
+
 ### LivePins (explicit)
 
-Owner: `LivePins.swift`, held as `LiveInk.pins` and driven by `LiveInk+Pins.swift`, `LiveInk+Note.swift`, `LiveInk+Listening.swift`, `LiveInk+Inking.swift` and `LiveInk+Screens.swift`. Tests: `LivePinsTests`.
+Owner: `LivePins.swift`, held as `LiveInk.pins` and driven by `LiveInk+Pins.swift`, `LiveInk+Note.swift`, `LiveInk+Listening.swift`, `LiveInk+Inking.swift` and `LiveInk+Screens.swift`. Tests: `LivePinsTests`, `LiveInkListeningTests`.
 
 A pure value: the pins no ask has taken, the ones an ask took that are still on the screen, and the one the field is on.
 
@@ -53,6 +82,7 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | gone, no number left (`nextNumber` nil) | `place` | unchanged | `placePin` beeps before it gets here |
 | unsent | `open(id)` | open | the pin it leaves keeps its words, or stays without any |
 | unsent | `write`, `type` | with or without words | `type` also marks the words the person's, which speech no longer replaces |
+| unsent without words, `typed` | `takeSpeech`: listening starts on it, or the field comes to it while listening | the same, not `typed` | what is said fills it; `SpokenTurns.forget` drops what was said on it before |
 | open, with words | `pressReturn`, another pin has none | the other pin open | `.open` |
 | open, with words | `pressReturn`, no pin is without words | all sent, none open | `.send(ids)` |
 | open, without words | `pressReturn` | gone; the first without words, else the newest, open | `.open`, or `.close` with none left |
@@ -98,6 +128,8 @@ unsent pins, so a pin placed after another pin's window closed starts a new one,
 
 **Late and concurrent answers**
 
+- Words heard for a pin whose words the person deleted: `typed` keeps them off it, and `SpokenTurns.forget` does once it takes speech again. Checked by: `LiveInkListeningTests`.
+- Words said by the pointer, and then a pin with words clicked: the pin keeps its own, and those said go (`showWords`). Checked by: `LiveInkListeningTests`.
 - Words heard after the field moved: `SpokenTurns` gives each word to the pin the field was on when the word began. A turn starts at the press that placed or opened its pin, so words said before the field got there move to the new pin (`heard` in `showWords`).
 - Esc after a pin is placed over a menu, before its field opens: `dropWaitingPin` takes that pin off, and a field up on another pin stays. It ends the wait too, so the menu stays open, also when the chord is let go after it (`menusStayOpen`).
 - An answer that ended while a pin held its mark: `drop` puts the mark back only while `asks.isAnswer` still holds.

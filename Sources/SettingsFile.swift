@@ -95,6 +95,8 @@ extension Settings {
             let moved = (try? FileManager.default.moveItem(at: url, to: aside)) != nil
             var d = SettingsData.fromSystem()
             d.appleOriginal = AppleOriginal.capture()
+            // Unknown, as for a file that cannot be read.
+            d.launchAtLogin = LoginItem.isRegistered
             var boot = Bootstrap(data: d)
             boot.log.append("error settings-invalid \(url.path): \(reason)")
             if moved {

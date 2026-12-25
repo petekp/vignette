@@ -14,7 +14,7 @@ and ends, typing over it, and what the agent gets.
 | The waveform, the letters and the levels, as pure values | `VoiceCaret.swift` (`VoiceCaret`, `HeardLetters`, `VoiceLevels`) |
 | Drawing them in the note | `LiveNoteVoice.swift` (`NoteVoice`, `VoiceCaretView`, `NoteWordsLayout`) |
 | The input's level | `Microphone.swift` (`levels(of:)`) |
-| Tests | `Tests/VoiceCaretTests.swift`, `Tests/LiveInkTests+Voice.swift`, `Tests/SpokenTurnsTests.swift` |
+| Tests | `Tests/VoiceCaretTests.swift`, `Tests/LiveInkTests+Voice.swift`, `Tests/SpokenTurnsTests.swift`, `Tests/LiveInkListeningTests.swift` |
 
 ## Opening while the chord is held
 
@@ -28,7 +28,7 @@ since the person may be about to place a pin in silence. When the pointer comes 
 distance of the note, the note slides out of its way on a spring and keeps its side while it fits.
 
 A pin placed moves the note to it with its words, or opens the field there when nothing has been heard
-yet. The note takes the keys once it hangs from a pin, or at the chord's release. Words heard over an open
+yet. A pin clicked that has words already keeps them, and the words heard go. The note takes the keys once it hangs from a pin, or at the chord's release. Words heard over an open
 menu open no note until the release, which closes the menu first.
 While it listens the words but the newest show at full strength, keys or not, and the empty note shows no prompt.
 
