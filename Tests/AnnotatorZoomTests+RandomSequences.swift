@@ -14,6 +14,7 @@ extension AnnotatorZoomTests {
             zoom.pixelScale = [nil, 1, 2, 3].randomElement(using: &rng)!
             var fitted = CGRect.zero
             var bar = ZoomBar.none
+            var shape: CGSize?
             /// The level the spring is carrying the level to, if it is moving.
             var spring: CGFloat?
             var trace: [String] = []
@@ -21,7 +22,7 @@ extension AnnotatorZoomTests {
                 XCTFail("seed \(seed): \(message)\n" + trace.joined(separator: "\n"))
             }
             func cap() -> CGFloat {
-                min(max(1, room.width / fitted.width), max(1, room.height / fitted.height)) * AnnotatorZoom.maxCanvasZoom
+                min(max(1, room.width / fitted.width), max(1, room.height / (shape ?? fitted.size).height)) * AnnotatorZoom.maxCanvasZoom
             }
             func checkBar(_ barTop: CGFloat, under frame: CGRect) {
                 let placed = fitted.minY - bar.margin
@@ -67,7 +68,8 @@ extension AnnotatorZoomTests {
                         let edges = [frame.minX, frame.maxX, frame.minY, frame.maxY].map { $0 * scale }
                         if edges.contains(where: { abs($0 - $0.rounded()) > 1e-6 }) { fail("\(frame) is off the \(scale)x pixel grid") }
                     }
-                    if picture.minX > 1e-6 || picture.minY > 1e-6 || picture.maxX < frame.width - 1e-6 || picture.maxY < frame.height - 1e-6 {
+                    let short = zoom.pixelScale.map { 1 / $0 } ?? 1e-6
+                    if [picture.minX, picture.minY, frame.width - picture.maxX, frame.height - picture.maxY].contains(where: { $0 >= short }) {
                         fail("\(picture) does not cover \(frame.size)")
                     }
                     if zoom.level >= 1 {
@@ -105,7 +107,7 @@ extension AnnotatorZoomTests {
                 if zoom.pixelScale != nil { fitted = fitted.integral }
                 // The image is up to a pixel shorter than the frame, or no size is known for it.
                 let short = zoom.pixelScale.map { .random(in: 0..<1, using: &rng) / $0 } ?? 0
-                let shape = Bool.random(using: &rng) ? CGSize(width: fitted.width, height: fitted.height - short) : nil
+                shape = Bool.random(using: &rng) ? CGSize(width: fitted.width, height: fitted.height - short) : nil
                 send(.prepare(fitted: fitted, room: room, bar: bar, image: shape))
                 spring = nil
                 send(.tick(1))

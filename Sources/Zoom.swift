@@ -54,13 +54,15 @@ enum Zoom {
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
-    /// `rect`, on a grid of `scale` per point, with its bottom edge moved down the grid until `height` fits
-    /// in it, as far as `limit` allows.
-    static func lowered(_ rect: CGRect, toHold height: CGFloat, to scale: CGFloat, within limit: CGRect) -> CGRect {
-        guard scale > 0, height > rect.height + 1e-6 else { return rect }
-        let lowest = (limit.minY * scale - 1e-6).rounded(.up) / scale
-        let bottom = min(rect.minY, max(lowest, ((rect.maxY - height) * scale + 1e-6).rounded(.down) / scale))
-        return CGRect(x: rect.minX, y: bottom, width: rect.width, height: rect.maxY - bottom)
+    /// The smallest rect on a grid of `scale` per point that holds `rect`. Each edge is rounded on its own, always
+    /// away from the middle, so an edge that moves one way never steps back.
+    static func covering(_ rect: CGRect, on scale: CGFloat) -> CGRect {
+        guard scale > 0 else { return rect }
+        // An edge on the grid stays there, whatever its last bits say.
+        let near: CGFloat = 1e-6
+        let minX = (rect.minX * scale + near).rounded(.down) / scale, maxX = (rect.maxX * scale - near).rounded(.up) / scale
+        let minY = (rect.minY * scale + near).rounded(.down) / scale, maxY = (rect.maxY * scale - near).rounded(.up) / scale
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
     /// Aims a zoom at `cursor`, a fraction of `shown`, the frame on screen now: the window ends up
@@ -227,10 +229,13 @@ enum Zoom {
     /// The rect the frame may grow within when `bar` hangs under it: `room` less the bar and its two
     /// margins along the bottom. A frame growing down carries the bar until the bar rests one margin
     /// above the bottom of `room`, and its bottom edge stops there. A frame fitted lower than that
-    /// keeps its own bottom as the limit, so the fitted frame is always inside.
+    /// keeps its own bottom as the limit, so the fitted frame is always inside. The edges are on whole points,
+    /// so a frame that fills the room is on the pixel grid and cuts nothing off the picture.
     static func room(_ room: CGRect, fitted: CGRect, bar: ZoomBar) -> CGRect {
-        let bottom = min(room.minY + bar.height + 2 * bar.margin, fitted.minY)
-        return CGRect(x: room.minX, y: bottom, width: room.width, height: max(0, room.maxY - bottom))
+        let left = min(room.minX.rounded(.up), fitted.minX), right = max(room.maxX.rounded(.down), fitted.maxX)
+        let bottom = min((room.minY + bar.height + 2 * bar.margin).rounded(.up), fitted.minY)
+        let top = max(room.maxY.rounded(.down), fitted.maxY)
+        return CGRect(x: left, y: bottom, width: right - left, height: top - bottom)
     }
 
     /// The bar's top edge under `frame`: one margin below the frame's bottom edge, or below the

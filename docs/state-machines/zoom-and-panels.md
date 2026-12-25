@@ -8,7 +8,7 @@ Owner: `AnnotatorZoom.swift`, held as `zoom` in `AnnotationController` and run b
 
 A pure reducer for the annotator's zoom. It decides what each zoom input does and which spring to run; the controller turns events into inputs and runs the spring on a `Tween`.
 
-**States** (`Phase`, in `AnnotatorZoom+Types.swift`): `closed` (initial only), `flying`, `landed`, `closing`. Other fields: `level`, `target`, `aim`, `pan`, `camera`, `cover` (the picture's size over the frame's), `image`, `center`, `frame`, `fitted`, `room`, and for a re-fit `placed` (what the last effect drew), `waitingFit`, `flightLifted`, `refitFrom` and `refitProgress`. Also `bar: ZoomBar`, the bar under the frame, which the frame carries down as it grows.
+**States** (`Phase`, in `AnnotatorZoom+Types.swift`): `closed` (initial only), `flying`, `landed`, `closing`. Other fields: `level`, `target`, `aim`, `pan`, `camera`, `image`, `center`, `pictureArea` (the part of the screen the picture fills, unrounded), `frame` (the same on the pixel grid), `fitted`, `room`, and for a re-fit `placed` (what the last effect drew), `waitingFit`, `flightLifted`, `refitFrom` and `refitProgress`. Also `bar: ZoomBar`, the bar under the frame, which the frame carries down as it grows.
 
 Events (`Input`, in `AnnotatorZoom+Types.swift`) and senders:
 
@@ -51,7 +51,8 @@ Events (`Input`, in `AnnotatorZoom+Types.swift`) and senders:
 - Nothing zooms once closing, and the close springs to 1. Checked by: `testTheCardLeavesFromTheFittedFrameAndNothingZoomsOnTheWay` and the random test's `check`.
 - Keys and wheel notches stop at the fit; only a hand goes below it, down to `minLevel`. Checked by: `testAKeyOrAMouseWheelsNotchStopsAtTheFit`, `testOnlyAHandPullsBelowTheFitAndNoFurtherThanHalfOfIt`.
 - A pull springs back on `lift`, and on `arrived` for a hand that stopped without lifting. Checked by: `testAPullSpringsBackWhenTheFingersLift`, `testAPullSpringsBackWhenTheSpringCatchesUpWithAHandThatStopped`.
-- The frame stays in the room and on the pixel grid, the picture covers the frame, and `window * camera == level`. Checked by: `testRandomSequencesKeepTheRules`.
+- The frame stays in the room and on the pixel grid, the picture covers it to within a pixel at each edge, and `window * camera == level`. Checked by: `testRandomSequencesKeepTheRules`.
+- The frame's bottom edge and the bar never rise while zooming in or drop while zooming out, at any image shape. Checked by: `AnnotatorZoomBarTests.testTheBottomEdgeAndTheBarMoveOneWayThroughAZoomAtAnyShapeAndScale`.
 - A pin on any edge of the image is in view at the fit, and once it is revealed at any level. Checked by: `testAPinOnAnyEdgeIsInViewAtTheFitAndOnceItIsRevealedAtAnyZoom`.
 - `prepare` resets level, frame and center, and keeps `edge`. Checked by: `testTheNextImageOpensAtItsFitWithTheSameEdgePull`.
 - `closed` is re-entered after a close. Checked by: nothing; it is not ([flights-4](plausible-findings-run-to-toolbar.md#flights-4)).

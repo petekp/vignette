@@ -7,9 +7,10 @@ final class AnnotatorZoomBarTests: XCTestCase {
     private let tall = CGRect(x: 558, y: 190, width: 262, height: 699)
     private var lowestFrameBottom: CGFloat { room.minY + bar.height + 2 * bar.margin }
 
-    private func opened(_ fitted: CGRect) -> AnnotatorZoom {
+    private func opened(_ fitted: CGRect, image: CGSize? = nil, pixelScale: CGFloat? = nil) -> AnnotatorZoom {
         var zoom = AnnotatorZoom()
-        _ = zoom.reduce(.prepare(fitted: fitted, room: room, bar: bar))
+        zoom.pixelScale = pixelScale
+        _ = zoom.reduce(.prepare(fitted: fitted, room: room, bar: bar, image: image))
         _ = zoom.reduce(.tick(1))
         _ = zoom.reduce(.landed)
         return zoom
@@ -71,6 +72,38 @@ final class AnnotatorZoomBarTests: XCTestCase {
             XCTAssertEqual(zoom.level, 1)
             XCTAssertEqual(zoom.frame, fitted)
             XCTAssertEqual(zoom.barTop, fitted.minY - bar.margin)
+        }
+    }
+
+    @MainActor
+    func testTheBottomEdgeAndTheBarMoveOneWayThroughAZoomAtAnyShapeAndScale() {
+        let layout = StackLayout(ui: UITweaks()), ticks = (1...60).map { CGFloat($0) / 60 }
+        let images = [(700, 2333), (1170, 2532), (300, 3000), (3001, 401), (2879, 1417), (1000, 1001)].map { CGSize(width: $0.0, height: $0.1) }
+        for image in images {
+            for pixelScale in [1, 2] as [CGFloat] {
+                let points = NSSize(width: image.width / pixelScale, height: image.height / pixelScale)
+                let fitted = layout.annotationFrame(for: points, visibleFrame: room, pixelScale: pixelScale, below: 62)
+                var zoom = opened(fitted, image: image, pixelScale: pixelScale)
+                XCTAssertEqual(zoom.frame, fitted)
+                for (input, way) in [(.zoomIn, -1), (.zoomOut, 1)] as [(AnnotatorZoom.Input, CGFloat)] {
+                    for _ in 0..<20 {
+                        var last = (frame: zoom.frame, barTop: zoom.barTop, area: zoom.pictureArea)
+                        guard case .spring(let to, _)? = zoom.reduce(input) else { break }
+                        let from = zoom.level
+                        for part in ticks {
+                            _ = zoom.reduce(.tick(from + (to - from) * part))
+                            let message = "\(image) at \(pixelScale)x: \(input) at \(zoom.level)"
+                            let grown = (zoom.frame.minY - last.frame.minY) * way, asked = (zoom.pictureArea.minY - last.area.minY) * way
+                            XCTAssertGreaterThanOrEqual(grown, -1e-9, "the bottom edge turned back: \(message)")
+                            XCTAssertLessThan(grown, asked + 1 / pixelScale, "the bottom edge jumped: \(message)")
+                            XCTAssertGreaterThanOrEqual((zoom.barTop - last.barTop) * way, -1e-9, "the bar turned back: \(message)")
+                            last = (zoom.frame, zoom.barTop, zoom.pictureArea)
+                        }
+                        _ = zoom.reduce(.arrived)
+                    }
+                }
+                XCTAssertEqual(zoom.frame, fitted)
+            }
         }
     }
 

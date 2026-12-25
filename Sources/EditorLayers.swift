@@ -29,7 +29,7 @@ enum EditorStyle {
 /// its way included, each no larger than the view in device pixels.
 @MainActor
 final class EditorPicture {
-    /// Units are image px from the top-left corner, y down; the owner sets its transform.
+    /// Units are image px from the top-left corner, y down; `place` sets its transform.
     let layer = CALayer()
     /// A text's bitmap has just arrived and shows the text as it is. Called inside the transaction
     /// that put it on its layer, so whatever covered the text can go in the same frame.
@@ -94,6 +94,20 @@ final class EditorPicture {
     /// The screenshot, decoded again; the marks stay as they are.
     func setImage(_ image: CGImage) {
         screenshot.contents = image
+    }
+
+    /// Puts the picture in a view by `transform`, from image px to the view's points, with `scale` device pixels
+    /// each. The view's edges are on the pixel grid and a zoomed picture's are not, so the screenshot is drawn out
+    /// to an edge it is under a device pixel short of. Otherwise the pixels along that edge would change shade on
+    /// every step of a zoom.
+    func place(_ transform: CGAffineTransform, in bounds: CGRect, scale: CGFloat) {
+        layer.setAffineTransform(transform)
+        guard !bounds.isEmpty, transform.a > 0, scale > 0 else { return }
+        let whole = layer.bounds, view = bounds.applying(transform.inverted()), pixel = 1 / (transform.a * scale)
+        func reaching(_ edge: CGFloat, _ end: CGFloat) -> CGFloat { abs(end - edge) < pixel ? end : edge }
+        let minX = min(whole.minX, reaching(whole.minX, view.minX)), maxX = max(whole.maxX, reaching(whole.maxX, view.maxX))
+        let minY = min(whole.minY, reaching(whole.minY, view.minY)), maxY = max(whole.maxY, reaching(whole.maxY, view.maxY))
+        screenshot.frame = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
     /// Keeps what is on screen as it is until the next `open`: no bitmap on its way is shown.
