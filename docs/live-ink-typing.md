@@ -18,7 +18,9 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
 - A waiting key the field has no use for is posted on in its turn, so the system and other apps get it: a function key,
   or ⌃ with an arrow, Space, a digit or a letter that edits no text (`NSEvent.isForNoteField`). A key with ⌥ and no ⌃ stays the
   comment's when it types something, so a dead key does, and so does ⌥Space, which types a space. A launcher on ⌥Space does not
-  open from a press made while keys wait.
+  open from a press made while keys wait. Posted so, a key that is no shortcut of macOS's or of a hotkey comes to the comment, which
+  has the keyboard by then. Vignette passes it on to the app in front (`LiveKeyTap.passOn`), unless Vignette is in front.
+  While the list of targets is up it is lost.
 - A press that comes while keys wait starts its own wait, and the earlier keys go to their own pin first: typed into
   its field when that has the keys, or added to its words while a menu still keeps the field from opening
   (`WaitingKey.words`). Down there opens the
@@ -27,7 +29,7 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
 - A menu that does not close would take the keys. They are added to the words of the comment open under it instead.
 - A press that opens no field, as one on a sent pin or on a reply, gives its keys to the field that has the keys,
   or back to the app in front. They go back as they were pressed, in order, posted at the session's taps and
-  marked so the tap passes them on. A key typed before the last of them has passed is posted behind them. That ends
+  marked so the tap passes them on. A key typed before the last of them has passed is posted behind them, with a mark of its own, since it is for whichever window has the keys. That ends
   the chord, as a shortcut's key does. The release of a key the field took, such as the Return that sent it, is dropped.
 - Keys wait up to `WaitingKeys.limit` after the button comes up, checked every 0.25 s on the tap's thread. The field
   opens over a menu only once the menu has closed, which takes up to about 1.3 s. After the limit the keys go back

@@ -308,6 +308,23 @@ final class LiveKeyTapTests: XCTestCase {
         XCTAssertEqual(order, ["press", "release", "chord let go"])
     }
 
+    func testAKeyGivenBackThatReachesVignetteGoesOnToTheAppInFrontAndTheKeyBehindItStays() throws {
+        func key(_ code: CGKeyCode, _ mark: LiveKeyTap.Mark?) throws -> NSEvent {
+            let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
+            mark?.put(on: event)
+            return try XCTUnwrap(NSEvent(cgEvent: event))
+        }
+        var posted: [String] = []
+        func goesOn(_ event: NSEvent, to app: pid_t?) -> Bool {
+            LiveKeyTap.passOn(event, to: app) { posted.append("\($0.getIntegerValueField(.keyboardEventKeycode)) to \($1)") }
+        }
+        XCTAssertTrue(goesOn(try key(96, .forAppInFront), to: 7))
+        XCTAssertFalse(goesOn(try key(4, .behindKeysGoingBack), to: 7), "typed for the comment while F5 went back")
+        XCTAssertFalse(goesOn(try key(4, nil), to: 7))
+        XCTAssertFalse(goesOn(try key(96, .forAppInFront), to: nil), "Vignette is in front")
+        XCTAssertEqual(posted, ["96 to 7"])
+    }
+
     func testCommandTabNeverWaits() {
         eachChord { choice, field, _, _ in
             var letGo = field

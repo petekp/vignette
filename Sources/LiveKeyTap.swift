@@ -53,6 +53,7 @@ final class LiveKeyTap {
         CGEvent.tapEnable(tap: port, enable: true)
         tap.source = source
         tap.timer = timer
+        _ = passesKeysOn
         current.withLock { $0 = link }
         return tap
     }
@@ -123,14 +124,38 @@ final class LiveKeyTap {
 
     /// Posts `keys` as they were pressed, for the app in front. The tap passes them on.
     nonisolated static func giveBack(_ keys: [WaitingKey]) {
-        for key in keys {
-            key.event.setIntegerValueField(.eventSourceUserData, value: givenBack)
-            key.event.post(tap: .cgSessionEventTap)
-        }
+        for key in keys { post(key.event, as: .forAppInFront) }
     }
 
-    /// Marks an event `giveBack` posted.
-    private nonisolated static let givenBack: Int64 = 0x5669_676E
+    private nonisolated static func post(_ event: CGEvent, as mark: Mark) {
+        mark.put(on: event)
+        event.post(tap: .cgSessionEventTap)
+    }
+
+    /// Marks an event this posted.
+    enum Mark: Int64 {
+        case forAppInFront = 0x5669_676E
+        /// Posted again only to stay behind the keys going back, for whichever window has the keys.
+        case behindKeysGoingBack
+
+        init?(on event: CGEvent) { self.init(rawValue: event.getIntegerValueField(.eventSourceUserData)) }
+        func put(on event: CGEvent) { event.setIntegerValueField(.eventSourceUserData, value: rawValue) }
+    }
+
+    /// A key given back while the comment has the keyboard comes to Vignette, unless it is a shortcut of macOS's
+    /// or of a hotkey. It goes on to the app in front.
+    private static let passesKeysOn: Any? = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
+        let front = NSWorkspace.shared.frontmostApplication
+        let app = front == .current ? nil : front?.processIdentifier
+        return passOn(event, to: app) { $0.postToPid($1) } ? nil : event
+    }
+
+    /// Whether `event` was given back to the `app` in front, and so went on to it. Nil when that is Vignette.
+    nonisolated static func passOn(_ event: NSEvent, to app: pid_t?, post: (CGEvent, pid_t) -> Void) -> Bool {
+        guard let app, let key = event.cgEvent, Mark(on: key) == .forAppInFront else { return false }
+        post(key, app)
+        return true
+    }
 
     /// Keys still waiting go back to the app in front.
     func stop() {
@@ -209,7 +234,7 @@ final class LiveKeyTap {
 
         /// The event as it goes on, or nil when it waits.
         func pass(_ event: CGEvent, isDown: Bool) -> CGEvent? {
-            guard event.getIntegerValueField(.eventSourceUserData) != givenBack else {
+            guard Mark(on: event) == nil else {
                 state.withLockUnchecked { $0.waiting.cameBack() }
                 return event
             }
@@ -235,7 +260,7 @@ final class LiveKeyTap {
                 if isDown, flags != nil { state.lastKey = ProcessInfo.processInfo.systemUptime }
                 if !state.waiting.isWaiting, let copy = event.copy(), state.waiting.followsKeysGoingBack() {
                     if let flags { copy.modifierFlags = flags }
-                    giveBack([WaitingKey(event: copy, isDown: isDown, fieldFlags: flags ?? pressed)])
+                    LiveKeyTap.post(copy, as: .behindKeysGoingBack)
                     return (true, nil)
                 }
                 return (false, flags)
