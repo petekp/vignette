@@ -238,7 +238,7 @@ final class SessionMenuSearchTests: XCTestCase {
 
         let note = try open(highlightsMatch: false)
         note.type("inbox")
-        XCTAssertNil(note.menu.highlightedItem)
+        XCTAssertTrue(note.menu.highlightedItem === note.menu.items[0])
         XCTAssertFalse(fieldLeavesUpToTheMenu(note.search))
         pressReturn(in: note.search)
         XCTAssertEqual(actions.picked, ["fresher", "bar", "fresher"])
@@ -246,7 +246,7 @@ final class SessionMenuSearchTests: XCTestCase {
         note.type("in")
         pointAt("inbox mods")
         note.type("inb")
-        XCTAssertNil(note.menu.highlightedItem, "the pointer rests on a row that Return does not pick for the new words")
+        XCTAssertTrue(note.menu.highlightedItem === note.menu.items[0], "the pointer rests on a row that Return does not pick for the new words")
         pressReturn(in: note.search)
         pointAt("inbox mods")
         pressReturn(in: note.search)

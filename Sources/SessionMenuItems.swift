@@ -140,7 +140,7 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
     private let highlightsMatch: Bool
     private var matches: SessionMenu.Matches
     /// The items of `matches.rows`, in their order, while words are typed.
-    private var matchItems: [NSMenuItem] { matches.hasWords ? matches.rows.map(rows.item(for:)) : [] }
+    private var matchItems: [NSMenuItem] { matches.hasWords ? matches.rows.compactMap(rows.item(for:)) : [] }
     /// Up or Down was pressed, and the row it highlighted is not read yet.
     private var arrowPressed = false
     private weak var searchRow: NSMenuItem?
@@ -180,7 +180,7 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         menu.insertItem(item, at: 0)
         searchRow = item
         rows.start = menu.numberOfItems
-        rows.show(matches, highlighting: nil)
+        rows.show(matches)
         indicators.refresh()
         holder.field = field
         if !typing.isEmpty {
@@ -253,15 +253,18 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
     func controlTextDidChange(_ note: Notification) {
         if highlightsMatch { noteArrowsChoice() }
         matches.search(field.stringValue, in: sessions)
-        rows.show(matches, highlighting: highlightsMatch ? itemToHighlight : nil)
+        rows.show(matches)
+        if let itemToHighlight, menu.highlightedItem !== itemToHighlight { menu.highlight(itemToHighlight) }
         indicators.refresh()
     }
 
-    /// With no word typed, the search row, as when the menu opens: with no row highlighted, Right after an arrow
-    /// would move the caret in the field, not open a project's submenu. While a word is composed too, since Return
-    /// would pick a highlighted match and not end the word.
+    /// The best match, in a menu that highlights it. Else the search row, as when the menu opens. With no word typed:
+    /// with no row highlighted, Right after an arrow would move the caret in the field, not open a project's submenu.
+    /// While a word is composed, since Return would pick a highlighted match and not end the word. And in a menu that
+    /// highlights no match, since a row the pointer was on need not be the one Return picks for the new words.
     private var itemToHighlight: NSMenuItem? {
-        isComposing || !matches.hasWords ? searchRow : matches.highlighted.map { matchItems[$0] }
+        let highlightsRow = highlightsMatch && matches.hasWords && !isComposing
+        return highlightsRow ? matches.highlighted.map { matchItems[$0] } : searchRow
     }
 }
 

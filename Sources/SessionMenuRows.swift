@@ -1,8 +1,8 @@
 import AppKit
 
-/// The rows of a session menu under its search field. Each session, header and project keeps one item while
-/// the menu is open, and new words add, move and remove only the items that differ, since an item taken out
-/// of the menu loses its highlight and is drawn again when it comes back.
+/// The rows of a session menu under its search field. No row changes its place while the menu is open: with new
+/// words it shows the session that is there now, and rows are added and taken out only at the end. macOS 15 draws a
+/// changed title at its row's old place while rows above it come or go, on top of another session's row.
 @MainActor
 final class SessionMenuRows {
     /// Where the rows start: after the search row and whatever the menu held before it.
@@ -10,10 +10,29 @@ final class SessionMenuRows {
     private let sessions: SessionMenu.Menu
     private let menu: NSMenu
     private let make: (SessionMenu.Row) -> NSMenuItem
+    /// Each session's item as `make` built it, never in the menu: rows copy what it shows.
     private var made: [String: NSMenuItem] = [:]
-    private var headers: [String: NSMenuItem] = [:]
+    /// What each row shows, from `start` to the menu's end.
+    private var shown: [Entry] = []
     private lazy var projects = SessionMenu.projectItems(of: sessions, make: make)
     private lazy var noMatch = SessionMenu.noMatchItem()
+
+    private enum Entry {
+        case header(String)
+        case session(SessionMenu.Row)
+        /// An item that is always the same: the separator, a project, or the row that says no session matches.
+        case fixed(NSMenuItem)
+
+        /// Whether the row that shows this can show `next`.
+        func canShow(_ next: Entry) -> Bool {
+            switch (self, next) {
+            case (.header(let old), .header(let new)): old == new
+            case (.session(let old), .session(let new)): (old.activity == nil) == (new.activity == nil)
+            case (.fixed(let old), .fixed(let new)): old === new
+            default: false
+            }
+        }
+    }
 
     init(_ sessions: SessionMenu.Menu, in menu: NSMenu, make: @escaping (SessionMenu.Row) -> NSMenuItem) {
         self.sessions = sessions
@@ -23,72 +42,68 @@ final class SessionMenuRows {
 
     var first: NSMenuItem? { menu.items.dropFirst(start).first { $0.action != nil } }
 
-    func item(for row: SessionMenu.Row) -> NSMenuItem {
+    /// The item that shows `row` now.
+    func item(for row: SessionMenu.Row) -> NSMenuItem? {
+        let index = shown.firstIndex { if case .session(let shown) = $0 { shown.id == row.id } else { false } }
+        return index.flatMap { menu.item(at: start + $0) }
+    }
+
+    /// Lists `matches`, or the menu's usual rows while no word is typed. A highlight stays at its place, on the
+    /// session that is there now, or goes with a row that is taken out.
+    func show(_ matches: SessionMenu.Matches) {
+        let next = entries(for: matches)
+        let kept = zip(shown, next).prefix { $0.canShow($1) }.count
+        for index in 0..<kept {
+            guard case .session(let old) = shown[index], case .session(let new) = next[index], old.id != new.id else { continue }
+            menu.item(at: start + index)?.show(made(new))
+        }
+        while menu.numberOfItems > start + kept, let last = menu.items.last {
+            menu.removeItem(at: menu.numberOfItems - 1)
+            // AppKit tells only the items in the menu that the highlight left them.
+            (last as? SessionMenu.IndicatorItem)?.drawHighlighted(false)
+        }
+        for entry in next.dropFirst(kept) { menu.addItem(item(showing: entry)) }
+        shown = next
+    }
+
+    private func entries(for matches: SessionMenu.Matches) -> [Entry] {
+        guard matches.hasWords else { return entries(of: sessions.top) + projects.map(Entry.fixed) }
+        return matches.rows.isEmpty ? [.fixed(noMatch)] : entries(of: matches.groups)
+    }
+
+    private func entries(of groups: [SessionMenu.Group]) -> [Entry] {
+        groups.flatMap { [.header($0.header)] + $0.rows.map(Entry.session) }
+    }
+
+    private func made(_ row: SessionMenu.Row) -> NSMenuItem {
         let item = made[row.id] ?? make(row)
         made[row.id] = item
         return item
     }
 
-    /// Lists `matches`, or the menu's usual rows while no word is typed. `highlighted` has the highlight before
-    /// any row goes, so the highlight passes from one row to the next. With nil no row has it, since a row the pointer
-    /// was on need not be the one Return picks for the new words.
-    func show(_ matches: SessionMenu.Matches, highlighting highlighted: NSMenuItem?) {
-        let next = items(for: matches)
-        if let highlighted {
-            if highlighted.menu == nil { menu.insertItem(highlighted, at: place(for: highlighted, in: next)) }
-            highlight(highlighted)
-        } else if let item = menu.highlightedItem, item.view == nil {
-            // An item taken out of the menu loses its highlight.
-            let index = menu.index(of: item)
-            menu.removeItem(item)
-            menu.insertItem(item, at: index)
-            (item as? SessionMenu.IndicatorItem)?.drawHighlighted(false)
-        }
-        for item in leaving(for: next, keeping: highlighted) {
-            menu.removeItem(item)
-            // AppKit tells only the items in the menu that the highlight left them.
-            (item as? SessionMenu.IndicatorItem)?.drawHighlighted(false)
-        }
-        for (index, item) in zip(start..., next) {
-            let isInPlace = index < menu.numberOfItems && menu.item(at: index) === item
-            if !isInPlace { menu.insertItem(item, at: index) }
-        }
-        if let highlighted { highlight(highlighted) }
-    }
-
-    private func highlight(_ item: NSMenuItem) {
-        if menu.highlightedItem !== item { menu.highlight(item) }
-    }
-
-    private func items(for matches: SessionMenu.Matches) -> [NSMenuItem] {
-        guard matches.hasWords else { return items(of: sessions.top) + projects }
-        return matches.rows.isEmpty ? [noMatch] : items(of: matches.groups)
-    }
-
-    private func items(of groups: [SessionMenu.Group]) -> [NSMenuItem] {
-        groups.flatMap { group in
-            let header = headers[group.key] ?? SessionMenu.header(group.header)
-            headers[group.key] = header
-            return [header] + group.rows.map(item(for:))
+    private func item(showing entry: Entry) -> NSMenuItem {
+        switch entry {
+        case .header(let text): SessionMenu.header(text)
+        case .session(let row): make(row)
+        case .fixed(let item): item
         }
     }
+}
 
-    /// Where `item` goes in among the rows of the last words: before the first that comes after it in `next`.
-    private func place(for item: NSMenuItem, in next: [NSMenuItem]) -> Int {
-        let after = Set(next.drop { $0 !== item }.dropFirst())
-        return menu.items.firstIndex { after.contains($0) } ?? menu.numberOfItems
-    }
-
-    /// The fewest items to take out so that the rest are in `next`'s order, with `kept` staying when `next` has it.
-    private func leaving(for next: [NSMenuItem], keeping kept: NSMenuItem?) -> [NSMenuItem] {
-        let shown = Array(menu.items[start...])
-        guard let kept, let from = shown.firstIndex(of: kept), let to = next.firstIndex(of: kept) else { return Self.taken(from: shown[...], for: next[...]) }
-        return Self.taken(from: shown[..<from], for: next[..<to]) + Self.taken(from: shown[(from + 1)...], for: next[(to + 1)...])
-    }
-
-    private static func taken(from shown: ArraySlice<NSMenuItem>, for next: ArraySlice<NSMenuItem>) -> [NSMenuItem] {
-        next.difference(from: shown).removals.map { change in
-            switch change { case .remove(_, let item, _), .insert(_, let item, _): item }
+@MainActor
+private extension NSMenuItem {
+    /// Shows the session `item` shows, and picks it. Both have words at their right, or neither has.
+    func show(_ item: NSMenuItem) {
+        if let row = self as? SessionMenu.IndicatorItem, let other = item as? SessionMenu.IndicatorItem {
+            row.show(other.text, indicator: other.indicator)
+        } else {
+            title = item.title
         }
+        image = item.image
+        state = item.state
+        toolTip = item.toolTip
+        representedObject = item.representedObject
+        target = item.target
+        action = item.action
     }
 }

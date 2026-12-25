@@ -89,8 +89,8 @@ extension SessionMenu {
             case count(Int)
         }
 
-        let indicator: Indicator
-        let text: String
+        private(set) var indicator: Indicator
+        private(set) var text: String
         var tabStop: CGFloat = 0
         /// Whether the row is drawn as the menu's highlighted row. The words after the tab carry
         /// colours of their own, so the highlight sets them.
@@ -103,6 +103,8 @@ extension SessionMenu {
         init(title: String, indicator: Indicator) {
             self.indicator = indicator
             text = title
+            textWidth = Self.width(of: title)
+            indicatorWidth = Self.width(of: indicator)
             super.init(title: title, action: nil, keyEquivalent: "")
             render()
         }
@@ -110,15 +112,29 @@ extension SessionMenu {
         required init(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
         /// How wide the row's text is drawn.
-        private(set) lazy var textWidth = (text as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)]).width
+        private(set) var textWidth: CGFloat
+        private(set) var indicatorWidth: CGFloat
 
-        private(set) lazy var indicatorWidth: CGFloat = {
+        private static func width(of text: String) -> CGFloat {
+            (text as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)]).width
+        }
+
+        private static func width(of indicator: Indicator) -> CGFloat {
             switch indicator {
-            case .working: Self.glowPad + Self.dotWidth + Self.dotGap + Self.wordWidth
+            case .working: glowPad + dotWidth + dotGap + wordWidth
             case .lastActive(let text): (text as NSString).size(withAttributes: [.font: SessionMenu.indicatorFont]).width
             case .count(let count): ("\(count)" as NSString).size(withAttributes: [.font: SessionMenu.indicatorFont]).width
             }
-        }()
+        }
+
+        /// Shows another session's title and words, in the same place and with the highlight it has.
+        func show(_ title: String, indicator: Indicator) {
+            text = title
+            self.indicator = indicator
+            textWidth = Self.width(of: title)
+            indicatorWidth = Self.width(of: indicator)
+            render()
+        }
 
         func drawHighlighted(_ highlighted: Bool) {
             guard drawsHighlighted != highlighted else { return }

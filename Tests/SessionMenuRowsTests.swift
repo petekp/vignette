@@ -75,29 +75,30 @@ final class SessionMenuRowsTests: XCTestCase {
         withExtendedLifetime(search) {}
     }
 
-    func testTypingKeepsEveryRowThatStaysAndARowHighlighted() throws {
+    func testNoRowMovesWhileTypingAndEachShowsTheSessionAtItsPlace() throws {
         final class OpenMenu: NSMenu {
             var highlighted: NSMenuItem?
-            var lostHighlight = 0
+            var changesAboveTheEnd = 0
             override var highlightedItem: NSMenuItem? { highlighted }
-            @objc(highlightItem:) func record(_ item: NSMenuItem?) { highlighted = item }
-            override func removeItem(_ item: NSMenuItem) {
-                leaves(item)
-                super.removeItem(item)
+            @objc(highlightItem:) func record(_ item: NSMenuItem?) {
+                highlighted = item
+                MainActor.assumeIsolated { delegate?.menu?(self, willHighlight: item) }
             }
+            override func insertItem(_ item: NSMenuItem, at index: Int) {
+                if index != numberOfItems { changesAboveTheEnd += 1 }
+                super.insertItem(item, at: index)
+            }
+            override func removeItem(_ item: NSMenuItem) { removeItem(at: index(of: item)) }
             override func removeItem(at index: Int) {
-                leaves(item(at: index))
+                if index != numberOfItems - 1 { changesAboveTheEnd += 1 }
+                if item(at: index) === highlighted { highlighted = nil }
                 super.removeItem(at: index)
-            }
-            private func leaves(_ item: NSMenuItem?) {
-                guard let item, item === highlighted else { return }
-                highlighted = nil
-                lostHighlight += 1
             }
         }
         let now = Date(), titles = ["Pins", "Inbox", "Ink demo", "Inbox mods", "Index", "Notes in the inbox", "Mods", "Zoom", "Ink"]
         let list = titles.enumerated().map { n, title in
-            var session = AgentDestination(id: title, name: title, address: .claudeSession(title), lastUsed: now.addingTimeInterval(-Double(n) * 3600),
+            var session = AgentDestination(id: title, name: title, address: n % 2 == 0 ? .claudeSession(title) : .codexThread(uuid: title),
+                                           lastUsed: title == "Index" ? nil : now.addingTimeInterval(-Double(n) * 3600),
                                            place: .folder(fromHome: "~/Code/\(["vignette", "mods", "site"][n % 3])"))
             if n % 4 == 1 { session.turn = .busy }
             return session
@@ -118,27 +119,25 @@ final class SessionMenuRowsTests: XCTestCase {
         }
         func words(_ menu: NSMenu) -> [String] {
             menu.items.dropFirst().map { item in
-                "\(item.title) \(item.state == .on) \(item.isSeparatorItem) \((item.submenu?.items ?? []).map(\.title))"
+                "\(item.title) \(item.state == .on) \(item.toolTip ?? "") \(item.representedObject ?? "") \(item.isSeparatorItem) \((item.submenu?.items ?? []).map(\.title))"
             }
         }
-        func rows(_ menu: NSMenu) -> [String: NSMenuItem] {
-            Dictionary(uniqueKeysWithValues: menu.items.compactMap { item in (item.representedObject as? String).map { ($0, item) } })
-        }
         let typed = try open()
-        var before = rows(typed.menu)
+        typed.menu.changesAboveTheEnd = 0
         for query in ["i", "in", "inb", "inbo", "inbox", "inbox ", "inbox m", "inbox", "in", "ink", "in", "m", "mo", "mods", "s", "", "zo", "zzz", "z", "in", ""] {
-            let hadHighlight = typed.menu.highlightedItem != nil, lost = typed.menu.lostHighlight
             typed.type(query)
+            XCTAssertEqual(typed.menu.changesAboveTheEnd, 0, "\"\(query)\" moved a row")
             let fresh = try open()
             if !query.isEmpty { fresh.type(query) }
             XCTAssertEqual(words(typed.menu), words(fresh.menu), query)
-            let now = rows(typed.menu)
-            for (id, item) in now { if let was = before[id] { XCTAssertTrue(item === was, "\(id) stays for \"\(query)\"") } }
-            before = now
-            if query.isEmpty { XCTAssertTrue(typed.menu.highlightedItem === typed.menu.items[0]) } else {
+            for (item, new) in zip(typed.menu.items, fresh.menu.items) { XCTAssertEqual(item.image?.tiffRepresentation, new.image?.tiffRepresentation, query) }
+            for case let row as SessionMenu.IndicatorItem in typed.menu.items { XCTAssertEqual(row.drawsHighlighted, row === typed.menu.highlighted, query) }
+            if query.isEmpty {
+                XCTAssertTrue(typed.menu.highlightedItem === typed.menu.items[0])
+                typed.menu.record(typed.menu.items.last)
+            } else {
                 XCTAssertEqual(typed.menu.highlightedItem?.title, fresh.menu.highlightedItem?.title, query)
             }
-            if hadHighlight, typed.menu.highlightedItem != nil { XCTAssertEqual(typed.menu.lostHighlight, lost, "highlighted throughout \"\(query)\"") }
         }
     }
 
