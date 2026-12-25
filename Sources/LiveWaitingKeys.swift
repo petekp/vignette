@@ -86,9 +86,12 @@ struct WaitingKeys<Key> {
     /// `end`, for keys that go back to the app in front. Until each has `cameBack`, a key typed goes back behind them.
     mutating func endToGiveBack(_ press: Int) -> [Key] {
         let ended = end(press)
-        goingBack += ended.count
+        goBack(ended.count)
         return ended
     }
+
+    /// `count` keys that waited go back to the app in front.
+    mutating func goBack(_ count: Int) { goingBack += count }
 
     /// Whether a key typed now must be posted behind the ones on their way back. If so, it is on its way too.
     mutating func followsKeysGoingBack() -> Bool {

@@ -67,6 +67,21 @@ final class LiveNoteReturnTests: XCTestCase {
         XCTAssertTrue(take(try key(53)))
         XCTAssertEqual(escapes, 1)
         XCTAssertFalse(take(try key(48, .maskCommand)), "Cmd+Tab is the system's")
+        for code in [123, 124, 115, 119] as [CGKeyCode] { XCTAssertTrue(take(try key(code, .maskSecondaryFn)), "\(code) moves the caret") }
+        XCTAssertTrue(take(try key(123, [.maskSecondaryFn, .maskAlternate])))
+        let othersKeys: [(CGKeyCode, CGEventFlags, String)] = [
+            (123, .maskControl, "Control-Left"), (126, .maskControl, "Control-Up"), (49, .maskControl, "Control-Space"),
+            (18, .maskControl, "Control-1"), (0, [.maskControl, .maskAlternate], "Control-Option-A"),
+            (96, .maskSecondaryFn, "F5"), (103, [.maskSecondaryFn, .maskShift], "Shift-F11"),
+        ]
+        for (code, flags, name) in othersKeys { XCTAssertFalse(take(try key(code, flags)), "\(name) is the system's or another app's") }
+        XCTAssertEqual(note.content.field.stringValue, words)
+
+        XCTAssertTrue(take(try key(14, .maskControl)), "Control-E goes to the end")
+        let space = try key(49, .maskAlternate)
+        XCTAssertTrue(take(space), "Option-Space types a space")
+        XCTAssertEqual(note.content.field.stringValue, words + (try XCTUnwrap(space.characters)))
+        XCTAssertTrue(take(try key(4, .maskControl)), "Control-H deletes")
         XCTAssertEqual(note.content.field.stringValue, words)
     }
 }

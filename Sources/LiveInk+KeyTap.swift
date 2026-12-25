@@ -87,9 +87,13 @@ extension LiveInk {
         }
     }
 
-    /// Adds what the waiting keys type to pin `id`'s words, since its field cannot take keys now.
+    /// Adds what the waiting keys type to pin `id`'s words, since its field cannot take keys now. The ones no field
+    /// has a use for go back.
     private func writeWaitingKeys(on id: Mark.ID) {
-        guard let keys = keyTap?.endWait(), !keys.isEmpty else { return }
+        guard let keyTap else { return }
+        let (keys, others) = WaitingKey.split(keyTap.endWait())
+        keyTap.giveBack(others)
+        guard !keys.isEmpty else { return }
         let noteOnPin = notePlace?.anchor == id ? note : nil
         let words = WaitingKey.words(noteOnPin?.content.field.stringValue ?? pins.entry(id)?.words ?? "", thenTyping: keys)
         pins.type(words, on: id)
@@ -124,18 +128,21 @@ extension LiveInk {
 
     /// Types the keys that waited into the field, one at a time, since a key such as Return may close it.
     func typeWaitingKeys() {
-        var typed = 0
+        var typed = 0, returned = 0
         var givenBack: Set<UInt16> = []
-        while !fieldIsComing, noteHasTheKeys, let note, let key = keyTap?.nextKey() {
-            typed += 1
+        while !fieldIsComing, noteHasTheKeys, let note, let keyTap, let key = keyTap.nextKey() {
             guard let event = key.forField else { continue }
             let isReleaseOfGivenBack = !key.isDown && givenBack.remove(event.keyCode) != nil
-            if isReleaseOfGivenBack || !note.take(event) {
-                LiveKeyTap.giveBack([key])
-                if key.isDown { givenBack.insert(event.keyCode) }
+            guard isReleaseOfGivenBack || !note.take(event) else {
+                typed += 1
+                continue
             }
+            keyTap.giveBack([key])
+            returned += 1
+            if key.isDown { givenBack.insert(event.keyCode) }
         }
         if typed > 0 { Log.write("[live-ink] the note took \(typed) key events typed before it had the keys") }
+        if returned > 0 { Log.write("[live-ink] \(returned) key events the note has no use for went back") }
     }
 
     /// Esc took back the press or the pin these keys were typed for, so they go with it. With `everyPress`, so do

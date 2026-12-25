@@ -115,6 +115,12 @@ final class LiveKeyTap {
         return keys.count
     }
 
+    /// Posts `keys`, which the field has no use for, as `giveBackWaitingKeys` does.
+    func giveBack(_ keys: [WaitingKey]) {
+        link.goBack(keys.count)
+        Self.giveBack(keys)
+    }
+
     /// Posts `keys` as they were pressed, for the app in front. The tap passes them on.
     nonisolated static func giveBack(_ keys: [WaitingKey]) {
         for key in keys {
@@ -185,6 +191,7 @@ final class LiveKeyTap {
         func endWait(_ press: Int = .max) -> [WaitingKey] { state.withLockUnchecked { $0.waiting.end(press) } }
 
         func endToGiveBack(_ press: Int) -> [WaitingKey] { state.withLockUnchecked { $0.waiting.endToGiveBack(press) } }
+        func goBack(_ count: Int) { state.withLockUnchecked { $0.waiting.goBack(count) } }
 
         func pressed() -> Int? {
             state.withLockUnchecked { $0.port == nil ? nil : $0.waiting.pressed(at: ProcessInfo.processInfo.systemUptime) }
@@ -221,15 +228,16 @@ final class LiveKeyTap {
                         if isDown { state.lastKey = ProcessInfo.processInfo.systemUptime }
                         return (true, nil)
                     }
-                } else {
-                    if !isDown { state.waiting.released(keyCode) }
-                    if let copy = event.copy(), state.waiting.followsKeysGoingBack() {
-                        giveBack([WaitingKey(event: copy, isDown: isDown, fieldFlags: pressed)])
-                        return (true, nil)
-                    }
+                } else if !isDown {
+                    state.waiting.released(keyCode)
                 }
-                guard state.fieldTakesKeys, let flags = state.keys.flags(for: keyCode, with: pressed) else { return (false, nil) }
-                if isDown { state.lastKey = ProcessInfo.processInfo.systemUptime }
+                let flags = state.fieldTakesKeys ? state.keys.flags(for: keyCode, with: pressed) : nil
+                if isDown, flags != nil { state.lastKey = ProcessInfo.processInfo.systemUptime }
+                if !state.waiting.isWaiting, let copy = event.copy(), state.waiting.followsKeysGoingBack() {
+                    if let flags { copy.modifierFlags = flags }
+                    giveBack([WaitingKey(event: copy, isDown: isDown, fieldFlags: flags ?? pressed)])
+                    return (true, nil)
+                }
                 return (false, flags)
             }
             if waits { return nil }
@@ -288,6 +296,21 @@ final class LiveKeyTap {
 
 extension WaitingKey {
     private static let deleteKey: UInt16 = 51
+    /// The characters AppKit gives the keys that type none, such as F5 and the arrows.
+    static let functionKeys: ClosedRange<UInt32> = 0xF700...0xF8FF
+
+    /// `keys` in two, each in order: the ones for a comment, and the ones a comment has no use for with their releases.
+    @MainActor static func split(_ keys: [WaitingKey]) -> (forComment: [WaitingKey], others: [WaitingKey]) {
+        var forComment: [WaitingKey] = [], others: [WaitingKey] = []
+        var othersDown: Set<UInt16> = []
+        for key in keys {
+            guard let event = key.forField else { continue }
+            let isOther = key.isDown ? !event.modifierFlags.contains(.command) && !event.isForNoteField : othersDown.contains(event.keyCode)
+            if isOther { others.append(key) } else { forComment.append(key) }
+            if isOther, key.isDown { othersDown.insert(event.keyCode) } else if !key.isDown { othersDown.remove(event.keyCode) }
+        }
+        return (forComment, others)
+    }
 
     /// `words` with what `keys` type after them, for a comment whose field cannot take them. Return, an arrow and
     /// a shortcut type nothing, and an accent typed as a dead key is lost.
@@ -299,7 +322,6 @@ extension WaitingKey {
                 _ = words.popLast()
                 continue
             }
-            let functionKeys: ClosedRange<UInt32> = 0xF700...0xF8FF
             words.unicodeScalars += (event.characters ?? "").unicodeScalars.filter {
                 $0.properties.generalCategory != .control && !functionKeys.contains($0.value)
             }

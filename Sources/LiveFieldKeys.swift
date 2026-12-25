@@ -83,3 +83,27 @@ struct FieldKeys {
         return sides.filter { modifiers.contains($0.0) }.reduce(modifiers) { $0.union(.init(rawValue: UInt($1.1))) }
     }
 }
+
+extension NSEvent {
+    /// The keys AppKit gives a character of its own that a text field, or the list opened from the note's, has a use for.
+    private static let editingKeys: Set<Int> = [
+        NSUpArrowFunctionKey, NSDownArrowFunctionKey, NSLeftArrowFunctionKey, NSRightArrowFunctionKey,
+        NSDeleteFunctionKey, NSHomeFunctionKey, NSEndFunctionKey, NSPageUpFunctionKey, NSPageDownFunctionKey,
+    ]
+    /// The letters a text field has a use for with Control, as in AppKit's `StandardKeyBinding.dict`.
+    private static let controlLetters = "abdefhklnoptvy"
+    private static let returnEnterAndDelete: Set<UInt16> = [36, 76, 51]
+
+    /// Whether this key, pressed without ⌘, is for the note's field: it types text or edits it. The others, such as F5
+    /// and ⌃←, are the system's or another app's. A dead key has no characters yet and is the field's.
+    var isForNoteField: Bool {
+        let held = modifierFlags.intersection(HeldChord.modifiers)
+        guard held.contains(.control) else {
+            guard let scalar = characters?.unicodeScalars.first, WaitingKey.functionKeys.contains(scalar.value) else { return true }
+            return Self.editingKeys.contains(Int(scalar.value))
+        }
+        guard held.subtracting([.control, .shift]).isEmpty else { return false }
+        let letter = charactersIgnoringModifiers?.lowercased() ?? ""
+        return Self.returnEnterAndDelete.contains(keyCode) || !letter.isEmpty && Self.controlLetters.contains(letter)
+    }
+}

@@ -32,9 +32,12 @@ extension LiveNotePopover {
         }
     }
 
-    /// Takes `key`, typed before the note had the keys. False for a ⌘ shortcut Vignette does not have, as the system's are.
+    /// Takes `key`, typed before the note had the keys. False for a key the field has no use for (`isForNoteField`), and
+    /// for a ⌘ shortcut Vignette does not have, as the system's are.
     func take(_ key: NSEvent) -> Bool {
         guard let window = content.window else { return false }
+        let hasCommand = key.modifierFlags.contains(.command)
+        if key.type == .keyDown, !hasCommand, !key.isForNoteField { return false }
         // The list reads its keys from the app's queue while it is up.
         if menuOpen {
             NSApp.postEvent(key, atStart: false)
@@ -42,7 +45,7 @@ extension LiveNotePopover {
         }
         let isRepeatedReturn = key.type == .keyDown && key.isARepeat && [36, 76].contains(key.keyCode)
         if isRepeatedReturn { return true }
-        if key.type == .keyDown, key.modifierFlags.contains(.command) {
+        if key.type == .keyDown, hasCommand {
             return window.performKeyEquivalent(with: key) || NSApp.mainMenu?.performKeyEquivalent(with: key) == true
         }
         window.sendEvent(key)

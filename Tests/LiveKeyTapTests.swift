@@ -286,6 +286,8 @@ final class LiveKeyTapTests: XCTestCase {
         waiting.cameBack()
         waiting.cameBack()
         XCTAssertFalse(waiting.followsKeysGoingBack())
+        waiting.goBack(1)
+        XCTAssertTrue(waiting.followsKeysGoingBack(), "the field had no use for a key")
     }
 
     func testCommandTabNeverWaits() {
@@ -308,6 +310,12 @@ final class LiveKeyTapTests: XCTestCase {
         let keys = try [key(4), key(4, isDown: false), key(49), key(0), key(51), key(1), key(36), key(125), key(9, .command)]
         XCTAssertEqual(WaitingKey.words("ok ", thenTyping: keys), try "ok " + letter(4) + letter(49) + letter(1))
         XCTAssertEqual(WaitingKey.words("", thenTyping: [try key(51)]), "")
+
+        let mixed = try [key(4), key(123, .control), key(4, isDown: false), key(123, isDown: false), key(96), key(1), key(96, isDown: false), key(125)]
+        let (forComment, others) = WaitingKey.split(mixed)
+        func codes(_ keys: [WaitingKey]) -> [Int64] { keys.map { $0.event.getIntegerValueField(.keyboardEventKeycode) } }
+        XCTAssertEqual(codes(forComment), [4, 4, 1, 125])
+        XCTAssertEqual(codes(others), [123, 123, 96, 96])
     }
 
     func testKeysGoBackOnceTheyHaveWaitedTheLimitWithTheButtonUp() {
