@@ -35,6 +35,7 @@ extension LiveInk {
             pressing: press != nil,
             pinWaitsForMenu: pinWaitsForMenu,
             composing: fieldWithKeys?.isComposing == true,
+            escapeKeepsChord: chord?.isHeld == true && keyTap?.fieldTakesKeys != true,
             sessionListOpen: note?.search.open != nil,
             pinsUnsent: pins.unsent.contains { !passedOver.contains($0.id) },
             pinsPassedOver: !passedOver.isEmpty,

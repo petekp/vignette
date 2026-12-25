@@ -42,7 +42,9 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   wait: the hotkey is let go, and Esc is the input method's, as in any app (`Snapshot.composing`). An input method with
   no use for Esc leaves its text, which the field then takes back. The Esc that ends the composition does nothing else,
   nor do its repeats, and the next one closes the field (`LiveComposingField`). After a dead key, macOS types the accent
-  alone. With the chord held and text composed in Reply's field, Esc still ends the hold.
+  alone. With the chord held, they wait only while `LiveKeyTap` takes the chord's modifiers off the keys typed in the
+  comment. Without that no field gets a plain Esc (`Snapshot.escapeKeepsChord`), so Esc takes its step: it closes an
+  older comment the hold has not gone to, or ends the hold when the text is in Reply's field.
 
   After a release that opens or keeps the field, steps 4, 5 and 8 apply wherever the pointer is, to a
   field without the keys too (`LiveEscapeAfterRelease`), until a press off the marks, a switch to

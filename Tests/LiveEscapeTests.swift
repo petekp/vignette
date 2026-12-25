@@ -93,6 +93,11 @@ final class LiveEscapeTests: XCTestCase {
         state.pressing = true
         XCTAssertEqual(LiveEscape.next(state), .cancelPress)
         state.pressing = false
+        state.composing = true
+        XCTAssertNil(LiveEscape.next(state), "the key tap takes the chord off Esc, so the input method hears it")
+        state.escapeKeepsChord = true
+        XCTAssertEqual(LiveEscape.next(state), .closeField, "text composed in an older comment, which gets no plain Esc in this hold")
+        state.composing = false
         XCTAssertEqual(LiveEscape.next(state), .closeField)
         state.note = .none
         XCTAssertEqual(LiveEscape.next(state), .discardPins)

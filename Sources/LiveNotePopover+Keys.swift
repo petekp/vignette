@@ -18,8 +18,9 @@ extension LiveNotePopover {
             if !isRepeat { returnInMessage() }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            if escapeEndsComposing() { return true }
-            if !search.command(.escape, isRepeat: isRepeat) { onEscape?() }
+            // Held down, the Esc that ended a composition would go on to close the list of sessions.
+            let hasDoneItsStep = escapeEndsComposing() || isRepeat
+            if !hasDoneItsStep, !search.command(.escape, isRepeat: false) { onEscape?() }
             return true
         case #selector(NSResponder.moveUp(_:)):
             return search.command(.up, isRepeat: isRepeat)

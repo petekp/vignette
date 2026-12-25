@@ -55,8 +55,11 @@ enum LiveEscape {
         /// The field goes to a pin placed or opened over a menu once the menu has closed.
         var pinWaitsForMenu = false
         /// An input method or a dead key is composing text in the field that has the keys, the comment's or Reply's,
-        /// and takes Esc itself. Under the chord only the comment's field is sent Esc without the chord's modifiers.
+        /// and takes Esc itself, unless `escapeKeepsChord`.
         var composing = false
+        /// The chord is held and its modifiers stay on the Esc a field is sent, which is then no plain Esc. Only
+        /// `LiveKeyTap` takes them off, once this hold has given the comment's field the keys typed under the chord.
+        var escapeKeepsChord = false
         /// The sessions an `@` in the field lists are up.
         var sessionListOpen = false
         /// An unsent pin is there that Esc may take.
@@ -102,7 +105,7 @@ enum LiveEscape {
         guard state.isOn, state.screenIsFree, !state.menuOpen else { return nil }
         if state.pressing { return .cancelPress }
         if state.pinWaitsForMenu { return .dropWaitingPin }
-        let escIsTheInputMethods = state.composing && (state.note == .hasKeys || !state.inking)
+        let escIsTheInputMethods = state.composing && !state.escapeKeepsChord
         if escIsTheInputMethods { return nil }
         if state.sessionListOpen { return .closeSessionList }
         let fieldIsNext = switch state.note {
