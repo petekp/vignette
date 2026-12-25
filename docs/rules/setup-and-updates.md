@@ -19,7 +19,9 @@
   Vignette yields its activation to the alert's app and activates it (`bringForward`). It does not
   ask again, which would queue a second alert behind the first. The window learns the grant landed
   by polling (AXIsProcessTrusted announces nothing), comes back to the front then, since System
-  Settings was covering it, and learns the shortcut works from the `.hotKeyFired`
+  Settings was covering it. The poll must stay cheap on the main thread: macOS's Screen Recording
+  answer takes about 9 ms, so `ScreenRecording.granted` returns its last answer and asks again on
+  a background queue. The window learns the shortcut works from the `.hotKeyFired`
   notification, which `registerHotKey`'s `fire` posts: the keys firing is what proves the setup
   worked, since the stack appearing does not on a Mac with no screenshots yet. Each fire turns the
   key picture's ×2 into a check, and the line then asks for the hold, which posts `.hotKeyHeld`.
