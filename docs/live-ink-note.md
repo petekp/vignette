@@ -36,7 +36,7 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   The note does it when it closes or loses the keys, and inking that leaves the note without them
   does it when the chord is let go (`[focus] live ink …: returned to …`). Under the words
   is its target: the agent's logo and the project, on a button that opens the list of targets, as
-  Down does. The list opens inside the press (`SessionButton.mouseDown`), so a release with no drag leaves it open and a drag onto a row picks it. Return in a note by the pointer asks about the window under it. A follow-up from an answer's button or its Reply field is about what its ask was
+  Down does. Return in a note by the pointer asks about the window under it. A follow-up from an answer's button or its Reply field is about what its ask was
   about, never the unsent pins, and the note stays with its words. ⌘⌫ deletes the typed line, as in any text field. Its target starts on a session chosen lately, the session building the page, or a
   responder (`docs/live-ink-sessions.md` says which), and lists the sessions Send lists after the
   responders. Tab picks the next target in that list and

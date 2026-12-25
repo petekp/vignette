@@ -253,16 +253,6 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertEqual(actions.picked.suffix(2), ["fresher", "inbox mods"])
     }
 
-    @MainActor
-    func testAPressOnACommentsTargetOpensItsListBeforeThePressReturns() throws {
-        let button = SessionButton(), press = try XCTUnwrap(NSEvent.mouseEvent(
-            with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-        var opened = 0
-        button.onClick = { opened += 1 }
-        button.mouseDown(with: press)
-        XCTAssertEqual(opened, 1)
-    }
-
     func testTheMainQueueRunsWhileAMenuOpenedATurnLaterIsUp() {
         let closed = expectation(description: "the menu closed")
         var ranWhileOpen = false
