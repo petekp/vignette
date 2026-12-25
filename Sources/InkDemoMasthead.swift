@@ -70,8 +70,15 @@ struct InkDemoMasthead: View {
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: Self.screen.width, height: Self.screen.height, alignment: .topLeading)
             .overlay(alignment: .topLeading) { SetupInkCanvas(stage: player.stage).allowsHitTesting(false) }
-            .overlay(alignment: .bottomLeading) { keys.padding(8) }
+            .overlay(alignment: .bottomLeading) {
+                let window = InkDemoDesktop.window, height = InkDemoDesktop.size.height
+                keys.padding(.leading, (window.minX * scale + Self.keysInset).rounded())
+                    .padding(.bottom, ((height - window.maxY) * scale + Self.keysInset).rounded())
+            }
     }
+
+    /// The keys' gap from the browser window's left and bottom edges.
+    private static let keysInset: CGFloat = 8
 
     /// The chord's keys and Return, each going down as the hand presses it.
     private var keys: some View {
@@ -84,7 +91,8 @@ struct InkDemoMasthead: View {
             key("↩", down: player.returnDown, light: ink)
         }
         .padding(4)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.black.opacity(0.35)))
+        // The sky's own colour, so no star shows through a key and reads as part of its symbol.
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(white: Double(InkDemoSky.skyColor) / 255)))
         .environment(\.colorScheme, .dark)
         .accessibilityHidden(true)
     }

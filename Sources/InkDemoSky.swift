@@ -186,26 +186,29 @@ struct InkDemoSky: Sendable {
         var progress = moment.progress
         var mixTo: [Double]?
         var mix = 0.0
-        var captions = (progress: progress, keep: 1.0)
+        var captions = progress
+        var targetKeep = 1.0
         if reduceMotion, moment.isLive, let k = moment.comment, progress[k] > 0, progress[k] < 1 {
             var after = progress
             after[k] = 1
             mixTo = after
             mix = InkDemoScript.smooth(0, 0.35, progress[k])
             progress[k] = 0
-            captions = (mix > 0.5 ? after : progress, 1)
+            captions = mix > 0.5 ? after : progress
         }
         if moment.dissolving > 0 {
             mixTo = [0, 0, 0]
             mix = moment.dissolving
-            captions = (moment.progress, moment.dissolving < 0.06 ? 1 : 0)
+            captions = moment.progress
+            // The start's sky has no captions, so they dither away with the rest.
+            targetKeep = 0
         }
         let pointer = InkDemoScript.pointer(moment)
         let look = progress[0] >= 1 ? lookDirection(at: DeskPoint(pointer.x, pointer.y), galaxy: progress[2]) : (0, 0)
-        let frame = Frame(time: moment.loop, look: look, captions: captions.progress, keep: captions.keep, live: !reduceMotion)
+        let frame = Frame(time: moment.loop, look: look, captions: captions, keep: 1, live: !reduceMotion)
         var cells = draw(progress, frame)
         if let mixTo, mix > 0 {
-            let other = draw(mixTo, frame)
+            let other = draw(mixTo, Frame(time: frame.time, look: frame.look, captions: captions, keep: targetKeep, live: frame.live))
             for q in cells.indices where InkDemoGlyphs.dither(q % width, q / width) < mix { cells[q] = other[q] }
         }
         return cells

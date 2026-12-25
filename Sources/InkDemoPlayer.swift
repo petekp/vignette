@@ -193,7 +193,9 @@ final class InkDemoPlayer: ObservableObject {
         field.place(at: place.origin, tipY: place.tipY)
         let words = InkDemoScript.comments[index].words
         let typed = InkDemoScript.typed(moment)
-        let state = InkDemoField.State(words: String(words.prefix(typed)), open: InkDemoScript.clamp((u - times.open) / 0.18),
+        // A pin with no area blooms out of its tip as the field opens: the field waits until it is half grown.
+        let opening = times.open + (pin.area == nil ? Settings.shared.motionUI.pinBloomDuration / 2 : 0)
+        let state = InkDemoField.State(words: String(words.prefix(typed)), open: InkDemoScript.clamp((u - opening) / 0.18),
                                        leaving: InkDemoScript.clamp((u - times.send - 0.6) / 0.35),
                                        settled: InkDemoScript.smooth(times.send, times.send + 0.2, u), thinking: u >= times.send,
                                        time: u, typing: typed > 0 && typed < words.count)

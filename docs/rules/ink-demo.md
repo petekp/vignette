@@ -12,7 +12,7 @@ way the first Macintosh drew: one bit a pixel, in large square cells. Three comm
 3. It clicks a faint smudge and says "look deeper here". A box zooms open the way the old Finder
    opened windows, holding the galaxy M74 and its caption.
 
-Then the sky dithers back to the stars it started with, and the loop starts again.
+Then the sky dithers back to the stars it started with, captions and all, and the loop starts again.
 
 ## The files
 
@@ -55,7 +55,11 @@ Then the sky dithers back to the stars it started with, and the loop starts agai
   the demo does not either. It will when live ink does, through live ink's own dimming.
 - The gesture is today's: the chord held, then a click or a drag, and the field opens at once with
   the keys still held. The area grows under a `LivePinPress`, and the pin is placed where the press
-  places it.
+  places it. A pin with no area blooms out of its tip (`pinBloomDuration`), and its field waits until
+  the pin is half grown, so the field never shows beside nothing.
+- The keys sit in the browser window's bottom left corner, 8 points in from both edges
+  (`InkDemoMasthead.keysInset`). They sit on a plate of the sky's own colour, so no star shows
+  through a key and reads as part of its symbol.
 - The field is drawn for the demo (`InkDemoField`). Live ink's field is a macOS popover, which cannot
   be drawn smaller. The demo's field is 150 points wide, half `NoteLayout.width`, with words of
   10.5 points. It takes its placeholder (`NoteContent.sendPlaceholder`), the session's logo
