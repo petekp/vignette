@@ -11,8 +11,11 @@ final class CommentDeliveries {
         var file: ScreenshotKey
         let destination: AgentDestination
         var changes: HeldChanges
-        /// The pins on which a comment tagged the destination while it was the person's hand pick, and when.
+        /// The pins on which a comment tagged the destination as the session on the bar, or the hand pick, and when.
         var picks: [Pin.ID: Date] = [:]
+        /// The names that tag the destination (`TagSession.names`).
+        var names: [String] = []
+        var tagSession: TagSession { TagSession(address: destination.address, names: names) }
     }
 
     /// The most deliveries and Sends' words kept, together. The oldest go first.
@@ -38,6 +41,9 @@ final class CommentDeliveries {
     var queues: [String: QueueWatch] = [:]
     /// Tagged comments that found no session running, by comment.
     private(set) var refusals: [UUID: Refusal] = [:]
+    /// The comments deleted before any session heard them. Undo brings each back as a draft, on a shared pin too.
+    private(set) var deletedDrafts: Set<UUID> = []
+    let started = Date()
 
     nonisolated static let defaultStore = Identity.applicationSupportURL.appendingPathComponent("comment-deliveries.json")
 
@@ -56,12 +62,12 @@ final class CommentDeliveries {
     // MARK: Changes
 
     /// Takes the person's changes from `before` to `after` to the screenshot's session, or holds them
-    /// back (ADR 0038). A comment no session has, new or edited, goes when it tags the agent. A new one also
-    /// goes on a shared pin, or while a tag on its pin is held. Any other is a draft that waits for Send or
-    /// Reply. `picked` is the session the person picked by hand in the bar, which a comment that tags its
-    /// agent goes to.
+    /// back (ADR 0038, ADR 0046). A comment no session has, new or edited, goes when it tags a session,
+    /// and goes alone. A new one also goes on a shared pin, or while a tag posted before it on its pin is held.
+    /// Any other is a draft that waits for Send or Reply, and so is a draft that an undo brings back. On a draft pin a tag means `onBar`, the running session the
+    /// bar shows. On any other it means `picked`, the person's hand pick, or else the pin's own session.
     func update(on file: ScreenshotKey, from before: [Pin], to after: Drawing, running: [AgentDestination],
-                last: @autoclosure () -> AgentAddress?, picked: AgentAddress? = nil, grace: TimeInterval) {
+                last: @autoclosure () -> AgentAddress?, picked: AgentAddress? = nil, onBar: TagSession? = nil, grace: TimeInterval) {
         for (id, hold) in holds where hold.file == file {
             holds[id]?.changes.takeOutUndoneChanges(on: after.pins)
             guard holds[id]?.changes != hold.changes else { continue }
@@ -72,57 +78,58 @@ final class CommentDeliveries {
         guard !changes.isEmpty else { return }
         let last = last()
         let width = Double(max(after.pixels.width, 1)), height = Double(max(after.pixels.height, 1))
-        let shared = sharedPins(on: file, countingTags: false), heard = heardComments(on: file)
+        let shared = sharedPins(on: file, countingTags: false)
+        let pinsWithTagHeld = Set(after.pins.map(\.id).filter { holdsTag(on: $0, in: file) })
+        var heard = heardComments(on: file)
         var stays = 0, drafts = 0
         let refused = refusals.count
         for var change in changes {
-            var reason = HeldChanges.Reason.itsOwn, drafted: [HeldChanges.Item] = []
+            var reason = HeldChanges.Reason.itsOwn
             if let comment = change.comment { refusals[comment] = nil }
             let was = before.first { $0.id == change.pin }
             guard let pin = after.pins.first(where: { $0.id == change.pin }) ?? was else { continue }
             let isShared = CommentTarget.isShared(pin, shared: shared)
+            let handPick = picked.map { named($0, on: file, onBar: onBar) }
             var pending = change.comment.flatMap { hold(on: file, comment: $0) }
-            let tookBackPick = pending.map { isShared && takesBackPick(change, held: $0.value) } == true
-            if tookBackPick, let held = pending, let comment = change.comment {
-                holds[held.key]?.changes.takeOut(comment)
-                dropIfEmpty(held.key, on: file)
-                changed(file)
+            let leftWait = pending.map { leaveWait($0, change, isShared: isShared, chosen: handPick, on: file) } == true
+            if leftWait {
                 pending = nil
+                heard = heardComments(on: file)
             }
-            let pick = pending == nil && tagsPick(change, picked, on: file) ? picked : nil
+            let isDraft = isDraft(pin, on: file)
+            let chosen = isDraft ? onBar : handPick
+            let pick = pending == nil && tagsPick(change, chosen, on: file) ? chosen?.address : nil
             let sessions = pick.map { [$0] } ?? candidates(for: pin, comment: change.comment, on: file, last: last)
             let destination = pending?.value.destination ?? CommentTarget.first(of: sessions, running: running)
             let agentWrote = was?.comments.contains { $0.id == change.comment && $0.agent } == true
             let tagHeld = !isShared && destination.map { holdsTag(on: pin.id, in: file, to: $0.address) } == true
-            if let pending, let comment = change.comment, let words = change.words, !isShared {
-                holds[pending.key]?.changes.retag(comment, tagged: CommentTarget.tagged(words, agent: pending.value.destination.address.client) != nil)
-                if hold(on: file, comment: comment) == nil {
-                    dropIfEmpty(pending.key, on: file)
-                    changed(file)
-                    drafts += 1
-                    continue
-                }
+            if case .deleted(_, let comment, _) = change {
+                let isDeletedDraft = pending == nil && !leftWait && !heard.contains(comment)
+                if isDeletedDraft { deletedDrafts.insert(comment) } else { deletedDrafts.remove(comment) }
             }
-            if pending == nil, change.isPost || tookBackPick, let comment = change.comment, let words = change.words, let destination,
+            if pending == nil, change.isPost || leftWait, let comment = change.comment, let words = change.words, let destination,
                sessionHas(words, for: comment, on: file, session: destination.address) { continue }
             let isNew = change.comment.map { comment in
                 pick.map { !known(on: file, to: $0).contains(comment) } ?? (!heard.contains(comment) && !agentWrote)
             } == true
             if pending == nil, isNew, let comment = change.comment, let words = change.words {
-                let tag = CommentTarget.tagged(words, agent: agent(for: pin, on: file, running: running, last: last, picked: picked))
-                guard tag != nil || (change.isPost && (isShared || tagHeld)) else {
+                let session = tagSession(for: pin, isDraft: isDraft, on: file, running: running, last: last, picked: picked, onBar: onBar)
+                let tag = CommentTarget.tagged(words, session: session)
+                let postedInTagsWait = tagHeld && pinsWithTagHeld.contains(pin.id)
+                let goesUntagged = change.isPost && (isShared || postedInTagsWait) && !bringsBackDraft(change, on: pin, in: file)
+                let wasSentBefore = isDraft && pick == nil && session != nil
+                let isDraftUndeleted = change.isPost && deletedDrafts.contains(comment)
+                let goesForItsTag = tag != nil && !wasSentBefore && !isDraftUndeleted
+                guard goesForItsTag || goesUntagged else {
                     drafts += 1
                     continue
                 }
                 change = .posted(pin: change.pin, comment: comment, text: words, reopens: change.reopens)
-                guard let destination else {
+                guard destination != nil, !isDraft || pick != nil else {
                     if let tag { refuse(comment, on: file, client: tag) } else { stays += 1 }
                     continue
                 }
-                if !isShared, tag != nil {
-                    reason = .tag
-                    drafted = draftItems(on: pin, besides: comment, heard: heard, file: file, place: (width, height))
-                }
+                if goesForItsTag, !isShared || !goesUntagged { reason = .tag }
             }
             guard let destination else {
                 stays += 1
@@ -130,10 +137,12 @@ final class CommentDeliveries {
             }
             if reason == .itsOwn, tagHeld { reason = .heldTag }
             let known = known(on: file, to: destination.address)
-            guard CommentTarget.knows(destination.address, change, pin: was ?? pin, delivered: known) else { continue }
+            let isKnown = [was, pin].contains { CommentTarget.knows(destination.address, change, pin: $0, delivered: known) }
+            guard isKnown else { continue }
             let item = HeldChanges.Item(change: change, number: pin.number,
                                         x: Double(pin.extent.minX) / width, y: Double(pin.extent.minY) / height)
-            add(item, for: reason, drafts: drafted, on: file, to: destination, isPick: pick != nil, grace: grace)
+            add(item, for: reason, on: file, to: destination, isPick: pick != nil,
+                names: named(destination.address, on: file, onBar: onBar).names, grace: grace)
         }
         if refusals.count < refused { changed(file) }
         if drafts > 0 { Log.write("[comments] draft \(file.name) comments=\(drafts): they wait for Send") }
@@ -142,15 +151,21 @@ final class CommentDeliveries {
         }
     }
 
-    /// The draft pin `pin`'s other drafts, which go with a comment that tags the agent, in the pin's
-    /// order, since the tag may be about them: the person's comments no session has or is holding.
-    private func draftItems(on pin: Pin, besides tagged: UUID, heard: Set<UUID>, file: ScreenshotKey,
-                            place: (width: Double, height: Double)) -> [HeldChanges.Item] {
-        pin.comments.filter { $0.id != tagged && !$0.agent && !heard.contains($0.id) && hold(on: file, comment: $0.id) == nil }
-            .map { comment in
-                HeldChanges.Item(change: .posted(pin: pin.id, comment: comment.id, text: comment.text, reopens: false),
-                                 number: pin.number, x: Double(pin.extent.minX) / place.width, y: Double(pin.extent.minY) / place.height)
-            }
+    /// Takes the comment `change` is about out of its wait in `held` when it no longer goes there: it lost
+    /// the tag it was going for, or it tags `chosen`, the hand pick, by name now. True when it left.
+    private func leaveWait(_ held: (key: String, value: Hold), _ change: CommentChange, isShared: Bool, chosen: TagSession?,
+                           on file: ScreenshotKey) -> Bool {
+        guard let comment = change.comment else { return false }
+        if let words = change.words {
+            let isTagged = CommentTarget.tagged(words, session: held.value.tagSession) != nil
+            holds[held.key]?.changes.retag(comment, tagged: isTagged, onSharedPin: isShared)
+        }
+        let tookBackPick = isShared && takesBackPick(change, held: held.value)
+        if tookBackPick || movesPick(change, held: held.value, to: chosen) { holds[held.key]?.changes.takeOut(comment) }
+        guard hold(on: file, comment: comment) == nil else { return false }
+        dropIfEmpty(held.key, on: file)
+        changed(file)
+        return true
     }
 
     /// A comment that tags `client` found no running session to go to: it says so until it goes.
@@ -168,20 +183,21 @@ final class CommentDeliveries {
         remember(pins, on: file, request: request, to: destination)
     }
 
-    /// Holds `item`, and a tag's drafts, for `destination`, so one line carries them all.
-    private func add(_ item: HeldChanges.Item, for reason: HeldChanges.Reason, drafts: [HeldChanges.Item], on file: ScreenshotKey,
-                     to destination: AgentDestination, isPick: Bool, grace: TimeInterval) {
-        for comment in (drafts + [item]).compactMap(\.change.comment) { refusals[comment] = nil }
+    /// Holds `item` for `destination`, whose `names` tag it, with what already waits for it, so one line carries them all.
+    private func add(_ item: HeldChanges.Item, for reason: HeldChanges.Reason, on file: ScreenshotKey, to destination: AgentDestination,
+                     isPick: Bool, names: [String], grace: TimeInterval) {
         if let id = holds.first(where: { $0.value.file == file && $0.value.destination.address == destination.address })?.key {
-            holds[id]?.changes.add(item, for: reason, drafts: drafts)
+            holds[id]?.changes.add(item, for: reason)
+            let earlier = holds[id]?.names ?? []
+            holds[id]?.names = TagSession(address: destination.address, names: names).keeping(earlier).names
             if isPick { holds[id]?.picks[item.change.pin] = Date() }
             dropIfEmpty(id, on: file)
             return changed(file)
         }
         var changes = HeldChanges()
-        changes.add(item, for: reason, drafts: drafts)
+        changes.add(item, for: reason)
         let id = UUID().uuidString.lowercased()
-        holds[id] = Hold(file: file, destination: destination, changes: changes, picks: isPick ? [item.change.pin: Date()] : [:])
+        holds[id] = Hold(file: file, destination: destination, changes: changes, picks: isPick ? [item.change.pin: Date()] : [:], names: names)
         Log.write("[comments] held \(id) \(file.name) to \(destination.address.description) for \(Int(grace * 1000))ms")
         changed(file)
         guard grace > 0 else { return release(id) }
@@ -213,7 +229,7 @@ final class CommentDeliveries {
         let pins = hold.changes.items.map(\.change.pin)
         return Delivery(id: id, file: hold.file.path, client: hold.destination.address.client, session: hold.destination.address.id,
                         sessionName: hold.destination.name, comments: hold.changes.comments, words: hold.changes.words,
-                        pins: pins, at: Date(), status: .sending, picks: hold.picks.filter { pins.contains($0.key) })
+                        pins: pins, at: Date(), status: .sending, picks: hold.picks.filter { pins.contains($0.key) }, names: hold.names)
     }
 
     private func finish(_ id: String, _ outcome: SubmissionOutcome) {

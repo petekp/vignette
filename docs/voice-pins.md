@@ -31,7 +31,7 @@ for a comment that goes to an agent session as it is posted are in
 | Over a resolved pin's comments (`PinResolveControls`) | Resolved by Claude, 1 min. ago |
 | A resolved pin's field, empty | Reply to reopen |
 | A draft pin's field, empty, one no agent is in yet (`PinLiveComments.offersTag`) | Comment, or @ to send now; Reply, or @ to send now |
-| An agent's name offered after an @ in the field, to VoiceOver (`ComposerEditor`) | Claude, press Tab to complete |
+| A session's or agent's name offered after an @ in the field, to VoiceOver (`ComposerEditor`) | tw-fade, press Tab to complete; Claude, press Tab to complete |
 | A pin resolved or reopened, to VoiceOver, and its actions | Pin *n* resolved; Pin *n* reopened; Resolve; Reopen |
 | A resolved pin, to VoiceOver | Pin 3, area, 2 comments, resolved |
 | The Pins menu's heading over resolved pins | Resolved |

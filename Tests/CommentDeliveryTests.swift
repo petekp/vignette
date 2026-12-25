@@ -73,7 +73,7 @@ final class CommentDeliveryTests: XCTestCase {
         runTheMainQueue()
         XCTAssertEqual(connection.lines.count, 1)
         XCTAssertTrue(try XCTUnwrap(connection.lines.first).hasPrefix("From the user: Pin 1: Move it. [From Vignette"))
-        XCTAssertEqual(deliveries.shown(comment: kept.id, on: file), CommentDeliveries.Shown(state: .sent, client: .claude, reason: nil))
+        XCTAssertEqual(deliveries.shown(comment: kept.id, on: file), CommentDeliveries.Shown(state: .sent, client: .claude, reason: nil, session: TagSession(address: claude)))
     }
 
     func testAnAnswerFromAnotherSessionDoesNotRedirectAnEditOrLeaveADeletedPostPending() throws {
@@ -158,7 +158,7 @@ final class CommentDeliveryTests: XCTestCase {
         deliveries.update(on: file, from: [asked], to: drawing(file, pins: [posted]), running: running, last: claude, grace: 0)
         runTheMainQueue()
         XCTAssertEqual(deliveries.shown(comment: comment.id, on: file),
-                       CommentDeliveries.Shown(state: .failed, client: .claude, reason: ClaudeCodeConnection.closed))
+                       CommentDeliveries.Shown(state: .failed, client: .claude, reason: ClaudeCodeConnection.closed, session: TagSession(address: claude)))
         deliveries.update(on: file, from: [posted], to: drawing(file, pins: [asked]), running: running, last: claude, grace: 0)
         XCTAssertEqual(connection.lines.count, 1)
     }
@@ -210,7 +210,7 @@ final class CommentDeliveryTests: XCTestCase {
         deliveries.changed = { _ in settled.fulfill() }
         wait(for: [settled], timeout: 10)
         XCTAssertEqual(thread.looked, ["line-1"])
-        XCTAssertEqual(deliveries.shown(comment: comment, on: file), CommentDeliveries.Shown(state: .sent, client: .codex, reason: nil))
+        XCTAssertEqual(deliveries.shown(comment: comment, on: file), CommentDeliveries.Shown(state: .sent, client: .codex, reason: nil, session: queued.tagSession))
         XCTAssertEqual(CommentDeliveries(store: store, connections: [:]).shown(comment: comment, on: file)?.state, .sent)
     }
 }

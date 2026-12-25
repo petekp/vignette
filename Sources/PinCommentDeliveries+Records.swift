@@ -25,11 +25,15 @@ extension CommentDeliveries {
         var line: QueuedLine?
         /// The Send or Reply request whose line carried these words. Nil for a live line.
         var request: String?
-        /// The pins on which a comment tagged this session while it was the person's hand pick, and when.
-        /// Nil in a Send's record, and in a line's written before a tag followed the pick.
+        /// The pins on which a comment tagged this session as the one on the bar, or the hand pick, and
+        /// when. Nil in a Send's record, and in a line's written before a tag followed the pick.
         var picks: [Pin.ID: Date]?
+        /// The names that tagged the session as the line went (`TagSession.names`), so its comments keep
+        /// their highlight once it is renamed. Nil in a Send's record, and in one written before names.
+        var names: [String]?
 
         var address: AgentAddress { AgentAddress(client: client, id: session) }
+        var tagSession: TagSession { TagSession(address: address, names: names ?? []) }
 
         /// Whether it carried `comment`'s words, or said it was deleted.
         func carries(_ comment: UUID) -> Bool { comments.contains(comment) || words?[comment] != nil }
@@ -114,5 +118,7 @@ extension CommentDeliveries {
         let state: Status
         let client: AgentClient
         let reason: String?
+        /// The session it went to, whose tags in its words are highlighted. Nil for one that did not go.
+        var session: TagSession?
     }
 }
