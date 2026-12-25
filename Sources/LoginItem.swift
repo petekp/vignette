@@ -15,6 +15,9 @@ enum LoginItem {
         }
     }
 
+    /// Whether macOS has the login item, approved or still waiting for approval.
+    static var isRegistered: Bool { [.enabled, .requiresApproval].contains(SMAppService.mainApp.status) }
+
     /// The app's path when it last registered, in the app's own defaults rather than settings.json,
     /// since a registration belongs to this Mac and this copy.
     private static let registeredPathKey = "loginItemRegisteredPath"
