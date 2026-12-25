@@ -290,6 +290,24 @@ final class LiveKeyTapTests: XCTestCase {
         XCTAssertTrue(waiting.followsKeysGoingBack(), "the field had no use for a key")
     }
 
+    @MainActor
+    func testWhatTheTapsHandOverRunsInOrderAndAMenuOpenedFromItHoldsUpNothing() {
+        let closed = expectation(description: "the menu closed")
+        var order: [String] = [], queueRan = false
+        EventTapThread.onMain {
+            order.append("press")
+            DispatchQueue.main.async { queueRan = true }
+            EventTapThread.onMain { order.append("chord let go") }
+            let end = Date().addingTimeInterval(5)
+            while !queueRan || order.count < 3, Date() < end { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+            closed.fulfill()
+        }
+        EventTapThread.onMain { order.append("release") }
+        wait(for: [closed], timeout: 10)
+        XCTAssertTrue(queueRan)
+        XCTAssertEqual(order, ["press", "release", "chord let go"])
+    }
+
     func testCommandTabNeverWaits() {
         eachChord { choice, field, _, _ in
             var letGo = field

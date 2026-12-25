@@ -21,7 +21,9 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
   open from a press made while keys wait.
 - A press that comes while keys wait starts its own wait, and the earlier keys go to their own pin first: typed into
   its field when that has the keys, or added to its words while a menu still keeps the field from opening
-  (`WaitingKey.words`). Added so, a delete takes a letter away, and Return, an arrow, a ⌘ shortcut and a dead key's accent do nothing.
+  (`WaitingKey.words`). Down there opens the
+  list of targets, which ends the hold, so the second press starts no pin and the list stays up. The taps hand everything to the
+  main thread in one order and off the main queue (`EventTapThread.onMain`), which would run nothing while that list is up. Added so, a delete takes a letter away, and Return, an arrow, a ⌘ shortcut and a dead key's accent do nothing.
 - A menu that does not close would take the keys. They are added to the words of the comment open under it instead.
 - A press that opens no field, as one on a sent pin or on a reply, gives its keys to the field that has the keys,
   or back to the app in front. They go back as they were pressed, in order, posted at the session's taps and

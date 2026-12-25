@@ -88,7 +88,7 @@ Keeps the keys typed after a press until the field it opens has the keys, and ta
 | field | the note is about to give the keys back, or before a wait: the note has no keys and no list up | passing | log |
 | passing, field | `LiveInkTap` takes a press, or the overlay does without it | waiting | `WaitingKeys.pressed`; on the tap's thread for the first |
 | waiting | another press | waiting | the earlier keys go into their own pin's field, or its words while a menu closes; the keys after it wait for it alone |
-| waiting | before a wait: no press under way, no menu closing, and the note has the keys | field, or passing with the chord up | `typeWaitingKeys`: the keys go into the field, in order |
+| waiting | before a wait: no press under way, no menu closing, and the note has the keys | field, or passing with the chord up | `typeWaitingKeys`: the keys go into the field, in order, and one it has no use for goes back in its turn |
 | waiting | before a wait: the same without the keys | passing | the keys go back to the app in front, and the chord is cut short; with a menu still open over a comment, they go into its words |
 | waiting | `WaitingKeys.limit` since the button came up | passing | the same, on the tap's thread |
 | waiting | Esc | passing | the keys go with the press or the pin |

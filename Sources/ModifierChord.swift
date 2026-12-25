@@ -287,7 +287,7 @@ private final class FlagsTap {
         switch type {
         case .flagsChanged:
             guard let copy = event.copy().map(Copy.init) else { break }
-            DispatchQueue.main.async { MainActor.assumeIsolated { link.tap?.hand(copy.event) } }
+            EventTapThread.onMain { link.tap?.hand(copy.event) }
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // `stop` takes the port before it turns the tap off, which comes here too.
             guard let port = link.port else { break }

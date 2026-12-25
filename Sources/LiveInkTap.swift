@@ -154,12 +154,12 @@ final class LiveInkTap {
                 Log.write("[live-ink] tap turned off by macOS: too slow; on again")
             } else {
                 Log.write("[live-ink] tap turned off by macOS: user input; the overlay takes the presses")
-                DispatchQueue.main.async { MainActor.assumeIsolated { stoppedTaking(); link.tap?.onTurnedOff?() } }
+                EventTapThread.onMain { stoppedTaking(); link.tap?.onTurnedOff?() }
             }
             return Unmanaged.passUnretained(event)
         default: return nil
         }
-        DispatchQueue.main.async { [press] in MainActor.assumeIsolated { link.tap?.handOn(input, press) } }
+        EventTapThread.onMain { [press] in link.tap?.handOn(input, press) }
         return nil
     }
 
@@ -185,6 +185,22 @@ final class EventTapThread: Thread, @unchecked Sendable {
             started.wait()
         }
         return runLoop!
+    }
+
+    private static let forMain = OSAllocatedUnfairLock<[@MainActor @Sendable () -> Void]>(initialState: [])
+
+    /// Runs `work` on the main thread, after what the taps handed over before it. Not on the main queue: `work` may
+    /// open a menu, and until that closes the queue would run nothing else, the menu's own work included.
+    static func onMain(_ work: @escaping @MainActor @Sendable () -> Void) {
+        forMain.withLock { $0.append(work) }
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+            // The run loop holds back the blocks after this one while a menu `work` opened is up, so a later block
+            // runs their work first.
+            MainActor.assumeIsolated {
+                while let next = forMain.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) { next() }
+            }
+        }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
     }
 
     private override init() {

@@ -44,7 +44,7 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   While the tap is on, no app on the Mac hears a click. So it exists only while inking:
   `startInking` makes it, and `stopInking` stops it, whatever ended the inking. A process that exits
   takes its taps with it (checked with `kill -9` mid-press). The callback runs on a thread of its
-  own. It hands each event to the main thread, and at a press tells `LiveKeyTap` to keep the keys
+  own. It hands each event to the main thread (`EventTapThread.onMain`), and at a press tells `LiveKeyTap` to keep the keys
   that follow (`docs/live-ink-typing.md`). macOS turns off a tap whose callback is slow to
   answer. With the callback on the main thread, a 4.8 s stall as inking started turned the tap off
   in the VM, and the menu under the pointer then highlighted an item. A tap turned off that way goes on

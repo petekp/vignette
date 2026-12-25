@@ -71,7 +71,8 @@ extension LiveInk {
         if press != nil { released() }
         placeKeysOfEarlierPress()
         guard let number = number ?? LiveKeyTap.keysWait() else { return }
-        keyTap?.heardPress = number
+        // A list those keys opened may have been up since, and a later press been heard of.
+        if let keyTap { keyTap.heardPress = max(keyTap.heardPress, number) }
         chord?.shiftMayJoin = true
     }
 

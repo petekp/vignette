@@ -97,7 +97,7 @@ final class LiveKeyTap {
         let loop = EventTapThread.shared.loop
         CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [weak self, link] in
             let last = link.lastPress
-            DispatchQueue.main.async { MainActor.assumeIsolated { if let self { self.heardPress = max(self.heardPress, last) } } }
+            EventTapThread.onMain { if let self { self.heardPress = max(self.heardPress, last) } }
         }
         CFRunLoopWakeUp(loop)
     }
@@ -256,7 +256,7 @@ final class LiveKeyTap {
             if !late.isEmpty {
                 giveBack(late)
                 Log.write("[live-ink] \(late.count) key events went back to the app in front: no field had the keys in time")
-                DispatchQueue.main.async { MainActor.assumeIsolated { self.tap?.gaveUp() } }
+                EventTapThread.onMain { self.tap?.gaveUp() }
             }
             let held = NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.hidSystemState).rawValue))
             tellIfOver { $0.keys.read(held, at: now) }
@@ -276,7 +276,7 @@ final class LiveKeyTap {
             guard let port = state.withLockUnchecked({ $0.port }) else { return }
             CGEvent.tapEnable(tap: port, enable: false)
             giveBack(endWait())
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.tap?.turnedOff(reason) } }
+            EventTapThread.onMain { self.tap?.turnedOff(reason) }
         }
     }
 
