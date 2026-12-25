@@ -10,7 +10,7 @@ struct DecisionCard: Codable, Equatable {
     /// The session's words, which the rail shows above the question. Nil when they are the question,
     /// as for an answer whose `actions` became the decision.
     var say: String?
-    /// The person's own words the card answers, "Your note: …". Nil for a push.
+    /// The person's own words the card answers. Nil for a push.
     var note: String?
     /// Where each mark that came with the decision was drawn, in fractions of the picture, by its
     /// index; nil for a mark the card could not draw.

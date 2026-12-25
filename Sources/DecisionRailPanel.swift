@@ -146,7 +146,7 @@ final class DecisionRailPanel {
         let startMoved = new.location != old.location, endMoved = new.upperBound != old.upperBound
         guard new.length == 0 || startMoved != endMoved, let words = text.enclosingScrollView?.documentView,
               let line = text.line(at: startMoved ? new.location : new.upperBound) else { return }
-        words.scrollToVisible(words.convert(line.insetBy(dx: 0, dy: -DecisionRailView.wordsTop), from: text))
+        words.scrollToVisible(words.convert(line, from: text))
     }
 
     private func placeAgain() {

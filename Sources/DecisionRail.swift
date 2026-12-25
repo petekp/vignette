@@ -191,7 +191,8 @@ struct DecisionRailFit: Equatable {
     let height: CGFloat
     let natural: CGFloat
 
-    /// `fixed` is what the rail holds besides its parts, and `oneLine` the least of the words that shows.
+    /// `fixed` is what the rail holds besides its parts. `oneLine` is the least of the words that shows,
+    /// and words that scroll show in whole lines.
     init(_ parts: Parts, noteOpen: Bool, fixed: CGFloat, oneLine: CGFloat, room: CGFloat) {
         head = parts.head
         note = noteOpen ? parts.note : 0
@@ -200,7 +201,8 @@ struct DecisionRailFit: Equatable {
         let question = head + note + options
         let left = room - fixed - under
         shownQuestion = max(0, min(question, left - oneLine))
-        words = max(oneLine, min(parts.words, left - shownQuestion))
+        let leftForWords = left - shownQuestion
+        words = max(oneLine, parts.words <= leftForWords ? parts.words : (leftForWords / oneLine).rounded(.down) * oneLine)
         height = shownQuestion + words + under + fixed
         natural = question + parts.words + under + fixed
     }

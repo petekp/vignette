@@ -46,6 +46,11 @@ A decision is a question an agent asks about its card, with the options the pers
   be undone goes only by a click (ADR 0041): Return and ⌘Return show "Click <title> to send it".
   `AnnotationController.allowsSend` applies these to every send from the card, the bar's and a
   comment popover's ⌘Return included.
+- An option that can't be undone and was already sent is locked (`DecisionRail.isLocked`). It reads as
+  unavailable without fading: its title is in the grey of the details, and its card has no fill, no hover
+  fill and no number, since its key does nothing.
+- The panel's small words share one grey, `DecisionRailView.quiet`. In light it is darker than the
+  system's secondary grey, which is under 4.5:1 on white. The message box's hint keeps the system's.
 - The rail has no close button. Esc and a click outside close the card and leave its question open.
 - A card whose question is open wears "Asks" on its tab until a send from it reaches a session
   (`Card.asks`, `DecisionCard.asks(at:)`). `ThumbnailController.refreshAsks` reads it again after each send.
@@ -60,9 +65,10 @@ A decision is a question an agent asks about its card, with the options the pers
   a card opens.
 - The message box holds its words over a row of their own for Send, so no word runs under it. The rail
   grows with the message, down to the screen's margin and then up, until it fills the room between the
-  margins. Then the words scroll in the box, and the options and Send stay in view. Options taller
-  than the room scroll over a box of one line. `DecisionRailFit` holds this arithmetic. AppKit does not
-  scroll the box to the caret, since the field in it is as tall as its words: `followCaret` does.
+  margins. Then the box shows as many whole lines as fit and the words scroll in it, and the options and
+  Send stay in view. Options taller than the room scroll over a box of one line. `DecisionRailFit`
+  holds this arithmetic. AppKit does not scroll the box to the caret, since the field in it is as tall
+  as its words: `followCaret` does.
 - The rail's panel is as tall as that room at all times, and the rail grows inside it on a spring, so
   no window is resized while it moves. The rest of the panel is clear and passes presses to what is
   behind it: never set `ignoresMouseEvents` on it, which would end that.

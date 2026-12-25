@@ -187,23 +187,24 @@ final class DecisionRailTests: XCTestCase {
 
     func testTheMessageBoxGrowsUntilTheRailFillsTheRoomAndThenItsWordsScroll() {
         func fit(words: CGFloat, options: CGFloat = 400, noteOpen: Bool = false) -> DecisionRailFit {
-            DecisionRailFit(.init(head: 90, note: 70, options: options, words: words), noteOpen: noteOpen, fixed: 64, oneLine: 26, room: 782)
+            DecisionRailFit(.init(head: 90, note: 70, options: options, words: words), noteOpen: noteOpen, fixed: 74, oneLine: 16, room: 782)
         }
-        let empty = fit(words: 26)
+        let empty = fit(words: 16)
         XCTAssertEqual(empty.height, 580)
-        XCTAssertEqual(fit(words: 126).height, 680, "the rail grows with the message")
+        XCTAssertEqual(fit(words: 112).height, 676, "the rail grows with the message")
+        XCTAssertEqual(fit(words: 208).height, 772)
 
-        let long = fit(words: 600)
-        XCTAssertEqual(long.height, 782, "it stops at the screen's margins")
-        XCTAssertEqual(long.words, 228, "the words scroll in what the options leave")
+        let long = fit(words: 592)
+        XCTAssertEqual(long.words, 208, "the words scroll in the whole lines that the options leave room for")
+        XCTAssertEqual(long.height, 772, "it stops at the screen's margins, less the part of a line left over")
         XCTAssertEqual(long.shownQuestion, 490, "no option is cut for the message")
-        XCTAssertEqual(DecisionRailFit.top(height: long.height, pictureTop: 200, room: 782), 0)
+        XCTAssertEqual(DecisionRailFit.top(height: long.height, pictureTop: 200, room: 782), 10)
         XCTAssertEqual(DecisionRailFit.top(height: empty.height, pictureTop: 200, room: 782), 200)
-        XCTAssertEqual(fit(words: 600, noteOpen: true).words, 158, "an open note takes its room from the words")
+        XCTAssertEqual(fit(words: 592, noteOpen: true).words, 144, "an open note takes its room from the words")
 
-        let crowded = fit(words: 600, options: 900)
+        let crowded = fit(words: 592, options: 900)
         XCTAssertEqual(crowded.height, 782)
-        XCTAssertEqual(crowded.words, 26, "options taller than the screen scroll over one line of words")
+        XCTAssertEqual(crowded.words, 16, "options taller than the screen scroll over one line of words")
         XCTAssertEqual(crowded.shownQuestion, 692)
     }
 
@@ -228,6 +229,8 @@ final class DecisionRailTests: XCTestCase {
         runTheMainQueue(within: 2) { hidden() > 100 && abs(scrolled() - hidden()) < 1 }
         XCTAssertGreaterThan(hidden(), 100)
         XCTAssertEqual(scrolled(), hidden(), accuracy: 1, "the last line is in view")
+        XCTAssertEqual(scrolled().remainder(dividingBy: DecisionRailView.oneLine), 0, accuracy: 0.1, "no line is cut at the box's top")
+        XCTAssertEqual(scroll.contentView.bounds.height.remainder(dividingBy: DecisionRailView.oneLine), 0, accuracy: 0.1, "no line is cut at its foot")
 
         text.setSelectedRange(NSRange(location: 0, length: 0))
         runTheMainQueue(within: 1) { scrolled() < 1 }
