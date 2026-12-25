@@ -25,11 +25,15 @@ extension CommentDeliveries {
         var line: QueuedLine?
         /// The Send or Reply request whose line carried these words. Nil for a live line.
         var request: String?
-        /// The pins on which a comment tagged this session while it was the person's hand pick, and when.
-        /// Nil in a Send's record, and in a line's written before a tag followed the pick.
+        /// The pins on which a comment tagged this session as the one on the bar, or the hand pick, and
+        /// when. Nil in a Send's record, and in a line's written before a tag followed the pick.
         var picks: [Pin.ID: Date]?
+        /// The names that tagged the session as the line went (`TagSession.names`), so its comments keep
+        /// their highlight once it is renamed. Nil in a Send's record, and in one written before names.
+        var names: [String]?
 
         var address: AgentAddress { AgentAddress(client: client, id: session) }
+        var tagSession: TagSession { TagSession(address: address, names: names ?? []) }
 
         /// Whether it carried `comment`'s words, or said it was deleted.
         func carries(_ comment: UUID) -> Bool { comments.contains(comment) || words?[comment] != nil }
@@ -39,15 +43,17 @@ extension CommentDeliveries {
     }
 
     /// The comments on `pins` whose words now are the words `session` last got: the newest live line to
-    /// it about the comment, a failed one aside, is `sent` and carried these words, and no kept Send or
+    /// it about the comment, a failed one aside, is `sent` or going on its own now, and carried these words, and no kept Send or
     /// Reply to it carried other words, whenever it reached the session. Send and Reply leave them out. A
     /// record without words counts as not heard, and so do a Send's own words (ADR 0038).
     func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
         let lines = unfailedLines(on: file).filter { $0.address == session }
-        let sent = sends.filter { $0.file == file.path && $0.address == session }
+        let failed = Set(deliveries.filter { $0.status == .failed }.map(\.id))
+        let sent = sends.filter { $0.file == file.path && $0.address == session && !failed.contains($0.id) }
         let told = pins.flatMap(\.comments).filter { comment in
-            guard let newest = lines.last(where: { $0.carries(comment.id) }), newest.status == .sent,
-                  newest.carried(comment.text, for: comment.id) else { return false }
+            guard let newest = lines.last(where: { $0.carries(comment.id) }) else { return false }
+            let ownLineIsGoing = newest.status == .sending && !joinedSend(newest)
+            guard newest.status == .sent || ownLineIsGoing, newest.carried(comment.text, for: comment.id) else { return false }
             return !sent.contains { $0.carries(comment.id) && !$0.carried(comment.text, for: comment.id) }
         }
         return Set(told.map(\.id))
@@ -96,6 +102,15 @@ extension CommentDeliveries {
         /// The client did not say whether it took the line.
         case uncertain
         case failed
+
+        init(_ outcome: SubmissionOutcome) {
+            switch outcome {
+            case .accepted: self = .sent
+            case .queued: self = .queued
+            case .uncertain: self = .uncertain
+            case .notSubmitted, .destinationChanged: self = .failed
+            }
+        }
     }
 
     /// A comment that tagged `client` while no session it could go to was running, which did not go.
@@ -114,5 +129,7 @@ extension CommentDeliveries {
         let state: Status
         let client: AgentClient
         let reason: String?
+        /// The session it went to, whose tags in its words are highlighted. Nil for one that did not go.
+        var session: TagSession?
     }
 }

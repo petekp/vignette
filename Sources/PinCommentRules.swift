@@ -83,7 +83,7 @@ enum CommentChange: Equatable {
     }
 }
 
-/// Which session a screenshot's comments go to, a hand pick aside: the session of the pin's newest agent
+/// Which session a screenshot's comments go to, a tag aside: the session of the pin's newest agent
 /// comment, else the screenshot's last session, the first of them the session list has (ADR 0035).
 enum CommentTarget {
     /// One place a screenshot names a session it exchanged with, and when. Nil is a time no record kept.
@@ -147,8 +147,8 @@ enum CommentTarget {
 
 /// The changes held for one session during the wait, merged as they come: a comment deleted in the
 /// wait is never sent, an edit in the wait changes the words that go, and a resolve undone in the wait
-/// goes as nothing. A held post on a draft pin goes only for a tag on that pin, so taking the pin's
-/// last tag back out in the wait takes them all out (ADR 0038).
+/// goes as nothing. A held post on a draft pin goes only for a tag posted before it on that pin, so
+/// taking that tag back out in the wait takes the post out too (ADR 0046).
 struct HeldChanges: Equatable {
     struct Item: Equatable {
         var change: CommentChange
@@ -158,16 +158,17 @@ struct HeldChanges: Equatable {
         var y: Double
         /// Why it is held. An edit or deletion merged into it keeps it.
         var reason = Reason.itsOwn
+        /// For a post, a resolve or a reopen, the comments on the pin that the session knows it by.
+        var knownBy: Set<UUID> = []
     }
 
     /// Why a change is held.
     enum Reason: Equatable {
         /// A post on a shared pin, or a change the session knows the comment or the pin of.
         case itsOwn
-        /// A post that tags the agent on a draft pin.
+        /// A comment that goes only for its own tag: a post on a draft pin, or a draft on a shared one.
         case tag
-        /// A change on a draft pin that goes only because a tag on it is held: the drafts the tag took
-        /// along, and the posts, resolves and reopens after it.
+        /// A post, resolve or reopen on a draft pin that goes only because a tag held before it does.
         case heldTag
     }
 
@@ -177,27 +178,22 @@ struct HeldChanges: Equatable {
     /// The pins whose held changes make them shared: every held change's but a draft pin's.
     var sharedPins: [Pin.ID] { items.filter { $0.reason == .itsOwn }.map(\.change.pin) }
 
-    /// Whether a post that tags the agent on the draft pin `pin` is held.
+    /// Whether a comment on `pin` that goes only for its own tag is held.
     func holdsTag(on pin: Pin.ID) -> Bool {
         items.contains { $0.change.pin == pin && $0.reason == .tag }
     }
 
-    /// Holds `item`. A tag's `drafts` go ahead of it, held for the tag.
-    mutating func add(_ item: Item, for reason: Reason = .itsOwn, drafts: [Item] = []) {
-        for var draft in drafts {
-            draft.reason = .heldTag
-            place(draft)
-        }
+    mutating func add(_ item: Item, for reason: Reason = .itsOwn) {
         var item = item
         item.reason = reason
         place(item)
     }
 
-    /// The held post `id` on a draft pin, edited or undone, does or does not tag the agent now. Losing
-    /// its tag, it stays only for another tag on its pin, and with none left the changes held for the pin's
-    /// tags are all taken out.
-    mutating func retag(_ id: UUID, tagged: Bool) {
+    /// The comment `id`, held for a tag and now edited, does or does not tag the session. Losing its tag,
+    /// it leaves on a shared pin. On a draft pin it stays only for a tag held before it, as the changes after it do.
+    mutating func retag(_ id: UUID, tagged: Bool, onSharedPin: Bool) {
         guard let index = items.firstIndex(where: { $0.change.comment == id }), items[index].reason != .itsOwn else { return }
+        if onSharedPin, !tagged { return takeOut(id) }
         items[index].reason = tagged ? .tag : .heldTag
         dropChangesHeldForATag(on: items[index].change.pin)
     }
@@ -206,18 +202,57 @@ struct HeldChanges: Equatable {
         items.removeAll { $0.change.comment == comment }
     }
 
-    /// Takes out the held change of each comment that is an agent's own on `pins` again, as an undo of the
-    /// person's edit or deletion of it makes it. `CommentChange.between` never reports an agent's comment,
-    /// so nothing else takes the change back, and a change the session never got needs no line.
-    mutating func takeOutUndoneChanges(on pins: [Pin]) {
-        let agents = Set(pins.flatMap(\.comments).filter(\.agent).map(\.id))
-        items.removeAll { $0.change.comment.map(agents.contains) == true }
+    /// Takes out every change about `lost`, comments their session never got after all, and what went only
+    /// because the session knew the pin by them. A post that `isTagged` goes for its own tag.
+    mutating func takeOut(lost: Set<UUID>, isTagged: (String) -> Bool) {
+        var lost = lost
+        items.removeAll { item in
+            if let comment = item.change.comment, lost.contains(comment) { return true }
+            let wentForLostOnes = !item.knownBy.isEmpty && item.knownBy.isSubset(of: lost)
+            guard wentForLostOnes, item.change.words.map(isTagged) != true else { return false }
+            if let comment = item.change.comment { lost.insert(comment) }
+            return true
+        }
     }
 
-    /// Takes out the changes held only for `pin`'s tags once none of its tags is held.
+    /// Takes out the posts and edits whose words a Send's line `carried`, by comment, and answers them. What
+    /// was held for a tag among them goes on its own: that tag's comment is on its way.
+    mutating func takeOut(carried: [UUID: String]) -> HeldChanges {
+        var taken = HeldChanges()
+        taken.items = items.filter { item in
+            guard let comment = item.change.comment, let words = item.change.words else { return false }
+            return carried[comment] == words
+        }
+        let comments = Set(taken.comments)
+        items.removeAll { $0.change.comment.map(comments.contains) == true }
+        let pinsWithTagTaken = Set(taken.items.filter { $0.reason == .tag }.map(\.change.pin))
+        for index in items.indices where items[index].reason == .heldTag && pinsWithTagTaken.contains(items[index].change.pin) {
+            items[index].reason = .itsOwn
+        }
+        return taken
+    }
+
+    /// Takes out the held change of each comment on `pins` that an undo made what the session has again: an
+    /// agent's own, whose edit or deletion was undone, and one whose deletion was undone with words the session
+    /// `has`. Such an undo is no change to tell, so nothing else takes the held one back.
+    mutating func takeOutUndoneChanges(on pins: [Pin], sessionHas has: (Pin.Comment) -> Bool) {
+        let comments = Dictionary(pins.flatMap(\.comments).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        items.removeAll { item in
+            guard let comment = item.change.comment.flatMap({ comments[$0] }) else { return false }
+            if comment.agent { return true }
+            guard case .deleted = item.change else { return false }
+            return has(comment)
+        }
+    }
+
+    /// Takes out the changes on `pin` held for a tag that no tag is held before any more.
     private mutating func dropChangesHeldForATag(on pin: Pin.ID) {
-        guard !holdsTag(on: pin) else { return }
-        items.removeAll { $0.change.pin == pin && $0.reason == .heldTag }
+        var tagHeldBefore = false
+        items.removeAll { item in
+            guard item.change.pin == pin else { return false }
+            if item.reason == .tag { tagHeldBefore = true }
+            return item.reason == .heldTag && !tagHeldBefore
+        }
     }
 
     private mutating func place(_ item: Item) {
@@ -241,8 +276,7 @@ struct HeldChanges: Equatable {
                 return
             }
         case .posted(let pin, let id, let text, _):
-            // A held post is a draft that a tag posted in the same change took along. A held deletion
-            // is undone: the session, which has the comment, hears its words now.
+            // A held deletion is undone: the session, which has the comment, hears its words now.
             if let index = items.firstIndex(where: { $0.change.comment == id }) {
                 if case .deleted = items[index].change {
                     items[index] = Item(change: .edited(pin: pin, comment: id, text: text), number: item.number, x: item.x, y: item.y, reason: item.reason)

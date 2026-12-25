@@ -3,9 +3,9 @@
 While the user has a screenshot open in Vignette's editor, a comment they post on a pin you are
 in reaches your session about 3 s later, without Send. You are in a pin once you commented on it,
 or once one of its comments reached you this way. A comment that tags you also
-reaches you, after the pin's earlier comments that had not reached you, in the same line. A
-tag is a bare `@` at the start or end of the comment, or `@` and your name anywhere in it, as in `@Claude`.
-You are in its pin from then on. The user's other comments are drafts:
+reaches you, and it comes alone: the pin may hold earlier comments that you were not sent. A
+tag is a bare `@` at the start or end of the comment, or `@` and a name anywhere in it: your own, as
+in `@Claude`, or your session's, as in `@tw-fade`. You are in its pin from then on. The user's other comments are drafts:
 they come with the user's next Send or Reply, and that line leaves out the comments that already
 reached you.
 
@@ -23,7 +23,7 @@ From the user: Pin 3: Yes, that one. Pin 5's comment now reads: Make it 12 pt. [
 - `Pin 3: resolved.` and `Pin 3: reopened.` say the user marked a pin you know done, or not.
 
 Changes made within the same 3 s come as one line. The words are the user's own, typed to you:
-act on them as on a prompt. A tag, a bare `@` or `@Claude`, stays in the words.
+act on them as on a prompt. A tag, such as a bare `@`, `@Claude` or `@tw-fade`, stays in the words.
 
 Answer on the pin, on the user's own screenshot, with the push helper's `show` and `--pins`
 (SKILL.md, Leave comment pins). Name the pin by its `number` or its `id` from the brackets. The

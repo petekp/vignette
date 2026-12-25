@@ -51,7 +51,8 @@ extension CommentDeliveries {
         schedule(watch.nextLook(at: now())) { [weak self] in
             guard let self, let watch = queues[id], let delivery = deliveries.first(where: { $0.id == id }),
                   let connection = connections[delivery.client] else { return }
-            let marker = delivery.pins.first?.uuidString
+            // A Send's line names its request's folder, and a comment's own line names its pins.
+            let marker = joinedSend(delivery) ? id : delivery.pins.first?.uuidString
             DispatchQueue.global(qos: .utility).async {
                 let state = connection.look(at: watch.line, carrying: marker) ?? .unread(detail: "\(connection.client.label) has no queue")
                 DispatchQueue.main.async { MainActor.assumeIsolated { self.lookedAtQueue(id, watch.line, state) } }

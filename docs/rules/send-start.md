@@ -11,8 +11,9 @@ A live ink note's target starts by its own rules, in `docs/live-ink-sessions.md`
   the image arrives, to any session (`endPicks(before:)`). Another pick on that image replaces it, sent
   or not (`repick`); an image without one keeps no pick until its first Send. An image with one takes no
   target from the image before while its sessions are listed, so the bar offers Copy until then. A card
-  that offers Reply still does. It counts as a hand pick, so a comment that tags its agent goes there, from
-  the opening on (`Model.handPick`). Until an answer lists it, nothing settles. Once every client has
+  that offers Reply still does. It counts as a hand pick from the opening on (`Model.handPick`), so a comment on a shared pin that tags
+  its agent goes there. On a draft pin a tag goes to the running session on the bar, whichever rule here put it there
+  (`Model.tagSession`, `live-comments.md`). Until an answer lists it, nothing settles. Once every client has
   answered afresh without it, the rules below decide, so a New session row whose start never ran
   leaves nothing to open on. A Codex thread is the exception when Codex listed no thread at all. That
   can be a failed listing, and Vignette cannot tell it from a thread that ended, so Send starts on no
@@ -20,7 +21,7 @@ A live ink note's target starts by its own rules, in `docs/live-ink-sessions.md`
   the person is writing its message, the thread stays, because the message field leaves with it and
   letters would be lost (`Model.answered`). A later answer that lists the thread takes it, unless the
   person has picked another. When Codex listed other threads, this one has ended.
-- Next is the image's last session, the one its pin comments go to
+- Next is the image's last session, the one a shared pin's comments go to when its agent named no session
   (`live-comments.md`, `AppDelegate.lastSession`), so the bar and the popover name the same
   session. It is the session that showed the image, when the image opened from a
   card an agent showed with `vignette://show` and that call named its session (`session=`). The

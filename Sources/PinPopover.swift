@@ -266,7 +266,10 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
     func update(_ pin: Pin, composer: EditorCore.Composer, live: PinLiveComments) {
         window.panel.name(pin.number > 0 ? "Comments on pin \(pin.number)" : "Comment on new pin")
         let duration = Settings.shared.motionUI.pinPopoverDuration
-        field.agent = live.agent
+        let sessionChanged = field.session != live.session
+        let offered = sessionChanged ? field.editor.wordsWithOffer : nil
+        field.session = live.session
+        if sessionChanged, field.editor.wordsWithOffer != offered { offerChanged() }
         // Keys wait for the words they were pressed over: once the core has posted those, it has posted the keys' too.
         if composer.draft != waitingWords { waitingKeys = [] }
         if waitingKeys.isEmpty, field.words != composer.draft { field.words = composer.draft }
@@ -295,6 +298,15 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         showPlaceholder(resolved: pin.isResolved, over: duration)
         showPostable(over: duration)
         fit(over: duration)
+    }
+
+    /// The sessions changed the offered name, with no key pressed. The core learns it a turn later, since
+    /// it is updating the popover now, unless it already has words the field has yet to take.
+    private func offerChanged() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !closing, waitingKeys.isEmpty else { return }
+            sendDraft()
+        }
     }
 
     /// The post button works only when the field holds words: an empty Return is how a comment is deleted or the popover closed.

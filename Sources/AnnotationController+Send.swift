@@ -81,6 +81,9 @@ extension AnnotationController {
     /// The session the person picked by hand for the open image, which a comment that tags its agent goes to.
     var handPick: AgentAddress? { toolbar.model.handPick }
 
+    /// The running session the bar shows, which a comment that tags it on a draft pin goes to.
+    var tagSession: TagSession? { toolbar.model.tagSession }
+
     func commentDeliveriesChanged(_ key: ScreenshotKey) {
         guard current?.key == key else { return }
         editor.refreshLiveComments()

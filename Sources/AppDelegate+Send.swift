@@ -1,5 +1,16 @@
 import AppKit
 
+extension SendNotice.State {
+    init(_ outcome: SubmissionOutcome) {
+        switch outcome {
+        case .accepted: self = .sent
+        case .queued: self = .queued
+        case .uncertain: self = .uncertain
+        case .notSubmitted, .destinationChanged: self = .failed
+        }
+    }
+}
+
 extension AppDelegate {
     func wireAnnotatorSend() {
         annotator.onSend = { [weak self] shot, drawing, destination, title, message, picked in
@@ -167,10 +178,12 @@ extension AppDelegate {
         }
         requests.callbacks.queueChanged = { [weak self] record in
             guard let self else { return }
+            sendQueueChanged(record)
             thumbnail.refreshSent(of: Screenshot(key: requests.sourceKey(of: record)))
         }
         requests.callbacks.laterAnswer = { [weak self] record, state, reason in
             guard let self else { return }
+            if state == .failed { commentDeliveries.sendChanged(record.id, to: .failed, reason: reason) }
             thumbnail.later(Screenshot(key: requests.sourceKey(of: record)), request: record.id, client: record.address.client,
                             titled: record.cardTitle ?? record.destinationName, state, reason: reason)
         }

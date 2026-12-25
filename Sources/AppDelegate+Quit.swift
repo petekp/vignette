@@ -15,8 +15,10 @@ extension AppDelegate {
         let deadline = DispatchTime.now() + 2
         func left() -> TimeInterval { max(0, Double(deadline.uptimeNanoseconds) - Double(DispatchTime.now().uptimeNanoseconds)) / 1e9 }
         folderWrites.finishMoves(by: .now() + 0.5)
+        // Sends first: a held comment may edit or delete one that a Send still waiting carries.
+        let forComments = commentDeliveries.holds.isEmpty ? 0 : 0.5
+        requests.releaseHeld(waitingUpTo: min(1.5, left() - forComments))
         commentDeliveries.releaseHeld(waitingUpTo: min(0.5, left()))
-        requests.releaseHeld(waitingUpTo: min(1.5, left()))
         folderWrites.stopMoves(at: deadline)
     }
 
