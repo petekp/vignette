@@ -31,6 +31,7 @@ struct SendOverlay: View {
 
     private var state: SendNotice.State { shown ?? notice.state }
     private var landed: Bool { hasLanded || overSheet }
+    private var growth: GrowsFromCentre { GrowsFromCentre(landed: landed) }
 
     private var words: String {
         switch state {
@@ -60,16 +61,14 @@ struct SendOverlay: View {
                 let stacked = geometry.size.height >= Self.stackedHeight
                 let layout = stacked ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: 6))
                 layout {
-                    logo
+                    logo.modifier(growth)
                     details(stacked: stacked)
                 }
                 .padding(.horizontal, 8)
                 .frame(width: geometry.size.width, height: geometry.size.height)
             }
-            .scaleEffect(landed ? 1 : 0.3)
-            .opacity(landed ? 1 : 0)
-            .allowsHitTesting(landed)
         }
+        .coordinateSpace(.named(GrowsFromCentre.card))
         .onAppear {
             shown = notice.state
             since = Date()
@@ -223,6 +222,7 @@ struct SendOverlay: View {
         Text(reason).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.85))
             .multilineTextAlignment(.center).lineLimit(3)
             .fixedSize(horizontal: false, vertical: true)
+            .modifier(growth)
     }
 
     private var unsendButton: some View {
@@ -231,6 +231,8 @@ struct SendOverlay: View {
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(.white.opacity(0.18)))
                 .fixedSize()
+                .modifier(growth)
+                .contentShape(Capsule())
         }
         .buttonStyle(TactileButtonStyle(shape: .capsule))
         .onHover(perform: onOverControl)
@@ -242,6 +244,8 @@ struct SendOverlay: View {
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(.white.opacity(0.18)))
                 .fixedSize()
+                .modifier(growth)
+                .contentShape(Capsule())
         }
         .buttonStyle(TactileButtonStyle(shape: .capsule))
         .onHover(perform: onOverControl)
@@ -251,6 +255,8 @@ struct SendOverlay: View {
         Button(action: onShowSession) {
             Image(systemName: "arrow.up.forward.app").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 22, height: 22).background(Circle().fill(.white.opacity(0.18)))
+                .modifier(growth)
+                .contentShape(Circle())
         }
         .buttonStyle(TactileButtonStyle(shape: .circle))
         .accessibilityLabel("Show session")
@@ -261,6 +267,8 @@ struct SendOverlay: View {
         Button(action: onUnsend) {
             Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 22, height: 22).background(Circle().fill(.white.opacity(0.18)))
+                .modifier(growth)
+                .contentShape(Circle())
         }
         .buttonStyle(TactileButtonStyle(shape: .circle))
         .accessibilityLabel("Don't send")
@@ -279,6 +287,7 @@ struct SendOverlay: View {
             label(shortest).truncationMode(.middle).frame(idealWidth: Self.shortestCut)
             Color.clear.frame(width: 1, height: 1)
         }
+        .modifier(growth)
     }
 
     private func label(_ text: String) -> some View {
@@ -401,6 +410,21 @@ private struct GraceRing: View {
                     .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
+        }
+    }
+}
+
+/// Draws its part of the notice growing out of the middle of the card as the notice lands. Only the
+/// drawing grows, so a button takes a press at its full place from the start.
+private struct GrowsFromCentre: ViewModifier {
+    static let card = "send notice"
+    let landed: Bool
+
+    func body(content: Content) -> some View {
+        content.visualEffect { [landed] part, geometry in
+            let place = geometry.bounds(of: .named(Self.card)) ?? CGRect(origin: .zero, size: geometry.size)
+            let middle = UnitPoint(x: place.midX / max(geometry.size.width, 1), y: place.midY / max(geometry.size.height, 1))
+            return part.scaleEffect(landed ? 1 : 0.3, anchor: middle).opacity(landed ? 1 : 0)
         }
     }
 }

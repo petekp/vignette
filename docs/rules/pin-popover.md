@@ -30,7 +30,8 @@ the pins' rules are in `pins.md`.
   edited.
 - Every change inside the popover moves, on springs that settle in `ui.pinPopoverDuration`, which
   the motion setting scales (`PinPopoverColumn`). The field growing or losing a line eases out
-  instead, on whole points (`PinPopoverColumn.Growth`), since AppKit puts a window on whole points. Words that change in place fade out over what replaces them (`PopoverFade`).
+  instead, on whole points (`PinPopoverColumn.Growth`), since AppKit puts a window on whole points. Words that change in place fade out over what replaces them (`PopoverFade`),
+  except a placeholder the field's words had hidden, which changes at once.
 - Each comment in the popover has its own Delete, for the person's and an agent's alike. It is one
   "Delete" undo step, and the pin goes with its only comment.
 - When the editor lands on a screenshot with numbered pins, the lowest-numbered open pin's popover

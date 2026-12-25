@@ -110,6 +110,8 @@ extension PinPopover {
     func showPlaceholder(resolved: Bool, over duration: Double) {
         let start = (shown?.comments.isEmpty ?? true) ? "Comment" : "Reply"
         let placeholder = resolved ? "Reply to reopen" : live.offersTag ? "\(start), or @ to send now" : start
+        let oldWasHidden = wordsHidPlaceholder
+        wordsHidPlaceholder = !field.words.isEmpty
         guard field.words.isEmpty, field.placeholderAttributedString?.string != placeholder else { return }
         let oneLine = NSMutableParagraphStyle()
         oneLine.lineBreakMode = .byTruncatingTail
@@ -117,7 +119,7 @@ extension PinPopover {
             .font: Settings.shared.data.ui.pinWordsFont, .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: oneLine,
         ]
-        if let old = field.placeholderAttributedString { PopoverFade.fadeOut(old, like: field, over: duration) }
+        if !oldWasHidden, let old = field.placeholderAttributedString { PopoverFade.fadeOut(old, like: field, over: duration) }
         field.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: attributes)
     }
 
