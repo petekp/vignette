@@ -24,8 +24,7 @@ new message matches the ones already there. Change a message here and in the cod
 - **Contractions, and no exclamation marks.** "couldn't", "can't", "isn't".
 - **Draw, not annotate.** Every string a person reads says draw. The names scripts read say
   annotate (`docs/rules/words.md`).
-- **No toasts.** A message goes on something already on screen, usually the card it is about
-  (`docs/no-toasts-2026-09-30.md`).
+- **No toasts.** A message goes on something already on screen, usually the card it is about.
 
 ## Release notes
 

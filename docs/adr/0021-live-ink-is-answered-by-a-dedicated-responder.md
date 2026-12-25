@@ -21,5 +21,3 @@ no tool but the answer's. Every ask costs the person about $0.01 to $0.02 at Son
 - Codex through `codex exec`, which took 16 to 23 s cold.
 - Haiku, which was slower than Sonnet, not faster.
 - `claude --bare`, which reads only an API key, not the person's sign-in.
-
-Sources: docs/live-ink-integration-2026-10-04.md (decision 7), docs/live-ink-step2-spike-2026-10-04.md.

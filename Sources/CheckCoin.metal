@@ -3,7 +3,7 @@
 using namespace metal;
 
 // The success check as a solid: a coin of tinted, glossy polymer with a glowing check mark inside it,
-// ray marched and lit by what its surface reflects (docs/check-lab-2026-10-11.md). Lengths are in the
+// ray marched and lit by what its surface reflects. Lengths are in the
 // view's points with the coin's centre at the origin, y down and z toward the viewer. The coin turns
 // about the vertical axis by `turn` radians; at 0 its front face is square to the viewer and exactly
 // the view's disc.

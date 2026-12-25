@@ -13,4 +13,4 @@ an agent receives names only the image; the skill carries the rest of the protoc
 - A long request line carrying the helper command. Shortened on 2026-09-25, because an agent that
   receives a request looks up Vignette's skill anyway.
 
-Sources: commits 87ad165, 76b4bd4 and 72695f0, `docs/claude-code-without-herdr-2026-09-27.md`.
+Sources: commits 87ad165, 76b4bd4 and 72695f0.

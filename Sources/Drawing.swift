@@ -114,7 +114,7 @@ extension DrawingScreen {
     }
 }
 
-/// How big a new drawing's marks are, against the screen it is made on (`docs/mark-scale-2026-10-27.md`).
+/// How big a new drawing's marks are, against the screen it is made on.
 /// A screenshot as big as the screen keeps full-size marks. A smaller one shrinks them by `power` of its
 /// size against the screen's, measured by area, to no less than the size at which a new note's text
 /// still reaches a reader that resizes the image (`Stitch.readerScale`) at `smallestNoteText` px.
@@ -147,8 +147,8 @@ enum MarkKind: String, Codable, CaseIterable {
 }
 
 /// The colour a mark is drawn in, which says who drew it: a person's marks are red and every agent's
-/// are indigo. A white edge around every mark keeps it visible whatever it is drawn over
-/// (`docs/mark-colour-2026-09-29.md`), so the colour carries only its author.
+/// are indigo. A white edge around every mark keeps it visible whatever it is drawn over,
+/// so the colour carries only its author.
 enum MarkColor: CaseIterable {
     case person
     case agent

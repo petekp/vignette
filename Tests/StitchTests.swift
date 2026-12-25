@@ -15,9 +15,6 @@ final class StitchTests: XCTestCase {
         try FileManager.default.removeItem(at: dir)
     }
 
-    /// The table in `docs/stitch-2026-09-17.md`: for browser-window pieces, which layout the search
-    /// picks and what a standard-tier reader leaves of it. Two and three stack, four and up go in
-    /// two columns, and that choice is worth about a third at six pieces.
     func testTheLayoutMatchesTheTableItWasChosenFrom() {
         let table: [(pieces: Int, columns: Int, readerScale: CGFloat)] = [
             (2, 1, 0.54),

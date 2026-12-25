@@ -35,7 +35,7 @@
   rectangle's, an ellipse's or an arrow's paths, which the renderer draws and `MarkLayers` puts in
   `CAShapeLayer`s, so a shape looks the same in the editor, on a card, in flight and in the PNG. A
   text is a note: a rounded tag in the mark's colour with its words on it, and on an agent's note a
-  badge naming the agent (`docs/note-tags-2026-09-29.md`). `TextLayout` owns the tag's geometry,
+  badge naming the agent. `TextLayout` owns the tag's geometry,
   its padding, the 18 em cap and the balanced line breaks, and its `box` is the tag, which is what a
   press hits and what is kept inside the image. The tag, the badge and the letters are drawn only by
   the renderer (`MarkRendering.swift`, `NoteTag.draw`), with every letter filled in one pass. An
@@ -55,8 +55,8 @@
   over to the editor. A text is a bitmap the renderer draws off the main thread, on
   `MarkLayers.textQueue` for the editor and flights and `cardQueue` for cards, so a stack of long
   texts never delays the one being edited. The bitmap is an `IOSurface`, because Core Animation
-  copies a `CGImage` on the main thread at the commit that shows it and doubles its memory
-  (`docs/native-editor-2026-09-23.md` has the cost). A bitmap is shown only while its text still
+  copies a `CGImage` on the main thread at the commit that shows it and doubles its memory.
+  The copy took up to 22 ms for a text the size of the view. A bitmap is shown only while its text still
   wants exactly that `Target` (mark, region, scale, style), so a bitmap never crosses styles, and
   none is shown after `park()`. A text keeps at most two bitmaps, a whole and a sharper detail, the
   one on its way included. Each owner's plan caps them: the editor's at the view's size in device
@@ -117,7 +117,7 @@
   then starts no other (`FolderWrites.stopMoves`). A launch that replaces a running copy sweeps no
   drawing until that copy has gone, since it may still be putting a file back (`Drawings.sweepsFrom`). A file that copy
   puts back after the new launch's first listing is a new capture to it. `FolderWrites` holds these removals back and tells the cards, drawings and requests.
-  `docs/system-design-work-2026-10-02.md` records the verification. The launch also
+  The launch also
   removes what earlier builds left (`Leftovers`): the web editor's drafts, which
   are not carried over, WebKit's data and the shadow log, `send-context.jsonl`. Each logs one
   `[app] removed <what> <path>` line.
@@ -151,7 +151,7 @@
   which casts the tag's shadows. An agent's
   `color` in `marks=` is ignored and logged. An agent's note becomes the person's when typing ends
   with its words changed (`EditorCore.endTyping`), as one undo step; a move or a resize keeps it the
-  agent's. `docs/mark-colour-2026-09-29.md` has the reasons and the candidates.
+  agent's.
 - A drawing's sizes are in points of its own `pointScale`, which is the screen's backing scale times
   the drawing's `markScale`. A new drawing in the annotator takes the screen it opens on; one an
   agent's marks create takes `NSScreen.main`, the best guess with no annotator open. Both are
@@ -169,4 +169,3 @@
   which hands it over and is no undo step. `ui.newTextSize` alone rescales nothing. An agent's note keeps
   `ui.agentTextSize` of the image's width, with the same floor (`AgentMarks`). Live ink's cards keep
   full-size marks (`UITweaks.liveInkMarkScaleRule`, `docs/live-ink-sessions.md`).
-  `docs/mark-scale-2026-10-27.md` has the reasons and the measurements.

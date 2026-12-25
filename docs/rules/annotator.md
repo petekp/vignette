@@ -57,7 +57,6 @@
   does, so the flight home carries the drawing as it was parked, not as it left. `dismiss` and
   `remove` still park from `flyingOut`: a dismissal's `hideAnnotator` turns that same flight off the
   screen with the column, and a removal's ends it. Esc during the flight comes back through `onClosed` as `cancel`.
-  `docs/flight-interrupt-2026-09-18.md` has the frames.
 - Annotating a list is one annotation run with a queue (`AnnotationRun.queue`, `stack.queue` in the
   state report): the first file opens and the rest wait, and finishing one opens the next until the
   list is done. When the transition goes idle after a `returnCard`, the run opens the next file in
@@ -77,5 +76,4 @@
   `reduce` asks its `opens` closure, where the controller makes the card or logs `[annotate] error
   unreadable-image <name>`, and the run opens the file after it or ends. A person's request is
   checked the same way before it is sent, so a file that cannot be read never closes the image
-  already open. `docs/annotation-run-2026-10-01.md` has the design and
-  `docs/annotation-queue-2026-09-17.md` the handover.
+  already open.

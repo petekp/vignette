@@ -12,4 +12,4 @@ off without asking, and quitting Vignette turns it back on.
   preference. Installing Vignette is the choice of what happens after a capture.
 - A folder chosen in Vignette's setup. Replaced on 2026-09-26 by following macOS's save location.
 
-Sources: `docs/replacing-apple-capture-2026-09-22.md`, commits e3d24a0 and 0d73cf5.
+Sources: commits e3d24a0 and 0d73cf5.

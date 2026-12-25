@@ -5,7 +5,7 @@ import Foundation
 /// Claude Code has no command that puts a message into a session that is already running. The
 /// Vignette plugin gives each session an inbox instead: a folder named by the Claude Code process,
 /// which the plugin's monitor reads between turns, printing each request, which reaches Claude as
-/// the person's message (agent-plugin/, docs/claude-code-without-herdr-2026-09-27.md). Vignette
+/// the person's message (agent-plugin/). Vignette
 /// addresses the session, and checks just before writing that the inbox still holds it: `/clear`
 /// and `/resume` give the same process another session. What the menu says about a session comes
 /// from its own transcript. herdr's focus is read beside this list (`SessionListing`, `HerdrFocus`).

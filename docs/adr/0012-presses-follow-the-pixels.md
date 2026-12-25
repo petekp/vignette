@@ -6,4 +6,4 @@ reaches the editor, and a click outside reaches the app behind, which is how a c
 the editor. The flight layer works the same way. Neither window ever sets `ignoresMouseEvents`,
 because set either way it overrides the pixels.
 
-Sources: `docs/flight-press-2026-09-23.md`, commit 80c73d5.
+Sources: commit 80c73d5.

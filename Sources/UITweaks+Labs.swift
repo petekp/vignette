@@ -3,7 +3,7 @@ import Foundation
 extension UITweaks {
     /// The success check's and the menu bar intro's tweaks (`TweakCatalog+Labs.swift`).
     struct Labs: Decodable, Equatable {
-        // The success check on a copied or sent card (CheckCoin; docs/check-lab-2026-10-11.md): a coin
+        // The success check on a copied or sent card (CheckCoin): a coin
         // of tinted polymer with a glowing check mark inside it, which spins as it appears and settles
         // face on. Lengths are fractions of its diameter.
         var checkColor = "#00d2b2"       // the polymer's tint
@@ -34,7 +34,7 @@ extension UITweaks {
         var sendBadgeStartScale = 0.25   // the size it grows from, a fraction of its own
         var sendBadgeDelay = 0.12        // seconds after the logo appears before it may grow in
         var introDuration = 0.95         // setup's window flying into the menu bar icon, once per Mac
-        var introFunnel = 1.0            // 0 flies that window as one piece, up to 1 pours it into the icon (docs/intro-funnel-2026-09-30.md)
+        var introFunnel = 1.0            // 0 flies that window as one piece, up to 1 pours it into the icon
         var introFunnelSmoothing = 1.0   // 0 starts and stops each row of the pour abruptly, 1 eases both, so its sides curve without corners
         var introFunnelCorner = 32.0     // the pour's corners, in points, grown from the window's own as its rows leave
         var introFunnelSmear = 1.0       // 0 to 1: how far a squeezed row is averaged, so squeezed text softens instead of breaking up

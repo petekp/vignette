@@ -5,11 +5,10 @@
 - `Sources/AgentAddress.swift`, `Sources/AgentConnection*.swift`, `Sources/ScreenshotRequests.swift`, `Sources/ReplyProtocol.swift`,
   `Sources/ReplyCommand.swift` and `skills/vignette/scripts/reply` are the closed loop: a drawing
   sent to an agent session and that agent's drawing sent back. `Sources/SessionListing.swift` lists
-  the sessions Send can go to, `Sources/SendGrace.swift` decides what a send does while its line waits, and `Sources/HerdrFocus.swift` reads the Herdr app's focus. See the rules below, `docs/rules/replies.md` and
-  `docs/closed-agent-loop-implementation-2026-09-20.md`. `agent-plugin/` is the plugin Claude Code,
+  the sessions Send can go to, `Sources/SendGrace.swift` decides what a send does while its line waits, and `Sources/HerdrFocus.swift` reads the Herdr app's focus. See the rules below and
+  `docs/rules/replies.md`. `agent-plugin/` is the plugin Claude Code,
   Codex and Antigravity install, which carries the skill and, for Claude Code, delivers what Send
-  sends, and `Sources/AgentPlugin.swift` installs it
-  (`docs/claude-code-without-herdr-2026-09-27.md`).
+  sends, and `Sources/AgentPlugin.swift` installs it.
 - A listing answers in parts: a kept list at once, then each client's fresh list
   (`SessionListing.list`). Every menu that lists sessions, the editor's target menu and live ink's
   note, passes each answer through one rule (`DestinationChoice.replacesList`): an answer that is
@@ -47,8 +46,7 @@
   its first message. The thread store is on disk, so a server started for the length of that one
   listing answers for every session, whoever owns it; the listing's `status` is that server's own
   memory and says nothing about a session, so it is not kept. No `codex` on the machine means no
-  Codex destinations, which is not an error. `docs/codex-discovery-2026-09-21.md` has the protocol,
-  the timings behind `listLimit`, and what was verified against a live desktop session. An
+  Codex destinations, which is not an error. An
   Antigravity conversation is addressed by its id (`AntigravityConnection`);
   `docs/rules/send-antigravity.md` has its rules. Claude Code is addressed by its session id,
   through the plugin's inboxes (`ClaudeCodeConnection`): one folder per Claude Code process,
@@ -75,8 +73,9 @@
   alone. A launch never adds it, so an install from before this keeps what it had. It writes through a link to that file, since people keep it in a dotfiles
   repository; a skill's `allowed-tools` was tried and made Claude Code ask to use the skill
   instead. The two tiers
-  are recorded on every request and reported in `[state] requests`; `docs/closed-agent-loop-implementation-2026-09-20.md` says why the weaker one
-  is still allowed to submit.
+  are recorded on every request and reported in `[state] requests`. The weaker tier may still submit, because it
+  names one conversation and not a pane. Nothing checks the session again when `inbox.sh` prints a
+  waiting line, so a line still waiting at a `/clear` or `/resume` goes to the new session.
 - A project with past Claude Code sessions and none running offers Continue last session and New
   session in both session menus (`StartableSessions`, `SessionStart`). Search finds them, after the
   running sessions; the top rows, the project submenus and their counts hold running sessions only,
@@ -85,8 +84,7 @@
   45 s for its inbox, then writes the line as any send does. An `hc run` that gives no answer in
   time may still have opened the tab, so its inbox is waited for the same way. Only a person's pick starts a process:
   the rows travel apart from the running sessions (`Candidates.startable`), so `DestinationChoice`
-  never sees them, and only the menus join the two (`DestinationChoice.Answer.sessions`). Without the Herdr app and `hc` no row is offered.
-  `docs/session-starts-2026-10-25.md` has the design.
+  never sees them, and only the menus join the two (`DestinationChoice.Answer.sessions`). Without the Herdr app and `hc` no row is offered. The line is not passed as `claude`'s first prompt: that would put the person's message in the shell's command line, and "sent" would no longer mean the line is in the session's inbox. A shell function named `claude` runs in the tab but an alias does not, since a shell does not expand an alias in `"$@"` (`HerdrLauncher.wrapped`).
 - Send never reuses Done. It renders the drawing on `RenderingQueue` and closes nothing while it
   waits. The request is stored before the image leaves the editor, so a failure anywhere before then
   leaves the drawing where the hand left it. A rendering belongs to the opening Send was
@@ -151,7 +149,7 @@
   (`ScreenshotRequests.sourceKey(of:)`). A rename after the send moves `sourceKey` with it, and a
   cleared request's too while it holds the card's unsent pick (`handPick`, `send-start.md`).
   A published reply is its own card and nothing else
-  says it arrived. `docs/send-confirmation-2026-09-26.md` has the frames.
+  says it arrived.
 - A send that reaches its client, accepted or queued by Codex, is recorded on the screenshot it was
   sent from as the `com.petepetrash.vignette.sent` attribute (`Agent.Sent`), which the card's tab
   shows (`docs/rules/agent-push.md`). `ScreenshotRequests.recordOutcome` writes it, so a send handed
@@ -173,7 +171,7 @@
   still waiting and clears the request: the card shows only the newest, and an older one would go
   out unseen. An editor card keeps its screenshot and goes back to no
   notice. A live ink note card is Vignette's own file, so it is discarded with its drawing
-  (`FolderWrites.discard`). `docs/send-grace-2026-10-10.md` has the reasons and the checks.
+  (`FolderWrites.discard`).
 - A Codex send's line is watched in the thread's queue until Codex takes it (`QueueWatch` in
   `CodexQueue.swift`). `codex queue` prints the line's id, and `ScreenshotRequests` asks a `codex
   app-server` of its own for `thread/queue/list` (experimental, so the client says
@@ -204,4 +202,3 @@
   already (`ScreenshotRequests.fileRemoved`). The watch on that line goes on. A line the person deletes in Codex clears the
   request and puts the attribute back the same way, without a word. A thread Codex can no longer find ends the watch with a
   failure on the card. A clear stops the watch and leaves the line in the queue.
-  `docs/codex-queued-sends-2026-11-16.md` has the live runs behind each reading.

@@ -13,8 +13,8 @@ import AppKit
 /// as it was once they are gone (`standAside`).
 ///
 /// Under the words, the target (`DestinationChoice.noteTarget`): a responder answers on the screen,
-/// and working sessions follow the responders in its list (docs/live-ink-integration-2026-10-04.md,
-/// decision 7). Clicking it or Down Arrow opens the list.
+/// and working sessions follow the responders in its list.
+/// Clicking it or Down Arrow opens the list.
 ///
 /// A popover's window is a non-activating panel, so its field takes the keys while the app the person
 /// was in stays frontmost. AppKit still counts Vignette as active while the field has them, and a press

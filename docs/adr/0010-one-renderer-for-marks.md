@@ -9,4 +9,4 @@ drawing is saved.
 
 - Stored card previews. They existed only to show the web editor's drafts, and were deleted with it.
 
-Sources: `docs/native-editor-2026-09-23.md`, `docs/editor.md`.
+Sources: `docs/editor.md`.

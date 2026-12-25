@@ -10,7 +10,7 @@ final class ClaudeDriver: ResponderDriver {
     let name = "Claude"
 
     /// The prompt cache's lifetime. Asks come less than a minute apart, and a 5-minute cache write
-    /// costs 1.25 times plain input where a 1-hour one costs 2 (docs/live-ink-ask-cost-2026-10-06.md).
+    /// costs 1.25 times plain input where a 1-hour one costs 2.
     static let promptCacheTTL = "5m"
     /// The only tool the process may have: the one `--json-schema` adds to carry the answer.
     static let allowedTools: Set<String> = ["StructuredOutput"]
@@ -84,7 +84,7 @@ final class ClaudeDriver: ResponderDriver {
             "--json-schema", LiveAnswer.schema,
             // The person's hooks, plugins, MCP servers and instructions stay out, and so do all tools:
             // started plainly, the process registered itself as a session in Vignette's inbox and
-            // could read files (docs/live-ink-step2-spike-2026-10-04.md).
+            // could read files.
             "--safe-mode", "--tools", "",
             "--system-prompt", LiveResponder.systemPrompt,
             "--no-session-persistence",

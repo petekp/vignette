@@ -50,7 +50,6 @@ covers the cached list, the fresh answer and a manual pick between them.
   in-app browser by thread `01a1ec12`. Five times Pete went to Codex within seconds of a menu.
   Vignette's 10 hand-backs to Codex that day each went to Codex because Codex had been in front.
   Added X2.
-  `docs/focus-return-codex-2026-11-18.md` has the diagnosis and the proposal.
 
 ## 2026-11-16, the queue watch (branch codex-queued)
 
@@ -68,8 +67,7 @@ covers the cached list, the fresh answer and a manual pick between them.
 - Read the queue's source at `rust-v0.169.0-alpha.11.1` and ran five live checks from an
   app-server of our own, each queuing a line with `codex queue`. Four held a dialog open. One
   stopped a turn first. A send to a thread whose last turn was stopped waits until the person's
-  next message, with or without a dialog. C7 has the summary, and
-  `docs/codex-queued-sends-2026-11-16.md` has the findings and the options.
+  next message, with or without a dialog. C7 has the summary.
 - The test threads were made in `.scratch/dialog-test/work` and named "Vignette dialog test (…)".
   They were emptied of queued lines and archived. There were seven threads, two of which ran
   without a dialog, and about eleven short turns on `gpt-6.1-terra`.
@@ -188,8 +186,7 @@ These facts add to the ones above.
 
 ## 2026-10-01
 
-- Tested Vignette live against the real CLI and the Codex app, and found C1 to C6 and X1
-  (`docs/codex-live-test-2026-10-01.md`). The whole loop works with a CLI session and with the app:
+- Tested Vignette live against the real CLI and the Codex app, and found C1 to C6 and X1. The whole loop works with a CLI session and with the app:
   a drawing sent from Vignette reached the session, and its reply came back as a card.
 - Added a fake codex to the end-to-end tests, and the scenarios `send_target_codex` and
   `send_and_reply_codex`. `send_and_reply_codex` posts keys and has not run yet.

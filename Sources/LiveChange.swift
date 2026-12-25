@@ -1,8 +1,7 @@
 import AppKit
 
 /// Whether a session's turn changed what is under the person's ink: the window under the ink when
-/// the ask was sent, against the window when the turn ended (docs/live-ink-overnight-2026-10-07.md,
-/// question 5). Both are read on a coarse grid of colour, so a change of a few pixels of anti-aliasing
+/// the ask was sent, against the window when the turn ended. Both are read on a coarse grid of colour, so a change of a few pixels of anti-aliasing
 /// is not one. Colour rather than grey, since a recolour can keep its brightness: a green button
 /// turned red reads as no change in grey. Cells that change between two captures of the ended turn, half a second
 /// apart, are moving on their own, as a caret or a spinner does, and never count.

@@ -1,8 +1,8 @@
 # Live ink is comment pins, not drawing
 
 Status: accepted, 2026-12-23. Pete chose it ("Pins only", "same tool, same mechanics" as the editor) and
-that drawing goes at once ("Delete drawing right away"). Supersedes the decisions in
-`docs/live-ink-integration-2026-10-04.md` that a stroke becomes an ellipse or an arrow and that a tap erases.
+that drawing goes at once ("Delete drawing right away"). Supersedes live ink's first design,
+in which a stroke became an ellipse or an arrow and a tap erased.
 Changes ADR 0023, whose card now carries pins and their comments in place of ink and a note, and
 ADR 0024, whose rule now covers pins.
 

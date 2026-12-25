@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// A debug window for tuning the success check on copied and sent cards: the coin, its light, its
-/// spin and its bloom (docs/check-lab-2026-10-11.md). It shows the check large, and the Copied notice
+/// spin and its bloom. It shows the check large, and the Copied notice
 /// and a send's notice at their real size on a card. The sliders are the `check` settings every card
 /// draws with, so a value chosen here is the one cards show. Opened from the tweak panel or
 /// `vignette://check-lab` (needs `debug`).

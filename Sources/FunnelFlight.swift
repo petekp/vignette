@@ -30,7 +30,7 @@ struct FunnelLook {
     }
 }
 
-/// The picture pouring into a rect (docs/intro-funnel-2026-09-30.md): setup's window into the menu
+/// The picture pouring into a rect: setup's window into the menu
 /// bar icon, and a dropped card into the point it was dropped on (`DropLanding`). The bitmap stays
 /// where it was, and `funnel` in IntroFunnel.metal bends it, row by row, into `icon`. The shadow is
 /// drawn by the shader from the bent shape, and goes as the rows leave. The look is asked for on

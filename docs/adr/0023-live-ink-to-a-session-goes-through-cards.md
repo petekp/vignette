@@ -28,4 +28,4 @@ This supersedes ADR 0022, which drew a session's answer on the window.
 - A note card that is not a file. The stack shows files from the screenshots folder, so a card
   without one is a larger change, and the note could not be copied, dragged or sent again.
 
-Source: docs/live-ink-note-cards-2026-10-08.md. Supersedes: 0022.
+Supersedes: 0022.

@@ -4,7 +4,7 @@ import SwiftUI
 /// A floating panel of the settings in `settings.ui`, from `TweakCatalog`: a sidebar of sections, a
 /// search across all of them, and the values that differ from their defaults. Every change applies to
 /// whatever is on screen at once and lands in settings.json. Previews summon each UI state to tweak
-/// against (docs/tweak-panel-redesign-2026-10-12.md).
+/// against.
 @MainActor
 final class DebugPanelController: NSObject, NSWindowDelegate {
     struct Previews {

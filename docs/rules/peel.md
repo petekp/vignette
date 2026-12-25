@@ -79,7 +79,9 @@
   (`FolderWrites.listed`). The sheets wait for it only while a frame is on its way through the main thread, but the column always does. With a thousand drawings it has to stay under 2 ms, so the watcher's queue
   makes its names and keys native Swift strings, which compare without a call into Foundation. The sweep and the requests'
   `prune` look for a file's name in the listing before they do anything slower. Do not compare a bridged
-  `NSString` there, and do not walk every reply once for each request. A pass over 8 ms logs `[main] slow inventory`.
+  `NSString` there, and do not walk every reply once for each request. A pass over 8 ms logs `[main] slow inventory`. Keep that work cheap rather than moving it. A sweep on the watcher's queue would compare the listing with a copy of
+  the drawings, which can be out of date by the time its answer arrives, and what it finds gone is deleted. Held back until
+  no sheet is in the air, the work would stall the closing column or the next key instead.
 - Each run of sheets logs one `[peel]` line. `start-ms`, `made-ms` and `covered-ms` count from the delete to
   the first moving frame, to the sheets being made and to the display showing them flat. `frames`, `late`
   and `longest-ms` are the sheets' frames, and `column`, `column-late` and `column-longest-ms` those of the cards that move.
@@ -88,7 +90,8 @@
   The display adds a steady part of its own, about the `min`. A mean about a refresh above it means frames wait in line, which `late` does not show.
   A line that forms at the start raises the `min` too, so compare the `min` between peels as well.
   `late-at` and `column-late-at` give each late frame's clock time and gap, to read beside the log's other
-  lines. The column's frames are counted when SwiftUI draws them, not when the display shows them. The line ends with the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and
+  lines. The column's frames are counted when SwiftUI draws them, not when the display shows them. So `column-late` can count a frame nobody could see: one in the last part of the closing spring, when the
+  cards are within a hundredth of a point of their slots, or the refresh `closeGaps` waits between lifting the cards and starting the spring. The line ends with the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and
   the line says `frames=0`, so read it only from an unlocked one.
-- `docs/peel-frames-2026-12-22.md` has the measurements, the mark they miss, and the check that is
-  still open. `docs/peel-late-frame-2026-12-23.md` has the late frame in each delete and what it was.
+- The peel is right when an unlocked 120 Hz display shows no late frame in a Release build, from a
+  sheet's first moving frame until the last card rests. That has not been measured yet.

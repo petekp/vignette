@@ -81,7 +81,7 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - The gel is kept in pieces (`PinGelPieces`). A Metal layer over a whole area took 100 MB for one of
   1500 x 1000 pt, nearly all of it empty. Only the band along the edge has a picture, cut into pieces that
   never overlap, each shown by a layer of its own. The shader works out a rounded box's field where the
-  editor's gel reads it from a texture, and draws the same picture (`docs/live-pin-cost-2026-12-23.md`).
+  editor's gel reads it from a texture, and draws the same picture.
 - A picture on show is never drawn into, and neither is one the window server still reads
   (`IOSurface.isInUse`). When none is free, the pieces stay where they show and the clock's next tick
   draws them.

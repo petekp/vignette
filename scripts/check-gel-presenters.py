@@ -3,7 +3,7 @@
 
 A gel layer shows what was last presented to it. `InkClock` presents every gel's drawing on its
 tick, in one transaction. A second presenter drawing the same layer made the pin gel's outline
-show another zoom step than the picture's (`docs/pin-zoom-jitter-2026-12-06.md`). A drawable is
+show another zoom step than the picture's. A drawable is
 presented with `drawable.present()`, `commands.present(drawable)` or `GelDrawable.show(...)`, which
 `InkClock.swift` holds.
 

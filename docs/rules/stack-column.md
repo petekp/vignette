@@ -49,5 +49,4 @@ The rest of the stack's rules are in `docs/rules/stack.md`.
   drag-select's gesture (`sweepCard`). A card is built and let go with no transition, out of view. The slot carries the hover's `zIndex` and the insert and remove
   transitions. A slide-out staggers from the lowest card in view (`CardView.slidePlace`), so a column
   scrolled far up leaves at once. A frame of the scroll or the narrowing costs the cards built,
-  about twenty, and an empty slot per card beyond: 2.4 ms and 6.1 ms at 300 cards
-  (`docs/stack-narrowing-2026-09-23.md`).
+  about twenty, and an empty slot per card beyond.

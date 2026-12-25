@@ -2,8 +2,7 @@
 
 A note sent to an agent session: its card, its turn, the session's answer and the result card. The rest of live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
 
-- A note sent to a session leaves the window as a card (`docs/live-ink-note-cards-2026-10-08.md`,
-  ADR 0023). Send gets one line that names the app, the window and its URL, with the picture the
+- A note sent to a session leaves the window as a card (ADR 0023). Send gets one line that names the app, the window and its URL, with the picture the
   responder would get: the window with the pins drawn in. The card is the
   window without the pins, written to the watch folder as `Live ink note <date> at <time>.png`
   (`LiveNoteCards.send`), with the person's pins as its drawing, each holding its words as its comment
@@ -18,7 +17,8 @@ A note sent to an agent session: its card, its turn, the session's answer and th
 - Each note's turn is read twice a second, once per session per tick (`LiveNoteCards`), off the main
   thread. A Claude Code session's comes from the `turn` file the plugin's hooks write in the inbox it
   was listed from (`ClaudeCodeConnection.turn(of:)`, `AgentDestination.inbox`), only while that inbox
-  is live and holds that session. A Codex thread's comes from its rollout, the file its engine
+  is live and holds that session. Claude Code's own status cannot stand in for that file: with the plugin's monitor running,
+  `claude agents --json` reported `busy` for a session that was idle (Claude Code 2.1.283, 2026-09-27). A Codex thread's comes from its rollout, the file its engine
   appends each turn's start and end to (`CodexTurns`), read from its size just before the send,
   until the line shows as a user message and its turn ends. `thread/read` names the file again when
   it stops growing for 30 s. A rollout shape `RolloutTurns` does not know reads as no turn
@@ -64,8 +64,7 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   the session was sent, with a ring or an arrow for each mark that gave a box (`Reply.cardMarks`),
   laid out the same way on that picture (`ScreenshotRequests.Callbacks.cardCanvas`).
 - A card live ink makes draws its marks at full size, however small the window
-  (`UITweaks.liveInkMarkScaleRule`). A screenshot's marks shrink when it is smaller than the screen
-  (`docs/mark-scale-2026-10-27.md`). A live ink card shows the window as live ink marked it, at
+  (`UITweaks.liveInkMarkScaleRule`). A screenshot's marks shrink when it is smaller than the screen. A live ink card shows the window as live ink marked it, at
   the screen's own size. Its marks are laid out in the capture's points at the capture's scale
   (`ResultCard`, `cardCanvas`), so the layout and the drawing must use the same point scale. A note
   card's drawing is made at mark scale 1 (`LiveNoteCards.send`). A result card's and a reply card's

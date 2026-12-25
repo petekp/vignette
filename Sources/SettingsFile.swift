@@ -56,7 +56,7 @@ extension Settings {
             d.appleOriginal = AppleOriginal.capture()
             // Installing Vignette is choosing what happens after a capture, so the one Apple
             // behavior it replaces goes off here. Apple's thumbnail withholds the file for about
-            // 5.6 seconds (docs/replacing-apple-capture-2026-09-22.md), which makes copy on capture
+            // 5.6 seconds, which makes copy on capture
             // paste what was on the clipboard before. `appleOriginal` above holds the way back.
             d.appleThumbnail = false
             // With Apple's thumbnail off, a restart that does not bring Vignette back leaves every

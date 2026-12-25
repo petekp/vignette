@@ -6,8 +6,7 @@ import simd
 
 /// A pin gel's picture, kept only where its light reaches: the band along an area's edge rather than the
 /// whole area. It is cut into pieces that never overlap, each shown by a layer of its own and packed into
-/// one of two sheets, so a redraw is one pass over each sheet and makes no texture
-/// (`docs/live-pin-cost-2026-12-23.md`).
+/// one of two sheets, so a redraw is one pass over each sheet and makes no texture.
 @MainActor
 final class PinGelPieces {
     /// Holds the pieces' layers, in the coordinates of the gel's frame.

@@ -21,7 +21,7 @@ A scenario whose `copy` is 'fresh' runs on a second copy, `build.sh fresh`, gran
 reset with tccutil before it, for the paths without a permission.
 
 Before any key or click, a scenario reads the test copy's state in the same step and stops unless
-the editor or the stack is up and key. docs/e2e-suite-plan-2026-09-29.md has the design.
+the editor or the stack is up and key.
 """
 import argparse
 import datetime

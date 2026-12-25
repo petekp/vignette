@@ -78,6 +78,6 @@ struct FlightTiming {
 
     /// How long after a flight covers its target the window or card that takes its place arrives:
     /// three refreshes at 60 Hz. The stack's panel is ordered in when the flight home covers its
-    /// slot, and it has to be on screen before the card lands in it (docs/exit-panel-2026-11-01.md).
+    /// slot, and it has to be on screen before the card lands in it.
     private static let landingAfterCover = 0.05
 }

@@ -6,19 +6,17 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
   modifier (but for what is typed in the note, `docs/live-ink-typing.md`), and not begun again until its modifiers are let go, so a window manager's ⌃⌥-arrow
   never inks, and neither does letting go of ⌘ out of ⌘⌃⌥. `ModifierChord` hears the modifiers
   through a listen-only event tap, or through NSEvent monitors when the app may not listen to keys,
-  and the chord closes Vignette's own open menu before inking starts
-  (`docs/live-ink-menu-chord-2026-11-16.md`). A key another app takes as a shortcut
+  and the chord closes Vignette's own open menu before inking starts. A key another app takes as a shortcut
   reaches no event monitor (measured with a Carbon hotkey), so `ModifierChord` reads keys and the
   pair's modifiers from the HID state every 50 ms while it is held: a release no monitor
   heard still ends it, as do sleep and a switch to another user. It has no hold threshold; the
   pointer field waits `ui.liveInkFieldDelay` instead, or shows at the first press, and the focus
   and the backdrop's capture wait with it. An overlay never becomes key.
 - While inking, the pointer field says the screen takes pins (`PointerField`, a Metal layer under
-  the marks; `docs/live-ink-cursor-2026-10-10.md`). It is a ring round the pointer,
+  the marks). It is a ring round the pointer,
   Lamp: a soft pool of light in the ink's
   colours, the ice over dark content and deep blue over light, that breathes, brightens with the
-  pointer's speed and has light drifting inside it
-  (`docs/live-ink-lamp-and-stroke-colour-2026-10-12.md`). The lamp
+  pointer's speed and has light drifting inside it. The lamp
   draws no picture of the screen, so the field never starts Screen Recording.
   It is centred a little below and right of the arrow's tip, round the arrow's middle, and macOS
   draws the real arrow above it. It grows in as it shows, tightens and brightens while the button
@@ -45,7 +43,7 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
   A gel layer's
   resize goes in the same transaction as the drawing for its new size (`InkMarkLayer.changingGel`):
   a resize committed on its own put the old drawing over the new frame for one refresh, a flash of
-  the whole line each time a pen's layer grew a step (measured 2026-10-25). It is opal gel
+  the whole line each time a pen's layer grew a step (measured 2026-10-25). It is adaptive ice
   (`InkGel`): its colour follows what is behind it, ice over dark content and deep blue over light,
   and a shimmer of light runs along it. On setup's page and in the masthead the stroke settles onto the shape it became on a
   spring (`InkSettle`), each point keeping its width, so the ellipse or arrow still looks drawn by
@@ -73,7 +71,7 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
   over a lighter window its core darkens towards the edge and the bloom tints what is behind. A
   click would make it the person's pin, so while the pointer rests on it the light gives way to the
   person's ink. The person's pins are gel, so the material says who drew a mark as the colour
-  does (`docs/live-ink-look-2026-10-07.md`).
+  does.
 - While an ask waits, its pins, its note and its popover carry the thinking light
   (`docs/live-ink-thinking-light.md`).
 - `vignette://live-ink-clear` takes every mark off the screen. `live-ink-stroke?points=x,y;x,y` (debug) presses

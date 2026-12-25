@@ -30,11 +30,14 @@ while it is on.
 Pete wants Send to be first-class and Done to stop being ambiguous, and proposed comments pinned to
 the image, as in Figma, that agents leave and answer too. Part of it is built: Copy in place of
 Done on Return, a message field, Send on Cmd+Return with a target beside it, Reply on an
-agent's card (`docs/send-and-reply-2026-09-24.md`), and comments pinned to the image as pins
+agent's card, and comments pinned to the image as pins
 (`docs/rules/pins.md`), which open in a popover. What is left: the tools in a rail on the left, and
-session tabs in place of the single target.
-`docs/annotator-redesign-2026-09-24.md` has what is decided, what is open and a mockup. It is
-paused until Pete picks it up again, and it would change the site's pitch and the recordings.
+session tabs in place of the single target. In the design, the Comment tool leads the rail and is selected when the editor opens, with Select,
+Rectangle, Arrow and Text below it. The first five sessions of the target's menu get tabs, and a last
+tab opens the rest. A tab shows its agent's logo and the start of its name, with the full name on
+hover, and the selected tab keeps its full name. The rail takes its width from
+the image's room, so check how much smaller the image gets.
+It is paused until Pete picks it up again, and it would change the recordings.
 
 ### The stitch layout (raised 2026-09-27)
 
@@ -70,14 +73,29 @@ system menu, and how it opens: growing from the target, sliding down from it, or
 
 ### Live ink asks about what changes over time (raised 2026-10-18)
 
-An ask sends one capture, taken as the last stroke ends, so live ink cannot show an agent a
-glitch that has already gone, a change between two strokes, or motion. An area of investigation:
-how to capture frames (one per stroke, a replay buffer, or frames while the chord is held), how to
+An ask sends one capture, taken as the last pin is placed, so live ink cannot show an agent a
+glitch that has already gone, a change between two pins, or motion. An area of investigation:
+how to capture frames (one per pin, a replay buffer, or frames while the chord is held), how to
 send them as a stitch with the words as text, and how to crop each frame.
 `docs/live-ink-over-time-2026-10-18.md` has the scenarios and the open questions. It waits on Pete
 picking it up.
 
 ## Fixes
+
+### Closing a deleted card's gap off the main thread (raised 2026-12-24)
+
+SwiftUI draws the cards that close a gap on the main thread, so other work there can make one of their
+frames late. `docs/column-close-plan-2026-12-24.md` plans moving that motion to Core Animation. It waits
+on the `[peel]` lines of Pete's log from a build with ADR 0045, which say whether late frames still come
+while the cards can be seen to move.
+
+### A failed read rule goes unsaid (raised 2026-10-02)
+
+Turning Claude Code on, in setup or the Agents tab, also adds the permission that lets it open sent
+drawings (`ClaudeReadRule`), and turning it off removes it. When that fails, only the log says why:
+`AppDelegate.turnOnAgents`, `AppDelegate.removeAgentPlugin` and `SetupWindow.swift` drop the reason
+that `ClaudeReadRule.apply` returns. The permission's own switch in the Agents tab does show it.
+The fix: show the reason under the agent's switch.
 
 ### Apple's original values after a crash and a deleted settings.json (raised 2026-09-30)
 
@@ -86,6 +104,13 @@ settings. Vignette hands Apple's thumbnail back when it quits, so that record is
 last run crashed or was force quit, which leaves the thumbnail off. Then Restore would leave it off.
 The fix: keep a second copy of `appleOriginal` in the app's own defaults, and read it when
 settings.json is missing. Rare, and macOS's ⌘⇧5 Options menu still turns the thumbnail back on.
+
+### A pin's outline off its place after a pinch (measured 2026-12-07)
+
+After a pinch with the pointer moving, an area pin's outline sometimes rested 3 to 12 px from its
+place, in a 2x recording, for about a second. It showed in 8 of 17 such takes in the VM, 2 of them
+after the zoom's springs moved to live ink's clock, and in none with the pointer still. The cause is
+not known. The pin gel has changed since, so record those takes again first.
 
 ## Site and media
 

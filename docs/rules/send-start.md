@@ -56,7 +56,7 @@ A live ink note's target starts by its own rules, in `docs/live-ink-sessions.md`
   thread used last; herdr's focus is ignored then, because herdr keeps a focused pane while its
   terminal is behind. A capture that shows another app's windows more than the Codex app's, such
   as Herdr's inbox panel taken while the Codex app stayed in front, sets that rule aside
-  (`DestinationChoice.appRuleApplies`, `CaptureRect.owners`; `docs/send-start-2026-11-21.md`). The thread it shows comes from the app's own log (`AgentApp.shownThread`):
+  (`DestinationChoice.appRuleApplies`, `CaptureRect.owners`). The thread it shows comes from the app's own log (`AgentApp.shownThread`):
   each time its window moves to another page, the app logs the page's route, and `/local/<id>` is a
   thread. That is a log line, not an interface, so a build that drops it gives the thread used last.
   Accessibility cannot say: the app's window has had no page in its accessibility tree since the
@@ -94,3 +94,7 @@ A live ink note's target starts by its own rules, in `docs/live-ink-sessions.md`
   focus comes with Claude Code's first answer. Coming from the Codex
   app, a kept list that holds the shown thread settles the target at once; one that does not waits
   for the fresh list, since the thread may be newer.
+- Send does not guess the session from what the capture shows, though a live ink note on a local page does
+  (`docs/live-ink-sessions.md`). On 113 sends scored in October 2026, the start Send had then was right 78
+  times. The session the captured window showed was right 16 times of 38, and the session whose edited
+  files best matched the text in the picture 52 of 97.

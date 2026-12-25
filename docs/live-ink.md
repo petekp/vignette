@@ -2,12 +2,6 @@
 
 Live ink is pinning comments on the screen, over any app, while a pair of modifiers is held, and
 asking an agent about them (ADR 0043). This file says where each part of it lives and links its rules.
-The dated `docs/live-ink-*.md` notes have the measurements.
-
-## Releases
-
-Live ink ships from main from 0.2.0 on. `docs/live-ink-release-plan-2026-10-24.md` has the
-decisions and checks for that release.
 
 ## Where the code is
 
