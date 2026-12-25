@@ -30,7 +30,7 @@ Events (`Input`, in `AnnotatorZoom+Types.swift`) and senders:
 |---|---|---|---|
 | any | `prepare` | `flying` | reset except `edge` and `pixelScale`; `level = 1`, `frame = fitted` |
 | any | `tick(level)` | same | `place(frame:picture:barTop:)`; no phase check |
-| any | `close` | `closing` | `spring(to: 1)` if `level` or `target` is off 1, else nil. `closed` becomes `closing` too. Nothing ever sets `closed` again ([flights-4](plausible-findings-run-to-toolbar.md#flights-4)) |
+| any | `close` | `closing` | `spring(to: 1)` if `level` or `target` is off 1, else nil. `closed` becomes `closing` too. Nothing ever sets `closed` again |
 | `flying` | `landed` | `landed` | |
 | `landed`, `closing`, `closed` | `landed` | — | acts only in `flying` |
 | `flying`, `closing`, `closed` | any zoom, pan, reveal, lift or arrived input | — | refused: nil (guard) |
@@ -55,7 +55,7 @@ Events (`Input`, in `AnnotatorZoom+Types.swift`) and senders:
 - The frame's bottom edge and the bar never rise while zooming in or drop while zooming out, at any image shape. Checked by: `AnnotatorZoomBarTests.testTheBottomEdgeAndTheBarMoveOneWayThroughAZoomAtAnyShapeAndScale`.
 - A pin on any edge of the image is in view at the fit, and once it is revealed at any level. Checked by: `testAPinOnAnyEdgeIsInViewAtTheFitAndOnceItIsRevealedAtAnyZoom`.
 - `prepare` resets level, frame and center, and keeps `edge`. Checked by: `testTheNextImageOpensAtItsFitWithTheSameEdgePull`.
-- `closed` is re-entered after a close. Checked by: nothing; it is not ([flights-4](plausible-findings-run-to-toolbar.md#flights-4)).
+- `closed` is re-entered after a close. Checked by: nothing; it is not.
 - `zoom.phase` agrees with the run's phase. Checked by: nothing.
 - A re-fit starts from what is drawn, keeps the picture's size, ends inside the new room with the bar above the Dock, keeps the picture covering the frame and the bar under it on the way, and caps the level at the new room's cap. Checked by: `testARoomThatShrinksAndGrowsMidZoomKeepsTheMagnificationAndTheFrameInside`, `testARoomThatShrinksUnderAZoomAtTheCapTakesTheNewCap`.
 - An image at the fit stays at the fit. Checked by: `testAnImageAtTheFitStaysAtTheFit`.
@@ -101,7 +101,7 @@ Brings the zoom back to the fitted size before the annotator's window comes down
 - A spring that never ticks (dead display link): the deadline calls `once`, then `hideWindows` stops the tween.
 - Reduce Motion or motion 0: `animate` answers inside the call.
 - A removal's late `hide` or `remove` after a new `prepare`: dropped by the `generation` compare (`WindowRemoval.swift`); `cancel`.
-- Another writer to `zoomTween` during a close would drop `once`, and the window would wait for the deadline ([flights-3](plausible-findings-run-to-toolbar.md#flights-3)).
+- Another writer to `zoomTween` during a close would drop `once`, and the window would wait for the deadline.
 
 ### DimPanel (implicit)
 
@@ -144,13 +144,13 @@ The blurred backdrop behind the stack. It fades with one `Tween` and slides with
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | hidden | `show` | visible | `slide.set(0)`, `orderFront`, alpha tween to 1, slide tween to 1 |
-| visible | `show` | visible | tweens retarget; the pending hide's completion is replaced, so the hide cannot `orderOut` (`Tween.animate`) ([flights-3](plausible-findings-run-to-toolbar.md#flights-3)) |
+| visible | `show` | visible | tweens retarget; the pending hide's completion is replaced, so the hide cannot `orderOut` (`Tween.animate`) |
 | visible | `hide` | hiding | tweens to 0; alpha's completion orders out if `alphaValue == 0` |
 | hidden | `hide` | hidden | `animate` with `target == value` runs `set` and the completion at once (`orderOut` again) |
 
 **Invariants**
 
-- A later `show` cancels an earlier `hide`'s `orderOut`. It relies on `Tween` replacing the completion on retarget. Checked by: nothing. ([flights-3](plausible-findings-run-to-toolbar.md#flights-3))
+- A later `show` cancels an earlier `hide`'s `orderOut`. It relies on `Tween` replacing the completion on retarget. Checked by: nothing.
 
 **Late and concurrent answers**
 

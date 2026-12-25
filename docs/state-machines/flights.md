@@ -50,7 +50,7 @@ Events and senders:
 | flying | `lift` | flying+liftPending | `pendingLift.insert` |
 | arrived | `lift` | absent | `end` |
 | absent | `lift` | absent | ignored (guard) |
-| flying | `end`, `endAll` | absent | marks cleared, flight removed, `orderOutIfIdle`, then `dropped` called ([flights-1](plausible-findings-run-to-toolbar.md#flights-1)) |
+| flying | `end`, `endAll` | absent | marks cleared, flight removed, `orderOutIfIdle`, then `dropped` called |
 | arrived | `end`, `endAll` | absent | no `dropped` (filter) |
 
 **Invariants**
@@ -87,7 +87,7 @@ Panel:
 |---|---|---|---|
 | hidden | `fly`, `converge`, `swallowPresses` | visible | `showPanel` sets the frame to `screen.frame` and calls `orderFrontRegardless` |
 | visible | `end`, `endAll`, rect expiry, `released`, `staysUp = false` | hidden if `!staysUp && flights.isEmpty && swallowRects.isEmpty && !pressDown` | otherwise stays up |
-| visible | `showPanel` for another screen | visible, frame moves to that screen | existing flights and swallow rects keep frames local to the earlier screen ([flights-2](plausible-findings-run-to-toolbar.md#flights-2)) |
+| visible | `showPanel` for another screen | visible, frame moves to that screen | existing flights and swallow rects keep frames local to the earlier screen |
 
 Press:
 
@@ -154,16 +154,16 @@ A critically damped spring on one number. Users in this area: `zoomTween` and `r
 |---|---|---|---|
 | any | `animate(to:duration:completion:)` with `duration <= 0` or `target == value` | idle | `completion` stored; `set(target)` stops ticking and applies; the new completion is called directly. The stored copy is not cleared |
 | idle | `animate`, positive duration, new target | ticking | spring started; ticks from a display link on `NSScreen.main` (`ScreenLink`), or from live ink's clock with `Ticks.inkClock`, or a 1/60 timer when no screen exists |
-| ticking | `animate` | ticking | `completion` replaced; the old one is dropped without being called ([flights-3](plausible-findings-run-to-toolbar.md#flights-3)); link and `lastTick` kept |
+| ticking | `animate` | ticking | `completion` replaced; the old one is dropped without being called; link and `lastTick` kept |
 | ticking | tick settles (`abs(value - target) < 0.001 && abs(velocity) < 0.01`) | idle | value snapped, `apply`, `completion` taken and called once |
-| ticking | `set(x)` | idle | no completion call; `completion` not cleared ([flights-3](plausible-findings-run-to-toolbar.md#flights-3)) |
+| ticking | `set(x)` | idle | no completion call; `completion` not cleared |
 | ticking | `stop()` | idle | no `apply`; `completion = nil` |
 
 **Invariants**
 
 - A late tick lands where the spring really is. Checked by: `MotionTests.testSpringStepNeverPassesItsTargetHoweverLateTheTickIs`.
 - A reversal keeps velocity. Checked by: `MotionTests.testSpringTweenSettlesWithoutOvershootAndReversesFromWhereItIs`.
-- A completion does not run exactly once per `animate`: it is dropped on retarget, `set` and `stop`. Callers that need exactly-once add their own guard (`fitBeforeHide`). ([flights-3](plausible-findings-run-to-toolbar.md#flights-3))
+- A completion does not run exactly once per `animate`: it is dropped on retarget, `set` and `stop`. Callers that need exactly-once add their own guard (`fitBeforeHide`).
 
 **Late and concurrent answers**
 

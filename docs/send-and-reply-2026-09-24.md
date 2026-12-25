@@ -1,9 +1,9 @@
 # Send and Reply in the annotator's bar (2026-09-24)
 
-Pete asked to bring part of the paused redesign (`docs/annotator-redesign-2026-09-24.md`) forward,
+Pete asked to bring part of the paused redesign forward,
 kept small. The goal is to make two things clear and quick: handing a drawing to an agent, and
-answering an agent's drawing. Pete chose design A from the mockup,
-`docs/send-and-reply-2026-09-24-mockup.html`, and asked for it in the next release. Built and checked
+answering an agent's drawing. Pete chose design A from a mockup
+and asked for it in the next release. Built and checked
 on 2026-09-24.
 
 ## What was wrong
@@ -48,8 +48,7 @@ message becomes.
 - **Copy is Done** under a label that says what it does. The code and the log still call it done.
 - **The target** is the agent's logo and the row's title (`SessionMenu.row(of:among:)`). It sits beside Send as its own
   control, as Pete asked on 2026-09-24: "maybe the thread selection is separate from the note and
-  Send CTA". Its menu lists five sessions under a heading for each repository, then a submenu for each project with all of its sessions
-  (`docs/session-menu-2026-10-18.md`). Each row is the logo, the title, and a second line in grey under it. A check marks the target.
+  Send CTA". Its menu lists five sessions under a heading for each repository, then a submenu for each project with all of its sessions. Each row is the logo, the title, and a second line in grey under it. A check marks the target.
 - **The default** is the first of these that exists (`AgentDestination.defaultTarget`):
   1. The thread the Codex app shows, when it was the app in front before Vignette. Vignette reads
      the title of its page through Accessibility and matches it to a thread's name. If it can't,
@@ -163,7 +162,7 @@ the send path after the key is the one Return on Reply went through.
 ## Not now
 
 - **Choosing the session from what the screenshot shows,** such as a page's port leading to the
-  project's folder. `docs/session-auto-select-2026-09-24.md` investigates it and recommends it.
+  project's folder.
 - **Outlining the target pane on screen when you hover Send.** herdr reports a pane's place in
   terminal cells, so this needs the terminal window's frame and its cell size too.
 - **A Codex CLI in a herdr pane as the default.** herdr's focus is only matched against Claude Code

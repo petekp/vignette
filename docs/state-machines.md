@@ -2,14 +2,11 @@
 
 These files map every state machine in the app: the reducers written as one, and the state spread
 over flags, optionals, ids and timers that behaves as one. For each it gives the states, the
-events, the transition table and the invariants, and where each invariant is checked. After the
-machines, [Findings](state-machines/findings.md#findings) lists the invalid states and transitions the code can reach, with
-the evidence for each, and [Issues](state-machines/issues.md#issues) groups the confirmed ones into fixes.
+events, the transition table and the invariants, and where each invariant is checked.
 
 Keep them current. A change that adds a state, an event, a timer or a callback to one of these
-machines updates its section in the same commit. A new finding goes in [Findings](state-machines/findings.md#findings) with
-its evidence and status. A map names a symbol and the file it is in, never a line number, which
-drifts with every edit. The findings and issues cite lines at the commit they name.
+machines updates its section in the same commit. A flaw found and not fixed goes in `docs/TODOS.md`. A map names a symbol and the file it is in, never a line number, which
+drifts with every edit.
 `scripts/check-map-line-numbers.py`, run by `scripts/build.sh --test`, fails a map that cites a line.
 
 ## Terms
@@ -28,18 +25,11 @@ drifts with every edit. The findings and issues cite lines at the commit they na
   is recognised and dropped.
 - **Invariant**: something that holds in every state the machine can reach. Each one names where
   it is checked: a test, a guard in the code, or nothing.
-- **Reachable invalid state**: a state or transition that breaks an invariant, together with a
-  concrete sequence of events that gets there in the shipped code.
-- **Confirmed**: a reachable invalid state with a traced sequence (file and line), and a unit
-  test that fails before the fix. **Plausible**: a traced sequence that no unit test can reach yet,
-  or one with a step that could not be checked. Confirmed findings are fixed under an issue. A
-  plausible finding is fixed only when its Status line says so.
 
 ## How to read a transition table
 
 Rows are states, columns or the second cell are events, and each cell is `next state; effects`.
-`—` means the event changes nothing in that state. A cell marked **(fixed)** names a row a fix
-changed, and the finding that changed it.
+`—` means the event changes nothing in that state.
 
 This file is the index. Each file below is under `docs/state-machines/`; the table says which one holds a machine and which Swift types it maps. A new machine goes in the file for its area, with a row in the table. When no file fits, it gets a new file. A file stays under the size hook's 5,000 tokens, so a file that fills up is split between two machines.
 
@@ -180,6 +170,3 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | NoteCardGroups | `NoteCardGroups` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | RolloutTurns and CodexTurns | `RolloutTurns`, `CodexTurns` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | LiveNotePopover | `LiveNotePopover` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
-
-The findings and the issues they group into are in
-[findings](state-machines/findings.md), [plausible findings](state-machines/plausible-findings-run-to-toolbar.md), [more plausible findings](state-machines/plausible-findings-requests-to-live-ink.md) and [issues](state-machines/issues.md).

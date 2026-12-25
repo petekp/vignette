@@ -68,7 +68,7 @@ Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it
 **Late and concurrent answers**
 
 - Object teardown: `isolated deinit` invalidates the timer, `ModifierChord.swift`.
-- The URL commands `live-ink-chord-down` and `live-ink-chord-up` (debug only, `AppDelegate.swift`) call `chordChanged` directly. The real `ModifierChord` never sees `.began`, so it has no `keyWatch` and nothing ends the inking ([hand-10](plausible-findings-requests-to-live-ink.md#hand-10)).
+- The URL commands `live-ink-chord-down` and `live-ink-chord-up` (debug only, `AppDelegate.swift`) call `chordChanged` directly. The real `ModifierChord` never sees `.began`, so it has no `keyWatch` and nothing ends the inking.
 
 ### LiveKeyTap (explicit)
 
@@ -162,8 +162,8 @@ Derived states:
 | `finishInking` | MenuWait | MenuWait | surfaces kept at `.screenSaver`; the wait opens the field |
 | MenuWait | first `closeMenus` caller | Inking or Settled | waits 50 ms at a time while a press is under way; `LiveMenus.close`, `pinOverMenus`, then `showNote` with the chord held, else `settleInking(opensNote:, takingKeys:)`, with `opensNote` false when the note that was up, or the pin the field waited for, is gone; stops early if `!isOn`; if `!mayInk()` no field opens, and one already up stays on its own pin |
 | MenuWait | second `closeMenus` caller | — | ignored: `isClosing`, or another wait has begun |
-| any inking state | a display is added | unchanged | `inking` was fixed at `startInking`; the tap swallows clicks on the new display ([hand-12](plausible-findings-requests-to-live-ink.md#hand-12)) |
-| MenuWait | `LiveMenus.close` runs | unchanged | Accessibility reads on the main thread ([hand-13](plausible-findings-requests-to-live-ink.md#hand-13)) |
+| any inking state | a display is added | unchanged | `inking` was fixed at `startInking`; the tap swallows clicks on the new display |
+| MenuWait | `LiveMenus.close` runs | unchanged | Accessibility reads on the main thread |
 
 `finishInking` sets `opensNote` to `noteHangsAtPointer || heardWordsForNoPin` with no pin open. With one open it is true when the hold used the note, or when the note is up and no key cut the chord short.
 
@@ -199,8 +199,8 @@ A CGEvent tap, created at the start of inking, that swallows mouse down, drag, u
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | off | `start` (from `LiveInk.startTap`) | on | tap installed |
-| on | mouse event | on | returned nil (swallowed); the left button's press makes `LiveKeyTap` keep the keys after it. This holds for all, including a release whose press the tap never saw; handed to main ([hand-2](plausible-findings-requests-to-live-ink.md#hand-2)) |
-| on | `.tapDisabledByTimeout` | on | re-enabled on the tap thread, logged; a lost mouse-up leaves the press under way ([hand-3](plausible-findings-requests-to-live-ink.md#hand-3)) |
+| on | mouse event | on | returned nil (swallowed); the left button's press makes `LiveKeyTap` keep the keys after it. This holds for all, including a release whose press the tap never saw; handed to main |
+| on | `.tapDisabledByTimeout` | on | re-enabled on the tap thread, logged; a lost mouse-up leaves the press under way |
 | on | `.tapDisabledByUserInput` | on but disabled | logged; on main `stoppedTaking()` and `onTurnedOff`, which sets `tapTakesPresses=false` on the inking overlays (`LiveInk.swift`) so the overlays take presses. `LiveInk.tap` stays non-nil until `stopTap`. |
 | on | `stop()` (from `LiveInk.stopTap` or `deinit`) | off | port taken first |
 

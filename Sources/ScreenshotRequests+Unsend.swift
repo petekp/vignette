@@ -45,6 +45,14 @@ extension ScreenshotRequests {
         store(record, orLog: "pick-not-recorded")
     }
 
+    /// The deadline, in `now`'s clock, and length of a send still in its grace; nil once it was
+    /// handed over, cancelled, or had none.
+    func grace(of request: String) -> SendNotice.Grace? {
+        sendGrace.wait(of: request).map { SendNotice.Grace(deadline: $0.deadline, length: $0.length) }
+    }
+
+    var requestsInGrace: [String] { Array(sendGrace.waiting.keys) }
+
     /// `arrived` reached its session, so the picks of the sends of its screenshot before it are over, and
     /// its own when it was cleared meanwhile. A later send's pick stays.
     func endPicks(before arrived: Record) {

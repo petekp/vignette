@@ -48,13 +48,13 @@ Flies the pieces of a stitch into one new card while the finished image fades in
 | `visible`, `isStack`, `!run.isActive`, 2+ pieces, all in the column | `stitched` | `forming` = pieces + result; pieces removed; result inserted at 0; selection cleared; `focused` cleared if a piece | `flights.converge` |
 | any other | `stitched` | — | refused |
 | converging | converge completion | `forming` minus ids and the result | `showCopied([result.shot], after: copied)` if `stitchGeneration` is unchanged: a stitch with pins shows Copied once its first rendering is done, and none if it failed |
-| converging | `slideOut` | `flights.end` makes each piece answer `dropped` | completion runs a turn later (`TransitionLayer.swift`); the result then comes up as a lone thumbnail through `showCopied` → `show` → `present`, which cancels the slide-out's `slidOut` ([corner-6](plausible-findings-run-to-toolbar.md#corner-6)) |
+| converging | `slideOut` | `flights.end` makes each piece answer `dropped` | completion runs a turn later (`TransitionLayer.swift`); the result then comes up as a lone thumbnail through `showCopied` → `show` → `present`, which cancels the slide-out's `slidOut` |
 
 **Invariants**
 
 - The image is never on screen twice, and a stitch never finishes in silence. Checked by: nothing on the controller side.
-- Neither Cmd+A nor `targetCards()` filters forming cards, so a key can act on the result slot. ([corner-7](plausible-findings-run-to-toolbar.md#corner-7))
-- The destination frame is computed once; a card inserted during the converge moves the slot. ([corner-8](plausible-findings-run-to-toolbar.md#corner-8))
+- Neither Cmd+A nor `targetCards()` filters forming cards, so a key can act on the result slot.
+- The destination frame is computed once; a card inserted during the converge moves the slot.
 
 **Late and concurrent answers**
 
@@ -79,7 +79,7 @@ Inserts a card into the open stack without animating the layout change; the new 
 **Invariants**
 
 - `StackModel.removeOverflow(over:)` drops the oldest card that is not in `outCards`, `forming` or `shown` (a card an agent pointed the person at with `vignette://show`, until it leaves the column, opens or is shown again), and none while a chunk of older cards is being read or once one added a card (`OlderShots.columnLimit`).
-- A dismissal in the same turn as `shiftUp` gets undone by `first`, which un-parks the new card. ([corner-13](plausible-findings-run-to-toolbar.md#corner-13))
+- A dismissal in the same turn as `shiftUp` gets undone by `first`, which un-parks the new card.
 
 **Late and concurrent answers**
 
@@ -179,7 +179,7 @@ One Carbon global hotkey with a hold timer.
 
 **Invariants**
 
-- Only a release event clears `isDown`, so a lost release leaves the shortcut dead until the setting changes. Checked by: nothing. ([corner-12](plausible-findings-run-to-toolbar.md#corner-12))
+- Only a release event clears `isDown`, so a lost release leaves the shortcut dead until the setting changes. Checked by: nothing.
 
 ### ModifierTap and KeyMonitors (implicit)
 
@@ -193,7 +193,7 @@ The double-tap-a-modifier shortcut. `KeyMonitors` installs global and local even
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `flagsChanged` of another modifier | `count = 0` | hold timer kept ([corner-11](plausible-findings-run-to-toolbar.md#corner-11)) |
+| any | `flagsChanged` of another modifier | `count = 0` | hold timer kept |
 | any | this key released | hold timer invalidated | — |
 | any | this key down with `mods == flag` | `count + 1`, or 1 when the last tap was `window` (0.4 s) or more ago | once `count >= taps`: `count = 0`, `action()`, arm the hold timer |
 | any | any `keyDown` or click, global or local | `count = 0`; timer off | — |
@@ -201,7 +201,7 @@ The double-tap-a-modifier shortcut. `KeyMonitors` installs global and local even
 
 **Invariants**
 
-- A hold fires only while the one key is held alone. Checked by: nothing; another modifier does not stop the timer. ([corner-11](plausible-findings-run-to-toolbar.md#corner-11))
+- A hold fires only while the one key is held alone. Checked by: nothing; another modifier does not stop the timer.
 
 **Late and concurrent answers**
 

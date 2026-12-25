@@ -24,7 +24,7 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 | any | `.show` | — | `onAnnotatorShow`; a lone card alone in the corner leaves the panel |
 | any | `.park` | `parkedMarks = annotatorMarks()` | `onAnnotatorHide` then `send(.parked(opening))` |
 | any | `.abandon` | `parkedMarks` set | `onAnnotatorAbandon` |
-| any | `.returnCard` | card home, or off the screen for a lone thumbnail with no notice to show (`leavesAtOnce`) | needs `sessionCard.key == opening.key`; re-inserts the card when the panel lacks it (`returnCard`) ([run-3](findings.md#run-3)) |
+| any | `.returnCard` | card home, or off the screen for a lone thumbnail with no notice to show (`leavesAtOnce`) | needs `sessionCard.key == opening.key`; re-inserts the card when the panel lacks it (`returnCard`) |
 | any | `.hideAnnotator` | `parkedMarks = nil` | with `leavingWithColumn` naming the card and the stack not visible, flies the image to its slot's place off the screen; otherwise ends the flight; clears `leavingWithColumn` |
 | any | `.endRun` | `sessionCard = nil` | `dim.hide()` |
 | any | `.landed`, `.liftFlight` | — | each needs `sessionCard` |
@@ -43,7 +43,7 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 - `flightPress.ended` for an image no longer in the editor.
 - `perform(.park)` sends by opening id, so the reducer drops a late `parked`.
 - A rename updates `sessionCard` before `send(.renamed)`, so `returnCard`'s key compare holds.
-- `annotate(_:from:)` calls `startAnnotating` after the capture's decode with no check that anything changed, and `captureOrigin` survives an ignored annotate until the next `prepare` of that key or the next `startAnnotating` ([run-7](plausible-findings-run-to-toolbar.md#run-7)).
+- `annotate(_:from:)` calls `startAnnotating` after the capture's decode with no check that anything changed, and `captureOrigin` survives an ignored annotate until the next `prepare` of that key or the next `startAnnotating`.
 
 ### AnnotationController session (implicit)
 
@@ -78,7 +78,7 @@ Phases, derived:
 | any | `hide(then:)` | Hiding (zoomed or re-fitting) or Removing | `current = nil`, `park()`, `fitBeforeHide`, then `hideWindows` and `then()` |
 | `current != nil` | `abandon` | Removing | `zoom.reduce(.close)`, `current = nil`, `park()`, `hideWindows()` |
 | `current != nil` and `opened == opening` | `renamed` | — | re-keys `current` |
-| Hiding | `renamed` | — (ignored; `opened` keeps the old key, so the flight home loses the title, `takeTitle(of:)`) ([run-8](plausible-findings-run-to-toolbar.md#run-8)) | — |
+| Hiding | `renamed` | — (ignored; `opened` keeps the old key, so the flight home loses the title, `takeTitle(of:)`) | — |
 | any | `landed` | — | `run(.landed)` on the zoom, `editor.openFirstPin()`, sets the shadow, `revealTitle(.landed)`; not guarded by opening or `current` |
 
 **Invariants**
