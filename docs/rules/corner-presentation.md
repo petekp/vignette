@@ -36,8 +36,8 @@ keys. The rest of the stack is in `stack.md`.
   closes it.
 
   While a card is in the annotator the panel gives up the keys so typing reaches the editor. It
-  gives them up at `editorOpened`, which `perform(.prepare)` sends right after the annotator's
-  window has taken them, so the keys pass from one to the other instead of being nobody's for the
+  gives them up at `editorOpened`, which the controller sends after the run's first `prepare`, once the
+  annotator's window has taken them, so the keys pass from one to the other instead of being nobody's for the
   length of the flight. `RunEnding` says how the run ended, and so where the keys go next. The
   shortcut keeps them for the stack. Any other hand sends the focus back, and a stack takes the
   keys again when the card lands.

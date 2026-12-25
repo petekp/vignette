@@ -9,8 +9,8 @@ final class ClaudeDriver: ResponderDriver {
     let client = AgentClient.claude
     let name = "Claude"
 
-    /// The prompt cache's lifetime. Asks come less than a minute apart, and a 5-minute cache write
-    /// costs 1.25 times plain input where a 1-hour one costs 2 (docs/live-ink-ask-cost-2026-10-06.md).
+    /// The prompt cache's lifetime. A 5-minute cache write costs 1.25 times plain input where a
+    /// 1-hour one costs 2.
     static let promptCacheTTL = "5m"
     /// The only tool the process may have: the one `--json-schema` adds to carry the answer.
     static let allowedTools: Set<String> = ["StructuredOutput"]
@@ -30,8 +30,6 @@ final class ClaudeDriver: ResponderDriver {
     /// the turn's own.
     private var totalCost = 0.0
 
-    /// `binary` finds `claude`. In a test launch it is only what `VIGNETTE_CLAUDE` names, since any
-    /// other found on the Mac runs on the person's own account.
     init(binary: @escaping @Sendable () -> String? = { ClaudeDriver.findBinary() }) {
         self.binary = binary
     }
@@ -39,7 +37,8 @@ final class ClaudeDriver: ResponderDriver {
     /// A note offers Claude even when it is not installed, to say so.
     static let alwaysOffered = true
 
-    /// The `claude` that answers live ink. In a test launch it is only what `VIGNETTE_CLAUDE` names.
+    /// The `claude` that answers live ink. In a test launch it is only what `VIGNETTE_CLAUDE` names,
+    /// since any other found on the Mac runs on the person's own account.
     nonisolated static func findBinary() -> String? {
         PluginHost.binary(for: .claude, environment: AgentPlugin.appEnvironment)
     }
@@ -61,8 +60,6 @@ final class ClaudeDriver: ResponderDriver {
     /// How long `claude auth status` may take before the check counts as ready.
     nonisolated static let authStatusLimit: TimeInterval = 10
 
-    /// The answer of `claude auth status --json`. A check that does not answer within
-    /// `authStatusLimit` stops the process and counts as ready.
     nonisolated private static func authStatus(binary: String) -> LiveResponder.Availability {
         guard let run = Subprocess.run(binary, ["auth", "status", "--json"], timeout: authStatusLimit, includingErrors: false) else {
             Log.write("[live-ink] responder check could not run \(binary)")
@@ -84,7 +81,7 @@ final class ClaudeDriver: ResponderDriver {
             "--json-schema", LiveAnswer.schema,
             // The person's hooks, plugins, MCP servers and instructions stay out, and so do all tools:
             // started plainly, the process registered itself as a session in Vignette's inbox and
-            // could read files (docs/live-ink-step2-spike-2026-10-04.md).
+            // could read files.
             "--safe-mode", "--tools", "",
             "--system-prompt", LiveResponder.systemPrompt,
             "--no-session-persistence",

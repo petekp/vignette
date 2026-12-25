@@ -28,8 +28,7 @@ func number(_ index: Int, _ fallback: Double? = nil) -> Double {
     return value
 }
 
-/// Every frame of the movie in time order, as a CIImage and its time. The frames are read one at a
-/// time, so a long recording never sits in memory.
+/// The frames are read one at a time, so a long recording never sits in memory.
 func frames(of path: String, from start: Double = 0, to end: Double = .infinity, _ body: (CIImage, Double) -> Void) {
     let asset = AVURLAsset(url: URL(fileURLWithPath: path))
     // The synchronous accessor, deprecated for the async one, keeps this a plain command line tool.

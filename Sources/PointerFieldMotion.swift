@@ -19,7 +19,6 @@ struct PointerFieldMotion {
     /// How loud the person's voice has been lately, 0 to 1, while live ink listens; it rises within
     /// about 0.1 s of a sound and settles over about 0.45 s once the sound stops.
     private(set) var voice: CGFloat = 0
-    /// The last level heard, and when.
     private var heard: (level: CGFloat, at: CFTimeInterval)?
     /// Its colour, 0 the ice and 1 the deep blue, eased toward the one that stands out under the pointer.
     private(set) var deepness: CGFloat = 0
@@ -46,15 +45,12 @@ struct PointerFieldMotion {
         last = now
     }
 
-    /// The input's level, 0 to 1, heard at `time`.
     mutating func hear(_ level: CGFloat, at time: CFTimeInterval) {
         heard = (min(max(level, 0), 1), time)
     }
 
     /// Moves the ring on to `now`, with the pointer at `pointer`, the button down there or not, and
-    /// the deep blue standing out more there or not, and answers whether anything drawn changed. It
-    /// follows the pointer over `liveInkFieldFollow`, springs to its size, smaller while pressed, over
-    /// `liveInkFieldFade`, and eases to its colour over `colourSettling`.
+    /// the deep blue standing out more there or not, and answers whether anything drawn changed.
     mutating func step(to now: CFTimeInterval, pointer: CGPoint, pressed: Bool, deep: Bool = false, ui: UITweaks,
                        colourSettling: CFTimeInterval = 0.3) -> Bool {
         let dt = now - last
@@ -65,13 +61,11 @@ struct PointerFieldMotion {
         lastPointer = pointer
         let speed = dt > 0 ? travelled / CGFloat(dt) : 0
         let wanted = min(speed / Self.fastSpeed, 1)
-        // Quick to rise, slower to settle, so a flick lights it and it dims after: time constants of
-        // 0.05 s and 0.2 s, three of which reach the 0.15 s and 0.6 s above.
+        // Quick to rise, slower to settle, so a flick lights it and it dims after.
         let rate: CGFloat = wanted > energy ? 1 / 0.05 : 1 / 0.2
         energy += (wanted - energy) * min(CGFloat(dt) * rate, 1)
         if wanted == 0, energy < 0.002 { energy = 0 }
-        // The same shape for the voice, a little quicker, so the light keeps time with the syllables:
-        // time constants of 0.03 s and 0.15 s.
+        // The same shape for the voice, a little quicker, so the light keeps time with the syllables.
         let loud = heard.map { now - $0.at <= Self.heardFor ? $0.level : 0 } ?? 0
         let voiceRate: CGFloat = loud > voice ? 1 / 0.03 : 1 / 0.15
         voice += (loud - voice) * min(CGFloat(dt) * voiceRate, 1)

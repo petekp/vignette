@@ -12,8 +12,8 @@ from steps import push, start
 def launch(app):
     """A test launch comes up on its scratch files and reaches nothing of the person's.
 
-    It starts no outside tool, registers no login item, runs no updater, answers every command it
-    lists, and answers a bad file with an error line."""
+    It starts no outside tool, registers no login item, runs no updater, lists its commands in
+    `help`, and answers a bad file with an error line."""
     start(app)
     app.wait_log('[tools] test launch: codex=none claude=none herdr-app=none hc=none agy=none agentapi=none '
                  'antigravity-home=none', 0)
@@ -84,7 +84,6 @@ def settings_repair(app):
     if not os.path.exists(app.settings + '.invalid'):
         raise Failed('the file that does not parse was not set aside')
     app.report.step('the file that does not parse was set aside')
-    # A file replaced with defaults runs setup again; that window is this launch's to close.
     app.stop()
 
 
@@ -100,7 +99,6 @@ def apple_thumbnail(app):
 def first_launch(app):
     """A first launch shows setup and turns Apple's thumbnail off. Quitting during setup puts the
     thumbnail back and leaves setup to show again at the next launch."""
-    # No settings file: this is a first launch. Only Apple's location and the update checks are set.
     app.defaults(f"{app.copy['bundle']}.screencapture", 'location', app.watch)
     app.defaults(app.copy['bundle'], 'SUEnableAutomaticChecks', '-bool', 'false')
     offset = app.log_size()

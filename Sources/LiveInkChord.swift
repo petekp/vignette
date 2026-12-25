@@ -1,6 +1,6 @@
 import AppKit
 
-/// The two modifiers that hold live ink on (decision 7 in docs/live-ink-release-plan-2026-10-24.md).
+/// The two modifiers that hold live ink on.
 /// ⌃⌥ is the default. VoiceOver also uses ⌃⌥, and some window managers do, so a person can choose
 /// another pair.
 enum LiveInkChord: String, CaseIterable {
@@ -22,7 +22,6 @@ enum LiveInkChord: String, CaseIterable {
         }
     }
 
-    /// The pair as the keys read on the menu bar, such as "⌃⌥".
     var glyphs: String { HotKeySpec.modifierGlyphs(HotKeySpec.carbonModifiers(flags)) }
 
     /// The pair's keys in the order macOS writes them, each with its glyph and its name for VoiceOver.

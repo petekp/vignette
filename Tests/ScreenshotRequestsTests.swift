@@ -8,17 +8,12 @@ final class ScreenshotRequestsTests: XCTestCase {
     private var root: URL!
     private var folder: URL!
     private var requests: ScreenshotRequests!
-    /// The marks added to a drawing, and whether writing it fails.
     private var added: [[AgentMark]] = []
     private var addFails = false
     private var presented: [URL] = []
-    /// The requests whose reply could not be made a card.
     private var replyFailures: [String] = []
     private var replyFailureSources: [ScreenshotKey] = []
-    /// Set to hold the answer: the completion lands here instead of being called, which is what a
-    /// real installation does before its completion reaches the request owner.
     private var heldAdd: ((Drawings.Failure?) -> Void)?
-    /// The attempt id `stageReply` last wrote, for a test that needs to read back its receipt.
     private var firstAttemptID = ""
 
     override func setUpWithError() throws {
@@ -63,7 +58,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         NSBitmapImageRep(data: png(side))!.representation(using: .jpeg, properties: [:])!
     }
 
-    /// A stored request with no connection behind it, so nothing is submitted anywhere.
     private func makeRequest() throws -> ScreenshotRequests.Record {
         requests.reconcile(try inventory(in: folder))
         return try requests.send(png: png(), source: folder.appendingPathComponent("Screenshot.png").screenshotKey,
@@ -85,7 +79,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         return try decoded(url)
     }
 
-    /// Writes a bundle and an attempt the way the helper does, and returns the envelope.
     @discardableResult
     private func stageReply(_ record: ScreenshotRequests.Record, replyID: String = UUID().uuidString.lowercased(),
                             attemptID: String = UUID().uuidString.lowercased(), secret: String? = nil,
@@ -201,7 +194,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(ScreenshotRequests.requestLine(record: record, root: root, instructions: ""), "From the user: [From Vignette: \"\(image)\".]")
     }
 
-    /// The field takes line breaks from a paste or Option+Return; the line cannot hold them.
     func testAMessageJoinsTheLineAsOneLineAndABlankOneIsNone() {
         let model = AnnotatorToolbar.Model()
         model.message = "  Make this bigger\nand bluer\r\n\tplease  "
@@ -212,16 +204,11 @@ final class ScreenshotRequestsTests: XCTestCase {
 
     // MARK: Acceptance
 
-    /// An answer to live ink becomes live ink's own result card, and the reply makes no file; one
-    /// whose window cannot be captured, or that comes after a relaunch, still reaches the person as a
-    /// card on the request's picture. Either way the receipt is written again once it is drawn,
-    /// naming the marks that were not.
     func testAnAnswerBecomesLiveInksResultOrElseACard() throws {
         var shown: [LiveAnswer] = []
         var drawsLive = true
         requests.callbacks.presentLive = { _, answer, done in
             shown.append(answer)
-            // The words of the first mark are not on the window.
             done(drawsLive ? [0] : nil)
         }
         let answer = #"{"say":"Moved the dates under the title.","marks":[{"kind":"circle","words":"October 12","label":"moved"},{"kind":"arrow","box":[0.1,0.2,0.3,0.1]}]}"#
@@ -246,13 +233,10 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(presented.count, 1)
         let marks = try XCTUnwrap(added.last)
         XCTAssertEqual(marks.first?.text, "Moved the dates under the title.")
-        // The words-only mark has nothing to find on the request's picture; the boxed arrow points at its box.
         XCTAssertEqual(marks.map(\.type), [.text, .arrow])
         XCTAssertEqual(receipt(card, cardAttempt)?.notDrawn, [0])
     }
 
-    /// The skill's helper is `ReplyCommand`. What it writes has to be what this side accepts, and a
-    /// retry of the same bundle has to be acknowledged without a second card.
     func testAReplyTheCommandPreparesIsAcceptedAndItsRetryMakesNoSecondCard() throws {
         let record = try makeRequest()
         let ticketFile = ReplyProtocol.requestDirectory(root: root, requestID: record.id).appendingPathComponent("ticket.json")
@@ -280,8 +264,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual((requests.stateJSON["replies"] as? [[String: Any]])?.count, 1)
     }
 
-    /// The command sends the agent's picture as a PNG whatever it was, and with it an empty marks
-    /// list, which is what the app accepts.
     func testAPictureTheCommandSendsIsAPNGTheAppAccepts() throws {
         let record = try makeRequest()
         let ticketFile = ReplyProtocol.requestDirectory(root: root, requestID: record.id).appendingPathComponent("ticket.json")
@@ -300,8 +282,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertTrue(ReplyProtocol.isPNG(try Data(contentsOf: published)))
     }
 
-    /// A reply is published as `Agent reply <id>.png`, so a picture in any other format is refused
-    /// rather than published under a name that says it is a PNG.
     func testAReplyPictureThatIsNotAPNGIsRefused() throws {
         let record = try makeRequest()
         let attemptID = UUID().uuidString.lowercased()
@@ -310,8 +290,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertTrue(presented.isEmpty)
     }
 
-    /// The attempt names its bundle's digest, so bytes changed after the helper checked them are
-    /// refused rather than shown as what the agent sent.
     func testABundleChangedAfterItsAttemptWasWrittenIsRefused() throws {
         let record = try makeRequest()
         let replyID = UUID().uuidString.lowercased(), attemptID = UUID().uuidString.lowercased()
@@ -349,7 +327,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         let record = try makeRequest()
         let envelope = try stageReply(record)
         requests.run(clear: record.id)
-        // Clearing removed the submissions, so stage another under a request id that does not exist.
         let missing = "cccccccc-0000-4000-8000-000000000001"
         let directory = ReplyProtocol.submissionDirectory(root: root, requestID: missing, replyID: "dddddddd-0000-4000-8000-000000000001")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -432,7 +409,7 @@ final class ScreenshotRequestsTests: XCTestCase {
     }
 
     func testALaunchPublishesTheRepliesStillWaitingOnce() throws {
-        heldAdd = { _ in }             // the import stops before publication, as a quit would leave it
+        heldAdd = { _ in }
         let record = try makeRequest()
         try requests.receiveReply(envelope: stageReply(record, title: "Checkout"))
         let id = try replyID(in: record)
@@ -503,7 +480,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         return (record, source)
     }
 
-    /// Gives `requests` a recording connection and a clock and timers the test runs by hand.
     private func holdSends(events: GraceEvents) -> (connection: RecordingConnection, clock: GraceClock) {
         let connection = RecordingConnection(events: events)
         let clock = GraceClock()
@@ -516,8 +492,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         return (connection, clock)
     }
 
-    /// Waits long enough for a submission the last step started on another queue to reach the client,
-    /// and fails if one did: reading `lines` straight away would pass whenever the submit is still on its way.
     private func assertNothingSent(to connection: RecordingConnection, file: StaticString = #filePath, line: UInt = #line) async {
         let arrived = expectation(description: "a line reached the client")
         arrived.isInverted = true
@@ -527,7 +501,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(connection.lines, [], "a line reached the client", file: file, line: line)
     }
 
-    /// A changed or lost line, or the client asked before the card was told, is a send that went wrong.
     func testTheLineWaitsForTheGraceThenGoesUnchanged() async throws {
         let events = GraceEvents()
         let (connection, clock) = holdSends(events: events)
@@ -551,7 +524,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(requests.sendHistory().keys.sorted(), ["s"], "a handed-over request is send history")
     }
 
-    /// A send cancelled in its grace that still reached the agent, or deleted the screenshot, is the failure to catch.
     func testDontSendClearsTheRequestAndNothingIsEverSent() async throws {
         let events = GraceEvents()
         let (connection, clock) = holdSends(events: events)
@@ -572,7 +544,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(receipt(record, attempt)?.errorCode, "request-closed")
     }
 
-    /// Cancelling after the line went must not clear a request the agent already has.
     func testDontSendAfterTheLineWentChangesNothing() async throws {
         let events = GraceEvents()
         let (_, clock) = holdSends(events: events)
@@ -587,7 +558,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(try stored(record).status, .submitted)
     }
 
-    /// Cancelling one screenshot's send must leave another screenshot's to go at its deadline.
     func testSendsOfTwoScreenshotsAreCancelledApart() async throws {
         let events = GraceEvents()
         let (connection, clock) = holdSends(events: events)
@@ -603,7 +573,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertTrue(connection.lines[0].contains(second.id))
     }
 
-    /// A request cleared by id or by the admission limit must not be sent when its timer runs.
     func testClearingAWaitingRequestStopsItsSend() async throws {
         let events = GraceEvents()
         let (connection, clock) = holdSends(events: events)
@@ -615,7 +584,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         await assertNothingSent(to: connection)
     }
 
-    /// A timer that runs early must not shorten the grace, and one that runs late must still send once.
     func testATimerThatRunsEarlyArmsAgainForWhatIsLeft() async throws {
         let events = GraceEvents()
         let (connection, clock) = holdSends(events: events)
@@ -632,7 +600,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(connection.lines.count, 1)
     }
 
-    /// A session that ended during the grace is the existing failure, told after the grace and not before.
     func testAnAnswerThatFailsAfterTheGraceReachesTheCard() async throws {
         let events = GraceEvents()
         let (connection, clock) = holdSends(events: events)
@@ -650,7 +617,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertNotEqual(try stored(record).status, .prepared)
     }
 
-    /// Deleting the card is a way of not sending it: a file that left the folder cancels its waiting send.
     func testAFileThatLeavesTheFolderCancelsItsWaitingSend() async throws {
         let events = GraceEvents()
         let (connection, clock) = holdSends(events: events)
@@ -673,7 +639,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(requests.unsend(file: renamed).map(\.id), [record.id])
     }
 
-    /// A quit or crash during the grace takes the line from memory: the request must not stay prepared for good.
     func testARequestStillPreparedAtLaunchIsClearedBecauseItsLineIsGone() throws {
         let events = GraceEvents()
         _ = holdSends(events: events)
@@ -687,8 +652,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: image.path))
     }
 
-    /// A line handed to a client that has not answered yet may arrive: a launch must not clear its request
-    /// as one whose line never went, or the image the line names is deleted under the agent.
     func testALaunchLeavesALineTheClientHasNotAnsweredAlone() throws {
         let slow = HeldSubmission()
         requests = ScreenshotRequests(root: root, connections: [.claude: slow])
@@ -702,7 +665,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: image.path), "the image the line names stays")
     }
 
-    /// A client that answers after quit's wait must not hold the quit up, and its late answer must not crash.
     func testQuitDoesNotWaitLongerThanItsLimitForASlowClient() throws {
         let slow = HeldSubmission()
         let clock = GraceClock()
@@ -712,7 +674,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         let started = Date()
         requests.releaseHeld(waitingUpTo: 0.05)
         XCTAssertLessThan(Date().timeIntervalSince(started), 2)
-        // The line may have arrived, so the next launch must not clear it as one that never went.
         XCTAssertEqual(try stored(record).status, .uncertain)
         slow.resume.signal()
         let reopened = ScreenshotRequests(root: root)
@@ -722,7 +683,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: image.path), "the image the line names stays")
     }
 
-    /// Quitting is not a retraction: the waiting line goes once, and the cards the callbacks tell are going too.
     func testQuitHandsAWaitingSendOverOnceWithoutTouchingCards() async throws {
         let events = GraceEvents()
         let (connection, clock) = holdSends(events: events)
@@ -733,7 +693,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(try stored(record).status, .submitted)
         clock.time += 3
         clock.fire()
-        // A callback queued for the main thread runs before this one does.
         let drained = expectation(description: "main queue drained")
         DispatchQueue.main.async { drained.fulfill() }
         await fulfillment(of: [drained], timeout: 3)
@@ -741,8 +700,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(events.all, ["submit"])
     }
 
-    /// A newer launch loads while the older copy is still handing its waiting lines over as it quits.
-    /// Clearing the request then deletes the image the line names.
     func testALaunchReplacingACopyLeavesItsWaitingSendsAlone() throws {
         let events = GraceEvents()
         let (connection, _) = holdSends(events: events)
@@ -878,7 +835,7 @@ final class ScreenshotRequestsTests: XCTestCase {
     }
 
     func testClearingStopsNewRepliesAndCancelsUnpublishedImports() throws {
-        heldAdd = { _ in }             // the import stays unpublished
+        heldAdd = { _ in }
         let record = try makeRequest()
         try requests.receiveReply(envelope: stageReply(record))
         requests.run(clear: record.id)
@@ -891,8 +848,6 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(self.receipt(record, attemptID)?.errorCode, "request-closed")
     }
 
-    /// Pruning deletes a request's folder, and with it the record of every reply to it. A reply still
-    /// in the watch folder is shown only by its record, so that request outlasts the week.
     func testPruningKeepsARequestWhoseReplyIsStillACard() throws {
         let answered = try makeRequest()
         try requests.receiveReply(envelope: stageReply(answered))
@@ -1050,9 +1005,6 @@ final class ScreenshotRequestsTests: XCTestCase {
 
     // MARK: What the review found
 
-    /// A reply that carries its own picture is the first thing written under `payloads/`, and
-    /// `Data.write` creates no directory. Every such reply was refused `store-failed` until the
-    /// request had already taken a marks-only one.
     func testTheFirstReplyToARequestMayCarryItsOwnImage() throws {
         let record = try makeRequest()
         let attemptID = UUID().uuidString.lowercased()
@@ -1063,18 +1015,14 @@ final class ScreenshotRequestsTests: XCTestCase {
         let id = try replyID(in: record)
         let published = folder.appendingPathComponent(ReplyProtocol.replyFileName(id))
         XCTAssertTrue(FileManager.default.fileExists(atPath: published.path))
-        // The reply's own picture, not the one that was sent out.
         XCTAssertEqual(try Data(contentsOf: published), png(6))
     }
 
-    /// `addMarks` answers later, once its colour sample is made. A clear in that window cancels the
-    /// import, and the answer arriving afterwards must not publish it anyway. The clear takes the
-    /// file back, so the real answer is a failure, and that must not turn the cancellation into one.
     func testAClearWhileMarksAreAddedCancelsTheImportInsteadOfPublishingIt() throws {
         let gone = Drawings.Failure(code: .unreadableImage, description: "the file is gone")
         for outcome in [nil, gone] {
             let record = try makeRequest()
-            heldAdd = { _ in }             // hold the next add's answer
+            heldAdd = { _ in }
             requests.receiveReply(envelope: try stageReply(record))
             let id = try replyID(in: record)
             let published = folder.appendingPathComponent(ReplyProtocol.replyFileName(id))
@@ -1093,16 +1041,12 @@ final class ScreenshotRequestsTests: XCTestCase {
         }
     }
 
-    /// A reply id is answered from its record. The record has to belong to the request the attempt
-    /// names, or a ticket for one request answers for a reply accepted under another.
     func testAReplyIdFromAnotherRequestIsRefused() throws {
         let first = try makeRequest()
         let shared = UUID().uuidString.lowercased()
         requests.receiveReply(envelope: try stageReply(first, replyID: shared))
         let accepted = try XCTUnwrap(receipt(first, firstAttemptID))
 
-        // A ticket holder for another request, naming the first reply's id and its digest. Both are
-        // readable from the store; the bundle is never reached, so copying it is not required.
         let second = try makeRequest()
         let attemptID = UUID().uuidString.lowercased()
         let directory = ReplyProtocol.submissionDirectory(root: root, requestID: second.id, replyID: shared)
@@ -1116,23 +1060,17 @@ final class ScreenshotRequestsTests: XCTestCase {
         XCTAssertEqual(receipt(second, attemptID)?.errorCode, "conflicting-reply")
     }
 
-    /// The attempt id names the receipt and an unauthorized caller chooses it. It may leave a
-    /// refusal where there is none; it may not replace the answer a genuine attempt is waiting for.
     func testAnUnauthorizedReplyCannotOverwriteAnExistingReceipt() throws {
         let record = try makeRequest()
         let replyID = UUID().uuidString.lowercased(), attemptID = UUID().uuidString.lowercased()
         requests.receiveReply(envelope: try stageReply(record, replyID: replyID, attemptID: attemptID))
         XCTAssertEqual(receipt(record, attemptID)?.acceptance, .accepted)
 
-        // The same attempt id again, with the wrong secret.
         requests.receiveReply(envelope: try stageReply(record, replyID: UUID().uuidString.lowercased(),
                                                        attemptID: attemptID, secret: "not-the-secret"))
         XCTAssertEqual(receipt(record, attemptID)?.acceptance, .accepted, "the genuine answer stands")
     }
 
-    /// An envelope reached through a symbolic link in place of `submissions/<replyId>` resolves to
-    /// the same real file on both sides of a fully resolved comparison. The root is resolved; what
-    /// is below it must be real.
     func testAnEnvelopeUnderALinkedSubmissionDirectoryIsRefused() throws {
         let record = try makeRequest()
         let replyID = UUID().uuidString.lowercased(), attemptID = UUID().uuidString.lowercased()
@@ -1155,7 +1093,6 @@ private final class HeldSubmission: AgentConnection, @unchecked Sendable {
     private let lock = NSLock()
     private var answer: SubmissionOutcome = .accepted(detail: "")
 
-    /// What the next submission answers once resumed.
     var outcome: SubmissionOutcome {
         get { lock.lock(); defer { lock.unlock() }; return answer }
         set { lock.lock(); answer = newValue; lock.unlock() }
@@ -1169,7 +1106,6 @@ private final class HeldSubmission: AgentConnection, @unchecked Sendable {
     }
 }
 
-/// What happened, in order, from callbacks on the main thread and connections on another.
 final class GraceEvents: @unchecked Sendable {
     private let lock = NSLock()
     private var events: [String] = []
@@ -1177,7 +1113,6 @@ final class GraceEvents: @unchecked Sendable {
     var all: [String] { lock.lock(); defer { lock.unlock() }; return events }
 }
 
-/// The clock and the timers a grace period runs on, moved by hand.
 final class GraceClock {
     var time: TimeInterval = 1000
     var timers: [@MainActor @Sendable () -> Void] = []
@@ -1196,7 +1131,6 @@ private final class RecordingConnection: AgentConnection, @unchecked Sendable {
     private var sent: [String] = []
     private var answer: SubmissionOutcome = .accepted(detail: "")
 
-    /// What the next submission answers.
     var outcome: SubmissionOutcome {
         get { lock.lock(); defer { lock.unlock() }; return answer }
         set { lock.lock(); answer = newValue; lock.unlock() }
@@ -1205,7 +1139,6 @@ private final class RecordingConnection: AgentConnection, @unchecked Sendable {
     init(events: GraceEvents) { self.events = events }
 
     private var arrived: (@Sendable () -> Void)?
-    /// Called on the submitting queue for each line, so a test can wait for one that may be on its way.
     var onSubmit: (@Sendable () -> Void)? {
         get { lock.lock(); defer { lock.unlock() }; return arrived }
         set { lock.lock(); arrived = newValue; lock.unlock() }

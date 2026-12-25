@@ -98,7 +98,6 @@ final class CommandsTests: XCTestCase {
                        [AgentMark(type: .arrow, x: 0.5, y: 0.5, x2: 0.7, y2: 0.6)])
         XCTAssertEqual(try AgentMark.parse(#"[{"type":"text","x":0.1,"y":0.8,"text":"Header should not scroll"}]"#),
                        [AgentMark(type: .text, x: 0.1, y: 0.8, text: "Header should not scroll")])
-        // A text mark may name the box its words wrap in; without one it takes the room to the edge.
         XCTAssertEqual(try AgentMark.parse(#"[{"type":"text","x":0.1,"y":0.8,"w":0.4,"text":"Header should not scroll"}]"#),
                        [AgentMark(type: .text, x: 0.1, y: 0.8, w: 0.4, text: "Header should not scroll")])
         XCTAssertEqual(try AgentMark.parse(#"[{"type":"rectangle","x":0,"y":1,"w":1,"h":0.5,"color":"light-blue"}]"#),
@@ -204,8 +203,6 @@ final class CommandsTests: XCTestCase {
         XCTAssertEqual(lines.count, Commands.fixed.count + Config.actions.count)
     }
 
-    /// A script cancels a send only by this URL, so it must be in the list `help` prints, say what it does,
-    /// and sit in no strip row or key where a card's own button is the only other way to it.
     func testUnsendIsListedWithItsHelpAndHasNoKeyOrStripRow() throws {
         let line = try XCTUnwrap(Commands.helpLines().first { $0.hasPrefix("unsend:") })
         XCTAssertTrue(line.contains("grace period"), line)
@@ -215,8 +212,6 @@ final class CommandsTests: XCTestCase {
         XCTAssertEqual(CommandError.nothingToUnsend.rawValue, "nothing-to-unsend")
     }
 
-    /// A recording in the selection turns off everything that only works on images, rather than
-    /// running it on the part it can take, and Return opens a recording where it draws on an image.
     func testActionsRunOnlyOnKindsTheyTake() {
         let image = Screenshot(key: "/tmp/Screenshot 1.png")
         let recording = Screenshot(key: "/tmp/Screenshot 2.MOV")
@@ -240,7 +235,6 @@ final class CommandsTests: XCTestCase {
             XCTAssertNil(Config.action(id: id)?.unavailableReason(for: [image, recording]), id)
         }
 
-        // Draw and Open are one row, which shows the one that can run.
         let row = Config.stripRows.first { $0.contains { $0.id == "annotate" } } ?? []
         XCTAssertEqual(row.map(\.id), ["annotate", "open"])
         XCTAssertEqual(Config.stripAction(in: row, for: [recording]).id, "open")

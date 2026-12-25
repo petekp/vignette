@@ -1,6 +1,6 @@
 # Requests, replies and the screenshots folder: requests and replies
 
-A request is one Send of a drawing to an agent session, and a reply is the drawing the agent sends back. This area covers the request record, the grace wait before the line leaves, the reply import that turns a reply into a card, and the folder bookkeeping (watcher, writes, caches) that keeps cards, drawings and requests in step with the files on disk. No random-sequence test exists in this area: every test is a table or a hand-written sequence.
+A request is one Send of a drawing to an agent session, and a reply is the drawing the agent sends back. This area covers the request record, the grace wait before the line leaves, the reply import that turns a reply into a card, and the folder bookkeeping (watcher, writes, caches) that keeps cards, drawings and requests in step with the files on disk.
 
 Terms used below. A request's **line** is the text Vignette submits to the agent client. The **grace** is the wait of `ui.sendGraceSeconds` between Send and the line leaving. A **receipt** is the file the reply helper polls for the app's answer to one reply attempt. An **inventory** is one folder listing with the time it was observed (`observedAt`).
 
@@ -21,15 +21,14 @@ The durable record of one send. `ScreenshotRequests` writes it; the client's ans
 | `prepared`, `uncertain` | outcome accepted or queued (`recordOutcome`, via `finishSubmission` or `releaseHeld`) | `submitted` | `delivered` called |
 | `prepared`, `uncertain` | outcome uncertain | `uncertain` | `delivered` called |
 | `prepared`, `uncertain` | outcome not submitted or destination changed | `failed` | `delivered` called |
-| `submitted` | outcome uncertain or failed | `uncertain` or `failed` (downgrade, not guarded) | `delivered` called |
-| `failed` | outcome accepted, uncertain, failed | `submitted`, `uncertain`, `failed` | `delivered` called |
-| any but `cleared` | `clear(_:)`: `run(clear:)`, the 50-request admission, `load` of a `prepared` record, `.discard` | `cleared` | see [Clearing and cleanup](screenshots-folder.md#clearing-and-cleanup-implicit) |
+| `submitted` | the queue watch finds its thread gone (`looked`, `.threadGone`) | `failed` (downgrade; `recordOutcome` guards only `cleared`) | `laterAnswer` and `queueChanged` |
+| any but `cleared` | `clear(_:)`: `run(clear:)`, the 50-request admission, `load` of a `prepared` record, `.discard`, a queued line taken out (`.removed`) | `cleared` | see [Clearing and cleanup](screenshots-folder.md#clearing-and-cleanup-implicit) |
 | `cleared` | any outcome | — (status and detail kept) | `delivered` is still called |
 | `cleared` | `clear` again | — | returns true; `cleanup` replays |
 | `uncertain`, `submitted`, `failed`, `cleared` | `run(.submit)` | — (refused) | — |
-| any but `cleared` | `renamed` | same status, new `sourceKey` | record rewritten from the in-memory status ([requests-3](plausible-findings-requests-to-live-ink.md#requests-3)) |
+| any but `cleared`, or `cleared` with a `handPick` | `renamed` | same status, new `sourceKey` | record rewritten from the in-memory status ([requests-3](plausible-findings-requests-to-live-ink.md#requests-3)) |
 
-A failed admission in `send` sets `cleared` with a detail.
+A failed admission in `send` deletes the new request, or sets it `cleared` with a detail when its folder cannot be deleted. `releaseHeld` records its outcomes without calling `delivered`.
 
 **Invariants**
 
@@ -41,13 +40,12 @@ A failed admission in `send` sets `cleared` with a detail.
 
 **Late and concurrent answers**
 
-- Outcome after a clear: status and detail are kept, `delivered` still runs, guard at `ScreenshotRequests.swift`.
-- Quit before the client answers: `handOver` stores `uncertain` first; `releaseHeld` waits up to 2 s.
+- Quit before the client answers: `handOver` stores `uncertain` first; `releaseHeld` waits up to 1.5 s at quit.
 - A launch that replaces a running copy leaves its waiting sends alone (`load(clearingUnsent:)`).
 
 ### SendGrace (explicit)
 
-Owner: `SendGrace.swift`. Tests: `SendGraceTests.testACancelledSendIsDiscardedAndItsTimerDoesNothing`, `testAClearTakesAWaitingSendAndItsTimerDoesNothing`, `testTheLineGoesOnceWhenTheDeadlineComes`, `testATimerThatRunsEarlyArmsAgainForWhatIsLeft`, `testCancellingSeveralDiscardsThemInSendOrder`, `testQuitSubmitsEveryWaitInSendOrderOnce`, `testQuitHandsAWaitingSendOverOnceWithoutTouchingCards`.
+Owner: `SendGrace.swift`. Tests: `SendGraceTests.testACancelledSendIsDiscardedAndItsTimerDoesNothing`, `testAClearTakesAWaitingSendAndItsTimerDoesNothing`, `testTheLineGoesOnceWhenTheDeadlineComes`, `testATimerThatRunsEarlyArmsAgainForWhatIsLeft`, `testCancellingSeveralDiscardsThemInSendOrder`, `testQuitSubmitsEveryWaitInSendOrderOnce`, `ScreenshotRequestsTests.testQuitHandsAWaitingSendOverOnceWithoutTouchingCards`.
 
 A pure reducer that holds each send's line until its deadline. `ScreenshotRequests.run(_:)` feeds it events and runs its effects.
 
@@ -76,12 +74,10 @@ How `ScreenshotRequests.run` treats effects: `.arm` schedules a timer; `.submit`
 - A cancel takes every waiting send of the file, in send order. Checked by: `testCancellingSeveralDiscardsThemInSendOrder`.
 - Quit hands every wait over once, in order. Checked by: `testQuitSubmitsEveryWaitInSendOrderOnce`.
 - After `.discard` or `.dropped` the record is `cleared`. Checked by: nothing. `clear` sends `.cleared` before its write, and `defer { run(stopped) }` runs even if the write throws (comment, pinned by `testClearWriteFailureKeepsStateAndOwnedFiles`). A failed clear still stops the wait and tells the card "cancelled" while the record stays `prepared`.
-- A deleted file cancels its waiting send, a removal held back by `FolderWrites` included (**fixed**, [requests-1](findings.md#requests-1)).
+- A deleted file cancels its waiting send, a removal held back by `FolderWrites` included.
 
 **Late and concurrent answers**
 
-- `.due` after cancel, clear or quit: ignored, `SendGrace.swift`.
-- Timer owner gone: `[weak self]`, `ScreenshotRequests.swift`.
 - The cancel path clears through `clear`, whose `.cleared` event is then a no-op (`SendGrace.swift`).
 
 ### Send bookkeeping (implicit)
@@ -90,7 +86,7 @@ Owner: `AppDelegate.swift` (`sentShots`), `ScreenshotRequests.swift` (`sendGrace
 
 Three tables that must agree about one send: which card it was sent from, which record it belongs to, and whether its wait is armed.
 
-**States**: `sentShots[request id]` (`AppDelegate.swift`), `requests[id].sourceKey`, `sendGrace.waiting[id]` (`SendGrace.swift`), `watchedTurns` (`ScreenshotRequests.swift`). Together: no entry; waiting (all four set); handed over (`sentShots` still set until the answer).
+**States**: `sentShots[request id]` (`AppDelegate.swift`), `requests[id].sourceKey`, `sendGrace.waiting[id]` (`SendGrace.swift`), `watchedTurns` (`ScreenshotRequests.swift`). Together: no entry; waiting (`waiting` set, with `sentShots` for a card's send or `watchedTurns` for a live ink note's); handed over (`sentShots` still set until the answer).
 
 **Transitions**
 
@@ -106,12 +102,7 @@ Three tables that must agree about one send: which card it was sent from, which 
 
 **Invariants**
 
-- `delivered` finds its `sentShots` entry because the client answer always hops through `DispatchQueue.main.async` (`ScreenshotRequests.swift`). Checked by: the hop. A missing client would run `finishSubmission` inside `send` before the entry is set; the app registers all three clients (`AppDelegate+Connections.swift`), so only a test with a missing client reaches it.
-
-**Late and concurrent answers**
-
-- Rename during the grace: both tables follow it, see Transitions.
-- File removed during the grace: `fileRemoved` cancels, whether the removal is immediate or held back for a newer listing (**fixed**, [requests-1](findings.md#requests-1)).
+- `delivered` finds its `sentShots` entry because the client answer always hops through `DispatchQueue.main.async` (`ScreenshotRequests.swift`). Checked by: the hop. With no grace, a missing client or a failed write in `handOver` runs `finishSubmission` inside `send` before the entry is set, so the card never hears that the send failed. The app registers all three clients (`AppDelegate+Connections.swift`), so there only the failed write reaches it.
 
 ### Reply.Stage (explicit)
 
@@ -131,11 +122,10 @@ The durable record of one reply, from the app accepting its bytes to its card ex
 | `reserved` | `commit`, only if `stillReserved` | `published` | agent attributes written, card presented |
 | `accepted` | live ink answer drawn (`publish`) | `shown` | — |
 | `accepted`, `reserved` | `fail` | `failed` or `cancelled` | — |
-| any but `published` or `shown` | `cleanup` | `cancelled` | `needsOutputCleanup` set; output at `destination` removed (`reserved`) |
-| `shown` | `cleanup` | stays `shown`, as `published` does (**fixed**, [requests-2](findings.md#requests-2)) | — |
+| any but `published` or `shown` | `cleanup` | `cancelled` | `needsOutputCleanup` set; output at `destination` removed |
 | `cancelled` | live answer's capture fails after a clear | `reserved` | stale copy overwrites the record ([requests-4](plausible-findings-requests-to-live-ink.md#requests-4)) |
-| `cancelled` | `cleanup` | — (skipped) | — |
-| `published` | `cleanup` | — (untouched) | the file is the person's |
+| `cancelled` | `cleanup` | — (skipped once its output is removed and recorded) | — |
+| `published`, `shown` | `cleanup` | — (untouched) | the person has the reply |
 | `published` | file removed (`fileRemoved`, `reconcile`) | `published`, `deleted` true | — |
 | `published` | file renamed (`renamed`) | `published`, `renamedTo` set or cleared | — |
 
@@ -148,7 +138,7 @@ Every `write(Reply)` calls `refreshReceipts`, so each accepted attempt's receipt
 - A cleared request never publishes. Checked by: `testAClearWhileMarksAreAddedCancelsTheImportInsteadOfPublishingIt`, `testLoadReplaysClearCleanupAndCannotPublishAnUncancelledReply`.
 - A published file is the person's: clear never removes it, and a deletion is a removal, not a rebuild. Checked by: the guard, `testDeletingAPublishedReplyIsARemovalAndNotARebuild`.
 - `cancelled` is terminal. Checked by: nothing ([requests-4](plausible-findings-requests-to-live-ink.md#requests-4)).
-- A `shown` reply stays `shown` after a clear. Checked by: `ScreenshotRequestsClearingTests.testAClearedRequestWhoseAnswerLiveInkDrewStaysDrawnAndIsPrunedAfterAWeek` (**fixed**, [requests-2](findings.md#requests-2)).
+- A `shown` reply stays `shown` after a clear. Checked by: `ScreenshotRequestsClearingTests.testAClearedRequestWhoseAnswerLiveInkDrewStaysDrawnAndIsPrunedAfterAWeek`.
 
 **Late and concurrent answers**
 
@@ -166,7 +156,7 @@ Turns accepted replies into cards, one at a time. The app drives it from `accept
 
 | After step | On disk | Next launch |
 |---|---|---|
-| helper attempt, before `write(reply)` | maybe `payloads/<id>.png`, no record | helper times out, retries the same bundle, accepted fresh |
+| helper attempt, before `write(reply)` | maybe `payloads/<id>.png`, no record | helper reports unconfirmed; a `--retry` of the bundle is accepted fresh |
 | `write(reply)` `accepted`, before receipt | record | `load` adds it to `pendingImports`; a helper retry gets "already accepted" |
 | reserve | `reserved` and `destination` | `load` re-queues it; `publishCard` skips the reserve |
 | PNG copy | hidden PNG in the watch folder | rewritten atomically, same bytes |
@@ -178,8 +168,8 @@ Turns accepted replies into cards, one at a time. The app drives it from `accept
 
 - Imports are serial. A path that never calls `done` stalls every later import. All paths in `publishCard` call it; `presentLive` and `installDrawing` are trusted to answer exactly once (`LiveNoteCards.answer` answers `done(nil)` when the note is gone, `LiveNoteCards.swift`). Checked by: nothing.
 - The reserved name is excluded from every listing until `published`. Checked by: the comment, and the Reply.Stage tests.
-- `stillReserved` re-reads the stage and the request after every async hop. Checked by: the guards and.
-- A reply is published in the folder it was reserved in, even if the watch folder changes; `shot(at:)` keys it by its real path. `reconcile` and `prune` need `confirmsAbsence`, which needs the inventory's folder to be the file's folder (`ScreenshotWatcher.swift`), so such a reply is never marked deleted and its request never pruned. Checked by: `testChangingFoldersDoesNotPruneAPublishedReplyInTheOriginalFolder`, `testAReservedReplyWithoutLocationFailsAfterStartupReadiness`.
+- `stillReserved` re-reads the stage and the request after `installDrawing` answers and again in `commit`. Checked by: the guards.
+- A reply is published in the folder it was reserved in, even if the watch folder changes; `shot(at:)` keys it by its real path. `reconcile` and `prune` need `confirmsAbsence`, which needs the inventory's folder to be the file's folder (`ScreenshotWatcher+Inventory.swift`), so such a reply is never marked deleted and its request never pruned. Checked by: `testChangingFoldersDoesNotPruneAPublishedReplyInTheOriginalFolder`, `testAReservedReplyWithoutLocationFailsAfterStartupReadiness`.
 
 **Late and concurrent answers**
 

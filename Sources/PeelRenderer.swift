@@ -2,8 +2,7 @@ import Metal
 import QuartzCore
 import simd
 
-/// Draws the sheets of deleted cards (`Peel.metal`). It holds everything a frame needs, made once, so
-/// a delete's first frame costs what its others do. What a frame uses is touched only on `frames`.
+/// Draws the sheets of deleted cards (`Peel.metal`). What a frame uses is touched only on `frames`.
 final class PeelRenderer: @unchecked Sendable {
     /// Nil on a Mac without Metal, where a deleted card fades instead.
     static let shared = PeelRenderer()
@@ -254,7 +253,6 @@ final class PeelRenderer: @unchecked Sendable {
         uniforms.texel = 0.5 / side
     }
 
-    /// Adds up each sheet's shadows in its place in `tiles`, and blurs them.
     private func shade(_ sheets: [PeelDrawing], _ uniforms: inout [PeelUniforms], in tiles: Tiles, with commands: MTLCommandBuffer) {
         let shaded = sheets.indices.filter { sheets[$0].castsShadow || sheets[$0].touching }
         guard !shaded.isEmpty else { return }

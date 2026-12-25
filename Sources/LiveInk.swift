@@ -30,7 +30,7 @@ final class LiveInk {
     let mayInk: () -> Bool
 
     let responders = LiveResponders()
-    /// The marks drawn on an app's window, which stay on it (docs/live-ink-step3-2026-10-05.md). The
+    /// The marks drawn on an app's window, which stay on it. The
     /// surfaces keep the rest: marks drawn where no window is.
     let windows = LiveWindows()
     /// The working sessions Send can reach, newest first, as the candidates found so far: once from

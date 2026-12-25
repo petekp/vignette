@@ -2,7 +2,7 @@ import Foundation
 
 /// Every setting the tweak panel and the labs show, each defined once: its control, the range its
 /// slider covers, and for a number the range outside which a value breaks the app, which
-/// `UITweaks.bounds` is made from (docs/tweak-panel-redesign-2026-10-12.md).
+/// `UITweaks.bounds` is made from.
 struct TweakSpec: @unchecked Sendable, Identifiable {
     enum Control {
         /// A number on a slider over `range`, rounded to `step`. A typed value may go past the slider
@@ -57,7 +57,6 @@ struct TweakSpec: @unchecked Sendable, Identifiable {
         }
     }
 
-    /// `ui` with this setting put back to its default.
     func reset(_ ui: inout UITweaks) {
         let defaults = UITweaks()
         switch control {

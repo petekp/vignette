@@ -57,7 +57,6 @@ enum ReplyContent {
                       rowHeight: rowHeight, words: words)
     }
 
-    /// The body's size, as `layout` lays it out.
     static func size(_ text: String, agent: String?, answerer: String? = nil, quote: String?, notice: String? = nil, foot: CGSize) -> CGSize {
         layout(text, quote: quote, notice: notice, answerer: name(agent: agent, answerer: answerer), foot: foot).size
     }
@@ -78,7 +77,6 @@ enum ReplyContent {
         return row
     }
 
-    /// Whether `sentence` opens with `name` as its subject: the name, then "'s" or a word in lower case.
     private static func subjectIs(_ name: String, of sentence: String) -> Bool {
         guard sentence.hasPrefix(name) else { return false }
         let rest = sentence.dropFirst(name.count)
@@ -89,7 +87,6 @@ enum ReplyContent {
         NSAttributedString(string: text, attributes: [.font: wordsFont, .foregroundColor: NSColor.labelColor])
     }
 
-    /// The size the words take wrapped at `wrap` points.
     static func wordsSize(_ text: String, wrap: CGFloat) -> CGSize {
         let size = words(text).boundingRect(with: CGSize(width: wrap, height: .greatestFiniteMagnitude), options: measuring).size
         return CGSize(width: ceil(size.width), height: ceil(size.height))
@@ -142,9 +139,6 @@ final class ReplyView: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Shows `text` from `agent`, named `answerer`, under the person's `quote`, with Vignette's
-    /// `notice` in the row, in a body laid out as `layout`. With `fade`, what changed cross-fades over
-    /// that many seconds.
     func show(_ text: String, agent: String?, answerer: String, quote: String?, notice: String?, layout: ReplyContent.Layout,
               fade: CFTimeInterval) {
         let insets = ReplyContent.insets
@@ -197,7 +191,6 @@ final class ReplyView: NSView {
         return fade
     }
 
-    /// Draws an attributed string in its bounds, as `ReplyContent` measured it.
     private final class Drawn: NSView {
         var text: NSAttributedString? { didSet { needsDisplay = true } }
         override var isFlipped: Bool { true }

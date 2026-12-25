@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// Where the comment by a pin is: on which side of its teardrop, how tall, and where along its edge the
-/// arrow is. The arrow's tip stays on the teardrop's outline, at the middle of that side, and the comment
+/// arrow is. The arrow's tip stays on the teardrop's outline, and the comment
 /// slides along its arrow to keep clear of what is around it (`PinPopoverRule`). In the coordinates of the
 /// editor's flipped view, y down.
 struct PinPopoverPlace: Equatable {
@@ -43,7 +43,6 @@ struct PinPopoverPlace: Equatable {
         }
     }
 
-    /// What is around the comment.
     struct Surroundings: Equatable {
         /// The screen without its menu bar and Dock.
         var screen: CGRect
@@ -71,7 +70,6 @@ struct PinPopoverPlace: Equatable {
     }
 
     let side: Side
-    /// The arrow's tip, on the teardrop's outline.
     let tip: CGPoint
     /// The arrow's middle along the edge it is on, from the body's top or left.
     let along: CGFloat

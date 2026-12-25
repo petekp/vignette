@@ -22,7 +22,7 @@ struct MarkEdit {
         self.selectionBefore = selectionBefore
     }
 
-    /// Pins that joined the drawing beside this edit, as they are now: the edit began with them.
+    /// Pins that joined or changed beside this edit, as they are now: the edit began with them.
     mutating func take(_ pins: [Pin]) {
         for pin in pins {
             if let index = startPins.firstIndex(where: { $0.id == pin.id }) { startPins[index] = pin } else { startPins.append(pin) }

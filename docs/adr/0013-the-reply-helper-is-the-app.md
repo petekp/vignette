@@ -11,4 +11,4 @@ since any other binary would start the app and replace the running instance.
 - The Python helper it replaced.
 - A shell helper on its own, which has no JSON parser on macOS 14.
 
-Sources: `docs/reply-command-2026-09-26.md`, commit ddc8125.
+Source: commit ddc8125.

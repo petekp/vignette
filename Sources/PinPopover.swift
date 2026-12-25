@@ -11,7 +11,6 @@ import AppKit
 final class PinPopover: NSObject, NSTextFieldDelegate {
     static var width: CGFloat { Settings.shared.data.ui.pinPopoverWidth }
     private static var inset: CGFloat { Settings.shared.data.ui.pinPopoverInset }
-    /// The rows' width.
     static var rowWidth: CGFloat { width - 2 * inset }
     let pin: Pin.ID
     let window: PinPopoverWindow
@@ -21,11 +20,9 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
     private var composer = NSView()
     /// Who resolved the pin, over its comments.
     let resolveControls: PinResolveControls
-    /// The state the popover shows, set by `showState`.
     var shownState: (resolved: Pin.Resolution?, number: Int)?
     let send: (EditorCore.ComposerInput) -> Void
     var shown: (comments: [Pin.Comment], editing: Int?)?
-    /// What the comments' deliveries say (`PinLiveComments`).
     var live = PinLiveComments()
     /// The rows over the composer, and the views they reuse from one change to the next.
     var rows: [NSView] = []
@@ -132,7 +129,6 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         update(pin, composer: composer, live: live)
     }
 
-    /// The panel's own measures, from the tweaks as they are now.
     private static var metrics: PinPopoverPlace.Metrics {
         let ui = Settings.shared.data.ui, layout = NSLayoutManager()
         let wordsLine = layout.defaultLineHeight(for: ui.pinWordsFont), nameLine = layout.defaultLineHeight(for: ui.pinNameFont)
@@ -302,7 +298,6 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
     }
 
     /// The post button works only when the field holds words: an empty Return is how a comment is deleted or the popover closed.
-    /// The ✓ posts them before it resolves while it does.
     func showPostable(over duration: Double) {
         post.isEnabled = replying
         post.contentTintColor = post.isEnabled ? .controlAccentColor : .tertiaryLabelColor
@@ -317,7 +312,6 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         return shownState.resolved == nil ? .resolve(replying: replying) : .reopen
     }
 
-    /// Whether the pin is resolved, and by whom: the line over its comments.
     private func showState(of pin: Pin, over duration: Double) {
         shownState = (pin.resolved, pin.number)
         resolveControls.show(pin, now: opened, over: duration)

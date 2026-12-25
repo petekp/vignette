@@ -1,20 +1,12 @@
 import XCTest
 
 final class SettingsSyncRandomTests: XCTestCase {
-    /// Plays random app edits, file edits, timers, quits, pre-version, invalid, deleted and newer
-    /// files, and checks that nothing is written while read-only, that nothing is clamped, that a
-    /// take-in says a conflict for exactly the keys both sides changed since the file and the app
-    /// last agreed, and that every edit ends up in the app and the file unless a later edit to that
-    /// key, or a conflict the file won, replaced it. Catches any reordering of the take-in, the
-    /// write, the merge base or the echo skip that loses an edit from either side or hands it to
-    /// the other, and any write after read-only.
     func testRandomSequencesKeepTheInvariants() {
         var conflicts = 0, stamps = 0, readOnlyRuns = 0, invalidTakeIns = 0, flushesOverReload = 0, failedWrites = 0
         seeds: for seed in 0..<100 {
             var rng = SeededGenerator(seed: UInt64(seed))
             var rig = SyncRig()
             var expected = SyncKey.values(in: rig.app)
-            // What the file and the app last agreed on: the bytes last taken in or written.
             var base = expected
             var appN = 31, fileN = 32
             var trace: [(step: String, effects: [SettingsSync.Effect], readOnly: Bool)] = []
@@ -23,8 +15,6 @@ final class SettingsSyncRandomTests: XCTestCase {
                 XCTFail("\(message) (seed \(seed))\n" + lines.joined(separator: "\n"))
                 return true
             }
-            // Runs one step and checks its effects against the app and the file as they were before
-            // it, which is what a take-in reads. nil when a check failed.
             func step(_ name: String, _ run: (inout SyncRig) -> [SettingsSync.Effect]) -> [SettingsSync.Effect]? {
                 let app = SyncKey.values(in: rig.app)
                 let disk = rig.disk

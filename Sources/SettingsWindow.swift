@@ -2,11 +2,10 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// A thin editor over settings.json. Every control writes straight to the file.
+/// A thin editor over settings.json.
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate, NSToolbarDelegate {
-    /// What the window asks AppDelegate for rather than doing itself: its own actions, which
-    /// already log, and the watcher's answer about the folder.
+    /// What the window asks AppDelegate for rather than doing itself.
     struct Callbacks {
         var openTweaks: () -> Void = {}
         /// Both answer on the main thread once the agent's tool has, which takes a second or more.
@@ -172,7 +171,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSToolbarDeleg
 
 @MainActor
 struct SettingsView: View {
-    /// Every tab is this wide; the window takes its height from the form.
     static let width: CGFloat = 480
     /// Title bar plus a margin: how much of the screen's visible height a form may not use.
     static let screenRoom: CGFloat = 60
@@ -185,7 +183,7 @@ struct SettingsView: View {
     let callbacks: SettingsWindowController.Callbacks
 
     @ObservedObject private var settings = Settings.shared
-    /// What is on disk for each agent, read on show and after every switch.
+    /// What is on disk for each agent.
     @State private var agentRows = AgentPlugin.appStatuses()
     /// Why the last install or removal failed, by agent directory. The switch shows what the agent's
     /// settings say, so after a failure it is back where it was, and this says why.
@@ -305,7 +303,6 @@ struct SettingsView: View {
                         .frame(width: 72, alignment: .trailing)
                 }
             }
-            // Only a file that turned it on, or a Restore from an earlier version, gets here.
             if settings.data.appleThumbnail {
                 LabeledContent {
                     Button("Turn Off") { settings.update { $0.appleThumbnail = false } }
@@ -402,7 +399,6 @@ struct SettingsView: View {
         Binding(get: { settings.data[keyPath: path] }, set: { v in settings.update { $0[keyPath: path] = v } })
     }
 
-    /// The field takes any number typed; the stack holds 1 to 100.
     private var recentCount: Binding<Int> {
         Binding(get: { settings.data.recentCount }, set: { n in settings.update { $0.recentCount = min(max(n, 1), 100) } })
     }
@@ -492,7 +488,6 @@ struct CaptureTargetRow: View {
     }
 }
 
-/// The shortcut field: it reads the shortcut as glyphs, and takes one typed in.
 private struct ShortcutRecorder: NSViewRepresentable {
     let text: String
     /// Starts listening as the view appears, for a recorder the user just asked for.
@@ -629,10 +624,9 @@ private final class ShortcutRecorderView: NSView {
 }
 
 /// The shortcut: a pop-up of double taps, then Key Combination…, which shows a recorder labelled
-/// Keys. macOS's own Dictation and Siri shortcut settings work this way. Shared by the Settings
-/// window's General tab and the setup window, which say different things about Accessibility
-/// below it, so the permission row is not part of this. Each says what the shortcut does in its
-/// own place: Settings under the box, setup under its page's heading.
+/// Keys. Shared by the Settings window's General tab and the setup window, which say different
+/// things about Accessibility below it, so the permission row is not part of this. Each says what
+/// the shortcut does in its own place: Settings under the box, setup under its page's heading.
 @MainActor
 struct ShortcutSetting: View {
     @ObservedObject private var settings = Settings.shared
@@ -768,7 +762,6 @@ enum Accessibility {
         NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.systempreferences"
     }
 
-    /// Whether `condition` becomes true within `limit`, checked every 100 ms.
     @MainActor
     private static func holds(within limit: Duration, _ condition: () -> Bool) async -> Bool {
         let deadline = ContinuousClock.now + limit
@@ -781,7 +774,7 @@ enum Accessibility {
 
     /// The alert belongs to macOS's `universalAccessAuthWarn` process. Window owner names and pids
     /// need no Screen Recording permission. If Apple renames the process, this reads nil and the pane
-    /// opens as well, which is how this worked before.
+    /// opens as well.
     private static var alertOwnerPID: pid_t? {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         let alert = windows.first { $0[kCGWindowOwnerName as String] as? String == "universalAccessAuthWarn" }

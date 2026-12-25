@@ -19,7 +19,7 @@ popover opens on "Resolved by Claude, 1 min. ago" with Reopen. It is never delet
 - An agent resolves a pin only when it says so: `"resolve": true` on an answer in `pins=`, or
   `--resolve` on a reply naming pins its `--comments` answer. An answer without it reopens a
   resolved pin. A new pin cannot be resolved, so an agent cannot leave a note that is born done.
-- Copy, Done, a drag, Copy Drawing's rendering and Send leave resolved pins out
+- Copy, Done, a drag and Send leave resolved pins out
   (`Drawing.handedOver`). The agent and the clipboard see only open asks. Copied items pasted inside
   Vignette and a stitch keep resolved pins resolved, since they stay in Vignette, where they can be
   reopened.

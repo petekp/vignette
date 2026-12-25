@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: Where the panel goes
-
 extension AnnotatorToolbar {
     /// Centers the toolbar under `frame`, `gap` points below it. A bar that is already up — one
     /// image following another with no gap between them — slides to the new place instead of being

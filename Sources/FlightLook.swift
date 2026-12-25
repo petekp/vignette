@@ -8,9 +8,8 @@ extension TransitionLayer {
         var curve = FlightCurve.straight
     }
 
-    /// How a flight is drawn: the corner and the shadow of the thing it stands in for. A flight's
-    /// ends are a card in the stack and the annotator window, and the look travels with the frame,
-    /// so the shadow a card has when it lands is the one the flight was already casting.
+    /// How a flight is drawn: the corner and the shadow of the thing it stands in for. The look
+    /// travels with the frame, so the shadow a card has when it lands is the one the flight was already casting.
     struct Look: Equatable {
         var corner: CGFloat
         var shadowOpacity: Double

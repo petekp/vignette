@@ -27,5 +27,3 @@ after Vignette relaunched, since the window and the ink are not kept across laun
   change.
 - A ticket field that marks a live ink request. The message already says so, and the app decides
   where an answer goes from its own state.
-
-Sources: docs/live-ink-dev-demo-plan-2026-10-05.md, docs/live-ink-integration-2026-10-04.md (decision 6).

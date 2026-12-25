@@ -1,6 +1,6 @@
 import AppKit
 
-/// How light the screen is behind the person's pins, so each takes the colour that stands out
+/// How light the screen is behind live ink, so each stroke and pin takes the colour that stands out
 /// there (`InkContrast`). Each display is captured without Vignette's own windows when inking starts,
 /// after an answer is drawn, and, while marks are on the screen, shortly after the person clicks,
 /// scrolls, types or brings another app forward, since any of those can change what is behind

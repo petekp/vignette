@@ -1,12 +1,12 @@
 # Working on Vignette
 
 Vignette is meant to be modified. This file is the onboarding for a person or an agent: the
-guardrails, and a map to `docs/rules/`. The dated notes in `docs/`
-hold the measurements and the reasoning; a rule points at its note. `docs/adr/` records the
+guardrails, and a map to `docs/rules/`. `docs/adr/` records the
 decisions that are hard to reverse, one file each, with what was weighed. Add one when a change
-makes such a decision, and mark the old one superseded when one reverses it. A dated note or
-a superseded ADR says what was true when it was written: where one disagrees with `docs/rules/`
-or the code, the rule and code are current.
+makes such a decision, and mark the old one superseded when one reverses it. A superseded ADR says
+what was true when it was written: where one disagrees with `docs/rules/` or the code, the rule and
+code are current. A dated note in `docs/` is either a proposal that is
+not built, which `docs/TODOS.md` names, or one that a public guide still links.
 
 ## Before you change an area
 
@@ -59,8 +59,9 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `docs/rules/stack.md` for the card shadow a flight must match.
 - Before changing `AnnotationRun.swift`, `AnnotatorTransition.swift`, `AnnotationWindow.swift` or
   `DimPanel.swift`, read `docs/rules/annotator.md`.
-- Before changing `AnnotatorToolbar*.swift`, `ToolbarOffer.swift` or `HeldToolLetter.swift`, read
-  `docs/rules/annotator-toolbar.md`. Before changing `DestinationChoice.swift`, `AgentApp.swift` or
+- Before changing `AnnotatorToolbar*.swift` or `ToolbarOffer.swift`, read
+  `docs/rules/annotator-toolbar.md`. Before changing `HeldToolLetter.swift`, read
+  `docs/rules/editor-and-drawings.md`. Before changing `DestinationChoice.swift`, `AgentApp.swift` or
   where Send starts, read `docs/rules/send-start.md`; `DestinationChoice+LiveNote.swift`, where a live ink note starts,
   `docs/live-ink-sessions.md`; `SessionMenu*.swift`, `InboxModStore.swift` or
   the target, `docs/rules/session-menu.md`. Read `docs/rules/send.md` for what Send does.
@@ -76,8 +77,9 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `ClaudeSessionStart.swift`, `AppServer*.swift`, `HerdrFocus.swift`, `SessionListing.swift`,
   `SessionStarts.swift`, `SessionPlaces.swift`, `SessionShowing.swift`, `SendGrace.swift`, `SendOverlay.swift`, `CodexQueue.swift`,
   `SubmissionOutcome*.swift`, `Subprocess.swift`), read `docs/rules/send.md`.
-- `docs/codex-issues.md` tracks the known problems with Codex and the Codex app, with a progress log.
-  Read it before changing anything that talks to Codex, and add to it what you find or fix.
+- `docs/codex-issues.md` tracks the open problems with Codex and the Codex app, and how Codex works.
+  Read it before changing anything that talks to Codex, add to it what you find, and delete an entry
+  once it is fixed.
 - Before changing `ScreenshotRequests*.swift`, read `docs/rules/send.md` and
   `docs/rules/replies.md`. Before changing a reply (`ScreenshotRequestRecords.swift`, `ClearedRequestFolders.swift`,
   `ReplyProtocol*.swift`, `ReplyCommand*.swift`, `skills/vignette/scripts/reply`), read
@@ -126,7 +128,7 @@ These files hold code for several areas. Read the file for the part you change:
   `capture.md`.
 - `TransitionLayer.swift`: `flights-and-presses.md`; `converge`, `stack.md`; `Caption`,
   `agent-push.md`.
-- `Config.swift`: an action, Adding things below; `stripRows` and `kinds`, `capture.md`;
+- `Config.swift`: an action, Adding things below; `kinds`, `capture.md`;
   `matte`, `flights-and-presses.md`.
 
 ## Layout
@@ -142,7 +144,7 @@ These files hold code for several areas. Read the file for the part you change:
   of the app with its own bundle id, sets up a desktop with Postcard in Chrome and the trailer's own
   Claude Code in Ghostty, with the stage copy's plugin, drives every beat while it records the
   screen, and cuts the result from `beats.toml`. `trailer.py claude` signs that Claude Code in once.
-  A take holds the screen for 5 to 8 minutes. `docs/trailer-pipeline-2026-09-26.md` says how.
+  A take holds the screen for 5 to 8 minutes.
 - `Sources/Identity.swift` reads the bundle id, name, and URL scheme from the bundle and derives
   the log name, the status item's autosave name, the Application Support folder, and the Carbon
   hotkey signature from them, so a fork renames in project.yml only. A second launch of

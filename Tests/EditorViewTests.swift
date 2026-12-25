@@ -1,16 +1,12 @@
 import AppKit
 import XCTest
 
-/// The editor view driven with real events in an offscreen window: what reaches the core, what the
-/// host hears, and what lands on a private pasteboard. Keys go through the window, so they reach
-/// whichever view has them; presses go to the view, since a window that is not on screen drops them.
 @MainActor
 final class EditorViewTests: XCTestCase {
     private static let pixels = PixelSize(width: 1000, height: 600)
     private var window: NSWindow!
     private var view: EditorView!
     private var pasteboard: NSPasteboard!
-    /// What the host heard, in order.
     private var heard: [String] = []
     private var handedOver: [Drawing] = []
     private var time: TimeInterval = 0
@@ -30,7 +26,6 @@ final class EditorViewTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        // Parking stops the view's timers, so nothing fires into a later test.
         _ = view.park()
         pasteboard.releaseGlobally()
         window.close()
@@ -47,7 +42,6 @@ final class EditorViewTests: XCTestCase {
 
     // MARK: Events
 
-    /// A press, drag or release at a point in the view, sent to the view as the window would.
     private func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, _ flags: NSEvent.ModifierFlags = [], clicks: Int = 1) {
         time += 0.05
         let event = NSEvent.mouseEvent(with: type, location: view.convert(CGPoint(x: x, y: y), to: nil), modifierFlags: flags, timestamp: time,
@@ -72,7 +66,6 @@ final class EditorViewTests: XCTestCase {
                          characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode)!
     }
 
-    /// A key through the window, to whichever view has the keys.
     private func key(_ characters: String, _ keyCode: UInt16, _ flags: NSEvent.ModifierFlags = []) {
         window.sendEvent(keyEvent(characters, keyCode, flags))
         window.sendEvent(keyEvent(characters, keyCode, flags, type: .keyUp))
@@ -102,7 +95,6 @@ final class EditorViewTests: XCTestCase {
         drag(from: (100, 100), to: (300, 250))
         XCTAssertEqual(frame(view.core.drawing.marks.last), CGRect(x: 100, y: 100, width: 200, height: 150))
 
-        // Twice as close, with the image's px (500, 300) at the view's top-left corner.
         view.pictureRect = CGRect(x: -1000, y: -600, width: 2000, height: 1200)
         XCTAssertEqual(view.core.zoom, 2)
         drag(from: (100, 100), to: (300, 260))
@@ -161,8 +153,6 @@ final class EditorViewTests: XCTestCase {
         XCTAssertNil(view.park())
     }
 
-    /// A push to the open drawing is written by `Drawings.add` from what `join` answers, so the
-    /// join does not also go out through the hand-over, which would write it twice.
     func testAJoinAnswersWithTheDrawingAndHandsNothingOver() {
         open()
         drag(from: (100, 100), to: (300, 250))
@@ -212,8 +202,6 @@ final class EditorViewTests: XCTestCase {
         XCTAssertEqual(view.core.selection, [view.core.drawing.marks[0].id])
     }
 
-    /// A press the flight layer took and handed over while a text is being typed goes to the text,
-    /// as a press through the window does: the caret moves, a drag selects, a double click selects a word.
     func testARelayedPressOnTheTextBeingTypedMovesTheCaretAndItsDragSelects() throws {
         open()
         key("t", 17)
@@ -222,7 +210,6 @@ final class EditorViewTests: XCTestCase {
         type("one two three")
         let field = try XCTUnwrap(textView)
         let marks = view.core.drawing.marks
-        /// Held events carry the point of the flying picture; the rest carry the pointer on screen.
         func relay(_ phase: FlightPress.Phase, character index: Int, trailing: Bool = false, held: Bool = false) {
             let layout = field.layoutManager!, container = field.textContainer!
             var glyph = layout.boundingRect(forGlyphRange: layout.glyphRange(forCharacterRange: NSRange(location: index, length: 1), actualCharacterRange: nil),
@@ -278,20 +265,16 @@ final class EditorViewTests: XCTestCase {
 
     // MARK: What is drawn
 
-    /// The window server's picture of the test window; see `NSWindow.capture`.
     private func capture(nominal: Bool = true, until ready: (NSBitmapImageRep) -> Bool) throws -> NSBitmapImageRep {
         try window.capture(nominal: nominal, until: ready)
     }
 
-    /// The pixel at a point of the view, in sRGB components from 0 to 1.
     private func pixel(_ rep: NSBitmapImageRep, _ x: Int, _ y: Int) -> (r: CGFloat, g: CGFloat, b: CGFloat) {
         guard x >= 0, y >= 0, x < rep.pixelsWide, y < rep.pixelsHigh, let color = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return (0, 0, 0) }
         return (color.redComponent, color.greenComponent, color.blueComponent)
     }
 
-    /// The marks' red (`#e03131`), whatever the display's profile did to it.
     private func isRed(_ c: (r: CGFloat, g: CGFloat, b: CGFloat)) -> Bool { c.r > 0.7 && c.g < 0.4 && c.b < 0.4 }
-    /// The test screenshot's light grey, whatever the display's profile did to it.
     private func isBackground(_ c: (r: CGFloat, g: CGFloat, b: CGFloat)) -> Bool {
         min(c.r, c.g, c.b) > 0.8 && max(c.r, c.g, c.b) - min(c.r, c.g, c.b) < 0.03
     }
@@ -304,26 +287,20 @@ final class EditorViewTests: XCTestCase {
         let rep = try capture { self.isBackground(self.pixel($0, 500, 300)) }
         XCTAssertEqual(view.pictureRect, CGRect(x: 0, y: 0, width: 1000, height: 600), "one point a px, so the capture's pixels are the drawing's")
 
-        // The rectangle's top edge is 60 px down; upside down it would be 540 px down.
         XCTAssertTrue(isRed(pixel(rep, 250, 60)), "top edge: \(pixel(rep, 250, 60))")
         XCTAssertTrue(isRed(pixel(rep, 100, 135)), "left edge: \(pixel(rep, 100, 135))")
         XCTAssertTrue(isBackground(pixel(rep, 250, 540)), "nothing where a mirrored top edge would be")
         XCTAssertTrue(isBackground(pixel(rep, 250, 135)), "the inside is not filled")
-        // The arrowhead is at the right end, the end the arrow was drawn to.
         XCTAssertTrue(isRed(pixel(rep, 894, 100)), "arrowhead: \(pixel(rep, 894, 100))")
         XCTAssertTrue(isBackground(pixel(rep, 894, 500)))
-        // The text's letters are in its first line, 400 to about 430 px down, and not mirrored.
         XCTAssertGreaterThan(red(rep, x: 600...660, y: 400...432), 20)
         XCTAssertEqual(red(rep, x: 600...660, y: 168...200), 0)
     }
 
-    /// How many pixels in a rect of the view are the marks' red.
     private func red(_ rep: NSBitmapImageRep, x: ClosedRange<Int>, y: ClosedRange<Int>) -> Int {
         y.reduce(0) { sum, row in sum + x.filter { isRed(pixel(rep, $0, row)) }.count }
     }
 
-    /// Waits until every text bitmap the view has asked for is drawn and on its layer, or dropped: the
-    /// text queue runs dry, then the main queue runs what it sent back, which may ask for more.
     private func settleTexts() {
         func contents(_ layer: CALayer?) -> [ObjectIdentifier?] {
             (layer?.sublayers ?? []).flatMap { [$0.contents.map { ObjectIdentifier($0 as AnyObject) }] + contents($0) }
@@ -341,9 +318,6 @@ final class EditorViewTests: XCTestCase {
         }
     }
 
-    /// A flight to or from the annotator draws its texts as the fitted editor does, the frame's width
-    /// over the image's, over the whole image: the two take each other's bitmaps as they are, so
-    /// nothing steps when one takes the other's place and nothing is drawn twice.
     func testAFlightAndTheFittedEditorShowTheSameTextBitmaps() {
         open([Mark(geometry: .text(Mark.Text(origin: CGPoint(x: 100, y: 100), text: "Handed over", wrap: nil, size: 24)))])
         settleTexts()
@@ -368,7 +342,6 @@ final class EditorViewTests: XCTestCase {
 
     func testABitmapThatArrivesAfterItsTextMovedIsNotShown() throws {
         open([Mark(geometry: .text(Mark.Text(origin: CGPoint(x: 100, y: 100), text: "Moved", wrap: nil, size: 24)))])
-        // The first bitmap is drawn and waits on the main queue; the next draw waits on the text queue.
         MarkLayers.textQueue.sync {}
         MarkLayers.textQueue.suspend()
         var suspended = true
@@ -431,8 +404,6 @@ final class EditorViewTests: XCTestCase {
         let wordRows = Int(words.minY.rounded(.up))..<Int(words.maxY.rounded(.down))
         func assertVisible(_ rep: NSBitmapImageRep, at stage: String, file: StaticString = #filePath, line: UInt = #line) {
             XCTAssertGreaterThan(red(rep, x: columns, y: rows), 20, "tag \(stage)", file: file, line: line)
-            // The word area excludes the tag's white edge.
-            // The grey screenshot stays below the white-ink threshold.
             let ink = wordRows.reduce(0) { sum, y in
                 sum + wordColumns.filter { x in
                     let color = pixel(rep, x, y)
@@ -442,7 +413,6 @@ final class EditorViewTests: XCTestCase {
             XCTAssertGreaterThan(ink, 20, "word ink \(stage)", file: file, line: line)
         }
 
-        // Its bitmap cannot be drawn yet, so the text view still shows the words.
         let ended = try capture { _ in true }
         assertVisible(ended, at: "before the bitmap arrives")
 
@@ -459,9 +429,6 @@ final class EditorViewTests: XCTestCase {
         assertVisible(drawn, at: "after the text view leaves")
     }
 
-    /// New tweaks reach the open editor: the strokes take the arrowhead at once, a text is drawn again
-    /// in the new style even when a bitmap in the old one was already on its way, and a text being
-    /// typed is laid out again on the new style's baselines.
     func testNewTweaksReachTheOpenEditor() throws {
         MarkLayers.textQueue.suspend()
         var suspended = true
@@ -474,11 +441,8 @@ final class EditorViewTests: XCTestCase {
         suspended = false
         settleTexts()
         let rep = try capture { _ in true }
-        // 12 stroke widths across, the head reaches 16 px from the arrow's line 12 px behind its tip;
-        // 4 would reach 5.
         XCTAssertTrue(isRed(pixel(rep, 888, 110)), "\(pixel(rep, 888, 110))")
         XCTAssertTrue(isRed(pixel(rep, 888, 90)), "\(pixel(rep, 888, 90))")
-        // At 4 times the size, the second line sits below where any of the text was at 1.35.
         XCTAssertGreaterThan(red(rep, x: 100...130, y: 230...258), 20)
 
         key("t", 17)
@@ -521,7 +485,6 @@ final class EditorViewTests: XCTestCase {
         XCTAssertGreaterThan(red(after, x: 100...140, y: 104...120), 100)
     }
 
-    /// The selection's blue (`#3182ed`), whatever the display's profile did to it.
     private func isBlue(_ c: (r: CGFloat, g: CGFloat, b: CGFloat)) -> Bool { c.b > 0.8 && c.r < 0.4 && c.g < 0.7 }
 
     func testSelectedMarksKeepTheirColourAlongTheWholeStrokeWithTheOutlineOutsideIt() throws {
@@ -532,23 +495,16 @@ final class EditorViewTests: XCTestCase {
         XCTAssertEqual(view.core.selection.count, 3)
         let rep = try capture { self.isBlue(self.pixel($0, 250, 55)) }
 
-        // Each stroke is 3.5 px about its line, so its colour covers the two rows either side of the
-        // line whole. Its 1.5 px white edge covers the next row whole, and the outline's 3.5 pt run
-        // outside that, the blue in their middle.
         for (x, y, outside) in [(250, 60, -1), (250, 210, 1), (650, 60, -1), (650, 210, 1), (180, 400, -1), (180, 400, 1)] {
             for row in y - 1...y { XCTAssertTrue(isRed(pixel(rep, x, row)), "stroke at \(x),\(row): \(pixel(rep, x, row))") }
             let edge = y + outside * 3 - (outside < 0 ? 0 : 1)
             XCTAssertTrue(min(pixel(rep, x, edge).r, pixel(rep, x, edge).g, pixel(rep, x, edge).b) > 0.9, "edge at \(x),\(edge): \(pixel(rep, x, edge))")
-            // The blue line can fall across two rows, so either is bluer than anything else there.
             let blue = y + outside * 5
             let rows = [blue, blue - outside].map { pixel(rep, x, $0) }
             XCTAssertTrue(rows.contains { $0.b > 0.85 && $0.b - $0.r > 0.35 }, "outline at \(x),\(blue): \(rows)")
         }
     }
 
-    /// Along a line of pixels, how many are soft, in between the colours `kinds` name, and how many
-    /// edges from one colour to another the line crosses. A shape drawn at the screen's resolution
-    /// has about one soft pixel an edge; a magnified bitmap has several.
     private func edges(_ rep: NSBitmapImageRep, _ points: [(Int, Int)],
                        _ kinds: [((r: CGFloat, g: CGFloat, b: CGFloat)) -> Bool]) -> (soft: Int, edges: Int) {
         var soft = 0, edges = 0, last: Int?
@@ -571,7 +527,6 @@ final class EditorViewTests: XCTestCase {
         let background = { (c: (r: CGFloat, g: CGFloat, b: CGFloat)) in self.isBackground(c) }
         let red = { (c: (r: CGFloat, g: CGFloat, b: CGFloat)) in self.isRed(c) }
 
-        // The rectangle's top edge, captured before the zoom rests: a stroke needs nothing drawn again.
         centre(CGPoint(x: 250, y: 60))
         var rep = try capture(nominal: false) { red(self.pixel($0, $0.pixelsWide / 2, $0.pixelsHigh / 2)) }
         let scale = rep.pixelsWide / 1000
@@ -579,11 +534,8 @@ final class EditorViewTests: XCTestCase {
         XCTAssertGreaterThan(column.filter { red(self.pixel(rep, $0.0, $0.1)) }.count, 9 * scale, "the stroke is 3.5 px, 10.5 pt at zoom 3")
         let stroke = edges(rep, column, [background, red])
         XCTAssertEqual(stroke.edges, 2)
-        // The white edge reads as the light background here; its shadow can darken one pixel more.
         XCTAssertLessThanOrEqual(stroke.soft, stroke.edges + 2, "about one soft pixel at each edge of the stroke")
 
-        // Across the first H, near the top of its stems, captured once the zoom has rested and the
-        // text is drawn for it. The words start inside the tag's padding.
         centre(CGPoint(x: 600 + 24 * TextStyle.standard.padSide + 6, y: 412 + 24 * TextStyle.standard.padTop))
         runTimersDue(within: EditorView.restDelay)
         settleTexts()
@@ -602,7 +554,6 @@ final class EditorViewTests: XCTestCase {
         open([Mark(geometry: .text(Mark.Text(origin: CGPoint(x: 100, y: 100), text: "a note", wrap: nil, size: 24)))])
         XCTAssertEqual(view.core.selection.count, 1, "reopening selects the newest mark")
 
-        // Through keyDown.
         let beforeKey = pasteboard.changeCount
         key("c", 8, .command)
         let oneCopy = pasteboard.changeCount - beforeKey
@@ -614,8 +565,6 @@ final class EditorViewTests: XCTestCase {
         XCTAssertEqual(text(view.core.drawing.marks.last)?.origin, CGPoint(x: 110, y: 110), "a paste lands 10 pt right and down")
         XCTAssertEqual(view.core.selection, [view.core.drawing.marks[1].id])
 
-        // Through the window's key equivalents, as a Command key reaches it in the app. Each command
-        // runs once.
         pasteboard.clearContents()
         let beforeEquivalent = pasteboard.changeCount
         XCTAssertTrue(window.performKeyEquivalent(with: keyEvent("c", 8, .command)))
@@ -625,13 +574,11 @@ final class EditorViewTests: XCTestCase {
         XCTAssertEqual(view.core.drawing.marks.count, 3)
         XCTAssertEqual(text(view.core.drawing.marks.last)?.origin, CGPoint(x: 120, y: 120))
 
-        // Cmd+Z undoes one paste, whichever way it arrives.
         XCTAssertTrue(window.performKeyEquivalent(with: keyEvent("z", 6, .command)))
         XCTAssertEqual(view.core.drawing.marks.count, 2)
         key("z", 6, .command)
         XCTAssertEqual(view.core.drawing.marks.count, 1)
 
-        // A Command key the editor has no command for is left for the app's menu.
         XCTAssertFalse(window.performKeyEquivalent(with: keyEvent("w", 13, .command)))
     }
 

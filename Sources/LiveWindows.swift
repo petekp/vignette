@@ -102,7 +102,7 @@ final class LiveWindows {
     /// The window under `point`, when it is one marks can be pinned to.
     func target(under point: CGPoint) -> Target? { Self.window(under: point) }
 
-    /// The window `id`, while on screen.
+    /// The window `id`, while it has marks or is on screen.
     func target(id: CGWindowID) -> Target? {
         if let window = windows[id] { return Target(id: id, pid: window.pid, app: window.app, frame: window.frame) }
         guard let info = WindowList.describe([id]).first, info[kCGWindowIsOnscreen as String] as? Bool ?? false,
@@ -165,14 +165,12 @@ final class LiveWindows {
         }
     }
 
-    /// Takes these marks off their windows.
     func remove(_ ids: Set<Mark.ID>) {
         guard !ids.isEmpty else { return }
         for window in windows.values { window.pins.removeAll { ids.contains($0.mark.id) } }
         dropEmpty()
     }
 
-    /// Takes every mark off, fading.
     func removeAll() {
         for window in windows.values { retire(window.overlay) }
         windows = [:]
@@ -197,7 +195,6 @@ final class LiveWindows {
         }
     }
 
-    /// The window a mark is on.
     func window(of id: Mark.ID) -> CGWindowID? {
         windows.values.first { $0.pins.contains { $0.mark.id == id } }?.id
     }
@@ -210,7 +207,6 @@ final class LiveWindows {
     /// Hides these marks where they are, on their windows.
     func setAside(_ ids: Set<Mark.ID>) { changeAside(ids, to: true) }
 
-    /// Shows set-aside marks again.
     func bringBack(_ ids: Set<Mark.ID>) { changeAside(ids, to: false) }
 
     func changeMark(_ id: Mark.ID, _ change: (inout Mark) -> Void) {
@@ -227,7 +223,6 @@ final class LiveWindows {
         }
     }
 
-    /// Each window's marks.
     var marksLayers: [LiveMarksLayer] { windows.values.map(\.overlay.marks) }
 
     func show(markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, pulsing: Set<Mark.ID>,
@@ -293,12 +288,10 @@ final class LiveWindows {
         }
     }
 
-    /// Fades every mark on the window out, as the window goes away.
     func fadeOut(_ window: Tracked, duration: CFTimeInterval) {
         for pin in window.pins { window.overlay.marks.fade(pin.mark.id, shown: false, duration: duration) }
     }
 
-    /// Shows the window's marks again once it is on the screen, not minimising, and has landed.
     func showAgain(_ window: Tracked, now: CFTimeInterval) {
         guard window.onScreen, window.minimisingSince == nil, let from = window.showFrom, now >= from else { return }
         window.showFrom = nil

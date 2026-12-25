@@ -110,8 +110,9 @@ The card a live ink note sent to an agent session becomes: the window without th
 screenshots folder, with the pins and their comments as its drawing.
 
 **Result card**:
-The card from an agent session once its turn on one or more note cards is over: the window as it was
-then, with the session's answer drawn on it when it gave one. One turn that answers several note
+The card from an agent session that answers one or more note cards: the window captured again, when
+the session sends an answer or when its turn ends with the window changed under the pins. The
+session's answer is drawn on it when it gave one. One turn that answers several note
 cards on a window makes one result card.
 
 **Responder**:
@@ -136,8 +137,8 @@ _Avoid_: Text box, label, comment
 
 **Pin**:
 A numbered place on a screenshot, or on the screen with live ink, a point or an area, that holds one or more comments. On the
-picture it shows as a teardrop holding its number, whose tip marks the place: live ink's blue for a
-person's pin, the agent's brand colour for an agent's. A pin on a screenshot is part of the drawing and is not a mark. On the live
+picture it shows as a teardrop whose tip marks the place. A person's is live ink's blue and holds its
+number. An agent's is the agent's brand colour, and on screen holds its logo in place of the number. A pin on a screenshot is part of the drawing and is not a mark. On the live
 screen a pin is held as a mark, and becomes a pin in a drawing when its note is sent to a session.
 _Avoid_: Badge, marker, comment
 
@@ -239,11 +240,8 @@ _Avoid_: Target
 
 **Destination choice**:
 Vignette's pick of the session Send or a live ink note starts on, before the person picks one, and
-the order Send's menu lists the sessions in. A note starts on the first of these that applies: its
-own hand pick, the newer of the note before's target and the kept pick, the one session in the
-checkout serving the page the pin is on, and Herdr's focused session when the pin is on Herdr's
-window. Else it starts on a responder, which is not a destination. `docs/live-ink-sessions.md` holds
-the order.
+the order Send's menu lists the sessions in. A note can also start on a responder, which is not a
+destination. `docs/live-ink-sessions.md` holds a note's order.
 _Avoid_: Default target
 
 **Kept pick**:
@@ -257,10 +255,6 @@ The session the person picked by hand for one screenshot's words, while no send 
 after Don't send, a failed delivery, or one that may not have arrived. Send starts on it before
 every other rule. It is kept in the screenshot request, so each screenshot has its own.
 _Avoid_: Kept pick, which is one for every screenshot
-
-**Delivery route**:
-The way a screenshot request reaches a destination. Each agent client has exactly one, and the
-routes differ in how firmly they pin the destination.
 
 **Send**:
 To hand a rendering, and an optional message, to a destination as a screenshot request.

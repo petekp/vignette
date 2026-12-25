@@ -1,7 +1,5 @@
 import SwiftUI
 
-// MARK: Where the message field's box and the target in its top row go as the box grows
-
 /// The message field's box as it grows: its height, which SwiftUI animates, how far it may reach
 /// below its slot on the bar, and the screen's pixels per point. The box and the target in its top
 /// row are placed from this one value, so the two rise together.

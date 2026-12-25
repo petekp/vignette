@@ -43,7 +43,7 @@ struct StateReport {
     /// `rect` between global top-left points and AppKit's screen coordinates, either way.
     static func flipped(_ rect: CGRect) -> CGRect { fromTopLeft(rect, primaryHeight: primaryHeight) }
 
-    /// One line, or a line that says why it could not be rendered; never nil, so the caller always logs.
+    /// One line, or a line that says why it could not be rendered.
     func rendered() -> String {
         guard JSONSerialization.isValidJSONObject(sections),
               let data = try? JSONSerialization.data(withJSONObject: sections, options: [.sortedKeys, .withoutEscapingSlashes]),

@@ -3,9 +3,8 @@ import QuartzCore
 import SwiftUI
 
 /// How the person's hand drew a mark: the stroke's width at each of its points, wider where the hand
-/// slowed, and where each point sits on the shape the stroke became. The mark keeps both, so an
-/// ellipse or an arrow still looks drawn by hand and starts and ends where the hand did
-/// (docs/live-ink-look-2026-10-07.md).
+/// slowed, and where each point sits on the shape the stroke became, so an
+/// ellipse or an arrow still looks drawn by hand and starts and ends where the hand did.
 struct InkHand: Equatable {
     /// A stroke's centre line and its width at each point, a multiple of the mark's stroke width.
     struct Stroke: Equatable {
@@ -48,9 +47,9 @@ struct InkHand: Equatable {
         self.drawn = drawn
     }
 
-    /// A hand for a mark no hand drew, as an answer's mark the person picked: even widths, tapered
-    /// at the start, and an ellipse or a rectangle that starts at its upper left and runs a little
-    /// past it, as a loop drawn by hand does.
+    /// A hand for a mark no hand drew, as an answer's mark a click would pick: even widths, tapered
+    /// at the start, and an ellipse or a rectangle that starts at its upper left, runs a little
+    /// past it and tapers at its end too, as a loop drawn by hand does.
     static func even(for mark: Mark, markStyle: MarkStyle, feel: Feel) -> InkHand? {
         let count: Int
         let places: [CGFloat]
@@ -87,7 +86,6 @@ struct InkHand: Equatable {
 
     private static func corner(of mark: Mark) -> CGPoint { mark.shapeExtent?.origin ?? .zero }
 
-    /// `stroke` moved by `corner`, or back from it.
     private static func moved(_ stroke: Stroke, by corner: CGPoint, toward: Bool) -> Stroke {
         let sign: CGFloat = toward ? 1 : -1
         return Stroke(points: stroke.points.map { CGPoint(x: $0.x + sign * corner.x, y: $0.y + sign * corner.y) }, widths: stroke.widths)
@@ -144,7 +142,7 @@ struct InkHand: Equatable {
     /// and kept, and an event costs the same however long the stroke is.
     ///
     /// A point is as wide as the hand was slow there: the spacing of the pointer's events round it
-    /// against their mean over the `meanReach` events before it. A mean over the whole stroke
+    /// against their mean over the `memory` events before it. A mean over the whole stroke
     /// changed every width with each event, so the line shifted as it grew.
     struct Pen {
         let feel: Feel
@@ -221,7 +219,7 @@ struct InkHand: Equatable {
         }
 
         /// Keeps the points that no later event can change: smoothing reaches two points either side and
-        /// the widths' average `widthReach`.
+        /// the widths' average `Feel.smoothing`.
         private mutating func settle() {
             let final = flat.count - max(2, feel.smoothing) - 1
             guard final > settled.points.count else { return }
@@ -241,7 +239,6 @@ struct InkHand: Equatable {
         private func current() -> Stroke {
             guard raw.count > 1 else { return Stroke(points: raw, widths: raw.map { _ in 1 }) }
             var points = flat, slownesses = flatSlowness, carried = carried
-            // The last event's slowness as it stands, and the segments not settled yet.
             let ends = slowness + [slowness(of: Self.step(at: raw.count - 1, in: raw), at: raw.count - 1)]
             for index in resampled..<(raw.count - 1) {
                 Self.resample(from: raw[index], to: raw[index + 1], ends[index], ends[index + 1], carried: &carried, into: &points, &slownesses)
@@ -277,7 +274,6 @@ struct InkHand: Equatable {
         }
     }
 
-    /// The widths narrowed over the feel's start taper, with `start`, and its end taper, with `end`.
     private static func taper(_ widths: [CGFloat], along lengths: [CGFloat], feel: Feel, start: Bool = true, end: Bool) -> [CGFloat] {
         let total = lengths.last ?? 0
         return widths.indices.map { index in
@@ -338,9 +334,8 @@ struct InkHand: Equatable {
     private static let rectangleCorner: CGFloat = 4
 }
 
-/// The person's ink: a rod of opal gel whose width follows the hand, drawn by `InkGel` into a Metal
-/// layer, with a glow under it. Its light and film drift on `InkClock`'s time, so it looks alive
-/// while it is on the screen (docs/live-ink-gel-2026-10-12.md).
+/// The person's ink: a rod of adaptive ice whose width follows the hand, drawn by `InkGel` into a Metal
+/// layer, with a glow under it.
 @MainActor
 final class InkMarkLayer: CALayer, GelLayer {
     private let gel = CAMetalLayer()
@@ -362,11 +357,9 @@ final class InkMarkLayer: CALayer, GelLayer {
     private var built: (draws: [Draw], origin: CGPoint)?
     /// The field pass's targets, the drawable's size.
     private var targets: (field: MTLTexture, depth: MTLTexture)?
-    /// Something changed since the last drawing: draw at the next tick, whatever the clock's rate.
     private(set) var needsGel = false
     /// A drawing of the gel has been encoded, so the gel is showing one.
     private var hasDrawn = false
-    /// The centre line as drawn, for the thinking light and drawing on.
     var centreLine: CGPath? {
         guard let shape else { return nil }
         let line = CGMutablePath()
@@ -459,7 +452,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     /// Makes `change` to the gel, and draws it at once when `drawing`, or when the change resized a
     /// gel already showing a drawing, so the new frame and its drawing reach the screen in the same
     /// transaction. The old drawing over the new frame showed for one refresh, a flash of the whole
-    /// line (measured 2026-10-25). A resize must not commit a transaction of its own for the same
+    /// line. A resize must not commit a transaction of its own for the same
     /// reason. A change made `byClock`, inside the clock's tick, is left for that tick to draw, in
     /// the same transaction.
     private func changingGel(drawing: Bool = false, byClock: Bool = false, _ change: () -> Void) {
@@ -472,8 +465,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     }
 
     /// Draws a short line once, out of sight, so the first gel a person sees does not wait for Metal
-    /// to set itself up. In the VM the first drawing of a launch took 80 ms on the GPU, and the next
-    /// waited 56 ms to be encoded (measured 2026-10-25).
+    /// to set itself up.
     static func warmUp(scale: CGFloat) {
         let layer = InkMarkLayer(scale: scale)
         let line = InkHand.Stroke(points: [CGPoint(x: 0, y: 0), CGPoint(x: 30, y: 4), CGPoint(x: 60, y: 0)], widths: [1, 1, 1])
@@ -502,7 +494,7 @@ final class InkMarkLayer: CALayer, GelLayer {
         self.settle = settle
         // The layer covers everywhere the line goes while it settles, so it is not resized while it runs.
         // It draws at once: the pen that drew the stroke goes in this same transaction, and a new
-        // layer left for the clock's next tick showed no ink at all for one refresh (measured 2026-10-25).
+        // layer left for the clock's next tick showed no ink at all for one refresh.
         changingGel(drawing: true) { fit(covering: [settle.reach(over: shape.stroke)], growOnly: false) }
         built = nil
         needsGel = true
@@ -604,7 +596,6 @@ final class InkMarkLayer: CALayer, GelLayer {
         }
     }
 
-    /// The box round `points` with the line's width and glow.
     private func reach<Points: Collection<CGPoint>>(around points: Points) -> CGRect? {
         guard let first = points.first else { return nil }
         let margin = widest + Self.reach + 4
@@ -612,7 +603,6 @@ final class InkMarkLayer: CALayer, GelLayer {
             .insetBy(dx: -margin, dy: -margin)
     }
 
-    /// `box` grown out to whole steps of `growStep`.
     private static func stepped(_ box: CGRect) -> CGRect {
         let step = growStep
         let minX = (box.minX / step).rounded(.down) * step, minY = (box.minY / step).rounded(.down) * step
@@ -631,7 +621,6 @@ final class InkMarkLayer: CALayer, GelLayer {
         needsGel = true
     }
 
-    /// Whether it eases at `now`, and so must draw every frame.
     func isEasing(at now: CFTimeInterval) -> Bool {
         if colour?.isFading == true { return true }
         guard settle != nil else { return false }
@@ -646,7 +635,6 @@ final class InkMarkLayer: CALayer, GelLayer {
     var readsScreen: Bool { true }
     var keepsDrifting: Bool { false }
 
-    /// In a layer tree, with nothing over it hidden or faded out.
     var isVisible: Bool {
         var layer: CALayer? = self
         while let current = layer {
@@ -782,6 +770,5 @@ final class InkMarkLayer: CALayer, GelLayer {
         return max(glowReach, shadowReach)
     }
 
-    /// The pen's layer grows in steps of this many points.
     private static let growStep: CGFloat = 64
 }

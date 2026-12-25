@@ -35,7 +35,6 @@ final class NoteLayer: CALayer {
         contents = context.makeImage()
     }
 
-    /// Springs in from its centre after `delay`.
     func springIn(after delay: CFTimeInterval, duration: CFTimeInterval) {
         guard duration > 0 else { return }
         let begin = CACurrentMediaTime() + delay

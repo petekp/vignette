@@ -7,7 +7,7 @@ import QuartzCore
 /// that many points below its top; the default, 0, leaves a crisp top edge. Mouse-transparent.
 ///
 /// macOS has no public variable blur, and the private variableBlur filter ignores its mask when the
-/// backdrop renders in the window server (tried; it blurs uniformly). So the ramp is built from
+/// backdrop renders in the window server (it blurs uniformly). So the ramp is built from
 /// `backdropBands` NSVisualEffectViews, each masked to a feathered vertical band and tuned to a larger
 /// blur radius than the one to its left. The default is one band, whose mask fades a single blur in
 /// from the strip's left edge. Masks are public API; the radius is set through the backdrop
@@ -98,7 +98,6 @@ final class BackdropPanel: NSPanel {
         }
         for (i, band) in bands.enumerated() {
             band.frame = bounds
-            // Radii grow with a power curve; higher power keeps the left edge sharper.
             let t = CGFloat(i + 1) / CGFloat(n)
             band.radius = CGFloat(ui.backdropBlurRadius) * pow(t, CGFloat(ui.backdropRampPower))
             let key = "\(width)/\(i)/\(n)"
@@ -155,7 +154,7 @@ final class BackdropPanel: NSPanel {
             let clear = NSColor.black.withAlphaComponent(0)
             let solid = NSColor.black
             if i == 0 {
-                stops.append((clear, 0))            // no hard edge where the strip begins
+                stops.append((clear, 0))
                 stops.append((solid, step / width))
             } else {
                 stops.append((clear, (start - step) / width))

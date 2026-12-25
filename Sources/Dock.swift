@@ -6,7 +6,7 @@ import ApplicationServices
 /// AppKit says how much room the Dock takes along a screen's bottom edge (`visibleFrame` against
 /// `frame`) but not how wide it is or where along that edge it sits, and the stack only has to step
 /// around a Dock its own column is over. `CGWindowListCopyWindowInfo` does not help: on macOS 15 the
-/// Dock's layer-20 window is the whole screen (verified: 0,0,1512,982 with 966 points of tiles), so
+/// Dock's layer-20 window is the whole screen, so
 /// its bounds say nothing about the tiles. The Accessibility API is the one source for the tiles'
 /// own rect — the Dock process has a single `AXList` child, and it is the row of tiles.
 ///
@@ -53,9 +53,8 @@ enum Dock {
     /// How long one read waits, not how long a pass does: a wedged Dock is waited on once for the
     /// application's children, once for each child's role until the list is found, and twice more
     /// for that list's position and size, so a pass can take several times this on the main thread.
-    /// The caller treats no answer as no Dock. Set on every element this file reads, not once on
-    /// the application: the timeout belongs to the object it is set on and is not inherited by the
-    /// children that come back from it.
+    /// Set on every element this file reads, not once on the application: the timeout belongs to the
+    /// object it is set on and is not inherited by the children that come back from it.
     private static let readTimeout: Float = 0.25
 
     @MainActor

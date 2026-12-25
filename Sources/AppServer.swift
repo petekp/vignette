@@ -10,14 +10,13 @@ import os
 /// a turn, or changes anything else a session holds. Live ink's responder and its sign-in talk to a server in
 /// Vignette's own Codex home, through `AppServerSession` and `logoutRequests`.
 enum AppServer {
-    /// How many threads discovery asks for, the ones used last. The store's list call costs about
-    /// 0.12 s for five, 0.50 s for fifteen, and 2.9 s for thirty (measured 2026-09-21); a whole
-    /// discovery took 0.15 s for five and 0.89 s for fifteen (2026-09-25). Send's menu shows five
+    /// How many threads discovery asks for, the ones used last. A whole discovery took
+    /// 0.15 s for five and 0.89 s for fifteen. Send's menu shows five
     /// sessions, and a thread older than the five used last is rarely the one being sent to.
     static let listLimit = 5
 
     /// How long the whole conversation may take before the process is ended and whatever arrived
-    /// is used. Longer than the measured list call, short enough that the Send button is not
+    /// is used. Longer than the measured discovery, short enough that the Send button is not
     /// waiting on it.
     static let timeout: TimeInterval = 8
 
@@ -32,7 +31,6 @@ enum AppServer {
         var recencyAt: Date? = nil
         /// The thread's first message, which names a thread that has no name.
         var preview: String? = nil
-        /// When the thread was created: the listing's `createdAt`.
         var createdAt: Date? = nil
         /// The remote the thread's repository was cloned from, `gitInfo.originUrl`.
         var originURL: String? = nil
@@ -42,7 +40,7 @@ enum AppServer {
     /// a read of each thread in `ids`, which finds it whatever its age. The reads are numbered from
     /// `readID`, in order. `initialized` is a notification and takes no id. The listing reads the
     /// store's state database only (`useStateDbOnly`): the five used last took 0.06 s instead of 0.13
-    /// to 0.26 s (measured 2026-09-25).
+    /// to 0.26 s.
     static func discoveryRequests(limit: Int = listLimit, reading ids: [String] = []) -> [String] {
         handshake + [request(id: listingID, "thread/list", ["limit": limit, "sortKey": "recency_at", "useStateDbOnly": true])]
             + ids.enumerated().map { request(id: readID + $0.offset, "thread/read", ["threadId": $0.element]) }
@@ -68,7 +66,6 @@ enum AppServer {
     }
 
     /// The request lines that take one line out of a thread's queue, by the id `codex queue` printed.
-    /// It is the one call here that changes what a session holds, and only a line Vignette put there.
     static func withdrawRequests(_ line: QueuedLine) -> [String] {
         experimentalHandshake + [request(id: queueID, "thread/queue/delete", ["threadId": line.thread, "queuedSubmissionId": line.id])]
     }
@@ -133,7 +130,8 @@ enum AppServer {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// The threads in the listing's answer, in the order the server gave them.
+    /// The threads in the listing's answer, in the order the server gave them. A repeated id is kept
+    /// once: the store's pages can overlap.
     static func threads(in lines: [String]) -> [Thread] {
         var found: [Thread] = []
         var seen = Set<String>()
@@ -183,9 +181,8 @@ enum AppServer {
         return nil
     }
 
-    /// One thread as the server describes it. A repeated id is kept once by the caller: the store's
-    /// pages can overlap. An ephemeral thread and a sub-agent's thread (one with a `parentThreadId`)
-    /// are nil: neither is a session a person sends to.
+    /// One thread as the server describes it. An ephemeral thread and a sub-agent's thread (one with a
+    /// `parentThreadId`) are nil: neither is a session a person sends to.
     private static func thread(_ item: [String: Any]) -> Thread? {
         guard let id = item["id"] as? String, let cwd = item["cwd"] as? String else { return nil }
         if item["ephemeral"] as? Bool == true { return nil }

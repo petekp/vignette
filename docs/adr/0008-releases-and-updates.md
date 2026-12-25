@@ -9,8 +9,7 @@ EdDSA key kept in the Keychain.
 
 ## Consequences
 
-- Losing the update key leaves every install unable to update.
+- A lost update key can be replaced by a release signed with the same Developer ID team. Losing
+  both leaves every install unable to update.
 - Sparkle compares `CFBundleVersion`, which is the commit count, so each release needs more commits
   behind it than the last.
-
-Sources: `docs/shipping-a-download-2026-09-21.md`, `docs/updater-2026-09-27.md`.

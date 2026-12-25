@@ -4,10 +4,7 @@ extension PinPopover {
     /// The capsule round the field and the post button. The button sits inside its trailing end,
     /// `padding` from its edge, centred on the field's last line, so one line of words, its placeholder
     /// and its caret sit on the capsule's centre line with the button, and the button stays beside the
-    /// last line as the words wrap. While a row with an avatar is shown, the capsule starts left of the writers'
-    /// names, so the field's words start at the names' left edge, as the comments' words do, as far as the
-    /// row's own edge allows (`capsuleIndent`). While none is, it starts at the popover content's left edge
-    /// (`showComposerIndent`).
+    /// last line as the words wrap.
     func composerRow(postSize: CGFloat, padding: CGFloat) -> NSView {
         let row = NSView()
         let capsule = ComposerCapsule(radius: Self.capsuleHeight / 2)
@@ -39,7 +36,7 @@ extension PinPopover {
         return row
     }
 
-    /// A one-line capsule's height: the post button with the padding round it.
+    /// A one-line capsule's height.
     static var capsuleHeight: CGFloat {
         let ui = Settings.shared.data.ui
         return ui.pinPostSize + 2 * ui.pinFieldPadding
@@ -55,17 +52,11 @@ extension PinPopover {
         rowsShown ? max(0, wordsIndent - textInset) : 0
     }
 
-    /// The field's width with the capsule starting `indent` from the row's left edge: the capsule's, less
-    /// where its words start, the post button and the padding on each side of the button.
     static func fieldWidth(indent: CGFloat) -> CGFloat {
         let ui = Settings.shared.data.ui
         return rowWidth - indent - textInset - ui.pinPostSize - 2 * ui.pinFieldPadding
     }
 
-    /// Moves the capsule's left edge to `capsuleIndent(rowsShown:)`, on the popover's spring, or at once
-    /// when `duration` is 0 or the field is not on screen. The field's width follows, so its words wrap
-    /// where its width says. A capsule that moved on the spring fits the field to its words again once it
-    /// settles.
     func showComposerIndent(rowsShown: Bool, over duration: Double) {
         let target = Self.capsuleIndent(rowsShown: rowsShown)
         guard target != composerIndent else { return }
@@ -90,7 +81,6 @@ extension PinPopover {
 
     static var composerLines: CGFloat { max(1, Settings.shared.data.ui.pinComposerLines.rounded()) }
 
-    /// The field's height at `ui.pinComposerLines` lines, the tallest it grows.
     var tallestField: CGFloat {
         lineHeight + (Self.composerLines - 1) * NSLayoutManager().defaultLineHeight(for: Settings.shared.data.ui.pinWordsFont)
     }
@@ -115,11 +105,8 @@ extension PinPopover {
         return lineHeight + extraLines * line
     }
 
-    /// "Reply to reopen" on a resolved pin, "Comment" on a new one, and "Reply" on one with comments.
-    /// On a draft pin it adds the tag that sends a comment now, as "Comment, or @ to send now".
     /// The field editor takes a new placeholder only while the field is empty, so a pin resolved or
-    /// reopened while the field holds words changes it once the field is empty again. The old words
-    /// fade out over the new.
+    /// reopened while the field holds words changes it once the field is empty again.
     func showPlaceholder(resolved: Bool, over duration: Double) {
         let start = (shown?.comments.isEmpty ?? true) ? "Comment" : "Reply"
         let placeholder = resolved ? "Reply to reopen" : live.offersTag ? "\(start), or @ to send now" : start
@@ -136,7 +123,6 @@ extension PinPopover {
 
     // MARK: The composer's keys
 
-    /// Posts the field's words with `input`, accepting a name the field offers first.
     func sendWords(_ input: EditorCore.ComposerInput) {
         if field.currentEditor() != nil {
             field.editor.acceptOffer()

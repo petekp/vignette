@@ -1,8 +1,8 @@
 import AppKit
 
 /// Takes a window off the screen once what replaces it is shown: the window server takes a window
-/// down at once, so ordered out in the turn its replacement came up, the window left the place empty
-/// for 4 to 9 frames (docs/e2e-2026-09-26.md). `hide` runs on the next turn of the main queue, the one
+/// down at once, so ordered out in the turn its replacement came up, the window would leave the
+/// place empty for several frames. `hide` runs on the next turn of the main queue, the one
 /// the annotator's flight home starts moving in, so the two land in one commit. `remove` runs a few
 /// display refreshes later, once the display has shown that commit.
 @MainActor

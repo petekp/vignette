@@ -18,7 +18,6 @@ extension DrawingTests {
         XCTAssertEqual(copied.marks.map(\.geometry), marks.map(\.geometry))
         XCTAssertEqual(copied.marks.map(\.agent), marks.map(\.agent))
 
-        // Another app can write the type: a mark that fails is dropped and the rest are pasted.
         let written = #"{"version": 1, "pointScale": 1, "marks": [{"type": "rectangle", "x": 1e999, "y": 0, "w": 1, "h": 1, "color": "red"}, {"type": "rectangle", "x": 0, "y": 0, "w": 1, "h": 1, "color": "red"}]}"#
         XCTAssertEqual(CopiedItems(data: Data(written.utf8))?.marks.map(\.geometry), [.rectangle(CGRect(x: 0, y: 0, width: 1, height: 1))])
         XCTAssertNil(CopiedItems(data: Data(#"{"version": \#(Drawing.version + 1), "pointScale": 1, "marks": []}"#.utf8)), "a newer build's marks")

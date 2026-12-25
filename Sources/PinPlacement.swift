@@ -87,7 +87,6 @@ struct PinPlacement: Equatable {
         self.init(Inputs(drawing, side: side, edge: edge, apart: apart, style: style))
     }
 
-    /// `drops` as they are, already turned, each on its own.
     init(side: CGFloat, drops: [Drop]) {
         self.side = side
         self.drops = drops
@@ -141,7 +140,6 @@ struct PinPlacement: Equatable {
         }.sorted { $0.label < $1.label }
     }
 
-    /// "3 · 4", or past three numbers "3 · 4 · 7 +2".
     static func label(_ numbers: [Int]) -> String {
         let shown = numbers.prefix(3).map(String.init).joined(separator: " · ")
         return numbers.count > 3 ? "\(shown) +\(numbers.count - 3)" : shown

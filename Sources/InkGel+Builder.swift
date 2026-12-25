@@ -92,7 +92,7 @@ extension InkGel {
             return (m, e / max(m.x * after.x + m.y * after.y, Self.sharpest))
         }
 
-        /// The unit normal of segment `index`, or of the nearest segment with a length.
+        /// The unit normal of segment `index`, or of the nearest one before it with a length.
         private func normal(_ points: [CGPoint], _ index: Int) -> CGPoint {
             var i = index
             while i >= 0 {

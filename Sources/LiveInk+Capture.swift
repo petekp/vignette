@@ -3,8 +3,8 @@ import AppKit
 // MARK: The capture made as a pin is placed
 
 extension LiveInk {
-    /// A packet, being captured or done, and what it was captured of. One made as a pin is placed lets its text
-    /// move the note clear of the window's text, and the ask need not capture again.
+    /// A packet, being captured or done, and what it was captured of. With one made as a pin is placed, the ask
+    /// need not capture again.
     struct Prepared {
         var of: LiveCapturedInk
         let plan: LivePacket.Plan
@@ -15,7 +15,7 @@ extension LiveInk {
     /// How long the menus open under a new pin wait for their picture before they are closed.
     static let revealLimit: TimeInterval = 0.8
 
-    /// Starts capturing the window under the pins as one is placed, with the chord still held, so the ask
+    /// Starts capturing the window under the pins as one is placed, so the ask
     /// need not wait for a capture and shows the menus open now (`showingMenu`). The glance at the window comes
     /// long before the packet.
     func prefetch(at point: CGPoint, showingMenu: Bool = false) {
@@ -65,7 +65,6 @@ extension LiveInk {
         prepared = nil
     }
 
-    /// Where the windows that `marks` are on stand now.
     func windowFrames(of marks: [Mark]) -> [CGWindowID: CGRect] {
         Dictionary(uniqueKeysWithValues: Set(inkWindows(of: marks).values).compactMap { id in windows.target(id: id).map { (id, $0.frame) } })
     }

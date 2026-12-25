@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: What an `@` leaves behind when its list closes
-
 extension AnnotatorToolbar {
     /// The card closes, or the keys leave the field: the message keeps no `@` alone, and any other
     /// words stay.

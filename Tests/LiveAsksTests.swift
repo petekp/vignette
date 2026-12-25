@@ -17,7 +17,6 @@ final class LiveAsksTests: XCTestCase {
         reply.map { A.Following(reply: $0, pick: picked ?? .reply, words: words) }
     }
 
-    /// Begins an ask as `LiveInk.ask` does, and answers its id.
     @discardableResult
     func begin(_ a: inout A, on shown: [Mark], following reply: Mark? = nil, picked: LiveAnswerActions.Pick? = nil,
                words: String = "and this?", toSession: Bool = false, file: StaticString = #filePath,
@@ -31,12 +30,10 @@ final class LiveAsksTests: XCTestCase {
         }
     }
 
-    /// Takes off the marks the effects take off, as `LiveInk.run` does.
     private func takeOff(_ a: inout A, _ effects: [A.Effect]) {
         for case .removeAnswer(_, let gone) in effects where !gone.isEmpty { _ = reduce(&a, .removed(gone)) }
     }
 
-    /// What `LiveInk.showSay` sends when the reply streams in for `id`. Answers whether the ask took it.
     @discardableResult
     func streamed(_ a: inout A, _ reply: Mark, for id: A.Ask.ID) -> Bool {
         let effects = reduce(&a, .arrived(.replyCame, for: id))
@@ -46,7 +43,6 @@ final class LiveAsksTests: XCTestCase {
         return true
     }
 
-    /// What `LiveInk.answered` sends when the answer comes for `id`. Answers whether the ask took it.
     @discardableResult
     private func answered(_ a: inout A, _ reply: Mark?, actions: [LiveAnswer.Action] = [], findings: [[Mark.ID]] = [],
                           shown: Set<Mark.ID>, for id: A.Ask.ID) -> Bool {
@@ -57,7 +53,6 @@ final class LiveAsksTests: XCTestCase {
         return true
     }
 
-    /// Asks about `shown` and draws `reply` with `shapes` as its answer, with no other ask under way.
     @discardableResult
     func answer(_ a: inout A, on shown: [Mark], reply: Mark, shapes: [Mark] = []) -> A.Ask.ID {
         let id = begin(&a, on: shown)
@@ -876,8 +871,6 @@ final class LiveAsksTests: XCTestCase {
 
     // MARK: Random sequences
 
-    /// Plays random sequences through `LiveAsksEnvironment` and checks the asks' invariants after
-    /// every event.
     func testEveryWayAnAskEndsSaysSoFirst() {
         let mark = ink(), reply = text("It's a button.", agent: true)
 
@@ -943,7 +936,6 @@ final class LiveAsksTests: XCTestCase {
                 func answers(_ asks: A, but id: A.Ask.ID?) -> [A.Ask.ID: Set<Mark.ID>] {
                     Dictionary(uniqueKeysWithValues: asks.asks.filter { $0.id != id }.map { ($0.id, asks.answerMarks(of: $0.id)) })
                 }
-                /// Every other ask's answer is untouched, those that ended aside.
                 func othersKept(but id: A.Ask.ID?) {
                     let then = answers(before, but: id), now = answers(after, but: id)
                     for (other, marks) in now where then[other] != nil { XCTAssertEqual(marks, then[other], fail("another ask's answer is left as it was")) }
@@ -1100,7 +1092,6 @@ final class LiveAsksTests: XCTestCase {
                         XCTAssertEqual(after, before, fail("and changes nothing"))
                     }
                 }
-                // Each ask the responder is sent was waiting, and is the oldest to it under way.
                 for case .send(let id) in effects {
                     XCTAssertEqual(after.ask(id)?.phase, .asking, fail("an ask sent is asking"))
                     XCTAssertEqual(after.asks.first { $0.isUnderWay && !$0.toSession }?.id, id, fail("in the order sent"))
@@ -1234,7 +1225,6 @@ final class LiveAsksTests: XCTestCase {
                 default:
                     break
                 }
-                // What holds after every event.
                 let toResponder = after.asks.filter { $0.isUnderWay && !$0.toSession }
                 XCTAssertLessThanOrEqual(after.asks.filter { $0.phase == .asking }.count, 1, fail("the responder has one ask at a time"))
                 XCTAssertNotEqual(toResponder.first?.phase, .waiting, fail("an ask whose turn has come is sent"))

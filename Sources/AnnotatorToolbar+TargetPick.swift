@@ -1,7 +1,5 @@
 import SwiftUI
 
-// MARK: A session picked for the message
-
 extension AnnotatorToolbar {
     /// A pick from the target's menu applies to the image the menu opened on (`Model.targetMenuImage`),
     /// and is dropped once another image opened or the bar left.

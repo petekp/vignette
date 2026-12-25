@@ -3,13 +3,7 @@ import Foundation
 /// Which sessions the session menu offers, in what order, under which repository, and what each
 /// row says. Pure: the menus of the editor toolbar and of live ink's note, the destination
 /// control, live ink's target button and the sent card all read it.
-///
-/// The order is the sessions the person sent to in the last `sendWindow`, newest send first, then
-/// the rest by when the agent last worked. Five are kept, with the destination among them, and then
-/// grouped under their repository. Below them, one submenu per repository lists all of its running
-/// sessions. The rows that start a session are found by search, unless no session is running.
 enum SessionMenu {
-    /// A send older than this no longer ranks a session ahead of the others.
     static let sendWindow: TimeInterval = 4 * 60 * 60
 
     static let otherFolders = "Other folders"
@@ -18,7 +12,6 @@ enum SessionMenu {
     static func lastSession(in project: String) -> String { "Last session in \(project)" }
     static func newSession(in project: String) -> String { "New session in \(project)" }
 
-    /// What one session's row says.
     struct Row: Equatable, Identifiable {
         let destination: AgentDestination
         var id: String { destination.id }
@@ -26,8 +19,7 @@ enum SessionMenu {
         /// suffix when another session in the group has the same title, unless it is the one row the
         /// suffix leaves plain.
         let title: String
-        /// Clone, worktree, branch and goal, or the path from home and goal, joined by " · ". The row
-        /// does not draw them; its tooltip shows them and search looks through them.
+        /// The row does not draw the details; its tooltip shows them and search looks through them.
         let details: String
         /// What the row says at its right edge: working, or when the session was last active, or none.
         let activity: Activity?
@@ -62,7 +54,6 @@ enum SessionMenu {
 
     // MARK: Order
 
-    /// A project's Continue before its New.
     private static func startOrder(_ start: SessionStart) -> Int {
         if case .resume = start { return 0 }
         return 1

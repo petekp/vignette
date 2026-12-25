@@ -1,14 +1,8 @@
 import CoreGraphics
 import XCTest
 
-/// Plays what `LiveInk` sends `LiveAsks`, in a random order, against a fake screen, and runs the
-/// effects each event answers as `LiveInk` runs them. Each event goes to `observe` with the state
-/// before and after it. What comes back for an ask is sent whether the ask takes it or not, so the
-/// reducer's own check is what drops it.
 final class LiveAsksEnvironment {
     enum Step {
-        /// `begin`, with the marks on the screen it was given, the reply it followed, and the pointer of
-        /// an ask about the window under it.
         case begun(LiveAsks.Begun, shown: [Mark], following: Mark.ID?, pointer: CGPoint?)
         case event(LiveAsks.Event)
     }
@@ -31,7 +25,6 @@ final class LiveAsksEnvironment {
         case timer(Set<Mark.ID>)
         case focus([Mark], LiveAsks.Ask.ID)
 
-        /// Held by the responder, which fails it when it stops.
         var heldBy: LiveAsks.Ask.ID? {
             switch self {
             case .say(let id), .answer(let id), .failure(let id): id
@@ -42,15 +35,12 @@ final class LiveAsksEnvironment {
         var isFocus: Bool { if case .focus = self { true } else { false } }
     }
 
-    /// What `LiveInk.ask` says when the packet could not be captured.
     static let couldNotSee = "Vignette couldn't see the screen."
 
     private(set) var asks = LiveAsks()
     private(set) var trace: [String] = []
-    /// Every mark made.
     private(set) var made: [Mark] = []
     var screen: [Mark] = []
-    /// The marks set aside, by the ask from a picked button whose reply set them aside.
     var aside: [LiveAsks.Ask.ID: [Mark]] = [:]
     func aside(of id: LiveAsks.Ask.ID) -> Set<Mark.ID> { Set((aside[id] ?? []).map(\.id)) }
     var rng: SeededGenerator
@@ -74,7 +64,6 @@ final class LiveAsksEnvironment {
                 XCTFail("marks stay set aside only while their ask is under way #\(id)\n" + trace.suffix(30).joined(separator: "\n"))
             }
         }
-        // Drain: a clear, then every answer and timer still owed.
         step = steps
         clear()
         for step in steps..<(steps + 20) {
@@ -153,7 +142,6 @@ final class LiveAsksEnvironment {
 
     var shown: Set<Mark.ID> { Set(screen.map(\.id)) }
 
-    /// `put`: on the screen, in place of a mark of the same id, which keeps its part in the asks.
     func put(_ marks: [Mark]) {
         for mark in marks {
             takeOff([mark.id])
@@ -161,13 +149,11 @@ final class LiveAsksEnvironment {
         }
     }
 
-    /// `remove`: off the screen, and out of the asks.
     func remove(_ ids: Set<Mark.ID>) {
         takeOff(ids)
         run(send(.removed(ids)))
     }
 
-    /// `takeOff`: off the screen, with no word to the asks.
     func takeOff(_ ids: Set<Mark.ID>) {
         screen.removeAll { ids.contains($0.id) }
         for id in aside.keys { aside[id]?.removeAll { ids.contains($0.id) } }
@@ -186,7 +172,6 @@ final class LiveAsksEnvironment {
         remove([mark.id])
     }
 
-    /// The window's marks go with it, which `LiveWindows` does without `remove`.
     func windowGone() {
         let ids = Set((screen + aside.values.joined()).filter { _ in chance(3) }.map(\.id))
         guard !ids.isEmpty else { return }
@@ -236,8 +221,6 @@ final class LiveAsksEnvironment {
             _ = send(.conversed(conversation, for: id))
             put([conversation])
         }
-        // A capture that fails can take a while, and `ask`'s task then fails the ask it began, whatever
-        // has happened since.
         if chance(10) { owe(.captureFailed(id), in: 2...12) } else { owe(.packet(id)) }
         return true
     }
@@ -251,10 +234,8 @@ final class LiveAsksEnvironment {
         run(effects)
     }
 
-    /// `LiveResponder` takes the ask: the picture goes, the reply streams, and the answer or a failure comes.
     func responderTakes(_ id: LiveAsks.Ask.ID) {
         if chance(2) { _ = send(.pictureSent(fresh: chance(2), for: id)) } else { owe(.picture(id), in: 1...2) }
-        // The responder can shut down as it is asked, which fails the ask in the same turn.
         if chance(8) { return failed("The responder ended.", for: id) }
         let says = Int.random(in: 0...3, using: &rng)
         for n in 0..<says { owe(.say(id), in: (n + 1)...(n + 1)) }
@@ -266,7 +247,6 @@ final class LiveAsksEnvironment {
         run(send(.arrived(.sentToSession(ink: ink), for: id)))
     }
 
-    /// A press on an answer's panel, which shows only while the reply does (`shownReply`).
     func respond() {
         let answers = asks.asks.filter { ask in
             guard ask.phase == .answered, let said = ask.say else { return false }

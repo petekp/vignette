@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: A reply's answers on the person's pins
-
 extension ReplyProtocol {
     /// The agent's words on one of the person's pins, named by the pin's id from `pins.json`, and whether
     /// they resolve it (`--resolve`). A bundle leaves `resolve` out when it is false.
@@ -14,15 +12,13 @@ extension ReplyProtocol {
     /// How many answers one reply may carry: a request sends no more pins.
     static let maxComments = Pin.maxCount
 
-    /// The pins a request sent, beside its `image.png`.
     static func pinsURL(in requestDirectory: URL) -> URL { requestDirectory.appendingPathComponent("pins.json") }
 
     /// The picture with the person's marks and no pins, which a request with pins stores beside
     /// `image.png`. A reply without its own image goes on it, so its live pins are not drawn twice.
     static func baseImageURL(in requestDirectory: URL) -> URL { requestDirectory.appendingPathComponent("base.png") }
 
-    /// The pins a request sent, placed inside its `image.png`, as the helper and the acceptance
-    /// check read them.
+    /// The pins a request sent, placed inside its `image.png`.
     static func sentPins(in requestDirectory: URL) -> [Pin] {
         guard let image = PixelSize(imageAt: requestDirectory.appendingPathComponent("image.png")) else { return [] }
         return requestPins(in: requestDirectory, image: image)
@@ -68,7 +64,6 @@ extension ReplyProtocol {
         }
     }
 
-    /// `--resolve`'s value: pin numbers or ids, separated by commas.
     static func resolveList(_ value: String) throws -> [String] {
         let keys = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         guard !keys.isEmpty else { throw MarkProblem("--resolve needs pin numbers or ids, separated by commas") }
@@ -110,8 +105,6 @@ extension ReplyProtocol {
 }
 
 extension Pin {
-    /// This pin with `comments`' answer to it added as `author`'s comment, resolved by `author` when the
-    /// answer resolves it.
     func answered(by comments: [ReplyProtocol.Comment], as author: AgentAuthor) -> Pin {
         var pin = self
         for answer in comments where answer.pin == id {

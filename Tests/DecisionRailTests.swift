@@ -186,6 +186,24 @@ final class DecisionRailTests: XCTestCase {
     }
 
     @MainActor
+    func testACardOpenedAgainGetsARailAsTallAsTheFirstTime() throws {
+        let toolbar = AnnotatorToolbar()
+        let rail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
+        func heightOnOpen() throws -> CGFloat {
+            rail.open(try card(), sent: [])
+            rail.place(beside: NSRect(x: 100, y: 100, width: 600, height: 700), in: NSRect(x: 0, y: 0, width: 1400, height: 1000))
+            toolbar.railPanel.contentView?.layoutSubtreeIfNeeded()
+            runTheMainQueue(within: 1) { (rail.model?.naturalHeight ?? 0) > 0 }
+            let height = try XCTUnwrap(rail.model).naturalHeight
+            rail.open(nil, sent: [])
+            return height
+        }
+        let first = try heightOnOpen()
+        XCTAssertGreaterThan(first, 100)
+        XCTAssertEqual(try heightOnOpen(), first)
+    }
+
+    @MainActor
     func testACommentsPopoverKeepsLeftOfTheRailWhileAQuestionIsOpen() {
         let controller = ThumbnailController()
         let screen = controller.screen.visibleFrame

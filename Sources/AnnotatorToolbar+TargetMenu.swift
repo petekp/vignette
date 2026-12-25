@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: The target's menu
-
 extension AnnotatorToolbar {
     /// A press on the target opens its menu at once, as a macOS pop-up button does. AppKit's menu
     /// tracking then has the press: dragging onto a row and releasing picks it, and a release with no

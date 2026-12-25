@@ -2,11 +2,10 @@ import AppKit
 import IOSurface
 import QuartzCore
 
-/// A text's bitmaps: what each is drawn for, the records that hold them, and their draws on the queue.
 extension MarkLayers {
     /// What a text bitmap is drawn for: the mark, the part of the image it may cover, in px, its
     /// resolution, in device px per px, and the styles it is drawn in. It covers as much of `region`
-    /// as the text's letters may touch, grown to whole device pixels.
+    /// as the note may touch, grown to whole device pixels.
     struct Target: Equatable {
         let mark: Mark
         let region: CGRect
@@ -157,7 +156,6 @@ extension MarkLayers {
     @discardableResult
     func update(_ record: Text, _ mark: Mark, _ text: Mark.Text) -> Bool {
         guard let shown else { return false }
-        // The bitmap it has, where it belongs: a text that only moved slides it.
         record.slid = false
         if let drawn = record.drawn {
             var frame = record.drawnFrame
@@ -214,7 +212,6 @@ extension MarkLayers {
         }
     }
 
-    /// A draw came back. It is shown only if its text, before any park, still wants exactly it.
     private func arrived(_ result: Result, part: Part, target: Target, for identity: ObjectIdentifier) {
         guard !isParked, let record = texts[target.mark.id], ObjectIdentifier(record) == identity else { return }
         record.pending = nil
@@ -272,7 +269,6 @@ extension MarkLayers {
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
-    /// The rect a bitmap for `target` covers, in px: the part of its region the text may touch.
     nonisolated private static func covered(by target: Target, imageWidth: CGFloat) -> CGRect {
         guard case .text(let text) = target.mark.geometry else { return .null }
         let pointScale = target.style.pointScale

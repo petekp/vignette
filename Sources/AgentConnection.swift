@@ -1,7 +1,5 @@
 import Foundation
 
-/// The whole boundary a client implementation has to fill. Everything else — the fixed image, the
-/// request record, reply validation, receipts, import, and the cards — is Vignette's and is shared.
 /// Every call blocks on a subprocess or the disk, so none runs on the main thread.
 protocol AgentConnection: Sendable {
     var client: AgentClient { get }
@@ -33,7 +31,7 @@ protocol AgentConnection: Sendable {
 
 /// Where a session is in its turns, as far as a request sent to it is concerned.
 enum SessionTurn: Equatable {
-    /// A request is still in the session's inbox: its turn has not started.
+    /// A sent request's turn has not started.
     case waiting
     case busy
     /// Busy, and stopped until the person answers it in the session's own app: a permission
@@ -41,7 +39,6 @@ enum SessionTurn: Equatable {
     case awaitingPerson
     case idle
 
-    /// The session's turn is running, whether or not it waits on the person.
     var isBusy: Bool { self == .busy || self == .awaitingPerson }
 }
 

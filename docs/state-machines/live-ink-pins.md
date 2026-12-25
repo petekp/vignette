@@ -23,7 +23,7 @@ One press of the pointer while inking.
 | click, drag | a press, as the release before never came | click | `released()` for the old press first |
 | click | a move past `dragDistance` | drag | the area is drawn on the screens' surfaces, above every window |
 | drag | a move | drag | the area is drawn again on the screens it is on |
-| click | release | none | opens an unsent pin, picks an answer's mark, or places a point pin (`hit`) |
+| click | release | none | opens an unsent pin, picks an answer's mark, does nothing on a sent pin, or places a point pin (`hit`) |
 | drag | release | none | places an area pin, or a point pin when it is under `smallestRectangle` |
 | click, drag | Esc, `stopInking` | none | `cancelPress`: the area goes, and no pin is placed |
 
@@ -39,18 +39,18 @@ One press of the pointer while inking.
 
 ### LivePins (explicit)
 
-Owner: `LivePins.swift`, held as `LiveInk.pins` and driven by `LiveInk+Pins.swift`, `LiveInk+Note.swift` and `LiveInk+Listening.swift`. Tests: `LivePinsTests`.
+Owner: `LivePins.swift`, held as `LiveInk.pins` and driven by `LiveInk+Pins.swift`, `LiveInk+Note.swift`, `LiveInk+Listening.swift`, `LiveInk+Inking.swift` and `LiveInk+Screens.swift`. Tests: `LivePinsTests`.
 
 A pure value: the pins no ask has taken, the ones an ask took that are still on the screen, and the one the field is on.
 
-**States**: `unsent` (each with `number`, `words`, `typed`, `taken`), `sent`, `open` (an unsent pin's id, or nil), `lastNumber`. Of one pin: unsent without words, unsent with words, sent, gone.
+**States**: `unsent` (each with `number`, `words`, `typed`, `taken`), `sent`, `open` (an unsent pin's id, or nil), `givenBack`, `lastNumber`. Of one pin: unsent without words, unsent with words, sent, gone.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | gone | `place` | unsent without words, open | the next number; `taken` is the answer's mark a click picked |
-| gone, 99 pins up | `place` | unchanged | `placePin` beeps before it gets here |
+| gone, no number left (`nextNumber` nil) | `place` | unchanged | `placePin` beeps before it gets here |
 | unsent | `open(id)` | open | the pin it leaves keeps its words, or stays without any |
 | unsent | `write`, `type` | with or without words | `type` also marks the words the person's, which speech no longer replaces |
 | open, with words | `pressReturn`, another pin has none | the other pin open | `.open` |
@@ -60,6 +60,7 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | open | `closeField` | with words: unsent, not open. Without: gone | `taken` comes back |
 | unsent | `discardUnsent` | gone | `taken` comes back |
 | unsent, sent | `left`: it was cleared or finished, or its window closed and it is not in `staying(of:asking:)` (unsent with words, open, or in an ask under way) | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
+| unsent, sent | `forgetTaken`: its window closed and it stays | unchanged | `taken` leaves its answer for good |
 | sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
 | sent | `giveBack`: its ask failed, or its × stopped it while the field could not open | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
 

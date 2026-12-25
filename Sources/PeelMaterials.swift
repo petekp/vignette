@@ -10,7 +10,6 @@ final class PeelMaterials {
         let picture: MTLTexture
         let mesh: PeelMesh
     }
-    /// A sheet being made on another thread.
     private struct Making {
         let card: UUID
         let returns: Bool
@@ -28,7 +27,6 @@ final class PeelMaterials {
     private static let redraws = DispatchQueue(label: "\(Identity.bundleID).peel.redraws", qos: .userInteractive, autoreleaseFrequency: .workItem)
 
     private var ready: [ScreenshotKey: Material] = [:]
-    /// What each sheet in the air is drawn from.
     var all: [ScreenshotKey: Material] { ready }
     private var making: [ScreenshotKey: Making] = [:]
     /// Pictures that arrived while their sheets were being made.
@@ -137,7 +135,6 @@ final class PeelMaterials {
 }
 
 private extension PeelMaterials.Made {
-    /// `count` sheets, each made on a thread of its own.
     static func all(_ count: Int, _ make: @Sendable (Int) -> PeelMaterials.Made) -> [PeelMaterials.Made] {
         let made = UnsafeMutablePointer<PeelMaterials.Made?>.allocate(capacity: count)
         made.initialize(repeating: nil, count: count)

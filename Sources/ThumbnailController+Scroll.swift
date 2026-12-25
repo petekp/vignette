@@ -10,7 +10,7 @@ extension ThumbnailController {
 
     /// Keeps the hover, and with it the focus, where they are while the wheel moves the column, or
     /// for `seconds`. Otherwise every card passing under the pointer takes the hover and runs its
-    /// springs (docs/hover-hold-2026-10-30.md).
+    /// springs.
     func holdHover(for seconds: TimeInterval = wheelSettle) {
         let ends = Date(timeIntervalSinceNow: seconds)
         if let hoverHold, hoverHold.isValid, hoverHold.fireDate > ends { return }

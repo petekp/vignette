@@ -31,7 +31,6 @@ enum CommentChange: Equatable {
         return false
     }
 
-    /// Whether a new comment reopened its resolved pin.
     var reopens: Bool {
         if case .posted(_, _, _, let reopens) = self { return reopens }
         return false
@@ -84,8 +83,8 @@ enum CommentChange: Equatable {
     }
 }
 
-/// Which session a screenshot's comments go to: the session of the pin's newest agent comment, else the
-/// screenshot's last session, the first of them the session list has (ADR 0035).
+/// Which session a screenshot's comments go to, a hand pick aside: the session of the pin's newest agent
+/// comment, else the screenshot's last session, the first of them the session list has (ADR 0035).
 enum CommentTarget {
     /// One place a screenshot names a session it exchanged with, and when. Nil is a time no record kept.
     struct Exchange: Equatable {
@@ -102,7 +101,6 @@ enum CommentTarget {
         return newest?.session ?? origin
     }
 
-    /// The agent comments' sessions on `pins`, as exchanges.
     static func exchanges(on pins: [Pin]) -> [Exchange] {
         pins.flatMap { pin in pin.comments.compactMap { comment in comment.session.map { Exchange(session: $0, at: comment.at) } } }
     }
@@ -120,7 +118,6 @@ enum CommentTarget {
         return nil
     }
 
-    /// The sessions a change on `pin` may go to, in the order they are tried.
     static func candidates(for pin: Pin?, last: AgentAddress?) -> [AgentAddress] {
         [pin.flatMap(session(of:)), last].compactMap { $0 }
     }
@@ -159,7 +156,7 @@ struct HeldChanges: Equatable {
         var number: Int
         var x: Double
         var y: Double
-        /// Why it is held. A change merged into it keeps it.
+        /// Why it is held. An edit or deletion merged into it keeps it.
         var reason = Reason.itsOwn
     }
 
@@ -197,14 +194,14 @@ struct HeldChanges: Equatable {
     }
 
     /// The held post `id` on a draft pin, edited or undone, does or does not tag the agent now. Losing
-    /// its tag, it stays only for another tag on its pin, and with none left the pin's changes all go out.
+    /// its tag, it stays only for another tag on its pin, and with none left the changes held for the pin's
+    /// tags are all taken out.
     mutating func retag(_ id: UUID, tagged: Bool) {
         guard let index = items.firstIndex(where: { $0.change.comment == id }), items[index].reason != .itsOwn else { return }
         items[index].reason = tagged ? .tag : .heldTag
         dropChangesHeldForATag(on: items[index].change.pin)
     }
 
-    /// Takes out the held change of `comment`.
     mutating func takeOut(_ comment: UUID) {
         items.removeAll { $0.change.comment == comment }
     }

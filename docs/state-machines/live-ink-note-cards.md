@@ -4,7 +4,7 @@ This file continues [Live ink: asks and responders: asks](live-ink-asks.md), whi
 
 ### LiveNoteCards (implicit)
 
-Owner: `LiveNoteCards.swift`. Tests: none (the pure parts are tested under `NoteCardWait`; the window-in-front check, `isInFront`, by `NoteCardWaitTests.testOnlyTheFrontAppsFrontWindowOnTheScreenIsInFront`).
+Owner: `LiveNoteCards.swift`. Tests: none (the pure parts are tested under `NoteCardWait`; `compare` by `LiveInkTests.testEachNoteOfAWindowIsComparedOnItsOwnPart`; the window-in-front check, `isInFront`, by `NoteCardWaitTests.testOnlyTheFrontAppsFrontWindowOnTheScreenIsInFront`).
 
 Glue between `ScreenshotRequests` and `NoteCardGroups`. After a person sends a live-ink note to a session, it watches the session's turn, then draws the result: a look at the window again, a result card, "Done", or the session's own reply.
 
@@ -12,7 +12,7 @@ Glue between `ScreenshotRequests` and `NoteCardGroups`. After a person sends a l
 
 **Events**: `Input`: `.event(NoteCardGroups.Input)`, `.looked(...)`, `.answer(record, answer, done)`. Callbacks from `ScreenshotRequests` (wired at `AppDelegate.swift`): `released` (only for a send that had a grace), `cancelled` (Don't send, or the request cleared while held), `delivered` (once the client answered), `presentLive` (a reply with a `LiveAnswer`; replies import one at a time and `done` must be called once or the import queue stalls).
 
-`EventHold.send` (`AnnotationRun.swift`) appends the input; if one is being handled it returns, else it drains in order. An event sent from inside a handler runs after the current one finishes. Direct calls (`released`, `cancelled`, `delivered`, `unsend`) first read or mutate `notes`, then queue.
+`EventHold.send` (`AnnotationRun.swift`) appends the input; if one is being handled it returns, else it drains in order. Direct calls (`released`, `cancelled`, `delivered`) first read or mutate `notes`, then queue.
 
 **Transitions**: `handle` maps the input, runs the actions, drops notes whose wait is gone and clears `before` for notes no longer watching or looking again.
 
@@ -59,7 +59,6 @@ The wait of one sent note. It decides when the note's turn is over and what to d
 | `resultCard` | `cardFailed` | `over` | `sayDone` |
 | `watching`, `unwatched`, `lookingAgain`, `resultCard`, `seenInFront` | `delivered(failed: true)` | `over` | none (silent) |
 | any | `delivered` | `delivered = true` | — |
-| `over` | `delivered(failed)` | — (ignored) | — |
 | `watching`, with window | `answer` | `watching` | `drawReplyOnFreshCapture` |
 | `watching` without window, `lookingAgain`, `over` | `answer` | unchanged | `drawReplyOnSentPicture` |
 | `resultCard`, within 30 min | `answer` | `resultCard` | `drawReplyOnResultCard` |
@@ -77,12 +76,7 @@ The wait of one sent note. It decides when the note's turn is over and what to d
 - A held note watches no turn until released, and a cancelled held note is never waited for. Checked by: `testAHeldNoteWatchesNoTurnUntilItsLineIsReleased`, `testACancelledHeldNoteIsNeverWaitedFor`.
 - One look and one card per turn end; notes sent minutes apart end together; a reply is its own result. Checked by: `NoteCardGroupsTests` and `NoteCardGroupsEndingTests`.
 - `drawReplyOnResultCard` only after a card exists. Checked by: the random test, which asserts `madeCard` equals phase `resultCard`. That is weaker than the need (the card file exists), see [asks-4](plausible-findings-requests-to-live-ink.md#asks-4).
-- Nothing bounds `lookingAgain` in time. Checked by: nothing.
 - The card says the session waits on the person only while the note is watched, and stops saying it before anything else the wait says. Checked by: `testTheCardStopsSayingTheSessionWaitsWhenTheWatchEnds`.
-
-**Late and concurrent answers**
-
-- Delivery before or after the end, in either order: `testANoteIsForgottenOnlyOnceDeliveredAndOver` and the random test.
 
 ### TurnWatch (implicit)
 
@@ -99,7 +93,8 @@ Decides from readings of a session (`waiting`, `busy`, `awaitingPerson`, `idle`,
 | any | reading `waiting` | `seenBusy`, `idleSince`, `since` reset | `.stillWaiting` |
 | any | reading `busy` or `awaitingPerson` | `seenBusy = true`, `idleSince` cleared | `.stillWaiting` |
 | `seenBusy` | reading `idle` | `idleSince ?? now` | `.ended` after 2 s idle |
-| any | reading nil | no change (falls to the limits case) | after 3 min with no turn seen, or 30 min busy, waiting on the person or waiting: `.stoppedWaiting` |
+| any | reading nil, or `idle` before `seenBusy` | — | `.stillWaiting` |
+| any | a reading that does not end the turn, past its limit | — | `.stoppedWaiting`: 3 min after `since` on nil or on `idle` before `seenBusy`, 30 min after `since` on `busy` or `awaitingPerson`, 30 min after the ask on `waiting` |
 
 **Invariants**
 
@@ -113,11 +108,10 @@ Holds the waits of all sent notes and decides which note makes the result card w
 
 **States**: `held[request]` (in its grace, not yet a wait), `entries[request]` (a `NoteCardWait` plus session, window and sequence).
 
-**Events** (`Input`): `sent`, `held`, `released`, `cancelled`, `delivered`, `turns`, `looked`, `cardFailed`, `answer`. Each is routed to the entry's `NoteCardWait`. `looked` resolves one maker (the first changed, unreplied, compared member), one `makeResultCard`, or none when the look found the window in front (`inFront`: every member the card would have answered gets `windowInFront`), and a `sayDone` for each other note made quiet except the newest (`sayingDoneOnce`). Finished entries are pruned at the end of every `handle`.
+**Events** (`Input`): `sent`, `held`, `released`, `cancelled`, `delivered`, `turns`, `looked`, `cardFailed`, `answer`. Each but `held` and `cancelled` is routed to the entry's `NoteCardWait`. `looked` resolves one maker (the first changed, unreplied, compared member), one `makeResultCard`, or none when the look found the window in front (`inFront`: every member the card would have answered gets `windowInFront`). Every `sayDone` is quiet but the newest's, and that one too when a card is made (`sayingDoneOnce`). Finished entries are pruned at the end of every `handle`.
 
 **Invariants**
 
-- A held note is not in `entries`, so `.turns` skips it. Checked by: `testAHeldNoteWatchesNoTurnUntilItsLineIsReleased`.
 - Entries are pruned only when an input arrives, so a finished `resultCard` can outlive its 30 min until then ([asks-3](plausible-findings-requests-to-live-ink.md#asks-3)). Checked by: nothing.
 
 **Late and concurrent answers**
@@ -128,10 +122,10 @@ Holds the waits of all sent notes and decides which note makes the result card w
 
 ### RolloutTurns and CodexTurns (implicit)
 
-Owner: `CodexRollout.swift` (`RolloutTurns`) and `CodexRollout.swift` (`CodexTurns`). Tests: `CodexRolloutTests` (not mapped in detail).
+Owner: `CodexRollout.swift`. Tests: `CodexRolloutTests`.
 
 Reads a Codex session's rollout file to say whether the session is waiting, busy or idle, for `TurnWatch`.
 
-**States**: per thread `Watch`: `turns` (`RolloutTurns`: `pending` lines, `openTurn`, `openTurnHeard`, `questions`, `owesBusy`, `unreadable`), `path`, `offset`, `partial`, `grew`, `asked`, `askAfter`, `loaded`, `quietTurn`.
+**States**: per thread `Watch`: `turns` (`RolloutTurns`: `pending` lines, `openTurn`, `openTurnHeard`, `questions`, `owesBusy`, `unreadable`), `path`, `offset`, `partial`, `grew`, `asked`, `askAfter`, `loaded`, `logged`, `quietTurn`.
 
 **Events**: `sending(line)`, `unsent(line)`, `turn(of:)` (every 0.5 s tick, off the main thread), rollout lines. `reading()` gives `waiting` (a line not yet seen), `busy`, `awaitingPerson` (the open turn has a `request_user_input` with no output yet), `idle`, or nil when unreadable. Unreadable stays nil until restart, so `.idle` never comes after it.

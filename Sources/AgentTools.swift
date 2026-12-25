@@ -104,7 +104,6 @@ enum AgentTools {
 
     private static let pathMarker = "VIGNETTE_SHELL_PATH="
 
-    /// The `PATH` the shell printed after `pathMarker`, or nil.
     static func parsePath(_ output: String) -> String? {
         output.split(whereSeparator: \.isNewline).last { $0.hasPrefix(pathMarker) }
             .map { String($0.dropFirst(pathMarker.count)) }.flatMap { $0.isEmpty ? nil : $0 }

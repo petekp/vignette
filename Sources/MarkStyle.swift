@@ -11,7 +11,6 @@ struct MarkStyle: Equatable, Sendable {
     var personColor: SRGB
     var agentColor: SRGB
     var edgeColor: SRGB
-    /// The words on every tag.
     var wordColor: SRGB
     /// A multiplier on every shadow's darkness, the badge's included.
     var shadowOpacity: CGFloat
@@ -21,14 +20,12 @@ struct MarkStyle: Equatable, Sendable {
     var arrowheadWidth: CGFloat
     var pin: PinStyle
 
-    /// The tweaks' defaults.
     static let standard = UITweaks().markStyle
 
     /// The most of an arrow's body a head may take: a short arrow gets a smaller head of the same
     /// shape, so it still shows a body and its head never reaches back past its start.
     static let maxShareOfBody: CGFloat = 0.5
 
-    /// The colour of `author`'s marks.
     func color(_ author: MarkColor) -> CGColor {
         switch author {
         case .person: return personColor.cgColor
@@ -37,7 +34,7 @@ struct MarkStyle: Equatable, Sendable {
     }
 }
 
-/// How pins are drawn and laid out, from settings.json's `ui` (`UITweaks.markStyle`), in the editor, on
+/// How pins are drawn and laid out, from settings.json's `ui` (`UITweaks.pinStyle`), in the editor, on
 /// the cards and in the renderings alike.
 struct PinStyle: Equatable, Sendable {
     /// The side of the square a teardrop fits in, in pt of the drawing.
@@ -51,7 +48,7 @@ struct PinStyle: Equatable, Sendable {
     var clusterOverlap: CGFloat
     /// The room beside a cluster's label, as a share of `side`.
     var clusterPadding: CGFloat
-    /// The farthest a rendering moves a teardrop's tip from its place, in teardrop sides.
+    /// The farthest a rendering moves a teardrop's tip from its place on each axis, in teardrop sides.
     var farthestMove: CGFloat
     /// A rendering's list of comments (`CommentList`), in multiples of its text size: the comments'
     /// width below a screenshot, at least `listNarrowest` and at most `listWidestBelow`, and beside
@@ -146,7 +143,6 @@ struct SRGB: Equatable, Sendable {
     /// Defined in sRGB; Core Graphics converts it into whatever colour space it is drawn into.
     var cgColor: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
 
-    /// As settings.json writes it.
     var hex: String {
         String(format: "#%02x%02x%02x", Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
     }

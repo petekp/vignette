@@ -37,7 +37,6 @@ struct PinRecord: Encodable {
 
     init(_ pin: Pin) { self.init(pin, commentIDs: true) }
 
-    /// `commentIDs` false leaves out the comments' ids.
     init(_ pin: Pin, commentIDs: Bool) {
         id = pin.id.uuidString
         number = pin.number

@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - Checking marks from outside the process
-
 /// What is wrong with a mark from outside the process, in the words an error or a log line uses:
 /// the mark and the field, never what the field held.
 struct MarkProblem: Error, CustomStringConvertible {
@@ -98,7 +96,6 @@ struct MarkFields {
         }
     }
 
-    /// An arrow's `x`, `y` and `x2`, `y2`.
     func arrowEnds() throws -> (start: CGPoint, end: CGPoint) {
         let start = CGPoint(x: try number("x"), y: try number("y"))
         let end = CGPoint(x: try number("x2"), y: try number("y2"))

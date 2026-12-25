@@ -22,7 +22,6 @@ final class StackModelTests: XCTestCase {
 
     private func model(cards count: Int) -> StackModel {
         let model = StackModel()
-        // Index 0 is the newest card, at the bottom of the column.
         model.cards = (0..<count).map { i in
             Card(id: UUID(), shot: Screenshot(key: URL(fileURLWithPath: "/tmp/shot \(i).png").screenshotKey), image: nil,
                  pointSize: NSSize(width: 100, height: 100), size: NSSize(width: 100, height: 100), agent: nil)
@@ -30,8 +29,6 @@ final class StackModelTests: XCTestCase {
         return model
     }
 
-    /// The number in a card's circle is the order it was picked in, and that is the order the
-    /// actions receive the cards and the badge Stitch draws on each one.
     func testSelectionNumbersCountInTheOrderTheCardsWereSelected() {
         let model = model(cards: 4)
         for card in [model.cards[2], model.cards[0], model.cards[3]] { model.toggleSelection(of: card.id) }
@@ -107,8 +104,6 @@ final class StackModelTests: XCTestCase {
         XCTAssertEqual(model.selectionNumber(of: model.cards[0].id), 3, "back on, at the end")
     }
 
-    /// The controller queues cards for the annotator from what joins the selection, in the order
-    /// picked, and drops what leaves it; a change that changes nothing is not reported.
     func testSelectionChangesReportWhatJoinedInOrderAndWhatLeft() {
         let model = model(cards: 4)
         var reports: [(added: [UUID], removed: [UUID])] = []

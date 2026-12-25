@@ -7,8 +7,7 @@ import QuartzCore
 /// lit at once show it in the same place, which is what lets the note hand over to its conversation
 /// unseen. It is a blob of light moving along the rim at an even pace, seen only through a thin ring
 /// at the edge and, fainter, through a wider one for its glow. White on a dark popover, the ink's ice
-/// blue (`ui.inkGelLight`) on a light one, where white would not show. `ui.thinkingRimBrightness` is its
-/// opacity. With motion off the ring glows dimly and holds.
+/// blue (`ui.inkGelLight`) on a light one, where white would not show. With motion off the ring glows dimly and holds.
 @MainActor
 final class RimLight: CALayer {
     private var lit = false
@@ -26,7 +25,6 @@ final class RimLight: CALayer {
 
     /// The popover body's corner radius on macOS 15, in points (measured).
     static let cornerRadius: CGFloat = 10
-    /// How long the light takes to go round, in beats of the ink's light.
     static let beatsPerLap: Double = 2
     /// How wide the light is along the rim, in points.
     private static let blob: CGFloat = 96
@@ -35,7 +33,7 @@ final class RimLight: CALayer {
     private static let still: Float = 0.35
 
     /// Lays the rim round `bounds`, in its superlayer's coordinates, starting at `start`, the point on
-    /// the body's edge under the arrow. `dark` says the popover draws dark.
+    /// the body's edge under the arrow.
     func place(_ bounds: CGRect, start: CGPoint, dark: Bool) {
         guard shape?.bounds != bounds || shape?.start != start || self.dark != dark else { return }
         shape = (bounds, start)

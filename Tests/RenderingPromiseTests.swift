@@ -51,9 +51,6 @@ final class RenderingPromiseTests: XCTestCase {
 
     // MARK: Done's clipboard
 
-    /// Done puts the path on the clipboard at once and promises the image, so a paste that comes
-    /// before the rendering finishes waits for it instead of finding nothing or the old clipboard.
-    /// A card with a drawing dragged out of the stack drops the same item.
     @MainActor
     func testThePromisedClipboardAnswersOnceTheRenderingIsDone() throws {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.petepetrash.vignette.tests.\(UUID().uuidString)"))
@@ -80,7 +77,6 @@ final class RenderingPromiseTests: XCTestCase {
         XCTAssertEqual(output.file, rendered.file)
         XCTAssertEqual(try Data(contentsOf: XCTUnwrap(output.file)), output.png)
 
-        // A rendering that fails takes its promise back, and never a copy made after it.
         func answered(_ rendering: PendingRendering) {
             rendering.finish(png: nil, failure: .unreadableImage("the file is gone"))
             let drained = expectation(description: "the main queue ran the rendering's answer")
@@ -98,8 +94,6 @@ final class RenderingPromiseTests: XCTestCase {
         answered(overtaken)
         XCTAssertEqual(pasteboard.string(forType: .string), "copied since")
 
-        // A drop has no clipboard to take back, so the item itself gives nothing for a rendering
-        // that failed, even one that made its PNG and could not write the file.
         let unwritten = PendingRendering(file: file)
         pasteboard.clearContents()
         pasteboard.writeObjects([Clipboard.renderingItem(unwritten, loggedAs: "clipboard")])

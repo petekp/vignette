@@ -1,8 +1,6 @@
 import AppKit
 import SwiftUI
 
-// MARK: The message field's box as one outline, and the bar's blurs of what is behind it
-
 /// The message field's box. One line high, it is a rounded rectangle. Grown, its leading end stays
 /// one line high around the target, as a tab, and its trailing `tallWidth` grows with the words. One
 /// outline wraps both: under the tab it turns down into the tall part through a concave corner, and
@@ -146,7 +144,6 @@ final class OutlinedEffectView: NSVisualEffectView {
             cut()
         }
     }
-    /// The size the current cut was made for.
     private var cutSize: CGSize?
 
     override func setFrameSize(_ newSize: NSSize) {

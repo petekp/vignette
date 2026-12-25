@@ -6,7 +6,6 @@ import Combine
 @MainActor
 final class CommentsLabStage: NSView {
     static let size = CGSize(width: 1100, height: 780)
-    /// The two bands of pins, then the popovers' band under them.
     static let lightBand = CGRect(x: 0, y: 0, width: size.width, height: 130)
     static let darkBand = CGRect(x: 0, y: 130, width: size.width, height: 130)
     static let popoverBand = CGRect(x: 0, y: 260, width: size.width, height: size.height - 260)
@@ -27,7 +26,6 @@ final class CommentsLabStage: NSView {
     private let cardPicture = CALayer()
     private var cardFaces: [PinLayer] = []
     var labels: [NSTextField] = []
-    /// The pins of the two bands, and the pins the popovers open on, with what each popover shows.
     var bandPins: [Pin] = []
     var samples: [Sample] = []
     private var popovers: [PinPopover] = []
@@ -36,7 +34,6 @@ final class CommentsLabStage: NSView {
     private var popoversMadeWith: UITweaks.Editor?
     private var settingsChanged: AnyCancellable?
     private var redrawQueued = false
-    /// Takes the comment that comes and goes away and brings it back.
     private var loop: Timer?
     private var started = false
 
@@ -46,9 +43,8 @@ final class CommentsLabStage: NSView {
         var pin: Pin
         var composer: EditorCore.Composer
         var live = PinLiveComments()
-        /// The comment the popover's first row holds its buttons on, as if the pointer were on it.
+        /// The popover's first row holds its buttons, as if the pointer were on it.
         var holdsButtons = false
-        /// The comment that comes and goes, and whether it is there now.
         var comesAndGoes: Pin.Comment?
     }
 
@@ -227,8 +223,6 @@ final class CommentsLabStage: NSView {
         popovers = []
     }
 
-    /// What a popover's field and buttons do to its sample: the words typed, a post, a Delete, a
-    /// Resolve and a Reopen.
     private func handle(_ input: EditorCore.ComposerInput, in index: Int) {
         guard samples.indices.contains(index), popovers.indices.contains(index) else { return }
         var sample = samples[index]

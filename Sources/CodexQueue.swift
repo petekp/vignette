@@ -3,7 +3,7 @@ import Foundation
 /// A line Vignette put in a Codex thread's queue, by the id `codex queue` printed for it. The queue
 /// holds it until an engine that has the thread open starts it as a turn, which it does only once
 /// the thread is idle and its last turn ended normally. After a stopped turn the line waits for the
-/// person's next message there, with no time limit (docs/codex-queued-sends-2026-11-16.md).
+/// person's next message there, with no time limit.
 struct QueuedLine: Equatable, Sendable, Codable {
     let id: String
     let thread: String
@@ -32,7 +32,7 @@ struct QueuedLine: Equatable, Sendable, Codable {
         /// No engine has the thread open. The line runs first once someone opens it.
         case notOpen
         /// The thread is archived. Its queue keeps the line, and Codex refuses to list or remove it
-        /// until the thread is unarchived (0.169, measured 2026-11-16).
+        /// until the thread is unarchived (0.169).
         case archived
         /// An engine has the thread open, and its last turn ended normally. It takes the line at its
         /// next look at the queue, within 10 s.
@@ -45,8 +45,7 @@ struct QueuedLine: Equatable, Sendable, Codable {
             case .running: return .turnRunning
             case .asking: return .question
             case .stopped: return .stopped
-            // A thread with no turn yet, or a turn that wrote more than the tail since it started,
-            // which the measured rollouts never came near.
+            // A thread with no turn yet, or a turn that wrote more than the tail since it started.
             case .ended, .unknown: return .nothing
             }
         }
@@ -106,7 +105,7 @@ struct QueuedLine: Equatable, Sendable, Codable {
 /// How a Codex thread's last turn stands, read from the end of its rollout. The engine writes
 /// `event_msg` `task_started`, then `task_complete` or `turn_aborted`, each with the `turn_id`; a
 /// question the agent asks is a `function_call` named `request_user_input`, answered by a
-/// `function_call_output` with the same `call_id` (0.169, read in the investigation's live runs).
+/// `function_call_output` with the same `call_id` (0.169).
 enum RolloutEnd: Equatable {
     /// A turn started and has not ended.
     case running
@@ -172,7 +171,7 @@ enum RolloutEnd: Equatable {
 }
 
 /// One queued line's watch, from the send's answer until Codex takes the line. Pure:
-/// `ScreenshotRequests` runs the looks and the timer.
+/// `ScreenshotRequests` and `CommentDeliveries` run the looks and the timer.
 struct QueueWatch: Equatable {
     let line: QueuedLine
     /// When the line went into the queue, in the clock the looks run on.
@@ -238,9 +237,8 @@ struct QueueWatch: Equatable {
         }
     }
 
-    /// How long until the next look: every 3 s in the first minute, every 10 s to five minutes, every
-    /// 30 s to half an hour, then every minute. A look runs an app-server, and a line behind a
-    /// stopped turn can wait for hours.
+    /// How long until the next look. A look runs an app-server, and a line behind a stopped turn can
+    /// wait for hours.
     func nextLook(at now: TimeInterval) -> TimeInterval {
         let waited = now - queued
         if waited < 60 { return 3 }

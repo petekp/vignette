@@ -6,8 +6,7 @@ import ImageIO
 /// helper freezes a bundle once and submits it as many times as it needs to; Vignette owns the
 /// request directory those files live in, decides what a reply may say, and answers in a receipt
 /// file at a path it derives itself. `ReplyCommand` is the helper, run from this app's own binary
-/// by the skill's `scripts/reply`. Raise `version` with any change to what either side writes: an
-/// older skill's helper may still answer this app's requests.
+/// by the skill's `scripts/reply`.
 ///
 /// A `vignette://` URL has no authenticated sender, so authorization is a per-request bearer
 /// secret in the request's own directory. Holding it permits replies to that one request. It does
@@ -68,8 +67,7 @@ enum ReplyProtocol {
     // MARK: The ticket
 
     /// What the agent is given: where its reply goes and the secret that authorizes it. Written
-    /// into the request's own directory, beside the image the request line names. The secret never
-    /// travels in the line.
+    /// into the request's own directory. The secret never travels in the line.
     struct Ticket: Codable, Equatable {
         var protocolVersion = ReplyProtocol.version
         let requestID: String
@@ -78,9 +76,9 @@ enum ReplyProtocol {
         let requestDirectory: String
         /// The app bundle that issued this request. A reply belongs to the instance that asked for
         /// it, and `open` on its own hands a `vignette://` URL to whichever copy of the bundle id
-        /// LaunchServices registered last — another build on the machine, which answers
-        /// `unknown-command`. Naming the bundle is what keeps a reply on the right app. The skill's
-        /// `scripts/reply` runs this bundle's binary as the helper (`ReplyCommand`).
+        /// LaunchServices registered last — another build on the machine. Naming the bundle is what
+        /// keeps a reply on the right app. The skill's `scripts/reply` runs this bundle's binary as the
+        /// helper (`ReplyCommand`).
         let app: String
 
         enum CodingKeys: String, CodingKey {
@@ -111,9 +109,7 @@ enum ReplyProtocol {
 
     /// A frozen reply: the drawing the agent means to send back, with a new reply id, written
     /// once. A retry submits this same bundle again rather than reading the agent's files a second
-    /// time. A reply carries no words beyond its marks and its title: an agent answers in its own
-    /// session, where the person is looking. An answer to live ink is the exception: its words go on
-    /// the result card (ADR 0023).
+    /// time.
     struct Bundle: Equatable {
         let requestID: String
         let replyID: String

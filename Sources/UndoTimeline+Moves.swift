@@ -102,7 +102,6 @@ extension UndoTimeline {
         return [step.editor, step.then].compactMap { $0?.file }.contains { file in moving.contains { $0 === file } }
     }
 
-    /// Goes on with what waited, as far as it can.
     func runWaiting() {
         while run == nil, !busy, let first = waiting.first {
             if let ran = movedEditor {
@@ -341,7 +340,6 @@ extension UndoTimeline {
 }
 
 private extension UndoTimeline.Action {
-    /// The files it moves.
     @MainActor
     var moves: [UndoTimeline.TrackedFile] {
         switch self {

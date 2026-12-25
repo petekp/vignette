@@ -2,7 +2,7 @@ import Carbon
 import Foundation
 
 /// A hotkey as written in settings.json ("cmd+shift+6", "double-rshift"), parsed into key codes.
-/// Shared by the app (HotKey, ModifierTap) and by scripts/input.swift, so both read the same strings.
+/// Shared by the app and by scripts/input.swift, so both read the same strings.
 enum HotKeySpec: Equatable {
     /// A key with Carbon modifier flags (cmdKey, shiftKey, optionKey, controlKey).
     case key(keyCode: UInt32, modifiers: UInt32)

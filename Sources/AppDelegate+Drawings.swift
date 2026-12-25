@@ -27,8 +27,7 @@ extension AppDelegate {
     static var newDrawingScreen: DrawingScreen { DrawingScreen(NSScreen.main ?? NSScreen.screens[0]) }
 
     /// Agents' marks and pins joining a screenshot's drawing: the one open in the editor, or the stored
-    /// one. `done` answers once the drawing is written, with how many joined it. A new drawing is
-    /// sized for the main screen, the best guess with no annotator open, by `rule`.
+    /// one. `done` answers once the drawing is written, with how many joined it.
     func addMarks(_ additions: AgentAdditions, to key: ScreenshotKey, rule: MarkScaleRule,
                   done: @escaping (Result<Drawings.Joined, Drawings.Failure>) -> Void) {
         // A turn later, so callers can set their own state after asking.

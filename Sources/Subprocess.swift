@@ -1,7 +1,6 @@
 import Foundation
 import os
 
-/// How the connections run the command line tools they talk through.
 enum Subprocess {
     /// The app's environment with `adding` over it and a `PATH` that finds what `binary` needs.
     static func environment(for binary: String, adding: [String: String] = [:]) -> [String: String] {
@@ -23,7 +22,7 @@ enum Subprocess {
     /// that process can go on writing. A command killed on the deadline may still have been accepted
     /// by whatever it was talking to, so a caller that has to tell a definite failure from an
     /// uncertain one reads `timedOut` rather than the exit status. `environment` is added to the
-    /// app's own, with `PATH` from `AgentTools.searchPath`. It runs in `folder` when one is given.
+    /// app's own, with `PATH` from `AgentTools.searchPath`.
     /// Without `includingErrors`, the output is standard output alone, so a warning cannot spoil
     /// what a caller parses.
     static func run(_ binary: String, _ arguments: [String], timeout: TimeInterval, environment: [String: String] = [:],

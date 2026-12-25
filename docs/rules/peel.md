@@ -33,14 +33,13 @@
   passing under the pointer takes the hover. The one that will land there takes it once, as the close
   starts (`closeGaps`), so a second click or key acts on it. The column's top fade stays at the panel's
   edge and the panel shrinks after the cards have moved, so the fade never cuts the top card.
-- The folder reports a deleted file a moment later, while its sheet is in the air. The stack has no such
-  card any more, so `peel` returns before it lays the column out again.
 - A sheet over a slot follows it on the column's spring as the column closes up, scrolls or narrows
   beside the annotator (`ThumbnailController.followSlots`), its width included. Whatever moves the
   column must call it, or `PeelStage.scroll`, or the sheets stay behind.
 - Whatever takes the last stuck sheet away without `PeelStage.letGo` must call `closeGaps`, as an Undo does.
-- Under Reduce Motion, with `ui.motion` at 0, or without Metal, the card fades where it is and the gap
-  closes with no motion. The fade scales by `Settings.fadeScale` (`docs/rules/motion.md`).
+- Under Reduce Motion or with `ui.motion` at 0, the card fades where it is and the gap closes with no
+  motion. Without Metal the card fades too, and the gap closes on its spring. The fade scales by
+  `Settings.fadeScale` (`docs/rules/motion.md`).
 
 ## No late frame
 
@@ -71,7 +70,6 @@
   refresh's frame is on its way, and none in a refresh where the gaps start to close. So an
   Undo opens its slots, starts the motion, shows the selection and builds the cards in turn
   (`ThumbnailController.reopen`). Put new work on it instead of adding to a frame that has some.
-- A refresh draws one frame, and none when nothing in it has changed. A sheet laid down while refreshes are followed waits for the next one.
 - The display links run only while a sheet is in the air or a piece waits, at the display's highest
   rate. The last frame goes with the last sheet, even while pieces wait. Half a second after the last sheet the drawing memory goes (`releaseMemory`).
   `PeelStackTests` checks that many deletes leave the GPU's memory where it started.
@@ -79,7 +77,9 @@
   (`FolderWrites.listed`). The sheets wait for it only while a frame is on its way through the main thread, but the column always does. With a thousand drawings it has to stay under 2 ms, so the watcher's queue
   makes its names and keys native Swift strings, which compare without a call into Foundation. The sweep and the requests'
   `prune` look for a file's name in the listing before they do anything slower. Do not compare a bridged
-  `NSString` there, and do not walk every reply once for each request. A pass over 8 ms logs `[main] slow inventory`.
+  `NSString` there, and do not walk every reply once for each request. A pass over 8 ms logs `[main] slow inventory`. Keep that work cheap rather than moving it. A sweep on the watcher's queue would compare the listing with a copy of
+  the drawings, which can be out of date by the time its answer arrives, and what it finds gone is deleted. Held back until
+  no sheet is in the air, the work would stall the closing column or the next key instead.
 - Each run of sheets logs one `[peel]` line. `start-ms`, `made-ms` and `covered-ms` count from the delete to
   the first moving frame, to the sheets being made and to the display showing them flat. `frames`, `late`
   and `longest-ms` are the sheets' frames, and `column`, `column-late` and `column-longest-ms` those of the cards that move.
@@ -88,7 +88,8 @@
   The display adds a steady part of its own, about the `min`. A mean about a refresh above it means frames wait in line, which `late` does not show.
   A line that forms at the start raises the `min` too, so compare the `min` between peels as well.
   `late-at` and `column-late-at` give each late frame's clock time and gap, to read beside the log's other
-  lines. The column's frames are counted when SwiftUI draws them, not when the display shows them. The line ends with the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and
+  lines. The column's frames are counted when SwiftUI draws them, not when the display shows them. So `column-late` can count a frame nobody could see: one in the last part of the closing spring, when the
+  cards are within a hundredth of a point of their slots, or the refresh `closeGaps` waits between lifting the cards and starting the spring. The line ends with the display's rate and the GPU's time. A display that is locked or asleep shows no frame, and
   the line says `frames=0`, so read it only from an unlocked one.
-- `docs/peel-frames-2026-12-22.md` has the measurements, the mark they miss, and the check that is
-  still open. `docs/peel-late-frame-2026-12-23.md` has the late frame in each delete and what it was.
+- The peel is right when an unlocked 120 Hz display shows no late frame in a Release build, from a
+  sheet's first moving frame until the last card rests.

@@ -32,10 +32,8 @@ final class DragItems {
     /// The first `preparedAhead` cards with drawings that `prepare` named last.
     private var wanted: [Card] = []
     /// How many cards with drawings `prepare` renders ahead. Their PNGs are 1 to 10 MB each, so the
-    /// wanted ones stay within about the bytes kept beyond them.
+    /// wanted ones stay within about `keptBytes`.
     private static let preparedAhead = 3
-    /// How many finished PNGs' bytes are kept beyond the wanted ones. A full-screen capture with a
-    /// drawing is 1 to 10 MB.
     private static let keptBytes = 32 << 20
 
     init(drawings: Drawings) { self.drawings = drawings }

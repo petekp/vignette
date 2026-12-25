@@ -65,7 +65,8 @@ extension ScreenshotRequests {
 
 extension ScreenshotRequests {
     /// The options each send of `file` picked on its card's question, oldest first, counting only
-    /// the sends that reached their client: one taken back, failed or cleared never answered.
+    /// the sends that reached their client: not one taken back, failed, or cleared before its client
+    /// answered.
     func picks(of file: ScreenshotKey) -> [DecisionRail.Sent] {
         sends(of: file).compactMap { record in
             guard record.reachedClient == true, let picked = record.picked else { return nil }

@@ -5,7 +5,7 @@ import CoreGraphics
 /// card still leaves and lands exactly where the layout puts it.
 ///
 /// The amounts come from the motion-scaled tweaks, so `motion: 0` and Reduce Motion give a straight
-/// line. Pure geometry: no view and no settings, so the math stands on its own.
+/// line.
 struct FlightCurve: Equatable {
     var arc: CGFloat        // how far the path bows, as a fraction of its length
     var arcMax: CGFloat     // the bow never exceeds this many points, however long the flight
@@ -39,7 +39,7 @@ struct FlightCurve: Equatable {
         // How far along the path the card is: 0 at `from`, 1 at `to`. A spring overshoots its
         // target, and past either end the card is simply on the line.
         let t = min(1, max(0, ((point.x - from.x) * dx + (point.y - from.y) * dy) / (length * length)))
-        let peak = 4 * t * (1 - t)      // 0 at both ends, 1 in the middle
+        let peak = 4 * t * (1 - t)
         guard peak > 0 else { return flat }
         // Perpendicular to the path: up from one that runs mostly sideways, left from one that runs
         // mostly up or down, so the bow swings into the screen instead of off its right edge. The

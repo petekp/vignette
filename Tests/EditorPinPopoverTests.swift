@@ -1,7 +1,6 @@
 import AppKit
 import XCTest
 
-/// The open pin's comment in an editor, driven with real keys.
 @MainActor
 final class EditorPinPopoverTests: XCTestCase {
     private let home = CGRect(x: 0, y: 0, width: 1000, height: 600)
@@ -362,7 +361,6 @@ private final class EditorWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 }
 
-/// AppKit's key window, kept here in its place: a test process that is not active has none.
 @MainActor
 private enum KeyWindows {
     private static weak var current: NSWindow?

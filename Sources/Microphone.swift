@@ -8,7 +8,7 @@ import Speech
 /// the transcriber's format, and reports how loud the input is, which the note's waveform shows.
 /// macOS shows its microphone dot in the menu bar for exactly as long as this runs.
 ///
-/// Starting the transcriber and the engine took 80 to 165 ms on an M4 Max (2026-10-08), and on the
+/// Starting the transcriber and the engine took 80 to 165 ms on an M4 Max, and on the
 /// main thread it held back the pointer field and the first press. So both start on one queue shared by
 /// every microphone, which takes starts and stops in order: a stop sent while a start is under way
 /// turns the microphone off once it is on, and only then lets the transcriber end, and one
@@ -119,7 +119,6 @@ final class Microphone: @unchecked Sendable {
         }
     }
 
-    /// The buffer's loudness in slices of `VoiceLevels.step`, each from its RMS.
     static func levels(of buffer: AVAudioPCMBuffer) -> [Float] {
         guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return [] }
         let count = Int(buffer.frameLength)
@@ -133,8 +132,8 @@ final class Microphone: @unchecked Sendable {
     }
 }
 
-/// The two permissions speech input needs, the microphone's and speech recognition's. Only a switch
-/// the person turned on asks for them, as Screen Recording is asked for.
+/// The two permissions speech input needs, the microphone's and speech recognition's. Only Settings'
+/// speech switch, turned on, and the row under it ask for them.
 enum SpeechPermission {
     static var granted: Bool { microphone == .authorized && recognition == .authorized }
 

@@ -46,7 +46,7 @@ extension FolderWrites {
     }
 
     /// A card from `writeCard` that was shown and is taken back: its file, its drawing and its card
-    /// go now. `takeBack` is for a card not shown yet.
+    /// go now.
     func discard(_ shot: Screenshot) {
         pendingAdds[shot.key] = nil
         try? FileManager.default.removeItem(at: shot.url)

@@ -16,14 +16,12 @@ extension Drawing {
         }
     }
 
-    /// How a drawer shows the pins.
     enum PinsDrawn {
         /// Each teardrop by the orientation rule alone, as the editor and a card show it.
         case teardrops
         /// As a rendering shows them to a reader who cannot hover: each area's outline, and each
         /// teardrop clear of the ones before it (`renderedTeardrops`).
         case rendered
-        /// Not at all: a stitch makes its pieces' pins its own.
         case omitted
     }
 
@@ -39,7 +37,7 @@ extension Drawing {
     /// earlier pin's body, or cover a piece number, tries the other three orientations that stay inside
     /// the picture, flipped up or down, then left or right, then both. Bodies may touch: teardrops on one
     /// place share their tip. When every orientation overlaps, the body moves to the nearest clear place
-    /// inside the picture, in steps of half its side, up to `PinStyle.farthestMove` sides away, and
+    /// inside the picture, in steps of half its side, up to `PinStyle.farthestMove` sides each way, and
     /// points back at the pin's place. With no clear place in reach, it stays where the edges put it.
     func renderedTeardrops(markStyle: MarkStyle) -> [RenderedTeardrop] {
         let side = markStyle.pin.side * pointScale, edge = markStyle.edgeWidth * pointScale
@@ -209,7 +207,6 @@ struct CommentList {
             : PixelSize(width: pixels.width + Int(size.width), height: max(pixels.height, Int(size.height)))
     }
 
-    /// Where the list starts on that canvas.
     func origin(for pixels: PixelSize) -> CGPoint {
         below ? CGPoint(x: 0, y: pixels.height) : CGPoint(x: pixels.width, y: 0)
     }
@@ -228,7 +225,6 @@ struct CommentList {
         if let notShown { Self.draw(notShown.words, in: notShown.frame, ctx: ctx) }
     }
 
-    /// The pin's comments, one paragraph each, in the font of the note its writer would write.
     static func words(of pin: Pin, size: CGFloat, spacing: CGFloat, style: TextStyle) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.paragraphSpacing = size * spacing

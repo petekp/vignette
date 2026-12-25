@@ -8,13 +8,12 @@ enum AgentApp {
 
     /// The CLI inside the Codex app, wherever the app is installed. It comes before any other
     /// codex: the app updates it with itself, so it matches the engine that holds the app's threads,
-    /// where a CLI installed on its own falls behind (0.154.0 beside the app's 0.159.2, 2026-10-01).
+    /// where a CLI installed on its own falls behind.
     static var codexCLI: String? {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: codexBundleID)?
             .appendingPathComponent("Contents/Resources/codex-cli/bin/codex").path
     }
 
-    /// The client whose own app this is, or nil for any other app.
     static func client(of app: NSRunningApplication?) -> AgentClient? {
         app?.bundleIdentifier == codexBundleID ? .codex : nil
     }
@@ -23,11 +22,10 @@ enum AgentApp {
     /// else (its home, a new thread not sent yet, a ChatGPT chat) or its log does not say.
     ///
     /// The app logs a `received browser sidebar owner sync` line with `ownerRoutePath=/local/<id>`
-    /// each time its window moves to another page (every build from 2026-09-18 to 26.928 on
-    /// 2026-10-01). That is a log line rather than an interface, so a build that drops it gives the
-    /// thread used last. Accessibility no longer answers: the app's window has had no page in its
-    /// accessibility tree since it left Electron (openai/codex#25740). This reads files, so call it
-    /// off the main thread.
+    /// each time its window moves to another page. That is a log line rather than an interface, so a
+    /// build that drops it gives the thread used last. Accessibility no longer answers: the app's
+    /// window has had no page in its accessibility tree since it left Electron (openai/codex#25740).
+    /// This reads files, so call it off the main thread.
     static func shownThread(pid: pid_t, launched: Date?,
                             logs: URL = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Logs/\(codexBundleID)")) -> String? {
         for file in logFiles(of: pid, launched: launched, in: logs) {
@@ -66,7 +64,6 @@ enum AgentApp {
         return files
     }
 
-    /// `2026/10/02` for a date, in UTC, the way the app names its day folders.
     private static func day(of date: Date) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

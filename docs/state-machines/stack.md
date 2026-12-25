@@ -4,9 +4,9 @@ This file continues [The corner and the stack: the corner](corner.md), which has
 
 ### Stack selection, focus and hover (implicit)
 
-Owner: `StackModel.swift`. Tests: `StackModelTests.testSelectionNumbersCountInTheOrderTheCardsWereSelected`, `testPickingACardAgainPutsItLast`, `testSelectionChangesReportWhatJoinedInOrderAndWhatLeft`. They cover selection order only.
+Owner: `StackModel.swift`. Tests: `StackModelTests.testSelectionNumbersCountInTheOrderTheCardsWereSelected`, `testPickingACardAgainPutsItLast`, `testSelectionChangesReportWhatJoinedInOrderAndWhatLeft`, `testWhenTheFocusedCardLeavesTheNewestTakesTheFocus`. Nothing tests the hover.
 
-Which card keys act on, which card the pointer is over, and which cards are selected. `model.focused` is the one variable keys read.
+Which card keys act on, which card the pointer is over, and which cards are selected. Keys act on the selection, else on `model.focused`.
 
 **States**: `selection` (ordered ids), `focused` (`StackModel.swift`, the keyboard ring), `hoveredCard` (`didSet` calls `onHover`), `holdsHover` (hover frozen while the column moves), `pressedCard`; controller timer `hoverHold` (`+Scroll`).
 
@@ -20,18 +20,18 @@ Which card keys act on, which card the pointer is over, and which cards are sele
 | `focused == nil` | `takeKeys(.current)` | `focused = hoveredCard ?? cards.first` | — |
 | card exists | `takeKeys(.card(id))` | `focused = id` | — |
 | any | `releaseKeys` | `focused = nil` | — |
-| any | `present` | `focused`, `hoveredCard` (unless kept), selection, `lift`, `entranceRanks` cleared | — |
-| any | `StackModel.removeCards`, which `remove(_:)`, `removeOverflow`, the stitch and the slide-out all call | `focused` moves to the newest card if its card left (**fixed**, [corner-3](findings.md#corner-3)); `remove(_:)` also filters the selection, `removeOverflow` deselects the card it drops; `hoveredCard` untouched ([corner-2](plausible-findings-run-to-toolbar.md#corner-2)) | — |
+| any | `present` | `focused`, `hoveredCard` (unless kept), selection, `entranceRanks` cleared | — |
+| any | `StackModel.removeCards`, which `remove(_:)`, `removeOverflow`, the stitch and the slide-out all call | `focused` moves to the newest card if its card left; `remove(_:)` also filters the selection, `removeOverflow` deselects the card it drops; `hoveredCard` untouched, except by `holdGaps` (a Delete's peel), which clears it and `pressedCard` before it calls this | — |
 | any | wheel `scroll`, `closeGaps` → `holdHover` | `holdsHover = true`; only a later end replaces the timer | `closeGaps`: `hoverAtRest` too |
 | `hoverHold` fires | `hoverAtRest` | `holdsHover = false` | if `visible`, hover = the card under the pointer now |
 
 **Invariants**
 
-- The focused card is where keys act, and `focused` and `hoveredCard` name a card in `cards`. For `focused`, checked by `StackModelTests.testWhenTheFocusedCardLeavesTheNewestTakesTheFocus`: `StackModel.removeCards` gives the focus to the newest card when its card leaves (**fixed**, [corner-3](findings.md#corner-3)). For `hoveredCard`, checked by nothing: no removal clears it ([corner-2](plausible-findings-run-to-toolbar.md#corner-2)).
+- `focused` and `hoveredCard` name a card in `cards`. For `focused`, checked by `StackModelTests.testWhenTheFocusedCardLeavesTheNewestTakesTheFocus`. For `hoveredCard`, checked by nothing: `removeCards` does not clear it.
 
 **Late and concurrent answers**
 
-- The timer is replaced, not stacked. On fire it re-reads the cards and checks `visible`. A hover exit while held is repaired by the recompute.
+- A hover exit while the hover is held is ignored; `hoverAtRest` corrects the hover when the timer fires.
 
 ### Stitch converge (implicit)
 
@@ -45,7 +45,7 @@ Flies the pieces of a stitch into one new card while the finished image fades in
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| `visible`, `isStack`, `!run.isActive`, 2+ pieces, all on screen | `stitched` | `forming` = pieces + result; pieces removed; result inserted at 0; selection cleared; `focused` cleared if a piece | `flights.converge` |
+| `visible`, `isStack`, `!run.isActive`, 2+ pieces, all in the column | `stitched` | `forming` = pieces + result; pieces removed; result inserted at 0; selection cleared; `focused` cleared if a piece | `flights.converge` |
 | any other | `stitched` | — | refused |
 | converging | converge completion | `forming` minus ids and the result | `showCopied([result.shot], after: copied)` if `stitchGeneration` is unchanged: a stitch with pins shows Copied once its first rendering is done, and none if it failed |
 | converging | `slideOut` | `flights.end` makes each piece answer `dropped` | completion runs a turn later (`TransitionLayer.swift`); the result then comes up as a lone thumbnail through `showCopied` → `show` → `present`, which cancels the slide-out's `slidOut` ([corner-6](plausible-findings-run-to-toolbar.md#corner-6)) |
@@ -53,13 +53,11 @@ Flies the pieces of a stitch into one new card while the finished image fades in
 **Invariants**
 
 - The image is never on screen twice, and a stitch never finishes in silence. Checked by: nothing on the controller side.
-- `targetCards()` does not filter forming cards, so Cmd+A can select the result slot. ([corner-7](plausible-findings-run-to-toolbar.md#corner-7))
+- Neither Cmd+A nor `targetCards()` filters forming cards, so a key can act on the result slot. ([corner-7](plausible-findings-run-to-toolbar.md#corner-7))
 - The destination frame is computed once; a card inserted during the converge moves the slot. ([corner-8](plausible-findings-run-to-toolbar.md#corner-8))
 
 **Late and concurrent answers**
 
-- Dropped pieces still finish the converge: `TransitionLayer.swift`.
-- A stale completion skips the Copied notice by generation: `ThumbnailController.swift`.
 - `reshape` skips forming cards.
 
 ### shiftUp and card entrance (implicit)
@@ -74,13 +72,13 @@ Inserts a card into the open stack without animating the layout change; the new 
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| visible stack | `shiftUp` | card inserted at 0, `addLifts`: every old card gets a part of its `lift` for the move, and that part of `liftLeft` is 1; `scroll = 0` | synchronous |
-| next turn | `first` | card removed from `offscreen` | then `withAnimation`: `liftLeft = 0`, `removeOverflow()`, `relayout()`; `lift` keeps its values, drawn times 0 |
+| visible stack | `shiftUp` | card inserted at 0, parked in `offscreen`, `entering` = it; `addLifts`: every old card gets a part of its `lift` for the move, and that part of `liftLeft` is 1; `scroll = 0` | synchronous |
+| next turn | `first` | card removed from `offscreen`, unless `steppedAside` | then `withAnimation`: `liftLeft = 0`, `removeOverflow()`, and `relayout()` if it dropped a card; `lift` keeps its values, drawn times 0 |
 | after `shiftUpDuration` | clear | `entering` cleared if still this card | — |
 
 **Invariants**
 
-- `removeOverflow`, now `StackModel.removeOverflow(over:)`, drops the oldest card that is not in `outCards`, `forming` or `shown` (a card an agent pointed the person at with `vignette://show`, until it leaves the column, opens or is shown again) (**fixed**, [corner-4](findings.md#corner-4)), and none once older cards were loaded (`OlderShots.columnLimit`).
+- `StackModel.removeOverflow(over:)` drops the oldest card that is not in `outCards`, `forming` or `shown` (a card an agent pointed the person at with `vignette://show`, until it leaves the column, opens or is shown again), and none while a chunk of older cards is being read or once one added a card (`OlderShots.columnLimit`).
 - A dismissal in the same turn as `shiftUp` gets undone by `first`, which un-parks the new card. ([corner-13](plausible-findings-run-to-toolbar.md#corner-13))
 
 **Late and concurrent answers**
@@ -89,9 +87,9 @@ Inserts a card into the open stack without animating the layout change; the new 
 
 ### UndoTimeline (explicit)
 
-Owner: `UndoTimeline.swift`, `UndoTimeline+Moves.swift`, `UndoTimeline+Tracking.swift`, `UndoTimeline+Connections.swift`; `ThumbnailController.putBack` and `bringBack` place the cards, `ThumbnailController+Timeline.swift` feeds it the run's effects and opens or closes the annotator for it. Tests: `UndoTimelineTests` (`+Moves` for what waits, `+Renames` for names), `AnnotationRunTests.testUndoingTheOpeningEndsTheRunWithNoHandSoTheKeysStayWithTheStack`, `FolderWritesTests.testAFilePutBackFromTheTrashIsNoCaptureAndHoldsBackOlderRemovals`.
+Owner: `UndoTimeline.swift`, `UndoTimeline+Moves.swift`, `UndoTimeline+Tracking.swift`, `UndoTimeline+Connections.swift`; `ThumbnailController.putBack` and `bringBack` place the cards, `ThumbnailController+Timeline.swift` feeds it the run's effects and opens or closes the annotator for it. Tests: `UndoTimelineTests` (`+Moves` for what waits, `+Renames` for names), `AnnotationRunTests.testUndoingTheOpeningEndsTheRunWithNoHandSoTheKeysStayWithTheStack`, `FolderWritesPutBackTests.testAFilePutBackFromTheTrashIsNoCaptureAndHoldsBackOlderRemovals`.
 
-Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`, or `late`, which holds the place of a late run's opposite step), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `inFolder`, the files (`TrackedFile`) by their names now; `inTrash`, those in the Trash; `returning`, those coming back; `run`, the Undo or Redo under way, whose files may still be moving; `waiting`, the keys and steps behind it or behind a Delete still moving.
+Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/undo-timeline.md`). **States**: `undoSteps` and `redoSteps`, each step a `Name`, an `Action` (`putBack`, `trashAgain`, `unstitch`, `restitch`, `draw`, or `late`, which holds the place of a late run's opposite step), `editor` (the screenshot in the editor while the step is next, with its history's depth and its file's identity) and `then` (the same once it has run); `leaving`, the screenshot the run took out of the editor until it opens another or ends; `asked`, an opening or a close an Undo or Redo is waiting for; `seen`, the editor's step counts when last read; `inEditor`, the screenshot it saw open; `inFolder`, the files (`TrackedFile`) by their names now; `inTrash`, those in the Trash; `returning`, those coming back; `late`, a run set aside while its files still move; `run`, the Undo or Redo under way, whose files may still be moving; `waiting`, the keys and steps behind it or behind a Delete still moving.
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
@@ -124,7 +122,7 @@ Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/un
 | any step on top | its files moved since | step gone, nothing on the other list | beep, `[undo] can't …` |
 | `asked` or `leaving` set | its key | — | beep |
 | a step of the timeline next | a held key's repeat | — | nothing |
-| either list empty | its key | — | beep |
+| its list empty, and no editor step to run | its key | — | beep |
 | any | a screenshot opens with fewer steps than `leftAt` (`editorLeft`, after the park) | every depth recorded for it moves down by as many | — |
 | any | a rename in the folder | the file by the old name takes the new one | — |
 | any | a file went to the Trash, or is back | `inTrash`, or `inFolder` | — |
@@ -144,7 +142,7 @@ Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/un
 
 ### StackSweep (implicit)
 
-Owner: `StackSweep.swift`. Tests: none.
+Owner: `StackSweep.swift`. Tests: `StackModelTests.testASweepWhoseFirstCardLeavesStartsAgainFromTheCardUnderThePointer`.
 
 The drag-select gesture over the selection circles, with auto-scroll while the pointer is near an edge.
 
@@ -155,16 +153,12 @@ The drag-select gesture over the selection circles, with auto-scroll while the p
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `move(toYFromTop:)` from `model.onSweep` | `anchor` set; selection updated; maybe starts the link | sends `selected` |
-| any | `end()` from `onSweepEnd`, `insert`, `present`, `remove`, `stitched` | `anchor`, `fromTop`, link cleared | — |
+| any | `end()` from `onSweepEnd`, `insert`, `present`, `remove`, `stitched`, `putBack` | `anchor`, `fromTop`, link cleared | — |
 | link running | display-link tick | — | stops itself when `!isVisible()`, `!model.isStack` or speed is 0; `dt` clamped for a stalled run loop |
 
 **Invariants**
 
-- `anchor` names the card the drag started on, by id; when that card has left, the next move starts a new sweep. Checked by: `StackModelTests.testASweepWhoseFirstCardLeavesStartsAgainFromTheCardUnderThePointer` (**fixed**, [corner-9](findings.md#corner-9)). `removeOverflow` and `slideOut`'s final `removeCards` do not call `end()`, which is now safe.
-
-**Late and concurrent answers**
-
-- `end()` at every insert, present, remove and stitch site keeps `anchor` valid; the tick re-checks visibility.
+- `anchor` names the card the drag started on, by id; when that card has left, the next move starts a new sweep. Checked by: `StackModelTests.testASweepWhoseFirstCardLeavesStartsAgainFromTheCardUnderThePointer`. `removeOverflow` and `slideOut`'s final `removeCards` do not call `end()`; the id anchor makes that safe.
 
 ### HotKey (implicit)
 
@@ -187,10 +181,6 @@ One Carbon global hotkey with a hold timer.
 
 - Only a release event clears `isDown`, so a lost release leaves the shortcut dead until the setting changes. Checked by: nothing. ([corner-12](plausible-findings-run-to-toolbar.md#corner-12))
 
-**Late and concurrent answers**
-
-- The key table holds entries weakly; `deinit` unregisters.
-
 ### ModifierTap and KeyMonitors (implicit)
 
 Owner: `ModifierTap.swift`, `KeyMonitors.swift`. Tests: none.
@@ -205,7 +195,7 @@ The double-tap-a-modifier shortcut. `KeyMonitors` installs global and local even
 |---|---|---|---|
 | any | `flagsChanged` of another modifier | `count = 0` | hold timer kept ([corner-11](plausible-findings-run-to-toolbar.md#corner-11)) |
 | any | this key released | hold timer invalidated | — |
-| any | this key down with `mods == flag` | `count + 1` | `action()` and arm the hold timer once `count >= taps` |
+| any | this key down with `mods == flag` | `count + 1`, or 1 when the last tap was `window` (0.4 s) or more ago | once `count >= taps`: `count = 0`, `action()`, arm the hold timer |
 | any | any `keyDown` or click, global or local | `count = 0`; timer off | — |
 | not trusted | retry timer | — | tries to install monitors; stops once granted |
 
@@ -221,7 +211,7 @@ The double-tap-a-modifier shortcut. `KeyMonitors` installs global and local even
 
 Owner: `StackSwipe.swift`, run by `StackSwipeDriver` and fed by `ThumbnailController.scroll`. Tests: `StackSwipeTests`.
 
-A sideways two-finger swipe moves the column toward the edge and closes the corner (`docs/rules/stack.md`). **States**: `phase` is `idle`, `touching`, `deciding`, `vertical`, `horizontal(raw)`, `closing` or `leaving`, with `offset`, a spring and `carriesColumn` (`model.swipeExit`).
+A sideways two-finger swipe moves the column toward the edge and closes the corner. **States**: `phase` is `idle`, `touching`, `deciding`, `vertical`, `horizontal(raw)`, `closing` or `leaving`, with `offset`, a spring and `carriesColumn` (`model.swipeExit`).
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
@@ -229,21 +219,23 @@ A sideways two-finger swipe moves the column toward the edge and closes the corn
 | not `closing`, `leaving` | `began` | `deciding`; a spring stops | — |
 | `deciding` | `changed` under 3 pt | unchanged | — |
 | `deciding` | `changed` | `horizontal` if sideways and swipes are on, else `vertical` | `moved` or `scrollColumn` |
-| `horizontal` | `ended` toward the edge fast enough, or past the distance | `closing` | `close`: `dismiss(by: .swipe)` |
+| `horizontal` | `ended` toward the edge fast enough, or past the distance and not moving back that fast | `closing` | `close`: `dismiss(by: .swipe)` |
 | `horizontal` | other `ended`, `cancelled` | `idle`, springing to 0 | — |
 | `horizontal` | swipes turn off | `vertical`, springing to 0 | — |
 | `closing` | `leave` from `slideOut` | `leaving`, springing past the edge | `carriesColumn` |
 | `closing` | the dismissal did not happen | `idle`, springing to 0 | `cancelClose` |
 | `closing`, `leaving` | `presented` from `present` | `idle`, springing to 0 | `carriesColumn` until it lands |
 | any | `reset` from the removal | `idle`, offset 0; the last axis stays | — |
-| `vertical` | `ended` | `idle` | `scrollColumn` |
+| `vertical` | `ended`, `cancelled` | `idle` | `scrollColumn` |
+| `idle`, `touching`, `vertical` | `changed` | unchanged | `scrollColumn` |
+| `idle`, `touching`, `deciding` | `ended`, `cancelled` | `idle`, springing to 0 if off it | — |
 | not `closing`, `leaving` | momentum | unchanged | `scrollColumn` after a vertical gesture |
 | not `closing`, `leaving` | no phase (a wheel) | unchanged | `scrollColumn` |
 | `closing`, `leaving` | any scroll | unchanged | — |
 
 **Invariants**
 
-- Momentum never moves the column, and a gesture without `began` never swipes. A leaving column is never caught. Checked by: `StackSwipeTests`.
+- Momentum after a sideways gesture moves nothing, and a gesture without `began` never swipes. A leaving column is never caught. Checked by: `StackSwipeTests`.
 
 ### StackAreaReader (implicit)
 
@@ -272,4 +264,4 @@ Reads where the Dock's tiles are, so the column steps around them. The read can 
 
 **Late and concurrent answers**
 
-- The retry rechecks `isVisible` when it fires.
+- An answer asked for before the main thread last waited for the Dock (`waits`) is dropped.

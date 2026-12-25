@@ -1,5 +1,5 @@
 """Steps the end-to-end scenarios share: starting the test copy, pushing and opening a card, drawing a
-box, and checking marks on screen. A scenario marked `needs_input` posts keys or clicks, gated on
+box, and checking a rendering's marks. A scenario marked `needs_input` posts keys or clicks, gated on
 the test copy's own state, and runs only with `e2e.py run --input`."""
 import json
 import os

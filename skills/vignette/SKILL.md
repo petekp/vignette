@@ -3,7 +3,7 @@ name: vignette
 description: >-
   Show the user an image through Vignette, the screenshot tool on this Mac, and read back what they drew on it. Use when you want the user to see a screenshot or rendering you produced (a browser capture, screencapture, a before-and-after), when they ask to see what something looks like, or when you need their circled answer. Also use it when a message contains "From Vignette:": the user sent you a screenshot they drew on, and you can answer with a drawing. Not for images the user captured themselves; Vignette already shows those.
 metadata:
-  version: "51"
+  version: "52"
 ---
 
 # Vignette
@@ -44,7 +44,7 @@ sh "<this skill's folder>/scripts/push" add --agent claude --file "/abs/path/Che
   user is looking at, such as "Checkout at 390 px, after the fix". Keep marks for pointing at a
   place in the image. The title takes up to 60 characters and the description up to 140. Longer
   text is cut at a word with an ellipsis, and `[add]` still answers `ok` with a warning. They show
-  only in the editor: the card, a copy and what the user sends back leave them out.
+  only in the editor: the card, a copy and the picture the user sends back leave them out.
 - The helper and the commands here that name an app with `-a` reach the copy of Vignette that
   installed this skill. Name it in every command you send: a bare `open` can start another build
   of Vignette.
@@ -53,8 +53,7 @@ sh "<this skill's folder>/scripts/push" add --agent claude --file "/abs/path/Che
 - If the helper says the app is no longer where it was, or `open` fails, read `CFBundleExecutable`
   from that app's `Contents/Info.plist` and check `Contents/MacOS/<executable>` before reporting a
   missing installation. If the bundle or executable is absent, tell the user its path is missing
-  and go on without the image. Keep `-a` on retries: a bare `open` can start another build on the
-  user's settings.
+  and go on without the image.
 - The file may be anywhere outside the watch folder. Every other command takes files inside it
   only. For a screenshot already in the folder, use `show` (below).
 - Wait for `[add] ok <name>` in the log. The name gains a counter (`x 2.png`) when one is taken.
@@ -64,8 +63,7 @@ sh "<this skill's folder>/scripts/push" add --agent claude --file "/abs/path/Che
   at what size or state.
 - An agent other than these three, or one pushing without a session, opens the URL itself, each
   value percent-encoded, with the helper's options as its parameters:
-  `open -g "vignette://add?file=<path>&title=<text>&agent=<name>"`. `&session=<id>` names the
-  session.
+  `open -g "vignette://add?file=<path>&title=<text>&agent=<name>"`.
 
 ## Point the user at screenshots they already have
 
@@ -79,8 +77,8 @@ sh "<this skill's folder>/scripts/push" show --agent claude --file "/abs/path/Sc
 ```
 
 - `show` brings each card to the corner in the order you name the files, or marks it where it
-  already is, and dims the others. The card says "From <your session's name>", or "From Claude"
-  when the name is unknown, with your message under it. It takes no keys from the user.
+  already is, and dims the others. The card says "From <your session's name>", or "From" and your
+  agent's name, such as "From Claude", when the name is unknown, with your message under it. It takes no keys from the user.
 - The helper adds your session as it does for `add`. Send on a card you showed then starts on
   your session.
 - `--from <name>` is your session's name, as for `add`.
@@ -139,7 +137,7 @@ file's path, or the JSON itself, in the fractions `--marks` uses:
 - `x`,`y` is a pin at a point. With `w`,`h` it is about that area, its teardrop at the
   bottom-right corner or the one `corner` names (`topLeft`, `topRight`, `bottomLeft`).
 - `pin` answers the user's pin by its number ("Pin 2") or its `id` from `pins.json`, with no place.
-- New pins take the next numbers, in the agent colour: at most 99 per call, 2,000 characters
+- New pins take the next numbers: at most 99 per call, 2,000 characters
   each. `ok` counts them as `pins=<n>`; `invalid-pins` names the comment and what is wrong.
 - Answer on the user's own screenshot with `show`.
 - `open -g "vignette://comments?file=$file"` reads a card's pins and comments back (`references/comments.md`).
@@ -226,7 +224,7 @@ sh "<this skill's folder>/scripts/reply" --ticket "<folder>/ticket.json" --marks
   new reply then either.
 - Only that ticket authorizes a reply, and only to that one request. A request the
   user has cleared refuses new replies (`request-closed`).
-- Answer in words in your own session as usual. The reply carries only the drawing.
+- Answer in words in your own session as usual.
 
 ### When the drawing was made with live ink
 
@@ -244,15 +242,16 @@ image's top-left corner.
 The image is the whole window, or the screen when no window is under the point, with their pins
 drawn in, numbered as in the message. Once the pins are sent, they leave the user's screen and
 become a card in Vignette's corner. When your turn
-ends, Vignette looks at the window again. If it changed under the pins, that window becomes a card
-from you, and Reply on it comes back to you as a new drawing. If nothing changed there, their card
-says you are done. So you do not need to confirm a change on the window. Answer in your session as
+ends with no reply from you, Vignette looks at the window again. If it changed under the pins and
+is not the window in front, it becomes a card from you, and Reply on it comes back to you as a new
+drawing. Otherwise their card says you are done. So you do not need to confirm a change on the window. Answer in your session as
 usual.
 
 Answer with `--answer` only when pointing at something helps them: what they asked about is
 somewhere on the screen, a change landed where they would not look, or you need them to choose
 between things they can see. Your answer becomes the card from you: Vignette captures the window
-afresh when it arrives, writes your words in its corner, and draws each mark at the words it names:
+afresh when it arrives, draws each mark at the words it names, and writes your words beside the
+first one:
 
 ```sh
 cat > /tmp/answer.json <<'JSON'
@@ -285,8 +284,8 @@ sh "<this skill's folder>/scripts/reply" --ticket "<folder>/ticket.json" --answe
   made, about a second. When the line has `notDrawn`, those marks are not on the card, since their
   words were not found: say those findings in your words in your session.
 - If Vignette cannot capture the window when your answer arrives, because it was closed or
-  minimized or Vignette restarted, the card is the picture you were sent, with your words in its
-  corner and the marks that have a box.
+  minimized or Vignette restarted, the card is the picture you were sent, with your words and
+  the marks that have a box.
 
 When you need their decision to go on, end your turn and ask with `--answer`, not with a question
 tool or a wait in your session: they are looking at the window, not your session. Put the choices
@@ -302,8 +301,7 @@ source name is shortened, so use the returned path. `copy-annotated` returns the
 field with the paths in selection order.
 
 If the user drew nothing, no file is written and the line is
-`[annotate] done <name> nothing drawn, original copied`. The folder is `screenshotsFolder` in
-`~/.config/vignette/settings.json`.
+`[annotate] done <name> nothing drawn, original copied`.
 
 On a card you pushed with your session, Return sends the drawing to your session instead: it
 arrives as a request, as in "When the user sends you a drawing" above, and no `-annotated.png` is
@@ -312,6 +310,6 @@ written.
 Nothing arrives if the user ignores the thumbnail, so do not block on it. Ask for the drawing when
 you need it, then carry on and look for the file.
 
-## Is Vignette running, and does it have `add`
+## Is Vignette running
 
 `references/checking-vignette.md` says how to tell, and how to read what the app holds.
