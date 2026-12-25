@@ -234,7 +234,7 @@ struct SendOverlay: View {
                 .modifier(growth)
                 .contentShape(Capsule())
         }
-        .buttonStyle(TactileButtonStyle(shape: .capsule))
+        .buttonStyle(TactileButtonStyle(shape: .capsule, growth: growth))
         .onHover(perform: onOverControl)
     }
 
@@ -247,7 +247,7 @@ struct SendOverlay: View {
                 .modifier(growth)
                 .contentShape(Capsule())
         }
-        .buttonStyle(TactileButtonStyle(shape: .capsule))
+        .buttonStyle(TactileButtonStyle(shape: .capsule, growth: growth))
         .onHover(perform: onOverControl)
     }
 
@@ -258,7 +258,7 @@ struct SendOverlay: View {
                 .modifier(growth)
                 .contentShape(Circle())
         }
-        .buttonStyle(TactileButtonStyle(shape: .circle))
+        .buttonStyle(TactileButtonStyle(shape: .circle, growth: growth))
         .accessibilityLabel("Show session")
         .onHover(perform: onOverControl)
     }
@@ -270,7 +270,7 @@ struct SendOverlay: View {
                 .modifier(growth)
                 .contentShape(Circle())
         }
-        .buttonStyle(TactileButtonStyle(shape: .circle))
+        .buttonStyle(TactileButtonStyle(shape: .circle, growth: growth))
         .accessibilityLabel("Don't send")
         .onHover(perform: onOverControl)
     }
@@ -416,7 +416,7 @@ private struct GraceRing: View {
 
 /// Draws its part of the notice growing out of the middle of the card as the notice lands. Only the
 /// drawing grows, so a button takes a press at its full place from the start.
-private struct GrowsFromCentre: ViewModifier {
+struct GrowsFromCentre: ViewModifier {
     static let card = "send notice"
     let landed: Bool
 

@@ -163,6 +163,7 @@ extension PinPopover {
 
     func wordsChanged() {
         guard !closing, !field.isTakingWords else { return }
+        if !field.words.isEmpty { wordsHidPlaceholder = true }
         sendDraft()
         let duration = Settings.shared.motionUI.pinPopoverDuration
         showPostable(over: duration)
