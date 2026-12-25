@@ -45,6 +45,7 @@ struct InkDemoMasthead: View {
         .onDisappear { player.stop() }
         .onChange(of: settings.motionScale) { player.refreshPlaying() }
         .onChange(of: settings.reduceMotion) { player.refreshPlaying() }
+        .onChange(of: settings.data.liveInkChordChoice) { player.placeKeys() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
             guard let window = note.object as? NSWindow, window === player.stage.window else { return }
             player.refreshPlaying()
@@ -70,36 +71,5 @@ struct InkDemoMasthead: View {
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: Self.screen.width, height: Self.screen.height, alignment: .topLeading)
             .overlay(alignment: .topLeading) { SetupInkCanvas(stage: player.stage).allowsHitTesting(false) }
-            .overlay(alignment: .bottomLeading) {
-                let window = InkDemoDesktop.window, height = InkDemoDesktop.size.height
-                keys.padding(.leading, (window.minX * scale + Self.keysInset).rounded())
-                    .padding(.bottom, ((height - window.maxY) * scale + Self.keysInset).rounded())
-            }
-    }
-
-    /// The keys' gap from the browser window's left and bottom edges.
-    private static let keysInset: CGFloat = 8
-
-    /// The chord's keys and Return, each going down as the hand presses it.
-    private var keys: some View {
-        let pair = settings.data.liveInkChordChoice.keys
-        let ink = (SRGB(hex: settings.data.ui.inkGelLight) ?? SRGB(hex: UITweaks().inkGelLight)).map { Color(cgColor: $0.cgColor) }
-        return HStack(spacing: 4) {
-            ForEach(pair, id: \.glyph) { cap in
-                key(cap.glyph, down: player.chordDown, light: ink)
-            }
-            key("↩", down: player.returnDown, light: ink)
-        }
-        .padding(4)
-        // The sky's own colour, so no star shows through a key and reads as part of its symbol.
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(white: Double(InkDemoSky.skyColor) / 255)))
-        .environment(\.colorScheme, .dark)
-        .accessibilityHidden(true)
-    }
-
-    private func key(_ glyph: String, down: Bool, light: Color?) -> some View {
-        KeyboardKey(width: 22, height: 20, down: down, motion: settings.motionScale, inset: 0, light: light) {
-            Text(glyph).font(.system(size: 11, weight: .medium))
-        }
     }
 }

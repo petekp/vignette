@@ -218,7 +218,7 @@ final class InkDemoField {
     }
 }
 
-private extension NSColor {
+extension NSColor {
     /// The colour as it draws in a light or a dark appearance.
     func resolved(dark: Bool) -> CGColor {
         var color = CGColor(gray: 0, alpha: 1)

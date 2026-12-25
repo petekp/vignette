@@ -7,8 +7,6 @@ import Combine
 /// and no drawing while hidden, covered or with motion off.
 @MainActor
 final class InkDemoPlayer: ObservableObject {
-    @Published private(set) var chordDown = false
-    @Published private(set) var returnDown = false
     @Published private(set) var playing = false
 
     let stage = SetupInkStage()
@@ -16,6 +14,7 @@ final class InkDemoPlayer: ObservableObject {
     let scale: CGFloat
     private let picture: InkDemoPicture
     private let field = InkDemoField()
+    private let keys = InkDemoKeys()
     private let pointer = CALayer()
     private let hotSpot: CGPoint
     private var began: CFTimeInterval = 0
@@ -48,6 +47,8 @@ final class InkDemoPlayer: ObservableObject {
         stage.layer?.insertSublayer(picture.layer, at: 0)
         stage.layer?.addSublayer(field.layer)
         stage.layer?.addSublayer(pointer)
+        stage.layer?.addSublayer(keys.layer)
+        placeKeys()
         picture.showStill()
         stage.movedToWindow = { [weak self] in self?.refreshPlaying() }
     }
@@ -100,8 +101,7 @@ final class InkDemoPlayer: ObservableObject {
         comment = nil
         stage.marks.show([], markStyle: Self.markStyle(), textStyle: Settings.shared.data.ui.textStyle, drawingOn: [], pulsing: [])
         field.layer.opacity = 0
-        chordDown = false
-        returnDown = false
+        keys.set(chord: false, enter: false, animated: false)
     }
 
     private func refreshed(showing now: CFTimeInterval) {
@@ -119,9 +119,18 @@ final class InkDemoPlayer: ObservableObject {
         movePointer(moment, reduceMotion: reduceMotion)
         showComment(moment, loop: loop, reduceMotion: reduceMotion)
         CATransaction.commit()
-        let chord = InkDemoScript.chordDown(moment), enter = InkDemoScript.returnDown(moment)
-        if chord != chordDown { chordDown = chord }
-        if enter != returnDown { returnDown = enter }
+        keys.set(chord: InkDemoScript.chordDown(moment), enter: InkDemoScript.returnDown(moment))
+    }
+
+    /// The keys' gap from the browser window's left and bottom edges.
+    private static let keysInset: CGFloat = 8
+
+    /// Puts the person's chord on the keys, in the browser window's bottom left corner.
+    func placeKeys() {
+        let window = InkDemoDesktop.window, height = InkDemoDesktop.size.height
+        let bottom = ((height - window.maxY) * scale + Self.keysInset).rounded()
+        let corner = CGPoint(x: (window.minX * scale + Self.keysInset).rounded(), y: (height * scale).rounded() - bottom)
+        keys.place(glyphs: Settings.shared.data.liveInkChordChoice.keys.map(\.glyph), bottomLeft: corner)
     }
 
     private func screen(_ desk: CGPoint) -> CGPoint { CGPoint(x: desk.x * scale, y: desk.y * scale) }

@@ -24,6 +24,7 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   `InkDemoSky.cells(at:reduceMotion:)` is the only way in.
 - `InkDemoPicture.swift` shows those cells as a layer. `InkDemoField.swift` is the comment field.
   `InkDemoPlayer.swift` runs the clock and moves the pointer, the pin, the area and the field.
+  `InkDemoKeys.swift` is the keys.
 - `InkDemoDesktop.swift` draws the menu bar and the browser window at the desktop's size, 1200 by
   776 points, and the masthead scales it down to the screen, 376 points wide.
 
@@ -58,8 +59,16 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   places it. A pin with no area blooms out of its tip (`pinBloomDuration`), and its field waits until
   the pin is half grown, so the field never shows beside nothing.
 - The keys sit in the browser window's bottom left corner, 8 points in from both edges
-  (`InkDemoMasthead.keysInset`). They sit on a plate of the sky's own colour, so no star shows
+  (`InkDemoPlayer.keysInset`). They sit on a plate of the sky's own colour, so no star shows
   through a key and reads as part of its symbol.
+- Everything that moves while the demo plays is a layer, the keys included: nothing SwiftUI
+  watches changes until it stops. Setup's window can be dragged by its background, so each layout
+  of its hosting view makes AppKit work out the window's drag region again. The next commit then
+  waits for the window server. With the keys drawn by SwiftUI, setup had 27 to 31 main-thread turns
+  over 8.3 ms a loop, and 4 to 6 with them as layers. `InkDemoKeys` draws `KeyboardKey` as the
+  dark appearance shows it. Its glow is two shadows, from the edge and from the face, fitted to a
+  recording of the SwiftUI keys with `CARenderer`. The edge and the glow come and go by their
+  layers' opacity, so the bouncing spring cannot take them below zero.
 - The field is drawn for the demo (`InkDemoField`). Live ink's field is a macOS popover, which cannot
   be drawn smaller. The demo's field is 150 points wide, half `NoteLayout.width`, with words of
   10.5 points. It takes its placeholder (`NoteContent.sendPlaceholder`), the session's logo
