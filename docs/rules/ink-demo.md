@@ -1,34 +1,80 @@
-# The Live Ink tab's masthead
+# Live ink's demo
 
-The top of the Live Ink tab in Settings is a lit screen with its light soft round it. It plays a loop
-over two simulated apps. In each scene the pointer holds the chord and circles part of one app.
-It writes a note about that part and sends it, then moves on to the other app. The part takes a
-new look, and the next scene starts there.
+Live ink's demo plays at the top of the Live Ink tab in Settings and at the top of setup's live ink
+page. Both places show the same view, `InkDemoMasthead`. It is a small Mac's screen with a soft light
+round it, showing a menu bar and a browser window. The page in the window is a night sky drawn the
+way the first Macintosh drew: one bit a pixel, in large square cells. Three comments change the sky.
 
-- `InkDemoScript.swift` is the loop as data: the scenes, each scene's beats and their times, the
-  camera's framings and the pointer's path. It is pure, and `Tests/InkDemoScriptTests.swift`
-  plays it without a window. Change the timing there, not in the player.
-- `InkDemoDesktop.swift` and `InkDemoApps.swift` draw the simulated desktop at about three times the
-  size it shows at with the camera out, so its words stay sharp with the camera in. Each part the script
-  circles has a fixed frame (`InkDemoDesktop.frame(of:)`). Move a part there, never by layout, or
-  the loop misses it.
-- `InkDemoPlayer.swift` plays the script on setup's stage (`SetupInkStage`), with live ink's own
-  pen, marks and note, as setup's demo does. The ink and the note are drawn at their true size
-  over the screen, not through the camera. The camera holds still while there is ink, so the ink
-  stays on its part.
-- The note is aimed at a made-up session and has no `onAsk`, so Send sends nothing.
-- `InkDemoMasthead.swift` is the screen, its light, the pointer and the keys. The light has room
-  round the screen inside the masthead's frame (`glowRoom`), and nothing clips the frame, so no
-  edge cuts the light off.
-- The demo is only a picture to the real pointer. Nothing in it takes clicks, focus or keys, and
-  the pointer keeps its own cursor over it: the masthead does no hit testing, and the note's window
-  lets the pointer through (`HangingPopover.ignoresPointer`).
-- With Reduce Motion, the camera cuts between the same framings, and each cut dissolves over
-  `InkDemoMasthead.dissolve`. A dissolve moves nothing, so it keeps its length. With `ui.motion`
-  at 0 and Reduce Motion off, as a script sets, the demo does not play.
-- The note opens `InkDemoScript.holding` (1.2 s) after the pen lifts, a time only the demo keeps. The demo
-  still shows a loop being drawn, which live ink no longer does: a press there places a comment pin
-  (`docs/live-ink-pins.md`).
-- Two parts live ink does not have yet are empty in the player: `focusBegins` and `focusEnds`
-  (the focus that follows the circle), and `resultArrives` (the session's answer). Each will call
-  live ink's own part; the masthead never draws its own copy.
+1. The pointer holds the chord and clicks the stars of Cetus, and asks "is there a whale here?". The
+   stars fly in and become a whale made of stars.
+2. It drags an area round the whale's heart, the star Mira, and asks about it. Mira beats, and the
+   caption MIRA, A PULSING STAR is typed beside it.
+3. It clicks a faint smudge and says "look deeper here". A box zooms open the way the old Finder
+   opened windows, holding the galaxy M74 and its caption.
+
+Then the sky dithers back to the stars it started with, and the loop starts again.
+
+## The files
+
+- `InkDemoScript.swift` is the story as data: each comment's place, words and times, the pointer's
+  path and when each key is down. It is pure, and `Tests/InkDemoScriptTests.swift` plays it without a
+  window. Change the timing there, not in the player.
+- `InkDemoSky.swift`, `InkDemoSky+Whale.swift`, `InkDemoSky+Draw.swift`, `InkDemoWhale.swift` and
+  `InkDemoGlyphs.swift` draw the sky's cells for any time of the story. They are pure too, and
+  `InkDemoSky.cells(at:reduceMotion:)` is the only way in.
+- `InkDemoPicture.swift` shows those cells as a layer. `InkDemoField.swift` is the comment field.
+  `InkDemoPlayer.swift` runs the clock and moves the pointer, the pin, the area and the field.
+- `InkDemoDesktop.swift` draws the menu bar and the browser window at the desktop's size, 1200 by
+  776 points, and the masthead scales it down to the screen, 376 points wide.
+
+## The picture
+
+- The sky is a grid of 239 by 138 cells, one bit each. It changes 12 times a second, on whole twelfths
+  of a second (`InkDemoScript.pictureRate`). The pointer, the pin, the area and the field move at the
+  display's full rate.
+- Each step is drawn on a queue of its own, two steps ahead (`InkDemoPicture`). The main thread only
+  swaps a ready image into the layer. A step whose image matches the one shown keeps that image, so
+  Core Animation does no work for it.
+- The image holds a pixel for each cell, and the layer scales it with nearest-neighbour filtering. At
+  2x every cell is exactly 3 device pixels. At 1x the picture keeps the same size, so a cell is 1.5
+  pixels and nearest-neighbour makes cells alternately 1 and 2 pixels wide. That is the chosen
+  trade: the picture never blurs and is the same size on every display.
+- Nothing in the picture moves by part of a pixel, and nothing blurs. Use Metal only if a measurement
+  shows the layer missing frames.
+- `InkDemoSky.starColor` and `skyColor` are the picture's two colours. The black night sky with
+  white stars is the chosen pair. White paper with black stars is the same two constants swapped.
+
+## Live ink's parts in the demo
+
+- The pin and the area are live ink's own, drawn by `LiveMarksLayer` at half size:
+  `InkDemoPlayer.markStyle()` halves every length in the person's mark style. The Mac on the screen
+  is a miniature, so its comments are too.
+- The gesture is today's: the chord held, then a click or a drag, and the field opens at once with
+  the keys still held. The area grows under a `LivePinPress`, and the pin is placed where the press
+  places it.
+- The field is drawn for the demo (`InkDemoField`). Live ink's field is a macOS popover, which cannot
+  be drawn smaller. The demo's field is 150 points wide, half `NoteLayout.width`, with words of
+  10.5 points. It takes its placeholder (`NoteContent.sendPlaceholder`), the session's logo
+  (`Agent.logo(for:)`), the chevron, the system's label colours and the thinking light's lap
+  (`RimLight.beatsPerLap`, `LiveMarksLayer.thinkingPeriod`) from live ink. Change those in live ink,
+  and the demo follows.
+- The field hangs to the right of its pin and its area, clear of the browser window's edge and never
+  over what its comment is about (`InkDemoPlayer.fieldPlace`). A test checks that each field stays
+  inside the page. Move a pin in `InkDemoScript` if its field needs room.
+- The comment goes to a made-up session, "star atlas", and nothing is sent. Its logo is Codex's on a
+  Mac where only Codex can answer (`ResponderStatus.namedAgent`), and Claude's otherwise.
+
+## What the demo may not do
+
+- It is only a picture to the real pointer. It takes no clicks, keys or focus, and the pointer keeps
+  its own cursor over it: the masthead does no hit testing, and the demo's pointer is a layer.
+- The light round the screen has room inside the masthead's frame (`InkDemoMasthead.glowRoom`), and
+  nothing clips the frame, so no edge cuts the light off.
+- Nothing runs while the demo cannot be seen. The clock (`SetupInkStage`, on `InkClock`) stops when
+  the view leaves the window, when the window is covered or minimised (its occlusion state), and
+  when `ui.motion` is 0 with Reduce Motion off. The picture's queue draws only for a step the clock
+  asks for, so it stops too. A stopped demo shows a still of the finished sky.
+- With Reduce Motion, the sky shows a still of each comment's result and changes to the next by a
+  dither. The whale does not swim and Mira does not beat. The pointer waits at each comment's place
+  instead of travelling.
+- The masthead's accessibility value says what the loop shows. Change it when the story changes.

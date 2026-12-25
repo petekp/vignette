@@ -172,7 +172,6 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard let model else { return }
-        model.inkPlayer.stop()
         model.callbacks.closed(model)
         self.model = nil
         // The view's poll would otherwise keep running in the closed window. Let go after this
@@ -229,8 +228,6 @@ final class SetupModel: ObservableObject {
     var pickerAnswered: () -> Void = {}
     var done: () -> Void = {}
     let scope: Scope
-    /// The live ink page's demo, kept here so going back to the page shows where it rested.
-    let inkPlayer = SetupInkPlayer()
     let inkGuide = SetupInkGuide()
     /// Use Live Ink was pressed, which brings in the page for its permissions.
     @Published private(set) var usesLiveInk = false
@@ -433,7 +430,7 @@ struct SetupView: View {
         switch page {
         case .welcome: welcome
         case .shortcut: shortcut
-        case .liveInk: LiveInkPage(player: model.inkPlayer, responders: model.callbacks.responders)
+        case .liveInk: LiveInkPage(responders: model.callbacks.responders)
         case .liveInkSetup:
             LiveInkSetupPage(guide: model.inkGuide, trusted: model.seen.trusted, screenRecording: model.seen.screenRecording,
                              pickerQuestion: model.seen.pickerQuestion,

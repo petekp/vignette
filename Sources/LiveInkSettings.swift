@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The Settings window's Live Ink tab: the switch, the one-time offer, Codex's sign-in, the pair to
@@ -27,7 +28,7 @@ struct LiveInkSettings: View {
     var body: some View {
         Group {
             // A header rather than a row, since a boxed row reads as a setting.
-            Section {} header: { InkDemoMasthead() }
+            Section {} header: { InkDemoMasthead(agent: responders.namedAgent) }
             if offeringLiveInk {
                 LiveInkOfferSection(pair: settings.data.liveInkChordChoice.glyphs, answer: answerLiveInkOffer)
             }

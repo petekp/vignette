@@ -1,10 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// The top of the Live Ink tab: a lit screen, its light soft round it, playing `InkDemoScript`. The
-/// camera moves in on what the pointer circles and out as it moves on; with Reduce Motion it cuts
-/// between the same framings, dissolving. It is only a picture to the real pointer: it takes no
-/// clicks and shows no cursor of its own.
+/// Live ink's demo, at the top of the Live Ink tab and on setup's live ink page: a small Mac's screen,
+/// its light soft round it, playing `InkDemoScript`. It is only a picture to the real pointer: it takes
+/// no clicks, keys or focus and never changes the cursor.
 struct InkDemoMasthead: View {
     /// Round the screen, the room its light spreads into, so nothing cuts the light off.
     static let glowRoom: CGFloat = 32
@@ -15,10 +14,10 @@ struct InkDemoMasthead: View {
         return CGRect(x: glowRoom, y: glowRoom, width: width, height: (width * InkDemoDesktop.size.height / InkDemoDesktop.size.width).rounded())
     }
     static var size: CGSize { CGSize(width: screen.width + 2 * glowRoom, height: screen.height + 2 * glowRoom) }
-    /// How long a cut dissolves, with Reduce Motion. A dissolve is not motion, so it keeps its length.
-    static let dissolve: Double = 0.35
 
-    @StateObject private var player = InkDemoPlayer(width: InkDemoMasthead.screen.width)
+    /// The agent the comments go to: Codex on a Mac where only Codex can answer.
+    var agent = AgentClient.claude
+    @StateObject private var player = InkDemoPlayer(screenWidth: InkDemoMasthead.screen.width)
     @ObservedObject private var settings = Settings.shared
     @Environment(\.colorScheme) private var colorScheme
 
@@ -35,9 +34,14 @@ struct InkDemoMasthead: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement()
         .accessibilityLabel("Live Ink")
-        .accessibilityValue("A pointer draws around part of an app and sends a note about it to an agent.")
+        .accessibilityValue("A pointer pins three comments on a night sky in a browser, and the sky answers each: "
+            + "the stars gather into a whale, the star Mira brightens, and a galaxy opens in a window.")
         .accessibilityAddTraits(.isHeader)
-        .onAppear { player.play() }
+        .onAppear {
+            player.agent = agent
+            player.play()
+        }
+        .onChange(of: agent) { player.agent = agent }
         .onDisappear { player.stop() }
         .onChange(of: settings.motionScale) { player.refreshPlaying() }
         .onChange(of: settings.reduceMotion) { player.refreshPlaying() }
@@ -60,34 +64,13 @@ struct InkDemoMasthead: View {
     }
 
     private var screen: some View {
-        let width = Self.screen.width, height = Self.screen.height
-        let camera = player.camera
-        let scale = width / InkDemoDesktop.size.width * camera.zoom
-        return Color.black
-            .overlay(alignment: .topLeading) {
-                InkDemoDesktop(looks: player.looks, front: player.front)
-                    .equatable()
-                    .scaleEffect(scale, anchor: .topLeading)
-                    .offset(x: width / 2 - camera.center.x * scale, y: height / 2 - camera.center.y * scale)
-                    .id(player.cut)
-                    .transition(.opacity)
-            }
-            .animation(Anim.spring(Self.dissolve), value: player.cut)
+        let scale = Self.screen.width / InkDemoDesktop.size.width
+        return InkDemoDesktop()
+            .equatable()
+            .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: Self.screen.width, height: Self.screen.height, alignment: .topLeading)
             .overlay(alignment: .topLeading) { SetupInkCanvas(stage: player.stage).allowsHitTesting(false) }
-            .overlay {
-                LinearGradient(colors: [.white.opacity(0.07), .clear], startPoint: .topLeading, endPoint: UnitPoint(x: 0.55, y: 0.6))
-                    .allowsHitTesting(false)
-            }
-            .overlay(alignment: .topLeading) { pointer }
             .overlay(alignment: .bottomLeading) { keys.padding(8) }
-    }
-
-    /// The arrow, at its true size, its tip where the script puts the pointer.
-    private var pointer: some View {
-        let arrow = NSCursor.arrow
-        return Image(nsImage: arrow.image)
-            .offset(x: player.pointer.x - arrow.hotSpot.x, y: player.pointer.y - arrow.hotSpot.y)
-            .opacity(player.playing ? 1 : 0)
     }
 
     /// The chord's keys and Return, each going down as the hand presses it.

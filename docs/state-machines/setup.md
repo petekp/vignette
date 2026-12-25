@@ -142,32 +142,15 @@ A value type that picks the line the shortcut page's picture says as the person 
 
 - The dwell timer re-checks `saysBye && rowReady()` when it fires, guard at `SetupBanter.swift`. Leaving the page inside 1.2 s moves nothing.
 
-### SetupInkPlayer and SetupInkGuide (implicit)
+### SetupInkGuide (implicit)
 
-Owner: `SetupInk.swift` (demo), `SetupInkGuide.swift` (pointer). Tests: `SetupInkDemoTests.testTheKeysGrowOnlyOnceTheSentPinHasLeft`, `testTheKeysAreHeldFromBeforeTheBoxUntilTheWordsAreTyped`, `testTheNoteIsSentWithAllItsWords`, `testAHandSlowsWhereTheLineTurns` (the demo's beat order only).
+Owner: `SetupInkGuide.swift`. Tests: none.
 
-The live ink page's scripted demo and the pointer that retires marks. The setup view drives both.
+The pointer on setup's permissions page that points at the next step and retires its old marks.
 
 **States**
 
-- `SetupInkPlayer`: `played`, `next` (index into `SetupInkDemo.steps`), `writing`, `moving` (the pointer's way), `press`, `pin`, `note`, `stage.isRunning`. It plays once per window; a second `play()` calls `rest()`. `stop()` (from `windowWillClose` at `SetupWindow.swift`, and when the page is left) clears everything and sets `next = steps.count`.
-- `SetupInkGuide`: `pointing`, `aimedAt`, `agent`, `shown`, `leaving`. `point(at:)` retires old marks with a timer that removes only the ids it captured. `leave()` clears all.
-
-**Transitions**
-
-| State | Event | Next state | Effects |
-|---|---|---|---|
-| not played | `play()` | playing | steps run in order |
-| played | `play()` | — | `rest()` |
-| playing | `stop()` | `next = steps.count` | all state cleared |
-
-**Invariants**
-
-- Each demo step finishes before the next begins. Checked by: `SetupInkDemoTests.testTheKeysAreHeldFromBeforeTheBoxUntilTheWordsAreTyped`.
-
-**Late and concurrent answers**
-
-- Three deferred closures are each guarded: `openNote`'s `reveal` by `self?.note === note` (`SetupInk.swift`); `leave()`'s line-two restore by `self.note == nil`; `leave()`'s cleanup by `self.pin?.id == pin.id`, which `stop()` defeats by nil-ing `pin`.
+- `pointing`, `aimedAt`, `agent`, `shown`, `leaving`. `point(at:)` retires old marks with a timer that removes only the ids it captured. `leave()` clears all.
 
 ### MenuBarIntro (implicit)
 

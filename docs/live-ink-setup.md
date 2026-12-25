@@ -22,10 +22,10 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules. The decisions b
   as the plugin's is, and whenever live ink turns on, by any switch. An install with live ink on
   never sees it, and a showing offer leaves when the switch goes on. A settings file written before the offer existed that already holds `liveInk`
   counts as offered (`Settings.migrate`), since the switch in it was set by the person or by setup.
-- The Live Ink tab opens with a looping demo at its top, above the offer and the switch: a lit
-  screen where the pointer circles part of an app and sends a note about it (`InkDemoMasthead`,
-  `docs/rules/ink-demo.md`). It is a section header, not a boxed row, since a boxed row reads as a
-  setting.
+- The Live Ink tab opens with a looping demo at its top, above the offer and the switch: a small
+  Mac's screen where the pointer pins three comments on a night sky and the sky answers each
+  (`InkDemoMasthead`, `docs/rules/ink-demo.md`). It is a section header, not a boxed row, since a
+  boxed row reads as a setting. Setup's live ink page opens with the same demo.
 - Setup's permissions page offers Codex's sign-in while Codex is installed and Claude Code can't
   answer (`CodexSetupSection`). `docs/live-ink-responders.md` has the sign-in. The page's height is
   fixed, so while the row shows, the title starts higher (`LiveInkSetupTop`). The switch is on the
@@ -40,8 +40,8 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules. The decisions b
   permissions allowed, Sign In to Codex… is
   the next step: the guide's Then this points at it and it is the default button, and nothing is
   pointed at while the sign-in waits in the browser (`SetupInkGuide.Pointing`). On that Mac the
-  guide's note, Screen Recording's reason, the cost line, the live ink page's line, the demo's
-  note and the Live Ink tab's one-time offer name Codex. The demo's note starts on Codex.
+  guide's note, Screen Recording's reason, the cost line, the live ink page's line and the Live Ink
+  tab's one-time offer name Codex, and the demo's comments go to a Codex session.
 - What leaves the Mac is said in two places (`SetupInkCopy.costNote`): on
   setup's permissions page and in the note's prompt until the first ask to that agent
   (`liveInkAskedClaude`, `liveInkAskedCodex`). Until then it comes before why speech cannot listen
@@ -64,7 +64,7 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules. The decisions b
   picker for as long as it lasts. A double tap never collides: `ModifierTap` counts a modifier only when it is pressed alone, and
   another modifier's press resets its count.
 - A new pair replaces the chord and keeps the marks (`LiveInk.takeChord`). The menu's badge and the
-  Live Ink tab's words name the pair, and so do the keys in setup's live ink demo.
+  Live Ink tab's words name the pair, and so do the demo's keys and the keys on setup's live ink page.
 
 ## When a responder starts
 
