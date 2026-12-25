@@ -87,7 +87,9 @@ extension AnnotatorToolbar {
                     text.insertText(" ", replacementRange: text.selectedRange())
                 }
                 waiting.keys.forEach(panel.sendEvent)
-                if waiting.thenSends { returnInMessage() }
+                if waiting.thenSends {
+                    if atSearch?.isAlone == true { keepTarget() } else { sendFromMessage() }
+                }
                 return
             }
         }

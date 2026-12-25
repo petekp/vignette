@@ -61,9 +61,13 @@ extension AnnotatorToolbar {
         if takeOut(range) { choose(target, menuLine: nil, caretAt: range.location) }
     }
 
-    /// Return in the message field. After an `@` alone it sends nothing.
+    /// Return in the message field. While the sessions are listed it picks one and sends nothing, so
+    /// the next Return sends.
     func returnInMessage() {
-        if atSearch?.isAlone == true { keepTarget() } else { sendFromMessage() }
+        if keysForMessage == nil { readSearch() }
+        let listIsOpen = keysForMessage == nil && pendingSession == nil && atSearch != nil
+        guard listIsOpen else { return sendFromMessage() }
+        if atSearch?.isAlone == true { keepTarget() } else { pickListed() }
     }
 
     /// Whether `event` repeats the Return, Tab or Esc that closed the list, held a moment too long: it
