@@ -29,7 +29,7 @@ struct LiveInkSetupPage: View {
             .modifier(LiveInkSetupTop(status: responders))
             Form {
                 Section {
-                    PermissionRow(symbol: "hand.draw", title: "Accessibility", reason: "So you can draw while holding \(Settings.shared.data.liveInkChordChoice.glyphs).",
+                    PermissionRow(symbol: "hand.tap", title: "Accessibility", reason: "So you can comment while holding \(Settings.shared.data.liveInkChordChoice.glyphs).",
                                   status: trusted ? .granted : .ask, isDefault: !trusted,
                                   spot: (guide.spots, accessibility.button, accessibility.words)) {
                         callbacks.askAccessibility()

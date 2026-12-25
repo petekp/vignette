@@ -62,8 +62,8 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   (measured on macOS 15). `PopoverPlace.body` slides it the same way, so the layout knows where the
   body lands. A scene with no screen keeps the note inside its room, and there AppKit would not
   slide it, so the arrow moves along the mark's side to where the body fits (`PopoverPlace.hung`).
-  Setup's live ink page uses this, and it plays a real note with no hand, hung from its loop by
-  `LiveAnswerLayout.noteHang`. The page hangs it through
+  Setup's live ink page uses this, and it plays a real note with no hand, hung from its pin by
+  `LiveAnswerLayout.fieldHang`. The page hangs it through
   its stage's `LiveMarksLayer.hang` with `takingKeys: false`, so the setup window keeps the keys,
   gives it targets through `setSessions`, and `put`, `step(backward:)` and `send` fill in its words,
   step its target and ask. The field shows

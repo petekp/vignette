@@ -82,7 +82,7 @@ final class SetupInkGuide {
     }
 
     /// The note's words once every step is taken.
-    static var noteText: String { "Hold \(Settings.shared.data.liveInkChordChoice.glyphs) and draw anywhere" }
+    static var noteText: String { "Hold \(Settings.shared.data.liveInkChordChoice.glyphs) and click anywhere" }
 
     /// Points at `target` as `agent` once the page is on the screen, asked again until it is, and
     /// again when what it points at changes size, as a button does when its title changes.
