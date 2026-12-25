@@ -2,17 +2,19 @@
 
 Live ink's demo plays at the top of the Live Ink tab in Settings and at the top of setup's live ink
 page. Both places show the same view, `InkDemoMasthead`. It is a small Mac's screen with a soft light
-round it, showing a menu bar and a browser window. The page in the window is a night sky drawn the
-way the first Macintosh drew: one bit a pixel, in large square cells. Three comments change the sky.
+round it, showing a menu bar and a browser window. The page in the window is a drawing on a night
+sky, drawn the way the first Macintosh drew: one bit a pixel, in large square cells. It opens on a
+rough sketch of a whale, a few stars joined by straight lines, and three comments make it a drawing
+(Pete, 12-25: "3 Sketch to drawing").
 
-1. The pointer holds the chord and clicks the stars of Cetus, and asks "is there a whale here?". The
-   stars fly in and become a whale made of stars.
-2. It drags an area round the whale's heart, the star Mira, and asks about it. Mira beats, and the
-   caption MIRA, A PULSING STAR is typed beside it.
-3. It clicks a faint smudge and says "look deeper here". A box zooms open the way the old Finder
-   opened windows, holding the galaxy M74 and its caption.
+1. The pointer holds the chord, drags an area round the sketch and types "fill this in with stars".
+   Stars sweep over the sketch from snout to tail, and its lines go where they pass.
+2. It clicks the whale's small tail and types "make this tail bigger". The tail grows a little past
+   full flukes and settles.
+3. It clicks the empty sky under the whale and types "add waves down here". Three rows of waves
+   roll out from the pin to both sides along the bottom of the page.
 
-Then the sky dithers back to the stars it started with, captions and all, and the loop starts again.
+Then the page dithers back to the sketch, and the loop starts again.
 
 ## The files
 
@@ -20,7 +22,7 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   path and when each key is down. It is pure, and `Tests/InkDemoScriptTests.swift` plays it without a
   window. Change the timing there, not in the player.
 - `InkDemoSky.swift`, `InkDemoSky+Whale.swift`, `InkDemoSky+Draw.swift`, `InkDemoWhale.swift` and
-  `InkDemoGlyphs.swift` draw the sky's cells for any time of the story. They are pure too, and
+  `InkDemoGlyphs.swift` draw the page's cells for any time of the story. They are pure too, and
   `InkDemoSky.cells(at:reduceMotion:)` is the only way in.
 - `InkDemoPicture.swift` shows those cells as a layer. `InkDemoField.swift` is the comment field.
   `InkDemoPlayer.swift` runs the clock and moves the pointer, the pin, the area and the field.
@@ -34,7 +36,7 @@ Then the sky dithers back to the stars it started with, captions and all, and th
 
 ## The picture
 
-- The sky is a grid of 239 by 138 cells, one bit each. It changes 12 times a second, on whole twelfths
+- The page is a grid of 239 by 138 cells, one bit each. It changes 12 times a second, on whole twelfths
   of a second (`InkDemoScript.pictureRate`). The pointer, the pin, the area and the field move at the
   display's full rate.
 - Each step is drawn on a queue of its own, two steps ahead (`InkDemoPicture`). The main thread only
@@ -48,6 +50,8 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   shows the layer missing frames.
 - `InkDemoSky.starColor` and `skyColor` are the picture's two colours. The black night sky with
   white stars is the chosen pair. White paper with black stars is the same two constants swapped.
+- Once the whale is filled in, only its eye moves: it blinks every 4.3 seconds and looks toward the
+  pointer. The waves drift sideways three cells a second, each row the other way from the one above.
 
 ## Live ink's parts in the demo
 
@@ -62,8 +66,8 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   `LiveVeilDrawing` and `LiveVeilOpening`, and takes `LiveVeil`'s times: it comes in over
   `liveInkVeilFade` as the drag or the click marks the place, follows the area while it is drawn,
   takes the field in as the pin is placed, and lifts over `liveInkVeilLift` at the first letter
-  typed or when the field is sent. It is `liveInkVeilDark` deep, since the page is the black sky in
-  both appearances. With Reduce Motion the opening keeps its size and only fades.
+  typed or when the field is sent. It is `liveInkVeilDark` deep, since the page is the black night
+  sky in both appearances. With Reduce Motion the opening keeps its size and only fades.
 - The player calls the veil from the pin's own state: its press, its placing and its field's words
   (`InkDemoPlayer.showVeil`). Nothing in it names a comment of the story, so a new story keeps it.
 - The veil is drawn in live ink's points and scaled to half, like the pins, so its opening keeps
@@ -75,10 +79,10 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   places it. A pin with no area blooms out of its tip (`pinBloomDuration`), and its field waits until
   the pin is half grown, so the field never shows beside nothing.
 - The keys sit in the browser window's bottom left corner, 8 points in from both edges
-  (`InkDemoPlayer.keysInset`). They sit on a plate of the sky's own colour, so no star shows
+  (`InkDemoPlayer.keysInset`). They sit on a plate of the page's own colour, so no star shows
   through a key and reads as part of its symbol.
-- Nothing in the first comment builds or draws for the first time in the frame it appears. In the sky's
-  opening, from 0.5 s, `InkDemoPlayer.prepareNext` does one piece a frame: the field's colours and
+- Nothing in the first comment builds or draws for the first time in the frame it appears. In the
+  page's opening, from 0.5 s, `InkDemoPlayer.prepareNext` does one piece a frame: the field's colours and
   each of its words (`InkDemoField.prepareNext`), the gel's Metal state, and the screen backdrop's
   watch for clicks. Then it reads the pin number's face (`PinTeardrop.readFace`) and makes the gel's
   pictures for a teardrop (`GelSheet.makeAhead`) off the main thread, and the first pin takes those
@@ -100,10 +104,14 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   (`Agent.logo(for:)`), the chevron, the system's label colours and the thinking light's lap
   (`RimLight.beatsPerLap`, `LiveMarksLayer.thinkingPeriod`) from live ink. Change those in live ink,
   and the demo follows.
-- The field hangs to the right of its pin and its area, clear of the browser window's edge and never
-  over what its comment is about (`InkDemoPlayer.fieldPlace`). A test checks that each field stays
-  inside the page. Move a pin in `InkDemoScript` if its field needs room.
-- The comment goes to a made-up session, "star atlas", and nothing is sent. Its logo is Codex's on a
+- The field hangs from its pin as live ink's field does (`LiveAnswerLayout.fieldHang`): beside the
+  teardrop, right of it first, then left, above and below, on the first side where it stays on the
+  page and off the pin's own area (`InkDemoPlayer.fieldPlace`). On that side it is centred on the
+  teardrop and slid along the side onto the page, and its arrow points back at the pin. A test
+  checks that each field stays inside the page and off its pin. Move a pin in `InkDemoScript` if its
+  field needs room: the first comment's area is drawn from its bottom right corner, so its pin is at
+  the top left and its field fits above the sketch.
+- The comment goes to a made-up session, "star whale", and nothing is sent. Its logo is Codex's on a
   Mac where only Codex can answer (`ResponderStatus.namedAgent`), and Claude's otherwise.
 
 ## What the demo may not do
@@ -118,9 +126,9 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   view has appeared, its stage is in a window (`SetupInkStage.movedToWindow`), and the window is
   visible. SwiftUI can report the view as appeared before its stage joins the window, so the
   stage's move into the window is one of the moments the player checks. The picture's queue draws only for a step the clock
-  asks for, so it stops too. A stopped demo shows a still of the finished sky.
-- With Reduce Motion, the sky shows a still of each comment's result and changes to the next by a
-  dither. The whale does not swim and Mira does not beat. The pointer waits at each comment's place
+  asks for, so it stops too. A stopped demo shows a still of the finished drawing.
+- With Reduce Motion, the page shows a still of each comment's result and changes to the next by a
+  dither. The whale does not blink and the waves do not drift. The pointer waits at each comment's place
   instead of travelling, and an area is whole from the click.
 - The pointer stays visible while the demo plays, and moves on the display's pixels.
 - The masthead's accessibility value says what the loop shows. Change it when the story changes.

@@ -4,6 +4,9 @@ import XCTest
 final class InkDemoScriptTests: XCTestCase {
     private let screen = InkDemoMasthead.screen
     private var scale: CGFloat { screen.width / InkDemoDesktop.size.width }
+    private var page: CGRect {
+        CGRect(x: InkDemoSky.page.minX * scale, y: InkDemoSky.page.minY * scale, width: InkDemoSky.page.width * scale, height: InkDemoSky.page.height * scale)
+    }
 
     func testEachCommentRunsInOrderAndTheNextStartsAfterTheLastEnds() {
         var end: TimeInterval = 0
@@ -56,8 +59,6 @@ final class InkDemoScriptTests: XCTestCase {
 
     func testEachFieldHangsInsideThePageBesideItsPin() {
         let style = InkDemoPlayer.markStyle()
-        let page = CGRect(x: InkDemoSky.page.minX * scale, y: InkDemoSky.page.minY * scale,
-                          width: InkDemoSky.page.width * scale, height: InkDemoSky.page.height * scale)
         let bounds = CGRect(origin: .zero, size: screen.size)
         for comment in InkDemoScript.comments {
             let start = comment.place.start, end = comment.place.end
@@ -66,8 +67,7 @@ final class InkDemoScriptTests: XCTestCase {
                         tip: Pin.Corner(from: start, to: end))
                 : .point(CGPoint(x: start.x * scale, y: start.y * scale))
             let pin = LivePin(number: 1, at: place, on: bounds, markStyle: style)
-            let hung = InkDemoPlayer.fieldPlace(for: pin, markStyle: style, screenHeight: bounds.height)
-            let field = CGRect(origin: hung.origin, size: CGSize(width: InkDemoField.width, height: InkDemoField.height))
+            let field = InkDemoPlayer.fieldPlace(for: pin, markStyle: style, page: page).frame
             XCTAssertTrue(page.insetBy(dx: 4, dy: 4).contains(field), "\(comment.words) at \(field)")
             XCTAssertFalse(field.intersects(pin.frame(style.pin)), comment.words)
             XCTAssertEqual(field.minX, field.minX.rounded())
@@ -85,8 +85,7 @@ final class InkDemoScriptTests: XCTestCase {
         picture.root.addSublayer(veil.layer)
         let id = UUID()
         let pin = LivePin(number: 1, at: .point(CGPoint(x: 120, y: 140)), on: bounds, markStyle: style)
-        let field = CGRect(origin: InkDemoPlayer.fieldPlace(for: pin, markStyle: style, screenHeight: bounds.height).origin,
-                           size: CGSize(width: InkDemoField.width, height: InkDemoField.height))
+        let field = InkDemoPlayer.fieldPlace(for: pin, markStyle: style, page: page).frame
         veil.show(pin, id: id, markStyle: style, body: field, placed: true)
         CATransaction.flush()
         let width = Int(bounds.width), height = Int(bounds.height)
@@ -130,17 +129,6 @@ final class InkDemoScriptTests: XCTestCase {
             let after = sky.cells(at: start + t.change + t.changing, reduceMotion: true)
             XCTAssertNotEqual(before, after, comment.words)
         }
-    }
-
-    func testMiraShinesInItsAreaBeforeItBrightens() {
-        let sky = InkDemoSky.shared
-        let comment = InkDemoScript.comments[1]
-        let cells = sky.cells(at: InkDemoScript.starts[1] + comment.times.click, reduceMotion: false)
-        let a = sky.cellIndex(DeskPoint(comment.place.start.x, comment.place.start.y))
-        let b = sky.cellIndex(DeskPoint(comment.place.end.x, comment.place.end.y))
-        let column = (a.0 + b.0) / 2, row = (a.1 + b.1) / 2
-        let lit = (row - 3...row + 3).flatMap { j in (column - 3...column + 3).map { cells[j * sky.width + $0] } }
-        XCTAssertGreaterThanOrEqual(lit.filter { $0 != 0 }.count, 5)
     }
 
     private func assertNear(_ a: CGPoint, _ b: CGPoint, file: StaticString = #filePath, line: UInt = #line) {

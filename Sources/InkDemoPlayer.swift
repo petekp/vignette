@@ -1,7 +1,7 @@
 import AppKit
 import Combine
 
-/// Plays `InkDemoScript` on a small Mac: the sky's picture twelve steps a second (`InkDemoPicture`),
+/// Plays `InkDemoScript` on a small Mac: the page's picture twelve steps a second (`InkDemoPicture`),
 /// and over it, each display refresh, the pointer, live ink's own pin and area at half size, and the
 /// demo's comment field (`InkDemoField`). Nothing is sent. It runs only while it can be seen: no clock
 /// and no drawing while hidden, covered or with motion off.
@@ -29,7 +29,7 @@ final class InkDemoPlayer: ObservableObject {
     /// letters and gel pictures are made off the main thread.
     private enum Preparation { case gel, backdropWatch, pinParts, veilEdges }
     private var preparations: [Preparation] = [.gel, .backdropWatch, .pinParts, .veilEdges]
-    /// Preparation waits this long into the sky's opening, past the page's own entrance.
+    /// Preparation waits this long into the page's opening, past the page's own entrance.
     private static let preparingFrom: TimeInterval = 0.5
 
     /// Live ink's pins and areas at the size the small Mac's screen shows them.
@@ -137,7 +137,7 @@ final class InkDemoPlayer: ObservableObject {
 
     private var dark: Bool { stage.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
-    /// While only the sky moves, does one piece a frame of what the first comment would otherwise do
+    /// While only the page moves, does one piece a frame of what the first comment would otherwise do
     /// for the first time in one frame: the field's colours and words, then a pin.
     private func prepareNext() {
         if field.prepareNext(dark: dark) || preparations.isEmpty { return }
@@ -168,6 +168,9 @@ final class InkDemoPlayer: ObservableObject {
 
     private func screen(_ desk: CGPoint) -> CGPoint { CGPoint(x: desk.x * scale, y: desk.y * scale) }
 
+    /// The browser window's page, in the screen's points.
+    private var page: CGRect { picture.layer.frame }
+
     /// The arrow follows the hand; with Reduce Motion it waits at each comment's place instead of travelling.
     private func movePointer(_ moment: InkDemoScript.Moment, reduceMotion: Bool) {
         var place = InkDemoScript.pointer(moment)
@@ -183,7 +186,7 @@ final class InkDemoPlayer: ObservableObject {
     }
 
     /// The pin and its field through one comment, by its times: the press, the area as it is drawn, the
-    /// field and its words, the thinking light once it is sent, and the done light as the sky changes.
+    /// field and its words, the thinking light once it is sent, and the done light as the drawing changes.
     private func showComment(_ moment: InkDemoScript.Moment, loop: Int, reduceMotion: Bool) {
         guard let index = moment.comment, let times = moment.times, moment.isLive, moment.time >= times.click else {
             if comment != nil { clear() }
@@ -233,8 +236,7 @@ final class InkDemoPlayer: ObservableObject {
     private func showVeil(round pin: LivePin, id: Mark.ID, placed: Bool, written: Bool) {
         if written { return veil.lift(from: id) }
         let style = Self.markStyle()
-        let body = placed ? CGRect(origin: Self.fieldPlace(for: pin, markStyle: style, screenHeight: stage.bounds.height).origin,
-                                   size: CGSize(width: InkDemoField.width, height: InkDemoField.height)) : nil
+        let body = placed ? Self.fieldPlace(for: pin, markStyle: style, page: page).frame : nil
         veil.show(pin, id: id, markStyle: style, body: body, placed: placed)
     }
 
@@ -244,8 +246,8 @@ final class InkDemoPlayer: ObservableObject {
             field.layer.opacity = 0
             return
         }
-        let place = Self.fieldPlace(for: pin, markStyle: Self.markStyle(), screenHeight: stage.bounds.height)
-        field.place(at: place.origin, tipY: place.tipY)
+        let place = Self.fieldPlace(for: pin, markStyle: Self.markStyle(), page: page)
+        field.place(at: place.frame.origin, edge: place.edge, tip: place.tip)
         let words = InkDemoScript.comments[index].words
         let typed = InkDemoScript.typed(moment)
         // A pin with no area blooms out of its tip as the field opens: the field waits until it is half grown.
@@ -257,12 +259,40 @@ final class InkDemoPlayer: ObservableObject {
         field.show(state, dark: dark, motion: !reduceMotion)
     }
 
-    /// Where the field hangs from `pin`, in the screen's points: beside its teardrop and its area, on
-    /// whole points, and how far down its side the arrow points at the teardrop.
-    static func fieldPlace(for pin: LivePin, markStyle: MarkStyle, screenHeight: CGFloat) -> (origin: CGPoint, tipY: CGFloat) {
-        let square = pin.square(markStyle.pin), right = max(pin.area?.maxX ?? 0, square.maxX)
-        let y = min(max(square.midY - 16, 6), screenHeight - InkDemoField.height - 6).rounded()
-        return (CGPoint(x: (right + 8 + InkDemoField.arrow).rounded(), y: y), square.midY - y)
+    /// Where the field hangs from a pin, in the screen's points: its top left, the pin's side it hangs on,
+    /// and how far along its own side its arrow points at the pin.
+    struct FieldPlace {
+        let frame: CGRect
+        let edge: PopoverPlace.Edge
+        let tip: CGFloat
+    }
+
+    /// Where the field hangs from `pin`, as live ink hangs its field (`LiveAnswerLayout.fieldHang`): beside
+    /// the teardrop, right of it first, then left, above and below, on the first side where it stays on
+    /// `page` and off the pin's own area. On each side it is centred on the teardrop, then slid along that
+    /// side onto the page, as AppKit places a popover, on whole points.
+    static func fieldPlace(for pin: LivePin, markStyle: MarkStyle, page: CGRect) -> FieldPlace {
+        let standOff = LiveAnswerLayout.standOff * pinScale
+        let at = pin.square(markStyle.pin).insetBy(dx: -standOff, dy: -standOff)
+        let size = InkDemoField.size, arrow = InkDemoField.arrow, room = page.insetBy(dx: 6, dy: 6)
+        let own = pin.area?.insetBy(dx: -4 * pinScale, dy: -4 * pinScale)
+        let places = [PopoverPlace.Edge.right, .left, .above, .below].map { edge -> FieldPlace in
+            var origin = switch edge {
+            case .right: CGPoint(x: at.maxX + arrow, y: at.midY - size.height / 2)
+            case .left: CGPoint(x: at.minX - arrow - size.width, y: at.midY - size.height / 2)
+            case .above: CGPoint(x: at.midX - size.width / 2, y: at.minY - arrow - size.height)
+            case .below: CGPoint(x: at.midX - size.width / 2, y: at.maxY + arrow)
+            }
+            if edge == .right || edge == .left {
+                origin.y = min(max(origin.y, room.minY), room.maxY - size.height)
+            } else {
+                origin.x = min(max(origin.x, room.minX), room.maxX - size.width)
+            }
+            origin = CGPoint(x: origin.x.rounded(), y: origin.y.rounded())
+            return FieldPlace(frame: CGRect(origin: origin, size: size), edge: edge,
+                              tip: edge == .right || edge == .left ? at.midY - origin.y : at.midX - origin.x)
+        }
+        return places.first { room.contains($0.frame) && !(own?.intersects($0.frame) ?? false) } ?? places[0]
     }
 
     /// The person's mark style, with every length halved for the small screen.

@@ -34,8 +34,8 @@ struct InkDemoMasthead: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement()
         .accessibilityLabel("Live Ink")
-        .accessibilityValue("A pointer pins three comments on a night sky in a browser, and the sky answers each: "
-            + "the stars gather into a whale, the star Mira brightens, and a galaxy opens in a window.")
+        .accessibilityValue("A pointer pins three comments on a rough sketch of a whale in a browser, and the drawing answers each: "
+            + "stars fill the sketch in, its small tail grows into full flukes, and rows of waves roll out along the bottom.")
         .accessibilityAddTraits(.isHeader)
         .onAppear {
             player.agent = agent

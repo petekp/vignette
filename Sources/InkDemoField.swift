@@ -19,8 +19,9 @@ final class InkDemoField {
     static var height: CGFloat { top + lineHeight + 2 + rowHeight + top }
     /// How far the arrow reaches from the field's side toward its pin.
     static let arrow: CGFloat = 6.4
+    static var size: CGSize { CGSize(width: width, height: height) }
     /// The session the demo's comments go to.
-    static let session = "star atlas"
+    static let session = "star whale"
     private static let caretBlink: Double = 1.9
 
     let layer = CALayer()
@@ -38,6 +39,8 @@ final class InkDemoField {
     var agent = AgentClient.claude { didSet { paintLogo() } }
     private var shownWords: String?
     private var dark: Bool?
+    /// The arrow's point, where the field grows from as it opens.
+    private var arrowPoint = CGPoint(x: -InkDemoField.arrow, y: InkDemoField.height / 2)
     /// Text layers not yet given their words. Each first draws in a frame of its own (`prepareNext`),
     /// not all together in the frame the field first opens.
     private var unwritten: [(layer: CATextLayer, words: String)]
@@ -90,11 +93,19 @@ final class InkDemoField {
         var typing: Bool
     }
 
-    /// Puts the field's arrow `tipY` down its left side, `tipY` clamped clear of the corners.
-    func place(at origin: CGPoint, tipY: CGFloat) {
+    /// Puts the field with its top left at `origin`, hung on `edge` of its pin: its arrow is on the side
+    /// facing the pin, `tip` along that side from its top or left, clamped clear of the corners.
+    func place(at origin: CGPoint, edge: PopoverPlace.Edge, tip: CGFloat) {
         layer.position = origin
-        let tip = min(max(tipY, Self.corner + Self.arrow), Self.height - Self.corner - Self.arrow)
-        let path = Self.outline(tipY: tip)
+        let across = edge == .right || edge == .left ? Self.height : Self.width, a = Self.arrow
+        let tip = min(max(tip, Self.corner + a), across - Self.corner - a)
+        arrowPoint = switch edge {
+        case .right: CGPoint(x: -a, y: tip)
+        case .left: CGPoint(x: Self.width + a, y: tip)
+        case .above: CGPoint(x: tip, y: Self.height + a)
+        case .below: CGPoint(x: tip, y: -a)
+        }
+        let path = Self.outline(edge: edge, tip: tip)
         body.path = path
         body.shadowPath = path
         rimMask.path = path
@@ -121,7 +132,7 @@ final class InkDemoField {
         layer.opacity = Float(opening * (1 - state.leaving))
         let scale = motion ? 0.96 + 0.04 * opening : 1
         // Opens from the arrow's end, so the field grows out of its pin.
-        let anchor = CGPoint(x: -Self.arrow, y: Self.height / 2)
+        let anchor = arrowPoint
         var grow = CATransform3DMakeTranslation(anchor.x, anchor.y, 0)
         grow = CATransform3DScale(grow, scale, scale, 1)
         layer.transform = CATransform3DTranslate(grow, -anchor.x, -anchor.y, 0)
@@ -168,9 +179,9 @@ final class InkDemoField {
         returnKey.fontSize = Self.labelSize
         returnKey.alignmentMode = .right
         returnKey.frame = CGRect(x: Self.width - Self.inset - 20, y: pillY + 1, width: 20, height: pillHeight)
-        rim.frame = CGRect(x: -Self.arrow, y: 0, width: Self.width + Self.arrow, height: Self.height)
+        rim.frame = CGRect(origin: .zero, size: Self.size).insetBy(dx: -Self.arrow, dy: -Self.arrow)
         rim.startPoint = CGPoint(x: 0.5, y: 0.5)
-        rimMask.frame = CGRect(x: Self.arrow, y: 0, width: Self.width, height: Self.height)
+        rimMask.frame = CGRect(x: Self.arrow, y: Self.arrow, width: Self.width, height: Self.height)
     }
 
     private func paint(dark: Bool) {
@@ -218,17 +229,19 @@ final class InkDemoField {
         return tinted.cgImage(forProposedRect: nil, context: nil, hints: [.ctm: AffineTransform(scale: 2)])
     }
 
-    /// The field's body with its arrow on the left, pointing back at the pin.
-    private static func outline(tipY: CGFloat) -> CGPath {
+    /// The field's body with its arrow on the side facing its pin, pointing back at the pin.
+    private static func outline(edge: PopoverPlace.Edge, tip: CGFloat) -> CGPath {
         let w = width, h = height, r = corner, a = arrow
         let path = CGMutablePath()
+        func arrowhead(_ points: [(CGFloat, CGFloat)]) { for (x, y) in points { path.addLine(to: CGPoint(x: x, y: y)) } }
         path.move(to: CGPoint(x: r, y: 0))
+        if edge == .below { arrowhead([(tip - a, 0), (tip, -a), (tip + a, 0)]) }
         path.addArc(tangent1End: CGPoint(x: w, y: 0), tangent2End: CGPoint(x: w, y: h), radius: r)
+        if edge == .left { arrowhead([(w, tip - a), (w + a, tip), (w, tip + a)]) }
         path.addArc(tangent1End: CGPoint(x: w, y: h), tangent2End: CGPoint(x: 0, y: h), radius: r)
+        if edge == .above { arrowhead([(tip + a, h), (tip, h + a), (tip - a, h)]) }
         path.addArc(tangent1End: CGPoint(x: 0, y: h), tangent2End: CGPoint(x: 0, y: 0), radius: r)
-        path.addLine(to: CGPoint(x: 0, y: tipY + a))
-        path.addLine(to: CGPoint(x: -a, y: tipY))
-        path.addLine(to: CGPoint(x: 0, y: tipY - a))
+        if edge == .right { arrowhead([(0, tip + a), (-a, tip), (0, tip - a)]) }
         path.addArc(tangent1End: CGPoint(x: 0, y: 0), tangent2End: CGPoint(x: w, y: 0), radius: r)
         path.closeSubpath()
         return path

@@ -2,9 +2,10 @@ import CoreGraphics
 import Foundation
 
 /// The Live Ink demo's story, in desktop points (`InkDemoDesktop.size`) and seconds: three comments on
-/// a night sky drawn as the first Macintosh drew. A click with the chord held drops a pin on a few faint
-/// stars and asks for a whale, a drag draws an area round Mira and asks to see it at its brightest, and
-/// a click on an empty patch asks to look deeper there. Each answer changes the sky. Nothing here draws.
+/// a rough sketch of a whale, a few stars joined by straight lines, drawn as the first Macintosh drew.
+/// A drag with the chord held draws an area round the sketch and asks to fill it in with stars, a click
+/// on its small tail asks for a bigger one, and a click on the empty sky under it asks for waves. Each
+/// answer changes the drawing. Nothing here draws.
 enum InkDemoScript {
     /// Where a comment is made: a click's point, or a drag's two ends.
     enum Place: Equatable, Sendable {
@@ -30,7 +31,7 @@ enum InkDemoScript {
         var isArea: Bool { if case .area = self { true } else { false } }
     }
 
-    /// One comment: where it is made, what it says, and how long the sky takes to change.
+    /// One comment: where it is made, what it says, and how long the drawing takes to change.
     struct Comment: Sendable {
         let place: Place
         let words: String
@@ -54,7 +55,7 @@ enum InkDemoScript {
         let typed: TimeInterval
         /// Return.
         let send: TimeInterval
-        /// The answer starts to change the sky.
+        /// The answer starts to change the drawing.
         let change: TimeInterval
         let changing: TimeInterval
         /// The next comment starts.
@@ -74,30 +75,30 @@ enum InkDemoScript {
         }
     }
 
-    /// The pin on the whale is placed a little left of the stars it gathers from, so its field ends
-    /// clear of the window's edge.
-    static let whalePin = CGPoint(x: 572, y: 476)
-    static let miraArea = Place.area(from: CGPoint(x: 454, y: 438), to: CGPoint(x: 514, y: 494))
-    /// The galaxy opens where this pin's tip is, placed so its field ends clear of the window's edge.
-    static let galaxyPin = CGPoint(x: 570, y: 240)
+    /// Drawn from its bottom right corner to its top left, so its pin is at the top left and its field
+    /// has room above the sketch.
+    static let sketchArea = Place.area(from: CGPoint(x: 814, y: 622), to: CGPoint(x: 308, y: 342))
+    static let tailPin = CGPoint(x: 812, y: 584)
+    /// The waves roll out from this pin's column, placed so its field fits right of it.
+    static let wavesPin = CGPoint(x: 580, y: 720)
 
     static let comments = [
-        Comment(place: .point(whalePin), words: "is there a whale here?", changing: 3.0),
-        Comment(place: miraArea, words: "show this at its brightest", changing: 2.0),
-        Comment(place: .point(galaxyPin), words: "look deeper here", changing: 2.4),
+        Comment(place: sketchArea, words: "fill this in with stars", changing: 2.6),
+        Comment(place: .point(tailPin), words: "make this tail bigger", changing: 1.6),
+        Comment(place: .point(wavesPin), words: "add waves down here", changing: 2.2),
     ]
 
     /// Where the pointer waits between comments, low on the window's right.
     static let rest = CGPoint(x: 1040, y: 700)
-    /// The sky before the first comment.
+    /// The sketch before the first comment.
     static let intro: TimeInterval = 1.5
-    /// The sky dithers back to its start over this, after the last comment.
+    /// The drawing dithers back to the sketch over this, after the last comment.
     static let dissolve: TimeInterval = 1.3
     static let finale: TimeInterval = dissolve + 0.5
     static let holdingResult: TimeInterval = 2.0
     static let dragging: TimeInterval = 0.62
     static let perCharacter: TimeInterval = 0.05
-    /// The sky's picture steps this many times a second, evenly. The pointer and live ink's parts move
+    /// The page's picture steps this many times a second, evenly. The pointer and live ink's parts move
     /// at the display's rate.
     static let pictureRate: Double = 12
 
@@ -128,7 +129,7 @@ enum InkDemoScript {
         var times: Times? { comment.map { comments[$0].times } }
         /// The comment's beats are under way: not the intro and not the finale.
         var isLive: Bool { comment != nil && sinceFinale == nil }
-        /// How far the sky has dithered back to its start.
+        /// How far the drawing has dithered back to the sketch.
         var dissolving: Double { sinceFinale.map { smooth(0, dissolve, $0) } ?? 0 }
     }
 
@@ -146,7 +147,7 @@ enum InkDemoScript {
         return Moment(comment: index, time: since, progress: progress, sinceFinale: loop >= finaleStart ? loop - finaleStart : nil, loop: loop)
     }
 
-    /// The time the sky's picture shows at `time`: the start of its twelfth of a second.
+    /// The time the page's picture shows at `time`: the start of its twelfth of a second.
     static func pictureTime(_ time: TimeInterval) -> TimeInterval {
         (time * pictureRate + 1e-6).rounded(.down) / pictureRate
     }
@@ -196,6 +197,11 @@ enum InkDemoScript {
         return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2
     }
     static func easeOut(_ x: Double) -> Double { 1 - pow(1 - clamp(x), 3) }
+    /// Eases out past 1 and settles back, by `overshoot`.
+    static func back(_ x: Double, overshoot: Double) -> Double {
+        let x = clamp(x), c = overshoot + 1
+        return 1 + c * pow(x - 1, 3) + overshoot * pow(x - 1, 2)
+    }
     static func minJerk(_ x: Double) -> Double {
         let x = clamp(x)
         return x * x * x * (10 + x * (-15 + 6 * x))

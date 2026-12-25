@@ -22,7 +22,7 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules.
   never sees it, and a showing offer leaves when the switch goes on. A settings file written before the offer existed that already holds `liveInk`
   counts as offered (`Settings.migrate`), since the switch in it was set by the person or by setup.
 - The Live Ink tab opens with a looping demo at its top, above the offer and the switch: a small
-  Mac's screen where the pointer pins three comments on a night sky and the sky answers each
+  Mac's screen where the pointer pins three comments on a rough sketch of a whale and the drawing answers each
   (`InkDemoMasthead`, `docs/rules/ink-demo.md`). It is a section header, not a boxed row, since a
   boxed row reads as a setting. Setup's live ink page opens with the same demo.
 - Setup's permissions page offers Codex's sign-in while Codex is installed and Claude Code can't

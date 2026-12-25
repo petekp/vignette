@@ -12,8 +12,7 @@ extension InkDemoSky {
 
     enum Eye { case open(look: (Int, Int)), shut }
 
-    /// A star on the whale's body, as `s` along the spine and `v` from belly to back, so it rides
-    /// with the body as it swims.
+    /// A star on the whale's body, as `s` along the spine and `v` from belly to back.
     struct BodyStar: Sendable {
         let s: Double
         let v: Double
@@ -50,7 +49,15 @@ extension InkDemoSky {
         return stars + [(0.58, 0.5), (0.72, 0.12), (0.84, 0.3)].map { BodyStar(s: $0.0, v: $0.1, shape: .large) }
     }
 
-    func whaleCells(_ pose: InkDemoWhale.Pose, eye: Eye) -> WhaleCells {
+    /// The whale with its flukes at `size` of their full size, from the tables for the small tail and
+    /// the full one.
+    func whaleCells(flukes size: Double) -> WhaleCells {
+        if size == InkDemoWhale.smallTail { return filledIn }
+        if size == 1 { return fullTail }
+        return whaleCells(whale.pose(flukes: size))
+    }
+
+    func whaleCells(_ pose: InkDemoWhale.Pose) -> WhaleCells {
         let masks = rasterize([[pose.body, pose.flukes], [pose.nearFin], [pose.farFin]])
         let body = masks[0], near = masks[1], far = masks[2]
         var lit = [UInt8](repeating: 0, count: width * height)
@@ -90,13 +97,9 @@ extension InkDemoSky {
             return true
         }
         // The tail stock, where the body narrows into the flukes, is a fine dither.
-        for q in interior where alongSpine(pose, q) > 0.985 && InkDemoGlyphs.dither(q % width, q / width) < 0.13 { lit[q] = 1 }
-        // Mira sits alone in a clear patch of the body, so it reads as its own star before it brightens.
-        let (hx, hy) = cellIndex(pose.heart)
+        for q in interior where alongSpine(q) > 0.985 && InkDemoGlyphs.dither(q % width, q / width) < 0.13 { lit[q] = 1 }
         for star in bodyStars {
-            let (x, y) = cellIndex(pose.at(star.s, star.v))
-            let fromMira = (x - hx) * (x - hx) + (y - hy) * (y - hy)
-            guard fromMira > 64, star.shape != .large || fromMira > 196 else { continue }
+            let (x, y) = cellIndex(whale.at(star.s, star.v))
             let cells = star.shape.cells
             guard cells.allSatisfy({ clear(x + $0.0, y + $0.1) }) else { continue }
             for (a, b) in cells { plot(x + a, y + b) }
@@ -109,11 +112,11 @@ extension InkDemoSky {
         }
         // Throat grooves, the mouth, the knobs on the head and the bumps on the flipper's leading edge, placed by hand.
         for (g, v) in [-0.52, -0.7, -0.88].enumerated() {
-            polyline(stride(from: 0.04 + Double(g) * 0.015, through: 0.26 - Double(g) * 0.03, by: 0.01).map { pose.at($0, v) })
+            polyline(stride(from: 0.04 + Double(g) * 0.015, through: 0.26 - Double(g) * 0.03, by: 0.01).map { whale.at($0, v) })
         }
         polyline(pose.mouth)
         for (s, v) in [(0.022, 0.6), (0.05, 0.62), (0.078, 0.6), (0.04, 0.25), (0.07, 0.3)] {
-            let (x, y) = cellIndex(pose.at(s, v))
+            let (x, y) = cellIndex(whale.at(s, v))
             if inBody(x, y) { plot(x, y) }
         }
         let lead = pose.nearLead
@@ -122,8 +125,13 @@ extension InkDemoSky {
             let tx = c1.x - c0.x, ty = c1.y - c0.y, l = max(hypot(tx, ty), 1e-9)
             plot(Int((a.x + ty / l * 1.1).rounded()), Int((a.y - tx / l * 1.1).rounded()))
         }
-        // The eye: white with a black pupil that looks where it is told; shut, it is one line.
-        let (ex, ey) = cellIndex(pose.eye)
+        return WhaleCells(lit: lit, solid: solid)
+    }
+
+    /// The eye, white with a black pupil that looks where it is told; shut, it is one line.
+    func drawEye(_ cells: inout [UInt8], _ eye: Eye) {
+        let (ex, ey) = cellIndex(eyeAtRest), w = width, h = height
+        func plot(_ i: Int, _ j: Int, _ value: UInt8 = 1) { if i >= 0, j >= 0, i < w, j < h { cells[j * w + i] = value } }
         for b in -4...5 { for a in -4...5 where abs(Double(a) - 0.5) + abs(Double(b) - 0.5) < 7.5 { plot(ex + a, ey + b, 0) } }
         switch eye {
         case .shut:
@@ -132,14 +140,13 @@ extension InkDemoSky {
             for b in -2...3 { for a in -2...3 where abs(Double(a) - 0.5) + abs(Double(b) - 0.5) < 4.5 { plot(ex + a, ey + b) } }
             for b in 0...1 { for a in 0...1 { plot(ex + a + look.0, ey + b + look.1, 0) } }
         }
-        return WhaleCells(lit: lit, solid: solid)
     }
 
     /// How far along the spine the cell `q` is, from the snout.
-    private func alongSpine(_ pose: InkDemoWhale.Pose, _ q: Int) -> Double {
+    private func alongSpine(_ q: Int) -> Double {
         let p = desk(q % width, q / width)
         var best = 0, distance = Double.infinity
-        for (k, point) in pose.spine.enumerated() {
+        for (k, point) in whale.spine.enumerated() {
             let d = simd_distance_squared(point, p)
             if d < distance { distance = d; best = k }
         }

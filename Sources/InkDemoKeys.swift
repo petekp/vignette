@@ -2,7 +2,7 @@ import AppKit
 
 /// The demo's chord keys and Return, in the browser window's bottom left corner, drawn as layers so a
 /// press never runs AppKit layout. Each key is `KeyboardKey` as the dark appearance draws it at 22 by
-/// 20 points, on a plate of the sky's own colour: it goes down at once, sunk and lit, and springs back.
+/// 20 points, on a plate of the page's own colour: it goes down at once, sunk and lit, and springs back.
 @MainActor
 final class InkDemoKeys {
     let layer = CALayer()

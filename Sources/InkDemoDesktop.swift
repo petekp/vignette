@@ -8,7 +8,7 @@ struct InkDemoDesktop: View, Equatable {
     static let titleBarHeight: CGFloat = 52
     static let window = CGRect(x: 30, y: 52, width: 1140, height: 712)
     static let windowCorner: CGFloat = 20
-    static let address = "localhost:3000/sky"
+    static let address = "localhost:3000/whale"
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -59,7 +59,7 @@ private struct MenuBar: View {
 }
 
 /// The browser's frame: its title bar with the three buttons and the address, its corners and its
-/// shadow. Its page is left in the sky's colour for the picture to cover.
+/// shadow. Its page is left in the night sky's colour for the picture to cover.
 private struct BrowserWindow: View {
     @Environment(\.colorScheme) private var colorScheme
     private var dark: Bool { colorScheme == .dark }

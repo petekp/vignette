@@ -1,7 +1,7 @@
 import AppKit
 import QuartzCore
 
-/// The demo's page as a layer: the sky's one-bit picture, a pixel to a cell, scaled up with
+/// The demo's page as a layer: the page's one-bit picture, a pixel to a cell, scaled up with
 /// nearest-neighbour filtering. Each step of the picture is drawn on a queue of its own a step or two
 /// ahead, so the main thread only swaps the layer's contents when the story reaches it.
 @MainActor
