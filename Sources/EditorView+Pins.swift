@@ -253,7 +253,7 @@ extension EditorView {
             element.setAccessibilityParent(self)
             element.setAccessibilityRole(.button)
             element.setAccessibilityLabel(pin.spokenName)
-            if let rect = anchor(of: pin.id, in: placement) { element.setAccessibilityFrameInParentSpace(rect) }
+            if let rect = anchor(of: pin.id, in: placement) { element.frameInEditor = rect }
             let id = pin.id
             element.press = { [weak self] in self?.openInView(id) }
             // The pin's popover opens, as a press opens it, and the resolve or the reopen is its own.
@@ -312,6 +312,13 @@ extension EditorPinUI: @preconcurrency NSAccessibilityCustomRotorItemSearchDeleg
 /// A pin as VoiceOver reads it: "Pin 3, area, 2 comments". Pressing it opens the pin.
 final class PinElement: NSAccessibilityElement {
     var press: (() -> Void)?
+    /// Its teardrop or its cluster's capsule, in the editor's own flipped coordinates.
+    var frameInEditor = CGRect.zero
+
+    override func accessibilityFrame() -> NSRect {
+        guard let editor = accessibilityParent() as? NSView else { return .zero }
+        return NSAccessibility.screenRect(fromView: editor, rect: frameInEditor)
+    }
 
     override func accessibilityPerformPress() -> Bool {
         press?()
