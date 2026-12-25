@@ -49,9 +49,10 @@ Owner: `LiveVeil.swift`, held as `LiveInk.veil` and driven by `LiveInk+Veil.swif
 |---|---|---|---|
 | none, lifting | `show` for another pin | up | a new drawing fades in; one already lifting goes on lifting |
 | up | `show` for another pin | up | the old drawing fades out as the new one comes in |
-| up | `show` for its own pin | up | the opening moves at once, or settles once the pin is `placed` |
+| up | `show` for its own pin | up | the opening moves at once. Once the pin is `placed`, a drawing with the new opening fades in over the old one |
 | none, lifting | `show` for the pin it last lifted from (`lastLifted`) | unchanged | nothing, also in the middle of a drag |
-| up, lifting | `takeIn` for its pin | unchanged | the opening grows |
+| up | `takeIn` for its pin | up | a drawing with the wider opening fades in over the old one |
+| lifting | `takeIn` for its pin | lifting | the opening widens on a spring |
 | up | `lift` for its pin, or for any | lifting | fades over `liveInkVeilLift` |
 | up | `liftOnceAway` for its pin, as it is placed | unchanged | `appWatch` and `screenshotWatch` start, and end as the veil lifts or another comes in |
 | up | another app comes to the front while `appWatch` runs (`isPersonTurning`) | lifting | as `lift` |

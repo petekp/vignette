@@ -44,7 +44,7 @@ comment field. The rest of live ink's rules, and which file owns which part, are
 - The panel is at level 1, under menus, the menu bar and the Dock, which stay as they are. The stack and the
   annotator are over it.
 - **A pin on a window, its comment field and the sessions an `@` lists are under the panel.** They read as
-  above it because the opening keeps them fully clear: `LiveVeilOpening.taking(in:)` grows it for the field
+  above it because the opening keeps them fully clear: `LiveVeilOpening.taking(in:)` widens it for the field
   and the list. Whatever else comes up beside the field while the veil shows needs the same.
 - A surface at level 1 has to be over the panel. macOS puts a new window, and one whose level drops, on its own
   terms: a new panel comes up in front, and a surface that drops from `.screenSaver` lands behind. So
@@ -63,8 +63,9 @@ comment field. The rest of live ink's rules, and which file owns which part, are
   between steps, so it needs no display link. A mask, a gradient over the whole display or group opacity would
   each add a pass over every pixel of the screen.
 - The edge's picture is drawn once, off the main thread, as the chord first goes down.
-- With Reduce Motion on, the opening keeps its size as it comes in, and a veil with the grown opening fades in
-  over the one before. A drag too thin for an area does the same as it becomes a point pin, since the edge's
-  picture is another one.
+- Once the pin is placed, the opening takes in the field's place, also while the field waits for a window over the menu
+  bar's level. A veil with the wider opening fades in over the one before, in the time the field takes to fade in. On a
+  spring, the soft edge crossed the field as it faded in, and on a black page its far end stayed darker for 0.15 s.
+- With Reduce Motion on, the opening keeps its size as the veil comes in.
 - `[live-ink] veil lifted` logs how many steps the veil took and the slowest one's time on the main thread.
   Core Animation's own commit is not in that time.

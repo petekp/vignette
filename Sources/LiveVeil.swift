@@ -85,7 +85,7 @@ final class LiveVeil {
     // MARK: Showing
 
     /// Shows the veil for `pin` with `opening`, in global top-left points, on `screen`. For the pin it is up for,
-    /// the opening moves there: at once with each step of a drag, and on a spring once the pin is `placed`. Answers
+    /// the opening moves there with each step of a drag, and fades over to it once the pin is `placed`. Answers
     /// whether its panel is new, as `holdReady` does. `strength` is read as the veil comes up and as the pin is
     /// placed, since reading the page under a large area on every step of a drag takes the main thread's time.
     @discardableResult
@@ -102,12 +102,12 @@ final class LiveVeil {
         steps = 0
         worstStep = 0
         let strength = strength()
-        replace(with: opening, for: pin, on: display, strength: strength)
+        replace(with: opening, for: pin, on: display, strength: strength, over: Self.fadeIn)
         Log.write("[live-ink] veil up strength=\(String(format: "%.2f", strength))")
         return isNew
     }
 
-    /// Grows the opening to keep `rect` clear, as the comment field or the sessions an `@` lists come up there.
+    /// Widens the opening to keep `rect` clear, as the comment field or the sessions an `@` lists come up there.
     /// A veil already lifting takes it in too, so the list is not under what is left of it.
     func takeIn(_ rect: CGRect, for pin: Mark.ID) {
         guard let shown, shown.pin == pin else { return }
@@ -166,47 +166,45 @@ final class LiveVeil {
     // MARK: Parts
 
     private static var fadeIn: CFTimeInterval { Settings.shared.data.ui.liveInkVeilFade * Settings.shared.fadeScale }
-    /// How long the opening takes to settle on a new size, at full motion.
-    private static let settling: CFTimeInterval = 0.45
-    /// The same while the veil lifts, so the opening is there well before the lift ends.
-    private static let settlingInLift: CFTimeInterval = 0.15
+    /// As long as the comment field takes to fade in, so its place is clear by the time it is there.
+    private static var fadeOver: CFTimeInterval { HangingPopover.fadeIn * Settings.shared.fadeScale }
+    /// How long the opening takes to close in as the veil comes in, at full motion.
+    private static let closing: CFTimeInterval = 0.45
+    /// How long it takes to widen while the veil lifts, so it is there well before the lift ends.
+    private static let wideningInLift: CFTimeInterval = 0.15
     /// How much wider the opening is on each side as the veil comes in.
     private static let widening: CGFloat = 90
 
-    private func bringIn(_ opening: LiveVeilOpening, for pin: Mark.ID, on display: CGDirectDisplayID, strength: CGFloat) {
+    private func bringIn(_ opening: LiveVeilOpening, for pin: Mark.ID, on display: CGDirectDisplayID, strength: CGFloat, over duration: CFTimeInterval) {
         guard let panel = panels[display] else { return }
         let drawing = LiveVeilDrawing(opening, over: panel.frame.size)
         panel.add(drawing)
-        drawing.closeIn(from: Self.widening, duration: Self.settling * Settings.shared.motionScale)
-        drawing.fade(to: strength, duration: Self.fadeIn)
+        if shown?.pin != pin { drawing.closeIn(from: Self.widening, duration: Self.closing * Settings.shared.motionScale) }
+        drawing.fade(to: strength, duration: duration)
         shown = Shown(pin: pin, display: display, drawing: drawing)
     }
 
     /// The new veil is in before the old one goes, since a panel with nothing on it closes.
-    private func replace(with opening: LiveVeilOpening, for pin: Mark.ID, on display: CGDirectDisplayID, strength: CGFloat) {
+    private func replace(with opening: LiveVeilOpening, for pin: Mark.ID, on display: CGDirectDisplayID, strength: CGFloat, over duration: CFTimeInterval) {
         let old = shown
-        bringIn(opening, for: pin, on: display, strength: strength)
+        bringIn(opening, for: pin, on: display, strength: strength, over: duration)
         // A second fade would end the first, which takes the veil away as it ends.
-        if let old, !old.lifting { retire(old, duration: Self.fadeIn) }
+        if let old, !old.lifting { retire(old, duration: duration) }
     }
 
-    /// Moves the opening on a spring. With Reduce Motion on, or when it takes another shape, as a drag too thin for
-    /// an area does, a veil with the new opening fades in over the old one instead.
+    /// Brings the opening to `opening`: a veil with it fades in over the one before. On a spring, the soft edge would
+    /// pass over the comment field as the field fades in. One that is lifting has a spring, since a new veil would dim
+    /// the page again.
     private func settle(on opening: LiveVeilOpening, strength: CGFloat) {
         guard let shown else { return }
-        let motion = Settings.shared.motionScale
         if shown.lifting {
-            if motion > 0 { shown.drawing.ease(to: opening, duration: Self.settlingInLift * motion) }
-            return
+            let motion = Settings.shared.motionScale
+            if motion > 0 { shown.drawing.ease(to: opening, duration: Self.wideningInLift * motion) }
+        } else if opening != shown.drawing.opening {
+            replace(with: opening, for: shown.pin, on: shown.display, strength: strength, over: Self.fadeOver)
+        } else if strength != shown.drawing.strength {
+            shown.drawing.fade(to: strength, duration: Self.fadeOver)
         }
-        let isMoving = opening != shown.drawing.opening
-        let takesAnotherShape = opening.shape != shown.drawing.opening.shape
-        if isMoving, motion == 0 || takesAnotherShape {
-            replace(with: opening, for: shown.pin, on: shown.display, strength: strength)
-            return
-        }
-        shown.drawing.ease(to: opening, duration: Self.settling * motion)
-        if strength != shown.drawing.strength { shown.drawing.fade(to: strength, duration: Self.fadeIn) }
     }
 
     private func retire(_ old: Shown, duration: CFTimeInterval) {

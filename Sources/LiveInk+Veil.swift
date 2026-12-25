@@ -11,7 +11,9 @@ extension LiveInk {
         let appKitTip = CGPoint(x: pin.tip.x, y: StateReport.primaryHeight - pin.tip.y)
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(appKitTip, $0.frame, false) }), let display = Self.display(of: screen) else { return }
         var opening = LiveVeilOpening(area: pin.area, tip: pin.tip, square: pin.square(Settings.shared.data.ui.markStyle.pin))
-        if let field = notePlace, field.anchor == mark.id { opening = opening.taking(in: field.body) }
+        // The field waits while a window is over the menu bar's level. The opening takes in its place before it shows.
+        let field = notePlace?.anchor == mark.id ? notePlace : placed ? firstPlace(beside: mark) : nil
+        if let field { opening = opening.taking(in: field.body) }
         let isNew = veil.show(opening, for: mark.id, on: screen, display: display, strength: Self.veilStrength(round: pin), placed: placed)
         if isNew { keepSurfacesOverVeil() }
         guard placed else { return }
