@@ -20,7 +20,7 @@ import AppKit
 /// with Control held, as the chord's is, makes Vignette frontmost, so closing hands them back through
 /// `FocusReturn` at once (`letGoOfKeys`) rather than when AppKit's fade ends.
 @MainActor
-final class LiveNotePopover: NSObject, NSTextFieldDelegate {
+final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     /// The words asked with, trimmed, the target, and the title a card sent to it shows (`send`).
     var onAsk: ((String, Target, _ title: String) -> Void)?
     /// Return in the field, or ⌘Return with `command`.
@@ -64,7 +64,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     var messageNumber = 0
     /// The key `take` is handing to the field.
     var keyHandedOn: NSEvent?
-    /// Set by `readComposing`.
     var wasComposing = false
     /// The note's window moving and growing, which the sessions an `@` lists follow.
     var listFollowing: [NSObjectProtocol] = []

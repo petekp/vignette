@@ -14,6 +14,11 @@ extension LiveInk {
         Set(windows.marks.filter(\.shown).map(\.mark.id)).union(surfacesInSight.flatMap(\.marks).map(\.id))
     }
 
+    private var fieldWithKeys: (any LiveComposingField)? {
+        if let note, note.hasKeys { return note }
+        return actionsPanels.values.first(where: \.isTyping)
+    }
+
     var escapeSnapshot: LiveEscape.Snapshot {
         /// Whether a mark that shows on the active Space and is not leaving passes `test`.
         func shows(_ test: (Mark.ID) -> Bool) -> Bool {
@@ -29,7 +34,7 @@ extension LiveInk {
             inking: isInking,
             pressing: press != nil,
             pinWaitsForMenu: pinWaitsForMenu,
-            composing: note?.isComposing == true,
+            composing: fieldWithKeys?.isComposing == true,
             sessionListOpen: note?.search.open != nil,
             pinsUnsent: pins.unsent.contains { !passedOver.contains($0.id) },
             pinsPassedOver: !passedOver.isEmpty,
@@ -73,7 +78,7 @@ extension LiveInk {
     /// key is Esc with the chord's modifiers still down, which its repeats come with.
     func holdEscape() {
         endEscapeAfterReleaseWhenDone()
-        let compositionEnded = note?.readComposing() == true
+        let compositionEnded = fieldWithKeys?.readComposing() == true
         if compositionEnded, Self.escapeIsDown, escapeRepeats == nil { swallowEscapeRepeats() }
         let chordFlags = Settings.shared.data.liveInkChordChoice.flags
         let wanted: UInt32?

@@ -13,7 +13,7 @@ import AppKit
 /// macOS draws them as it draws any control in an app that is not frontmost, which Vignette never is
 /// while an answer shows, so none is filled with the accent colour.
 @MainActor
-final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
+final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField {
     enum Pick: Equatable {
         case action(String)
         /// Words typed in the field Reply opens.
@@ -37,6 +37,8 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
     private let cancelButton = ActionButton(title: LiveAnswerActions.cancelTitle)
     /// The field is up in the row's place, and the panel has the keys.
     private(set) var isTyping = false
+    var messageText: NSTextView? { field.currentEditor() as? NSTextView }
+    var wasComposing = false
     /// The reply's width inside its padding, which the field spans.
     private var width: CGFloat
 
@@ -263,7 +265,7 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
             if !words.isEmpty { onReply?(words) }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            onEscape?()
+            if !escapeEndsComposing() { onEscape?() }
             return true
         default:
             return false

@@ -22,6 +22,9 @@ final class LiveEscapeTests: XCTestCase {
         state.pinsUnsent = true
         state.pointerOnPin = true
         XCTAssertEqual(LiveEscape.next(state), .discardPins)
+        state.composing = true
+        XCTAssertNil(LiveEscape.next(state), "the input method takes Esc in Reply's field too")
+        state.composing = false
         state.pinsUnsent = false
         let steps: [(LiveEscape.Step, WritableKeyPath<LiveEscape.Snapshot, Bool>)] = [
             (.closeReplyField, \.replyFieldOpen), (.cancelAsk, \.askCanBeCancelled),
@@ -95,6 +98,9 @@ final class LiveEscapeTests: XCTestCase {
         XCTAssertEqual(LiveEscape.next(state), .discardPins)
         state.pinsUnsent = false
         XCTAssertEqual(LiveEscape.next(state), .cancelHold)
+        state.composing = true
+        XCTAssertEqual(LiveEscape.next(state), .cancelHold, "text composed in Reply's field, which gets no Esc under the chord")
+        state.composing = false
         state.note = .withoutKeys
         XCTAssertEqual(LiveEscape.next(state), .cancelHold)
         XCTAssertFalse(LiveEscape.needsPointer(state))
@@ -138,7 +144,7 @@ final class LiveEscapeTests: XCTestCase {
                                         answerShown: true, marksShown: true)
         XCTAssertEqual(LiveEscape.next(state), .closeField, "a note a menu kept the keys from")
         state.composing = true
-        XCTAssertEqual(LiveEscape.next(state), .closeField, "without the keys, no input method hears Esc")
+        XCTAssertNil(LiveEscape.next(state), "the person composes in Reply's field, with the note still up")
         state.composing = false
         state.note = .none
         XCTAssertEqual(LiveEscape.next(state), .cancelAsk)

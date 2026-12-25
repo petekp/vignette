@@ -38,10 +38,11 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
      only unsent pins are left and the person has gone elsewhere, Esc inside a pin's area, off its outline, is
      the app's.
 
-  While an input method or a dead key composes text in the field, and the field has the keys, steps 3 to 11 wait: the
-  hotkey is let go, and Esc is the input method's, as in any app (`Snapshot.composing`). An input method with no use
-  for Esc leaves its text, which the field then takes back. The Esc that ends the composition does nothing else, nor do
-  its repeats, and the next one closes the field (`LiveNotePopover.escapeEndsComposing`). After a dead key, macOS types the accent alone.
+  While an input method or a dead key composes text in the field with the keys, the comment's or Reply's, steps 3 to 11
+  wait: the hotkey is let go, and Esc is the input method's, as in any app (`Snapshot.composing`). An input method with
+  no use for Esc leaves its text, which the field then takes back. The Esc that ends the composition does nothing else,
+  nor do its repeats, and the next one closes the field (`LiveComposingField`). After a dead key, macOS types the accent
+  alone. With the chord held and text composed in Reply's field, Esc still ends the hold.
 
   After a release that opens or keeps the field, steps 4, 5 and 8 apply wherever the pointer is, to a
   field without the keys too (`LiveEscapeAfterRelease`), until a press off the marks, a switch to
