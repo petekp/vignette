@@ -72,8 +72,8 @@
   Once the request is stored, its line waits `ui.sendGraceSeconds` (3 by default, 0 for no wait)
   before the client gets it (`SendGrace`, run by `ScreenshotRequests`). The wait is time, not
   motion: the scale and Reduce Motion never shorten it. Quitting hands every waiting line over at
-  once and waits up to 2 s for the clients (`releaseHeld`, 0.5 s for comment deliveries and 1.5 s
-  for requests, less when moves to the Trash used part of the 2 s first). Every hand-over records its request uncertain before the line leaves, so `prepared`
+  once and waits up to 2 s for the clients (`releaseHeld`, 1.5 s for requests, then 0.5 s
+  for comment deliveries, which the requests leave them, less when moves to the Trash used part of the 2 s first). Every hand-over records its request uncertain before the line leaves, so `prepared`
   means the line never went. When that record can't be written, the line does not go and the card
   says "Not sent". And a clear of the request, by `requests?clear=` or by the 50-request limit,
   stops its waiting send. So does deleting the card, before its file has moved to the Trash

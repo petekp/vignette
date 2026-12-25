@@ -14,6 +14,41 @@ extension AppDelegate {
         commentDeliveries.sendArrived = { [weak self] request in self?.requests.requests[request]?.arrived ?? true }
     }
 
+    /// Tells the comments that joined a Send what its client answered.
+    func sendAnswered(_ record: ScreenshotRequests.Record, _ outcome: SubmissionOutcome) {
+        let status = CommentDeliveries.Status(outcome)
+        let isUnwatched = record.status == .cleared && status == .queued
+        if isUnwatched { return commentDeliveries.sendChanged(record.id, to: .uncertain) }
+        commentDeliveries.sendChanged(record.id, to: status, reason: outcome.reason, line: outcome.queuedLine)
+    }
+
+    /// Tells them that its line was taken or removed, waits for another reason, or is watched no more.
+    func sendQueueChanged(_ record: ScreenshotRequests.Record) {
+        if let watch = requests.queueWatches[record.id], let reason = watch.shown {
+            return commentDeliveries.sendChanged(record.id, to: .queued, reason: reason, line: watch.line)
+        }
+        switch record.status {
+        case .submitted: commentDeliveries.sendChanged(record.id, to: .sent)
+        case .cleared where record.reachedClient != true: commentDeliveries.sendTakenBack(record.id)
+        case .cleared: commentDeliveries.sendChanged(record.id, to: .uncertain)
+        case .prepared, .uncertain, .failed: break
+        }
+    }
+
+    /// At launch: reads what the requests recorded as the app quit. Codex may still hold a line it took
+    /// then, so that one stays unconfirmed.
+    func settleUnansweredSends() {
+        for id in commentDeliveries.unansweredSends {
+            guard let record = requests.requests[id] else { continue }
+            switch record.status {
+            case .submitted where record.address.client != .codex: commentDeliveries.sendChanged(id, to: .sent)
+            case .failed: commentDeliveries.sendChanged(id, to: .failed)
+            case .cleared where record.handedOver == nil: commentDeliveries.sendTakenBack(id)
+            case .submitted, .cleared, .prepared, .uncertain: break
+            }
+        }
+    }
+
     /// The session the screenshot last exchanged with (`CommentTarget.last`), from what the file, its
     /// records and its pins keep. Send starts on it, and the pins' comments go to it.
     func lastSession(of key: ScreenshotKey, pins: [Pin]) -> DestinationChoice.LastSession? {

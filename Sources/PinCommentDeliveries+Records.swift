@@ -43,15 +43,17 @@ extension CommentDeliveries {
     }
 
     /// The comments on `pins` whose words now are the words `session` last got: the newest live line to
-    /// it about the comment, a failed one aside, is `sent` and carried these words, and no kept Send or
+    /// it about the comment, a failed one aside, is `sent` or going on its own now, and carried these words, and no kept Send or
     /// Reply to it carried other words, whenever it reached the session. Send and Reply leave them out. A
     /// record without words counts as not heard, and so do a Send's own words (ADR 0038).
     func heard(_ pins: [Pin], on file: ScreenshotKey, by session: AgentAddress) -> Set<UUID> {
         let lines = unfailedLines(on: file).filter { $0.address == session }
-        let sent = sends.filter { $0.file == file.path && $0.address == session }
+        let failed = Set(deliveries.filter { $0.status == .failed }.map(\.id))
+        let sent = sends.filter { $0.file == file.path && $0.address == session && !failed.contains($0.id) }
         let told = pins.flatMap(\.comments).filter { comment in
-            guard let newest = lines.last(where: { $0.carries(comment.id) }), newest.status == .sent,
-                  newest.carried(comment.text, for: comment.id) else { return false }
+            guard let newest = lines.last(where: { $0.carries(comment.id) }) else { return false }
+            let ownLineIsGoing = newest.status == .sending && !joinedSend(newest)
+            guard newest.status == .sent || ownLineIsGoing, newest.carried(comment.text, for: comment.id) else { return false }
             return !sent.contains { $0.carries(comment.id) && !$0.carried(comment.text, for: comment.id) }
         }
         return Set(told.map(\.id))
@@ -100,6 +102,15 @@ extension CommentDeliveries {
         /// The client did not say whether it took the line.
         case uncertain
         case failed
+
+        init(_ outcome: SubmissionOutcome) {
+            switch outcome {
+            case .accepted: self = .sent
+            case .queued: self = .queued
+            case .uncertain: self = .uncertain
+            case .notSubmitted, .destinationChanged: self = .failed
+            }
+        }
     }
 
     /// A comment that tagged `client` while no session it could go to was running, which did not go.

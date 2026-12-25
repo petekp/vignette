@@ -2,26 +2,26 @@ import XCTest
 
 @MainActor
 final class CommentPickTests: XCTestCase {
-    private let claude = AgentAddress.claudeSession("6d1f0a52-0000-4000-8000-000000000001")
-    private let file = ScreenshotKey(asGiven: "Checkout.png")
+    let claude = AgentAddress.claudeSession("6d1f0a52-0000-4000-8000-000000000001")
+    let file = ScreenshotKey(asGiven: "Checkout.png")
     private var running: [AgentDestination] { [AgentDestination(id: claude.id, name: "vignette", address: claude)] }
 
-    private func pin(_ comments: [Pin.Comment], id: UUID) -> Pin {
+    func pin(_ comments: [Pin.Comment], id: UUID) -> Pin {
         Pin(id: id, number: 1, place: .point(CGPoint(x: 10, y: 20)), comments: comments)
     }
 
-    private func drawing(_ pins: [Pin]) -> Drawing {
+    func drawing(_ pins: [Pin]) -> Drawing {
         Drawing(key: file.path, pixels: PixelSize(width: 100, height: 100), pointScale: 1, marks: [], pins: pins)
     }
 
-    private func deliveries(_ connection: CommentLineCatcher) -> CommentDeliveries {
+    func deliveries(_ connection: CommentLineCatcher) -> CommentDeliveries {
         CommentDeliveries(store: nil, connections: [.claude: connection], now: { 0 }, schedule: { _, work in work() })
     }
 
     private let picked = AgentAddress.claudeSession("6d1f0a52-0000-4000-8000-000000000002")
-    private var claudeOnBar: TagSession { TagSession(address: claude, names: ["vignette"]) }
-    private var pickedOnBar: TagSession { TagSession(address: picked, names: ["checkout"]) }
-    private var both: [AgentDestination] { running + [AgentDestination(id: picked.id, name: "checkout", address: picked)] }
+    var claudeOnBar: TagSession { TagSession(address: claude, names: ["vignette"]) }
+    var pickedOnBar: TagSession { TagSession(address: picked, names: ["checkout"]) }
+    var both: [AgentDestination] { running + [AgentDestination(id: picked.id, name: "checkout", address: picked)] }
 
     func testATagOnADraftPinGoesToTheSessionOnTheBarAndNowhereWithNone() {
         for (words, onBar, expected) in [("@checkout which font is this?", pickedOnBar, [picked]), ("@ which font is this?", claudeOnBar, [claude]),

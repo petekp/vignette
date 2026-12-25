@@ -120,14 +120,23 @@ or Reply. `pins.md` has the pins themselves, `send.md` how a line reaches a sess
   and then every second (`CommentTurnWatch`). A busy turn is the comment's, since a session takes a
   line only between turns, and logs `[comments] working`. The watch ends when that turn ends, when
   no turn starts within 10 s, or after 30 min.
+- A Send or Reply pressed while comments wait for the same session takes the posts and edits its line
+  carries out of the wait, so each goes once (`CommentDeliveries.sendCarried`). They become a delivery with the
+  request's id, which follows that request (`sendChanged`, `AppDelegate.sendAnswered`): "Sending to Claude", then
+  Send's own answer and reason. If the Send fails, the comment says "Not sent" and goes with the next Send. If it
+  is taken back, the comment is a draft again and says nothing, as the card does. Either way, what is held
+  about the comment is dropped, and a plain comment posted on its pin since is a draft again. What Send's line does not
+  say, such as a deletion, a Resolve or a comment on a resolved pin, still goes on its own. A Send to another
+  session takes nothing out of the wait. It carries the pin's words as always, and the tagged comment
+  goes to the session it tags. A comment in the field at Command-Return is posted before Send reads the wait.
 - Send and Reply leave out of their line each comment whose words now are the words the same
   session last got from a live line: the newest delivery to it that carried the comment or said it
-  was deleted, a failed one aside, is `sent` and carried these exact words, and no kept Send or
+  was deleted, a failed one aside, is `sent`, or going on its own line now, and carried these exact words, and no kept Send or
   Reply to it carried other words (`CommentDeliveries.heard`, `ScreenshotRequests.Picture.drawing`'s
   `heard`). Any such Send counts, whatever its time, since its line reaches the session only after
   its grace or a queue. So an edit made while that session was not running, which no line carried, goes with
   Send. So do older words an undo brings back after a line or a Send carried the edit, or after a
-  line said the comment was deleted. A Send's own words never count as heard, so a second Send
+  line said the comment was deleted. A Send's own words never count as heard, but for the comments it took out of their wait, so a second Send
   carries them again. A pin left with no
   comment drops out of the line and of the send's record, and with none left the line has no pin
   words. `pins.json` and the picture still hold every pin. A queued or unconfirmed newest delivery,

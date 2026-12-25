@@ -35,14 +35,15 @@ final class CommentDeliveries {
     /// The words each Send or Reply carried, apart from the live lines.
     var sends: [Delivery] = []
     /// The changes in their wait, by the id their delivery will have.
-    private(set) var holds: [String: Hold] = [:]
+    var holds: [String: Hold] = [:]
     var destinations: [String: AgentDestination] = [:]
     var turns: [String: CommentTurnWatch] = [:]
     var queues: [String: QueueWatch] = [:]
     /// Tagged comments that found no session running, by comment.
-    private(set) var refusals: [UUID: Refusal] = [:]
-    /// The comments deleted before any session heard them. Undo brings each back as a draft, on a shared pin too.
-    private(set) var deletedDrafts: Set<UUID> = []
+    var refusals: [UUID: Refusal] = [:]
+    /// The comments deleted before any session heard them, and those in a Send that never reached its
+    /// session. Undo brings each back as a draft, on a shared pin too.
+    var deletedDrafts: Set<UUID> = []
     let started = Date()
 
     nonisolated static let defaultStore = Identity.applicationSupportURL.appendingPathComponent("comment-deliveries.json")
@@ -139,8 +140,11 @@ final class CommentDeliveries {
             let known = known(on: file, to: destination.address)
             let isKnown = [was, pin].contains { CommentTarget.knows(destination.address, change, pin: $0, delivered: known) }
             guard isKnown else { continue }
-            let item = HeldChanges.Item(change: change, number: pin.number,
+            var item = HeldChanges.Item(change: change, number: pin.number,
                                         x: Double(pin.extent.minX) / width, y: Double(pin.extent.minY) / height)
+            if change.comment == nil || change.isPost {
+                item.knownBy = Set(pin.comments.filter { known.contains($0.id) || $0.session == destination.address }.map(\.id))
+            }
             add(item, for: reason, on: file, to: destination, isPick: pick != nil,
                 names: named(destination.address, on: file, onBar: onBar).names, grace: grace)
         }
@@ -175,14 +179,6 @@ final class CommentDeliveries {
         changed(file)
     }
 
-    /// Send or Reply took `pins` on `file`, so none of their comments says "Not sent" any more.
-    func sendCarried(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {
-        let refused = refusals.count
-        for comment in pins.flatMap(\.comments) { refusals[comment.id] = nil }
-        if refusals.count < refused { changed(file) }
-        remember(pins, on: file, request: request, to: destination)
-    }
-
     /// Holds `item` for `destination`, whose `names` tag it, with what already waits for it, so one line carries them all.
     private func add(_ item: HeldChanges.Item, for reason: HeldChanges.Reason, on file: ScreenshotKey, to destination: AgentDestination,
                      isPick: Bool, names: [String], grace: TimeInterval) {
@@ -204,7 +200,7 @@ final class CommentDeliveries {
         schedule(grace) { [weak self] in self?.release(id) }
     }
 
-    private func dropIfEmpty(_ id: String, on file: ScreenshotKey) {
+    func dropIfEmpty(_ id: String, on file: ScreenshotKey) {
         guard holds[id]?.changes.isEmpty == true else { return }
         holds[id] = nil
         Log.write("[comments] held \(id) went empty \(file.name)")
@@ -225,7 +221,7 @@ final class CommentDeliveries {
     }
 
     /// The delivery `hold`'s line becomes as it goes.
-    private func sending(_ id: String, _ hold: Hold) -> Delivery {
+    func sending(_ id: String, _ hold: Hold) -> Delivery {
         let pins = hold.changes.items.map(\.change.pin)
         return Delivery(id: id, file: hold.file.path, client: hold.destination.address.client, session: hold.destination.address.id,
                         sessionName: hold.destination.name, comments: hold.changes.comments, words: hold.changes.words,
@@ -250,14 +246,8 @@ final class CommentDeliveries {
     @discardableResult
     private func record(_ outcome: SubmissionOutcome, for id: String, save saves: Bool = true) -> Bool {
         guard let index = deliveries.firstIndex(where: { $0.id == id }) else { return false }
-        switch outcome {
-        case .accepted: deliveries[index].status = .sent
-        case .queued(_, _, let line):
-            deliveries[index].status = .queued
-            deliveries[index].line = line
-        case .uncertain: deliveries[index].status = .uncertain
-        case .notSubmitted, .destinationChanged: deliveries[index].status = .failed
-        }
+        deliveries[index].status = Status(outcome)
+        if case .queued(_, _, let line) = outcome { deliveries[index].line = line }
         deliveries[index].reason = outcome.reason
         let delivery = deliveries[index]
         Log.write("[comments] \(delivery.status.rawValue) \(id) \(delivery.address.description) comments=\(delivery.comments.count) \(outcome.detail)")

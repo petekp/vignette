@@ -158,6 +158,8 @@ struct HeldChanges: Equatable {
         var y: Double
         /// Why it is held. An edit or deletion merged into it keeps it.
         var reason = Reason.itsOwn
+        /// For a post, a resolve or a reopen, the comments on the pin that the session knows it by.
+        var knownBy: Set<UUID> = []
     }
 
     /// Why a change is held.
@@ -198,6 +200,36 @@ struct HeldChanges: Equatable {
 
     mutating func takeOut(_ comment: UUID) {
         items.removeAll { $0.change.comment == comment }
+    }
+
+    /// Takes out every change about `lost`, comments their session never got after all, and what went only
+    /// because the session knew the pin by them. A post that `isTagged` goes for its own tag.
+    mutating func takeOut(lost: Set<UUID>, isTagged: (String) -> Bool) {
+        var lost = lost
+        items.removeAll { item in
+            if let comment = item.change.comment, lost.contains(comment) { return true }
+            let wentForLostOnes = !item.knownBy.isEmpty && item.knownBy.isSubset(of: lost)
+            guard wentForLostOnes, item.change.words.map(isTagged) != true else { return false }
+            if let comment = item.change.comment { lost.insert(comment) }
+            return true
+        }
+    }
+
+    /// Takes out the posts and edits whose words a Send's line `carried`, by comment, and answers them. What
+    /// was held for a tag among them goes on its own: that tag's comment is on its way.
+    mutating func takeOut(carried: [UUID: String]) -> HeldChanges {
+        var taken = HeldChanges()
+        taken.items = items.filter { item in
+            guard let comment = item.change.comment, let words = item.change.words else { return false }
+            return carried[comment] == words
+        }
+        let comments = Set(taken.comments)
+        items.removeAll { $0.change.comment.map(comments.contains) == true }
+        let pinsWithTagTaken = Set(taken.items.filter { $0.reason == .tag }.map(\.change.pin))
+        for index in items.indices where items[index].reason == .heldTag && pinsWithTagTaken.contains(items[index].change.pin) {
+            items[index].reason = .itsOwn
+        }
+        return taken
     }
 
     /// Takes out the held change of each comment that is an agent's own on `pins` again, as an undo of the

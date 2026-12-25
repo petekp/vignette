@@ -26,6 +26,9 @@ drafts, in their order, and wait for Send. So a pin can be shared and still hold
 After a tagged comment went, the pin's new comments, edits and Resolve go to the same session, even when
 the bar moves to another one. A later Send that carries the pin to another session ends that.
 
+Send pressed while a tagged comment waits takes it into its own line, when both go to the same session. Pete, on
+2026-12-25: "Yes, send it once". Send to another session leaves it to go to the session it tags.
+
 With no running session on the bar, `@` is plain text and the placeholder does not offer it.
 `docs/rules/live-comments.md` has the rules.
 
@@ -40,6 +43,9 @@ With no running session on the bar, `@` is plain text and the placeholder does n
 - A name that chooses another session, as in the message field, where `@` opens a list. ADR 0038 weighed this:
   the popover and Send would disagree about where the image goes. So "@inbox" stays plain words while the bar shows
   tw-fade.
+- Leaving a waiting tagged comment out of the words a Send to another session carries. The same comment is
+  carried once it has gone, so 3 seconds would decide what the other session reads.
+- Sending a tagged comment on its own after Don't send. The person has just said not to send it.
 - Marking a draft on a shared pin in the drawing file. The deliveries already say which comments a session
   has. A comment none of them names is a draft.
 

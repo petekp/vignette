@@ -145,6 +145,10 @@ extension CommentDeliveries {
             return Shown(state: .failed, client: refusal.client, reason: Self.notRunningReason(refusal.client))
         }
         guard let delivery = deliveries.last(where: { $0.file == file.path && $0.comments.contains(comment) }) else { return nil }
+        let hasGoneWithSend = delivery.status == .failed && arrivedSends(of: file).contains {
+            $0.id != delivery.id && $0.at > delivery.at && $0.carries(comment)
+        }
+        guard !hasGoneWithSend else { return nil }
         return Shown(state: delivery.status, client: delivery.client, reason: delivery.reason, session: delivery.tagSession)
     }
 
