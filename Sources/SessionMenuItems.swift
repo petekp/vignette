@@ -93,8 +93,7 @@ extension SessionMenu {
 
     /// Adds a search field as the menu's first row, then the top groups and, after a separator, one
     /// submenu per project holding all of its running sessions, with their count at its right. Typing in
-    /// the field replaces everything the menu holds from here on with the sessions that match, the
-    /// rows that start a session included. The returned search must stay alive while the menu is open.
+    /// the field lists the sessions that match in place of all of those, the rows that start a session included. The returned search must stay alive while the menu is open.
     /// `highlightsMatch` highlights the best match after every letter; `target` is the session on the
     /// bar, which leads others with its title.
     @MainActor
@@ -106,20 +105,18 @@ extension SessionMenu {
         return search
     }
 
-    /// The menu's items with no query: the top groups, then the project submenus.
+    /// What follows the top groups with no query: a separator, then one submenu per project.
     @MainActor
-    static func addAll(_ sessions: Menu, to menu: NSMenu, make: (Row) -> NSMenuItem) {
-        add(sessions.top, to: menu, make: make)
-        guard !sessions.projects.isEmpty else { return }
-        menu.addItem(.separator())
-        for project in sessions.projects {
+    static func projectItems(of sessions: Menu, make: (Row) -> NSMenuItem) -> [NSMenuItem] {
+        guard !sessions.projects.isEmpty else { return [] }
+        return [.separator()] + sessions.projects.map { project in
             let item = IndicatorItem(title: project.header, indicator: .count(project.rows.count))
             showSpace(on: item)
             let submenu = NSMenu()
             submenu.autoenablesItems = false
             for row in project.rows { submenu.addItem(make(row)) }
             item.submenu = submenu
-            menu.addItem(item)
+            return item
         }
     }
 
@@ -139,18 +136,16 @@ extension SessionMenu {
 final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
     private let sessions: SessionMenu.Menu
     private let menu: NSMenu
-    private let make: (SessionMenu.Row) -> NSMenuItem
+    private let rows: SessionMenuRows
     private let highlightsMatch: Bool
     private var matches: SessionMenu.Matches
     /// The items of `matches.rows`, in their order, while words are typed.
-    private var matchItems: [NSMenuItem] = []
+    private var matchItems: [NSMenuItem] { matches.hasWords ? matches.rows.compactMap(rows.item(for:)) : [] }
     /// Up or Down was pressed, and the row it highlighted is not read yet.
     private var arrowPressed = false
     private weak var searchRow: NSMenuItem?
     private let field = QuietSearchField()
     private let indicators: SessionMenuIndicators
-    /// Where the rows start: after the search row and whatever the menu held before it.
-    private var start = 0
     /// Whether a query is typed, so the rows below are its matches.
     var isSearching: Bool { !field.stringValue.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -158,7 +153,7 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
          make: @escaping (SessionMenu.Row) -> NSMenuItem) {
         self.sessions = sessions
         self.menu = menu
-        self.make = make
+        rows = SessionMenuRows(sessions, in: menu, make: make)
         self.highlightsMatch = highlightsMatch
         matches = SessionMenu.Matches(in: sessions, stateToo: true, target: target)
         indicators = SessionMenuIndicators(menu: menu)
@@ -184,8 +179,7 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         item.view = holder
         menu.insertItem(item, at: 0)
         searchRow = item
-        start = menu.numberOfItems
-        SessionMenu.addAll(sessions, to: menu, make: make)
+        rows.start(after: item, showing: matches)
         indicators.refresh()
         holder.field = field
         if !typing.isEmpty {
@@ -197,11 +191,9 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
 
     /// The keyboard stays with the field, so a letter typed next is searched for.
     private func highlightFirstRow() {
-        guard field.stringValue.isEmpty, let first = firstRow else { return }
+        guard field.stringValue.isEmpty, let first = rows.first else { return }
         menu.highlight(first)
     }
-
-    private var firstRow: NSMenuItem? { menu.items.dropFirst(start).first { $0.action != nil } }
 
     private static func press(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags, in window: NSWindow) {
         guard window.isVisible,
@@ -214,8 +206,9 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
 
     private func pickMatch() {
         noteArrowsChoice()
-        let highlighted = matchItems.first { $0 === menu.highlightedItem } ?? matches.highlighted.map { matchItems[$0] }
-        guard let item = (highlightsMatch ? highlighted : nil) ?? firstRow else { return }
+        let highlighted = menu.highlightedItem.flatMap { $0.action != nil && !$0.hasSubmenu ? $0 : nil }
+        let bestMatch = highlightsMatch ? matches.highlighted.map { matchItems[$0] } : nil
+        guard let item = highlighted ?? bestMatch ?? rows.first else { return }
         menu.cancelTracking()
         menu.performActionForItem(at: menu.index(of: item))
     }
@@ -258,34 +251,19 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
 
     func controlTextDidChange(_ note: Notification) {
         if highlightsMatch { noteArrowsChoice() }
-        rebuild()
+        matches.search(field.stringValue, in: sessions)
+        rows.show(matches)
+        if let itemToHighlight, menu.highlightedItem !== itemToHighlight { menu.highlight(itemToHighlight) }
         indicators.refresh()
-        guard highlightsMatch else { return }
-        if isComposing || !matches.hasWords {
-            // As when the menu opens. While a word is composed, Return would pick a highlighted match and not
-            // end the word. With no word typed and no row highlighted, Right after an arrow would move the
-            // caret in the field, not open a project's submenu.
-            if let searchRow { menu.highlight(searchRow) }
-        } else if let row = matches.highlighted {
-            menu.highlight(matchItems[row])
-        }
     }
 
-    private func rebuild() {
-        while menu.numberOfItems > start { menu.removeItem(at: start) }
-        matchItems = []
-        matches.search(field.stringValue, in: sessions)
-        if !matches.hasWords {
-            SessionMenu.addAll(sessions, to: menu, make: make)
-        } else if matches.rows.isEmpty {
-            menu.addItem(SessionMenu.noMatchItem())
-        } else {
-            SessionMenu.add(matches.groups, to: menu) { row in
-                let item = make(row)
-                matchItems.append(item)
-                return item
-            }
-        }
+    /// The best match, in a menu that highlights it. Else the search row, as when the menu opens. With no match, or no word typed:
+    /// with no row highlighted, Right after an arrow would move the caret in the field, not open a project's submenu.
+    /// While a word is composed, since Return would pick a highlighted match and not end the word. And in a menu that
+    /// highlights no match, since a row the pointer was on need not be the one Return picks for the new words.
+    private var itemToHighlight: NSMenuItem? {
+        let highlightsRow = highlightsMatch && matches.hasWords && !isComposing
+        return highlightsRow ? matches.highlighted.map { matchItems[$0] } ?? searchRow : searchRow
     }
 }
 

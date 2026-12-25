@@ -98,8 +98,11 @@ extension LiveInk {
     /// Esc: the first step that applies, one per press. The hotkey takes the press while it is held;
     /// the note and the Reply field come here for a press before it is.
     func escape() {
-        guard escapeRepeats == nil, let step = LiveEscape.next(escapeSnapshot) else { return }
+        guard escapeRepeats == nil else { return }
+        typeWaitingKeys()
+        guard let step = LiveEscape.next(escapeSnapshot) else { return }
         Log.write("[live-ink] esc \(step.rawValue)")
+        dropWaitingKeys(everyPress: step == .cancelHold)
         let wasInking = isInking
         defer { if wasInking { swallowEscapeRepeats() } }
         switch step {

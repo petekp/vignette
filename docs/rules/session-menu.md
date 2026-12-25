@@ -20,7 +20,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   stop in its attributed title, with no `NSMenuItemBadge`, which has no API for its look or its
   distance from the chevron. `SessionMenuIndicators` sets one tab stop for each menu and
   submenu, past the widest row's text, its words and `SessionMenu.indicatorGap`, so the words end
-  in one column; the search sets it again after each rebuild. A menu that holds a view, such as
+  in one column; the search sets it again after each letter. A menu that holds a view, such as
   the search row, leaves the checkmark's column out of its width, so `SessionMenuIndicators` gives
   it a `minimumWidth` of the width AppKit measures for its other items alone; without it, a checked
   row's words wrap under its title on macOS 15. macOS 27 starts the title of an item
@@ -67,10 +67,9 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   (`SessionMenuSearch.install(highlightingFirstRow:)`). No Down key is sent for it, since a Down takes the keyboard from the field and the letters typed next would be lost. A press
   highlights nothing, as on a pop-up button.
 - Typing in the menu's search highlights the best match after every letter, by the `@` list's rules
-  (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no match nothing is highlighted.
-  With the words deleted the highlight goes back to the search's own row, where it is when the menu opens: with none
-  highlighted, Right after an arrow moves the caret in the field and opens no submenu. Only the target's menu does this (`highlightsMatch`); in live ink's note Return picks
-  the first match with none highlighted.
+  (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no match, or with the words deleted, the highlight goes back to the search's own row, where it is when the menu opens: with none
+  highlighted, Right after an arrow moves the caret in the field and opens no submenu. Only the target's menu does this (`highlightsMatch`). In live ink's
+  note each letter puts the highlight back on the search's own row, and Return picks the first match. In both, Return picks the row the pointer has highlighted since.
   - While an input method composes a word, the search's own row is highlighted, so Return ends the word. With a match
     highlighted, macOS 27.2.1 performs that row before the field gets the key.
   - The highlight is two undocumented calls of AppKit's own, since no public call highlights an item
@@ -79,6 +78,17 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
     takes the keyboard from the search field when the search row was highlighted, as it is when the menu opens. Run in
     macOS 15.7.7, it lost most letters, and the two together lost none. The guard checks that both exist. On a macOS without them nothing is highlighted after a
     letter, and Return still picks the best match.
+  - No row changes its place while the menu is open (`SessionMenuRows`): after a letter each row shows the session that is
+    there now, and rows are added and taken out only at the end. macOS 15's menu is a table that draws a changed title
+    by its row's place. A title drawn again, as the highlight or the column of words at the right does, while rows above
+    it came or went landed on another session's row (measured on macOS 15.7.7). A header, a project or a row without
+    words at its right in the place of another kind of row takes out every row from there and adds new ones.
+    Taking every row out at each letter draws the names right too, but the highlight blinks.
+  - The tick's column stays while the menu is open. A menu has that column while some item has a tick, so the search
+    row has one, which a row that is a view does not draw, whenever a listed session does. On macOS 15.7.7 a tick that moved
+    to a new last row left the logos of the rows above on their titles.
+  - The highlight goes to the search's own row before a highlighted row is taken out. On macOS 15.7.7 a project's row taken
+    out with its submenu open could leave nothing highlighted, though Return still picked the best match.
   - A row chosen with Up or Down after a letter keeps the highlight while the words start with its title, as in the
     `@` list, and it is what Return picks after the pointer clears the highlight. Up stops at the first match. The menu
     moves its highlight with the same key, before the field gets it or after, so the row is read once the key is handled

@@ -49,8 +49,9 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   modifiers while it is held. `ModifierChord`'s poll cannot tell which key went down, so it ends the
   chord one poll later, after the hotkey. An Esc the hotkey misses, as ⌘⌥Esc (Force Quit), takes its step
   only if still down as the chord ends. After any step taken with the chord held, the chord's Esc is held
-  until Esc comes up; its repeats do nothing and do not end the hold. While `LiveKeyTap` is on, Esc under
-  the chord goes on as whichever of the two the hotkey is held with (`docs/live-ink-typing.md`). The
+  until Esc comes up; its repeats do nothing and do not end the hold. While `LiveKeyTap` keeps keys for the
+  field, or the field has them, Esc goes on as whichever of the two the hotkey is held with, and the keys
+  typed for a press or a pin it takes back go with it (`docs/live-ink-typing.md`). The
   field's and Reply's `cancelOperation:` reach `LiveInk.escape` only for a press the held key misses. Each
   press logs `[live-ink] esc <step>`.
   `[state] liveInk.escape` is the next step or null, `escapeHeld` whether the key is held, and

@@ -92,10 +92,11 @@ final class SessionMenuRowsTests: XCTestCase {
             let searched = NSMenu()
             let search = SessionMenu.add(sessions, to: searched, make: make)
             let plain = NSMenu()
-            SessionMenu.addAll(sessions, to: plain, make: make)
+            SessionMenu.add(sessions.top, to: plain, make: make)
+            SessionMenu.projectItems(of: sessions, make: make).forEach(plain.addItem)
             let indicators = SessionMenuIndicators(menu: plain)
             indicators.refresh()
-            XCTAssertEqual(searched.items.contains { $0.state == .on }, true)
+            XCTAssertEqual(searched.items.dropFirst().contains { $0.state == .on }, true)
             XCTAssertGreaterThanOrEqual(searched.size.width, plain.size.width,
                                         "\(sessions.projects.count) projects: a checked row's words fit on its first line")
             withExtendedLifetime((search, indicators)) {}

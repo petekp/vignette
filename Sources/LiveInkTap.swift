@@ -19,11 +19,11 @@ import os
 final class LiveInkTap {
     private let link: Link
     private var source: CFRunLoopSource?
-    private let take: (LiveInkOverlay.Input) -> Void
+    private let take: (LiveInkOverlay.Input, _ press: Int?) -> Void
     /// macOS turned the tap off for the person's input: the overlay takes the presses from then.
     var onTurnedOff: (() -> Void)?
 
-    private init(take: @escaping (LiveInkOverlay.Input) -> Void) {
+    private init(take: @escaping (LiveInkOverlay.Input, _ press: Int?) -> Void) {
         self.take = take
         link = Link()
     }
@@ -35,8 +35,9 @@ final class LiveInkTap {
         .rightMouseDown, .rightMouseDragged, .rightMouseUp, .otherMouseDown, .otherMouseDragged, .otherMouseUp,
     ]
 
-    /// Starts taking events and handing each to `take`, on the main thread, in global top-left points.
-    static func start(taking take: @escaping (LiveInkOverlay.Input) -> Void) -> LiveInkTap? {
+    /// Starts taking events and handing each to `take`, on the main thread, in global top-left points, a press
+    /// with its number when the keys wait for its field (`LiveKeyTap.keysWait`).
+    static func start(taking take: @escaping (LiveInkOverlay.Input, _ press: Int?) -> Void) -> LiveInkTap? {
         let tap = LiveInkTap(take: take)
         tap.link.tap = tap
         let mask = types.reduce(CGEventMask(0)) { $0 | CGEventMask(1) << $1.rawValue }
@@ -127,8 +128,8 @@ final class LiveInkTap {
         }
     }
 
-    /// Runs on the tap's thread, and only hands the event on: whatever it leads to happens on the main
-    /// thread, after the window server has the answer to drop it.
+    /// Runs on the tap's thread, and only makes the keys wait after a press and hands the event on: whatever
+    /// else it leads to happens on the main thread, after the window server has the answer to drop it.
     private static let callback: CGEventTapCallBack = { _, type, event, info in
         guard let info else { return Unmanaged.passUnretained(event) }
         let link = Unmanaged<Link>.fromOpaque(info).takeUnretainedValue()
@@ -136,8 +137,11 @@ final class LiveInkTap {
         let turnedOff = type == .tapDisabledByTimeout || type == .tapDisabledByUserInput
         if !turnedOff { taken.withLock { $0.last = point } }
         let input: LiveInkOverlay.Input
+        var press: Int?
         switch type {
-        case .leftMouseDown: input = .pressed(point)
+        case .leftMouseDown:
+            input = .pressed(point)
+            press = LiveKeyTap.keysWait()
         case .leftMouseDragged: input = .dragged(point)
         case .leftMouseUp: input = .released(point)
         case .mouseMoved: input = .moved(point)
@@ -150,18 +154,18 @@ final class LiveInkTap {
                 Log.write("[live-ink] tap turned off by macOS: too slow; on again")
             } else {
                 Log.write("[live-ink] tap turned off by macOS: user input; the overlay takes the presses")
-                DispatchQueue.main.async { MainActor.assumeIsolated { stoppedTaking(); link.tap?.onTurnedOff?() } }
+                EventTapThread.onMain { stoppedTaking(); link.tap?.onTurnedOff?() }
             }
             return Unmanaged.passUnretained(event)
         default: return nil
         }
-        DispatchQueue.main.async { MainActor.assumeIsolated { link.tap?.handOn(input) } }
+        EventTapThread.onMain { [press] in link.tap?.handOn(input, press) }
         return nil
     }
 
-    private func handOn(_ input: LiveInkOverlay.Input) {
+    private func handOn(_ input: LiveInkOverlay.Input, _ press: Int?) {
         guard source != nil else { return }
-        take(input)
+        take(input, press)
     }
 }
 
@@ -181,6 +185,22 @@ final class EventTapThread: Thread, @unchecked Sendable {
             started.wait()
         }
         return runLoop!
+    }
+
+    private static let forMain = OSAllocatedUnfairLock<[@MainActor @Sendable () -> Void]>(initialState: [])
+
+    /// Runs `work` on the main thread, after what the taps handed over before it. Not on the main queue: `work` may
+    /// open a menu, and until that closes the queue would run nothing else, the menu's own work included.
+    static func onMain(_ work: @escaping @MainActor @Sendable () -> Void) {
+        forMain.withLock { $0.append(work) }
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+            // The run loop holds back the blocks after this one while a menu `work` opened is up, so a later block
+            // runs their work first.
+            MainActor.assumeIsolated {
+                while let next = forMain.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) { next() }
+            }
+        }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
     }
 
     private override init() {

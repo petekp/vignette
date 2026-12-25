@@ -12,10 +12,10 @@
   the picture fills the frame as a card's does or spans its width as the editor's does) animated
   from `.annotator(ui)` to `.card(ui)`; `AnnotationController` reads the annotator window's frame
   shadow from the same `Look.annotator`, so the two ends cannot drift apart. The fitted frame is
-  on whole points with the image's shape (`StackLayout.annotationFrame`), and the editor spans its
-  width with the picture pinned to the top, so the picture the flight centres there is less than
-  half a point taller or shorter than the frame, and moves under a quarter of a point as the editor
-  takes over. `dropShadow(id:)` zeroes a flight's shadow
+  the image's shape (`StackLayout.annotationFrame`): its width is on whole points, and its height is
+  rounded up to a pixel, so it holds the picture's last row. The editor spans its width with the
+  picture pinned to the top, so the picture the flight centres there is less than a pixel shorter
+  than the frame, and moves under half a pixel as the editor takes over. `dropShadow(id:)` zeroes a flight's shadow
   in the same run-loop turn the card appears or the annotator turns its own shadow on, so the
   shadow is never drawn twice and never missing for a frame.
 - Nothing takes a flight's place until it has arrived; the annotator hides behind it before then. A

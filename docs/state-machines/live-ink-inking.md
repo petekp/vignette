@@ -10,7 +10,7 @@ Owner: `ModifierChord.swift`. Tests: `LiveInkTests.testBeginsOnExactlyControlAnd
 
 A pure value that turns modifier flags and key presses into `Change`s: `.began`, `.ended`, `.interrupted`. `ModifierChord` feeds it.
 
-**States**: idle (`isHeld` false, `waitingForRelease` false), held (`isHeld`, `ModifierChord.swift`), waiting-for-release (`waitingForRelease`). Waiting means the chord was broken and the pair must be fully released before it can begin again. Beside these, `isAnyDown` is set by `.began` and cleared once the flags are disjoint from the pair, and `shiftMayJoin` is set by `ModifierChord` while the note's field takes keys.
+**States**: idle (`isHeld` false, `waitingForRelease` false), held (`isHeld`, `ModifierChord.swift`), waiting-for-release (`waitingForRelease`). Waiting means the chord was broken and the pair must be fully released before it can begin again. Beside these, `isAnyDown` is set by `.began` and cleared once the flags are disjoint from the pair, and `shiftMayJoin` is set by `LiveInk.holdKeyTap` while the note's field takes keys or keys wait for it.
 
 **Transitions**
 
@@ -45,7 +45,7 @@ Owner: `ModifierChord.swift`. Tests: none.
 
 Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it) and a poll that detects a key pressed during the chord. `LiveInk.makeChord` creates it and `LiveInk.takeChord()` replaces it.
 
-**States**: `chord`, `flagsTap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll), `lastFieldKey` (when the note's field last took a key, nil with no `LiveKeyTap`). A key the field took does not count as one that went down. The states: not held (no `keyWatch`), held (`keyWatch` running).
+**States**: `chord`, `flagsTap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll), `lastFieldKey` (when a key typed for the note's field last went down, nil with no `LiveKeyTap`). Such a key does not count as one that went down. The states: not held (no `keyWatch`), held (`keyWatch` running).
 
 **Transitions**
 
@@ -72,31 +72,44 @@ Owns a `HeldChord`, the modifier tap (`FlagsTap`, or the key monitors without it
 
 ### LiveKeyTap (explicit)
 
-Owner: `LiveKeyTap.swift`. Tests: `LiveKeyTapTests` for `FieldKeys`; none for the tap or `LiveInk.holdKeyTap`.
+Owner: `LiveKeyTap.swift`, `LiveFieldKeys.swift`, `LiveWaitingKeys.swift`, driven by `LiveInk+KeyTap.swift`. Tests: `LiveKeyTapTests` for `FieldKeys` and `WaitingKeys`, `LiveKeyTapPassTests` for what the tap passes on; none for `LiveInk.holdKeyTap`.
 
-Takes the chord's modifiers off each key typed while the note has the keys. `FieldKeys` is the pure part. Its rules are in `docs/live-ink-typing.md`.
+Keeps the keys typed after a press until the field it opens has the keys, and takes the chord's modifiers off each key typed while the note has them. `WaitingKeys` and `FieldKeys` are the pure parts. Its rules are in `docs/live-ink-typing.md`.
 
-**States**: off (`LiveInk.keyTap` nil), on, ended (`LiveInk.keyTapEnded`, off until the chord begins again).
+**States**: off (`LiveInk.keyTap` nil), passing (each key goes on unchanged), field (`fieldTakesKeys`: a key loses the chord's modifiers), ended (`LiveInk.keyTapEnded`, off until the chord begins again). Beside passing and field, waiting (`isWaiting`): a press has keys not placed yet, and no key reaches either.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| off | before a wait of the main run loop, or as the note takes the keys: the note's window is the key window or its list is up, `chord.isAnyDown`, and the hold placed or opened a pin, or pressed on the field (`holdUsesNote`) | on | the tap is made; `chord.lastFieldKey` set |
+| off | `startInking`, or before a wait of the main run loop with the note taking keys as below | passing | the tap is made; `chord.lastFieldKey` set |
 | off | the same, and macOS refuses the tap | ended | log |
-| on | the note is about to give the keys back, or before a wait: the note has no keys and no list up, or `chord.isAnyDown` is false | off | `chord.lastFieldKey` nil, tap disabled, its port closed 1 s later |
-| on | an event with both modifiers up; the keyboard read as up for 1 s; macOS turned the tap off | ended | the tap disables itself on its own thread, then as above on the main thread |
+| passing | before a wait, or as the note takes the keys: the note's window is the key window or its list is up, `chord.isAnyDown`, and the hold placed or opened a pin, or pressed on the field (`holdUsesNote`) | field | log |
+| field | the note is about to give the keys back, or before a wait: the note has no keys and no list up | passing | log |
+| passing, field | `LiveInkTap` takes a press, or the overlay does without it | waiting | `WaitingKeys.pressed`; on the tap's thread for the first |
+| waiting | another press | waiting | the earlier keys go into their own pin's field, or its words while a menu closes; the keys after it wait for it alone |
+| waiting | a key the field has no use for, nor Vignette's menu for a ⌘ key (`UnusedFieldKeys`) | waiting | it goes on at once, to the app in front |
+| waiting | before a wait: no press under way, no menu closing, and the note has the keys | field, or passing with the chord up | `typeWaitingKeys`: the keys go into the field, in order |
+| waiting | before a wait: the same without the keys | passing | the keys go back to the app in front, and the chord is cut short; with a menu still open over a comment, they go into its words |
+| waiting | `WaitingKeys.limit` since the button came up | passing | the same, on the tap's thread |
+| waiting | Esc | passing | the keys go with the press or the pin |
+| passing, field | before a wait: not inking, no key waiting, and the note has no keys or `chord.isAnyDown` is false | off | `chord.lastFieldKey` nil, tap disabled, its port closed 1 s later |
+| passing, field | an event with both modifiers up; the keyboard read as up for 1 s | off or ended before the next wait, unless inking | `FieldKeys.isOver`: every key is left alone |
+| any on | macOS turned the tap off | ended | keys that wait go back to the app in front |
 | off, on | Esc cancels the hold | ended | as above before the next wait |
-| ended | `.began` | off | — |
+| ended | `.began` | off, then as `startInking` | — |
 
 **Invariants**
 
-- A key is passed on once, in its order, whatever `FieldKeys` decides. Checked by: the callback's one return, which nothing tests.
+- A key goes to one place, once: the field, the app in front, or nowhere with what Esc took back. The field's keys keep their order, and so do the ones that go back. Checked by: `testKeysWaitFromThePressUntilTheFieldHasTakenThemAllInOrder`, `testAPressThatOpensNoFieldGivesItsKeysBackOnce`, `testAKeyTypedWhileOthersGoBackFollowsThem`, and for what the callback passes on, `LiveKeyTapPassTests`.
+- A repeat or a release goes where its press went. Checked by: `testTheRepeatsAndTheReleaseOfAKeyGoWhereItsPressWent`, `testTheReleaseOfAKeyTheFieldTookNeverGoesBackAlone`.
 - Once `FieldKeys.isOver`, no key is changed. Checked by: `testEveryKeyIsLeftAloneOnceTheChordIsLetGo`.
 
 **Late and concurrent answers**
 
 - Another app takes the keys while a chord's modifier is down: until the main thread hears of it, a key with the chord's modifiers still loses them, whatever app gets it.
+- A press the pointer's tap counted and its `stop` dropped: `hearEveryPress` counts it as heard once the tap's thread has finished its last callback, so its keys are placed then.
+- A field that opens after the limit: the keys have gone back, and it gets what is typed from then on.
 
 ### LiveInk inking lifecycle (implicit)
 
@@ -186,7 +199,7 @@ A CGEvent tap, created at the start of inking, that swallows mouse down, drag, u
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | off | `start` (from `LiveInk.startTap`) | on | tap installed |
-| on | mouse event | on | returned nil (swallowed), including a release whose press the tap never saw; handed to main ([hand-2](plausible-findings-requests-to-live-ink.md#hand-2)) |
+| on | mouse event | on | returned nil (swallowed); the left button's press makes `LiveKeyTap` keep the keys after it. This holds for all, including a release whose press the tap never saw; handed to main ([hand-2](plausible-findings-requests-to-live-ink.md#hand-2)) |
 | on | `.tapDisabledByTimeout` | on | re-enabled on the tap thread, logged; a lost mouse-up leaves the press under way ([hand-3](plausible-findings-requests-to-live-ink.md#hand-3)) |
 | on | `.tapDisabledByUserInput` | on but disabled | logged; on main `stoppedTaking()` and `onTurnedOff`, which sets `tapTakesPresses=false` on the inking overlays (`LiveInk.swift`) so the overlays take presses. `LiveInk.tap` stays non-nil until `stopTap`. |
 | on | `stop()` (from `LiveInk.stopTap` or `deinit`) | off | port taken first |

@@ -12,12 +12,18 @@ extension AnnotatorZoom {
     /// A re-fit is on its way: its spring has not reached 1.
     var refitting: Bool { refitFrom != nil }
 
-    /// Where the whole picture sits in the frame: magnified by `camera` and slid so that the part of
+    /// Where the whole picture sits in the frame: `camera` times `pictureArea` and slid so that the part of
     /// the image `center` names fills it. In the editor's coordinates, which run down from the top.
     var picture: CGRect {
-        let bounds = CGRect(origin: .zero, size: frame.size)
-        let up = Zoom.picture(in: bounds, camera: camera, center: center)
-        return CGRect(x: up.minX, y: bounds.height - up.maxY, width: up.width, height: up.height)
+        let up = Zoom.picture(in: pictureArea, camera: camera, center: center)
+        return CGRect(x: up.minX - frame.minX, y: frame.maxY - up.maxY, width: up.width, height: up.height)
+    }
+
+    /// The whole picture on screen at the fit: across the top of the fitted frame, in the image's own shape.
+    var fittedPicture: CGRect {
+        guard let image, image.width > 0 else { return fitted }
+        let height = fitted.width * image.height / image.width
+        return CGRect(x: fitted.minX, y: fitted.maxY - height, width: fitted.width, height: height)
     }
 
     /// How far a pinch may pull below the fitted size before the level stops following it.
@@ -49,7 +55,7 @@ extension AnnotatorZoom {
     }
 
     /// How far each side of the frame may grow: to the whole of the room.
-    private var reach: CGSize { Zoom.reach(fitted: fitted, within: room) }
+    private var reach: CGSize { Zoom.reach(fitted: fittedPicture, within: room) }
 
     /// The side that fills the room first is the one magnified most, so its cap is the whole
     /// picture's.

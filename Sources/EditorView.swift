@@ -338,9 +338,8 @@ final class EditorView: NSView {
         guard core.drawing.pixels.width > 0, zoom > 0 else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let transform = toView
         let geometry = core.geometry
-        picture.layer.setAffineTransform(transform)
+        picture.place(toView, in: bounds, scale: backingScale)
         picture.show(core.drawing, typing: core.typing?.id, covered: lingering?.id, hiding: settling == nil ? nil : lingering?.id,
                      geometry: geometry, resolution: resolution, gesture: core.gesture != nil)
         showOverlay()

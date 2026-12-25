@@ -148,6 +148,10 @@ final class SessionMenuSearchTests: XCTestCase {
         final class OpenMenu: NSMenu {
             var highlighted: NSMenuItem?
             override var highlightedItem: NSMenuItem? { highlighted.flatMap { items.contains($0) ? $0 : nil } }
+            override func removeItem(_ item: NSMenuItem) {
+                super.removeItem(item)
+                if highlighted === item { highlighted = nil }
+            }
             @objc(highlightItem:) func record(_ item: NSMenuItem?) { highlighted = item }
         }
         let now = Date(), actions = Actions()
@@ -213,7 +217,7 @@ final class SessionMenuSearchTests: XCTestCase {
         target.type("inbox m")
         XCTAssertEqual(target.menu.highlightedItem?.toolTip, "inbox mods")
         target.type("zzz")
-        XCTAssertNil(target.menu.highlightedItem)
+        XCTAssertTrue(target.menu.highlightedItem === target.menu.items[0])
         pressReturn(in: target.search)
         XCTAssertEqual(actions.picked, ["fresher", "bar"], "an arrow's choice outlasts the pointer, and nothing is picked when nothing matched")
         target.type("")
@@ -234,10 +238,19 @@ final class SessionMenuSearchTests: XCTestCase {
 
         let note = try open(highlightsMatch: false)
         note.type("inbox")
-        XCTAssertNil(note.menu.highlightedItem)
+        XCTAssertTrue(note.menu.highlightedItem === note.menu.items[0])
         XCTAssertFalse(fieldLeavesUpToTheMenu(note.search))
         pressReturn(in: note.search)
         XCTAssertEqual(actions.picked, ["fresher", "bar", "fresher"])
+        func pointAt(_ id: String) { note.menu.highlighted = note.menu.items.first { $0.toolTip == id } }
+        note.type("in")
+        pointAt("inbox mods")
+        note.type("inb")
+        XCTAssertTrue(note.menu.highlightedItem === note.menu.items[0], "the pointer rests on a row that Return does not pick for the new words")
+        pressReturn(in: note.search)
+        pointAt("inbox mods")
+        pressReturn(in: note.search)
+        XCTAssertEqual(actions.picked.suffix(2), ["fresher", "inbox mods"])
     }
 
     func testTheMainQueueRunsWhileAMenuOpenedATurnLaterIsUp() {

@@ -34,8 +34,12 @@
   left (`PinPopoverPanel.Drawn`, `PinPopoverColumn.cut`). AppKit draws every comment's labels again whenever a view that
   clips them changes size, scrolls or gets another content inset, so avoid all three in a step. Only a list the person
   has scrolled up, or one with the keyboard on a comment, scrolls with the cut. The scroll view's inset, which lets the rows scroll until the first comment is
-  clear of the cut, waits for the pointer, the keyboard or VoiceOver (`letScrollToFirst`). The part cut away is clear, so
-  presses there reach the picture, and a comment there shows no buttons and no tooltips.
+  clear of the cut, waits for the pointer, the keyboard or VoiceOver (`letScrollToFirst`). A comment in the part cut away shows
+  no buttons and no tooltips.
+- A press, a scroll and a move of the pointer over the clear part of the panel are for what is under it: the picture,
+  the bar, the stack or another app. The panel ignores the mouse while the pointer is there, which it works out from
+  the outline it draws (`PinPopoverPanel.watchPointer`), as the pointer moves and at each step. macOS 15 gave the panel the scrolls and
+  clicks on its clear pixels, so do not count on them.
 - A popover that opens, closes or changes sides grows from its arrow's tip, or shrinks to it (`ui.pinPopoverOpenFrom`).
   One that goes and comes back with its pin only fades, at its full size. While its pin is out of view but near and
   coming nearer, the hidden panel is already cut to the outline it will come back with (`PinPopoverWindow.getReady`),
