@@ -61,7 +61,7 @@ Runs one `QueueWatch` per Send request whose line Codex holds, and redraws the c
 | withdrawing | `looked`, any state | withdrawing | the state is not read; `lookAgain` |
 | withdrawing | `withdrew`: `.removed` | not watched; request cleared | `[send] withdrawn`; `forgetSent`; `clear(id, takenBack: true)`; `queueChanged` |
 | withdrawing | `withdrew`: `.alreadyTaken` | not watched | `laterAnswer(.sent, alreadyTakenReason)`; `queueChanged` |
-| withdrawing | `withdrew`: `.failed` | watching | `withdrawing = false`; `laterAnswer(.queued, refusedReason)`; no new look, since the chain kept running ([toolbar-7](plausible-findings-run-to-toolbar.md#toolbar-7), fixed); `queueChanged` |
+| withdrawing | `withdrew`: `.failed` | watching | `withdrawing = false`; `laterAnswer(.queued, refusedReason)`; no new look, since the chain kept running; `queueChanged` |
 | watching or withdrawing | `clear` (`requests?clear=` or the admission limit) | not watched | the line stays in Codex's queue; `queueChanged` |
 
 **Invariants**
@@ -77,7 +77,7 @@ Runs one `QueueWatch` per Send request whose line Codex holds, and redraws the c
 - A look or withdrawal that answers after a clear or a terminal answer finds no watch and is dropped. A withdrawal's `alreadyTaken` dropped this way tells the card nothing; the clear has already redrawn the tab.
 - A look started before or during a withdrawal that answers after the withdrawal failed is read as usual, since `look` does not check `withdrawing`: it says where the line was at that look.
 - A watch has no end of its own. A line behind a stopped turn, or one whose looks stay `unread`, is looked at on the `nextLook` schedule, every 60 s once it has waited half an hour, until Codex lets go of it or a clear.
-- `.threadGone` fails the send, though `CodexConnection.submit` reads the same answer, right after `codex queue` found the thread, as a failed look ([toolbar-9](plausible-findings-run-to-toolbar.md#toolbar-9)).
+- `.threadGone` fails the send, though `CodexConnection.submit` reads the same answer, right after `codex queue` found the thread, as a failed look.
 
 ### AntigravityConnection listing and LastRead (implicit)
 
@@ -107,7 +107,7 @@ The answer then drops archived conversations and those with a `parentID`, and ma
 
 - A run state is shown only from an answer of this call. Checked by: `testAListingTheServerDoesNotAnswerKeepsTheConversationsItLastRead`.
 - A failed listing waits on no further call. Checked by: the same test.
-- A closed app's conversations are not kept. Checked by: the same test, through `find` finding no hub. A hub file left by a closed app whose `pid` another process now holds keeps them ([toolbar-8](plausible-findings-run-to-toolbar.md#toolbar-8)).
+- A closed app's conversations are not kept. Checked by: the same test, through `find` finding no hub. A hub file left by a closed app whose `pid` another process now holds keeps them.
 - `conversations` keeps every conversation read since the hub was last missing, including those gone from the listing. Only `forgetAll` and a read by id that answers a refusal that `mayAnswerLater` does not cover, or no conversation, remove one. Checked by: nothing. A failed listing reads only the last listing's ids and the ids asked for, so the rest are never shown.
 
 **Late and concurrent answers**

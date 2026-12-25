@@ -18,14 +18,14 @@ Ends a request: commits the terminal state, cancels its replies, removes their u
 | cleared request, `publicationReady` false | `cleanup` | every reply not `published` or `shown` becomes `cancelled` | output removal waits |
 | cleared request, `publicationReady` true | `cleanup` | every reply not `published` or `shown` becomes `cancelled` | output removed; a failed removal counts as done only if `inventory.confirmsAbsence` |
 | cleared for 7 days (`clearedKept`) | `prune` | request folder removed | only if no reply has `needsOutputCleanup` and every published reply's absence is confirmed |
-| cleared, a reply is `shown` | `cleanup` | reply left `shown` | `prune` removes the request after a week (**fixed**, [requests-2](findings.md#requests-2)) |
+| cleared, a reply is `shown` | `cleanup` | reply left `shown` | `prune` removes the request after a week |
 
 **Invariants**
 
 - The terminal state is committed before payloads are removed. Checked by: `testClearWriteFailureKeepsStateAndOwnedFiles`.
 - An inventory older than a publication cannot remove it (`publishedAt <= observedAt`). Checked by: `testAQueuedInventoryCannotRemoveANewerPublishedReply`.
 - An interrupted cleanup replays at the next launch or `reconcile`. Checked by: `testLoadReplaysClearCleanupAndCannotPublishAnUncancelledReply`.
-- Clearing a request leaves its `shown` reply as it is. Checked by: `ScreenshotRequestsClearingTests` (**fixed**, [requests-2](findings.md#requests-2)).
+- Clearing a request leaves its `shown` reply as it is. Checked by: `ScreenshotRequestsClearingTests`.
 
 ### Admission limit (implicit)
 
@@ -95,18 +95,18 @@ Holds back a removal or rename reported by a listing older than the app's own la
 |---|---|---|---|
 | current | `removed(keys, inventory)` | — | confirmed keys: `left` (cards, drawings, `filesRemoved`); unconfirmed keys deferred and a rescan asked |
 | older | `removed` | keys in `deferredRemovals` | — |
-| current | `renamed(renames, inventory)` | — | `rename` now; does not flush `deferredRenames` ([requests-5](plausible-findings-requests-to-live-ink.md#requests-5)) |
+| current | `renamed(renames, inventory)` | — | `rename` now; does not flush `deferredRenames` |
 | older | `renamed` | in `deferredRenames` | — |
 | older | `listed(inventory)` | — | rescan asked only |
-| current | `listed(inventory)` | deferreds applied | flush `deferredRenames`, `sweepDrawings`, `reconcileRequests`, then the confirmed deferred removals leave through `left`: cards, drawings and `filesRemoved` (**fixed**, [requests-1](findings.md#requests-1)) |
+| current | `listed(inventory)` | deferreds applied | flush `deferredRenames`, `sweepDrawings`, `reconcileRequests`, then the confirmed deferred removals leave through `left`: cards, drawings and `filesRemoved` |
 
 `rename` sends a rename to a name every listing hides (`callbacks.isVisible`) as a removal. Other renames go to `renameCards`, `renameDrawings`, `renameRequests`, in that order.
 
 **Invariants**
 
 - A held-back report applies once a newer listing confirms it. Checked by: the four tests above.
-- A deferred removal reaches every party a direct one reaches. Checked by: `FolderWritesTests.testARemovalFromAnOlderListingWaitsForANewerOne` (**fixed**, [requests-1](findings.md#requests-1)).
-- Renames apply in watcher order, except that a current one goes ahead of those still held back. Checked by: nothing ([requests-5](plausible-findings-requests-to-live-ink.md#requests-5)).
+- A deferred removal reaches every party a direct one reaches. Checked by: `FolderWritesTests.testARemovalFromAnOlderListingWaitsForANewerOne`.
+- Renames apply in watcher order, except that a current one goes ahead of those still held back. Checked by: nothing.
 - Deferred keys from a previous watch folder stay. Harmless leak.
 
 ### ScreenshotWatcher (implicit, with explicit pieces)
@@ -167,7 +167,7 @@ A decoded-image cache with a byte budget, plus the lookups the main thread is al
 
 - Bytes stay at or under `budget`, except for the newest entry. Checked by: `evict`; `ThumbnailerTests.testCacheEvictsLeastRecentlyUsedWithinTheBudget`, `testAnEntryLargerThanTheBudgetStillServesOnce`.
 - File metadata is read outside the lock. A version change during decoding prevents insertion. Before delivery the loader checks the current URL and version and retries a stale load once. `ThumbnailerTests` covers concurrent requests, a rename and replacement with an unchanged modification date.
-- A placeholder renamed before its download reads the file is not downloaded until a card is made for it again. Checked by: nothing ([requests-7](plausible-findings-requests-to-live-ink.md#requests-7)).
+- A placeholder renamed before its download reads the file is not downloaded until a card is made for it again. Checked by: nothing.
 
 **Late and concurrent answers**
 

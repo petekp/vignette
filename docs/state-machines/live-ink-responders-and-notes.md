@@ -88,14 +88,14 @@ Tells live ink, Settings and Setup which agents can answer, and runs Codex sign-
 | `waiting` | signed in | `idle` | `availability[.codex] = .ready`, `onCodexSignIn(true)` calls the responder's `restart(whenIdle:)` |
 | `waiting` | cancelled | `idle` | — |
 | `waiting` | failed | `failed(reason)` | — |
-| not `signingOut` | `signOut` | `signingOut` | `onCodexSigningOut()` calls `LiveResponder.stop(failingAsks: true)` at once (**fixed**, [asks-1](findings.md#asks-1)); logout runs off-thread (up to 15 s) |
+| not `signingOut` | `signOut` | `signingOut` | `onCodexSigningOut()` calls `LiveResponder.stop(failingAsks: true)` at once; logout runs off-thread (up to 15 s) |
 | `signingOut` | logout done | `idle` | `availability = .signedOut`, `onCodexSignIn(false)` |
-| any | `check` result lands | — | `availability[client] = found`, unconditionally. A check that read before a sign-in or sign-out can overwrite its result ([asks-5](plausible-findings-requests-to-live-ink.md#asks-5)) |
+| any | `check` result lands | — | `availability[client] = found`, unconditionally. A check that read before a sign-in or sign-out can overwrite its result |
 
 **Invariants**
 
 - Only one login at a time. Checked by: the `login == nil` guard.
-- A check result is not ordered against a sign-in result. Checked by: nothing ([asks-5](plausible-findings-requests-to-live-ink.md#asks-5)).
+- A check result is not ordered against a sign-in result. Checked by: nothing.
 
 ### CodexLogin (implicit)
 

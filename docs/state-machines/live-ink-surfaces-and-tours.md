@@ -54,7 +54,7 @@ A pin placed over an open menu cannot belong to the menu's window. It stays on t
 
 - A mark taken off before `pinOverMenus`: filtered by `screenMarks`, `LiveInk.swift`.
 - Window gone before `pinOverMenus`: the mark stays on the surface (`windows.target(id:)` is nil).
-- `LiveMenus.close` makes up to 81 Accessibility calls per window on the main thread, each with a 0.25 s timeout, `LiveMenus.swift` ([hand-13](plausible-findings-requests-to-live-ink.md#hand-13)).
+- `LiveMenus.close` makes up to 81 Accessibility calls per window on the main thread, each with a 0.25 s timeout, `LiveMenus.swift`.
 
 ### LiveEscape (explicit) and the Esc hotkey (implicit)
 
@@ -117,7 +117,7 @@ A focus tour dims a window's other marks and shows an answer's stops one at a ti
 | showing | key, click, scroll, or pointer beyond `Focus.pointerReach` (120 pt) (`focusHeard`) | none | `letGoOfFocus` |
 | capturing | key, click, scroll, pointer | capturing | no monitors yet, so nothing |
 | any | Esc `endTour`, `showFieldForChord("ink")`, `removeAnswer`, `setAside`, `endConversation` | none | `letGoOfTour` / `letGoOfFocus` |
-| showing | the tour came up while the chord already showed the field, and the person presses again | showing | not ended: the ink-time `letGoOfFocus` runs only when the field was not already shown, and the tap hides events from the monitors ([hand-4](plausible-findings-requests-to-live-ink.md#hand-4)) |
+| showing | the tour came up while the chord already showed the field, and the person presses again | showing | not ended: the ink-time `letGoOfFocus` runs only when the field was not already shown, and the tap hides events from the monitors |
 
 **Invariants**
 
@@ -143,8 +143,8 @@ An answer with steps is shown one step group at a time; clicking the target of t
 |---|---|---|---|
 | running | click on the shown step | running, or none after the last | `steps.removeFirst()`, `stopSteps` if empty, then after `stepPause` (0.35 s) remove the done marks and show the next group |
 | running | click while inking | running | ignored, `guard !isInking` |
-| running | second click within `stepPause` | running | picks the same step again, pops another group, schedules a second closure ([hand-7](plausible-findings-requests-to-live-ink.md#hand-7)) |
-| running | Esc `endTour` within `stepPause` | none | `stopSteps`, but the pending closure still draws the next group ([hand-7](plausible-findings-requests-to-live-ink.md#hand-7)) |
+| running | second click within `stepPause` | running | picks the same step again, pops another group, schedules a second closure |
+| running | Esc `endTour` within `stepPause` | none | `stopSteps`, but the pending closure still draws the next group |
 
 **Invariants**
 
@@ -172,11 +172,11 @@ Captures speech while the chord is held and a short time after, and turns it int
 | starting, listening | `finish()` (0.1 s timer says `ListeningEnd.isOver`, or `typedInNote`) | finishing | mic stop queued behind start, `transcriber.finish(timeout: 2)`, then `onFinished` |
 | starting, listening | `cancel()` (from `stopListening`) | finishing, cancelled | mic stop, `transcriber.cancel()` |
 | finishing | `finish()`, `cancel()` | — | ignored, `guard !finishing` |
-| finishing | `pressedAgain()`, `released()` | finishing | a press sets `pressedWhileFinishing`; `listen()` drops it if no words, else a note's `doneListening` listens again ([hand-5](plausible-findings-requests-to-live-ink.md#hand-5)) |
+| finishing | `pressedAgain()`, `released()` | finishing | a press sets `pressedWhileFinishing`; `listen()` drops it if no words, else a note's `doneListening` listens again |
 | finishing | transcriber words | — | dropped, `LiveListening.swift` |
 | finishing (finish) | `onFinished`, `LiveInk.listening === listening` | none | `doneListening`: `listening = nil`; no note and no turns → `heardBeforeNote`; words from `tailMayOpenNote`'s tail open it by the pointer; otherwise `heard` gives each pin its words (`spokenTurns`), and `sendSaidPins` runs when `liveInkSendWhenQuiet` (default true), inking is over and every pin in sight, but those in `givenBack`, has only said words |
 | finishing | `onFinished` after `stopListening` or a new listening | — | dropped by identity, `LiveInk+Listening.swift` |
-| starting | microphone start fails after `finish()` | finishing | the failure is dropped with no `speechProblem` ([hand-11](plausible-findings-requests-to-live-ink.md#hand-11)) |
+| starting | microphone start fails after `finish()` | finishing | the failure is dropped with no `speechProblem` |
 
 **Invariants**
 
@@ -213,7 +213,7 @@ Pins marks to the windows they were drawn on, so marks move, fade and leave with
 | any | frame origin changed | same | overlay `move(over:)` |
 | any | its app activated, or the keys go back to it while it is frontmost (front window only) | lifted | level 1 until `Lift.ends` (`keepInPlace`) |
 | any | id missing from the window list | gone | overlay closed at once, `onGone(marks)` → `LiveInk.windowClosed`, which keeps the unsent pins with words, the open one and those of an ask under way on the screen |
-| any | `pin` of a mark for a moved window before the next tick | same | uses the old `frame`, so the mark is displaced for good ([hand-8](plausible-findings-requests-to-live-ink.md#hand-8)) |
+| any | `pin` of a mark for a moved window before the next tick | same | uses the old `frame`, so the mark is displaced for good |
 | last window gone | | link stopped | `stop()` |
 
 **Invariants**

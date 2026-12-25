@@ -35,7 +35,7 @@ One press of the pointer while inking.
 **Late and concurrent answers**
 
 - A release after the chord came up: `releaseWatch` is set, so `pointerActed(.released)` also ends the inking.
-- A release the tap never saw: the 50 ms `watchRelease` ends the press once the chord is up, and the next press ends it while the chord is held ([hand-3](plausible-findings-requests-to-live-ink.md#hand-3)).
+- A release the tap never saw: the 50 ms `watchRelease` ends the press once the chord is up, and the next press ends it while the chord is held.
 
 ### LivePins (explicit)
 

@@ -26,7 +26,7 @@ The durable record of one send. `ScreenshotRequests` writes it; the client's ans
 | `cleared` | any outcome | — (status and detail kept) | `delivered` is still called |
 | `cleared` | `clear` again | — | returns true; `cleanup` replays |
 | `uncertain`, `submitted`, `failed`, `cleared` | `run(.submit)` | — (refused) | — |
-| any but `cleared`, or `cleared` with a `handPick` | `renamed` | same status, new `sourceKey` | record rewritten from the in-memory status ([requests-3](plausible-findings-requests-to-live-ink.md#requests-3)) |
+| any but `cleared`, or `cleared` with a `handPick` | `renamed` | same status, new `sourceKey` | record rewritten from the in-memory status |
 
 A failed admission in `send` deletes the new request, or sets it `cleared` with a detail when its folder cannot be deleted. `releaseHeld` records its outcomes without calling `delivered`.
 
@@ -35,7 +35,7 @@ A failed admission in `send` deletes the new request, or sets it `cleared` with 
 - `cleared` is terminal and a late outcome never reopens it. Checked by: `testEveryLateSubmissionOutcomeLeavesClearTerminal`.
 - A record is `uncertain` on disk before the line leaves, so `load` never clears a delivered line as unsent. Checked by: `testALaunchLeavesALineTheClientHasNotAnsweredAlone`, `testQuitDoesNotWaitLongerThanItsLimitForASlowClient`; comment.
 - `prepared` on disk at a normal launch means the line never went, so `load` clears it. Checked by: `testARequestStillPreparedAtLaunchIsClearedBecauseItsLineIsGone`.
-- In-memory status equals on-disk status. Checked by: nothing. A launch that replaced a running copy can hold a stale `prepared` and write it back over the old copy's `uncertain` or `submitted` ([requests-3](plausible-findings-requests-to-live-ink.md#requests-3)).
+- In-memory status equals on-disk status. Checked by: nothing. A launch that replaced a running copy can hold a stale `prepared` and write it back over the old copy's `uncertain` or `submitted`.
 - `finishSubmission` runs once per request. Checked by: nothing.
 
 **Late and concurrent answers**
@@ -123,7 +123,7 @@ The durable record of one reply, from the app accepting its bytes to its card ex
 | `accepted` | live ink answer drawn (`publish`) | `shown` | — |
 | `accepted`, `reserved` | `fail` | `failed` or `cancelled` | — |
 | any but `published` or `shown` | `cleanup` | `cancelled` | `needsOutputCleanup` set; output at `destination` removed |
-| `cancelled` | live answer's capture fails after a clear | `reserved` | stale copy overwrites the record ([requests-4](plausible-findings-requests-to-live-ink.md#requests-4)) |
+| `cancelled` | live answer's capture fails after a clear | `reserved` | stale copy overwrites the record |
 | `cancelled` | `cleanup` | — (skipped once its output is removed and recorded) | — |
 | `published`, `shown` | `cleanup` | — (untouched) | the person has the reply |
 | `published` | file removed (`fileRemoved`, `reconcile`) | `published`, `deleted` true | — |
@@ -137,7 +137,7 @@ Every `write(Reply)` calls `refreshReceipts`, so each accepted attempt's receipt
 - One reply id gives at most one card; the same id with the same digest is answered from its record. Checked by: `testAReplyTheCommandPreparesIsAcceptedAndItsRetryMakesNoSecondCard`, `testTheSameReplyIdWithOtherBytesIsRefusedAndLeavesTheFirstAlone`.
 - A cleared request never publishes. Checked by: `testAClearWhileMarksAreAddedCancelsTheImportInsteadOfPublishingIt`, `testLoadReplaysClearCleanupAndCannotPublishAnUncancelledReply`.
 - A published file is the person's: clear never removes it, and a deletion is a removal, not a rebuild. Checked by: the guard, `testDeletingAPublishedReplyIsARemovalAndNotARebuild`.
-- `cancelled` is terminal. Checked by: nothing ([requests-4](plausible-findings-requests-to-live-ink.md#requests-4)).
+- `cancelled` is terminal. Checked by: nothing.
 - A `shown` reply stays `shown` after a clear. Checked by: `ScreenshotRequestsClearingTests.testAClearedRequestWhoseAnswerLiveInkDrewStaysDrawnAndIsPrunedAfterAWeek`.
 
 **Late and concurrent answers**
@@ -161,7 +161,7 @@ Turns accepted replies into cards, one at a time. The app drives it from `accept
 | reserve | `reserved` and `destination` | `load` re-queues it; `publishCard` skips the reserve |
 | PNG copy | hidden PNG in the watch folder | rewritten atomically, same bytes |
 | `installDrawing` | drawing at the destination's key | `Drawings.installReply` reuses a complete checkpoint (`Drawings.swift`) |
-| `commit` writes `published`, before `Agent.record` | published | card exists without agent badge or title ([requests-8](plausible-findings-requests-to-live-ink.md#requests-8)) |
+| `commit` writes `published`, before `Agent.record` | published | card exists without agent badge or title |
 | `callbacks.present` | published | the watcher already lists the file |
 
 **Invariants**
@@ -174,6 +174,6 @@ Turns accepted replies into cards, one at a time. The app drives it from `accept
 **Late and concurrent answers**
 
 - Clear during `installDrawing`: `stillReserved` stops the import; an install failure after a clear is not reported as a failure.
-- A live ink answer whose capture fails after a clear: the nil branch republishes a stale copy ([requests-4](plausible-findings-requests-to-live-ink.md#requests-4)).
+- A live ink answer whose capture fails after a clear: the nil branch republishes a stale copy.
 - Watch folder gone: the reply fails `destination-changed`.
 - `importNext` for a request cleared before the import began: skipped.
