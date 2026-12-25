@@ -95,9 +95,7 @@ Turning Claude Code on, in setup or the Agents tab, also adds the permission tha
 drawings (`ClaudeReadRule`), and turning it off removes it. When that fails, only the log says why:
 `AppDelegate.turnOnAgents`, `AppDelegate.removeAgentPlugin` and `SetupWindow.swift` drop the reason
 that `ClaudeReadRule.apply` returns. The permission's own switch in the Agents tab does show it.
-`ClaudeReadRule.read` also takes a settings.json it cannot open for a missing one, so adding the
-rule can replace the person's settings with the rule alone. The fix: treat only a missing file as
-empty settings, and show the reason under the agent's switch.
+The fix: show the reason under the agent's switch.
 
 ### Apple's original values after a crash and a deleted settings.json (raised 2026-09-30)
 
