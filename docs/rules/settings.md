@@ -52,6 +52,9 @@
   succeeds (`SettingsSync.lastWriteFailed`), the General tab says Settings not saved, above the
   launch's notice when there is one, since each says something the other does not. It comes and
   goes with the window's notice spring.
+  Only a missing file reads as a first launch. A file that is there but cannot be read is left
+  alone: the launch runs on defaults, read-only, with `[settings] error settings-unreadable` and a
+  notice, and keeps the login item as macOS has it.
   A file that does not parse is moved to `settings.json.invalid` and replaced with defaults; bad
   numbers are clamped in memory and logged as `[settings] warning clamped`. `appleOriginal` records
   Apple's screencapture values before Vignette changed them; `open -g vignette://restore-apple-defaults`

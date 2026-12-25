@@ -96,6 +96,21 @@ final class SettingsTests: XCTestCase {
     }
 
     @MainActor
+    func testAFileThatCannotBeReadIsLeftAloneAndTheLaunchIsReadOnly() throws {
+        let kept = #"{"recentCount": 7}"#
+        try write(kept)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        let boot = Settings.bootstrap(at: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), kept)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.appendingPathExtension("invalid").path))
+        XCTAssertTrue(boot.readOnly)
+        XCTAssertNil(boot.written)
+        XCTAssertNotNil(boot.notice)
+        XCTAssertTrue(boot.log.contains { $0.hasPrefix("error settings-unreadable") })
+    }
+
+    @MainActor
     func testMissingFileIsCreatedWithAppleOriginal() throws {
         let boot = Settings.bootstrap(at: file)
         XCTAssertNotNil(boot.data.appleOriginal)

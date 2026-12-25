@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The warnings at the top of the Settings window's General tab: a settings.json this launch could
-/// not parse or create, or a write that failed. Only a person who edits the file by hand, whose
+/// not read, parse or create, or a write that failed. Only a person who edits the file by hand, whose
 /// `~/.config` another tool owns, or whose disk refuses the write meets these, and this window is
 /// where they look. Both can be true after a launch that set a bad file aside; each says something
 /// the other does not.
