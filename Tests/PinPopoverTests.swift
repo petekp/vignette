@@ -87,6 +87,47 @@ final class PinPopoverTests: XCTestCase {
         XCTAssertTrue(isClearOfTheFade(row, in: popover.column))
     }
 
+    func testAPressOrAScrollOverAShortenedCommentIsForWhatIsUnderIt() throws {
+        let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 10, y: 10)), comments: (0..<40).map { Pin.Comment(text: "Comment \($0)") })
+        let popover = PinPopover(pin: pin, composer: EditorCore.Composer(pin: pin.id, draft: "", takesKeys: false),
+                                 live: PinLiveComments(), send: { _ in }, zoom: { _ in })
+        let host = NSWindow(contentRect: NSRect(x: 100, y: 60, width: 1200, height: 760), styleMask: .borderless, backing: .buffered, defer: false)
+        host.isReleasedWhenClosed = false
+        let view = FlippedView()
+        host.contentView = view
+        defer { host.close() }
+        func around(toolbarHeight: CGFloat) -> PinPopoverPlace.Surroundings {
+            .init(screen: view.bounds, frame: view.bounds, teardrop: CGRect(x: 1100, y: 466, width: 34, height: 34), orientation: .upRight,
+                  pin: CGPoint(x: 1100, y: 500), blocks: [CGRect(x: 0, y: 0, width: 1200, height: toolbarHeight)])
+        }
+        let panel = popover.window.panel
+        var pointer = CGPoint.zero
+        panel.pointer = { pointer }
+        popover.window.animates = false
+        popover.open(around(toolbarHeight: 100), over: view)
+        defer { popover.close() }
+        XCTAssertGreaterThan(popover.column.cutTop, 0)
+        let moved = try XCTUnwrap(NSEvent.mouseEvent(with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                                                     context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
+        func passes(at point: CGPoint) -> Bool {
+            pointer = point
+            panel.mouseMoved(with: moved)
+            return panel.ignoresMouseEvents
+        }
+        let frame = panel.frame, bodyTop = frame.maxY - popover.column.cutTop
+        for x in stride(from: frame.minX + 40, through: frame.maxX - 40, by: 20) {
+            for y in stride(from: bodyTop + 1, to: frame.maxY, by: 9) { XCTAssertTrue(passes(at: CGPoint(x: x, y: y)), "over it at \(x), \(y)") }
+            for y in stride(from: frame.minY + 1, to: bodyTop, by: 9) { XCTAssertFalse(passes(at: CGPoint(x: x, y: y)), "on it at \(x), \(y)") }
+        }
+        XCTAssertFalse(passes(at: CGPoint(x: frame.midX, y: frame.maxY + 10)), "past the panel")
+
+        XCTAssertFalse(passes(at: CGPoint(x: frame.midX, y: bodyTop - 10)))
+        popover.window.follow(around(toolbarHeight: 320), slides: false)
+        XCTAssertTrue(panel.ignoresMouseEvents, "it got shorter under a still pointer")
+        popover.window.follow(around(toolbarHeight: 100), slides: false)
+        XCTAssertFalse(panel.ignoresMouseEvents, "it grew back under it")
+    }
+
     private func isClearOfTheFade(_ view: NSView, in column: PinPopoverColumn) -> Bool {
         let shown = view.convert(view.bounds, to: nil)
         return column.shows(CGPoint(x: shown.midX, y: shown.maxY + PinPopoverColumn.fadeHeight))

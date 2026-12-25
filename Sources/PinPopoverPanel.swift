@@ -16,6 +16,9 @@ final class PinPopoverPanel: NSPanel {
     /// place: AppKit draws every label in a view again when what clips it changes size, and a layer's mask clips nothing for AppKit.
     private let shownPart = CALayer()
     private weak var held: NSView?
+    /// Where the pointer is on the screen.
+    var pointer: () -> CGPoint = { NSEvent.mouseLocation }
+    private var pointerWatch: [Any] = []
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -37,10 +40,39 @@ final class PinPopoverPanel: NSPanel {
         shownPart.actions = ["bounds": NSNull(), "position": NSNull(), "cornerRadius": NSNull()]
         body.layer?.mask = shownPart
         glass.addSubview(body)
+        glass.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         contentView = glass
     }
 
-    /// `ignoresMouseEvents` stays unset while it is open: set either way, the panel would take presses on its clear corners.
+    // MARK: Its clear part
+
+    /// While it is shown, a press or a scroll on its clear part goes to what is under it, on every macOS: the panel
+    /// ignores the mouse while the pointer is there. macOS alone may give a window what falls on its clear pixels.
+    func watchPointer() {
+        guard pointerWatch.isEmpty else { return }
+        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseUp, .rightMouseUp, .otherMouseUp]
+        let heard: () -> Void = { [weak self] in MainActor.assumeIsolated { self?.passMouseOnClearPart() } }
+        // While it ignores the mouse, only the windows under it hear the pointer.
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { _ in heard() }) { pointerWatch.append(global) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: events, handler: { heard(); return $0 }) { pointerWatch.append(local) }
+        passMouseOnClearPart()
+    }
+
+    func stopWatchingPointer() {
+        pointerWatch.forEach(NSEvent.removeMonitor)
+        pointerWatch = []
+    }
+
+    override func mouseEntered(with event: NSEvent) { passMouseOnClearPart() }
+    override func mouseMoved(with event: NSEvent) { passMouseOnClearPart() }
+
+    private func passMouseOnClearPart() {
+        // A drag goes on where it began.
+        guard !pointerWatch.isEmpty, NSEvent.pressedMouseButtons == 0, let drawn else { return }
+        let point = pointer(), isOnClearPart = drawn.frame.contains(point) && !drawn.covers(point)
+        if ignoresMouseEvents != isOnClearPart { ignoresMouseEvents = isOnClearPart }
+    }
+
     override func sendEvent(_ event: NSEvent) {
         let isPress = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
         if takesKeys || !isPress { super.sendEvent(event) }
@@ -107,6 +139,12 @@ final class PinPopoverPanel: NSPanel {
             let frame = frame, outline = outline.frame(tip: tip)
             return CGPoint(x: outline.minX - frame.minX, y: frame.maxY - outline.maxY)
         }
+
+        /// Whether `point`, on the screen, is on the body or its arrow.
+        func covers(_ point: CGPoint) -> Bool {
+            let shown = outline.frame(tip: tip)
+            return shown.contains(point) && outline.path.contains(CGPoint(x: point.x - shown.minX, y: shown.maxY - point.y))
+        }
     }
 
     private var drawn: Drawn?
@@ -118,6 +156,7 @@ final class PinPopoverPanel: NSPanel {
         let corner = next.corner, content = next.content
         let reshaped = next.outline != drawn?.outline || corner != drawn?.corner || content != drawn?.content
         drawn = next
+        defer { passMouseOnClearPart() }
         guard reshaped else {
             setFrameOrigin(frame.origin)
             return
