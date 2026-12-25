@@ -16,7 +16,7 @@ extension SessionMenu {
         let words = searchWords(in: query)
         let found = menu.everyone.compactMap { group -> Group? in
             let rows = group.rows.filter { row in
-                let text = fold([row.title, row.details, stateToo ? badge(of: row) : nil, row.destination == nil ? nil : group.header].compactMap { $0 }.joined(separator: " "))
+                let text = menu.folded.text(of: row, under: group.header, stateToo: stateToo)
                 return words.allSatisfy { text.contains($0) }
             }
             guard !rows.isEmpty else { return nil }
@@ -25,7 +25,7 @@ extension SessionMenu {
         }
         /// How far down a row belongs: whether it starts a session, then whether the query names it.
         func match(_ row: Row) -> Int {
-            (row.startsSession ? 2 : 0) + (names(row, query) ? 0 : 1)
+            (row.startsSession ? 2 : 0) + (menu.folded.titles(of: row).first == words ? 0 : 1)
         }
         func order(_ group: Group) -> (Int, Int) {
             group.rows.map { (match($0), menu.rank[$0.id] ?? .max) }.min { $0 < $1 } ?? (.max, .max)
@@ -60,18 +60,22 @@ extension SessionMenu {
     /// The longest title that `query` starts with at its first character, or nil when it starts with
     /// none. A space or a line break follows the title, or nothing does. A row that starts a session has no title of its own.
     static func leadingTitle(of query: String, in menu: Menu) -> LeadingTitle? {
+        menu.folded.leadingTitle(of: query) { findLeadingTitle(of: query, in: menu) }
+    }
+
+    private static func findLeadingTitle(of query: String, in menu: Menu) -> LeadingTitle? {
         let typed = wordsAsTyped(in: query), folded = typed.map { fold(String($0)) }
         guard typed.first?.startIndex == query.startIndex else { return nil }
         let everyone = menu.everyone.flatMap(\.rows)
-        let whole = everyone.filter { !$0.startsSession }.flatMap(titles(of:)).filter { title in
+        let whole = everyone.filter { !$0.startsSession }.flatMap(menu.folded.titles).filter { title in
             guard !title.isEmpty, folded.starts(with: title) else { return false }
             let end = typed[title.count - 1].endIndex
             return end == query.endIndex || query[end].isWhitespace
         }
         guard let title = whole.max(by: { $0.count < $1.count }) else { return nil }
         let rows = matching(title.joined(separator: " "), in: menu, stateToo: false).flatMap(\.rows)
-            .filter { !$0.startsSession && titles(of: $0).contains(title) }
-        let mayGoOn = everyone.flatMap(titles(of:)).contains { longer in
+            .filter { !$0.startsSession && menu.folded.titles(of: $0).contains(title) }
+        let mayGoOn = everyone.flatMap(menu.folded.titles).contains { longer in
             longer.count > title.count && longer.count >= folded.count && longer.starts(with: folded.dropLast())
                 && longer[folded.count - 1].hasPrefix(folded[folded.count - 1])
         }
@@ -94,5 +98,44 @@ extension SessionMenu {
 
     private static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+
+    /// The words of a menu's rows as search compares them, folded when first searched and kept with the menu: every
+    /// letter typed compares them all.
+    final class FoldedWords: Equatable {
+        private struct TextKey: Hashable {
+            let id: String
+            let stateToo: Bool
+        }
+        private var titles: [String: [[String]]] = [:]
+        private var texts: [TextKey: String] = [:]
+        private var leading: (query: String, title: LeadingTitle?)?
+
+        /// It says nothing that the menu's rows do not.
+        static func == (_: FoldedWords, _: FoldedWords) -> Bool { true }
+
+        func titles(of row: Row) -> [[String]] {
+            if let kept = titles[row.id] { return kept }
+            let found = SessionMenu.titles(of: row)
+            titles[row.id] = found
+            return found
+        }
+
+        func text(of row: Row, under header: String, stateToo: Bool) -> String {
+            let key = TextKey(id: row.id, stateToo: stateToo)
+            if let kept = texts[key] { return kept }
+            let words = [row.title, row.details, stateToo ? badge(of: row) : nil, row.destination == nil ? nil : header]
+            let text = fold(words.compactMap { $0 }.joined(separator: " "))
+            texts[key] = text
+            return text
+        }
+
+        /// The answer for the last query is kept, since one key asks more than once.
+        func leadingTitle(of query: String, find: () -> LeadingTitle?) -> LeadingTitle? {
+            if let leading, leading.query == query { return leading.title }
+            let title = find()
+            leading = (query, title)
+            return title
+        }
     }
 }

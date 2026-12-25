@@ -74,6 +74,7 @@ enum SessionMenu {
         /// Each session's place in the order the menu shows it, from 0, by id: the top rows as they
         /// stand, then the rest of `everyone`. What search orders its groups by.
         let rank: [String: Int]
+        let folded = FoldedWords()
         /// The rows from top to bottom, which is also live ink's Tab order after the responder.
         var topRows: [Row] { top.flatMap(\.rows) }
     }
