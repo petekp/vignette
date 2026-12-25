@@ -22,7 +22,8 @@ extension ScreenshotRequests {
         /// capture that window and the reply is published on the request's own picture instead.
         var presentLive: (Record, LiveAnswer, @escaping ([Int]?) -> Void) -> Void = { _, _, done in done(nil) }
         var watchFolder: () -> URL = { FileManager.default.temporaryDirectory }
-        /// What the client answered for a request, which the card that was sent shows.
+        /// What the client answered for a request, or why its line never went, which the card that was
+        /// sent shows. Never called before `send` has returned the request's record.
         var delivered: (Record, SubmissionOutcome) -> Void = { _, _ in }
         /// A reply to this request was accepted and could not be made a card, which the card that
         /// was sent shows, since there is no card of the reply's own to show it on. The reason is

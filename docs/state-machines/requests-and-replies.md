@@ -102,7 +102,7 @@ Three tables that must agree about one send: which card it was sent from, which 
 
 **Invariants**
 
-- `delivered` finds its `sentShots` entry because the client answer always hops through `DispatchQueue.main.async` (`ScreenshotRequests.swift`). Checked by: the hop. With no grace, a missing client or a failed write in `handOver` runs `finishSubmission` inside `send` before the entry is set, so the card never hears that the send failed. The app registers all three clients (`AppDelegate+Connections.swift`), so there only the failed write reaches it.
+- `delivered` finds its `sentShots` entry because `submit` (`ScreenshotRequests.swift`) calls it through `DispatchQueue.main.async`, after `send` has returned. A line that never went is recorded as failed at once, inside `send`. Checked by: `ScreenshotRequestsHandOverTests.testASendThatFailsAtOnceIsReportedAfterSendReturns`.
 
 ### Reply.Stage (explicit)
 
