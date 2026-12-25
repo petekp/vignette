@@ -12,4 +12,4 @@ no Codex engine has open is stored by Codex and reported as queued.
 - Endpoints written by hand in settings, `--remote`, and a control socket. Removed once the local
   listing answered for every session, since nothing needed them after that.
 
-Sources: `docs/codex-discovery-2026-09-21.md`, commit 5229766.
+Sources: commit 5229766.

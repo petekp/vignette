@@ -1,10 +1,10 @@
 #include "InkGelLight.h"
 
-// The person's live ink as adaptive ice (docs/live-ink-gel-2026-10-12.md): one soft rod lit from the
+// The person's live ink as adaptive ice: one soft rod lit from the
 // top left. Over dark content it is luminous ice, a white core falling to a cool blue. Over light
 // content a deep blue sheath grows in from its edge, so it keeps its contrast on any window.
 //
-// A mark is drawn in two passes (docs/live-ink-one-material-2026-10-13.md). The field pass writes, for
+// A mark is drawn in two passes. The field pass writes, for
 // every pixel near the mark, its signed distance to the mark's edge: each segment of the line as a
 // capsule, the arrowhead as a rounded triangle, and the depth test keeps the nearest, so the line, its
 // joins and its head are one shape. The light pass lights that shape as one surface, and draws its

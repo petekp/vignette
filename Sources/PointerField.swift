@@ -28,8 +28,8 @@ final class GPUTimes: @unchecked Sendable {
     }
 }
 
-/// Live ink's pointer field (docs/live-ink-cursor-2026-10-10.md): the lamp round the pointer while
-/// the chord is held (docs/live-ink-pointer-variants-2026-10-10.md). A Metal shader draws it into a
+/// Live ink's pointer field: the lamp round the pointer while
+/// the chord is held. A Metal shader draws it into a
 /// layer of its own. The lamp does not bend what is under it, so the field reads no picture of the
 /// screen.
 ///

@@ -19,8 +19,8 @@
   (`kMDItemScreenCaptureGlobalRect`, `kMDItemScreenCaptureType`), set before the file takes its
   final name, and Vignette takes it from there first (`CaptureRect.recorded`). It is used only when
   the file was created in the last 10 s and the rect fits its pixels, since a copy by Finder,
-  `copyItem` or `ditto` keeps the metadata and its creation date (`cp` gives a new date). On one Mac macOS stopped writing it for weeks
-  (`docs/capture-origin-spike-2026-10-03.md`), so the poll below stays as the fallback. The capture
+  `copyItem` or `ditto` keeps the metadata and its creation date (`cp` gives a new date). On one Mac macOS stopped writing it for weeks,
+  so the poll below stays as the fallback. The capture
   overlay keeps its drag from every other app's event monitors. The button's state still reads, so ⌘ and ⇧ held
   together, seen by a `flagsChanged` monitor, start a 30 Hz poll of `NSEvent.pressedMouseButtons`
   and the pointer for 15 s. None of this needs a permission. `CaptureRect.locate` is the pure part.
@@ -33,7 +33,7 @@
   beneath. `ThumbnailController.annotate(_:from:)` waits for the screen-size decode before the run
   starts: a new capture has no picture cached, and a flight with none is invisible in that look, so
   it travelled unseen and appeared part way along. `[origin]` lines say what was found, and `[annotate] from capture` says the flight used
-  it. `docs/capture-origin-spike-2026-10-03.md` has the measurements, and the `capture_origin`
+  it. The `capture_origin`
   scenario drives it with `screencapture -i`. Once the rect is found, `CaptureOrigin` also reads
   which apps' windows the capture showed (`CaptureRect.owners`) and keeps them for Send, which
   takes them once for that file within 30 s (`windows(of:)`, `docs/rules/send-start.md`).
@@ -71,7 +71,7 @@
   `ScreenshotKey(asGiven:)` reads back a key that was stored, and names a file outside the folder
   for a debug-mode command. Every store that keeps something about
   a screenshot takes a key, and the drawing's file name is the SHA-256 of the key's path
-  (`docs/screenshot-key-2026-10-17.md`, `docs/adr/0019-a-screenshot-is-its-watch-folder-key.md`).
+  (`docs/adr/0019-a-screenshot-is-its-watch-folder-key.md`).
   The same listing asks for each file's inode and size. A name that left the index and a name that
   entered it, with one inode, size and modification date between them, are one file renamed
   (`ScreenshotWatcher.renames`, `onRenamed`): its card, drawing, selection, queued place, notices
@@ -124,7 +124,6 @@
   its card. `recentShots` answers empty with no watcher, so nothing reads the folder before then.
   project.yml gives macOS's folder prompt its explanation
   (`NSDesktopFolderUsageDescription` and the Documents and Downloads keys).
-  `docs/install-2026-09-24.md` has the measurements.
 - With Copy on Capture on, the watcher prepares the original image bytes as it checks the file.
   It hands those bytes to the main thread only if the file identity still matches.
   The main thread decides whether to copy the file. Copying puts the image's own bytes on the
@@ -141,8 +140,11 @@
   iCloud's thumbnail from Quick Look, which does not download (`Thumbnailer.loadCard`). A
   placeholder screenshot is downloaded in the background (`Thumbnailer.download`), because the
   editor reads the file on the main thread when it opens; a recording is not downloaded, and its
-  badge shows no length. `docs/icloud-files-2026-09-25.md` has the measurements and what still
-  reads on the main thread.
+  badge shows no length. Two things wait on the main thread for a
+  placeholder's download: opening it in the editor before the background download ends
+  (`PixelSize(imageAt:)`), and Copy or Stitch of a placeholder with a stored drawing
+  (`Drawings.current`). Copy also waits when the first card is a placeholder with no drawing
+  (`Clipboard.copy`).
 - A screen recording is a `Screenshot` whose `kind` is `.recording`, read from the `.mov`
   extension alone (`Screenshot.recordingExtensions`). Its card shows the first frame, decoded on
   the thumbnail queue (`Thumbnailer.posterFrame`, about 90 ms), and a badge with its length. Each
@@ -155,4 +157,3 @@
   so `annotateOnCapture`, the hold, and Draw on Newest Screenshot pass over it. Copy puts a recording
   on the pasteboard as its file URL and path, never its frames. Stitch takes its first frame, which
   is what its card shows (`Thumbnailer.posterFrame`, off the main thread).
-  `docs/replacing-apple-capture-2026-09-22.md` has the measurements.

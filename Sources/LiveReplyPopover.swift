@@ -8,7 +8,7 @@ extension Notification.Name {
 /// A reply shown as a popover from a view of the overlay it is drawn on. It holds only words: its
 /// window lets every click through, as a note on the overlay does, and the answer's × and actions
 /// are panels of their own, children of its window (`carry`). A button inside it would take the person's keys on
-/// macOS 15 (docs/live-ink-look-2026-10-07.md, plan step 6).
+/// macOS 15.
 @MainActor
 final class ReplyPopover {
     private let hanging = HangingPopover()

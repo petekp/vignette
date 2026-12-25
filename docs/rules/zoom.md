@@ -38,8 +38,7 @@
   lift; a key or a mouse wheel's notch stops at the fit. Zoom's springs are in code rather than the
   tweaks, but the motion scale still shortens them. `Sources/Zoom.swift` is the geometry. Its
   comments, and those on `AnnotatorZoom.aimFrame`, `aimPan` and `Tween`, say how the spring, the
-  anchors and the edge pull work, and `docs/zoom-input-2026-09-19.md` has the measurements behind
-  the anchor. `docs/annotator-zoom-2026-10-01.md` has the design of `AnnotatorZoom`.
+  anchors and the edge pull work.
 
   One process draws the frame and the picture, so a zoom step is one commit. `moveFrame` is the only
   place the frame's rect is set. In one run loop turn it sets the frame from `Zoom.frame` and the

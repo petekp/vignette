@@ -4,8 +4,7 @@ import SwiftUI
 
 /// How the person's hand drew a mark: the stroke's width at each of its points, wider where the hand
 /// slowed, and where each point sits on the shape the stroke became. The mark keeps both, so an
-/// ellipse or an arrow still looks drawn by hand and starts and ends where the hand did
-/// (docs/live-ink-look-2026-10-07.md).
+/// ellipse or an arrow still looks drawn by hand and starts and ends where the hand did.
 struct InkHand: Equatable {
     /// A stroke's centre line and its width at each point, a multiple of the mark's stroke width.
     struct Stroke: Equatable {
@@ -338,9 +337,9 @@ struct InkHand: Equatable {
     private static let rectangleCorner: CGFloat = 4
 }
 
-/// The person's ink: a rod of opal gel whose width follows the hand, drawn by `InkGel` into a Metal
-/// layer, with a glow under it. Its light and film drift on `InkClock`'s time, so it looks alive
-/// while it is on the screen (docs/live-ink-gel-2026-10-12.md).
+/// The person's ink: a rod of adaptive ice whose width follows the hand, drawn by `InkGel` into a Metal
+/// layer, with a glow under it. Its light and shimmer drift on `InkClock`'s time, so it looks alive
+/// while it is on the screen.
 @MainActor
 final class InkMarkLayer: CALayer, GelLayer {
     private let gel = CAMetalLayer()

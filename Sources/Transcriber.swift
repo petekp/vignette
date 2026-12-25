@@ -10,8 +10,7 @@ struct SpokenWord: Equatable, Sendable {
 }
 
 /// Turns audio into timed words, on the Mac. Each speech engine conforms to this, so one can
-/// replace another; the audio comes from outside, from the microphone or a file
-/// (`docs/live-ink-speech-input-2026-10-06.md`).
+/// replace another; the audio comes from outside, from the microphone or a file.
 ///
 /// `append` is called on the audio thread. `onWords` is called on the main thread.
 protocol Transcriber: AnyObject, Sendable {

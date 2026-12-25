@@ -1,7 +1,6 @@
 import AppKit
 
 // `vignette://show`: an agent points the person at screenshots they already have.
-// `docs/agent-single-out-api-2026-11-25.md` is the design.
 
 extension ThumbnailController {
     /// One `show` call, every file checked.

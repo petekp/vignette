@@ -20,8 +20,7 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   has words. A follow-up puts its words in as the question and empties the answer. The conversation
   is the note's width, 300 pt, or as wide as its buttons. It has no backing: it keeps the note's
   translucency. Its words take the glass's vibrancy, as the question's label does, so over a dark
-  window they stay darker than the greyed question (`docs/live-ink-conversation-2026-10-17.md` has
-  the contrast). `Mark.quote` keeps the question and `Mark.answerer` the row's name, which for a
+  window they stay darker than the greyed question. Drawn without vibrancy, they came out lighter than it. `Mark.quote` keeps the question and `Mark.answerer` the row's name, which for a
   session is the title the note's target showed; neither is written to a file. Beside its ink, as
   on any side edge, AppKit keeps the body centred on its arrow, so a conversation that grows
   downwards also rises. A whole
@@ -39,8 +38,7 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   Esc clears it. Its window lets every click through, as a note on the overlay does. The answer's
   × and actions are panels of their own, child windows of the popover's window
   (`ReplyPopover.carry`), so they take its layer: a window raised over the answer covers them, and
-  they move with it. On macOS 15 a button inside the popover took the person's keys from their app
-  (`docs/live-ink-look-2026-10-07.md`, step 6). The buttons are the answer's actions, then Reply,
+  they move with it. On macOS 15 a button inside the popover took the person's keys from their app. The buttons are the answer's actions, then Reply,
   as AppKit's push buttons (`LiveAnswerActions`). macOS draws them as it draws controls in an app
   that is not frontmost, which Vignette never is while an answer shows, so none is filled with the
   accent colour. The reply is never narrower than the row, or than the field with Cancel (`ReplyContent.size`'s

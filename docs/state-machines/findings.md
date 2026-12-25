@@ -255,8 +255,7 @@ Line references are to commit 358d988 unless a finding says otherwise. Those in 
 <a id="setup-1"></a>
 #### setup-1: A plugin switched off comes back at the next launch when the old skill is a link
 
-- **Sequence**: the person kept the skill from before the plugin as a link, as Pete does
-  (`docs/claude-code-without-herdr-2026-09-27.md:415-416`). They turn the plugin off with the Agents
+- **Sequence**: the person kept the skill from before the plugin as a link, as Pete does. They turn the plugin off with the Agents
   tab's switch, then Vignette launches again.
 - **Trace**: the switch runs `plugin remove`, so `isInstalled` reads false at launch. The launch
   installed wherever an old skill was, folder or link. A link is never

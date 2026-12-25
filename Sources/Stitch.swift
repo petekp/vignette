@@ -3,7 +3,7 @@ import ImageIO
 
 /// Composes several screenshots into one image with numbered badges, in the order given: the first
 /// is at the top left and wears badge 1. The composition is aimed at the model that will read it,
-/// which resizes an image before it looks: `docs/stitch-2026-09-17.md` has the rules and why.
+/// which resizes an image before it looks.
 enum Stitch {
     /// A screenshot to stitch, and its drawing, which is drawn into the stitch over it.
     struct Piece {

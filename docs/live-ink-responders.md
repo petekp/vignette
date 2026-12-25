@@ -54,7 +54,8 @@ why Codex answers too. `docs/live-ink.md` has the rest of live ink's rules, and
 - The process stops before any screen content is sent unless its `init` line lists no tool but
   `StructuredOutput` and no MCP server. An `init` line that never comes before the warm-up's result,
   or lists no tools at all, stops it too, since it proves nothing. Its warm-up ask ($0.001 to $0.01) checks that line and
-  caches the prompt. `docs/live-ink-ask-cost-2026-10-06.md` has what an ask costs and why.
+  caches the prompt. The check needs an ask: `claude` prints its `init` line only once a message arrives, and its answer to an `initialize` control request lists no tools (measured on Claude Code 2.1.358). An ask costs about 1 to 4 cents at API prices (measured 2026-10-06). Most of that
+  is a new screen being written into the prompt cache, so a follow-up that sends no picture costs less.
 - It runs on Claude's 5-minute prompt cache (`CLAUDE_CODE_PROMPT_CACHE_TTL=5m`). An ask after the
   cache ends would write the whole conversation again, so the process stops 4.5 minutes after its
   last request (`LiveResponder.idleLimit`). It also stops when the screen is cleared or live ink is

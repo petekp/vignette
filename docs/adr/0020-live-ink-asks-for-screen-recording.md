@@ -17,5 +17,3 @@ and macOS asks again about once a month, so some people will turn the permission
 
 - Accessibility and Vision without a capture: Vision needs pixels, and Accessibility alone is too thin.
 - Freezing the screen when the chord goes down, which needs the same permission.
-
-Sources: docs/live-ink-integration-2026-10-04.md (decision 4), docs/live-ink-step2-spike-2026-10-04.md.

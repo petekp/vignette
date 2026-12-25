@@ -4,7 +4,7 @@ import QuartzCore
 /// An agent's rectangle, ellipse or arrow on the live screen, drawn as light rather than ink: a core
 /// brightest along its middle, a bloom round it, and while it draws itself on, a glint at its head.
 /// After drawing on, the bloom settles. The person's marks are gel, so the
-/// material says who drew a mark as well as the colour does (docs/live-ink-look-2026-10-07.md).
+/// material says who drew a mark as well as the colour does.
 ///
 /// Light cannot be added to the screen behind the overlay, so over a light window the light turns
 /// round: the core darkens towards its edges and the bloom tints what is behind it.

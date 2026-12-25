@@ -4,12 +4,12 @@ import Metal
 import QuartzCore
 import ScreenCaptureKit
 
-/// Draws the person's live ink as adaptive ice (`InkGel.metal`, docs/live-ink-gel-2026-10-12.md): one
+/// Draws the person's live ink as adaptive ice (`InkGel.metal`): one
 /// soft rod whose width follows the hand, its colour turning from luminous ice to deep blue with what
 /// is behind it (`InkBackdrop`). A mark is laid out as capsules, one a segment of its line, and its
 /// head as a rounded polygon. The field pass keeps each pixel's distance to the nearest, so the line,
 /// its joins and its head are one shape, and the light pass lights that shape as one surface, with
-/// its glow and its shadow (docs/live-ink-one-material-2026-10-13.md).
+/// its glow and its shadow.
 @MainActor
 enum InkGel {
     static let metal: (device: MTLDevice, queue: MTLCommandQueue, field: MTLRenderPipelineState, nearest: MTLDepthStencilState,

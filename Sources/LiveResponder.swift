@@ -2,7 +2,7 @@ import Foundation
 
 /// The agent that answers live ink: one process Vignette keeps running for a conversation, on the
 /// person's own sign-in, with none of their customisations and no tools
-/// (docs/live-ink-integration-2026-10-04.md, "The responder"). A `ResponderDriver` runs one agent
+/// (docs/live-ink-responders.md). A `ResponderDriver` runs one agent
 /// client's process: `ClaudeDriver` runs `claude -p`, and `CodexDriver` runs Codex's app-server.
 /// This is the rest, the same for both: one ask at a time, the time limits, the idle stop and the
 /// conversation's length.
@@ -77,7 +77,7 @@ final class LiveResponder {
     /// ask that begins just before the stop still reaches the cache in time.
     static let idleLimit: TimeInterval = 4.5 * 60
     /// A conversation grows by up to about 7,000 tokens a screen, for two pictures and a terminal's
-    /// text (docs/live-ink-ask-cost-2026-10-06.md); past this many asks the next one starts a new
+    /// text; past this many asks the next one starts a new
     /// process.
     static let conversationLimit = 12
 

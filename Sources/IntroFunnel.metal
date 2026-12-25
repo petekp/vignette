@@ -2,8 +2,8 @@
 #include <SwiftUI/SwiftUI_Metal.h>
 using namespace metal;
 
-// The picture pouring into a rect: setup's window into the menu bar icon
-// (docs/intro-funnel-2026-09-30.md), and a dropped card into the point it was dropped on. All lengths
+// The picture pouring into a rect: setup's window into the menu bar icon,
+// and a dropped card into the point it was dropped on. All lengths
 // are in the view's points, y down. A row `v` of the picture runs from 0 at its top edge to 1 at its
 // bottom. The row that meets the target's leads (`lead`): the top edge for the menu bar, which is
 // always above the window, and the rows at the point for a drop inside the card, the rest following
@@ -90,7 +90,7 @@ static float edgeDistance(float2 p, Shape shape, float cardRadius, float corner,
 // picture across the stretch a squeezed pixel covers, so squeezed text softens instead of breaking
 // up. `rim` lights the bent edges. `shadow` is the window's shadow as (opacity, spread, drop), all
 // but the opacity in points; the window server's is a soft edge, so it is drawn from the distance
-// to the shape rather than by SwiftUI, whose shadow did not draw under this effect (take 17).
+// to the shape rather than by SwiftUI, whose shadow did not draw under this effect.
 // `pixel` is a device pixel in points, the width over which an edge fades.
 [[ stitchable ]] half4 funnel(float2 position, SwiftUI::Layer layer, float4 card, float4 icon, float t,
                               float strength, float smoothing, float corner, float cardRadius, float smear,

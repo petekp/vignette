@@ -2,13 +2,13 @@ import AppKit
 import ScreenCaptureKit
 import Vision
 
-/// What an ask sends about the screen (docs/live-ink-integration-2026-10-04.md, "The packet"): a
+/// What an ask sends about the screen: a
 /// capture of the whole window under the new pins with the pins drawn in, the window's text lines from
 /// Vision with ids a mark can name, the pins with their places and words, and where it is.
 ///
 /// The text is read from the capture before the pins are drawn in, since a mark across a line garbled
 /// what Vision read of it. Accurate recognition only: the fast level read code as `swif t` and
-/// `rnarkz` (docs/live-ink-step2-spike-2026-10-04.md).
+/// `rnarkz`.
 struct LivePacket: @unchecked Sendable {
     /// One line of the window's text, with the box it was read in.
     struct Line {
@@ -124,8 +124,7 @@ struct LivePacket: @unchecked Sendable {
     /// The longest text line a packet keeps, in characters.
     static let maxLineLength = 200
     /// The most an ask sends of the window's text, in characters of `textLines`, the lines nearest its
-    /// ink: about half of a terminal's, whose text cost more than the pictures
-    /// (docs/live-ink-ask-cost-2026-10-06.md).
+    /// ink: about half of a terminal's, whose text cost more than the pictures.
     static let sentCharacters = 4_500
 
     /// The window under `point`, in global top-left points, captured and read, or the window `id`
@@ -372,7 +371,7 @@ struct LivePacket: @unchecked Sendable {
 
     /// `lines` for an ask, one per line: the line's id, its box in thousandths of the picture, then
     /// its words, as `t2 12 34 640 14 error: …`. As JSON the same lines cost the reader nearly twice
-    /// the tokens (docs/live-ink-ask-cost-2026-10-06.md). Nil for no lines.
+    /// the tokens. Nil for no lines.
     static func textLines(_ lines: [Line]) -> String? {
         lines.isEmpty ? nil : lines.map(textLine).joined(separator: "\n")
     }

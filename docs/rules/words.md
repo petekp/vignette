@@ -8,10 +8,9 @@ How Vignette tells a person what happened, how it speaks, and which words it use
   on the card, and a card that is not on screen comes up as the lone
   thumbnail to say it. A card says one of these at a time, the newest winning, and a send waiting
   for its answer still gets it after a newer notice took the card, so a failure is never lost
-  (`CardNotices`, `docs/card-notices-2026-10-02.md`). A paste the editor cannot take beeps. A settings.json that did not parse, or
+  (`CardNotices`). A paste the editor cannot take beeps. A settings.json that did not parse, or
   a settings write that failed, is a warning at the top of the Settings window's General tab. A command from a script answers in
   the log.
-  `docs/no-toasts-2026-09-30.md` has what each toast became.
 - `docs/voice.md` is how Vignette speaks: clear, short and humble, pointing to what can happen
   next. It has the rules and every message written to them, the Settings switches' in `docs/voice-settings.md`. A new or changed message follows it
   and is added there.

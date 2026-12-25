@@ -63,15 +63,15 @@
   `SetupWindowController.Callbacks`. A run records nothing. Allow… on a simulated permission flips
   the lab's value a second later instead of asking macOS, and closing plays the intro but writes no
   setting, login item or plugin.
-  `docs/settings-polish-2026-09-25.md` has the design and its reasons. Closing the window is where
+  Closing the window is where
   the menu bar icon is introduced (`MenuBarIntro`), since otherwise it appears in a busy bar with
   nothing pointing at it: a picture of the window covers it, the window closes, and the picture
   pours into the icon, row by row, as macOS's genie pours a window into the Dock: the top edge leads,
   each row narrows to the icon's width ahead of its travel, and each fades as it enters the icon, so
   nothing piles up over it. A shader bends the picture (`Sources/IntroFunnel.metal`) and draws its
   edge, corners and shadow from one distance to the bent shape; SwiftUI's `.shadow` drew nothing
-  under that effect. `docs/intro-funnel-2026-09-30.md` has the design and the measurements, and the
-  Intro Lab (`vignette://intro-lab`, needs `debug`) tunes it. `ui.introFunnel` at 0 flies the
+  under that effect. The Intro Lab
+  (`vignette://intro-lab`, needs `debug`) tunes the pour. `ui.introFunnel` at 0 flies the
   picture as one piece instead, on the flight's bowed path. Either way the motion accelerates the
   whole way and arrives at speed, because it goes into something, where a card lands in a slot: a
   spring that settles spends as long on the last tenth of the way as on the rest. A copy of the menu
@@ -126,10 +126,12 @@
   from where it is drawn (`springDot`), and is removed from the button only when its exit ends.
   Sparkle compares `CFBundleVersion`, which the build phase stamps with the commit count. So each
   release needs more commits behind it than the last, which a release cut from main has. Every
-  download is checked against `SUPublicEDKey`. Installs trust only images signed with the private key
-  in the Keychain account `vignette`, so a lost key leaves every install unable to update. A test
+  download is checked against `SUPublicEDKey`. Its private key is in the
+  Keychain account `vignette`. If that key is lost, a release can carry a new `SUPublicEDKey`: Sparkle
+  accepts it when the disk image is signed with the installed app's Developer ID team and the update
+  is signed with the new key. Losing the Developer ID team as well leaves every install unable to
+  update. A test
   launch runs no updater unless `VIGNETTE_FEED` names a feed. Sparkle relaunches an updated app
   through LaunchServices, with no environment, so a test copy that must stay on scratch files sets
   `VIGNETTE_SETTINGS`, `CFFIXED_USER_HOME` and `VIGNETTE_FEED` under `LSEnvironment` in its Info.plist.
-  The end-to-end copies set the first two (`scripts/e2e/build.sh`).
-  `docs/updater-2026-09-27.md` has the tests.
+  The end-to-end copies set the first two (`scripts/e2e/build.sh`). To test an update, build two versions of a test copy with its own bundle id and a test key in `SUPublicEDKey`, install the first, and serve the second from a feed on 127.0.0.1. In a VM, a released build can be pointed at a local feed with `defaults write com.petepetrash.vignette SUFeedURL <url>`, which Sparkle reads ahead of Info.plist.

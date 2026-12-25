@@ -2,7 +2,7 @@ import Foundation
 
 /// The plugin Vignette installs into Claude Code, Codex and Antigravity. It carries the agent skill,
 /// and for Claude Code the monitor and hooks that deliver a drawing sent from Vignette into a running
-/// session (`ClaudeCodeConnection`, docs/claude-code-without-herdr-2026-09-27.md). Antigravity gets
+/// session (`ClaudeCodeConnection`). Antigravity gets
 /// a plugin of its own that carries the skill alone (`antigravityFolder(in:)`).
 ///
 /// Each agent installs it with its own command line tool, from a marketplace the app writes into its

@@ -72,8 +72,7 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   (`LiveInk.learnWindow`). The list of
   targets opens under the target, or beside the note when the screen has no room below, so it never
   covers the words. Beside the note it can cover some of the pins while it is open.
-- With `liveInkSpeech` on, live ink listens while the chord is held
-  (`docs/live-ink-speech-input-2026-10-06.md`). Listening starts when the pointer field shows, so the chord on
+- With `liveInkSpeech` on, live ink listens while the chord is held. Listening starts when the pointer field shows, so the chord on
   its way to a shortcut never turns the microphone on, and a press of the chord while it listens goes
   on with the same listening. Each word goes to the pin the field was on when the word began
   (`SpokenTurns`, `SpokenTurnsTests`), so "this" and "that" said on two pins are two comments. A turn starts

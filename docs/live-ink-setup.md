@@ -1,8 +1,7 @@
 # Live ink: turning it on, its pair, and what it needs
 
 How a person turns live ink on, which modifiers hold it, and what it says when something it needs
-is missing. `docs/live-ink.md` has the rest of live ink's rules. The decisions behind these are in
-`docs/live-ink-release-plan-2026-10-24.md`, "Decisions for Pete" 4 to 7.
+is missing. `docs/live-ink.md` has the rest of live ink's rules.
 
 | Part | Where |
 | --- | --- |

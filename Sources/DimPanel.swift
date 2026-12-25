@@ -87,8 +87,7 @@ final class DimPanel: NSPanel {
     ///
     /// The layer's own opacity stays where the fade started until the spring ends. Set to the
     /// target in the same transaction as the spring, it showed for one or two frames before the
-    /// spring in recordings of exits in a VM, and the whole scrim vanished
-    /// (`docs/scrim-fade-2026-10-31.md`).
+    /// spring in recordings of exits in a VM, and the whole scrim vanished.
     private func fade(to target: CGFloat, duration: Double, fromNothing: Bool = false, completion: (() -> Void)? = nil) {
         guard let root = contentView, let layer = root.layer else { return }
         let now = CACurrentMediaTime()

@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// Pins in the editor: the Comment tool's pins, the popover's composer, and pins among the marks
-/// for selection, moving, resizing, deleting and Tab (docs/screenshot-comments-2026-11-24/editor.md).
+/// for selection, moving, resizing, deleting and Tab.
 extension EditorCore {
     /// The pin popover: the pin it is open on, and its composer, the field a comment is written in.
     struct Composer: Equatable {
