@@ -1,8 +1,5 @@
 import XCTest
 
-/// The keys the random sequences edit. The app edits the first three and the file all but the
-/// folder, each with a fresh number: odd from the app, even from the file, all inside their bounds
-/// and none a default of 0.1.1, which a migration would drop.
 enum SyncKey: String, CaseIterable {
     case recentCount, cardMaxWidth = "ui.cardMaxWidth", screenshotsFolder, motion = "ui.motion"
 
@@ -38,7 +35,6 @@ enum SyncKey: String, CaseIterable {
         allCases.map { "\($0.rawValue)=\($0.value(in: d))" }.joined(separator: " ")
     }
 
-    /// An effect short enough for a trace.
     static func brief(_ effect: SettingsSync.Effect) -> String {
         switch effect {
         case .apply(let d, let source): return "apply(\(source): \(describe(d)))"
@@ -50,9 +46,6 @@ enum SyncKey: String, CaseIterable {
     }
 }
 
-/// Plays `Settings` in memory: the file is `disk` and the timers are two flags. Events pass through
-/// an `EventHold` as in `Settings.send`, so an answer, or an edit made inside an `.apply`, is
-/// reduced after every effect of the event that led to it.
 struct SyncRig {
     static let original = AppleOriginal(location: "~/Desktop", showThumbnail: true, disableShadow: false, type: "png")
 
@@ -60,7 +53,6 @@ struct SyncRig {
     var sync: SettingsSync
     var app: SettingsData
     var disk: Data?
-    /// The last bytes on disk that parsed, which a hand edit starts from when the file is broken or gone.
     var lastValid: Data
     var writes: [Data] = []
     var log: [String] = []
@@ -68,7 +60,6 @@ struct SyncRig {
     var reloadTimer = false
     var writesFail = 0
     var file: URL?
-    /// An app edit made inside the next `.apply`, as an `onChange` handler that calls `update` makes it.
     var onApply: ((inout SettingsData) -> Void)?
 
     init(readOnly: Bool = false, reason: String = "") {
@@ -115,7 +106,7 @@ struct SyncRig {
             disk = raw
             lastValid = raw
             writes.append(raw)
-            reloadTimer = true   // the watcher sees the app's own write
+            reloadTimer = true
             send(.wrote(raw, failure: nil))
         case .writeAppData: send(.appData(app))
         case .readFileAndFlush: send(.flush(file: disk, app: app))
@@ -131,7 +122,6 @@ struct SyncRig {
         return send(.appChanged)
     }
 
-    /// A hand edit, made over the file as it is, or over its last good bytes when it is broken or gone.
     @discardableResult
     mutating func fileEdits(_ change: (inout SettingsData) -> Void) -> [SettingsSync.Effect] {
         var d = parsed(disk) ?? parsed(lastValid)!
@@ -142,7 +132,6 @@ struct SyncRig {
         return send(.fileChanged)
     }
 
-    /// A hand edit to the file's JSON itself, for a key `SettingsData` would not write as given.
     @discardableResult
     mutating func putJSON(_ change: (inout [String: Any]) -> Void) -> [SettingsSync.Effect] {
         var json = try! JSONSerialization.jsonObject(with: parsed(disk) != nil ? disk! : lastValid) as! [String: Any]
@@ -177,7 +166,6 @@ struct SyncRig {
         send(.quit)
     }
 
-    /// The bytes as the app reads them; `SettingsData()` for bytes that do not parse.
     func decoded(_ raw: Data?) -> SettingsData {
         guard let d = parsed(raw) else {
             XCTFail("the bytes do not parse")
@@ -198,7 +186,6 @@ extension Array where Element == SettingsSync.Effect {
 }
 
 extension SyncRig {
-    /// Plays one of `SettingsSyncTests.syncOrders`.
     mutating func play(_ order: String, app: (inout SettingsData) -> Void, file: (inout SettingsData) -> Void) {
         for step in order {
             switch step {

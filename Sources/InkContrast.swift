@@ -1,8 +1,7 @@
 import CoreGraphics
 
 /// Which of live ink's two colours stands out from what is behind it: the one with the higher
-/// contrast ratio (WCAG 2) against the content's luminance. The gel's strokes and the pointer's lamp
-/// both choose this way.
+/// contrast ratio (WCAG 2) against the content's luminance.
 struct InkContrast: Equatable {
     /// The relative luminance of the ice and of the deep blue, 0 to 1.
     let ice: Double

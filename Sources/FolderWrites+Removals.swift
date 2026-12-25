@@ -1,8 +1,6 @@
 import Foundation
 
 extension FolderWrites {
-    // MARK: Removals
-
     nonisolated static func moveToTrash(_ url: URL) throws -> URL {
         var inTrash: NSURL?
         try FileManager.default.trashItem(at: url, resultingItemURL: &inTrash)
@@ -102,7 +100,7 @@ extension FolderWrites {
         left(removed.map(Screenshot.init(key:)), observedAt: inventory.observedAt)
     }
 
-    /// The watcher's report that files in `pairs` changed name, from `inventory`. A listing older than
+    /// The watcher's report that files in `renames` changed name, from `inventory`. A listing older than
     /// the app's last write holds them back for a newer one, like removals. The watcher reports a
     /// renamed file as neither a removal nor an arrival, so nothing else tells its card and drawing.
     func renamed(_ renames: [Rename], in inventory: ScreenshotWatcher.Inventory) {

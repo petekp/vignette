@@ -26,7 +26,6 @@ final class StackModel: ObservableObject {
     private var woven: (slots: [StackSlot], column: [(index: Int, id: UUID)])?
     private var cardsWithNotices: Set<UUID>?
 
-    /// The drawn size of each of `slots`.
     func slotSizes(in layout: StackLayout) -> [NSSize] {
         if let measured, measured.width == layout.widthScale { return measured.sizes }
         let sizes = slots.map { layout.drawn($0.card.size) }
@@ -34,7 +33,6 @@ final class StackModel: ObservableObject {
         return sizes
     }
 
-    /// The drawn size of each of `cards`.
     func cardSizes(in layout: StackLayout) -> [NSSize] {
         gaps.isEmpty ? slotSizes(in: layout) : cards.map { layout.drawn($0.size) }
     }
@@ -86,7 +84,7 @@ final class StackModel: ObservableObject {
     @Published var entranceRanks: [UUID: Int] = [:]
     var slidingOut = false                     // picks the exit stagger order and curve for `offscreen`
     @Published var outCards: Set<UUID> = []    // cards currently in the annotator; their slots stay empty
-    @Published var forming: Set<UUID> = []     // cards whose image is in the transition layer, mid-stitch; drawn as nothing
+    @Published var forming: Set<UUID> = []     // cards in a stitch's flight or on a peel sheet; drawn as nothing
     @Published var hoveredCard: UUID? = nil {
         didSet {
             guard hoveredCard != oldValue else { return }
@@ -102,11 +100,7 @@ final class StackModel: ObservableObject {
     /// card and the drag image never change size against each other.
     @Published var draggedCard: UUID? = nil
     @Published var overControl = false         // the mouse is on a card's button or circle, where a click does not draw
-    /// A card is in the annotator. The strip stands aside for it: the strip hangs to the left of
-    /// the column, which is further left than the room the annotator's frame is kept out of, so
-    /// the two would overlap. The selection is untouched and the strip comes back when the session
-    /// ends. Set from `send`, which is the one place the session changes. Each change posts
-    /// `.annotatingChanged`.
+    /// A card is in the annotator. Set in `ThumbnailController.handle`, which is the one place the session changes.
     @Published var annotating = false {
         didSet { if annotating != oldValue { NotificationCenter.default.post(name: .annotatingChanged, object: self) } }
     }
@@ -173,8 +167,7 @@ final class StackModel: ObservableObject {
     /// The swipe carries the column off the screen, or back, as one piece; the cards' own slide-out is off.
     @Published var swipeExit = false
     @Published var viewport: CGFloat = 0       // visible height of the column, at the stack's full width
-    /// The room the Dock keeps at the bottom of the panel when the column is over it. The column
-    /// sits this far above the panel's bottom edge, and its mask ends there. See `StackArea`.
+    /// The room the Dock keeps at the bottom of the panel when the column is over it. See `StackArea`.
     @Published var safeBottom: CGFloat = 0
     /// How wide the stack is drawn, 1 at rest. It narrows while the annotator's frame comes near
     /// it; the column keeps its right edge, so the cards stay in their corner. See `StackLayout`.
@@ -278,11 +271,9 @@ final class StackModel: ObservableObject {
         drags?.prepare(cards.filter { $0.id == id } + cards.filter { $0.id != id })
     }
 
-    /// Cards for a bulk action, in the order they were selected.
     func selectedCards() -> [Card] { selection.compactMap { id in cards.first { $0.id == id } } }
 
-    /// A selected card's place in `selectedCards()`, counting from 1: the first card selected is 1,
-    /// which is the order every action receives them and the badge `Stitch` draws on each one.
+    /// A selected card's place in `selectedCards()`, counting from 1.
     func selectionNumber(of id: UUID) -> Int? { selection.firstIndex(of: id).map { $0 + 1 } }
 
     func isSelected(_ id: UUID) -> Bool { selection.contains(id) }

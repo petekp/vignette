@@ -1,18 +1,14 @@
 import XCTest
 
 final class ZoomTests: XCTestCase {
-    /// A 400x300 window sitting in the middle of a 1000x800 screen.
     private let fitted = CGRect(x: 300, y: 250, width: 400, height: 300)
     private let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
-    /// A room with 30 points above the fitted frame and 110 below, so the height fills first.
     private let room = CGRect(x: 0, y: 140, width: 1000, height: 440)
 
-    /// The screen point the frame shows at `cursor`, a fraction of it with y from the top.
     private func point(_ cursor: CGPoint, of frame: CGRect) -> CGPoint {
         CGPoint(x: frame.minX + cursor.x * frame.width, y: frame.maxY - cursor.y * frame.height)
     }
 
-    /// The frame at `level` inside `limit`, aimed at `cursor` from the fitted size.
     private func frame(at level: CGFloat, aimedAt cursor: CGPoint = Zoom.center, within limit: CGRect?) -> CGRect {
         let reach = Zoom.reach(fitted: fitted, within: limit)
         let split = Zoom.split(level: level, reach: reach, pull: 0.3)
@@ -45,15 +41,12 @@ final class ZoomTests: XCTestCase {
         let reach = Zoom.reach(fitted: fitted, within: room)
         XCTAssertEqual(reach.height, 440.0 / 300, accuracy: 1e-9, "the height fills the room first")
         XCTAssertEqual(reach.width, 1000.0 / 400, accuracy: 1e-9)
-        // At the level the height fills the room the frame is still the image's shape.
         let filled = frame(at: reach.height, within: room)
         XCTAssertEqual(filled.height, room.height, accuracy: 1e-9)
         XCTAssertEqual(filled.width, fitted.width * reach.height, accuracy: 1e-9)
-        // Past it the height stays and the width keeps growing, so the frame changes shape.
         let wider = frame(at: 1.8, within: room)
         XCTAssertEqual(wider.height, room.height, accuracy: 1e-9, "the height cannot grow further")
         XCTAssertEqual(wider.width, fitted.width * 1.8, accuracy: 1e-9, "and the width still does")
-        // And at the width's own reach the frame is the whole room.
         let whole = frame(at: reach.width, within: room)
         XCTAssertEqual(whole.width, room.width, accuracy: 1e-9)
         XCTAssertEqual(whole.height, room.height, accuracy: 1e-9)
@@ -69,31 +62,23 @@ final class ZoomTests: XCTestCase {
             let f = frame(at: level, within: room)
             let picture = Zoom.picture(in: CGRect(origin: .zero, size: f.size), camera: split.camera,
                                        center: Zoom.center)
-            // The whole picture, wherever it is cropped, is the fitted frame times the level.
             XCTAssertEqual(picture.width, fitted.width * level, accuracy: 1e-6, "level \(level)")
             XCTAssertEqual(picture.height, fitted.height * level, accuracy: 1e-6, "level \(level)")
         }
     }
 
     func testTheRoomTakesTheAnchorInBothDirections() {
-        // 30 points above the frame and 110 below, and 300 on either side: each side of the frame
-        // grows into the room beside it, so there is one anchor per direction and no cursor in it.
         let allowed = Zoom.anchor(fitted: fitted, within: room)
         XCTAssertEqual(allowed.y, 30.0 / 140, accuracy: 1e-9, "the room says where the growth goes")
         XCTAssertEqual(allowed.x, 0.5, accuracy: 1e-9, "the frame is centred, so its growth is even")
-        // A frame off to one side grows mostly the other way.
         let offset = CGRect(x: 60, y: 250, width: 400, height: 300)
         XCTAssertEqual(Zoom.anchor(fitted: offset, within: room).x, 60.0 / 600, accuracy: 1e-9)
-        // A room the frame already fills has no growth to divide, and neither has no room at all.
         XCTAssertEqual(Zoom.anchor(fitted: fitted, within: fitted), Zoom.center)
         XCTAssertEqual(Zoom.anchor(fitted: fitted, within: nil), Zoom.center)
         XCTAssertEqual(Zoom.reach(fitted: fitted, within: fitted), Zoom.none)
     }
 
     func testAimingSomewhereElseMidStepDoesNotMoveTheWindow() {
-        // Grown away from the top left, then aimed at the bottom right part way through a spring.
-        // The room decides the anchor a step ends at, so a mid-spring aim is where a clamp could
-        // step the frame sideways.
         let reach = Zoom.reach(fitted: fitted, within: room)
         let end = max(reach.width, reach.height)
         let inFlight = 1 + (end - 1) * 0.3
@@ -108,7 +93,6 @@ final class ZoomTests: XCTestCase {
         let redrawn = Zoom.frame(fitted: fitted, scale: midWindow, anchor: second.anchor(at: inFlight), within: room)
         XCTAssertEqual(redrawn.minX, shown.minX, accuracy: 0.001, "the frame must not step sideways")
         XCTAssertEqual(redrawn.minY, shown.minY, accuracy: 0.001)
-        // And it still lands on the room, whatever the second aim named.
         let landed = Zoom.frame(fitted: fitted, scale: Zoom.split(level: end, reach: reach, pull: 0.3).window,
                                 anchor: second.anchor(at: end), within: room)
         XCTAssertEqual(landed.minX, room.minX, accuracy: 1e-6)
@@ -128,14 +112,11 @@ final class ZoomTests: XCTestCase {
     }
 
     func testReadingTheAnchorOffTheFrameOnScreenLeavesItAlone() {
-        // The frame the screen edge has nudged: reading the anchor off it again reproduces it, so
-        // the next step carries on from what is on screen instead of from where it should have been.
         let scale = CGSize(width: 2.4, height: 2.4)
         let nudged = Zoom.frame(fitted: fitted, scale: scale, anchor: CGPoint(x: 0, y: 0), within: screen)
         XCTAssertLessThan(nudged.maxX, fitted.minX + 400 * 2.4, "the screen edge moved it")
         let anchor = Zoom.anchor(reproducing: nudged, fitting: fitted, or: Zoom.center)
         XCTAssertEqual(Zoom.frame(fitted: fitted, scale: scale, anchor: anchor, within: screen), nudged)
-        // A side that has not grown has no anchor to read, and takes the one it is given.
         let onlyWider = Zoom.frame(fitted: fitted, scale: CGSize(width: 1.5, height: 1), anchor: CGPoint(x: 0.2, y: 0.7), within: nil)
         let read = Zoom.anchor(reproducing: onlyWider, fitting: fitted, or: CGPoint(x: 0.9, y: 0.4))
         XCTAssertEqual(read.x, 0.2, accuracy: 1e-9)
@@ -163,7 +144,6 @@ final class ZoomTests: XCTestCase {
         XCTAssertEqual(walked.last!.minY, room.minY, accuracy: 1e-6)
         XCTAssertEqual(walked.last!.maxX, room.maxX, accuracy: 1e-6)
         XCTAssertEqual(walked.last!.minX, room.minX, accuracy: 1e-6)
-        // Every edge of the frame moves one way for the whole growth: nothing turns around.
         for edge in [\CGRect.minX, \CGRect.maxX, \CGRect.minY, \CGRect.maxY] {
             let line = walked.map { $0[keyPath: edge] }
             let falling = line.last! < line.first!
@@ -174,10 +154,6 @@ final class ZoomTests: XCTestCase {
     }
 
     func testAPullBelowTheFittedSizeShrinksAboutTheCursorsOwnAnchor() {
-        // A target under 1: the pull a zoom-out makes before it springs back. A shrunk frame is
-        // inside the fitted one, which is inside the room, so the room has no growth to divide and
-        // must leave the anchor alone. Clamping there slid the picture down while it shrank and
-        // back up on the way home.
         let reach = Zoom.reach(fitted: fitted, within: room)
         for target in [0.95, 0.85, 0.5] as [CGFloat] {
             let window = Zoom.split(level: target, reach: reach, pull: 0.3).window
@@ -191,7 +167,6 @@ final class ZoomTests: XCTestCase {
             XCTAssertEqual(fitted.midX, pulled.midX, accuracy: 1e-9)
             XCTAssertEqual(fitted.midY, pulled.midY, accuracy: 1e-9)
         }
-        // A cursor off the middle is still its own anchor: a pinch out shrinks about the fingers.
         let window = Zoom.split(level: 0.8, reach: reach, pull: 0.3).window
         let corner = Zoom.aim(at: CGPoint(x: 0.9, y: 0.9), of: fitted, fitted: fitted, window: window,
                               from: 1, to: 0.8, within: room)
@@ -200,10 +175,6 @@ final class ZoomTests: XCTestCase {
     }
 
     func testAZoomOutCrossesTheFitWithoutAJump() {
-        // A wheel or a pinch out from a grown frame runs straight through the fitted size into the
-        // pull, on the line it was on, so every edge runs one way. An anchor worked out to hold
-        // the cursor's point divided by the shrink, which passes through zero here, and the frame
-        // stepped sideways.
         let reach = Zoom.reach(fitted: fitted, within: room)
         let cursor = CGPoint(x: 0.3, y: 0.7)
         let grown = frame(at: 1.06, within: room)
@@ -226,7 +197,6 @@ final class ZoomTests: XCTestCase {
                 XCTAssertTrue(falling ? b <= a + 1e-9 : b >= a - 1e-9, "an edge turned around crossing the fit: \(line.map { String(format: "%.2f", $0) }.joined(separator: " "))")
             }
         }
-        // The pull keeps the line the zoom-out was on, and home from it is that same line back.
         XCTAssertEqual(aim.now, aim.was)
         let pulled = Zoom.frame(fitted: fitted, scale: window, anchor: aim.anchor(at: target), within: room)
         let home = Zoom.aim(at: Zoom.center, of: pulled, fitted: fitted, window: Zoom.none, from: target, to: 1, within: room)
@@ -242,16 +212,12 @@ final class ZoomTests: XCTestCase {
                 XCTAssertTrue(screen.contains(f), "anchor \(anchor) at \(scale) left the screen: \(f)")
             }
         }
-        // Wider than the screen: it covers the screen rather than being pushed inside it.
         let huge = Zoom.frame(fitted: fitted, scale: CGSize(width: 4, height: 4), anchor: Zoom.center, within: screen)
         XCTAssertEqual(huge.minX, screen.minX)
         XCTAssertEqual(huge.minY, screen.minY)
     }
 
     func testTheWindowAndTheCameraMultiplyToTheLevelInEachDirection() {
-        // Whatever the level, what the user sees in each direction is that side's growth times the
-        // magnification in it. That is the invariant the two sides cannot drift apart from, so it
-        // is checked across the levels where each side stops growing.
         let reach = CGSize(width: 2.5, height: 1.2656)
         for level in stride(from: 1.0, through: 8.0, by: 0.05) {
             let s = Zoom.split(level: CGFloat(level), reach: reach, pull: 0.3)
@@ -266,28 +232,23 @@ final class ZoomTests: XCTestCase {
 
     func testEachSideGrowsFirstAndIsMagnifiedOnlyAfterIt() {
         let reach = CGSize(width: 4, height: 2)
-        // Under both limits nothing is magnified: only the window grows.
         let low = Zoom.split(level: 1.9, reach: reach, pull: 0.3)
         XCTAssertEqual(low.window, CGSize(width: 1.9, height: 1.9))
         XCTAssertEqual(low.camera, Zoom.none)
-        // Past the height's limit the height is magnified and the width still grows.
         let middle = Zoom.split(level: 3, reach: reach, pull: 0.3)
         XCTAssertEqual(middle.window, CGSize(width: 3, height: 2))
         XCTAssertEqual(middle.camera.width, 1, accuracy: 1e-9)
         XCTAssertEqual(middle.camera.height, 1.5, accuracy: 1e-9)
-        // Past both, the frame is the room and the rest is magnification.
         let high = Zoom.split(level: 8, reach: reach, pull: 0.3)
         XCTAssertEqual(high.window, CGSize(width: 4, height: 2))
         XCTAssertEqual(high.camera.width, 2, accuracy: 1e-9)
         XCTAssertEqual(high.camera.height, 4, accuracy: 1e-9)
-        // A room that cannot hold a bigger window leaves every level to the magnification.
         let stuck = Zoom.split(level: 3, reach: Zoom.none, pull: 0.3)
         XCTAssertEqual(stuck.window, Zoom.none)
         XCTAssertEqual(stuck.camera, CGSize(width: 3, height: 3))
     }
 
     func testAPullBelowTheFittedSizeShowsAFractionOfItself() {
-        // The window gives a little and nothing is magnified, which is what springs back.
         let pulled = Zoom.split(level: 0.5, reach: CGSize(width: 2, height: 2), pull: 0.3)
         XCTAssertEqual(pulled.window.width, 0.85, accuracy: 1e-9)
         XCTAssertEqual(pulled.window.height, 0.85, accuracy: 1e-9, "and evenly, so nothing is cropped")
@@ -301,7 +262,6 @@ final class ZoomTests: XCTestCase {
 
     func testTheWholeImageIsVisibleUntilTheMagnificationStarts() {
         XCTAssertEqual(Zoom.visible(center: Zoom.center, camera: Zoom.none), CGRect(x: 0, y: 0, width: 1, height: 1))
-        // Wherever the middle is asked to be, at the fitted size it is the image's own middle.
         XCTAssertEqual(Zoom.clamped(center: CGPoint(x: 0.1, y: 0.9), camera: Zoom.none), Zoom.center)
         XCTAssertEqual(Zoom.visible(center: CGPoint(x: 0.1, y: 0.9), camera: Zoom.none), CGRect(x: 0, y: 0, width: 1, height: 1))
     }
@@ -321,9 +281,6 @@ final class ZoomTests: XCTestCase {
     }
 
     func testThePointUnderTheCursorStaysUnderItWhileMagnifying() {
-        // The same run of steps as the window's test, in the magnification's half of the zoom:
-        // the image's point under the cursor has to keep its place on screen there too. The two
-        // directions are magnified by different amounts, which is what a grown frame does.
         for cursor in [CGPoint(x: 0.1, y: 0.2), Zoom.center, CGPoint(x: 0.8, y: 0.85)] {
             var pan = ZoomPan.centered
             var camera = Zoom.none
@@ -332,11 +289,8 @@ final class ZoomTests: XCTestCase {
                 pan = ZoomPan(center: pan.center(at: camera), camera: camera, cursor: cursor)
                 let before = Zoom.visible(center: pan.center(at: camera), camera: camera)
                 let after = Zoom.visible(center: pan.center(at: next), camera: next)
-                // The image's point at the cursor, in both views.
                 let was = CGPoint(x: before.minX + cursor.x * before.width, y: before.minY + cursor.y * before.height)
                 let now = CGPoint(x: after.minX + cursor.x * after.width, y: after.minY + cursor.y * after.height)
-                // Away from the image's edges the point is held exactly; at them the view slides
-                // and the cursor gives way, as the window does against the screen's edge.
                 if after.minX > 1e-9 && after.maxX < 1 - 1e-9 {
                     XCTAssertEqual(now.x, was.x, accuracy: 0.001, "cursor \(cursor) at camera \(next)")
                 }
@@ -349,14 +303,11 @@ final class ZoomTests: XCTestCase {
     }
 
     func testACursorNearAnEdgeKeepsThatEdgeInView() {
-        // A square picture, so a band of 150 points is 0.15 of either side.
         let square = CGSize(width: 1000, height: 1000), band: CGFloat = 150, pull: CGFloat = 0.5
-        // Without the pull the corner beside the cursor goes as soon as the picture magnifies.
         let plain = ZoomPan(center: Zoom.center, camera: Zoom.none, cursor: CGPoint(x: 0.95, y: 0.95))
         let twice = CGSize(width: 2, height: 2)
         XCTAssertLessThan(Zoom.visible(center: plain.center(at: twice), camera: twice).maxX, 1 - 1e-6)
         XCTAssertLessThan(Zoom.visible(center: plain.center(at: twice), camera: twice).maxY, 1 - 1e-6)
-        // With it, the image's bottom right corner stays in view however far the zoom goes.
         let aimed = Zoom.pulledToEdges(CGPoint(x: 0.95, y: 0.95), in: square, band: band, pull: pull)
         let pan = ZoomPan(center: Zoom.center, camera: Zoom.none, cursor: aimed)
         for camera in [1.5, 2, 4, 8] as [CGFloat] {
@@ -365,12 +316,10 @@ final class ZoomTests: XCTestCase {
             XCTAssertEqual(v.maxX, 1, accuracy: 1e-9, "camera \(camera)")
             XCTAssertEqual(v.maxY, 1, accuracy: 1e-9, "camera \(camera)")
         }
-        // And it holds the edge in a direction that is magnified while the other still grows.
         let oneWay = CGSize(width: 1, height: 3)
         let band3 = Zoom.visible(center: pan.center(at: oneWay), camera: oneWay)
         XCTAssertEqual(band3.maxY, 1, accuracy: 1e-9, "the bottom edge stays")
         XCTAssertEqual(band3.width, 1, accuracy: 1e-9, "and the whole width is still there")
-        // And the top left corner the same way.
         let corner = ZoomPan(center: Zoom.center, camera: Zoom.none,
                              cursor: Zoom.pulledToEdges(CGPoint(x: 0.04, y: 0.06), in: square, band: band, pull: pull))
         let v = Zoom.visible(center: corner.center(at: CGSize(width: 4, height: 4)), camera: CGSize(width: 4, height: 4))
@@ -379,10 +328,7 @@ final class ZoomTests: XCTestCase {
     }
 
     func testTheEdgeBandReachesAsFarFromEveryEdgeOfAWideFrame() {
-        // Three times as wide as it is tall: the band is 0.08 of the width and 0.24 of the height.
         let wide = CGSize(width: 1500, height: 500), band: CGFloat = 120, pull: CGFloat = 0.5
-        // 30 points in from the left edge and 30 points down from the top: both are inside the
-        // half of the band that pins, so a zoom there holds both edges.
         let held = Zoom.pulledToEdges(CGPoint(x: 30 / wide.width, y: 30 / wide.height),
                                       in: wide, band: band, pull: pull)
         XCTAssertEqual(held.x, 0)
@@ -391,13 +337,10 @@ final class ZoomTests: XCTestCase {
         let v = Zoom.visible(center: ZoomPan(center: Zoom.center, camera: Zoom.none, cursor: held).center(at: four), camera: four)
         XCTAssertEqual(v.minX, 0, accuracy: 1e-9, "the left edge stays in view")
         XCTAssertEqual(v.minY, 0, accuracy: 1e-9, "and the top edge with it")
-        // 90 points in from the right edge and from the bottom: the same way through the band, so
-        // the pull leaves the cursor the same number of points from either edge.
         let eased = Zoom.pulledToEdges(CGPoint(x: 1 - 90 / wide.width, y: 1 - 90 / wide.height),
                                        in: wide, band: band, pull: pull)
         XCTAssertEqual((1 - eased.x) * wide.width, 45, accuracy: 1e-9)
         XCTAssertEqual((1 - eased.y) * wide.height, 45, accuracy: 1e-9)
-        // And 200 points in from either edge is outside the band on both.
         let inside = Zoom.pulledToEdges(CGPoint(x: 200 / wide.width, y: 200 / wide.height),
                                         in: wide, band: band, pull: pull)
         XCTAssertEqual(inside.x, 200 / wide.width)
@@ -407,39 +350,29 @@ final class ZoomTests: XCTestCase {
     func testTheMiddleOfThePictureStillZoomsAboutItself() {
         let square = CGSize(width: 1000, height: 1000)
         XCTAssertEqual(Zoom.pulledToEdges(Zoom.center, in: square, band: 150, pull: 0.5), Zoom.center)
-        // Outside the band, and at its inner edge, the cursor is its own anchor.
         XCTAssertEqual(Zoom.pulledToEdges(CGPoint(x: 0.7, y: 0.3), in: square, band: 150, pull: 0.5), CGPoint(x: 0.7, y: 0.3))
         XCTAssertEqual(Zoom.pulledToEdges(CGPoint(x: 0.85, y: 0.15), in: square, band: 150, pull: 0.5), CGPoint(x: 0.85, y: 0.15))
-        // Inside the band the pull eases in rather than snapping.
         let eased = Zoom.pulledToEdges(CGPoint(x: 0.88, y: 0.12), in: square, band: 150, pull: 0.5)
         XCTAssertGreaterThan(eased.x, 0.88)
         XCTAssertLessThan(eased.x, 1)
         XCTAssertLessThan(eased.y, 0.12)
         XCTAssertGreaterThan(eased.y, 0)
-        // A band of nothing leaves every cursor where it is, and so does a band wider than the
-        // picture: it reaches half of each side, and the middle is exactly that far from both.
         XCTAssertEqual(Zoom.pulledToEdges(CGPoint(x: 0.99, y: 0.01), in: square, band: 0, pull: 0.5), CGPoint(x: 0.99, y: 0.01))
         XCTAssertEqual(Zoom.pulledToEdges(Zoom.center, in: square, band: 5000, pull: 0.5), Zoom.center)
     }
 
     func testThePictureFillsTheFrameAndCropsToTheVisiblePart() {
         let bounds = CGRect(x: 0, y: 0, width: 400, height: 300)
-        // At the fitted size the whole image is the frame.
         XCTAssertEqual(Zoom.picture(in: bounds, camera: Zoom.none, center: Zoom.center), bounds)
-        // Magnified about the middle: twice the size, centred on the frame.
         let twice = Zoom.picture(in: bounds, camera: CGSize(width: 2, height: 2), center: Zoom.center)
         XCTAssertEqual(twice, CGRect(x: -200, y: -150, width: 800, height: 600))
-        // Magnified at the image's top left corner: that corner is the frame's top left.
         let corner = Zoom.picture(in: bounds, camera: CGSize(width: 2, height: 2), center: CGPoint(x: 0, y: 0))
         XCTAssertEqual(corner.minX, 0, accuracy: 1e-9, "the image's left edge is the frame's")
         XCTAssertEqual(corner.maxY, bounds.maxY, accuracy: 1e-9, "and its top edge is the frame's top")
-        // One direction magnified and the other not: the picture is wider than the frame and
-        // exactly as tall, which is a frame that has grown into the room in height alone.
         let oneWay = Zoom.picture(in: bounds, camera: CGSize(width: 2, height: 1), center: Zoom.center)
         XCTAssertEqual(oneWay.height, bounds.height, accuracy: 1e-9)
         XCTAssertEqual(oneWay.width, bounds.width * 2, accuracy: 1e-9)
         XCTAssertEqual(oneWay.midX, bounds.midX, accuracy: 1e-9)
-        // The picture always covers the frame, whatever the middle asks for.
         for camera in [Zoom.none, CGSize(width: 1.5, height: 3), CGSize(width: 3, height: 1), CGSize(width: 8, height: 8)] {
             for center in [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1), CGPoint(x: 0.3, y: 0.7)] {
                 let p = Zoom.picture(in: bounds, camera: camera, center: center)

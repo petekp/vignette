@@ -1,7 +1,7 @@
 import AppKit
 
 extension AppDelegate {
-    /// What the menu lists first, as the way to fix it, and the intro's popover names.
+    /// Something missing, which the menu lists as the way to fix it and the intro's popover names.
     enum Blocker {
         case folderAccess
         /// The folder has failed to read for a while, for a reason other than a refusal.
@@ -14,7 +14,6 @@ extension AppDelegate {
         case screenRecording
     }
 
-    /// What is missing under `conditions`, for someone who uses live ink or not.
     func missing(in conditions: SetupConditions, usesLiveInk liveInk: Bool) -> [Blocker] {
         var missing: [Blocker] = []
         if conditions.folder == .refused { missing.append(.folderAccess) }
@@ -26,8 +25,6 @@ extension AppDelegate {
         return missing
     }
 
-    /// What the intro's popover says is still missing: one sentence for one thing, else a list
-    /// worded as the menu items are.
     func missingNote(_ missing: [Blocker]) -> MenuBarIntro.Note? {
         guard let only = missing.first else { return nil }
         guard missing.count == 1 else {
@@ -56,7 +53,6 @@ extension AppDelegate {
         }
     }
 
-    /// Where macOS's permission for the folder stands, as setup shows it.
     var folderAccess: FolderAccess {
         guard let watcher else { return .ask }
         if watcher.isDenied { return .refused }
@@ -73,8 +69,6 @@ extension AppDelegate {
         }
     }
 
-    /// Whether the dot on the menu bar icon says the folder can't be read: macOS refused it, or it
-    /// has failed to read for longer than the grace.
     var folderUnreadable: Bool { watcher?.isDenied == true || folderReadFailure != nil }
 
     /// The folder started or stopped failing, or the grace of a failure ended: the dot shows it, and
@@ -92,7 +86,7 @@ extension AppDelegate {
     }
 
     /// A press found no screenshot to show. When the folder is why, the log says so, and the
-    /// shortcut also says it in the popover under the icon, in the words of the menu's item.
+    /// shortcut also says it in the popover under the icon.
     func foundNothing(by request: StackRequest) {
         guard let unreadable = unreadableFolder else {
             return Commands.error("recent", .missingFile, "no screenshots in \(watchFolder.path)")

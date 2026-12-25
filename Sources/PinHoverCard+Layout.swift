@@ -42,7 +42,6 @@ extension PinHoverCard {
         label.frame = CGRect(x: x - pad.left, y: y, width: width + pad.left + pad.right, height: label.fittingSize.height)
     }
 
-    /// How wide `label`'s text is, without its padding.
     private static func textWidth(of label: NSTextField) -> CGFloat {
         let pad = label.alignmentRectInsets
         return max(label.fittingSize.width - pad.left - pad.right, 0)

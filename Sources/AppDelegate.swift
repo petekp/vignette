@@ -57,17 +57,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         callbacks: { [unowned self] in self.setupCallbacks(protectedArea: ScreenshotWatcher.protectedArea(of: self.watchFolder)) })
     let settings = Settings.shared
     var watchFolder: URL { settings.data.folderURL }
-    /// Sending drawings to agent sessions and taking their drawings back. See ScreenshotRequests.
     let requests = ScreenshotRequests(root: ScreenshotRequests.defaultRoot, connections: AppDelegate.connections)
     let commentDeliveries = CommentDeliveries(store: CommentDeliveries.defaultStore, connections: AppDelegate.connections)
-    /// The agent sessions Send can go to. See SessionListing.
     lazy var sessions = SessionListing(connections: AppDelegate.connections, sends: { [unowned self] in requests.sendHistory() },
                                                startable: { StartableSessions().destinations() })
     private let agentPlugins = AgentPlugins()
     /// The screenshot each request Send sent from the editor this launch was made from, until its
     /// client answers. A note card's is LiveNoteCards'.
     var sentShots: [String: Screenshot] = [:]
-    /// Live ink notes sent to a session: their note cards, their waits and their result cards.
     lazy var noteCards = LiveNoteCards(
         folder: folderWrites, drawings: drawings, requests: requests, cards: thumbnail, connections: AppDelegate.connections,
         addMarks: { [weak self] marks, agent, url, done in
@@ -216,8 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     // MARK: The agent plugin
 
     /// Launch: the offer if it has never been made, then the marketplace written and every
-    /// installed plugin brought up to this app's version (`AgentPlugins.launch`). A plugin goes in
-    /// by itself only where the skill from before the plugin was, since that person chose the skill.
+    /// installed plugin brought up to this app's version (`AgentPlugins.launch`).
     /// Answers whether the offer was made.
     private func startAgentPlugin() -> Bool {
         let offered = settings.data.agentSkillChoice == .unasked && offerAgentPlugin()
@@ -270,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     }
 
     /// The offer, once: the app has never asked and this Mac has an agent directory. The offer is
-    /// the Settings window, and the answer is the buttons in it.
+    /// the Settings window, and the answer is the switches in it.
     /// Recorded as `off` as it is made, so the question is asked once whatever the user does.
     private func offerAgentPlugin() -> Bool {
         let roots = AgentPlugin.appRoots()
@@ -281,7 +277,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         return true
     }
 
-    /// The agent folders whose settings have the plugin on, for the state report.
     private func installedPluginRoots() -> [String] {
         AgentPlugin.appStatuses().filter(\.installed).map(\.root.path)
     }
@@ -383,7 +378,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
 
     lazy var drawings = Drawings(store: DrawingStore(directory: Identity.applicationSupportURL.appendingPathComponent("drawings")))
 
-    /// What Vignette puts into the screenshots folder and takes out of it. See FolderWrites.
     lazy var folderWrites: FolderWrites = {
         let writes = FolderWrites()
         writes.callbacks = FolderWrites.Callbacks(
@@ -541,7 +535,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         }
     }
 
-    /// One `[state] {json}` line, written at once.
     private func dumpState(tag: String?, section: String?) {
         var report = StateReport()
         report.sections = thumbnail.stateJSON
@@ -629,8 +622,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             })
     }
 
-    /// This Mac's conditions, as setup reads them. `protectedArea` names the folder macOS will ask
-    /// about, or is nil when it won't.
     private func setupConditions(protectedArea: String?) -> SetupConditions {
         SetupConditions(trusted: ModifierTap.trusted(prompt: false), screenRecording: ScreenRecording.granted,
                         pickerQuestion: PickerQuestion.status, protectedArea: protectedArea, folder: folderAccess,
@@ -999,8 +990,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
 extension AppDelegate: NSMenuDelegate, NSMenuItemValidation {
     func menuNeedsUpdate(_ menu: NSMenu) { rebuildMenu(menu) }
 
-    /// Showing and drawing act on a screenshot, and with an empty folder they did nothing and said
-    /// so only in the log. Greyed out is what a Mac user already reads as nothing to act on.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(toggleRecent), #selector(annotateLast): return hasScreenshots

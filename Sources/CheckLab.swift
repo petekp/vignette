@@ -146,7 +146,6 @@ private struct CheckLabView: View {
         }
     }
 
-    /// The check large on the notices' veil, and the two notices at their real size on a card.
     private var previews: some View {
         let ui = settings.data.ui
         let card = CGSize(width: ui.cardMaxWidth, height: ui.cardMaxWidth * 0.62)

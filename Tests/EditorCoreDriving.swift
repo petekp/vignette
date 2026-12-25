@@ -22,7 +22,6 @@ extension EditorCore {
         reduce(.pointerMoved(Pointer(location: CGPoint(x: x, y: y))))
     }
 
-    /// A press, a drag through the middle and on to `to`, and a release there: the effects of all four.
     @discardableResult
     mutating func drag(from: (CGFloat, CGFloat), to: (CGFloat, CGFloat), _ modifiers: Modifiers = []) -> [Effect] {
         press(from.0, from.1, modifiers)

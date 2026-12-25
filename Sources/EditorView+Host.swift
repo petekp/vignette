@@ -1,6 +1,5 @@
 import AppKit
 
-/// What the host reads from the editor: the drawing and the history open, and the Edit menu's words.
 extension EditorView {
     /// The undo and redo steps of the drawing open now, or last parked.
     var history: EditorHistory { core.history }

@@ -13,7 +13,6 @@ final class AgentConnectionTests: XCTestCase {
         return connection
     }
 
-    /// An inbox as the plugin's scripts leave it.
     @discardableResult
     func inbox(_ root: URL, pid: Int32, session: String?, cwd: String = "/Users/p/Code/vignette",
                        alive: Date? = Date(), past: [String] = [], transcript: URL? = nil) throws -> URL {
@@ -39,8 +38,6 @@ final class AgentConnectionTests: XCTestCase {
 
     // MARK: Claude Code, by session rather than by pane
 
-    /// A session is offered while its process runs and its monitor does. An inbox whose process has
-    /// gone is removed, since nothing else would; one whose monitor stopped stays, unlisted.
     func testOnlySessionsWithARunningMonitorAreOffered() throws {
         let root = temporaryFolder()
         let now = Date()
@@ -57,8 +54,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: gone.path))
     }
 
-    /// A transcript's tail as Claude Code writes it: titles that change, messages, and entries with
-    /// no message in them that it writes to sessions nobody is using.
     private let transcriptTail = """
     {"type":"ai-title","aiTitle":"Loop","sessionId":"s"}
     {"type":"user","timestamp":"2026-09-19T03:42:30.000Z","cwd":"/Users/p/Code/one","message":{"role":"user","content":"hi"}}
@@ -68,8 +63,6 @@ final class AgentConnectionTests: XCTestCase {
     {"type":"bridge-session"}
     """
 
-    /// The session was last used when its last message was written, not when Claude Code last
-    /// touched the file, and its title is the latest one.
     func testATranscriptSaysWhenItsSessionWasLastUsedAndWhatItIsCalled() throws {
         let found = ClaudeCodeConnection.transcript(tail: Data(transcriptTail.utf8))
         XCTAssertEqual(found.title, "Closed agent loop, whole")
@@ -78,7 +71,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual(found.lastUsed, expected, "an away_summary is not the session being used")
     }
 
-    /// A tail that starts part way through a line leaves that line out rather than misreading it.
     func testATailStartsAtALine() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("tail-\(UUID().uuidString).jsonl")
         defer { try? FileManager.default.removeItem(at: file) }
@@ -87,9 +79,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual(ClaudeCodeConnection.tail(of: file, bytes: 100).map { String(decoding: $0, as: UTF8.self) }, "{\"a\":1}\n{\"b\":2}\n")
     }
 
-    /// The transcript the hooks named, or else the one found in whichever project folder it is in,
-    /// names the session. The project is the folder Claude Code runs in, not the one the session's
-    /// shell was last in.
     func testASessionIsNamedByItsTranscript() throws {
         let root = temporaryFolder()
         let projects = root.appendingPathComponent("projects")
@@ -112,8 +101,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual(connection.destinations().map(\.name), ["From the hook"])
     }
 
-    /// Send starts on the session you came from: herdr's focused pane, or the one session in the
-    /// focused pane's tab when that pane runs no agent. A tab with two sessions says nothing.
     func testSendStartsOnTheSessionInHerdrsFocus() {
         let mew = ClaudeCodeConnection.destination(session: session, cwd: "/Users/p/Code/vignette", transcript: .init())
         func choose(_ sessions: [AgentDestination], complete: Bool = false, herdr: HerdrFocus?) -> DestinationChoice.Answer {
@@ -165,8 +152,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertFalse(ignored.decided)
     }
 
-    /// Coming from the Codex app, Send starts on the thread it shows, whatever herdr's focus says,
-    /// since herdr keeps a focused pane while its terminal is behind (observed 2026-09-25).
     func testSendStartsOnTheThreadTheCodexAppShows() {
         let focused = AgentDestination(id: "c", name: "vignette", address: .claudeSession("c"))
         let herdr = HerdrFocus(pane: "p", tab: "t", agents: [.init(pane: "p", session: "c", tab: "t")])
@@ -189,9 +174,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual(choose("t2", fresh: false).pick?.id, "t2", "a thread the kept list has settles at once")
     }
 
-    /// The Codex app logs the page its window moves to. The thread it shows is the last such line
-    /// in the newest log of its own process, and a page that is not a thread on this Mac is none.
-    /// The lines are the app's own (26.928, 2026-10-01), cut to the fields read.
     func testTheThreadTheCodexAppShowsIsTheLastPageItsLogNames() throws {
         let logs = temporaryFolder()
         func write(_ day: String, _ name: String, _ lines: [String], modified: Date) throws {
@@ -222,9 +204,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertNil(AgentApp.thread(inRoute: "/dots/\(shown)"), "not a thread on this Mac")
     }
 
-    /// Send's menu holds the active sessions used last, five at most, and always the target. A
-    /// Codex thread is active when used in the last day; a Claude Code session is listed only
-    /// while it runs in a herdr pane.
     func testTheMenuListsTheActiveSessionsAndTheTarget() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         func codex(_ id: String, hoursAgo: Double) -> AgentDestination {
@@ -247,7 +226,6 @@ final class AgentConnectionTests: XCTestCase {
                       "five active sessions or fewer need no submenus")
     }
 
-    /// Send lists the session used last first, and one with no known time after all the others.
     func testSessionsAreListedNewestFirst() {
         let old = AgentDestination(id: "1", name: "a", address: .claudeSession("1"), lastUsed: Date(timeIntervalSince1970: 100))
         let new = AgentDestination(id: "2", name: "b", address: .codexThread(uuid: "2"), lastUsed: Date(timeIntervalSince1970: 200))
@@ -255,7 +233,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual([unknown, old, new].sorted(by: DestinationChoice.newestFirst).map(\.id), ["2", "1", "3"])
     }
 
-    /// The request lands in the inbox holding the session, and in no other.
     func testTheRequestGoesToTheInboxHoldingTheSession() throws {
         let root = temporaryFolder()
         let folder = try inbox(root, pid: 102, session: session)
@@ -284,8 +261,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual(SessionMenu.row(of: found[0], among: found).destination.id, session)
     }
 
-    /// A session in no inbox is an error, never another session's inbox. When the process that ran
-    /// it has since run `/clear` or `/resume`, the card says so.
     func testASessionInNoInboxIsAnErrorAndNeverAnother() throws {
         let root = temporaryFolder()
         let folder = try inbox(root, pid: 101, session: "0f0f0f0f-0000-4000-8000-000000000000")
@@ -309,7 +284,6 @@ final class AgentConnectionTests: XCTestCase {
         try Data(text.utf8).write(to: url)
     }
 
-    /// A custom title is the person's and beats the one Claude Code writes, whichever came last.
     func testACustomTitleBeatsTheAITitle() {
         let tail = """
         {"type":"custom-title","customTitle":"Mine","sessionId":"x"}
@@ -331,8 +305,6 @@ final class AgentConnectionTests: XCTestCase {
         .repository(name: name, root: root ?? "/Users/p/Code/\(name)", worktree: nil, subfolder: nil)
     }
 
-    /// Sessions sent to in the last 4 hours come first, newest send first; a send older than that, or one
-    /// that never happened, leaves the order to when the agent last worked.
     func testTheMenuRanksRecentSendsFirstThenTheAgentsLastWork() {
         let now = Date()
         var list = [session("a", used: 1, now: now), session("b", used: 2, now: now), session("c", used: 3, now: now),
@@ -343,8 +315,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual(SessionMenu.ranked(list, now: now).map(\.id), ["d", "c", "a", "b"])
     }
 
-    /// Five are kept before grouping, the destination takes the last when it is missing, and the rest
-    /// are in the project submenus, with the top rows.
     func testTheMenuKeepsFiveThenGroupsThemWithOtherFoldersLast() {
         let now = Date()
         let list = [session("a", used: 1, place: .folder(fromHome: "~/Code"), now: now),
@@ -418,7 +388,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual(found, ["one": .init(goal: "Ship it")])
     }
 
-    /// The store is found by its name's start, the newest file wins, and a missing or unreadable one is no entries.
     func testTheStoreIsFoundByPatternAndAMissingOneIsNoEntries() throws {
         let folder = temporaryFolder()
         XCTAssertTrue(InboxModStore.entries(in: folder).isEmpty)
@@ -432,7 +401,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertTrue(InboxModStore.entries(in: folder).isEmpty)
     }
 
-    /// A test launch reads the scratch home's store only.
     func testATestLaunchNeverReadsThePersonsStore() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("store-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: base) }
@@ -458,8 +426,6 @@ final class AgentConnectionTests: XCTestCase {
         AgentDestination(id: id, name: id, address: .claudeSession(id), lastUsed: Date(timeIntervalSince1970: used))
     }
 
-    /// Starts one listing, collecting what it delivers, and an expectation met by the first delivery
-    /// `done` accepts.
     @MainActor
     private func collect(_ listing: SessionListing, including: [AgentClient: [String]] = [:],
                          until done: @escaping (DestinationChoice.Candidates) -> Bool) -> (Delivered, XCTestExpectation) {
@@ -473,8 +439,6 @@ final class AgentConnectionTests: XCTestCase {
         return (delivered, finished)
     }
 
-    /// The editor opens on Codex's kept threads at once, and every client is still asked afresh, so
-    /// a thread started since the list was kept still arrives.
     @MainActor
     func testAKeptListAnswersAtOnceAndEveryClientIsAskedAfresh() async throws {
         let codex = ListedSessions(.codex, keepsList: true, sessions: [thread("t1", used: 200)])
@@ -522,8 +486,6 @@ final class AgentConnectionTests: XCTestCase {
         withExtendedLifetime(listing) {}
     }
 
-    /// An editor opening while a refresh is on its way waits for that answer rather than starting a
-    /// second `codex app-server`, and the answer is kept before the waiters hear it.
     @MainActor
     func testASecondAskJoinsTheOneOnItsWay() async throws {
         let codex = ListedSessions(.codex, keepsList: true, sessions: [thread("t1", used: 200)])
@@ -579,10 +541,6 @@ final class AgentConnectionTests: XCTestCase {
         withExtendedLifetime(listing) {}
     }
 
-    /// herdr's focus comes with Claude Code's answer, so the target settles on the focused session
-    /// then, before a complete list could settle it on the Codex thread used last, and the focus
-    /// stays on every later answer of that listing. herdr runs only beside a Claude Code list that
-    /// has sessions, never on a refresh.
     @MainActor
     func testHerdrsFocusDecidesThePickWithClaudeCodesFirstAnswer() async throws {
         let codex = ListedSessions(.codex, keepsList: true, sessions: [thread("t1", used: 200)])
@@ -608,8 +566,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertFalse(delivered.all.first.map { DestinationChoice.choose($0, for: .send(cameFrom: nil)).decided } ?? true,
                        "the kept threads alone decide nothing: Claude Code has not answered")
         await fulfillment(of: [claudeAnswered], timeout: 5)
-        // Every delivery from the first that holds Claude Code's sessions carries the focus and
-        // picks the focused session, not the Codex thread used last.
         func checkFromClaudesAnswer(_ when: String) {
             guard let first = delivered.all.firstIndex(where: { $0.destinations.contains { $0.id == "mew" } }) else {
                 return XCTFail("Claude Code answered")
@@ -659,8 +615,6 @@ private final class Delivered {
     var all: [DestinationChoice.Candidates] = []
 }
 
-/// An agent client whose listing a test controls: what it lists, whether a plain listing is held,
-/// and how often each kind of listing was asked for.
 private final class ListedSessions: AgentConnection, @unchecked Sendable {
     let client: AgentClient
     let keepsList: Bool
@@ -684,12 +638,10 @@ private final class ListedSessions: AgentConnection, @unchecked Sendable {
         get { locked { listed } }
         set { locked { listed = newValue } }
     }
-    /// Holds every plain listing until signalled.
     var gate: DispatchSemaphore? {
         get { locked { held } }
         set { locked { held = newValue } }
     }
-    /// Runs when a plain listing starts, off the main thread.
     var onAsk: (@Sendable () -> Void)? {
         get { locked { asked } }
         set { locked { asked = newValue } }
@@ -714,7 +666,6 @@ private final class ListedSessions: AgentConnection, @unchecked Sendable {
     func submit(_ line: String, to destination: AgentDestination) -> SubmissionOutcome { .accepted(detail: "") }
 }
 
-/// A herdr reading that answers `focus` and counts how often it ran.
 private final class HerdrReads: @unchecked Sendable {
     private let lock = NSLock()
     private var reads = 0

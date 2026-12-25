@@ -2,13 +2,11 @@ import AppKit
 import CryptoKit
 
 /// Which agent added a screenshot. `add?file=…&agent=<name>` records the name on the copied file
-/// as an extended attribute: it travels with the file through a rename or a move on the same
-/// volume, needs no database and no sweep, and a card reads it back when it is made. A copy to
-/// another volume or through a tool that drops attributes loses it, and the card is then plain.
+/// as an extended attribute: it travels with the file through a rename or a move, needs no
+/// database and no sweep, and a card reads it back when it is made. A tool that drops attributes
+/// loses it, and the card is then plain.
 enum Agent {
-    /// Where the name is stored. Named after the bundle, like everything else a fork renames.
     private static let attribute = Identity.bundleID + ".agent"
-    /// Longest name that is stored or shown. A name is a label, not a payload.
     static let maxLength = 64
 
     /// The `agent=` value as it may be stored: one line, trimmed, and short. Nil when the parameter
@@ -38,9 +36,8 @@ enum Agent {
         return value.lowercased()
     }
 
-    /// The session a push names: `session=` as the address of `agent=`'s client, a Claude Code
-    /// session for `claude`, a Codex thread for `codex` and a conversation for `antigravity`. Nil for another agent, or for a
-    /// `session=` that is not a session id.
+    /// The session a push names: `session=` as the address of `agent=`'s client. Nil for another
+    /// agent, or for a `session=` that is not a session id.
     static func pushOrigin(agent: String?, session: String?) -> AgentAddress? {
         guard let id = cleanSession(session), let client = agent.flatMap({ AgentClient(rawValue: $0.lowercased()) }) else { return nil }
         return AgentAddress(client: client, id: id)
@@ -81,47 +78,41 @@ enum Agent {
     }
 
     /// Records the name of the session that pushed the file, which its tab says ("From vignette").
-    /// Nil removes it. A failure is logged and otherwise ignored, as for the agent's name.
+    /// Nil removes it.
     static func record(sender: String?, on url: URL) {
         guard let sender else { removexattr(url.path, senderAttribute, 0); return }
         write(sender, senderAttribute, "its sender", on: url)
     }
 
-    /// The name `record(sender:on:)` wrote, read back through `cleanSender`, or nil when the file has none.
     static func sender(of url: URL) -> String? {
         cleanSender(read(senderAttribute, of: url, upTo: titleBytes)).name
     }
 
-    /// Where each part of an agent's title for the file is stored.
     private static func attribute(for part: AgentTitle.Part) -> String {
         Identity.bundleID + "." + part.rawValue
     }
 
     /// Records what the agent says the file shows, which the editor shows above it. A part this push
     /// does not give, or every part for a push with no title, is removed, so a second push of a file
-    /// already in the folder leaves no stale line. A failure is logged and otherwise ignored, as for
-    /// the name.
+    /// already in the folder leaves no stale line.
     static func record(title: AgentTitle?, on url: URL) {
         for (part, value) in [(AgentTitle.Part.title, title?.title), (.description, title?.description)] {
             if let value { write(value, attribute(for: part), "its \(part.rawValue)", on: url) } else { removexattr(url.path, attribute(for: part), 0) }
         }
     }
 
-    /// The title `record(title:on:)` wrote, read back through `AgentTitle.validated`, or nil when
-    /// the file has none.
     static func title(of url: URL) -> AgentTitle? {
         AgentTitle.validated(title: read(attribute(for: .title), of: url, upTo: titleBytes),
                              description: read(attribute(for: .description), of: url, upTo: titleBytes)).value
     }
 
-    /// Where the fingerprint of the drawing the agent sent with the file is stored.
     private static let sentDrawingAttribute = Identity.bundleID + ".sentDrawing"
 
     /// SHA-256 over the drawing as its file holds it, without the screenshot's path, so a rename keeps
     /// it, and over the picture file's size and modification date, so an edit to the picture in
     /// another app is a change. A mark read back gets a new id and the file has none, so two reads of
-    /// one drawing match. An empty drawing is one value whatever the drawing's scale. Its comments' session
-    /// names are left out. Nil when the file is gone.
+    /// one drawing match. An empty drawing is one value whatever the drawing's scale. Nil when the file
+    /// is gone.
     private static func fingerprint(of drawing: Drawing?, file url: URL) -> String? {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               let size = attributes[.size] as? Int, let modified = attributes[.modificationDate] as? Date else { return nil }
@@ -143,7 +134,6 @@ enum Agent {
         write(fingerprint, sentDrawingAttribute, "its drawing", on: url)
     }
 
-    /// Removes the recorded drawing: a push that names no session, or one onto a file already drawn on.
     static func forgetSentDrawing(on url: URL) {
         removexattr(url.path, sentDrawingAttribute, 0)
     }
@@ -168,7 +158,6 @@ enum Agent {
         var address: AgentAddress { AgentAddress(client: client, id: id) }
     }
 
-    /// Where the last send is stored, as JSON. A newer send replaces it.
     private static let sentAttribute = Identity.bundleID + ".sent"
     /// The most bytes a send is read with: a session's title is a tab's label, far shorter. A card
     /// reads it as it is made, so the buffer stays small.
@@ -187,12 +176,10 @@ enum Agent {
         removexattr(url.path, sentAttribute, 0)
     }
 
-    /// The send `record(sent:on:)` wrote, or nil when the file has none or it does not decode.
     static func sent(of url: URL) -> Sent? {
         read(sentAttribute, of: url, upTo: sentBytes).flatMap { try? JSONDecoder().decode(Sent.self, from: Data($0.utf8)) }
     }
 
-    /// Where a card's open question is stored, as JSON (`DecisionCard`).
     private static let decisionAttribute = Identity.bundleID + ".decision"
     /// Three questions of four options at every limit, with the words and the note, are under 8 KB.
     private static let decisionBytes = 32 * 1024
@@ -212,7 +199,6 @@ enum Agent {
         Log.write("[decision] warning could not record \(decision.decision.id) on \(url.lastPathComponent): \(String(cString: strerror(errno)))")
     }
 
-    /// The question `record(decision:on:)` wrote, read back through `Decision.parse`, or nil.
     static func decision(of url: URL) -> DecisionCard? {
         guard let text = read(decisionAttribute, of: url, upTo: decisionBytes) else { return nil }
         let decoder = JSONDecoder()
@@ -230,7 +216,7 @@ enum Agent {
         Log.write("[add] warning could not record \(what) on \(url.lastPathComponent): \(String(cString: strerror(errno)))")
     }
 
-    /// The agent that added this file, or nil when none did. One `getxattr`, about 4 µs (measured),
+    /// The agent that added this file, or nil when none did. One `getxattr`, about 4 µs,
     /// so a card reads it as it is made; it is the folder listing that must not touch every file.
     static func of(_ url: URL) -> String? {
         read(attribute, of: url)
@@ -251,8 +237,6 @@ enum Agent {
         return String(decoding: buffer.prefix(size), as: UTF8.self)
     }
 
-    /// What the badge says: "From vignette" for a card whose sender is known, else "From Claude" for
-    /// `agent=claude` and "From an agent" for a push with no name.
     static func label(for name: String, sender: String?) -> String {
         if let sender, !sender.isEmpty { return "From " + sender }
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return "From an agent" }
@@ -268,8 +252,7 @@ enum Agent {
             ?? Bundle.main.url(forResource: key, withExtension: "png", subdirectory: "agents")
     }
 
-    /// The vendor's logo (`logoURL(for:)`), or nil for a vendor without one. Loaded once per name; an SVG
-    /// is rasterized by AppKit at the size it is drawn.
+    /// An SVG is rasterized by AppKit at the size it is drawn.
     @MainActor static func logo(for name: String) -> NSImage? {
         let key = name.lowercased()
         if let cached = logos[key] { return cached }
@@ -293,10 +276,8 @@ enum Agent {
         return (fill: SRGB(red: 1, green: 1, blue: 1), ink: SRGB(red: 0, green: 0, blue: 0), logoSize: style.oneColourLogoSize)
     }
 
-    /// The glyph for a vendor without a logo: the closest SF Symbol to the robot this wants to be.
     static let fallbackSymbol = "cpu"
 
-    /// Whether the bundle holds a logo for the vendor named `name`, in any case.
     static func hasLogo(_ name: String) -> Bool { logoURL(for: name) != nil }
 
     /// The colour of each vendor's pins, by lower-case name. Claude's is the fill of `claude.svg`.

@@ -33,7 +33,6 @@ struct PeelRun {
     private var leg: Leg
     let pace: PeelPace
 
-    /// A card's sheet that starts to peel at `start`.
     init(peeling path: PeelPath, at start: TimeInterval, pace: PeelPace) {
         self.path = path
         self.pace = pace
@@ -80,7 +79,6 @@ struct PeelRun {
         }
     }
 
-    /// Some of the card is still stuck, so the others wait.
     func holdsSlot(at now: TimeInterval) -> Bool {
         guard case .leaving = leg else { return false }
         return path.loose(at: pathTime(at: now) ?? 0) < pace.lift
@@ -163,7 +161,6 @@ struct PeelPlace {
         since = now
     }
 
-    /// Moves with a column that is scrolled by hand.
     mutating func shift(by step: SIMD2<Double>) {
         start += step
         target += step

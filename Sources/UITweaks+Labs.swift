@@ -1,11 +1,9 @@
 import Foundation
 
 extension UITweaks {
-    /// The success check's and the menu bar intro's tweaks (`TweakCatalog+Labs.swift`).
+    /// The success check's, the send badge's and the menu bar intro's tweaks (`TweakCatalog+Labs.swift`).
     struct Labs: Decodable, Equatable {
-        // The success check on a copied or sent card (CheckCoin): a coin
-        // of tinted polymer with a glowing check mark inside it, which spins as it appears and settles
-        // face on. Lengths are fractions of its diameter.
+        // The success check (`CheckCoin`). Lengths are fractions of its diameter.
         var checkColor = "#00d2b2"       // the polymer's tint
         var checkGlowColor = "#8dffc4"   // the mark's glow
         var checkRoughness = 1.0         // 0 a mirror, 1 frosted: how soft every reflection is

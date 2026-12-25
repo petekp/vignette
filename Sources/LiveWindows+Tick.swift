@@ -2,8 +2,6 @@ import AppKit
 import QuartzCore
 
 extension LiveWindows {
-    // MARK: The tick
-
     func start() {
         guard link == nil, !NSScreen.screens.isEmpty else { return }
         link = ScreenLink(self, #selector(tick))

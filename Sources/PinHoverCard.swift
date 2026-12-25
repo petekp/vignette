@@ -2,10 +2,8 @@ import AppKit
 
 /// The card a pin opens in the editor while the pointer rests on it: a card with the teardrop's rim, whose
 /// corner at the teardrop's tip is square unless the card turned away from an edge. It opens over the
-/// teardrop as a popover does, growing from `ui.pinHoverFrom` of its size about the tip as it fades in. Its
-/// top line holds the avatar of whoever wrote the first comment, their name and how long ago, as a
-/// comment's top line in the popover does. Under it are the comment's first line and how many replies
-/// it has. It closes the same way back when the pointer leaves the pin and the card. A press on it is a
+/// teardrop as a popover does, growing from `ui.pinHoverFrom` of its size about the tip as it fades in. It
+/// closes the same way back when the pointer leaves the pin and the card. A press on it is a
 /// press on its pin, so a click opens the pin's popover. VoiceOver reads the pin itself.
 /// It draws in a borderless panel of its own, a child of the editor's window, so it reaches past the
 /// picture's frame over whatever is beside the editor, as the pin's popover does.
@@ -31,7 +29,7 @@ final class PinHoverCard: NSView {
     let avatar = NSImageView()
     let name = NSTextField(labelWithString: ""), time = NSTextField(labelWithString: "")
     let firstLine = NSTextField(labelWithString: ""), replies = NSTextField(labelWithString: "")
-    /// `start` is the teardrop's square, `body` that square widened by its rim,
+    /// `start` is the teardrop's square, `body` that square widened by its rim and `ui.pinHoverPastRim`,
     /// whose radius the card's corners take, and `room` the panel's rect. All are in the editor's coordinates.
     private(set) var shown: (words: Words, maker: PinMaker, start: CGRect, body: CGRect, card: CGRect, room: CGRect)?
     private(set) var rimColors: (color: SRGB, deep: SRGB?)?
@@ -39,15 +37,14 @@ final class PinHoverCard: NSView {
     private(set) var shadowOpacity: Float = 0
     /// Whether the card is opening, or open, rather than closing.
     private var growing = false
-    /// Whether the card draws its pin's teardrop, which the editor leaves out meanwhile.
+    /// Whether the card has taken its pin's teardrop from the editor, which leaves it out meanwhile.
     private(set) var coversTeardrop = false
-    /// Called when the card starts or stops drawing its pin's teardrop.
+    /// Called when `coversTeardrop` changes.
     var onCovering: (() -> Void)?
     private var pendingClose: DispatchWorkItem?
-    /// When the panel last came on screen.
     private var orderedInAt: CFTimeInterval = 0
     /// The card's corner at the teardrop's tip: on its right, at its bottom. It is drawn square unless
-    /// the card turned away from an edge of the view.
+    /// the card turned away from an edge.
     private(set) var tipCorner = (right: false, bottom: true), sharp = true
     /// The teardrop's tip, in the card's coordinates, which the card opens from.
     private(set) var tip = CGPoint.zero
@@ -124,7 +121,7 @@ final class PinHoverCard: NSView {
     /// tinted `tint`. The card covers the teardrop and its rim, and reaches the way the body
     /// faces from the tip, past the editor's frame if need be, or the other way on an axis where that would
     /// leave the screen's visible frame, or `stackRoom`, the part of it beside the stack's column, and the
-    /// other way would not. Beside the stack an open card keeps the way it faces while it fits, since the
+    /// other way would not. Beside the stack an open card keeps the way it faces across while it fits, since the
     /// column's edge moves as the picture zooms.
     func show(_ pin: Pin, teardrop: PinTeardrop, tint: PinGel.Tint, room stackRoom: CGRect? = nil, in editor: NSView) {
         guard let window = editor.window else { return }
@@ -270,7 +267,6 @@ final class PinHoverCard: NSView {
         onCovering?()
     }
 
-    /// Moves `fade` toward open or closed by the time since it last moved.
     private func stepFade() {
         let now = CACurrentMediaTime(), duration = Settings.shared.motionUI.pinHoverDuration
         let step = duration > 0 ? CGFloat((now - fade.at) / duration) : 1
@@ -303,7 +299,6 @@ final class PinHoverCard: NSView {
         pointerWatch = []
     }
 
-    /// The card's fonts, its small words' colour and its shadow, as the tweaks say now.
     private func wearLook(_ ui: UITweaks) {
         name.font = ui.pinHoverNameFont
         time.font = ui.pinDetailFont
@@ -317,7 +312,6 @@ final class PinHoverCard: NSView {
     }
 }
 
-/// A view whose y runs down, as the card's does, so the words are laid out from the top.
 final class FlippedView: NSView {
     override var isFlipped: Bool { true }
 }

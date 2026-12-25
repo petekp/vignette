@@ -26,22 +26,22 @@ struct SettingsData: Codable, Equatable {
     var windowShadow = true                  // Apple's window-capture shadow
     var format = "png"                       // png or jpg
     var recentCount = 30                      // cards in the recent stack
-    var recentHotkey = "double-rshift"       // opens the recent stack; needs Accessibility, which setup asks for
+    var recentHotkey = "double-rshift"       // the recent stack; a double tap needs Accessibility, which setup asks for
     var hideMenuBarIcon = false              // vignette://settings still opens the window
     var launchAtLogin = false                // registers the app as a login item (System Settings > Login Items)
-    var quickAnnotate = false                // Done copies the result and closes the annotator and the stack at once
+    var quickAnnotate = false                // Copy in the annotator also closes it and the stack at once
     var sendInstructions = SettingsData.defaultSendInstructions  // the words after the image in the line Send puts in a session
     var annotateOnCapture = false            // a new capture opens in the annotator instead of showing a thumbnail
     var copyOnCapture = true                 // a new capture goes to the clipboard as it lands
     var sendCaptureApps = false              // a new capture keeps the names of the apps it shows, and Send names them
     var liveInk = false                      // holding `liveInkChord` pins comments on the screen itself; needs Accessibility
-    var liveInkOffered = false               // whether live ink's one-time offer was made to an install that finished setup before it had a page
+    var liveInkOffered = false               // whether live ink's one-time offer was made, by setup or in Settings
     var liveInkAskedClaude = false           // whether a live ink ask has gone to Claude, which ends the line that says what Claude sees
     var liveInkAskedCodex = false            // the same for Codex
     var liveInkChord = LiveInkChord.standard.rawValue  // the two modifiers that hold live ink on: ⌃⌥ unless another pair is chosen
-    var liveInkSpeech = false                // talking while drawing fills the note; needs the microphone and speech recognition
+    var liveInkSpeech = false                // with the chord held, speech fills the note; needs mic and recognition
     var liveInkSendWhenQuiet = true          // experiment: the ask goes as the pair is let go, or waits for Return
-    var debug = false                        // unlocks tweaks, install-skill root=, live-ink-stroke, and file= outside the watch folder
+    var debug = false                        // unlocks `needsDebug` commands, install-skill root=, and file= anywhere
     var agentSkill = AgentSkill.unasked.rawValue  // whether the skill was offered: unasked, then off
     var setup = SetupState.unasked.rawValue  // whether the setup window has run: unasked, then done
     var ui = UITweaks()                      // visual and timing knobs; the debug panel edits these live
@@ -49,25 +49,18 @@ struct SettingsData: Codable, Equatable {
 
     var folderURL: URL { URL(fileURLWithPath: (screenshotsFolder as NSString).expandingTildeInPath) }
 
-    /// `liveInkChord` as the pair it holds. An unknown word reads as the standard pair.
     var liveInkChordChoice: LiveInkChord { LiveInkChord(rawValue: liveInkChord) ?? .standard }
 
-    /// `agentSkill` as the states it holds. An unknown word reads as `unasked`, which
-    /// `validated()` then writes back.
     var agentSkillChoice: AgentSkill { AgentSkill(rawValue: agentSkill) ?? .unasked }
 
 
-    /// `setup` as the states it holds. An unknown word reads as `unasked`.
     var setupChoice: SetupState { SetupState(rawValue: setup) ?? .unasked }
 
-    /// Whether the shortcut is a modifier double tap rather than a key combination. Three places
-    /// ask, and each one parsing the string itself is how they drift apart.
     var usesDoubleTap: Bool {
         if case .doubleTap = HotKeySpec.parse(recentHotkey) { return true }
         return false
     }
 
-    /// What the line Send puts in a session says after the image (`ScreenshotRequests.requestLine`).
     static let defaultSendInstructions = "If a drawing would answer better than words, you can send one back."
 
     /// What picking "Key combination" writes. The default shortcut is the double tap, so this
@@ -89,8 +82,6 @@ struct SettingsData: Codable, Equatable {
         if AgentSkill(rawValue: d.agentSkill) == nil {
             notes.append("agentSkill \"\(d.agentSkill)\" -> \"\(AgentSkill.unasked.rawValue)\""); d.agentSkill = AgentSkill.unasked.rawValue
         }
-        // `on` used to install at every launch. The Agents tab installs per agent now and disk says
-        // what is there, so the key only records that the offer was made.
         if d.agentSkillChoice == .on {
             notes.append("agentSkill \"on\" -> \"off\""); d.agentSkill = AgentSkill.off.rawValue
         }
@@ -133,7 +124,6 @@ struct SettingsData: Codable, Equatable {
         return (d, notes)
     }
 
-    /// First run: mirror what macOS is already doing so nothing changes until the user asks.
     static func fromSystem() -> SettingsData {
         var d = SettingsData()
         d.screenshotsFolder = AppleScreencapture.location

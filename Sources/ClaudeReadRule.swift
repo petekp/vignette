@@ -64,7 +64,7 @@ enum ClaudeReadRule {
         var allow = allowList(of: settings)
         guard allow.contains(rule) != on else { return false }
         if on { allow.append(rule) } else { allow.removeAll { $0 == rule } }
-        // Off leaves no empty list or section behind, so on and then off is the file as it was.
+        // Off leaves no empty list or section behind.
         var permissions = settings["permissions"] as? [String: Any] ?? [:]
         permissions["allow"] = allow.isEmpty ? nil : allow
         settings["permissions"] = permissions.isEmpty ? nil : permissions

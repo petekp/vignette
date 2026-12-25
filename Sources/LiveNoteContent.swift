@@ -1,7 +1,7 @@
 import AppKit
 
 /// The note's field, blended with the popover's glass as a label is. AppKit leaves an editable field
-/// out of vibrancy, so its placeholder drew as a flat grey that turned muddy over a light window.
+/// out of vibrancy, so its placeholder draws as a flat grey that turns muddy over a light window.
 final class VibrantField: NSTextField {
     override var allowsVibrancy: Bool { true }
 }
@@ -84,7 +84,7 @@ final class NoteContent: NSView {
     /// The target and the ↩ move to their row over `duration`, as `fit` springs the height under them.
     @discardableResult func layOut(over duration: TimeInterval = 0) -> CGSize {
         let typed = field.currentEditor()?.string ?? field.stringValue
-        // Empty, the field shows its prompt, which can say why Claude cannot answer in two lines.
+        // Empty, the field shows its prompt, which can say why an agent cannot answer in two lines.
         let words = voiceHeight ?? NoteLayout.wordsHeight(typed.isEmpty ? field.placeholderString ?? "" : typed)
         field.frame = NoteLayout.fieldFrame(height: words)
         voiceView.frame = wordsFrame
@@ -159,7 +159,7 @@ extension NoteContent {
     }
 
     static let askPlaceholder = "Ask about this"
-    /// Until the first ask to a responder, the prompt says what it sees (`SetupInkCopy.costNote`).
+    /// Until the first ask to a responder, the prompt says what it sees.
     static func firstAskPlaceholder(_ name: String) -> String { "Ask about this. \(name) sees each window you comment on, with its title and URL." }
     static let sendPlaceholder = "Send to session"
 

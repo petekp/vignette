@@ -4,8 +4,7 @@ import AppKit
 /// the pin's teardrop. There is one, which moves from pin to pin (`hang`) with the target it has, and
 /// `LivePins` holds the words of the pins it is not on. Return goes on to the next pin or asks, and Esc
 /// closes it. A click anywhere else takes the keys and leaves it where it hangs, inactive
-/// (`showsKeys`); a click on it gives them back. Once asked, the person's words are drawn as their
-/// note in its place (`settle`).
+/// (`showsKeys`); a click on it gives them back.
 ///
 /// It hangs from a view of the overlay its pin is drawn on (`LiveMarksLayer.hang`), as a reply does, so
 /// it moves with its pin's window, the windows in front of that window cover it, and it fades as its
@@ -164,10 +163,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         if hanging.fade(to: revealed ? opacity : 0, duration: duration) { watchWindow(takingKeys: false) }
     }
 
-    /// How many working sessions it lists after the responder.
     var sessionCount: Int { sessions.count }
 
-    /// The field has the keys.
     var hasKeys: Bool { content.window?.isKeyWindow == true }
 
     /// Shows where it hangs, with its ink.

@@ -99,8 +99,8 @@ def annotate_open(app):
     toolbar = s['annotator']['toolbar'] or frame
     top, bottom = min(frame[1], toolbar[1]), max(frame[1] + frame[3], toolbar[1] + toolbar[3])
     app.capture([frame[0] - 20, top - 20, frame[2] + 40, bottom - top + 40], 'editor')
-    # A push to the image open in the editor joins the open drawing. The editor writes its drawing
-    # again when it closes, so a push written only to the file would be gone at the next open.
+    # The editor writes its drawing again when it closes, so a push written only to the file would be
+    # gone at the next open.
     marks_path = os.path.join(app.folder, 'more-marks.json')
     with open(marks_path, 'w') as f:
         json.dump([{'type': 'ellipse', 'x': 0.6, 'y': 0.2, 'w': 0.2, 'h': 0.2}], f)
@@ -141,7 +141,6 @@ def annotate_queue(app):
         offset = app.log_size()
         app.keys('annotator', 'key', KEY_RETURN)
         line = app.wait_log('[annotate] next', offset, timeout=10, also=name)
-        # Between two files the run goes on: the dim stays up and the focus stays with Vignette.
         if not app.state()['dim']['visible']:
             raise Failed(f'the dim went down while {name} was on its way in')
         s = wait_editor(app, offset)

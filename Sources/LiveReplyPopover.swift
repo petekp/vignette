@@ -165,7 +165,6 @@ final class ReplyPopover {
         view.light.think(on, fades: popover.isShown)
     }
 
-    /// Lays the thinking light round the body as it is now, starting under the arrow.
     private func placeLight() {
         guard let window, let edge = hanging.edge, let at = hanging.hungFrom else { return }
         let body = StateReport.flipped(window.convertToScreen(view.convert(view.bounds, to: nil)))
@@ -173,14 +172,12 @@ final class ReplyPopover {
         view.light.place(view.bounds, start: RimLight.start(of: body, hungFrom: at, edge: edge), dark: dark)
     }
 
-    /// Fades the popover to `target` over `duration`, as its mark fades.
     func fade(to target: CGFloat, duration: CFTimeInterval) {
         guard target != hanging.alpha else { return }
         if hanging.fade(to: target, duration: duration) { watchWindow() }
         NotificationCenter.default.post(name: .liveReplyChanged, object: nil)
     }
 
-    /// Fades it out over `fade`, after `delay`, and closes it.
     func close(after delay: CFTimeInterval = 0, fade: CFTimeInterval) {
         guard !closing else { return }
         closing = true

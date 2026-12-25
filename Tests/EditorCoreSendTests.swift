@@ -14,7 +14,6 @@ final class EditorCoreSendTests: XCTestCase {
                               style: .standard, metrics: .standard, markStyle: .standard))
     }
 
-    /// The host says what Return and Cmd+Return finish with. Cmd+Return ends typing first, as Done does.
     func testReturnAndCmdReturnFinishWithWhatTheHostSays() {
         var core = core()
         core.finishes = .init(returnKey: .done, commandReturn: .send)

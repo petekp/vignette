@@ -1,7 +1,7 @@
 import Foundation
 
 extension ReplyCommand {
-    /// The ticket at `path`. Read field by field rather than decoded, so a missing field is named.
+    /// Read field by field rather than decoded, so a missing field is named.
     static func loadTicket(_ path: String) throws -> ReplyProtocol.Ticket {
         let url = URL(fileURLWithPath: path)
         guard let data = try? Data(contentsOf: url),
@@ -44,8 +44,6 @@ extension ReplyCommand {
         do { return try AgentMark.parse(path, allowingEmpty: allowingEmpty) } catch { throw Failure("the marks at \(path): \(error)") }
     }
 
-    /// The answers at `path`, each named by its pin's id, checked against the pins the request sent, and
-    /// `resolving`, `--resolve`'s value, the pins they resolve.
     static func loadComments(_ path: String, resolving: String? = nil, ticket: ReplyProtocol.Ticket) throws -> [ReplyProtocol.Comment] {
         let pins = ReplyProtocol.sentPins(in: URL(fileURLWithPath: ticket.requestDirectory))
         do {

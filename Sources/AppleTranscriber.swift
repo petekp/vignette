@@ -1,7 +1,7 @@
 import AVFoundation
 import Speech
 
-/// The first speech engine: Apple's `SFSpeechRecognizer`, on the Mac only. It is the on-device
+/// Apple's `SFSpeechRecognizer`, on the Mac only. It is the on-device
 /// recognizer macOS 14 and 15 have; `SpeechAnalyzer` needs macOS 26.
 final class AppleTranscriber: Transcriber, @unchecked Sendable {
     let name = "apple"

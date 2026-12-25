@@ -29,7 +29,6 @@ final class StackSweep: NSObject {
     private let screen: () -> NSScreen
     private let column: () -> Column
     private let isVisible: () -> Bool
-    /// The drag selected in the corner, which turns the corner into the stack.
     private let selected: () -> Void
     private let relayout: () -> Void
     /// The auto-scroll moved the column this far.

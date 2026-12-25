@@ -3,8 +3,7 @@ import ScreenCaptureKit
 import Vision
 
 extension LivePacket {
-    /// A capture's luminance averaged over a grid of cells about 1/64 of its width across, so an
-    /// answer's mark can be drawn for what is behind it.
+    /// A capture's luminance averaged over a grid of cells.
     struct Luminance: Sendable {
         /// The capture's frame, in global top-left points.
         private(set) var frame: CGRect

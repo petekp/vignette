@@ -109,12 +109,12 @@ struct TitleReveal {
     static let inkWait: TimeInterval = 0.5
 
     enum Input {
-        /// A titled image opened. Its ink is unknown, whatever the last image's was.
+        /// An image with a title block opened. Its ink is unknown, whatever the last image's was.
         case opened
         case inkKnown(at: TimeInterval)
         case landed(at: TimeInterval)
         case waitEnded(at: TimeInterval)
-        /// The image has no title, or is closing.
+        /// The image has no title block, or is closing.
         case closed
     }
 

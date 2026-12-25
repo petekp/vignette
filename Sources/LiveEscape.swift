@@ -2,14 +2,13 @@ import Foundation
 
 /// What Esc does next while live ink is up: one step back out of it per press, the first that applies
 /// (docs/live-ink-esc.md). `LiveInk` holds Esc as a hotkey only while `next` has a step, so with
-/// nothing to back out of the key is the frontmost app's. While the chord is held Esc takes the step it
-/// would take after, and with none left ends the hold.
-/// Right after the chord is let go, Esc is live ink's wherever the pointer is: the person has not gone
-/// anywhere else. Later, past the note and Reply's field, which have the keys, a step applies only
-/// while the pointer is on live ink: otherwise the person is typing in another app, where Esc stops a
-/// terminal's agent, closes a dialog or leaves a mode.
+/// nothing to back out of the key is the frontmost app's. While the chord is held, no step after
+/// `cancelHold` applies.
+/// Right after the chord is let go, the steps for the field, the pins and an ask apply wherever the pointer
+/// is: the person has not gone anywhere else. Later, past the note and Reply's field, which have the keys, a
+/// step applies only while the pointer is on live ink: otherwise the person is typing in another app, where Esc
+/// stops a terminal's agent, closes a dialog or leaves a mode.
 enum LiveEscape {
-    /// The key code of Esc.
     static let keyCode: UInt32 = 53
 
     enum Step: String, Equatable {
@@ -41,7 +40,6 @@ enum LiveEscape {
         case clearInk = "clear-ink"
     }
 
-    /// What `next` reads: which of live ink's things are up.
     struct Snapshot: Equatable {
         var isOn = false
         /// Not while the stack or the annotator holds the screen: they use Esc.
@@ -58,8 +56,7 @@ enum LiveEscape {
         var pinsUnsent = false
         /// An unsent pin is there that Esc passes over (`LiveInk.pinsEscPassesOver`).
         var pinsPassedOver = false
-        /// The chord was let go and the person has not gone anywhere since: no press off the marks, no
-        /// switch to another app, and the ask has not ended (`LiveEscapeAfterRelease`).
+        /// The chord was let go, and nothing `LiveInk.keepEscapeAfterRelease` lists has ended that since.
         var justLetGo = false
         /// The chord was let go with no pin and no note, and listening goes on for the last words, and
         /// has heard some. A silent release leaves Esc to the app the keys went back to.
@@ -88,8 +85,9 @@ enum LiveEscape {
     enum Note: Equatable {
         case none
         case hasKeys
-        /// Up, shown or hidden with its pin, while the person is in another app. Esc is that app's, so
-        /// a press meant there never takes the note's words, nor anything else live ink shows.
+        /// Up, shown or hidden with its pin, while the person is in another app. With the chord up and not just
+        /// let go, Esc is that app's, so a press meant there never takes the note's words, nor anything else live
+        /// ink shows.
         case withoutKeys
     }
 

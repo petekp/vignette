@@ -31,7 +31,6 @@ class CommandKeyView: NSView {
 final class CommentRow: NSView {
     var press: (() -> Void)?
     var delete: (() -> Void)?
-    /// The ✓, pressed.
     var resolve: (() -> Void)?
     /// Who wrote the comment, as its name says: a row whose writer changed is made again.
     let author: String
@@ -59,7 +58,6 @@ final class CommentRow: NSView {
         didSet { showButtons(over: 0) }
     }
     private var fade: Double { Settings.shared.motionUI.pinPopoverDuration }
-    /// The buttons' opacity while the pointer and the focus are elsewhere.
     private var restOpacity: CGFloat { min(max(Settings.shared.data.ui.pinButtonRestOpacity, 0), 1) }
 
     /// The avatar, the name, the time, the status and the buttons share the top line, and the words,
@@ -147,8 +145,6 @@ final class CommentRow: NSView {
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size * Settings.shared.data.ui.pinButtonSymbolSize, weight: .regular))
     }
 
-    /// The comment's words, its delivery's `status` after the time and its `note` under
-    /// the words, after a clock when `clock`. A change fades over `duration`.
     func show(words text: NSAttributedString, status statusWords: String?, note noteWords: String?, clock: Bool, over duration: Double) {
         if shownWords != text {
             shownWords = text
@@ -159,7 +155,7 @@ final class CommentRow: NSView {
         showNote(noteWords, clock: noteWords != nil && clock, over: duration)
     }
 
-    /// What the comment's ✓ does, nil on every comment but the first. A change fades over `duration`.
+    /// What the comment's ✓ does, nil on every comment but the first.
     func show(resolve action: ResolveAction?, over duration: Double) {
         if self.action != action {
             self.action = action
@@ -207,8 +203,6 @@ final class CommentRow: NSView {
         noteAtBottom.isActive = !note.isHidden
     }
 
-    /// The trash, and the ✓ on an open pin, while the pointer or the keyboard focus is on the comment;
-    /// the ✓ on a resolved pin always.
     private func showButtons(over duration: Double) {
         let near = holdsButtons || pointerInside || focusInside
         PopoverFade.alpha(trash, to: near ? 1 : restOpacity, over: duration)
@@ -281,7 +275,6 @@ final class CommentRow: NSView {
 
     private var column: PinPopoverColumn? { sequence(first: self as NSView, next: \.superview).lazy.compactMap { $0 as? PinPopoverColumn }.first }
 
-    /// A popover that opens under the pointer shows the buttons of the comment it is on.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         DispatchQueue.main.async { [weak self] in
@@ -307,7 +300,6 @@ final class CommentRow: NSView {
 
     override func mouseDown(with event: NSEvent) {}
 
-    /// As a button: the press counts where it is let go inside.
     override func mouseUp(with event: NSEvent) {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { press?() }
     }
@@ -364,13 +356,11 @@ final class RowButton: NSButton {
 }
 
 extension PinPopover {
-    /// Where the words start: past the avatars' column, at the writers' names.
     static var wordsIndent: CGFloat {
         let ui = Settings.shared.data.ui
         return ui.pinAvatarSize + ui.pinNameGap
     }
 
-    /// The line between two rows, `width` wide, from the names' left edge to its right end.
     static func separator(width: CGFloat) -> NSView {
         let line = NSBox()
         line.boxType = .separator

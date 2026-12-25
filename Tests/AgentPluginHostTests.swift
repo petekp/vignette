@@ -73,8 +73,6 @@ final class AgentPluginHostTests: XCTestCase {
         XCTAssertEqual(codex.made, [["plugin", "marketplace", "add", "/m"], ["plugin", "add", "vignette@vignette"]])
     }
 
-    /// A config folder other than the default is named to the tool, and HOME is always the app's, so
-    /// a test copy on a scratch home never installs into the real one.
     func testTheToolIsToldWhichConfigFolder() {
         let calls = PluginToolCalls()
         let root = dir.appendingPathComponent("elsewhere/.claude")
@@ -83,7 +81,6 @@ final class AgentPluginHostTests: XCTestCase {
         XCTAssertEqual(calls.environments.first?["HOME"], dir.path)
     }
 
-    /// A failure stops at that step and carries the tool's own words.
     func testAFailedStepStopsAndSaysWhy() {
         let calls = PluginToolCalls()
         let result = host(.codex, root: dir, calls: calls) { $0[1] == "marketplace" ? (1, "marketplace is broken") : (0, "") }
@@ -93,7 +90,6 @@ final class AgentPluginHostTests: XCTestCase {
         XCTAssertEqual(calls.made.count, 1)
     }
 
-    /// Removing a plugin that is already gone is the state asked for.
     func testRemovingWhatIsGoneSucceeds() {
         let calls = PluginToolCalls()
         let result = host(.claude, root: dir, calls: calls) { _ in (1, "Plugin \"vignette@vignette\" not found in installed plugins") }.remove()
@@ -105,7 +101,6 @@ final class AgentPluginHostTests: XCTestCase {
         XCTAssertEqual(host(.claude, root: dir, calls: PluginToolCalls(), tool: nil).install(from: dir).outcome, .noTool)
     }
 
-    /// The two tools list their plugins in different shapes, and may print a notice first.
     func testInstalledVersionFromEachList() {
         let claude = Data("[{\"id\":\"other@x\",\"version\":\"1\"},{\"id\":\"vignette@vignette\",\"version\":\"6.0.0\"}]".utf8)
         XCTAssertEqual(PluginHost.version(of: "vignette@vignette", inList: claude, client: .claude), "6.0.0")

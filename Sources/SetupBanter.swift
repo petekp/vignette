@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What setup's shortcut page says to each hold of the shortcut: Pete's script, which
+/// What setup's shortcut page says to each hold of the shortcut: a script which
 /// `docs/voice.md` records as a deliberate exception to Vignette's voice. The first hold says
 /// line 1. A later hold says the next line only while the line before it is showing. "Bye." moves
 /// setup on to the next page, and coming back to the shortcut page after it is greeted once

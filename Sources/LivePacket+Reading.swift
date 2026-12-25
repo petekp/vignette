@@ -3,8 +3,6 @@ import os
 import Vision
 
 extension LivePacket {
-    // MARK: Pieces
-
     /// Vision's lines, in reading order: top to bottom, and left to right within a row.
     static func read(_ image: CGImage, in reading: Reading? = nil) -> [Line] {
         let request = VNRecognizeTextRequest()
@@ -35,7 +33,7 @@ extension LivePacket {
 
     /// Runs `work`, which reads text, off Swift's thread pool and one at a time. The pool has a thread for each
     /// core. Four reads at once on four cores waited on each other inside Vision and none ended, so the ask
-    /// waiting for its packet never went (2026-12-24). A cancelled task's work never starts, and a request of Vision's
+    /// waiting for its packet never went. A cancelled task's work never starts, and a request of Vision's
     /// under way in it is cancelled.
     static func reading<T: Sendable>(_ work: @escaping @Sendable (Reading) throws -> T) async throws -> T {
         let reading = Reading()
@@ -99,7 +97,7 @@ extension LivePacket {
                                                     height: $0.boundingBox.height) }
     }
 
-    /// Vision on a small blank image, so both levels' models are loaded before the first ink: the
+    /// Vision on a small image, so both levels' models are loaded before the first ink: the
     /// accurate level's first call took 300 to 480 ms, and later ones 100 to 170 ms for a window, and
     /// the fast level's first glance took 250 to 300 ms against 20 ms after.
     static func warmUp() {

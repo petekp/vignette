@@ -18,18 +18,17 @@ extension AgentPlugin {
         return attributes[.type] as? FileAttributeType == .typeSymbolicLink ? .link : .folder
     }
 
-    /// `<root>/skills/vignette`.
     static func legacyEntry(in root: URL) -> URL {
         root.appendingPathComponent("skills").appendingPathComponent(name)
     }
 
-    /// `<home>/.agents/skills/vignette`. Codex reads `<home>/.agents/skills` whatever `CODEX_HOME`
-    /// says, so an old skill there reaches every Codex folder of that home.
+    /// Codex reads `<home>/.agents/skills` whatever `CODEX_HOME` says, so an old skill there reaches
+    /// every Codex folder of that home.
     static func agentsLegacyEntry(home: URL) -> URL {
         legacyEntry(in: home.appendingPathComponent(".agents"))
     }
 
-    /// Removes an old skill folder. A link stays. `root` is the agent the result is reported for.
+    /// `root` is the agent the result is reported for.
     static func removeLegacySkill(at entry: URL, root: URL) -> Result {
         switch legacySkill(at: entry) {
         case .none: return Result(root: root, outcome: .absent)

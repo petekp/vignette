@@ -30,7 +30,6 @@ struct ToolbarView: View {
     /// The message field's height as its text needs it. The box springs to it (`GrowingField`).
     @State var fieldHeight: CGFloat = 30
     @State var targetHovered = false
-    /// The message field is being typed in.
     var typing: Bool { focused && model.keyed }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) var displayScale
@@ -46,8 +45,7 @@ struct ToolbarView: View {
     /// The corner radius of a tool's selected fill, which its focus ring follows.
     static let toolRadius: CGFloat = 7
 
-    /// The widest the target's project name is drawn. Past it the name is cut, so a long folder name
-    /// cannot stretch the bar.
+    /// The widest the target's name is drawn. Past it the name is cut, so a long one cannot stretch the bar.
     static let targetNameMax: CGFloat = 132
 
     /// The Comment tool's icon: the outline of the teardrop the tool places, its tip at the bottom left,
@@ -98,7 +96,6 @@ struct ToolbarView: View {
             // read as one control. It draws above the field, whose box reaches under it.
             let joined = offer.offersTarget && offer.destination != nil && !model.decides
             if offer.offersTarget {
-                // In the box, it stays in the box's top row, rising out of the bar with it.
                 FollowsFieldTop(growth: fieldGrowth, following: joined) {
                     targetMenu(offer.destination, joined: joined)
                 }
@@ -131,7 +128,6 @@ struct ToolbarView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in onWidth() }
         .modifier(ReportsDrawnFrame { onDrawn(.bar, $0) })
         .padding(AnnotatorToolbar.padding)
-        // In: rises a little and settles on a spring. Out: a short fade while it sinks back.
         .opacity(model.shown ? 1 : 0)
         .scaleEffect(model.shown ? 1 : 0.94, anchor: .top)
         .offset(y: model.shown ? 0 : 8)
@@ -162,7 +158,6 @@ struct ToolbarView: View {
         .onChange(of: model.shown) { hideTip() }
     }
 
-    /// A tool's button. The Comment tool wears the pins' badge while there are pins.
     private func toolButton(_ tool: EditorCore.Tool) -> some View {
         Button { onTool(tool) } label: {
             Group {
@@ -190,7 +185,6 @@ struct ToolbarView: View {
         }
     }
 
-    /// What VoiceOver says of the Comment tool while there are pins: "3 pins", or "3 pins, 1 resolved".
     private var pinsValue: String {
         guard model.pinCount > 0 else { return "" }
         let pins = model.pinCount == 1 ? "1 pin" : "\(model.pinCount) pins"
@@ -198,7 +192,6 @@ struct ToolbarView: View {
         return resolved == 0 ? pins : "\(pins), \(resolved) resolved"
     }
 
-    /// A tool's tooltip: its name and key, and on the Comment tool with pins, how to list them.
     private func toolTip(_ tool: EditorCore.Tool) -> String {
         let name = "\(tool.label) (\(String(tool.key).uppercased()))"
         return tool == .comment && model.pinCount > 0 ? "\(name). Press again or hold for the pin list" : name
@@ -237,8 +230,6 @@ struct ToolbarView: View {
         AnyTransition.modifier(active: Reveal(fraction: 0), identity: Reveal(fraction: 1)).combined(with: words)
     }
 
-    /// Words giving way to others in one place: the old ones leave quickly, and the new ones fade in
-    /// a moment later.
     static var words: AnyTransition {
         let motion = Settings.shared.motionScale
         return .asymmetric(insertion: .opacity.animation(.easeIn(duration: 0.15 * motion).delay(0.1 * motion)),
@@ -276,7 +267,6 @@ struct ToolbarView: View {
     }
 }
 
-/// What went wrong with a send and what to do about it, in the popover on the button.
 struct FailureReason: View {
     let text: String
     var body: some View {
@@ -292,7 +282,6 @@ struct FailureReason: View {
     }
 }
 
-/// Where each control's tooltip goes, and what it says.
 /// The I-beam over the message field. A field shows it itself only in the key window, and the bar's
 /// panel is key only while the field is typed in.
 struct IBeam: ViewModifier {

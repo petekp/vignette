@@ -9,7 +9,6 @@ extension AgentPlugin {
     static var appHome: URL { FileManager.default.homeDirectoryForCurrentUser }
     static var appEnvironment: [String: String] { ProcessInfo.processInfo.environment }
 
-    /// The app's agent folders, for setup, the Agents tab, the offer and `install-skill`.
     static func appRoots() -> [URL] { roots(home: appHome, environment: appEnvironment, personHome: personHome) }
 
     static func appStatuses() -> [AgentPluginStatus] { statuses(home: appHome, environment: appEnvironment, personHome: personHome) }

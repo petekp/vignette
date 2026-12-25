@@ -7,7 +7,7 @@ import Foundation
 /// and draws `offset`.
 ///
 /// Each gesture locks to one axis once its fingers have moved `lockDistance`, and only a gesture
-/// whose start was seen can swipe. A vertical one scrolls the column as before. A mouse wheel has
+/// whose start was seen can swipe. A vertical one scrolls the column. A mouse wheel has
 /// no phases, so it always scrolls. The momentum after a sideways gesture moves nothing: the
 /// release decided where the column goes.
 struct StackSwipe: Equatable {
@@ -33,15 +33,12 @@ struct StackSwipe: Equatable {
         var dx: CGFloat = 0
         /// The vertical delta as the column's scroll applies it.
         var dy: CGFloat = 0
-        /// The event's time, in seconds.
         var time: TimeInterval = 0
     }
 
     enum Answer: Equatable {
         case none
-        /// Scroll the column by this much, as a scroll did before the swipe.
         case scrollColumn(CGFloat)
-        /// The fingers moved the column.
         case moved
         /// Close the corner, then call `leave`.
         case close
@@ -72,7 +69,6 @@ struct StackSwipe: Equatable {
         var lastTick: TimeInterval
     }
 
-    /// How far the fingers move before the gesture picks its axis.
     static let lockDistance: CGFloat = 3
     /// The release's speed is the column's movement over the last stretch of this long.
     static let velocityWindow: TimeInterval = 0.08
@@ -269,7 +265,6 @@ struct StackSwipe: Equatable {
         return -pulled / (pullSlope * (1 - pulled / stretch))
     }
 
-    /// The column's speed at `now`, from where it was a `velocityWindow` before.
     private static func velocity(_ samples: [Sample], at now: TimeInterval) -> CGFloat {
         guard let last = samples.last else { return 0 }
         let from = samples.last { $0.time <= now - velocityWindow } ?? samples[0]

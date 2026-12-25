@@ -1,6 +1,6 @@
 import Foundation
 
-/// Layout, styling, timing, and backdrop parameters. All in points and seconds. In settings.json they
+/// Layout, styling, timing, and backdrop parameters. In settings.json they
 /// are one flat `ui` object. Here each area's tweaks are a group, in the file named as the area's
 /// `TweakCatalog` file is, and a tweak reads as `ui.cardMaxWidth` whichever group holds it.
 @dynamicMemberLookup

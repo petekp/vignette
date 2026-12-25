@@ -6,9 +6,9 @@ extension ThumbnailController {
     /// One `show` call, every file checked.
     struct ShowCall {
         let shots: [Screenshot]
-        /// Nil for a call with neither `agent=` nor marks: the cards come up as `last` brings them.
+        /// Nil for a call with no `agent=`, marks or comments: the cards come up as `last` brings them.
         var shown: Shown?
-        /// `agent=` and the session as the answer logs them.
+        /// `agent=` and `tag=` as the answer logs them.
         let agent: String?
         let tag: String?
         let asked: CFTimeInterval
@@ -27,7 +27,6 @@ extension ThumbnailController {
         return nil
     }
 
-    /// The card a `show` can make for `shot`: false when its header does not read.
     func canShow(_ shot: Screenshot) -> Bool {
         if case .unreadable = Thumbnailer.lookUp(shot.url) { return false }
         return true

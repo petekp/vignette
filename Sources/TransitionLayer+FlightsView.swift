@@ -53,10 +53,8 @@ private struct FlightPicture: View, Animatable {
             .frame(width: f.frame.width, height: f.frame.height)
             .background(Color(nsColor: Config.matte).opacity(f.look.matte))
             .clipShape(RoundedRectangle(cornerRadius: f.look.corner, style: .continuous))
-            // The shadow of whichever end the flight is nearest, so nothing pops when the card or
-            // the annotator window takes over. Cast by the clipped image, before the ring: a card
-            // casts its shadow from the same shape, and the two have to match at the ends or the
-            // shadow steps when one takes the other's place.
+            // Cast by the clipped image, before the ring: a card casts its shadow from the same shape, and the
+            // two have to match at the ends or the shadow steps when one takes the other's place.
             .shadow(color: .black.opacity(f.look.shadowOpacity), radius: f.look.shadowRadius, y: f.look.shadowY)
             .marks(f.marks, picture: picture, corner: f.look.corner)
             // The card's ring travels with the image, and the annotator window carries it on.

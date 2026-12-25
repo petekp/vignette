@@ -4,7 +4,7 @@ import Metal
 import QuartzCore
 
 /// A layer the clock draws gel into: live ink's marks (`InkMarkLayer`) and a comment's pin, area and
-/// rims in the editor (`PinGel`).
+/// rims (`PinGel`).
 @MainActor
 protocol GelLayer: AnyObject {
     /// In a layer tree on screen, with nothing over it hidden or faded out.
@@ -49,7 +49,7 @@ enum GelDrawable {
 }
 
 /// The clock every gel layer draws from: one display link, running while a layer moves. The light
-/// and the film drift on the material's own time, which runs at `inkGelMotion` times the motion
+/// and the shimmer drift on the material's own time, which runs at `inkGelMotion` times the motion
 /// scale, so motion 0 holds them still, and slows to still once nothing stirs the ink (`InkRest`).
 /// Drifting ink redraws at about 30 frames a second; ink easing onto its shape, every frame.
 @MainActor
@@ -110,7 +110,6 @@ final class InkClock: NSObject {
         pointerWatch = []
     }
 
-    /// Whether any live ink is on the screen.
     var showsInk: Bool { layers.values.contains { $0.layer.map { $0.readsScreen && $0.isVisible } ?? false } }
 
     func remove(_ layer: GelLayer) {
@@ -125,7 +124,7 @@ final class InkClock: NSObject {
 
     /// What moves ink on the clock's own refresh, by owner: run at the start of each tick, with the
     /// time that refresh shows, before any gel is drawn. A hand that drew from a display link of its
-    /// own presented drawings that often did not reach the screen (measured 2026-10-25).
+    /// own presented drawings that often did not reach the screen.
     private var tickers: [ObjectIdentifier: (CFTimeInterval) -> Void] = [:]
 
     /// Runs `tick` at the start of each refresh for `owner`, or stops with nil. The clock does not rest

@@ -213,8 +213,6 @@ final class LiveInkTests: XCTestCase {
     }
 
     func testALoopMayStopShortOfItsStart() {
-        // Most of a circle of radius 120: about 680 pt of path, its ends about 74 pt apart, more than
-        // `loopGap` and within 18% of the path.
         let loop = (0...50).map { i -> CGPoint in
             let angle = CGFloat(i) / 50 * 1.8 * .pi
             return CGPoint(x: 300 + 120 * cos(angle), y: 300 + 120 * sin(angle))
@@ -228,7 +226,6 @@ final class LiveInkTests: XCTestCase {
     }
 
     func testAnOpenCurveIsAFreehandArrow() {
-        // A half circle: long, with its ends far apart.
         let arc = (0...40).map { i -> CGPoint in
             let angle = CGFloat(i) / 40 * .pi
             return CGPoint(x: 300 + 100 * cos(angle), y: 300 - 100 * sin(angle))
@@ -324,8 +321,6 @@ final class LiveInkTests: XCTestCase {
         XCTAssertFalse(box.intersects(text[0]) || box.intersects(ink), "left of it is text")
     }
 
-    /// A note is placed and hit by the box it draws, so an agent's note keeps the mark above it clear
-    /// of its badge, which rises more than an em above the tag.
     func testABadgedAgentNotesBoxHoldsItsBadge() throws {
         let ink = CGRect(x: 510, y: 435, width: 156, height: 64)
         let scene = LiveAnswerLayout.Scene(room: room, ink: [Mark(geometry: .ellipse(ink))], text: [])
@@ -337,20 +332,14 @@ final class LiveInkTests: XCTestCase {
         XCTAssertTrue(box.contains(badge.frame(on: layout.box)), "\(box) holds \(badge.frame(on: layout.box))")
     }
 
-    /// A result card's words go beside the first mark rather than over the window's title bar, and
-    /// no text on the card covers a mark or another text. How many marks there are is the same with
-    /// or without a picture to measure on, since a reply's stored drawing is checked against it.
     func testAnAnswersWordsOnACardGoBesideItsFirstMarkAndCoverNothing() throws {
         let answer = try LiveAnswer(json: ["say": "Made the button green and moved the email field under it.", "marks": [
             ["kind": "circle", "box": [0.42, 0.40, 0.14, 0.06], "label": "Now green"],
             ["kind": "arrow", "box": [0.10, 0.70, 0.22, 0.05], "label": "Field moved"]]])
         let pixels = PixelSize(width: 2400, height: 1600), scale: CGFloat = 2, style = UITweaks().textStyle
-        // A browser's page, below its toolbar.
         let page = CGRect(x: 0, y: 0.08, width: 1, height: 0.92)
         let canvas = LiveAnswer.Canvas(pixels: pixels, pointScale: scale, style: style, smallestText: UITweaks().smallestNoteText,
                                        agent: "claude", page: page)
-        // A field's placeholder left of the button, where the words would otherwise go, and the word
-        // after the arrow's, which an arrow from the right would cross.
         let line = CGRect(x: 0.16, y: 0.41, width: 0.22, height: 0.04)
         let next = CGRect(x: 0.33, y: 0.70, width: 0.2, height: 0.05)
         let laidOut = answer.cardMarks(targets: answer.marks.map(\.box), text: [line, next], on: canvas)
@@ -446,7 +435,6 @@ final class LiveInkTests: XCTestCase {
     func testALabelStaysBesideItsMarkWhenTextIsAllRound() {
         let answer = LiveAnswer(say: "No.", marks: [AnswerMark(kind: .circle, line: "t1", label: "Should be $194.40")])
         let total = CGRect(x: 536, y: 452, width: 104, height: 30)
-        // Lines of text all round the total, and none further off.
         let text = stride(from: 300, to: 620, by: 34).flatMap { y in
             [CGRect(x: 300, y: CGFloat(y), width: 230, height: 30), CGRect(x: 646, y: CGFloat(y), width: 230, height: 30)]
         } + [CGRect(x: 536, y: 418, width: 104, height: 30), CGRect(x: 536, y: 486, width: 104, height: 30)]
@@ -517,7 +505,6 @@ final class LiveInkTests: XCTestCase {
     }
 
     func testAWholeAnswerHangsItsReplyFromItsFirstMarkAndKeepsItsLabel() {
-        // A loop round the whole page leaves no room clear of what it encloses.
         let loop = CGRect(x: 40, y: 40, width: 1400, height: 900)
         let scene = LiveAnswerLayout.Scene(room: room, ink: [Mark(geometry: .ellipse(loop))], text: [])
         let target = CGRect(x: 600, y: 500, width: 90, height: 24)
@@ -589,8 +576,6 @@ final class LiveInkTests: XCTestCase {
     }
 
     func testAnArrowGrowsLongerWhenItsLabelHasNoRoomAtAShortOnesTail() {
-        // The person's note fills the room round the target at short range, as at the top of a narrow
-        // window. Steps hang their reply from the person's ink, so only the label needs room here.
         let target = CGRect(x: 1400, y: 40, width: 30, height: 24)
         let note = CGRect(x: 1180, y: 90, width: 300, height: 60)
         let scene = LiveAnswerLayout.Scene(room: CGRect(x: 1100, y: 20, width: 380, height: 600), ink: [], text: [], notes: [note])
@@ -651,7 +636,6 @@ final class LiveInkTests: XCTestCase {
     }
 
     func testAHookAtTheHeadDoesNotTurnTheWayAnArrowLeavesItsTail() {
-        // Straight to the right for 200 pt, then a hook back up and left at the head.
         let via = stride(from: 10, through: 200, by: 10).map { CGPoint(x: 100 + CGFloat($0), y: 300) } + [CGPoint(x: 290, y: 260)]
         let away = LiveAnswerLayout.leaving(Mark.Arrow(start: CGPoint(x: 100, y: 300), end: CGPoint(x: 240, y: 240), via: via))
         XCTAssertEqual(away.dx, -1, accuracy: 0.01)
@@ -660,8 +644,6 @@ final class LiveInkTests: XCTestCase {
 
     // MARK: A result card
 
-    /// A line of a window's text at `box`, in fractions of the picture, whose characters each take an
-    /// equal part of its width, as a monospaced reading would.
     private func line(_ id: String, _ read: String, _ box: CGRect) -> LivePacket.Line {
         LivePacket.Line(id: id, read: read, box: box) { range in
             let total = CGFloat(read.count)
@@ -671,17 +653,14 @@ final class LiveInkTests: XCTestCase {
         }
     }
 
-    /// A line whose reading gives no box for any part of it.
     private func unboxedLine(_ id: String, _ read: String, _ box: CGRect) -> LivePacket.Line {
         LivePacket.Line(id: id, read: read, box: box) { _ in nil }
     }
 
-    /// The box `line` gives for the first `words` in it, as it reads them.
     @MainActor private func box(of words: String, in line: LivePacket.Line) throws -> CGRect {
         try XCTUnwrap(line.box(of: try XCTUnwrap(line.read.range(of: words))))
     }
 
-    /// The screen and a result card find what an answer's mark names by this one rule.
     @MainActor func testAMarkFindsItsWordsAsTheWindowReadThem() throws {
         let title = line("t1", "Subscribe to Field Notes newsletter", CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.04))
         let field = line("t2", "Email address", CGRect(x: 0.1, y: 0.3, width: 0.3, height: 0.04))
@@ -725,18 +704,12 @@ final class LiveInkTests: XCTestCase {
         XCTAssertNil(target(AnswerMark(kind: .arrow, words: "Unsubscribe")), "words found nowhere with no box point at nothing")
     }
 
-    /// A card's note is placed by the box it draws, then set again by `AgentMark.marks` on the card, so
-    /// the two must agree on its wrap, its fit, the margin and its badge.
     func testACardNoteStaysWhereAgentMarksPlacedIt() throws {
         let pixels = PixelSize(width: 2400, height: 1600), scale: CGFloat = 2, style = UITweaks().textStyle
-        // A browser's page below its toolbar, in the picture's points.
         let page = CGRect(x: 0, y: 60, width: 1200, height: 740)
         let room = AgentMark.textRoom(CGSize(width: 1200, height: 800)).intersection(page)
-        // At the room's right edge with text on its left, so the note goes under it, flush with that edge,
-        // where a fit that kept another margin would move it.
         let near = CGRect(x: room.maxX - 100, y: 300, width: 100, height: 30)
         let obstacle = CGRect(x: 700, y: 280, width: near.minX - 10 - 700, height: 55)
-        // Given the page alone, the note keeps the margin itself.
         let placed = try XCTUnwrap(AgentMark.note("Made the button green and moved the email field under it.", from: "claude", near: near,
                                                   room: page, obstacles: [obstacle], in: pixels, pointScale: scale, style: style,
                                                   smallestText: UITweaks().smallestNoteText))
@@ -753,8 +726,6 @@ final class LiveInkTests: XCTestCase {
         XCTAssertTrue(room.insetBy(dx: -0.5, dy: -0.5).contains(placed.covers), "off the toolbar and inside the margin")
         XCTAssertFalse(placed.covers.intersects(obstacle))
 
-        // Beside something at the page's own edge, where the page alone would let the note reach
-        // into the margin and the fit then move it.
         let atEdge = CGRect(x: page.maxX - 100, y: 300, width: 100, height: 30)
         let left = CGRect(x: 700, y: 280, width: atEdge.minX - 10 - 700, height: 55)
         let edged = try XCTUnwrap(AgentMark.note("Made the button green and moved the email field under it.", from: "claude", near: atEdge,
@@ -768,12 +739,9 @@ final class LiveInkTests: XCTestCase {
         XCTAssertTrue(room.insetBy(dx: -0.5, dy: -0.5).contains(edged.covers), "inside the margin")
     }
 
-    /// The window a result card is made from, in global top-left points, captured at 2 px a point.
     private let cardFrame = CGRect(x: 200, y: 100, width: 1200, height: 800)
     private let cardPixels = PixelSize(width: 2400, height: 1600)
 
-    /// `answer` on a result card of the window at `cardFrame` with `lines`, and the card's marks set
-    /// as the card sets them.
     @MainActor private func resultCard(_ answer: LiveAnswer, lines: [LivePacket.Line], page: CGRect? = nil,
                             about ink: CGRect = CGRect(x: 600, y: 400, width: 80, height: 40))
     -> (marks: [AgentMark], notDrawn: [Int], set: [Mark]) {
@@ -785,20 +753,16 @@ final class LiveInkTests: XCTestCase {
         return (made.marks, made.notDrawn, set)
     }
 
-    /// A rect in global top-left points in the card's px.
     private func cardPx(_ rect: CGRect) -> CGRect {
         CGRect(x: (rect.minX - cardFrame.minX) * 2, y: (rect.minY - cardFrame.minY) * 2, width: rect.width * 2, height: rect.height * 2)
     }
 
-    /// What a text on the card draws, in its px.
     private func drawnBox(_ mark: Mark) -> CGRect? {
         guard case .text(let text) = mark.geometry else { return nil }
         let style = UITweaks().textStyle
         return TextLayout(text, imageWidth: CGFloat(cardPixels.width), pointScale: 2, style: style.forMark(mark)).drawnBox()
     }
 
-    /// A ring round words has room round them; an arrow ends at them, since a ring's room would put
-    /// its head in the next word.
     @MainActor func testAResultCardsArrowEndsAtTheWordsItNamesAndARingHasRoomRoundThem() throws {
         let title = line("t1", "Subscribe to Field Notes newsletter", CGRect(x: 0.3, y: 0.3, width: 0.4, height: 0.04))
         let field = line("t2", "Email address", CGRect(x: 0.3, y: 0.5, width: 0.2, height: 0.04))
@@ -834,11 +798,7 @@ final class LiveInkTests: XCTestCase {
         XCTAssertEqual(boxed.h ?? 0, alone.height, accuracy: 1e-9)
     }
 
-    /// In a browser the card's words keep to the page, off its toolbar, but an arrow at a word in the
-    /// page's first line may come down across the toolbar, the one way to it that crosses no text.
     @MainActor func testAResultCardsTextsKeepToThePageWhileItsArrowMayCrossTheToolbar() throws {
-        // The page starts 100 pt down. Its title is one line Vision reads across the page, with a
-        // line of text right under it.
         let page = CGRect(x: cardFrame.minX, y: cardFrame.minY + 100, width: cardFrame.width, height: cardFrame.height - 100)
         let title = line("t1", "The weekly Field Notes for people who build small useful things", CGRect(x: 0.02, y: 0.13, width: 0.96, height: 0.035))
         let under = line("t2", String(repeating: "Every Friday, a short letter about tools and craft. ", count: 2),
@@ -854,11 +814,9 @@ final class LiveInkTests: XCTestCase {
         for text in texts { XCTAssertGreaterThanOrEqual(text.minY, pageTop - 0.01, "a text keeps off the toolbar") }
     }
 
-    /// Words the window no longer shows are reported, not drawn somewhere else.
     @MainActor func testAResultCardReportsTheMarksItCouldNotFind() throws {
         let field = line("t1", "Email address", CGRect(x: 0.3, y: 0.5, width: 0.2, height: 0.04))
         let edge = line("t2", "Sign in", CGRect(x: 0.92, y: 0.2, width: 0.08, height: 0.04))
-        // Right of the field, where the words would go first beside its ring.
         let hint = line("t3", "Required field", CGRect(x: 0.56, y: 0.5, width: 0.24, height: 0.04))
         let fallback = CGRect(x: 0.6, y: 0.6, width: 0.1, height: 0.05)
         let answer = LiveAnswer(say: "Two of these are gone.", marks: [AnswerMark(kind: .circle, words: "email address"),
@@ -884,7 +842,6 @@ final class LiveInkTests: XCTestCase {
             XCTAssertFalse(said.intersects(cardPx(LivePacket.global(line.box, in: cardFrame))), "the words keep off the window's \(line.read)")
         }
 
-        // With no mark found, the words go beside the ink the note was about.
         let ink = CGRect(x: 1000, y: 300, width: 80, height: 40)
         let lost = LiveAnswer(say: "Both are gone.", marks: [AnswerMark(kind: .arrow, words: "Unsubscribe"),
                                                              AnswerMark(kind: .circle, line: "t9", label: "Was here")])
@@ -929,12 +886,10 @@ final class LiveInkTests: XCTestCase {
     func testOnlyTheInkDecidesButTheChangeRoundItIsKept() throws {
         let ink = CGRect(x: 20, y: 20, width: 50, height: 40)
         let before = try Self.region(blocks: [CGRect(x: 30, y: 30, width: 50, height: 20)])
-        // The block under the ink grew past it to the right.
         let grew = try Self.region(blocks: [CGRect(x: 30, y: 30, width: 130, height: 20)])
         guard case .unchanged = LiveChange.compare(before: before, after: grew, again: grew, size: CGSize(width: 200, height: 80), ink: ink) else {
             return XCTFail("a change outside the ink decided")
         }
-        // Grown and moved down, so the ink's part changed too.
         let moved = try Self.region(blocks: [CGRect(x: 30, y: 44, width: 130, height: 20)])
         guard case .changed(_, let around) = LiveChange.compare(before: before, after: moved, again: moved, size: CGSize(width: 200, height: 80), ink: ink) else {
             return XCTFail("the change under the ink read as none")
@@ -951,7 +906,6 @@ final class LiveInkTests: XCTestCase {
     }
 
     func testWhatMovesOnItsOwnAfterTheTurnIsNotAChange() throws {
-        // A spinner: there in one picture after the turn, gone in the next.
         let before = try Self.region(blocks: [])
         let after = try Self.region(blocks: [CGRect(x: 100, y: 10, width: 12, height: 60)])
         guard case .changed = LiveChange.compare(before: before, after: after, again: nil, size: CGSize(width: 200, height: 80)) else {
@@ -963,7 +917,6 @@ final class LiveInkTests: XCTestCase {
     }
 
     func testARecolourAtTheSameBrightnessIsAChange() throws {
-        // A green and a red that read only 18 apart in grey, under the threshold.
         let button = CGRect(x: 120, y: 30, width: 60, height: 30)
         let green = try Self.region(blocks: [button], colour: CGColor(srgbRed: 0x1f / 255, green: 0x9d / 255, blue: 0x55 / 255, alpha: 1))
         let red = try Self.region(blocks: [button], colour: CGColor(srgbRed: 0xd9 / 255, green: 0x36 / 255, blue: 0x36 / 255, alpha: 1))
@@ -974,7 +927,6 @@ final class LiveInkTests: XCTestCase {
 
     func testACropKeepsThePixelsUnderItsRect() throws {
         let page = try Self.region(blocks: [CGRect(x: 100, y: 40, width: 20, height: 20)])
-        // The window at (1000, 500), at 1 px per pt.
         let crop = try XCTUnwrap(LiveChange.crop(page, frame: CGRect(x: 1000, y: 500, width: 200, height: 80),
                                                  to: CGRect(x: 1090, y: 530, width: 40, height: 40)))
         XCTAssertEqual(crop.width, 40)
@@ -985,15 +937,11 @@ final class LiveInkTests: XCTestCase {
         }
     }
 
-    /// Catches the notes of one window being judged by one another's part of it: a change under one
-    /// note's ink making every note on the window read as changed, or a note whose window has
-    /// changed size being compared against a picture of another shape.
     @MainActor func testEachNoteOfAWindowIsComparedOnItsOwnPart() throws {
         let frame = CGRect(x: 100, y: 50, width: 400, height: 300)
         func before(region: CGRect, ink: CGRect, windowSize: CGSize = CGSize(width: 400, height: 300)) throws -> LiveNoteCards.Before {
             LiveNoteCards.Before(picture: try Self.region(blocks: [], size: region.size), region: region, ink: ink, windowSize: windowSize, windowID: 7)
         }
-        // A block has appeared under the first note's ink, and nowhere near the second's.
         let now = try Self.region(blocks: [CGRect(x: 50, y: 40, width: 40, height: 20)], size: frame.size)
         let first = try before(region: CGRect(x: 20, y: 20, width: 200, height: 80), ink: CGRect(x: 40, y: 30, width: 60, height: 30))
         let second = try before(region: CGRect(x: 220, y: 150, width: 150, height: 100), ink: CGRect(x: 240, y: 170, width: 50, height: 40))
@@ -1029,7 +977,6 @@ final class LiveInkTests: XCTestCase {
         let label = Mark(geometry: .text(Mark.Text(origin: CGPoint(x: 700, y: 120), text: "Mark 1", wrap: nil, size: 14)), agent: true)
         XCTAssertFalse(LiveWindows.fits(label, in: CGSize(width: 300, height: 280)), "a label is not a popover")
     }
-    /// A white picture of `size` points at 1 px per pt with `blocks` in `colour`, from its top-left corner.
     private static func region(blocks: [CGRect], size: CGSize = CGSize(width: 200, height: 80),
                                colour: CGColor = CGColor(gray: 0, alpha: 1)) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,

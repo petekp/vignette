@@ -16,7 +16,6 @@ extension EditorCore {
         return pinPlacements.placement(for: drawing, side: pinSide, edge: geometry.pt(markStyle.edgeWidth), apart: apart, style: markStyle.pin)
     }
 
-    /// The pins an area's outline shows for: hovered, selected, being placed or open.
     var outlinedPins: Set<Pin.ID> {
         var ids = Set(drawing.pins.map(\.id)).intersection(selection).union(activePins)
         if case .pin(let id)? = hover { ids.insert(id) }
@@ -44,7 +43,6 @@ extension EditorCore {
         return nil
     }
 
-    /// A click on a cluster lists its pins by it.
     mutating func showCluster(_ ids: [Pin.ID]) {
         guard let cluster = pinPlacement.clusters.first(where: { $0.pins == ids }) else { return }
         emit(.showCluster(ids, at: cluster.frame))

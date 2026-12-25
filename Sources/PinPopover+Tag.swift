@@ -138,7 +138,6 @@ private final class ComposerFieldCell: NSTextFieldCell {
 final class ComposerEditor: NSTextView {
     /// The tallest the field grows to show its words, past which they scroll.
     var tallest: CGFloat = 0
-    /// The agent an `@` tags, nil when `@` is plain text.
     var agent: AgentClient? {
         didSet { if agent != oldValue { dropOffer() } }
     }

@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// The person's live ink pins that no ask has taken yet, in number order, each with the words typed or
+/// The person's live ink pins, in number order, each with the words typed or
 /// said for it, and which one the comment field is on. A pure value, so what Return, Esc and a click do
 /// has tests: `LiveInk+Pins.swift` draws the pins and moves the field.
 struct LivePins: Equatable {
@@ -95,7 +95,7 @@ struct LivePins: Equatable {
 
     /// Return in the field. With words, the field goes on to the first pin without any, and with none
     /// left every pin is sent. Without words, the pin goes and nothing is sent: the field goes to the
-    /// next pin without words, or else to the newest. `waiting` are the pins out of sight, on a
+    /// first pin without words, or else to the newest. `waiting` are the pins out of sight, on a
     /// minimized window or another Space: they are passed over, and keep their words.
     mutating func pressReturn(waiting: Set<Mark.ID> = []) -> Turn {
         guard let current = entry(open) else { return Turn(step: .close) }

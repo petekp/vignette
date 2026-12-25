@@ -57,7 +57,6 @@ struct TweakSpec: @unchecked Sendable, Identifiable {
         }
     }
 
-    /// `ui` with this setting put back to its default.
     func reset(_ ui: inout UITweaks) {
         let defaults = UITweaks()
         switch control {

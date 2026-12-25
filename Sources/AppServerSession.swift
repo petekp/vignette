@@ -7,7 +7,6 @@ import Foundation
 /// request the server makes, since Vignette grants none. After `stop` nothing more is reported.
 @MainActor
 final class AppServerSession {
-    /// An app-server's error answer.
     struct ServerError: Error {
         let message: String
     }
@@ -48,7 +47,6 @@ final class AppServerSession {
         process?.write(["id": id, "method": method, "params": params])
     }
 
-    /// Ends the server. Its answers, notifications and end are not reported from now on.
     func stop() {
         process?.stop()
         process = nil

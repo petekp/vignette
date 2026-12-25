@@ -55,8 +55,6 @@ final class PeelFrames: @unchecked Sendable {
         }
     }
 
-    /// `start-ms= made-ms= covered-ms= moving-at= frames= late= longest-ms= late-at= behind-ms min= mean= max= column= column-late= column-longest-ms= column-late-at=`.
-    /// The first three are counted from the delete, and `behind-ms` from the refresh a frame was drawn for to when it was shown. Each late frame has the clock time it came at and its gap, as `15:08:06.172/16.7`.
     @MainActor func summary(period: CFTimeInterval) -> String {
         let shown = lock.withLock { shown.sorted { $0.time < $1.time } }
         let sheets = Count(shown.map(\.time), follows: shown.map(\.moves), period: period)
@@ -73,7 +71,6 @@ final class PeelFrames: @unchecked Sendable {
             + (late.isEmpty ? "" : " \(prefix)late-at=\(late)")
     }
 
-    /// `time` as the log's own lines write it.
     private static func clock(_ time: CFTimeInterval) -> String {
         Log.stamp.string(from: Date(timeIntervalSinceNow: time - CACurrentMediaTime()))
     }

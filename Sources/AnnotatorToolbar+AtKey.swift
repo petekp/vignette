@@ -16,7 +16,6 @@ struct KeysForMessage {
 }
 
 extension AnnotatorToolbar {
-    /// How long the keys wait for the session list and the field before they are dropped.
     static let keysForMessageWait: CFTimeInterval = 3
 
     /// A key typed on the image, before the editor sees it. True when it was taken: an `@` goes to the

@@ -1,7 +1,7 @@
 #include "InkGelLight.h"
 
-// The person's live ink as adaptive ice: one soft rod lit from the
-// top left. Over dark content it is luminous ice, a white core falling to a cool blue. Over light
+// The person's live ink as adaptive ice: one soft rod. Over dark
+// content it is luminous ice, a white core falling to a cool blue. Over light
 // content a deep blue sheath grows in from its edge, so it keeps its contrast on any window.
 //
 // A mark is drawn in two passes. The field pass writes, for

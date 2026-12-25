@@ -37,7 +37,6 @@ final class PinGel: CALayer, GelLayer {
         /// none, since theirs would fill the gap between them.
         var bordered = true
 
-        /// The body of `teardrop`, domed `dome` pt.
         static func body(of teardrop: PinTeardrop, dome: CGFloat, tint: Tint) -> Shape {
             let square = teardrop.square
             let tip = Corner(right: teardrop.tip.x > square.midX, bottom: teardrop.tip.y > square.midY)
@@ -198,7 +197,6 @@ final class PinGel: CALayer, GelLayer {
     /// pointer move, waits for the hold to end. Other draws leave the clock lighting the gel each frame,
     /// so the light follows a pointer that moves on as an outline comes or goes.
     private static let clockHold: CFTimeInterval = 0.3
-    /// When `show` last drew.
     private var shownAt: CFTimeInterval = -.infinity
 
     private func drawNow() {

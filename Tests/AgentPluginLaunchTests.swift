@@ -30,8 +30,6 @@ extension AgentPluginTests {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: kept)
     }
 
-    /// Launch installs where the old skill is and nowhere else, takes the old folder away once the
-    /// plugin is in, and updates an installed plugin older than the app's.
     func testLaunchMigratesTheOldSkillAndUpdatesOlderPlugins() throws {
         let home = dir.appendingPathComponent("home")
         let claude = home.appendingPathComponent(".claude"), codex = home.appendingPathComponent(".codex")

@@ -3,10 +3,6 @@ import XCTest
 extension AnnotationRunTests {
     // MARK: Random sequences
 
-    /// Plays random events against the run, with an environment that answers `park` with `parked`
-    /// and `prepare` with `shown`, `loaded` and `arrived`, and `show` with `takesPresses`, sometimes
-    /// in the same turn through `EventHold`, and one file, "x", that never opens. Late answers for
-    /// openings that have gone are part of the mix. Checks the transition's invariants and the run's own.
     func testRandomSequencesKeepTheInvariants() {
         let keys: [ScreenshotKey] = ["a", "b", "c", "d"]
         var sameTurn = 0, handovers = 0, passedOver = 0, lifts = 0, staleAnswers = 0, pages = 0
@@ -19,9 +15,9 @@ extension AnnotationRunTests {
             var prepared: Opening?
             var seen: [Opening] = []
             var lifted: Set<Opening> = []
-            var running = false      // a prepare has run since the last endRun
-            var dismissing = false   // a dismissal reached an open run, which is now ending
-            var uncopied: Opening?   // a copy failed while this card was parking after Done
+            var running = false
+            var dismissing = false
+            var uncopied: Opening?
             var trace: [String] = []
             func fail(_ message: String) -> String { "\(message) (seed \(seed))\n" + trace.joined(separator: "\n") }
 
@@ -115,8 +111,6 @@ extension AnnotationRunTests {
                 func some() -> [ScreenshotKey] { (keys + ["x"]).filter { _ in Int.random(in: 0..<3, using: &rng) == 0 } }
                 switch Int.random(in: 0..<14, using: &rng) {
                 case 0...2:
-                    // A person's request starts with a file that reads, as the controller checks;
-                    // the rest of the list may not.
                     events.append(.annotate([keys.randomElement(using: &rng)!] + some()))
                 case 3: events.append(.cancel(.back))
                 case 4: events.append(.sent)
@@ -137,7 +131,6 @@ extension AnnotationRunTests {
                 }
                 for event in events { hold.send(event) { handle($0, at: step) } }
             }
-            // Drain: a dismissal and every answer still owed end the run.
             hold.send(.dismiss(nil)) { handle($0, at: 40) }
             for step in 41..<60 {
                 let due = pending.filter { $0.due <= step }

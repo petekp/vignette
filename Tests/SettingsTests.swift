@@ -38,7 +38,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(loaded.data.recentHotkey, SettingsData().recentHotkey)
     }
 
-    /// 0 is how a person turns the wait off, so loading must not read it as a bad number and put the 3 back.
     @MainActor
     func testTheSendGraceDefaultsToThreeSecondsAndZeroSurvivesLoading() throws {
         try write(#"{"ui": {"cardMaxWidth": 300}}"#)
@@ -59,8 +58,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(validated.data.agentSkillChoice, .unasked)
         XCTAssertEqual(validated.corrections, ["agentSkill \"maybe\" -> \"unasked\""])
 
-        // `on` used to install at every launch. Disk says what is installed now, so a file that
-        // still holds it is read as an offer already made.
         var older = SettingsData()
         older.agentSkill = "on"
         validated = older.validated()
@@ -118,8 +115,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertNotNil((try json())["appleOriginal"])
     }
 
-    /// A folder Vignette can't write: the launch says so and runs read-only, rather than logging a
-    /// file it never made and starting over as a first launch every time.
     @MainActor
     func testAFileThatCannotBeCreatedIsReadOnlyWithANotice() throws {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
@@ -173,7 +168,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(try json()["ui"] as? [String: Double], ["cardMaxWidth": 300])
     }
 
-    /// Catches a tweak group that reads or writes its keys anywhere but the one flat `ui` object a file from an earlier build holds.
     @MainActor
     func testAFileFromBeforeTheTweakGroupsLoadsTheSameAndIsWrittenWithTheSameKeys() throws {
         let ui: [String: Any] = ["cardMaxWidth": 300, "motion": 0, "checkBloom": 1.5, "introFunnel": 0, "zoomEdgePull": 0.5,
@@ -294,11 +288,11 @@ final class SettingsTests: XCTestCase {
     func testAnEditToTheFileAndAChangeInTheAppBothSurvive() throws {
         let base = SettingsData()
         var app = base
-        app.screenshotsFolder = "~/Pictures"   // as following macOS's save location does
+        app.screenshotsFolder = "~/Pictures"
         app.ui.cardMaxWidth = 300
         app.recentCount = 12
         var file = base
-        file.ui.motion = 0                      // an edit made to the file before the app wrote
+        file.ui.motion = 0
         file.recentCount = 7
         let merged = try XCTUnwrap(Settings.merged(base: base, app: app, file: file))
         XCTAssertEqual(merged.data.screenshotsFolder, "~/Pictures")

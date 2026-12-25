@@ -3,13 +3,13 @@ import CoreGraphics
 extension LiveAnswerLayout {
     /// What the layout keeps clear of, and where it may draw.
     struct Scene {
-        /// The window the answer is about, less a margin: nothing is drawn outside it.
+        /// The window the answer is about, or its page in a browser, less a margin.
         var room: CGRect
         /// The person's marks, in global top-left points.
         var ink: [Mark]
         /// The window's text lines, in global top-left points.
         var text: [CGRect]
-        /// The tags of the person's notes, in global top-left points.
+        /// The person's notes, and the other answers and cards on the screen, in global top-left points.
         var notes: [CGRect] = []
         /// The visible screen the window is on. A popover is a window of its own, so it may hang past
         /// the window's edge, and AppKit keeps it on this; nil keeps it in `room`.
@@ -26,7 +26,6 @@ extension LiveAnswerLayout {
 }
 
 extension LiveAnswerLayout.Sizes {
-    /// Live ink's sizes in `ui`.
     init(ui: UITweaks) {
         self.init(textSize: ui.liveInkTextSize, textWidth: ui.liveInkTextWidth, style: ui.textStyle)
     }

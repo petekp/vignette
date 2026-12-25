@@ -4,8 +4,7 @@ import CoreGraphics
 /// Pure, so a test places
 /// an answer with no window.
 ///
-/// The spike drew answers whose loop sat inside the person's loop and whose label covered the number
-/// beside it, so every mark here is placed clear of what is already there: the person's ink, the
+/// Every mark here is placed clear of what is already there: the person's ink, the
 /// window's text, and the marks of the answer placed before it.
 enum LiveAnswerLayout {
     /// The answer's marks: its reply first, then each mark it points with, and a mark's label beside
@@ -15,9 +14,8 @@ enum LiveAnswerLayout {
     /// points in steps, whose marks come and go. `targets` holds each answer mark's target in global top-left
     /// points, or nil for one whose target was not found, which is dropped. `streamed` is the reply
     /// as it streamed in, which keeps where it hangs and its id: it is being read. `quote` is the
-    /// words of the note the person asked with, which the reply's header quotes. `agent` answered, and
-    /// its badge is on the reply and the labels. `below` is room kept
-    /// at the foot of the reply, for its buttons. `findings` holds, for each of the answer's marks,
+    /// words of the note the person asked with, which the reply's header quotes. `agent` answered.
+    /// `below` is room kept at the foot of the reply, for its buttons. `findings` holds, for each of the answer's marks,
     /// the ids of the mark drawn for it and its label, none for one that was dropped, which the
     /// answer's actions name by index. `tour` holds where the reply hangs while each focus after the
     /// first is shown, by the focus mark's id. `focusable` is false when the answer is on no window
@@ -189,10 +187,8 @@ enum LiveAnswerLayout {
         hypot(arrow.start.x - arrow.end.x, arrow.start.y - arrow.end.y) > arrowLength * 1.4
     }
 
-    /// The ways to point at `target`, best first: a circle, or each arrow, least covering first. A
-    /// circle that would sit on a loop of the person's gives way to the arrows, since two loops round
-    /// one thing read as one. A circle is kept inside the room, so one round something at the
-    /// window's edge is not cut off. `column` adds arrows from either side whose tails stand at that x.
+    /// The ways to point at `target`, best first: a circle, or each arrow, least covering first. A circle
+    /// is kept inside the room, so one round something at the window's edge is not cut off. `column` adds arrows from either side whose tails stand at that x.
     /// A focus is a rectangle that draws no stroke: the sharp spot round the target, or with `zoom`
     /// the lens over it, which the rest of the answer keeps clear of. A circle keeps off `keepingOff`.
     static func pointers(_ kind: AnswerMark.Kind, at target: CGRect, agent: AgentClient, scene: Scene, obstacles: [CGRect], column: CGFloat? = nil,
@@ -235,7 +231,7 @@ enum LiveAnswerLayout {
         return smaller > 0 && shared.width * shared.height / smaller > 0.5
     }
 
-    /// The arrows ending `arrowGap` from `target`, one from each side, least covering first. With a
+    /// The arrows ending `arrowGap` from `target`, from each side, least covering first. With a
     /// `column`, also the arrows from the right and the left whose tails stand at that x, when it
     /// leaves them a usable length.
     static func arrows(to target: CGRect, room: CGRect, obstacles: [CGRect], column: CGFloat? = nil) -> [Mark.Arrow] {
@@ -271,7 +267,7 @@ enum LiveAnswerLayout {
 
     // MARK: Notes
 
-    /// What a note keeps clear of: the person's ink and notes, what their loops enclose, and the
+    /// What a note keeps clear of: the person's ink and notes, what their boxes enclose, and the
     /// window's text.
     static func obstacles(in scene: Scene) -> [CGRect] {
         personsMarks(in: scene) + enclosed(in: scene) + scene.text.map { $0.insetBy(dx: -2, dy: -2) }
@@ -282,8 +278,8 @@ enum LiveAnswerLayout {
         scene.ink.flatMap { strokes(of: $0, pad: 6) } + scene.notes.map { $0.insetBy(dx: -spacing, dy: -spacing) }
     }
 
-    /// What the person's loops and boxes enclose, which a note avoids as it avoids text: it covers
-    /// what they pointed at, but a loop round a whole page leaves nowhere else.
+    /// What the person's boxes enclose, which a note avoids as it avoids text: it covers
+    /// what they pointed at, but a box round a whole page leaves nowhere else.
     private static func enclosed(in scene: Scene) -> [CGRect] {
         scene.ink.compactMap { mark -> CGRect? in
             switch mark.geometry {
@@ -429,8 +425,7 @@ enum LiveAnswerLayout {
     }
 
     /// The reply as a popover hung from `ink`, the person's ink the ask was about, off the middle of
-    /// one of its sides, clear of the person's marks and notes: an answer that points at nothing, or
-    /// that points in steps, and a reply as it streams in, before its marks are known.
+    /// one of its sides, clear of the person's marks and notes.
     static func reply(_ text: String, quote: String?, from ink: CGRect, scene: Scene, sizes: Sizes, agent: AgentClient,
                       below: CGSize = .zero) -> Mark {
         hung(text, quote: quote, from: nil, spots: sides(of: ink), scene: scene, marks: personsMarks(in: scene),
@@ -500,8 +495,7 @@ enum LiveAnswerLayout {
     private static func moved(_ mark: Mark, box: CGRect, to origin: CGPoint, sizes: Sizes) -> Mark {
         guard case .text(let text) = mark.geometry else { return mark }
         var moved = mark
-        // The box starts above the text's origin by as far as the badge rises. The wrap stays the
-        // widest a note may be, so a reply that streams in wraps where the whole reply will.
+        // The box starts above the text's origin by as far as the badge rises.
         moved.geometry = .text(Mark.Text(origin: CGPoint(x: origin.x - box.minX, y: origin.y - box.minY), text: text.text,
                                          wrap: sizes.textWidth, size: sizes.textSize))
         return moved
@@ -574,7 +568,7 @@ enum LiveAnswerLayout {
     /// Where a box of `size` goes: beside `near`, inside `room`, covering as little of `obstacles` as
     /// it can. The spots beside it are tried first, then the rest of the room, nearest first; the
     /// first that covers nothing wins, and failing one, the one covering least, with its distance
-    /// as a small cost. Ported from the first spike's tag placement.
+    /// as a small cost.
     static func place(_ size: CGSize, near: CGRect, room: CGRect, obstacles: [CGRect]) -> CGRect {
         let gap: CGFloat = 10
         var spots = [

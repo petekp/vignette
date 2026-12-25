@@ -1,9 +1,6 @@
 import AppKit
 
-// MARK: The message field's words
-
 extension AnnotatorToolbar.Model {
-    /// Nothing was typed in the field since the image opened: it holds the words it opened with.
     var messageAsOpened: Bool { message == messageOnOpen }
 
     /// The message field took the keys on its own and is still empty, or holds only the words the

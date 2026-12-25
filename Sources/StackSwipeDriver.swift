@@ -49,13 +49,11 @@ final class StackSwipeDriver: NSObject {
         draw()
     }
 
-    /// The corner came up again: a column leaving by the swipe turns around.
     func presented() {
         swipe.presented(rules: rules, now: CACurrentMediaTime())
         draw()
     }
 
-    /// The corner has gone.
     func reset() {
         swipe.reset()
         draw()

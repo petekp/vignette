@@ -28,7 +28,6 @@ extension EditorCore {
               drawing.pins.count < Pin.maxCount, let outline = geometry.selectionFrame(of: [box]) else { return nil }
         let image = geometry.image
         let square = corner.point(of: outline)
-        // Past the corner square by the gap on each side, or back toward the box on a side where that leaves the picture.
         let away = geometry.screen(metrics.handleSize / 2 + markStyle.pin.offerGap)
         func past(_ at: CGFloat, outward: Bool, within length: CGFloat) -> CGFloat {
             let out = outward ? at + away : at - away
@@ -47,7 +46,6 @@ extension EditorCore {
                             hitArea: hovered ? whole : small.insetBy(dx: -band, dy: -band))
     }
 
-    /// The offer `input` takes: a press on it, Shift or Option+Return, or VoiceOver's action.
     func commentOfferTaken(by input: Input) -> CommentOffer? {
         guard let offer = commentOffer else { return nil }
         switch input {

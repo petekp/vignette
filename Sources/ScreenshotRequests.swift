@@ -3,7 +3,6 @@ import Foundation
 /// Sending a drawing to an agent session and taking its drawing back. One object owns all of it:
 /// the fixed sent image, the durable request and reply records, reply validation, the receipts an
 /// agent's helper waits for, and the import that turns an accepted reply into an ordinary card.
-/// Splitting the store from the coordinator would mean passing the same state through twice.
 ///
 /// Two events are durable and different. **Acceptance** means Vignette owns every byte of a reply
 /// and will keep it; it is what a receipt acknowledges. **Publication** means the reply is a card
@@ -12,15 +11,15 @@ import Foundation
 @MainActor
 final class ScreenshotRequests {
     var callbacks = Callbacks()
-    /// The connections, by client, which `send` submits through. Injected so a test never runs codex.
+    /// Injected so a test never runs codex.
     let connections: [AgentClient: any AgentConnection]
 
     /// The most requests kept open at once, each with its PNG and a ticket its agent can still reply
-    /// with. A send past it clears the oldest: a limit that refused the send stopped Send working
-    /// for good after the fiftieth, and an agent answers a request within the hour, not fifty sends later.
+    /// with. A send past it clears the oldest: refusing the send would stop Send until a request was
+    /// cleared by hand.
     static let maxLiveRequests = 50
     /// How long a cleared request's folder is kept. Until then a late reply is told the request was
-    /// cleared; after it the ticket is gone and the reply is refused as unauthorized.
+    /// cleared; after it the ticket is gone and the reply fails.
     static let clearedKept: TimeInterval = 7 * 24 * 3600
     /// A request's `Record`, in its request directory. `ReplyCommand` reads it to tell a retry that
     /// the request was cleared.
@@ -33,7 +32,6 @@ final class ScreenshotRequests {
     private(set) var requests: [String: Record] = [:]
     private(set) var replies: [String: Reply] = [:]
     /// Accepted replies not yet published, imported serially in arrival order within a launch.
-    /// A relaunch rebuilds the order from the store.
     private(set) var pendingImports: [String] = []
     private var importing = false
     private var publishedAt: [String: TimeInterval] = [:]
@@ -41,7 +39,6 @@ final class ScreenshotRequests {
     /// Cancellation takes effect in memory even when its record cannot yet be written.
     private var pendingCleanupWrites: Set<String> = []
     private var clearedFolders: ClearedRequestFolders
-    /// The sends between Send and their line reaching the client.
     private var sendGrace = SendGrace()
     /// The requests not handed over yet whose session's turn a note will read (`send`'s `watchingTurn`).
     private var watchedTurns: Set<String> = []
@@ -51,7 +48,8 @@ final class ScreenshotRequests {
     let now: () -> TimeInterval
     let schedule: (TimeInterval, @escaping @MainActor @Sendable () -> Void) -> Void
 
-    /// `now` and `schedule` are the clock and the timer a grace period runs on: a test sets both.
+    /// `now` and `schedule` are the clock and the timer a grace period and a queue watch run on: a test
+    /// sets both.
     /// The clock is `systemUptime`, which stops during sleep as the timer does, so a deadline and its
     /// timer stay in step.
     init(root: URL, connections: [AgentClient: any AgentConnection] = [:],
@@ -73,7 +71,7 @@ final class ScreenshotRequests {
     /// any file action can happen: until it has, nothing knows which managed files are unfinished.
     /// A record that will not decode is dropped from memory and left on disk, which keeps its file
     /// name excluded (an unknown managed name is hidden) rather than turning it into a capture.
-    /// Replies an earlier launch accepted and did not publish are imported from here.
+    /// Replies an earlier launch accepted and did not publish are queued for import here.
     /// A request still prepared lost its line with the process that held it, so `clearingUnsent`
     /// clears it. A launch that replaces a running copy passes false: that copy may still be handing
     /// its waiting lines over as it quits, and clearing would delete the image they name.
@@ -252,14 +250,12 @@ final class ScreenshotRequests {
         prune()
         Log.write("[send] prepared \(id) to \(destination.name) (\(address.description)) \(picture.logged)")
         if grace > 0 { Log.write("[send] waiting \(Int(grace * 1000))ms request=\(id)") }
-        // The log never holds the message: it is the person's words.
         let line = Self.requestLine(record: record, root: root, message: message, instructions: instructions, picture: picture)
         if watchingTurn { watchedTurns.insert(id) }
         run(sendGrace.handle(.sent(request: id, line: line, grace: grace, at: now())))
         return record
     }
 
-    /// Carries out what `SendGrace` decided.
     private func run(_ effects: [SendGrace.Effect]) {
         for effect in effects {
             switch effect {
@@ -289,7 +285,6 @@ final class ScreenshotRequests {
         }
     }
 
-    /// Hands one prepared request to its client and records what came back.
     private func submit(_ record: Record, line: String) {
         let id = record.id
         let noClient = handOver(record, line: line, detail: "Vignette handed the line over and has no answer yet") { outcome in
@@ -299,7 +294,7 @@ final class ScreenshotRequests {
     }
 
     /// Asks the record's client to take `line`, off the main thread, and answers `completion` there.
-    /// Answers the outcome at once, and never calls `completion`, when the record has no client to ask.
+    /// Answers the outcome at once, and never calls `completion`, when the line does not go.
     private func handOver(_ record: Record, line: String, detail: String,
                           completion: @escaping @Sendable (SubmissionOutcome) -> Void) -> SubmissionOutcome? {
         let watchingTurn = watchedTurns.remove(record.id) != nil
@@ -308,7 +303,7 @@ final class ScreenshotRequests {
                                  reason: SubmissionOutcome.internalReason)
         }
         // Stored as uncertain before the line leaves: `load` clears a request still prepared as one whose
-        // line never went, and deletes its image. When that write fails, the line does not go.
+        // line never went, and deletes its image.
         var going = record
         going.status = .uncertain
         going.detail = detail
@@ -476,8 +471,7 @@ final class ScreenshotRequests {
         do {
             if let image {
                 let url = payloadImageURL(reply)
-                // The directory first: `Data.write` creates no intermediate directory, and this is
-                // the first thing written for a request whose replies have all been marks so far.
+                // The directory first: `Data.write` creates no intermediate directory.
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try image.write(to: url, options: .atomic)
             }
@@ -515,7 +509,6 @@ final class ScreenshotRequests {
             notDrawn: notDrawn))
     }
 
-    /// An accepted attempt's acknowledgement: where its reply has reached, from the reply's record.
     private func writeReceipt(_ attempt: ReplyProtocol.Attempt, for reply: Reply) {
         writeReceipt(attempt, acceptance: .accepted, publication: reply.publication, errorCode: reply.errorCode,
                      notDrawn: reply.notDrawn)
@@ -534,7 +527,6 @@ final class ScreenshotRequests {
 
     // MARK: Importing
 
-    /// Publishes the next pending reply, one at a time.
     private func importNext() {
         guard publicationReady, !importing, let id = pendingImports.first, let reply = replies[id] else { return }
         guard let request = requests[reply.requestID], request.takesReplies else {
@@ -575,8 +567,7 @@ final class ScreenshotRequests {
     private func publishCard(_ reply: Reply, done: @escaping () -> Void) {
         var reply = reply
 
-        // 1. Reserve the name. Persisting the record is what installs the exclusion, because
-        //    `isVisible` reads the record; there is no second ledger to keep in step.
+        // 1. Reserve the name.
         if reply.stage == .accepted {
             reply.destination = callbacks.watchFolder().appendingPathComponent(reply.fileName).standardizedFileURL
             reply.stage = .reserved
@@ -614,7 +605,6 @@ final class ScreenshotRequests {
             // remains cancelled even when that installation later reports a failure.
             guard stillReserved(reply, at: destination) else { return done() }
             if let failure {
-                // The codes stay the ones receipts have always carried for these two failures.
                 let code = failure.code == .writeFailed ? "draft-store-failed" : "draft-failed"
                 Log.write("[reply] error \(code) \(reply.id): \(failure)")
                 self.fail(reply.id, stage: .failed, code: code)
@@ -652,7 +642,7 @@ final class ScreenshotRequests {
 
     /// Whether the import may go on. The record may have moved since it started: its marks are
     /// installed on a later actor turn, and a clear cancels the import in that
-    /// time. The stage on disk decides, not the copy this import has been carrying, and the reserved
+    /// time. `replies` decides, not the copy this import has been carrying, and the reserved
     /// file goes with the cancellation.
     private func stillReserved(_ reply: Reply, at url: URL) -> Bool {
         guard requests[reply.requestID]?.takesReplies == true, replies[reply.id]?.stage == .reserved else {
@@ -715,8 +705,8 @@ final class ScreenshotRequests {
     /// Terminal state commits before any owned payload is removed.
     @discardableResult
     func clear(_ id: String, takenBack: Bool = false) throws -> Bool {
-        // The one place a request is cleared, so a clear by URL or by admission stops a waiting send
-        // too. The cards hear of it once the clear has been tried: the line is not going either way.
+        // A clear by URL or by admission stops a waiting send too. The cards hear of it once the clear
+        // has been tried: the line is not going either way.
         let stopped = sendGrace.handle(.cleared(request: id))
         defer { run(stopped) }
         // The line stays in the session's queue: a clear ends what Vignette tracks, as for a line

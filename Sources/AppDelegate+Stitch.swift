@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: Stitch
-
 extension AppDelegate {
     /// Each piece carries its drawing as it is now into the stitch: its marks drawn into the picture,
     /// and its pins made the stitch's own (`Stitch.Composition.pins`).
@@ -47,7 +45,6 @@ extension AppDelegate {
             }
             Clipboard.copyFiles([key.url])
         }
-        // readerScale is what a vision model's resize leaves of the composition; see Stitch.swift.
         Commands.ok("stitch", "\(key.url.path) from \(composed.pieces) images, \(Int(composed.size.width))x\(Int(composed.size.height)) columns=\(composed.columns) readerScale=\(String(format: "%.2f", composed.readerScale)) \(composed.png.count) bytes pins=\(composed.pins.count), copied")
         // The cards conjoin into the new one when the stack is showing them; otherwise the new card
         // comes up with the Copied notice. Either way Copied waits for a rendering of the pins. A

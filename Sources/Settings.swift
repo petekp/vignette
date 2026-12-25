@@ -21,7 +21,6 @@ final class Settings: ObservableObject {
 
     @Published private(set) var data: SettingsData { didSet { updateMotion() } }
     var onChange: ((SettingsData, SettingsData) -> Void)?
-    /// The system's Reduce Motion switch, kept current by the workspace notification.
     @Published private(set) var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { didSet { updateMotion() } }
     /// Where macOS sends a capture (`AppleScreencapture.target`), kept current by an observer.
     /// Anything but `file` leaves the watch folder with no new screenshots.
@@ -35,7 +34,7 @@ final class Settings: ObservableObject {
     private(set) var fadeScale: Double = 1
     /// The tweaks every animation reads: layout as in `data.ui`, durations scaled by `motionScale`.
     private(set) var motionUI = UITweaks()
-    /// What the Settings window says when this launch had to set the file aside. nil when all was well.
+    /// What the Settings window says when this launch could not use or create the file, else nil.
     let startupNotice: Notice?
 
     /// What went wrong with the file, as the General tab says it.
@@ -44,7 +43,6 @@ final class Settings: ObservableObject {
         var detail: String
     }
 
-    /// What the General tab says while `lastWriteFailed`.
     static var notSavedNotice: Notice {
         let file = (fileURL.path as NSString).abbreviatingWithTildeInPath
         return Notice(title: "Settings not saved",
@@ -52,7 +50,6 @@ final class Settings: ObservableObject {
     }
     private var sync: SettingsSync
     private let hold = EventHold<SettingsSync.Event>()
-    /// True when nothing is written to the file (`SettingsSync.readOnly`).
     var readOnly: Bool { sync.readOnly }
     /// `SettingsSync.lastWriteFailed`, published for the General tab's warning.
     @Published private(set) var lastWriteFailed = false
@@ -102,7 +99,7 @@ final class Settings: ObservableObject {
     }
 
     /// Puts Apple's screencapture defaults back to the recorded originals and mirrors them in the
-    /// settings so the two do not disagree. Returns what changed, or nil when nothing was recorded.
+    /// settings so the two do not disagree. Returns what it set, or nil when nothing was recorded.
     func restoreAppleDefaults() -> [String]? {
         guard let original = data.appleOriginal else { return nil }
         var restored: [String] = []
@@ -138,10 +135,6 @@ final class Settings: ObservableObject {
         onChange?(old, next)
     }
 
-    /// Launch: put back Apple's thumbnail if something outside the app turned it on, since it holds
-    /// the file past the clipboard fill. Then take macOS's save location as the watch folder, and
-    /// keep taking it while the app runs, so a folder picked in ⌘⇧5's Options menu is the one
-    /// Vignette watches. `type` and `disable-shadow` are left alone, since both of their values work.
     /// Vignette replaces Apple's thumbnail only while it runs. Quitting puts it back, when Apple
     /// showed it before Vignette, and the next launch's `reconcileApple` takes it away again. So a
     /// person who quits, turns off Open at login, or removes the app is never left with captures
@@ -151,6 +144,10 @@ final class Settings: ObservableObject {
         AppleScreencapture.set("show-thumbnail", true)
     }
 
+    /// Launch: set Apple's thumbnail back to `data.appleThumbnail` if a quit or something outside the app
+    /// changed it. On, it holds the file past the clipboard fill. Then take macOS's save location as the
+    /// watch folder, and keep taking it while the app runs, so a folder picked in ⌘⇧5's Options menu is the
+    /// one Vignette watches. `type` and `disable-shadow` are left alone, since both of their values work.
     func reconcileApple() {
         if (AppleScreencapture.bool("show-thumbnail") ?? true) != data.appleThumbnail {
             AppleScreencapture.set("show-thumbnail", data.appleThumbnail)

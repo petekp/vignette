@@ -37,7 +37,6 @@ struct FocusPlace: Equatable {
     }
 }
 
-/// The geometry and timing of pulling focus, which the layout and the drawing share.
 enum Focus {
     /// How far the sharp spot reaches past the target, in points.
     static let pad = CGSize(width: 8, height: 6)
@@ -49,7 +48,6 @@ enum Focus {
     /// The loupe's magnification.
     static let zoom: CGFloat = 1.7
 
-    /// The sharp spot round `target`.
     static func spot(around target: CGRect) -> CGRect {
         target.insetBy(dx: -pad.width, dy: -pad.height)
     }
@@ -118,7 +116,7 @@ final class FocusPicture: @unchecked Sendable {
     }
 
     /// `capture`, the window at `frame`, softened for rack focus with `rack` and for the loupe with
-    /// `loupe`, as the lab softened it. Nil when Core Image cannot render it.
+    /// `loupe`. Nil when Core Image cannot render it.
     static func make(_ capture: CGImage, frame: CGRect, rack: Bool, loupe: Bool) -> FocusPicture? {
         let scale = CGFloat(capture.width) / max(frame.width, 1)
         let dark = (LivePacket.Luminance(capture, frame: frame)?.mean(in: frame) ?? 1) <= LivePacket.Luminance.dark
@@ -238,7 +236,6 @@ final class FocusLayer {
         }
     }
 
-    /// Cuts `spot` out of the mask over the picture at `frame`.
     private func cut(_ spot: CGRect, from frame: CGRect) {
         mask.frame = CGRect(origin: .zero, size: frame.size)
         let edge = spot.offsetBy(dx: -frame.minX, dy: -frame.minY).insetBy(dx: -Focus.outside, dy: -Focus.outside)
@@ -261,9 +258,6 @@ final class FocusLayer {
         return sharp.cropping(to: pixels.integral)
     }
 
-    /// The hole's soft edge, drawn once at `holeScale`: clear inside a rounded rect of radius
-    /// `Focus.radius`, white `Focus.outside` past its edge, and a smoothstep between, with one
-    /// stretchable point in the middle (`holeCenter`).
     private static let holeScale: CGFloat = 2
     private static let holeSide = Int(((Focus.outside + Focus.radius) * 2 + 1) * holeScale)
     private static let holeCenter: CGRect = {
@@ -271,6 +265,9 @@ final class FocusLayer {
         return CGRect(x: middle / side, y: middle / side, width: holeScale / side, height: holeScale / side)
     }()
 
+    /// The hole's soft edge, drawn once at `holeScale`: clear inside a rounded rect of radius
+    /// `Focus.radius`, white `Focus.outside` past its edge, and a smoothstep between, with one
+    /// stretchable point in the middle (`holeCenter`).
     private static let hole: CGImage? = {
         let side = holeSide
         var pixels = [UInt8](repeating: 0, count: side * side * 4)

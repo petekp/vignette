@@ -6,7 +6,7 @@ using namespace metal;
 // premultiplied and clear wherever it shows nothing, so it meets the screen without a seam.
 
 struct FieldUniforms {
-    float4 color;          // the person's ink colour, lightened, in the layer's colour space
+    float4 color;          // the person's ink colour, in the layer's colour space
     float2 origin;         // the top-left corner of the layer being drawn, on the screen
     float2 area;           // that layer's size
     float2 ringCentre;
@@ -38,7 +38,7 @@ vertex Varyings fieldVertex(uint id [[vertex_id]]) {
     return out;
 }
 
-/// A value from 0 to 1 that depends on the pixel alone, never on time, so grain and dither stay still.
+/// A value from 0 to 1 that depends on `p` alone, never on time, so the dither stays still.
 static float hash(float2 p) { return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
 
 /// Smooth value noise from 0 to 1, with a quintic fade so its clumps have no creases.
@@ -50,13 +50,12 @@ static float valueNoise(float2 p) {
 }
 
 /// How far the ring stretches along its motion: 1 at rest, up to 1 + stretch * most when fast.
-/// `PointerField.ringReach` sizes the ring's layer with the same numbers.
+/// `ringReach` in PointerField.swift sizes the ring's layer with the same numbers.
 static float stretchOf(constant FieldUniforms &u, float most) {
     return 1.0 + u.ringStretch * min(length(u.ringVelocity) / 1200.0, most);
 }
 
-/// `q` in the ring's stretched space: longer along its motion and narrower across, keeping its area.
-/// The map is symmetric, so it carries a normal the same way it carries a point.
+/// `q` in the ring's stretched space: longer along its motion and narrower across.
 static float2 stretched(float2 q, float2 v, float s) {
     float speed = length(v);
     if (speed <= 1.0) return q;
@@ -79,7 +78,6 @@ static float4 lamp(float2 p, float2 pixel, constant FieldUniforms &u) {
     float S = u.ringSpread * R * (1.0 - 0.25 * u.ringPress) * (1.0 + 0.5 * breath + 0.35 * energy);
     float x = r / S;
     float fall = mix(exp(-x * x), exp(-1.5 * x), 0.35);
-    // Light drifting round the pool: slow noise over the angle and the distance, turning with time.
     float angle = atan2(pc.y, pc.x);
     float2 around = float2(cos(angle), sin(angle)) * 1.6 + float2(x * 1.2, 0.0);
     float drift = 1.0 + u.lampLife.w * (valueNoise(around + float2(0.11 * u.time, 0.07 * u.time)) - 0.5) * 1.4;

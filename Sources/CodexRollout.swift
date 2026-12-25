@@ -12,9 +12,7 @@ import os
 /// does not know how to place makes the rollout unreadable, and its turn then reads as nil, as from
 /// a route that cannot tell. So does a turn that shows these events in a changed form: one that ends
 /// with no user message it could read while a sent line waits, or a turn that starts while another
-/// has not ended. A question the agent asks the person is a `function_call` named
-/// `request_user_input`, answered by a `function_call_output` with the same `call_id`
-/// (`RolloutEnd`). A command approval leaves no line in the rollout.
+/// has not ended. A command approval leaves no line in the rollout.
 struct RolloutTurns: Equatable {
     /// The lines sent to the thread that the rollout has not shown as a user message yet.
     private(set) var pending: [String] = []

@@ -2,15 +2,14 @@ import AppKit
 import ScreenCaptureKit
 import Vision
 
-/// What an ask sends about the screen: a
-/// capture of the whole window under the new pins with the pins drawn in, the window's text lines from
-/// Vision with ids a mark can name, the pins with their places and words, and where it is.
+/// What an ask sends about the screen: a capture of the window under the pins, or of the screen or part of it, with
+/// the pins drawn in, the window's text lines from Vision with ids a mark can name, the pins with their places and
+/// words, and where it is.
 ///
 /// The text is read from the capture before the pins are drawn in, since a mark across a line garbled
 /// what Vision read of it. Accurate recognition only: the fast level read code as `swif t` and
 /// `rnarkz`.
 struct LivePacket: @unchecked Sendable {
-    /// One line of the window's text, with the box it was read in.
     struct Line {
         let id: String
         /// What an ask sends: `read` cut at `LivePacket.maxLineLength`.
@@ -35,7 +34,7 @@ struct LivePacket: @unchecked Sendable {
         @MainActor func box(of range: Range<String.Index>) -> CGRect? { rangeBox(range) }
     }
 
-    /// The window the ink is on, in global top-left points, when it was captured.
+    /// What the picture shows, in global top-left points, when it was captured.
     let frame: CGRect
     let windowID: CGWindowID?
     let app: String?
@@ -48,14 +47,13 @@ struct LivePacket: @unchecked Sendable {
     let lines: [Line]
     /// The capture with the ink drawn in, sized for the reader.
     let picture: Data
-    /// A part of the window round the ink at full detail, for a window too large to read whole after
+    /// A part of the picture round the ink at full detail, for a picture too large to read whole after
     /// the reader's resize, with its rect in fractions of the picture.
     let detail: (png: Data, box: CGRect)?
     /// How light the screen is under the picture as the person sees it, coarsely, before the ink.
     let luminance: Luminance?
-    /// The window as captured, without the ink, at the display's scale.
+    /// The capture without the ink, at the display's scale.
     let capture: CGImage
-    /// Says whether the window's text is what it was in an earlier packet.
     var textSignature: String { lines.map(\.text).joined(separator: "\n") }
 
     /// For a picture of an area of the screen, the windows that hold the ink asked about, front to
@@ -78,7 +76,6 @@ struct LivePacket: @unchecked Sendable {
         return shownRegions?.contains { $0.contains(CGPoint(x: box.midX, y: box.midY)) } ?? true ? box : nil
     }
 
-    /// The capture's pixels per point.
     var scale: CGFloat { CGFloat(capture.width) / frame.width }
 
     /// A window in a picture of an area: its app, its title and its frame in global top-left points.
@@ -121,7 +118,6 @@ struct LivePacket: @unchecked Sendable {
         var description: String { "\(reason) (\(detail))" }
     }
 
-    /// The longest text line a packet keeps, in characters.
     static let maxLineLength = 200
     /// The most an ask sends of the window's text, in characters of `textLines`, the lines nearest its
     /// ink: about half of a terminal's, whose text cost more than the pictures.
@@ -130,8 +126,7 @@ struct LivePacket: @unchecked Sendable {
     /// The window under `point`, in global top-left points, captured and read, or the window `id`
     /// names while it is on screen, whatever covers it. `ink` is every mark of the person's to draw
     /// into the picture, in global top-left points at 1 px per pt.
-    /// `glanced` is called off the main thread with the window's `Glance` as soon as it is known,
-    /// before the packet is.
+    /// `glanced` is called with the window's `Glance` as soon as it is known, before the packet is.
     @MainActor
     static func build(at point: CGPoint, window id: CGWindowID? = nil, ink: [Mark], style: TextStyle,
                       markStyle: MarkStyle, glanced: (@Sendable (Glance) -> Void)? = nil) async throws -> LivePacket {
@@ -242,7 +237,6 @@ struct LivePacket: @unchecked Sendable {
                           shownRegions: shownRegions, onPanels: onPanels)
     }
 
-    /// `window` captured alone with `ink` drawn in, sized for the reader.
     @MainActor
     private static func picture(of window: SCWindow, ink: [Mark], plan: Plan.Alone, style: TextStyle,
                                 markStyle: MarkStyle) async throws -> Alone {
@@ -338,7 +332,7 @@ struct LivePacket: @unchecked Sendable {
         }
         var detail: (Data, CGRect)?
         // Fewer pixels than points after the resize: small text no longer reads, so the part round the
-        // new ink goes as well, at full detail.
+        // ink goes as well, at full detail.
         if readerScale * pixels.width / frame.width < 1, let box = detailBox(around: ink, in: frame),
            let crop = inked.cropping(to: CGRect(x: box.minX * pixels.width, y: box.minY * pixels.height,
                                                 width: box.width * pixels.width, height: box.height * pixels.height).integral),

@@ -32,7 +32,6 @@ extension AppDelegate {
                                  grace: settings.data.ui.sendGraceSeconds)
     }
 
-    /// What pin `pin`'s popover says about its comments on the image `key`.
     private func liveComments(on key: ScreenshotKey, pin: Pin) -> PinLiveComments {
         var live = PinLiveComments()
         for comment in pin.comments { live.shown[comment.id] = commentDeliveries.shown(comment: comment.id, on: key) }

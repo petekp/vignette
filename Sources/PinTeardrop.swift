@@ -25,8 +25,6 @@ struct PinTeardrop {
     /// The number's letters, as outlines in px.
     let number: CGPath
 
-    /// `pin`'s teardrop in `markStyle` on a drawing of `pointScale` on an image of `pixels`, turned away
-    /// from `pieceNumbers` where it can be.
     init(_ pin: Pin, in pixels: PixelSize, pointScale: CGFloat, markStyle: MarkStyle, pieceNumbers: [CGRect] = []) {
         let side = markStyle.pin.side * pointScale
         let orientation = Self.facing(tip: pin.tip, side: side, edge: markStyle.edgeWidth * pointScale, in: pixels, avoiding: pieceNumbers,
@@ -57,20 +55,17 @@ struct PinTeardrop {
                               weight: style.numberWeight)
     }
 
-    /// The quarter of the square toward the tip, which squares the round body off into a point.
     private static func corner(tip: CGPoint, orientation: Orientation, side: CGFloat) -> CGRect {
         let right = orientation == .upRight || orientation == .downRight
         let up = orientation == .upRight || orientation == .upLeft
         return CGRect(x: right ? tip.x : tip.x - side / 2, y: up ? tip.y - side / 2 : tip.y, width: side / 2, height: side / 2)
     }
 
-    /// The tip: the corner of `square` the body points from.
     var tip: CGPoint {
         CGPoint(x: orientation == .upRight || orientation == .downRight ? square.minX : square.maxX,
                 y: orientation == .upRight || orientation == .upLeft ? square.maxY : square.minY)
     }
 
-    /// The square a teardrop `side` px across fits in, with its tip at `tip`.
     static func square(tip: CGPoint, orientation: Orientation, side: CGFloat) -> CGRect {
         let right = orientation == .upRight || orientation == .downRight
         let up = orientation == .upRight || orientation == .upLeft
@@ -93,7 +88,6 @@ struct PinTeardrop {
             return overArea || avoiding.contains { $0.intersects(body.insetBy(dx: -edge, dy: -edge)) }
         }
         guard covers(byEdges) else { return byEdges }
-        // Inside the picture as the edge rule above has it: the body and its edge clear the picture's sides it reaches toward.
         func fits(_ orientation: Orientation) -> Bool {
             let body = square(tip: tip, orientation: orientation, side: side)
             let x = body.minX < tip.x ? body.minX - edge >= 0 : body.maxX + edge <= CGFloat(pixels.width)
@@ -120,8 +114,6 @@ struct PinTeardrop {
         return (system.withDesign(agent ? .monospaced : .rounded) ?? system) as CTFontDescriptor
     }
 
-    /// `words` as letter outlines, centred in `square`, set at `size` px, or smaller to be no wider than
-    /// `widest`.
     private static func letters(_ words: String, centredIn square: CGRect, size: CGFloat, widest: CGFloat, agent: Bool, weight: CGFloat) -> CGPath {
         let face = face(agent: agent, weight: weight)
         func line(_ size: CGFloat) -> (line: CTLine, font: CTFont, width: CGFloat) {
@@ -139,8 +131,6 @@ struct PinTeardrop {
         return path
     }
 
-    /// What `face` puts on the teardrop as letter outlines in px: its number, or an agent's first
-    /// letter. Nothing for a logo.
     func lettering(_ face: PinFace, style: PinStyle) -> CGPath {
         switch face {
         case .number: return number
@@ -156,14 +146,11 @@ struct PinTeardrop {
 }
 
 extension Pin {
-    /// Draws the pin's teardrop in its colour, inside its edge, with its number, as `Drawing.draw` does,
-    /// for a drawing of `pointScale` on an image of `pixels`.
     func draw(in ctx: CGContext, pixels: PixelSize, pointScale: CGFloat, markStyle: MarkStyle, pieceNumbers: [CGRect] = []) {
         draw(PinTeardrop(self, in: pixels, pointScale: pointScale, markStyle: markStyle, pieceNumbers: pieceNumbers),
              in: ctx, pointScale: pointScale, markStyle: markStyle)
     }
 
-    /// Draws `drop`, this pin's teardrop wherever it is, in the pin's colour, wearing its number.
     func draw(_ drop: PinTeardrop, in ctx: CGContext, pointScale: CGFloat, markStyle: MarkStyle) {
         ctx.saveGState()
         defer { ctx.restoreGState() }

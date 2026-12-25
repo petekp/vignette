@@ -12,8 +12,7 @@ extension LiveInkOverlay {
 }
 
 extension LiveMarksLayer {
-    /// How marks leave: done, when the session's turn ended, which turns them green with a check; or
-    /// dismissed, which undraws them.
+    /// How marks leave: done, which turns them green with a check; or dismissed, which undraws them.
     enum Finish {
         case done, dismissed
     }

@@ -2,14 +2,8 @@ import AppKit
 import CoreText
 import ImageIO
 
-// How marks look, drawn by one function for every place a drawing is seen: the editor's full
-// rendering, a card's thumbnail, and a card in flight. Pure Core Graphics and Core Text, so any of
-// them can run off the main thread.
-
-/// How a note's tag and its badge are drawn. Every size is a multiple of the note's font size, from
-/// the mockups: at 17 pt the tag's shadows are `0 0.5 1` at 22% and `0 3 10` at 14%.
+/// How a note's tag and its badge are drawn. Every size is a multiple of the note's font size.
 enum NoteTag {
-    /// A shadow: how far down it falls, how far it blurs, and how dark it is.
     struct Shadow {
         let y: CGFloat, blur: CGFloat, alpha: CGFloat
     }
@@ -36,7 +30,6 @@ enum NoteTag {
         if let badge = layout.badge { draw(badge, on: box, style: style, in: ctx) }
     }
 
-    /// The tag alone: its edge with the shadows, and its fill.
     static func drawTag(_ layout: TextLayout, color: CGColor, box: CGRect, edge: CGFloat, style: MarkStyle, in ctx: CGContext) {
         let size = CTFontGetSize(layout.font)
         ctx.saveGState()
@@ -51,7 +44,6 @@ enum NoteTag {
         fill(layout, color: color, box: box, in: ctx)
     }
 
-    /// The tag's fill alone, in `color`.
     static func fill(_ layout: TextLayout, color: CGColor, box: CGRect, in ctx: CGContext) {
         ctx.saveGState()
         ctx.setFillColor(color)
@@ -60,7 +52,6 @@ enum NoteTag {
         ctx.restoreGState()
     }
 
-    /// An agent's badge on a tag at `box`.
     static func draw(_ badge: NoteBadge, on box: CGRect, style: MarkStyle, in ctx: CGContext) {
         let size = badge.fontSize
         let frame = badge.frame(on: box)
@@ -112,7 +103,7 @@ enum NoteTag {
 }
 
 /// Agents' logos as bitmaps any thread can draw: `Agent.logo(for:)`'s images belong to the main
-/// thread. Each is made once, the first time a note of that agent is drawn.
+/// thread.
 final class AgentLogos: @unchecked Sendable {
     static let shared = AgentLogos()
     /// Big enough for a badge on a note magnified in the editor.
@@ -150,7 +141,6 @@ final class AgentLogos: @unchecked Sendable {
 // MARK: - The arrowhead
 
 extension ArrowBody {
-    /// The body's length along the line, the arc or the curve.
     var length: CGFloat {
         if let curve { return curve.length }
         guard let arc else { return hypot(end.x - start.x, end.y - start.y) }
@@ -301,8 +291,7 @@ struct MarkShape {
 }
 
 extension Mark {
-    /// The mark's paths for a drawing of `pointScale`. Nil for a text, whose letters only the
-    /// renderer draws.
+    /// The mark's paths for a drawing of `pointScale`. Nil for a text.
     func shape(pointScale: CGFloat, markStyle: MarkStyle) -> MarkShape? {
         let lineWidth = markStyle.strokeWidth * pointScale
         switch geometry {
@@ -323,8 +312,6 @@ extension Mark {
     /// the screenshot by the same amount.
     static let shadowSize: CGFloat = 17
 
-    /// Draws the mark in its colour, inside its edge, as `Drawing.draw` does, for a drawing of
-    /// `pointScale` on an image `imageWidth` px wide.
     func draw(in ctx: CGContext, pointScale: CGFloat, imageWidth: CGFloat, style: TextStyle, markStyle: MarkStyle) {
         ctx.saveGState()
         defer { ctx.restoreGState() }

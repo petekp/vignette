@@ -3,8 +3,8 @@
 instrument (docs/rules/testing.md, "Measuring a stutter"). Standard library only.
 
 usage: commits.py <trace> [--bin 0.25] [--at T ...] [--window 1.0]
-  With no --at, prints every quarter second that had work: how many commits, their total and
-  longest, and how many took over 8.3 ms, which drops a frame at 120 Hz.
+  With no --at, prints every quarter second with over 5 commits or one over 3 ms: how many commits,
+  their total and longest, and how many took over 8.3 ms, which drops a frame at 120 Hz.
   With --at, prints one line per time (seconds of trace time), over the window after it.
 """
 import argparse, collections, statistics, subprocess, sys, xml.etree.ElementTree as ET

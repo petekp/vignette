@@ -18,16 +18,15 @@ struct Opening: Hashable {
     }
 }
 
-/// The one owner of "what is in the annotator, where it came from, and what is in flight".
+/// The one owner of "what is in the annotator and what is in flight".
 /// `reduce` takes the current state and one event and returns the next state and the effects the
-/// controllers must run, in order. Nothing else decides a transition, so every interruption
-/// sequence is a table lookup here and a unit test, not reasoning across three files.
+/// controllers must run, in order. Nothing else decides a transition.
 ///
 /// Serialization rule: a `prepare` is never emitted while a park is in flight. A request that
 /// arrives during a park only changes what happens once `parked` comes back.
 ///
-/// Each image the annotator opens is an `Opening`, minted by `AnnotationRun`. An answer that names
-/// an opening other than the current one is about an image that has gone, and changes nothing.
+/// An answer that names an opening other than the current one is about an image that has gone, and
+/// changes nothing.
 struct AnnotatorTransition: Equatable {
     /// What to do once the editor has parked the current drawing.
     enum Next: Equatable {
@@ -42,16 +41,16 @@ struct AnnotatorTransition: Equatable {
         case idle
         case flyingOut(Opening)            // prepare sent; the card is travelling to the annotator frame
         case annotating(Opening)           // the annotator is visible with this image
-        case parking(Opening, then: Next)  // the editor is parking this image's drawing
+        case parking(Opening, then: Next)
     }
 
     enum Event: Equatable {
         case annotate(Opening)
         case shown(Opening)      // the flight landed and the annotator became visible
-        case parked(Opening)     // the editor finished parking
+        case parked(Opening)
         case close               // Esc, click outside, Cmd+W, or Send: nothing was copied
         case finish              // Done or Return: the result is on the clipboard
-        case newShot(ScreenshotKey)     // a new file arrived
+        case newShot(ScreenshotKey)
         case dismiss             // the panel is going away
         case remove(ScreenshotKey)      // a file was trashed or deleted
         case renamed(from: ScreenshotKey, to: ScreenshotKey)   // a file was renamed: the opening keeps its id and takes the new key

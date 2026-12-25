@@ -3,8 +3,7 @@ import QuartzCore
 
 /// An agent's rectangle, ellipse or arrow on the live screen, drawn as light rather than ink: a core
 /// brightest along its middle, a bloom round it, and while it draws itself on, a glint at its head.
-/// After drawing on, the bloom settles. The person's marks are gel, so the
-/// material says who drew a mark as well as the colour does.
+/// The person's marks are gel, so the material says who drew a mark as well as the colour does.
 ///
 /// Light cannot be added to the screen behind the overlay, so over a light window the light turns
 /// round: the core darkens towards its edges and the bloom tints what is behind it.
@@ -14,13 +13,12 @@ final class LightMarkLayer {
     /// The bloom, a tight glow and a wide one: each a copy of the shape that only its shadow shows,
     /// under the core.
     private let blooms: [(container: CALayer, stroke: CAShapeLayer, fill: CAShapeLayer)]
-    /// The core, outermost first, each narrower and nearer the light's own colour.
+    /// The core, outermost first, each narrower.
     private let core: [(stroke: CAShapeLayer, fill: CAShapeLayer)]
     private let glint = CAShapeLayer()
     private var shown: (mark: Mark, markStyle: MarkStyle, dark: Bool, look: Look)?
     /// The stroked path's length in points, for the glint's.
     private var length: CGFloat = 0
-    /// Whether the light is drawn for a dark window behind it.
     private var dark = false
 
     init(scale: CGFloat) {
@@ -167,8 +165,7 @@ final class LightMarkLayer {
         let settled: Float
     }
 
-    /// The tight glow, then the wide one. Over a light window they tint it rather than light it, and
-    /// reach two thirds as far for the tight one and five ninths for the wide one.
+    /// The tight glow, then the wide one. Over a light window they tint it rather than light it.
     private static func glows(dark: Bool, look: Look) -> [Glow] {
         func glow(_ radius: CGFloat, _ whiten: CGFloat, _ drawing: Float, _ settled: Float, _ scale: Float) -> Glow {
             Glow(radius: radius, whiten: whiten, drawing: min(drawing * look.drawing * scale, 1), settled: min(settled * look.strength * scale, 1))

@@ -1,13 +1,11 @@
 import AppKit
 import Combine
 
-/// What the editor keeps for its pins beside the core: their layers, the popover by the open pin, the
-/// list a cluster opens, and a VoiceOver element for each pin.
+/// What the editor keeps for its pins beside the core.
 @MainActor
 final class EditorPinUI: NSObject {
     let pins = EditorPins()
     var composer: PinPopover?
-    /// The card the pin under the pointer opens.
     var hoverCard: PinHoverCard?
     /// The cards on screen: the one growing or grown, and any still going back into their teardrops.
     let cards = NSHashTable<PinHoverCard>.weakObjects()
@@ -46,8 +44,7 @@ final class EditorPinUI: NSObject {
     var elements: [Pin.ID: PinElement] = [:]
     /// The order VoiceOver's Pins rotor goes through, by number.
     var rotorOrder: [Pin.ID] = []
-    /// Called with how many pins have a number, and how many of those are open, when that changes: the
-    /// Comment tool's badge shows them.
+    /// Called when the count changes: the Comment tool's badge shows it.
     var onCount: ((PinCount) -> Void)?
     var count = PinCount()
     /// Show this rect of a pin, in image px, panning a magnified picture just far enough.
@@ -332,7 +329,6 @@ struct PinCount: Equatable {
     var open = 0
 }
 
-/// The target of a pin list's items: a pick names its pin.
 final class PinListActions: NSObject {
     var pick: ((Pin.ID) -> Void)?
 

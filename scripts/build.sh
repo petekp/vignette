@@ -1,11 +1,7 @@
 #!/bin/zsh
 # Regenerates the Xcode project and builds the app.
-# `--test` first runs scripts/check-agent-folders.py, scripts/check-app-data-paths.py and
-# scripts/check-display-links.py, scripts/check-metal-libraries.py, scripts/check-gel-presenters.py,
-# scripts/check-gel-clock.py, scripts/check-screen-stores.py, scripts/check-app-activation.py, scripts/check-image-decodes.py,
-# scripts/check-animations.py, scripts/check-agents-map.py, scripts/check-map-line-numbers.py,
-# scripts/check-site-js.py (needs deno) and scripts/check-python-unused.py (needs pyflakes or uvx),
-# then the VignetteTests unit tests
+# `--test` first runs the scripts/check-*.py checks (check-site-js.py needs deno, and
+# check-python-unused.py needs pyflakes or uvx), then the VignetteTests unit tests
 # after the build, and names any that fail or were skipped.
 # `--derived-data <path>` builds into <path> instead of build/, read from the folder the script is
 # run in, so a worktree's build leaves build/ and any copy running from it alone.

@@ -1,7 +1,7 @@
 import Foundation
 
 extension ScreenshotRequests {
-    /// `vignette://requests[?clear=<id|all>]`. Listing says what is open; clearing stops a request
+    /// `vignette://requests[?clear=<id|all>]`. Clearing stops a request
     /// taking new replies, cancels its unpublished imports, and removes only files Vignette owns.
     /// Published cards are the person's and are left alone.
     func run(clear: String?) {

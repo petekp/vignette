@@ -75,7 +75,6 @@ struct LiftParts: VectorArithmetic {
 }
 
 extension StackModel {
-    /// The drawn column, newest first: the cards with the gaps among them.
     static func weave(_ cards: [Card], _ gaps: [StackGap]) -> [StackSlot] {
         guard !gaps.isEmpty else { return cards.enumerated().map { StackSlot(card: $1, index: $0, gap: nil) } }
         let place = Dictionary(uniqueKeysWithValues: cards.enumerated().map { ($1.id, $0) })

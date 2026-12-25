@@ -21,7 +21,6 @@ extension PinHoverCard {
         }
     }
 
-    /// The picture of the macOS account the app runs in, as Users & Groups shows it.
     private static let accountPicture = CBIdentity(name: NSUserName(), authority: .default())?.image
 
     private static let accountInitial: String = {
@@ -45,8 +44,7 @@ extension PinHoverCard {
     }
 
     /// The logo of the agent named `name` (`AgentLogos`, the fallback symbol for one without a name) in
-    /// `color`, `fraction` of the side across as on its pin, centred on a square of `fill`, which the
-    /// avatar's round layer clips to a coin.
+    /// `color`, `fraction` of the side across.
     private static func logo(_ name: String, on fill: SRGB, in color: SRGB, filling fraction: CGFloat) -> NSImage {
         NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
             NSColor(srgbRed: fill.red, green: fill.green, blue: fill.blue, alpha: 1).setFill()

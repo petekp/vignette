@@ -9,12 +9,10 @@ enum MicrophoneChoice {
         let id: AudioDeviceID
         let hasInput: Bool
         let isBluetooth: Bool
-        /// Another app is recording from the device (`recordedByOtherApps`).
         let recordingForAnotherApp: Bool
         let isBuiltIn: Bool
     }
 
-    /// One app connected to CoreAudio, from its process object.
     struct AudioProcess: Equatable {
         let pid: pid_t
         let isRunningInput: Bool
@@ -36,7 +34,6 @@ enum MicrophoneChoice {
     struct Choice: Equatable {
         let device: AudioDeviceID
         let rule: Rule
-        /// Only the built-in rule picks a device other than the default input.
         var replacesDefault: Bool { rule == .builtIn }
     }
 
@@ -53,7 +50,7 @@ enum MicrophoneChoice {
 
     /// The devices other apps are recording from: an app other than `own` that is running input
     /// and lists the device among its input devices but not among its output devices. CoreAudio's
-    /// input list can name a device the app only plays to: on 2026-10-23 CoreSpeech, recording,
+    /// input list can name a device the app only plays to: CoreSpeech, recording,
     /// listed the MacBook's speakers, which have no input. So a headset that is one device for both,
     /// listed both ways, never counts, and the rule takes the built-in microphone rather than risk
     /// stopping its music.

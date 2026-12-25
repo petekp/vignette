@@ -2,7 +2,6 @@ import CoreGraphics
 import Foundation
 
 extension EditorCore {
-    /// A press and what it has become.
     struct Gesture {
         let press: Press
         var phase: Phase
@@ -33,7 +32,7 @@ extension EditorCore {
         case cluster([Pin.ID])
     }
 
-    /// What a press on a mark or its handle does when the button comes up without a drag.
+    /// What a press on a mark, a handle or a pin does when the button comes up without a drag.
     enum Click: Equatable { case nothing, deselect, selectOnly, type(Caret), open }
 
     enum Phase: Equatable {

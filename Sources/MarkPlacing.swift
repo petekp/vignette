@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: - Placing a mark inside an image
-
 extension Mark {
     /// This mark inside `image`: moved in where it fits, and cut to the image where it does not. A text
     /// without a wrap width near the right edge moves left (`TextLayout.leftEdge`), except with
@@ -18,7 +16,6 @@ extension Mark {
             let x = Self.fit(frame.minX, frame.width, within: bounds.width)
             let y = Self.fit(frame.minY, frame.height, within: bounds.height)
             let inside = CGRect(x: x.origin, y: y.origin, width: x.length, height: y.length)
-            // A paste that scales a very thin side down can leave it 0.
             guard inside.width > 0, inside.height > 0 else { return nil }
             placed.geometry = kind == .rectangle ? .rectangle(inside) : .ellipse(inside)
         case .arrow(var arrow) where !arrow.via.isEmpty:

@@ -3,7 +3,6 @@ import XCTest
 final class AnnotationRunTests: XCTestCase {
     typealias R = AnnotationRun
 
-    /// Every file opens except those named.
     private func reduce(_ run: inout R, _ event: R.Event, unreadable: Set<ScreenshotKey> = []) -> [R.Effect] {
         run.reduce(event) { !unreadable.contains($0) }
     }

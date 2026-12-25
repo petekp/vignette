@@ -1,7 +1,5 @@
 import AppKit
 
-// MARK: Send and Reply
-
 extension AnnotationController {
     /// A new image opened: `replyTo` is the session it came from, when it names one, and the list
     /// of sessions is on its way. Read once per image: the list comes from subprocesses, and a menu
@@ -17,7 +15,6 @@ extension AnnotationController {
         return keptPick?.session
     }
 
-    /// Another client answered with its sessions, and the pick made from them.
     func destinationsAnswered(_ answer: DestinationChoice.Answer) {
         let before = toolbar.model.offer.destination
         toolbar.model.answered(answer)
@@ -60,7 +57,7 @@ extension AnnotationController {
     /// the card's own session for a Reply, else the target. `reply` marks the first, since the target
     /// is then not on the bar. A carried target that this image's answer settles on again, now as the
     /// kept pick, is a change of why. The role comes with Claude Code's listing. `capture=` names
-    /// the apps whose windows the capture showed, with their shares, the largest first.
+    /// up to three apps whose windows the capture showed, with their shares, the largest first.
     private func logOffer(was before: AgentDestination?) {
         let offer = toolbar.model.offer
         guard let to = offer.destination, to.id != before?.id || to.focus != before?.focus || to.role != before?.role else { return }
@@ -68,8 +65,6 @@ extension AnnotationController {
         Log.write("[send] target \(to.address.description) project=\(to.detail) focus=\(to.focus?.rawValue ?? "none") role=\(to.role ?? "none")\(offer.isSend ? "" : " reply")\(capture)")
     }
 
-    /// Whether the open image's drawing is still exactly what its agent sent, which Reply reads
-    /// (`AnnotatorToolbar.Model.nothingToReply`).
     func drawingChanged(_ drawing: Drawing) {
         toolbar.model.drawingAsSent = current.map { Agent.hasSentDrawing(drawing, at: $0.url) } ?? false
         guard let current else { return }
@@ -86,7 +81,6 @@ extension AnnotationController {
     /// The session the person picked by hand for the open image, which a comment that tags its agent goes to.
     var handPick: AgentAddress? { toolbar.model.handPick }
 
-    /// A comment on the open image changed how it stands with its session.
     func commentDeliveriesChanged(_ key: ScreenshotKey) {
         guard current?.key == key else { return }
         editor.refreshLiveComments()
@@ -100,14 +94,10 @@ extension AnnotationController {
         offerTyping()
     }
 
-    /// True from Send's press until the bar leaves; the button shows the send and takes no second
-    /// click. `prepare` resets it.
     var sending: Bool {
         get { toolbar.model.sending }
         set { toolbar.model.sending = newValue }
     }
 
-    /// The send failed before its request was stored, so the drawing is still here: the button says
-    /// so, with `reason` beside it, until the person moves on.
     func sendFailed(_ reason: String) { toolbar.model.sendFailed(reason) }
 }

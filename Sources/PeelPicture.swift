@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// What a card's sheet shows: the card as the stack draws it, with its marks, its resting border and
-/// its badge. The hover dim, the ring and the buttons are not on it, since they fade where they are.
-/// Only what is already decoded is drawn.
+/// its badge. The ring and the buttons are not on it, since they fade where they are (`PeelChrome`), nor
+/// is the dim, which `Peel.metal` adds. Only what is already decoded is drawn.
 struct PeelPicture: @unchecked Sendable {
     /// The picture's pixels, from the top left.
     struct Bitmap: @unchecked Sendable {
@@ -67,7 +67,6 @@ struct PeelPicture: @unchecked Sendable {
         return Bitmap(context: context, data: UnsafeRawPointer(data))
     }
 
-    /// Where a picture of `picture`'s shape goes when it fills a card.
     private func filled(_ picture: CGSize) -> CGRect {
         guard picture.width > 0, picture.height > 0 else { return CGRect(origin: .zero, size: size) }
         let fill = max(size.width / picture.width, size.height / picture.height)
@@ -89,8 +88,8 @@ struct PeelPicture: @unchecked Sendable {
     }
 }
 
-/// A card's badge as a picture. SwiftUI takes one to four milliseconds over each, on the main thread, so
-/// the stack makes them while it stands still (`ThumbnailController.prepareBadge`) and keeps them.
+/// A card's badge as a picture. SwiftUI draws one only on the main thread, and slowly, so the stack makes
+/// them while it stands still (`ThumbnailController.prepareBadge`), and they are kept.
 @MainActor
 enum PeelBadge {
     private struct Key: Hashable {

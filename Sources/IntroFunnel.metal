@@ -134,6 +134,5 @@ static float edgeDistance(float2 p, Shape shape, float cardRadius, float corner,
     color.rgb += half3(light) * color.a;
     float drain = 1.0 - smoothstep(1.0 - max(fade, 1.0e-3), 1.0, r.s);
     color *= half(alpha * drain);
-    // The picture over its shadow.
     return color + under * (1.0h - color.a);
 }

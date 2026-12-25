@@ -24,13 +24,12 @@ enum PinMaker: Hashable, Sendable {
 /// beside it.
 enum PinFace: Equatable {
     case number
-    /// The agent's logo, `Resources/agents/<name>.svg`, or `Agent.fallbackSymbol`, in the words' colour.
+    /// The agent's logo (`Agent.logoURL(for:)`), or `Agent.fallbackSymbol`, in the words' colour.
     case logo(String)
     /// The first letter of the agent's name, in capitals.
     case letter(String)
 
-    /// The person's pins wear their number, and an agent's its logo, or the first letter of its name
-    /// when the app has no logo for it. An agent that gave no name wears `Agent.fallbackSymbol`.
+    /// An agent that gave no name wears `Agent.fallbackSymbol`.
     init(_ maker: PinMaker) {
         guard case .agent(let name) = maker else { self = .number; return }
         if !Agent.hasLogo(name), let first = name.first {

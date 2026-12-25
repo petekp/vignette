@@ -20,7 +20,7 @@ struct CheckCoin: View {
     var body: some View {
         let ui = settings.motionUI
         let spin = CheckSpin(ui)
-        // A held place is a still, so the lab shows it with motion off too.
+        // The Check Lab's place shows with motion off too.
         let spins = self.spins && spin.turns > 0 && (heldPlace != nil || (settings.motionScale > 0 && !settled))
         Group {
             if spins {
@@ -46,8 +46,8 @@ struct CheckCoin: View {
         let side = diameter + 2 * reach
         let shaded = Rectangle().fill(Color.white).frame(width: side, height: side)
             .colorEffect(Self.coinShader(ui, diameter: diameter, side: side, turn: turn, pixel: 1 / displayScale))
-        // The bloom: the bright pass blurred and added over the coin. The blur is SwiftUI's, since one
-        // sampled in the shader drew ghost copies of thin highlights.
+        // The bloom's blur is SwiftUI's, since one sampled in the shader drew ghost copies of thin
+        // highlights.
         return shaded
             .overlay {
                 if reach > 0 {
@@ -110,7 +110,7 @@ struct CheckCoin: View {
     }
 }
 
-/// The coin's spin: `turns` whole turns, unwound by a spring after a delay, so it overshoots face on
+/// The coin's spin: `turns` turns, unwound by a spring after a delay, so it overshoots face on
 /// by the spring's bounce and settles.
 struct CheckSpin {
     let turns: Double

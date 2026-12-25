@@ -18,8 +18,7 @@ struct RecordingBadge: View {
         .allowsHitTesting(false)
     }
 
-    /// m:ss, or h:mm:ss past an hour, to the nearest second. Never 0:00: a clip under half a second
-    /// still recorded something.
+    /// Never 0:00: a clip under half a second still recorded something.
     static func format(_ seconds: TimeInterval) -> String {
         let total = max(1, Int(seconds.rounded()))
         let (h, m, s) = (total / 3600, total / 60 % 60, total % 60)
