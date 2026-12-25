@@ -20,7 +20,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   stop in its attributed title, with no `NSMenuItemBadge`, which has no API for its look or its
   distance from the chevron. `SessionMenuIndicators` sets one tab stop for each menu and
   submenu, past the widest row's text, its words and `SessionMenu.indicatorGap`, so the words end
-  in one column; the search sets it again after each rebuild. A menu that holds a view, such as
+  in one column; the search sets it again after each letter. A menu that holds a view, such as
   the search row, leaves the checkmark's column out of its width, so `SessionMenuIndicators` gives
   it a `minimumWidth` of the width AppKit measures for its other items alone; without it, a checked
   row's words wrap under its title on macOS 15. macOS 27 starts the title of an item
@@ -79,6 +79,9 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
     takes the keyboard from the search field when the search row was highlighted, as it is when the menu opens. Run in
     macOS 15.7.7, it lost most letters, and the two together lost none. The guard checks that both exist. On a macOS without them nothing is highlighted after a
     letter, and Return still picks the best match.
+  - A row that stays from one letter to the next stays the same item in the menu, and only the others come and go
+    (`SessionMenuRows`), since an item taken out of the menu loses its highlight. The new match is highlighted before
+    the old one goes. Taking every row out and putting them back made the highlight blink at almost every letter.
   - A row chosen with Up or Down after a letter keeps the highlight while the words start with its title, as in the
     `@` list, and it is what Return picks after the pointer clears the highlight. Up stops at the first match. The menu
     moves its highlight with the same key, before the field gets it or after, so the row is read once the key is handled

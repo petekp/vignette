@@ -94,7 +94,7 @@ extension SessionMenu {
         var tabStop: CGFloat = 0
         /// Whether the row is drawn as the menu's highlighted row. The words after the tab carry
         /// colours of their own, so the highlight sets them.
-        var drawsHighlighted = false
+        private(set) var drawsHighlighted = false
         /// The shimmer's band over "working", from the word's left edge, or nil while it rests.
         var band: CGFloat?
         /// How bright the dot's glow is, in steps up to `glowSteps`. 0 under Reduce Motion.
@@ -110,16 +110,20 @@ extension SessionMenu {
         required init(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
         /// How wide the row's text is drawn.
-        var textWidth: CGFloat {
-            (text as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)]).width
-        }
+        private(set) lazy var textWidth = (text as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)]).width
 
-        var indicatorWidth: CGFloat {
+        private(set) lazy var indicatorWidth: CGFloat = {
             switch indicator {
             case .working: Self.glowPad + Self.dotWidth + Self.dotGap + Self.wordWidth
             case .lastActive(let text): (text as NSString).size(withAttributes: [.font: SessionMenu.indicatorFont]).width
             case .count(let count): ("\(count)" as NSString).size(withAttributes: [.font: SessionMenu.indicatorFont]).width
             }
+        }()
+
+        func drawHighlighted(_ highlighted: Bool) {
+            guard drawsHighlighted != highlighted else { return }
+            drawsHighlighted = highlighted
+            render()
         }
 
         /// Sets the title: the row's text, a tab, then its words as the row is now.
@@ -246,7 +250,7 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
                 SessionMenu.subtitleWidth(of: item))
         }
         let stop = max(rows.map { $0.textWidth + SessionMenu.indicatorGap + $0.indicatorWidth }.max() ?? 0, others.max() ?? 0)
-        for row in rows {
+        for row in rows where row.tabStop != stop {
             row.tabStop = stop
             row.render()
         }
@@ -315,10 +319,7 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
     }
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
-        for row in menu.items.compactMap({ $0 as? SessionMenu.IndicatorItem }) where row.drawsHighlighted != (row === item) {
-            row.drawsHighlighted = row === item
-            row.render()
-        }
+        for case let row as SessionMenu.IndicatorItem in menu.items { row.drawHighlighted(row === item) }
     }
 
     func menuWillOpen(_ menu: NSMenu) {

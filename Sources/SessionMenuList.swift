@@ -253,9 +253,7 @@ final class SessionListRows: NSView {
 
     private func drawHighlight() {
         for line in lines {
-            guard let item = line.item as? SessionMenu.IndicatorItem, item.drawsHighlighted != isLit(line) else { continue }
-            item.drawsHighlighted = isLit(line)
-            item.render()
+            (line.item as? SessionMenu.IndicatorItem)?.drawHighlighted(isLit(line))
         }
         needsDisplay = true
     }
