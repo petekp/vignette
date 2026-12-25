@@ -58,7 +58,8 @@ comment field. The rest of live ink's rules, and which file owns which part, are
 ## Drawing it
 
 - `LiveVeilDrawing` draws one veil, in points of the view it is in, and knows nothing of live ink, so the Live Ink tab's
-  masthead can use it. It is four flat plates round a stretched picture of the soft edge.
+  masthead can use it. It is four flat plates round a stretched picture of the soft edge. Live ink's demo draws its veil
+  with it and takes `LiveVeil`'s times (`InkDemoVeil`, `docs/rules/ink-demo.md`), so a change to either shows there too.
 - Core Animation moves it. The main thread sets a few layers' frames for each step of a drag and does nothing
   between steps, so it needs no display link. A mask, a gradient over the whole display or group opacity would
   each add a pass over every pixel of the screen.

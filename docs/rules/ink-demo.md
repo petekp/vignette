@@ -56,8 +56,20 @@ Then the sky dithers back to the stars it started with, captions and all, and th
   is a miniature, so its comments are too. Live ink's done check keeps its proportion to the pin
   (`LiveMarksLayer+Finish.swift`), so it is halved with it. The pins are numbered 1, 2 and 3, as
   live ink numbers a screen's pins.
-- The demo shows only what live ink does. Live ink does not dim the screen round a comment yet, so
-  the demo does not either. It will when live ink does, through live ink's own dimming.
+- The demo shows only what live ink does.
+- The screen dims round each pin as live ink's veil dims a display (`docs/live-ink-veil.md`), at
+  both places the demo plays (Pete, 12-19 and 12-23). `InkDemoVeil` draws it with live ink's own
+  `LiveVeilDrawing` and `LiveVeilOpening`, and takes `LiveVeil`'s times: it comes in over
+  `liveInkVeilFade` as the drag or the click marks the place, follows the area while it is drawn,
+  takes the field in as the pin is placed, and lifts over `liveInkVeilLift` at the first letter
+  typed or when the field is sent. It is `liveInkVeilDark` deep, since the page is the black sky in
+  both appearances. With Reduce Motion the opening keeps its size and only fades.
+- The player calls the veil from the pin's own state: its press, its placing and its field's words
+  (`InkDemoPlayer.showVeil`). Nothing in it names a comment of the story, so a new story keeps it.
+- The veil is drawn in live ink's points and scaled to half, like the pins, so its opening keeps
+  its size beside them. It sits over the page and under the pins, the field, the pointer and the
+  keys. It covers the screen below the menu bar and stays inside the screen's rounded corners. The
+  menu bar stays clear, since live ink's veil is under the real one.
 - The gesture is today's: the chord held, then a click or a drag, and the field opens at once with
   the keys still held. The area grows under a `LivePinPress`, and the pin is placed where the press
   places it. A pin with no area blooms out of its tip (`pinBloomDuration`), and its field waits until

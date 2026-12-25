@@ -15,6 +15,7 @@ final class InkDemoPlayer: ObservableObject {
     private let picture: InkDemoPicture
     private let field = InkDemoField()
     private let keys = InkDemoKeys()
+    private let veil = InkDemoVeil()
     private let pointer = CALayer()
     private let hotSpot: CGPoint
     private var began: CFTimeInterval = 0
@@ -26,8 +27,8 @@ final class InkDemoPlayer: ObservableObject {
     /// What placing the first comment's pin would otherwise build for the first time in that one frame,
     /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`). The pin's
     /// letters and gel pictures are made off the main thread.
-    private enum Preparation { case gel, backdropWatch, pinParts }
-    private var preparations: [Preparation] = [.gel, .backdropWatch, .pinParts]
+    private enum Preparation { case gel, backdropWatch, pinParts, veilEdges }
+    private var preparations: [Preparation] = [.gel, .backdropWatch, .pinParts, .veilEdges]
     /// Preparation waits this long into the sky's opening, past the page's own entrance.
     private static let preparingFrom: TimeInterval = 0.5
 
@@ -52,6 +53,9 @@ final class InkDemoPlayer: ObservableObject {
         pointer.actions = ["position": NSNull(), "opacity": NSNull()]
         pointer.opacity = 0
         stage.layer?.insertSublayer(picture.layer, at: 0)
+        stage.layer?.insertSublayer(veil.layer, above: picture.layer)
+        let screen = CGSize(width: screenWidth, height: (InkDemoDesktop.size.height * scale).rounded())
+        veil.place(size: screen, corner: InkDemoMasthead.cornerRadius, menuBar: InkDemoDesktop.menuBarHeight * scale)
         stage.layer?.addSublayer(field.layer)
         stage.layer?.addSublayer(pointer)
         stage.layer?.addSublayer(keys.layer)
@@ -108,6 +112,7 @@ final class InkDemoPlayer: ObservableObject {
         comment = nil
         stage.marks.show([], markStyle: Self.markStyle(), textStyle: Settings.shared.data.ui.textStyle, drawingOn: [], pulsing: [])
         field.layer.opacity = 0
+        veil.clear()
         keys.set(chord: false, enter: false, animated: false)
     }
 
@@ -146,6 +151,7 @@ final class InkDemoPlayer: ObservableObject {
             if let device = InkGel.metal?.device {
                 GelSheet.makeAhead(GelSheet.most, fitting: PinGelPieces.teardropRoom(scale: scale), device: device)
             }
+        case .veilEdges: LiveVeilEdge.makeReady()
         }
     }
 
@@ -216,7 +222,20 @@ final class InkDemoPlayer: ObservableObject {
             }
         }
         comment = current
+        if let pin = current.mark?.livePin {
+            showVeil(round: pin, id: current.id, placed: current.press == nil, written: InkDemoScript.typed(moment) > 0 || u >= times.send)
+        }
         showField(moment, times: times, index: index, reduceMotion: reduceMotion)
+    }
+
+    /// Dims the screen round the pin as live ink does: while its area is drawn, and once it is `placed`, round its
+    /// field too, until something is `written` in the field.
+    private func showVeil(round pin: LivePin, id: Mark.ID, placed: Bool, written: Bool) {
+        if written { return veil.lift(from: id) }
+        let style = Self.markStyle()
+        let body = placed ? CGRect(origin: Self.fieldPlace(for: pin, markStyle: style, screenHeight: stage.bounds.height).origin,
+                                   size: CGSize(width: InkDemoField.width, height: InkDemoField.height)) : nil
+        veil.show(pin, id: id, markStyle: style, body: body, placed: placed)
     }
 
     private func showField(_ moment: InkDemoScript.Moment, times: InkDemoScript.Times, index: Int, reduceMotion: Bool) {

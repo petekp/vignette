@@ -146,7 +146,7 @@ final class LiveVeil {
         lastLifted = lifting.pin
         stopWatching()
         shown = lifting
-        retire(lifting, duration: Settings.shared.data.ui.liveInkVeilLift * Settings.shared.fadeScale)
+        retire(lifting, duration: Self.fadeOut)
         Log.write("[live-ink] veil lifted: \(reason) steps=\(steps) worst=\(Int(worstStep * 1_000_000))us")
     }
 
@@ -165,15 +165,17 @@ final class LiveVeil {
 
     // MARK: Parts
 
-    private static var fadeIn: CFTimeInterval { Settings.shared.data.ui.liveInkVeilFade * Settings.shared.fadeScale }
+    // Live ink's demo takes these too (`InkDemoVeil`).
+    static var fadeIn: CFTimeInterval { Settings.shared.data.ui.liveInkVeilFade * Settings.shared.fadeScale }
+    static var fadeOut: CFTimeInterval { Settings.shared.data.ui.liveInkVeilLift * Settings.shared.fadeScale }
     /// As long as the comment field takes to fade in, so its place is clear by the time it is there.
-    private static var fadeOver: CFTimeInterval { HangingPopover.fadeIn * Settings.shared.fadeScale }
+    static var fadeOver: CFTimeInterval { HangingPopover.fadeIn * Settings.shared.fadeScale }
     /// How long the opening takes to close in as the veil comes in, at full motion.
-    private static let closing: CFTimeInterval = 0.45
+    static let closing: CFTimeInterval = 0.45
     /// How long it takes to widen while the veil lifts, so it is there well before the lift ends.
     private static let wideningInLift: CFTimeInterval = 0.15
     /// How much wider the opening is on each side as the veil comes in.
-    private static let widening: CGFloat = 90
+    static let widening: CGFloat = 90
 
     private func bringIn(_ opening: LiveVeilOpening, for pin: Mark.ID, on display: CGDirectDisplayID, strength: CGFloat, over duration: CFTimeInterval) {
         guard let panel = panels[display] else { return }

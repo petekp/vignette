@@ -190,7 +190,7 @@ final class LiveVeilTests: XCTestCase {
 }
 
 @MainActor
-private struct RenderedLayer {
+struct RenderedLayer {
     let root = CALayer()
     private let queue: MTLCommandQueue
     private let texture: MTLTexture

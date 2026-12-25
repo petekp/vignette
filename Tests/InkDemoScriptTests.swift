@@ -75,6 +75,40 @@ final class InkDemoScriptTests: XCTestCase {
         }
     }
 
+    func testTheVeilDimsTheScreenButItsMenuBarThePinAndItsFieldUntilItLifts() throws {
+        let style = InkDemoPlayer.markStyle(), bounds = CGRect(origin: .zero, size: screen.size)
+        let menuBar = InkDemoDesktop.menuBarHeight * scale
+        let veil = InkDemoVeil()
+        veil.place(size: bounds.size, corner: InkDemoMasthead.cornerRadius, menuBar: menuBar)
+        let picture = try RenderedLayer(size: bounds.size)
+        picture.root.isGeometryFlipped = true
+        picture.root.addSublayer(veil.layer)
+        let id = UUID()
+        let pin = LivePin(number: 1, at: .point(CGPoint(x: 120, y: 140)), on: bounds, markStyle: style)
+        let field = CGRect(origin: InkDemoPlayer.fieldPlace(for: pin, markStyle: style, screenHeight: bounds.height).origin,
+                           size: CGSize(width: InkDemoField.width, height: InkDemoField.height))
+        veil.show(pin, id: id, markStyle: style, body: field, placed: true)
+        CATransaction.flush()
+        let width = Int(bounds.width), height = Int(bounds.height)
+        func green(_ greens: [UInt8], _ x: CGFloat, _ y: CGFloat) -> UInt8 { greens[(height - 1 - Int(y)) * width + Int(x)] }
+        let dimmed = try picture.greens(at: CACurrentMediaTime() + 2)
+        let strength = Settings.shared.data.ui.liveInkVeilDark
+        XCTAssertEqual(Double(green(dimmed, bounds.maxX - 20, bounds.maxY - 20)), 255 - (255 - 6) * strength, accuracy: 2)
+        XCTAssertEqual(green(dimmed, bounds.maxX - 20, menuBar / 2), 255, "the menu bar")
+        for corner in [CGPoint(x: 0, y: height - 1), CGPoint(x: width - 1, y: height - 1)] {
+            XCTAssertEqual(green(dimmed, corner.x, corner.y), 255, "past the screen's rounded corner at \(corner)")
+        }
+        let square = pin.square(style.pin)
+        for point in [pin.tip, CGPoint(x: square.midX, y: square.midY), CGPoint(x: field.minX, y: field.minY),
+                      CGPoint(x: field.maxX - 1, y: field.maxY - 1)] {
+            XCTAssertEqual(green(dimmed, point.x, point.y), 255, "\(point)")
+        }
+        veil.lift(from: id)
+        veil.show(pin, id: id, markStyle: style, body: field, placed: true)
+        CATransaction.flush()
+        XCTAssertEqual(try picture.greens(at: CACurrentMediaTime() + 2).min(), 255, "the veil stays away from the pin it lifted from")
+    }
+
     func testThePictureStepsTwelveTimesASecond() {
         XCTAssertEqual(InkDemoScript.pictureTime(1.0 / 12 - 0.001), 0)
         XCTAssertEqual(InkDemoScript.pictureTime(1.0 / 12), 1.0 / 12, accuracy: 1e-9)
