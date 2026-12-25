@@ -30,14 +30,21 @@ final class SessionMenuRows {
     }
 
     /// Lists `matches`, or the menu's usual rows while no word is typed. `highlighted` has the highlight before
-    /// any row goes, so the highlight passes from one row to the next. With nil it is left where it is.
+    /// any row goes, so the highlight passes from one row to the next. With nil no row has it, since a row the pointer
+    /// was on need not be the one Return picks for the new words.
     func show(_ matches: SessionMenu.Matches, highlighting highlighted: NSMenuItem?) {
         let next = items(for: matches)
         if let highlighted {
             if highlighted.menu == nil { menu.insertItem(highlighted, at: place(for: highlighted, in: next)) }
             highlight(highlighted)
+        } else if let item = menu.highlightedItem, item.view == nil {
+            // An item taken out of the menu loses its highlight.
+            let index = menu.index(of: item)
+            menu.removeItem(item)
+            menu.insertItem(item, at: index)
+            (item as? SessionMenu.IndicatorItem)?.drawHighlighted(false)
         }
-        for item in leaving(for: next, keeping: highlighted ?? menu.highlightedItem) {
+        for item in leaving(for: next, keeping: highlighted) {
             menu.removeItem(item)
             // AppKit tells only the items in the menu that the highlight left them.
             (item as? SessionMenu.IndicatorItem)?.drawHighlighted(false)

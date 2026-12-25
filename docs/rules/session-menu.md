@@ -69,8 +69,8 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
 - Typing in the menu's search highlights the best match after every letter, by the `@` list's rules
   (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no match nothing is highlighted.
   With the words deleted the highlight goes back to the search's own row, where it is when the menu opens: with none
-  highlighted, Right after an arrow moves the caret in the field and opens no submenu. Only the target's menu does this (`highlightsMatch`); in live ink's note Return picks
-  the first match with none highlighted.
+  highlighted, Right after an arrow moves the caret in the field and opens no submenu. Only the target's menu does this (`highlightsMatch`). In live ink's
+  note a letter clears the highlight, and Return picks the first match. In both, Return picks the row the pointer has highlighted since.
   - While an input method composes a word, the search's own row is highlighted, so Return ends the word. With a match
     highlighted, macOS 27.2.1 performs that row before the field gets the key.
   - The highlight is two undocumented calls of AppKit's own, since no public call highlights an item

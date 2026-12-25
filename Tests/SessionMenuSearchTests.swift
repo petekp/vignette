@@ -148,6 +148,10 @@ final class SessionMenuSearchTests: XCTestCase {
         final class OpenMenu: NSMenu {
             var highlighted: NSMenuItem?
             override var highlightedItem: NSMenuItem? { highlighted.flatMap { items.contains($0) ? $0 : nil } }
+            override func removeItem(_ item: NSMenuItem) {
+                super.removeItem(item)
+                if highlighted === item { highlighted = nil }
+            }
             @objc(highlightItem:) func record(_ item: NSMenuItem?) { highlighted = item }
         }
         let now = Date(), actions = Actions()
@@ -238,6 +242,15 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertFalse(fieldLeavesUpToTheMenu(note.search))
         pressReturn(in: note.search)
         XCTAssertEqual(actions.picked, ["fresher", "bar", "fresher"])
+        func pointAt(_ id: String) { note.menu.highlighted = note.menu.items.first { $0.toolTip == id } }
+        note.type("in")
+        pointAt("inbox mods")
+        note.type("inb")
+        XCTAssertNil(note.menu.highlightedItem, "the pointer rests on a row that Return does not pick for the new words")
+        pressReturn(in: note.search)
+        pointAt("inbox mods")
+        pressReturn(in: note.search)
+        XCTAssertEqual(actions.picked.suffix(2), ["fresher", "inbox mods"])
     }
 
     func testTheMainQueueRunsWhileAMenuOpenedATurnLaterIsUp() {

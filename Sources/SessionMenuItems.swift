@@ -207,8 +207,9 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
 
     private func pickMatch() {
         noteArrowsChoice()
-        let highlighted = matchItems.first { $0 === menu.highlightedItem } ?? matches.highlighted.map { matchItems[$0] }
-        guard let item = (highlightsMatch ? highlighted : nil) ?? rows.first else { return }
+        let highlighted = menu.highlightedItem.flatMap { $0.action != nil && !$0.hasSubmenu ? $0 : nil }
+        let bestMatch = highlightsMatch ? matches.highlighted.map { matchItems[$0] } : nil
+        guard let item = highlighted ?? bestMatch ?? rows.first else { return }
         menu.cancelTracking()
         menu.performActionForItem(at: menu.index(of: item))
     }
