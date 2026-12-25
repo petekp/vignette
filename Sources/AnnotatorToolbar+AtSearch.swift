@@ -232,7 +232,7 @@ extension AnnotatorToolbar {
         showMatches()
     }
 
-    /// Return, Cmd+Return or a press on Send. While the sessions are listed, the highlighted one is
+    /// Cmd+Return, a press on Send, or Return with no list open. While the sessions are listed, the highlighted one is
     /// picked first, and with none highlighted nothing is sent: the message names a session that was
     /// not found, so it must not go to the one set before. An `@` alone names none: it goes, and the
     /// message is sent to the session on the bar.
@@ -251,11 +251,17 @@ extension AnnotatorToolbar {
             leaveSearch()
             return send()
         }
-        guard let picked = pickHighlighted(), model.offer.destination?.id == picked.id else {
-            NSSound.beep()
-            return DispatchQueue.main.async { [weak self] in self?.returnCaret(to: at) }
-        }
-        send()
+        if pickListed() { send() }
+    }
+
+    /// Picks the highlighted session. With none highlighted it beeps, and the list stays open.
+    @discardableResult
+    func pickListed() -> Bool {
+        guard let at = atSearch else { return false }
+        if let picked = pickHighlighted(), model.offer.destination?.id == picked.id { return true }
+        NSSound.beep()
+        DispatchQueue.main.async { [weak self] in self?.returnCaret(to: at) }
+        return false
     }
 
     /// The field selected its words as it submitted, and nothing was sent: the caret goes back to the

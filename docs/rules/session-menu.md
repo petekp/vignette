@@ -109,9 +109,11 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   sessions with one title, the bar's own is highlighted. The list draws the menu's own items (`SessionMenu.item`) at the places AppKit gives
   them, without the search field or the projects' submenus. With only an `@` it lists the menu's top rows.
 - While the list is open (`AnnotatorToolbar.searchKeyDown`):
-  - Return, with Shift or without, Cmd+Return and Send pick the highlighted session, take the `@` and its words out, and
-    send to it (`sendFromMessage`). With words that match nothing they beep and send nothing.
-  - Tab, or a click on a row, picks and leaves the caret where the `@` was.
+  - Return, with Shift or without, Tab, or a click on a row picks the highlighted session, takes the `@` and its words
+    out, and leaves the caret where the `@` was. It sends nothing: the next Return does (`returnInMessage`; Pete,
+    2026-12-24: "it should assume the user meant to select the currently focused menu item").
+  - Cmd+Return and Send pick it the same way and send to it at once (`sendFromMessage`).
+  - With words that match nothing they all beep, and nothing is picked or sent.
   - After an `@` alone, Return and Tab keep the bar's session, as a pick of it, and send nothing
     (`keepTarget`). Cmd+Return and Send send to it.
   - Up and Down move the highlight until the next letter, or for as long as the words start with the
@@ -146,7 +148,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
     - A row that starts a session is never named, since only a person's pick starts one.
     - The pick waits a turn, or for the next key, because the text view may be part way through an
       insertion. It waits for a composed word to end, and for the caret to leave the
-      title, which may still be under correction. Return makes a waiting pick before it sends
+      title, which may still be under correction. With the list closed, Return makes a waiting pick before it sends
       (`pickNamedSession`).
     - Words typed before their session is listed pick it once it is, while the caret is still in them.
       A session picked another way in between stays (`choose` ends the search).
