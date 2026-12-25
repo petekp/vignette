@@ -3,10 +3,10 @@ import XCTest
 
 @MainActor
 final class SessionMenuTypingTests: XCTestCase {
-    func testNoRowMovesWhileTypingAndTheTicksColumnStays() throws {
+    func testNoRowMovesWhileTypingAndTheHighlightAndTheTicksColumnStay() throws {
         final class OpenMenu: NSMenu {
             var highlighted: NSMenuItem?
-            var changesAboveTheEnd = 0, changesWithNoTick = 0
+            var changesAboveTheEnd = 0, highlightedRowsTakenOut = 0, changesWithNoTick = 0
             private func changed() { if !items.contains(where: { $0.state == .on }) { changesWithNoTick += 1 } }
             override func itemChanged(_ item: NSMenuItem) {
                 super.itemChanged(item)
@@ -25,7 +25,10 @@ final class SessionMenuTypingTests: XCTestCase {
             override func removeItem(_ item: NSMenuItem) { removeItem(at: index(of: item)) }
             override func removeItem(at index: Int) {
                 if index != numberOfItems - 1 { changesAboveTheEnd += 1 }
-                if item(at: index) === highlighted { highlighted = nil }
+                if item(at: index) === highlighted {
+                    highlightedRowsTakenOut += 1
+                    highlighted = nil
+                }
                 super.removeItem(at: index)
                 changed()
             }
@@ -60,9 +63,11 @@ final class SessionMenuTypingTests: XCTestCase {
         let typed = try open()
         typed.menu.changesAboveTheEnd = 0
         typed.menu.changesWithNoTick = 0
+        typed.menu.record(typed.menu.items.last)
         for query in ["i", "in", "inb", "inbo", "inbox", "inbox ", "inbox m", "inbox", "in", "ink", "in", "m", "mo", "mods", "s", "", "zo", "zzz", "z", "in", ""] {
             typed.type(query)
             XCTAssertEqual(typed.menu.changesAboveTheEnd, 0, "\"\(query)\" moved a row")
+            XCTAssertEqual(typed.menu.highlightedRowsTakenOut, 0, "\"\(query)\" took the highlighted row out")
             XCTAssertEqual(typed.menu.changesWithNoTick, 0, "\"\(query)\" left the tick's column empty")
             let fresh = try open()
             if !query.isEmpty { fresh.type(query) }

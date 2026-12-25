@@ -7,6 +7,7 @@ import AppKit
 final class SessionMenuRows {
     /// Where the rows start: after the search row and whatever the menu held before it.
     private(set) var start = 0
+    private weak var searchRow: NSMenuItem?
     private let sessions: SessionMenu.Menu
     private let menu: NSMenu
     private let make: (SessionMenu.Row) -> NSMenuItem
@@ -44,6 +45,7 @@ final class SessionMenuRows {
     /// has one too, which a row that is a view does not draw. So the tick's column stays while the ticked session moves
     /// or matches nothing, and no title moves sideways.
     func start(after searchRow: NSMenuItem, showing matches: SessionMenu.Matches) {
+        self.searchRow = searchRow
         start = menu.numberOfItems
         show(matches)
         let items = menu.items.flatMap { [$0] + ($0.submenu?.items ?? []) }
@@ -59,13 +61,16 @@ final class SessionMenuRows {
     }
 
     /// Lists `matches`, or the menu's usual rows while no word is typed. A highlight stays at its place, on the
-    /// session that is there now, or goes with a row that is taken out.
+    /// session that is there now, or goes to the search row before its own row is taken out.
     func show(_ matches: SessionMenu.Matches) {
         let next = entries(for: matches)
         let kept = zip(shown, next).prefix { $0.canShow($1) }.count
         for index in 0..<kept {
             guard case .session(let old) = shown[index], case .session(let new) = next[index], old.id != new.id else { continue }
             menu.item(at: start + index)?.show(made(new))
+        }
+        if let highlighted = menu.highlightedItem, menu.index(of: highlighted) >= start + kept, let searchRow {
+            menu.highlight(searchRow)
         }
         while menu.numberOfItems > start + kept, let last = menu.items.last {
             menu.removeItem(at: menu.numberOfItems - 1)

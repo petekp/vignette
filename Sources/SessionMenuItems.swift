@@ -257,13 +257,13 @@ final class SessionMenuSearch: NSObject, NSSearchFieldDelegate {
         indicators.refresh()
     }
 
-    /// The best match, in a menu that highlights it. Else the search row, as when the menu opens. With no word typed:
+    /// The best match, in a menu that highlights it. Else the search row, as when the menu opens. With no match, or no word typed:
     /// with no row highlighted, Right after an arrow would move the caret in the field, not open a project's submenu.
     /// While a word is composed, since Return would pick a highlighted match and not end the word. And in a menu that
     /// highlights no match, since a row the pointer was on need not be the one Return picks for the new words.
     private var itemToHighlight: NSMenuItem? {
         let highlightsRow = highlightsMatch && matches.hasWords && !isComposing
-        return highlightsRow ? matches.highlighted.map { matchItems[$0] } : searchRow
+        return highlightsRow ? matches.highlighted.map { matchItems[$0] } ?? searchRow : searchRow
     }
 }
 

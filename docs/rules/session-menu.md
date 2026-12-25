@@ -67,8 +67,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   (`SessionMenuSearch.install(highlightingFirstRow:)`). No Down key is sent for it, since a Down takes the keyboard from the field and the letters typed next would be lost. A press
   highlights nothing, as on a pop-up button.
 - Typing in the menu's search highlights the best match after every letter, by the `@` list's rules
-  (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no match nothing is highlighted.
-  With the words deleted the highlight goes back to the search's own row, where it is when the menu opens: with none
+  (`SessionMenu.Matches`, which both use), and Return picks the highlighted row. With no match, or with the words deleted, the highlight goes back to the search's own row, where it is when the menu opens: with none
   highlighted, Right after an arrow moves the caret in the field and opens no submenu. Only the target's menu does this (`highlightsMatch`). In live ink's
   note each letter puts the highlight back on the search's own row, and Return picks the first match. In both, Return picks the row the pointer has highlighted since.
   - While an input method composes a word, the search's own row is highlighted, so Return ends the word. With a match
@@ -88,6 +87,8 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   - The tick's column stays while the menu is open. A menu has that column while some item has a tick, so the search
     row has one, which a row that is a view does not draw, whenever a listed session does. On macOS 15.7.7 a tick that moved
     to a new last row left the logos of the rows above on their titles.
+  - The highlight goes to the search's own row before a highlighted row is taken out. On macOS 15.7.7 a project's row taken
+    out with its submenu open could leave nothing highlighted, though Return still picked the best match.
   - A row chosen with Up or Down after a letter keeps the highlight while the words start with its title, as in the
     `@` list, and it is what Return picks after the pointer clears the highlight. Up stops at the first match. The menu
     moves its highlight with the same key, before the field gets it or after, so the row is read once the key is handled

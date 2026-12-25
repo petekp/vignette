@@ -217,7 +217,7 @@ final class SessionMenuSearchTests: XCTestCase {
         target.type("inbox m")
         XCTAssertEqual(target.menu.highlightedItem?.toolTip, "inbox mods")
         target.type("zzz")
-        XCTAssertNil(target.menu.highlightedItem)
+        XCTAssertTrue(target.menu.highlightedItem === target.menu.items[0])
         pressReturn(in: target.search)
         XCTAssertEqual(actions.picked, ["fresher", "bar"], "an arrow's choice outlasts the pointer, and nothing is picked when nothing matched")
         target.type("")
