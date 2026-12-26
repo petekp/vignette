@@ -778,24 +778,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         ScreenRecording.openSystemSettings()
     }
 
-    @objc private func checkForUpdates() {
-        updater?.checkForUpdates(nil)
-    }
-
     @objc private func reportProblem() {
         ProblemReport.open()
-    }
-
-    private func startUpdater() {
-        let feed = Launch.isTest ? ProcessInfo.processInfo.environment["VIGNETTE_FEED"].flatMap { $0.isEmpty ? nil : $0 } : nil
-        if Launch.isTest, feed == nil {
-            Log.write("[update] test launch: no updater; VIGNETTE_FEED names a feed to test one")
-            return
-        }
-        let updater = Updater(feed: feed)
-        updater.hasStatusItem = { [weak self] in self?.statusItem != nil }
-        updater.onChange = { [weak self] in self?.showStatusDot() }
-        self.updater = updater
     }
 
     @objc private func openSettings() {
