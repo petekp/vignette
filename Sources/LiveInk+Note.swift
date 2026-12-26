@@ -165,6 +165,7 @@ extension LiveInk {
         if let pin = notePlace?.anchor { veil.lift(from: [pin], because: "the field closed") }
         endListeningAfterPick()
         returnForWords = nil
+        listenings.forEach { $0.isAfterReturn = false }
         note = nil
         notePlace = nil
         hangNote()

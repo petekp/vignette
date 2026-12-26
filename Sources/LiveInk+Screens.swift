@@ -69,8 +69,10 @@ extension LiveInk {
     /// when their display goes, and the field keeps the keys. Answers which stayed.
     private func keepOnScreen(_ marks: [Mark]) -> Set<Mark.ID> {
         keepWords()
-        let staying = pins.staying(of: Set(marks.map(\.id)), asking: asks.askingFirst, owed: pinsOwedWords)
+        let owed = pinsOwedWords
+        let staying = pins.staying(of: Set(marks.map(\.id)), asking: asks.askingFirst, owed: owed)
         guard !staying.isEmpty else { return [] }
+        keptForWords.formUnion(staying.intersection(owed).filter { $0 != pins.open })
         var moved = false
         let hadKeys = note?.hasKeys == true
         let among = inking.isEmpty ? activeSurfaces() : inking

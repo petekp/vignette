@@ -44,12 +44,14 @@ extension LiveInk {
         let fieldHasWords = note.map { !$0.isEmpty } ?? false
         typedOver = fieldHasWords && (typedOver || !othersGetWords)
         let returnWaits = returnForWords?.takenBack == false
-        if typedOver || returnWaits {
+        if returnWaits {
+            listening.isAfterReturn = true
+        } else if typedOver {
             listening.turns.turn(to: nil, at: 0)
         } else if note != nil, let id = notePlace?.anchor {
             turnSpeech(to: id, at: listening.began)
         }
-        if !typedOver { note?.startListening() }
+        if !typedOver, !returnWaits { note?.startListening() }
     }
 
     /// The field is on pin `id`, so what is said from `time` on goes there, or nowhere while the field's words are the
@@ -58,8 +60,14 @@ extension LiveInk {
     func turnSpeech(to id: Mark.ID, at time: Date) {
         guard !listenings.isEmpty else { return }
         if !typedOver, pins.takeSpeech(on: id) { listenings.forEach { $0.turns.forget(id) } }
-        for listening in listenings where listening.turns.isEmpty || listening.heard(at: time) {
-            listening.turns.turn(to: typedOver ? nil : id, at: time.timeIntervalSince(listening.began))
+        var spokenOnBefore = false
+        for listening in listenings {
+            let isFirstTurn = listening.turns.isEmpty
+            if isFirstTurn || listening.heard(at: time) {
+                listening.turns.turn(to: typedOver ? nil : id, at: time.timeIntervalSince(listening.began),
+                                     carriedOver: isFirstTurn && spokenOnBefore)
+            }
+            spokenOnBefore = spokenOnBefore || listening.turns.takers.contains(id)
         }
     }
 
@@ -114,9 +122,12 @@ extension LiveInk {
         listening.turns.takers.filter { pins.entry($0)?.typed == false }
     }
 
+    /// Whether what `listening` hears waits for a pin, in the comment by the pointer once there is one.
+    private func isForNoPin(_ listening: LiveListening) -> Bool { listening.turns.isEmpty && !listening.isAfterReturn }
+
     /// Whether the field's pin, or the comment by the pointer, is still to get its final words.
     private var fieldIsOwedWords: Bool {
-        guard let pin = notePlace?.anchor else { return listenings.contains { !$0.isDone && $0.turns.isEmpty } }
+        guard let pin = notePlace?.anchor else { return listenings.contains { !$0.isDone && isForNoPin($0) } }
         return pinsOwedWords.contains(pin)
     }
 
@@ -133,15 +144,35 @@ extension LiveInk {
     func returnWaitsForWords(command: Bool) -> Bool {
         guard returnIsOwedWords(command: command) else { return false }
         let waiting = returnForWords.flatMap { $0.takenBack ? nil : $0 }
-        if waiting == nil { Log.write("[live-ink] return waits for the last words") }
         returnForWords = ReturnForWords(command: command || waiting?.command == true)
-        listening?.finish()
+        if waiting == nil {
+            Log.write("[live-ink] return waits for the last words")
+            listening?.finish()
+        }
         return true
     }
 
-    /// Presses the Return that waited, once the words it needs are in. Answers whether it did.
+    /// Esc took back the Return that waits. What a hold begun since then hears goes on in the field.
+    func takeBackReturn() {
+        returnForWords?.takenBack = true
+        for listening in listenings where listening.isAfterReturn {
+            listening.isAfterReturn = false
+            guard listening.turns.isEmpty, let pin = notePlace?.anchor else { continue }
+            listening.turns.turn(to: typedOver ? nil : pin, at: 0, carriedOver: true)
+        }
+        showHeard()
+    }
+
+    /// Presses the Return that waited, once the words it needs are in. Answers whether it did. With the field's pin
+    /// out of sight, as on another Space, Return would send nothing and close the field, so it is taken back.
     private func pressReturnThatWaited() -> Bool {
-        guard let waiting = returnForWords, !waiting.takenBack, !returnIsOwedWords(command: waiting.command) else { return false }
+        guard let waiting = returnForWords, !waiting.takenBack else { return false }
+        let fieldIsOutOfSight = pins.open.map(waitingPins.contains) ?? false
+        guard !fieldIsOutOfSight else {
+            takeBackReturn()
+            return false
+        }
+        guard !returnIsOwedWords(command: waiting.command) else { return false }
         returnForWords = nil
         pressReturn(command: waiting.command)
         return true
@@ -190,7 +221,7 @@ extension LiveInk {
 
     /// What was heard before any pin had the field.
     private var saidForNoPin: String {
-        listenings.filter { $0.turns.isEmpty && !$0.words.isEmpty }.map(\.text).joined(separator: " ")
+        listenings.filter { isForNoPin($0) && !$0.words.isEmpty }.map(\.text).joined(separator: " ")
     }
 
     var heardWordsForNoPin: Bool { !saidForNoPin.isEmpty }
@@ -213,7 +244,8 @@ extension LiveInk {
     /// The input's level, for the note's waveform and for the pointer field, which shows the voice
     /// from the moment listening starts.
     func hearLevels(_ levels: [Float]) {
-        note?.hearLevels(levels)
+        let returnWaits = returnForWords?.takenBack == false
+        if !returnWaits { note?.hearLevels(levels) }
         surfaces.forEach { $0.overlay.hearVoice(levels) }
     }
 
@@ -222,9 +254,17 @@ extension LiveInk {
     private func wordsCame() {
         takeNextTurn()
         showHeard()
+        dropPinsKeptForNothing()
         if !fieldIsOwedWords { note?.stopListening() }
         let returned = pressReturnThatWaited()
         if !isListening { listeningsEnded(sending: !returned) }
+    }
+
+    /// Pins that outlived their window for the words owed them, and got none, go as it did.
+    private func dropPinsKeptForNothing() {
+        let settled = keptForWords.subtracting(pinsOwedWords)
+        keptForWords.subtract(settled)
+        drop(pins.unsent.filter { settled.contains($0.id) && !$0.hasWords && $0.id != pins.open })
     }
 
     /// Only one recognition runs at a time, in the order the holds began.
@@ -267,10 +307,10 @@ extension LiveInk {
 
     /// The microphone goes off, and what was heard for no pin goes. The pins still get the final words of what was said
     /// on them.
-    private func endListening() { endListenings(besides: nil) }
+    private func endListening() { endListenings(besides: []) }
 
-    private func endListenings(besides kept: LiveListening?) {
-        for listening in listenings where listening !== kept {
+    private func endListenings(besides kept: [LiveListening]) {
+        for listening in listenings where !kept.contains(where: { $0 === listening }) {
             if pinsTaking(from: listening).isEmpty {
                 listening.cancel()
                 listenings.removeAll { $0 === listening }
@@ -284,20 +324,25 @@ extension LiveInk {
     }
 
     /// Ends listening as `endListening` does, and no words still to come send the pins by themselves.
-    func stopListening() { stopListenings(besides: nil) }
+    func stopListening() { stopListenings(besides: []) }
 
     /// The field closes or what it holds is asked. While the chord is held, what is said next waits for the next pin.
-    /// Otherwise listening stops.
+    /// Otherwise listening stops. What a hold begun after a Return that waited said goes on to the next comment.
     func stopListeningInField() {
-        let thisHold = isInking ? listening : nil
-        thisHold?.turns.turn(to: nil, at: thisHold.map { Date().timeIntervalSince($0.began) } ?? 0)
-        stopListenings(besides: thisHold)
+        let saidAfterReturn = listenings.filter { $0.isAfterReturn && $0.turns.isEmpty }
+        var kept = saidAfterReturn
+        if isInking, let listening, !saidAfterReturn.contains(where: { $0 === listening }) {
+            listening.turns.turn(to: nil, at: Date().timeIntervalSince(listening.began))
+            kept.append(listening)
+        }
+        stopListenings(besides: kept)
+        tailMayOpenNote = !isInking && !saidAfterReturn.isEmpty
     }
 
-    private func stopListenings(besides kept: LiveListening?) {
+    private func stopListenings(besides kept: [LiveListening]) {
         returnForWords = nil
         tailMayOpenNote = false
         endListenings(besides: kept)
-        for listening in listenings where listening !== kept { listening.maySend = false }
+        for listening in listenings where !kept.contains(where: { $0 === listening }) { listening.maySend = false }
     }
 }

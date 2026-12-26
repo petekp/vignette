@@ -120,6 +120,7 @@ final class AppleTranscriber: Transcriber, @unchecked Sendable {
         if let error {
             // "No speech detected" ends a request that heard nothing; it is not a failure.
             Log.write("[speech] \(name) ended: \((error as NSError).domain) \((error as NSError).code)")
+            lock.withLock { final = final ?? latest }
             answer()
         }
     }

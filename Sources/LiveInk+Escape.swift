@@ -124,7 +124,7 @@ extension LiveInk {
         case .closeSessionList:
             note?.search.cancel()
         case .takeBackReturn:
-            returnForWords?.takenBack = true
+            takeBackReturn()
         case .closeField:
             closeField()
         case .discardPins:

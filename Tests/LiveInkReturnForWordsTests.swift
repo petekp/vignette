@@ -80,7 +80,7 @@ final class LiveInkReturnForWordsTests: LiveInkListeningCase {
         let note = try openNoteWithWordsOnTheirWay()
         liveInk.pressReturn(command: false)
         XCTAssertTrue(liveInk.escapeSnapshot.returnWaits)
-        liveInk.returnForWords?.takenBack = true
+        liveInk.takeBackReturn()
         XCTAssertFalse(liveInk.escapeSnapshot.returnWaits)
         endListening()
         XCTAssertEqual(sent, [])
@@ -89,16 +89,44 @@ final class LiveInkReturnForWordsTests: LiveInkListeningCase {
         XCTAssertEqual(sent, ["wider"])
     }
 
-    func testAHoldThatPlacesNothingLeavesAWaitingReturn() throws {
-        _ = try openNoteWithWordsOnTheirWay()
+    private func holdAgainWhileReturnWaits() throws -> LiveNotePopover {
+        let note = try openNoteWithWordsOnTheirWay()
         liveInk.pressReturn(command: false)
         liveInk.isInking = true
         try listen()
-        try say("next")
+        try say("next", heard: false)
+        liveInk.pressReturn(command: false)
+        XCTAssertTrue(isListening)
+        return note
+    }
+
+    func testAHoldBegunWhileReturnWaitsIsHeardForTheNextPin() throws {
+        let note = try holdAgainWhileReturnWaits()
         standIns.first?.end()
         runTheMainQueue(within: 5) { !self.sent.isEmpty }
         XCTAssertEqual(sent, ["wider"])
         XCTAssertTrue(isListening)
+        try moveField(to: b, at: 1, in: note)
+        endListening()
+        XCTAssertEqual(liveInk.pins.entry(b)?.words, "next")
+    }
+
+    func testAHoldBegunWhileReturnWaitsGoesOnInTheFieldAfterEsc() throws {
+        _ = try holdAgainWhileReturnWaits()
+        liveInk.takeBackReturn()
+        endListening()
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(liveInk.pins.entry(a)?.words, "wider next")
+    }
+
+    func testAReturnWhosePinsLeftSightKeepsTheWordsInTheField() throws {
+        let note = try openNoteWithWordsOnTheirWay()
+        liveInk.pressReturn(command: false)
+        liveInk.windows.windows = [:]
+        endListening()
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(liveInk.pins.open, a)
+        XCTAssertEqual(note.content.field.stringValue, "wider")
     }
 
     func testReturnInTheCommentByThePointerWaitsForItsWords() throws {

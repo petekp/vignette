@@ -77,6 +77,8 @@ final class LiveInk {
     var typedOver = false
     var emptiedByPick: EmptiedByPick?
     var returnForWords: ReturnForWords?
+    /// Pins that stay only for the words owed them (`keepOnScreen`).
+    var keptForWords: Set<Mark.ID> = []
     var transcriberForHold = SpeechEngine.forHold
     /// The chord was let go with no pin and no note, and listening runs on for `ListeningEnd.tail`:
     /// words it hears open the note by the pointer.

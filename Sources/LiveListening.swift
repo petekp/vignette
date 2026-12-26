@@ -44,6 +44,9 @@ final class LiveListening {
     private var waitsForTurn = false
     /// Which pin each word goes to.
     var turns = SpokenTurns()
+    /// It began while a Return waited for earlier words. Until a pin takes its words, they are for what comes after
+    /// that Return.
+    var isAfterReturn = false
     /// Whether its words may send the pins by themselves (`LiveInk.stopListening`).
     var maySend = true
     /// When listening began, the time the words' times count from.

@@ -7,6 +7,7 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
   `Tests/LiveVeilTests.swift` holds what the veil's opening keeps clear, and which pin and which app lift it.
   `Tests/SpokenTurnsTests.swift` holds which pin each spoken word goes to.
   `Tests/LiveInkListeningTests.swift` holds which comments speech fills, with a stand-in transcriber and no microphone.
+  `Tests/LiveInkQuickHoldsTests.swift` holds what each hold's comment gets when the next hold follows at once.
   `Tests/LiveInkReturnForWordsTests.swift` holds how Return waits for words still on their way.
   `Tests/LivePacketPinsTests.swift` holds how pins are drawn and named in what an ask sends.
   `Tests/NoteCardWaitTests.swift` holds how a note card's wait ends, in any order of reply, turn end and delivery.

@@ -135,6 +135,20 @@ final class LiveInkQuickHoldsTests: LiveInkListeningCase {
         }
     }
 
+    func testAPinWhoseWindowClosedStaysOnlyIfItsLastWordsCome() throws {
+        for words in ["wider", ""] {
+            let note = openNote(on: a)
+            try listen()
+            if !words.isEmpty { try say(words, heard: false) }
+            try moveField(to: b, at: 1, in: note)
+            try say("blue", at: 1.2, heard: false)
+            liveInk.windowClosed(on: [Mark(id: a, geometry: .ellipse(CGRect(x: 10, y: 10, width: 40, height: 20)))])
+            XCTAssertNotNil(liveInk.pins.entry(a))
+            endListening()
+            XCTAssertEqual(liveInk.pins.unsent.map(\.words), [words, "blue"].filter { !$0.isEmpty })
+        }
+    }
+
     func testReturnAndLettingGoSendBothHoldsWords() throws {
         for press in [{ self.liveInk.pressReturn(command: false) }, { self.liveInk.pressReturn(command: true) }, {}] {
             let note = openNote(on: a)

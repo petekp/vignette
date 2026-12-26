@@ -89,7 +89,7 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | unsent | `pressCommandReturn`, some pin has words | those with words sent, the rest gone | `.send(ids)` |
 | open | `closeField` | with words: unsent, not open. Without: gone | `taken` comes back |
 | unsent | `discardUnsent` | gone | `taken` comes back |
-| unsent, sent | `left`: it was cleared or finished, or its window closed and it is not in `staying(of:asking:owed:)` (unsent with words, open, owed its final words, or in an ask under way) | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
+| unsent, sent | `left`: it was cleared or finished, or its window closed and it is not in `staying(of:asking:owed:)` (unsent with words, open, owed its final words, or in an ask under way), or it stayed for words that never came (`keptForWords`) | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
 | unsent, sent | `forgetTaken`: its window closed and it stays | unchanged | `taken` leaves its answer for good |
 | sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
 | sent | `giveBack`: its ask failed, or its × stopped it while the field could not open | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
@@ -134,7 +134,7 @@ unsent pins, so a pin placed after another pin's window closed starts a new one,
 - Words heard after the field moved: `SpokenTurns` gives each word to the pin the field was on when the word began. A turn starts at the press that placed or opened its pin, so words said before the field got there move to the new pin (`heard` in `showWords`).
 - Esc after a pin is placed over a menu, before its field opens: `dropWaitingPin` takes that pin off, and a field up on another pin stays. It ends the wait too, so the menu stays open, also when the chord is let go after it (`menusStayOpen`).
 - An answer that ended while a pin held its mark: `drop` puts the mark back only while `asks.isAnswer` still holds.
-- Return while a pin it reaches (`LivePins.reached`) is owed its final words (`LiveInk.pinsOwedWords`): `returnForWords` keeps it, and `doneListening` presses it again once they are in, at most 2 s later. `typedInNote`, `fieldLeavesPin`, `letGoOfNotePanel` and `stopListening` drop it. Esc sets `takenBack`, so those words are not sent by themselves either. Checked by: `LiveInkReturnForWordsTests`.
+- Return while a pin it reaches (`LivePins.reached`) is owed its final words (`LiveInk.pinsOwedWords`): `returnForWords` keeps it, and `wordsCame` presses it again once they are in, at most 2 s later for each hold still getting its words. `typedInNote`, `fieldLeavesPin`, `letGoOfNotePanel` and `stopListening` drop it. Esc sets `takenBack`, so those words are not sent by themselves either. Checked by: `LiveInkReturnForWordsTests`.
 - Return while the field has not moved to the newest pin yet, as a menu closes: `pressReturn` does nothing (`notePlace?.anchor == open`).
 
 ### PinHandOff, a pin going from a surface to its window (implicit)
