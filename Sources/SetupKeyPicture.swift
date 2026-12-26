@@ -10,6 +10,8 @@ struct KeyPicture: View {
     /// `Settings.motionScale`: 0 with Reduce Motion, and then a held key darkens without moving.
     var motion = 1.0
     @StateObject private var held = HeldModifiers()
+    /// How many times the picture has come up, so the check spins each time it does.
+    @State private var showings = 0
     /// The check's width, a little more than the ×2's height.
     private static let checkDiameter: CGFloat = 24
 
@@ -53,8 +55,12 @@ struct KeyPicture: View {
             }
         }
         .animation(Anim.spring(0.3 * motion), value: fires > 0)
-        .onAppear { held.start() }
-        .onDisappear { held.stop() }
+        .whileShown {
+            held.start()
+            showings += 1
+        } stop: {
+            held.stop()
+        }
         .accessibilityHidden(true)
     }
 
@@ -63,6 +69,7 @@ struct KeyPicture: View {
     @ViewBuilder private var badge: some View {
         if fires > 0 {
             CheckCoin(diameter: Self.checkDiameter)
+                .id(showings)
                 .transition(.scale.combined(with: .opacity))
         } else {
             Text("×2").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
