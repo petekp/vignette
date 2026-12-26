@@ -93,6 +93,12 @@ extension TweakCatalog {
                 .number("peelBackOpacity", "Back opacity", \.peelBackOpacity, 0.1...1, step: 0.05, safe: 0...1),
             ], caption: { _ in "How solid the back of the sticker is. Lower shows more of what is under it." }),
         ]),
+        TweakSection("Return", [
+            TweakGroup(nil, [
+                .number("returnDepth", "Depth", \.returnDepth, 0...2, step: 0.05, safe: 0...2),
+                .number("returnBounce", "Bounce", \.returnBounce, 0...1, step: 0.05, safe: 0...1),
+            ], caption: { _ in "While Return is down in the stack, its thumbnails drop and the gaps between them close. They come back up as the key does, and pass their places by the bounce. At a depth of 0 they stay still." }),
+        ]),
         TweakSection("Backdrop", [
             TweakGroup(nil, [
                 .number("backdropWidth", "Width", \.backdropWidth, 100...1000, step: 10, safe: 1...10_000),

@@ -69,8 +69,7 @@ struct CardView: View, Equatable {
                 }
                     .frame(width: size.width, height: size.height)
                     .background(Color(nsColor: Config.matte))
-                    .clipShape(RoundedRectangle(cornerRadius: ui.cardCornerRadius, style: .continuous))
-                    .shadow(color: .black.opacity(ui.cardShadowOpacity), radius: ui.cardShadowRadius, y: ui.cardShadowY)
+                    .squeezedPicture(card.id, inSlot: inSlot, by: model.squeeze, ui: ui)
                     .overlay(
                         // Drag out as files or drawings; a plain click goes to the model (annotate, or toggle in selection mode).
                         DragSource(items: { model.dragItems(model.dragCards(from: card.id)) }, image: card.image ?? NSImage(size: size),
@@ -217,6 +216,7 @@ struct CardView: View, Equatable {
         .animation(Anim.spring(0.25 * motion), value: state.dragged)
         .animation(Anim.spring(ui.hoverRevealDuration), value: showsHover)
         .animation(Anim.spring(ui.hoverRevealDuration), value: showsButtons)
+        .squeezedPlace(card.id, inSlot: inSlot, by: model.squeeze, ui: ui)
         // Past the panel's right edge, which sits just beyond the screen edge, so the card slides off screen.
         .offset(x: offscreen ? layout.offscreenDistance(cardWidth: size.width) : 0)
         .animation(slideAnimation.delay(slideDelay), value: offscreen)
