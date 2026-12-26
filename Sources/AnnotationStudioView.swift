@@ -133,13 +133,12 @@ extension TweakCatalog {
         let specs = Dictionary(sections.flatMap(\.tweaks).map { ($0.key, $0) }) { first, _ in first }
         func group(_ title: String, _ keys: [String]) -> TweakGroup { TweakGroup(title, keys.compactMap { specs[$0] }) }
         let edge = scene.isDark ? ["inkGelCore", "pinGelEdge"] : ["inkGelDeep", "inkGelDeepEdge", "inkGelSheathDepth"]
-        let resolved = scene.finish == .newTint ? ["pinResolvedColor"] + (scene.isDark ? [] : ["pinGelDeep"]) : []
         return TweakSection("Live comment", [
             group("Light", ["inkGelSheen", "inkGelHighlightSharpness", "inkGelPointerLight", "inkGelPointerHeight", "inkGelLightAngle", "inkGelLightHeight",
                             "inkGelShimmer", "inkGelShimmerLength", "inkGelShimmerSpeed", "inkGelWander", "inkGelMotion"]),
             group("Thinking light", ["thinkingBrightness", "thinkingLength", "thinkingWidth", "thinkingGlow", "thinkingRimBrightness"]),
-            group("Gel", resolved + ["inkGelLight"] + edge + ["inkGelGlow", "inkGelBloom", "inkGelGlowRadius", "inkGelGlowFalloff", "inkGelShadow",
-                                                              "pinGelBevel", "pinGelDome", "pinGelShade", "pinGelBorder", "pinGelBorderOpacity"]),
+            group("Gel", ["inkGelLight"] + edge + ["inkGelGlow", "inkGelBloom", "inkGelGlowRadius", "inkGelGlowFalloff", "inkGelShadow",
+                                                   "pinGelBevel", "pinGelDome", "pinGelShade", "pinGelBorder", "pinGelBorderOpacity"]),
             group("Pin", ["pinSize", "pinBloomDuration", "pinBloomFrom"] + (scene.hasArea ? ["pinGelRod"] : [])
                 + ["pinNumberSize", "pinNumberWeight", "pinGelFaceShadow", "pinGelFaceShadowRadius"]),
             group("Dimming while you place it", [scene.isDark ? "liveInkVeilDark" : "liveInkVeilLight", "liveInkVeilFade", "liveInkVeilLift"]),

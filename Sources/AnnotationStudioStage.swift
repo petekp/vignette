@@ -24,7 +24,8 @@ final class AnnotationStudioStage: NSView {
     private let page = CALayer()
     /// Holds what Core Animation runs, on a clock that stands at the moment shown.
     private let clocked = CALayer()
-    private let comment = CommentPinLayer()
+    private lazy var comment = LivePinLayer(scale: 2, host: self, blooms: false, page: { [weak self] in self?.brightness })
+    private var commentID = UUID()
     private let marks = LiveMarksLayer(scale: 2)
     private var brightness: LivePacket.Luminance?
     private var paintedDark: Bool?
@@ -60,7 +61,6 @@ final class AnnotationStudioStage: NSView {
         clocked.timeOffset = Self.clockStart
         surface.sublayers = [page, clocked, comment.root]
         layer?.addSublayer(surface)
-        comment.host = self
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -95,13 +95,15 @@ final class AnnotationStudioStage: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         clocked.timeOffset = Self.clockStart + time
-        paint(dark: scene.isDark)
+        let repainted = paint(dark: scene.isDark)
         let pin = Self.pin(of: scene, dragged: life.dragged(at: time), markStyle: markStyle)
         let fieldOpened = showNote(life.typed(at: time), on: pin, sent: !starts, markStyle: markStyle)
         showVeil(round: pin, at: time, of: life, starts: starts, fieldOpened: fieldOpened, still: Self.isStill(scene), ui: ui)
-        let bandLook = ThinkingBand.Look(ui, lineWidth: markStyle.pin.gelRod)
-        comment.show(pin, in: look(of: scene, pin: pin, at: time, of: life, bandLook: bandLook, ui: ui), over: brightness, markStyle: markStyle,
-                     bandLook: bandLook)
+        // A new pin's edge owes nothing to the last one's.
+        if starts { commentID = UUID() }
+        comment.show(pin, id: commentID, in: look(of: scene, pin: pin, at: time, of: life, ui: ui), markStyle: markStyle)
+        if repainted { comment.readScreen() }
+        if time >= life.start(of: .done) { comment.readyToFold() }
         let turnsGreen = scene.finish == .greenCheck && !Self.isStill(scene) && time >= life.start(of: .done)
         showGreenCheck(turnsGreen ? pin : nil, from: life.start(of: .done), starts: starts, markStyle: markStyle, textStyle: ui.textStyle)
         CATransaction.commit()
@@ -124,11 +126,10 @@ final class AnnotationStudioStage: NSView {
         return LivePin(number: 1, at: .area(frame, tip: Pin.Corner(from: start, to: end)), on: room, markStyle: markStyle)
     }
 
-    private func look(of scene: Scene, pin: LivePin, at time: Double, of life: AnnotationStudioLife, bandLook: ThinkingBand.Look,
-                      ui: UITweaks) -> CommentPinLook {
+    private func look(of scene: Scene, pin: LivePin, at time: Double, of life: AnnotationStudioLife, ui: UITweaks) -> CommentPinLook {
         let still = Self.isStill(scene), done = life.start(of: .done), thinking = life.start(of: .thinking)
         func light(at time: Double) -> CommentPinLook.Light {
-            CommentPinLayer.thinkingLight(at: time - thinking, on: pin, style: ui.markStyle.pin, bandLook: bandLook, still: still)
+            LivePinLight.thinking(at: time - thinking, on: pin, style: ui.markStyle.pin, still: still)
         }
         guard time < done else {
             let start = CommentFinish.Start(light: light(at: done), bloom: ui.pinBloomDuration)
@@ -236,10 +237,7 @@ final class AnnotationStudioStage: NSView {
         guard let pin else { return }
         var record = LiveMarksLayer.Drawn()
         record.mark = Mark(pin, markStyle: markStyle)
-        // Not in the tree: only the finish's green copy is made from it.
-        let copied = LivePinLayer(scale: marks.scale, host: nil, blooms: false)
-        copied.show(pin, id: UUID(), markStyle: markStyle)
-        record.pin = copied
+        record.pin = comment
         for layer in [record.holder, record.previewed] { layer.anchorPoint = .zero }
         record.previewed.addSublayer(comment.root)
         record.holder.addSublayer(record.previewed)
@@ -253,11 +251,13 @@ final class AnnotationStudioStage: NSView {
 
     // MARK: The page
 
-    private func paint(dark: Bool) {
-        guard paintedDark != dark, let picture = AnnotationStudioPage.picture(dark: dark, size: Self.size, picture: Self.area) else { return }
+    /// Paints the page, and says whether it changed.
+    private func paint(dark: Bool) -> Bool {
+        guard paintedDark != dark, let picture = AnnotationStudioPage.picture(dark: dark, size: Self.size, picture: Self.area) else { return false }
         paintedDark = dark
         page.contents = picture
         brightness = LivePacket.Luminance(picture, frame: CGRect(origin: .zero, size: Self.size))
+        return true
     }
 }
 

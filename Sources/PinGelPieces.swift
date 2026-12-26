@@ -194,6 +194,9 @@ final class PinGelPieces {
                 CGRect(x: hole.maxX, y: hole.minY, width: rect.maxX - hole.maxX, height: hole.height)].filter { !$0.isEmpty }
     }
 
+    /// Makes one picture of those the next drawings need, unless the sheets have them all.
+    func makeSpare(_ device: MTLDevice) -> Bool { stacked.makeSpare(device) || standing.makeSpare(device) }
+
     /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.
     /// `inStep` is `GelSheet.prepare`'s.
     func encode(_ uniforms: InkGel.Uniforms, palette: [SIMD4<Float>], inStep: Bool, into commands: MTLCommandBuffer) -> Bool {

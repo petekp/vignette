@@ -117,6 +117,9 @@ final class PinGel: CALayer, GelLayer {
         return true
     }
 
+    /// Makes one picture of those a run of drawings needs, such as a fold's. False when it has them all.
+    func makeSpare() -> Bool { InkGel.metal.map { pieces.makeSpare($0.device) } ?? false }
+
     private static let frameStep: CGFloat = 32
 
     /// The box `shapes` and their light fill, in the coordinates they are given in, or nil for no shapes.

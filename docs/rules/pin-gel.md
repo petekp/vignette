@@ -48,7 +48,9 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   own. More pieces, as many pins make, are drawn in their places on one sheet the size of the gel, shown by
   one layer. So no sheet grows with the number of pins, and none reaches the largest texture a GPU takes.
   The pieces' layers and their sheets' pictures change in one transaction, the one that moves the picture.
-  A draw never waits for a picture to be free: it makes another, or shows the last one.
+  A draw never waits for a picture to be free: it makes another, or shows the last one. Pictures not on show
+  are let go after a second at rest, so whatever plays a run of steps after that makes them ahead, one a step
+  (`LivePinLayer.readyToFold`). Five pins that folded together made 11 in one step.
   Measured on an M2 at 2x on 2026-12-25, main thread and GPU time in tests with no display, against one
   Metal layer a gel: an area of 1500 x 1000 pt keeps 8 MB where it kept 104, and 50 areas 84 where they
   kept 166. The GPU works longer, since it computes each pixel's distance to the shapes round it instead
