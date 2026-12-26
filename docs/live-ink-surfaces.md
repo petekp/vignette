@@ -87,13 +87,14 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
 - The comment field waits only for a window over every app's that may hold a menu, or that covers one of
   the person's pins (`LiveMenus.awaited`, `LiveInk.windowsToAwait`). A tooltip or a floating panel beside the pins does not
   hold it back. A window counts as holding no menu only once its app has answered so through Accessibility.
-  Those calls can block for 0.25 s each, so `LiveMenus.Look` makes them off the main thread, as the hold starts
-  and again at each press, and only the last look counts. A window with no answer yet, or whose app did not
+  Those calls can block for 0.25 s each, so `LiveMenus.Look` makes them off the main thread, as the hold starts,
+  at each press and as below, and only the last look counts. A window with no answer yet, or whose app did not
   answer, is waited for, so a press on the field itself waits as it does for a menu. A window
   over a pin is waited for whatever it is, because the pin's picture shows it and it may close as the field
   takes the keys. The log says `[live-ink] windows without a menu passed over count=<n>`.
-  Two callers ask for every such window: the pin's place above it (`overMenus`), and the note that opens by
-  the pointer on the first spoken word.
+  The note that opens by the pointer on the first spoken word waits only for a window that may hold a menu.
+  It takes no keys, so a window over a pin does not hold it back. While a window that may hold a menu is up,
+  each word heard starts a new look. The pin's place above the windows (`overMenus`) counts every such window.
 - A pin goes from the surface to its window without leaving the screen: an area's as the button comes up,
   and one placed over a menu once the menu has closed (`LiveInk+HandOff.swift`). The two are different
   windows, and what a window's overlay draws can reach the display a refresh or two after a change on the

@@ -30,7 +30,7 @@ distance of the note, the note slides out of its way on a spring and keeps its s
 
 A pin placed moves the note to it with its words, or opens the field there when nothing has been heard
 yet. A pin clicked that has words already keeps them, and the words heard go. The note takes the keys once it hangs from a pin, or at the chord's release. Words heard over an open
-menu open no note until the release, which closes the menu first.
+menu open no note until the release, which closes the menu first. A tooltip or a floating panel does not hold the note back.
 While it listens the words but the newest show at full strength, keys or not, and the empty note shows no prompt.
 The waveform shows only on a comment that is still to get words, so the words of a pin the field has left bring none.
 

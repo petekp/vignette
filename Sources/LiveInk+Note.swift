@@ -231,9 +231,15 @@ extension LiveInk {
 
     /// The first word was heard while the chord is held and no note is up: the note opens by the
     /// pointer, without the keys, so the words show as they are said. A menu still open waits for the
-    /// release, which closes it first.
+    /// release, which closes it first. A window not known to hold no menu, such as a tooltip that came up during
+    /// the hold, is looked at again, so the next words can open the note.
     func showNoteOnTheVoice() {
-        guard note == nil, pins.open == nil, isInking, isListening, releaseWatch == nil, LiveMenus.windowsOverApps().isEmpty else { return }
+        guard note == nil, pins.open == nil, isInking, isListening, releaseWatch == nil else { return }
+        let mayBeMenus = LiveMenus.awaited(LiveMenus.windowsOverApps(), withoutMenu: menuLook?.withoutMenu ?? [], over: [])
+        guard mayBeMenus.isEmpty else {
+            menuLook = LiveMenus.Look()
+            return
+        }
         showNote(takingKeys: false)
     }
 
