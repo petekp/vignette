@@ -65,9 +65,9 @@ final class StackSqueeze: ObservableObject {
                 guard CACurrentMediaTime() - self.pressedAt >= Self.shortestPress, !self.isReturnDown() else { return }
                 timer.invalidate()
                 self.springing = column.inView()
+                self.isDown = false
                 self.column = nil
                 self.posed = nil
-                self.isDown = false
             }
         }
         RunLoop.main.add(watch, forMode: .common)
