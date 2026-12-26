@@ -84,7 +84,7 @@ enum InkDemoScript {
     /// On the small tail, near enough the page's left that its field fits right of it, clear of the whale.
     static let tailPin = CGPoint(x: 588, y: 584)
     /// The waves roll out from this pin's column, under the tail, so its field fits right of it and its done light clears the flukes.
-    static let wavesPin = CGPoint(x: 597, y: 720)
+    static let wavesPin = CGPoint(x: 582, y: 730)
 
     static let comments = [
         Comment(place: sketchArea, words: "fill this in with stars", changing: 2.6),
