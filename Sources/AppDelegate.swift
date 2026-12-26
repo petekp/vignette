@@ -162,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             if !startAgentPlugin() { offerLiveInk() }
         }
         sessions.refreshKeptLists()
-        InboxSummaries.reportAtLaunch()
+        LinkReport.readAtLaunch()
         CheckCoin.compileShaders()
         // The contract for agents: after this line every command answers.
         Log.write("[app] ready pid=\(ProcessInfo.processInfo.processIdentifier) build=\(BuildInfo.current.build) watching=\(watchFolder.path)")

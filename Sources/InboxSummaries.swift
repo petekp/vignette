@@ -46,45 +46,15 @@ enum InboxSummaries {
 
     /// The goals of the person's Claude Code sessions, reported in the app's `LinkReport`.
     static func claudeGoals() -> [String: String] {
-        guard let state = stateFolder(home: AgentPlugin.appHome, environment: AgentPlugin.appEnvironment, personHome: AgentPlugin.personHome) else { return [:] }
+        guard let state = LinkReport.appStateFolder() else { return [:] }
         let (goals, link) = read(of: "claude-code", in: state)
-        if let link { report(link, in: state) }
+        if let link { LinkReport.note(link) }
         return goals
-    }
-
-    /// Reads the goals once off the main thread, so a launch whose menus never open still reports the link.
-    static func reportAtLaunch() {
-        Task.detached(priority: .utility) { _ = claudeGoals() }
-    }
-
-    /// Where tools keep their state. Nil in a test launch whose folder would be the person's own.
-    static func stateFolder(home: URL, environment: [String: String], personHome: URL) -> URL? {
-        let moved = environment["XDG_STATE_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
-        let state = moved ?? home.appendingPathComponent(".local/state")
-        let isPersons = Launch.comparablePath(state) == Launch.comparablePath(personHome.appendingPathComponent(".local/state"))
-        return Launch.isTest(in: environment) && isPersons ? nil : state
     }
 
     private static func summary(at file: URL) -> Summary? {
         guard let data = try? Data(contentsOf: file), let summary = try? JSONDecoder().decode(Summary.self, from: data),
               summary.format == format else { return nil }
         return summary
-    }
-
-    private static let lock = NSLock()
-    private nonisolated(unsafe) static var reported: LinkReport.Link?
-
-    /// Writes and logs `link` when it differs from this launch's last one: the menus read the goals at
-    /// every opening.
-    private static func report(_ link: LinkReport.Link, in state: URL) {
-        lock.lock(); defer { lock.unlock() }
-        guard link != reported else { return }
-        reported = link
-        Log.write("[sessions] inbox goals \(link.state.rawValue) \(link.found) of \(link.of)\(link.why.map { ": \($0)" } ?? "")")
-        do {
-            try LinkReport.write(link, tool: Identity.urlScheme, version: BuildInfo.current.version, at: Date(), in: state)
-        } catch {
-            Log.write("[sessions] link report not written: \(error.localizedDescription)")
-        }
     }
 }

@@ -123,6 +123,17 @@ final class HerdrFocusTests: XCTestCase {
         XCTAssertEqual(reason(status: status(pane: "pB1", tab: "tbA")), "status's tab tbA is not the focused terminal's tbB")
     }
 
+    func testOnlyAnAnswerNobodyCanReadCallsTheLinkFailed() {
+        func state(status: HerdrFocus.Answer? = nil, terminals: [String]? = nil) -> LinkReport.Link.State? {
+            HerdrFocus.link(for: HerdrFocus.reading(status: status ?? self.status(pane: "pA1"), ls: ls, terminals: terminals ?? self.terminals))?.state
+        }
+        XCTAssertEqual(state(), .read)
+        XCTAssertEqual(state(status: (1, "no window", false)), .missing)
+        XCTAssertEqual(state(terminals: []), .missing)
+        XCTAssertEqual(state(status: (0, "{}", false)), .failed)
+        XCTAssertNil(state(status: status(pane: "pA1", tab: "tbGone")))
+    }
+
     func testWithoutTheHerdrAppOrHcNothingRuns() {
         let ran = RunCount()
         let run: @Sendable (String, [String], TimeInterval) -> HerdrFocus.Answer? = { _, _, _ in ran.mark(); return nil }

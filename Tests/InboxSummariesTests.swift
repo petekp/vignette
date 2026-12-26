@@ -25,7 +25,7 @@ final class InboxSummariesTests: XCTestCase {
     func testTheLinkReportNamesEveryFieldAndNoGoal() throws {
         let state = temporaryFolder()
         let link = LinkReport.Link(with: "inbox", what: "session goals", state: .read, found: 2, of: 3)
-        try LinkReport.write(link, tool: "vignette", version: "1.9.0", at: Date(timeIntervalSince1970: 0), in: state)
+        try LinkReport.write([LinkReport.Dated(link: link, at: Date(timeIntervalSince1970: 0))], tool: "vignette", version: "1.9.0", in: state)
         let data = try Data(contentsOf: state.appendingPathComponent("vignette/links.json"))
         let expected: NSDictionary = ["format": 1, "tool": "vignette", "version": "1.9.0", "links": [
             ["with": "inbox", "what": "session goals", "state": "read", "found": 2, "of": 3, "why": NSNull(), "at": "1970-01-01T00:00:00Z"]]]
@@ -36,7 +36,7 @@ final class InboxSummariesTests: XCTestCase {
         let person = URL(fileURLWithPath: "/Users/person"), scratch = URL(fileURLWithPath: "/Users/scratch")
         let test = ["VIGNETTE_SETTINGS": "/tmp/s.json"]
         func folder(_ home: URL, _ environment: [String: String]) -> String? {
-            InboxSummaries.stateFolder(home: home, environment: environment, personHome: person)?.path
+            LinkReport.stateFolder(home: home, environment: environment, personHome: person)?.path
         }
         XCTAssertNil(folder(person, test))
         XCTAssertNil(folder(scratch, test.merging(["XDG_STATE_HOME": "/Users/person/.local/state"]) { $1 }))
