@@ -8,7 +8,7 @@ extension LiveInk {
             "on": isOn,
             "inking": isInking,
             "chord": chord?.isHeld ?? false,
-            "listening": listening != nil,
+            "listening": isListening,
             "surfaces": surfaces.map { surface -> [String: Any] in
                 [
                     "frame": StateReport.topLeft(surface.overlay.frame, primaryHeight: StateReport.primaryHeight),

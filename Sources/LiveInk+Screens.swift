@@ -69,7 +69,7 @@ extension LiveInk {
     /// when their display goes, and the field keeps the keys. Answers which stayed.
     private func keepOnScreen(_ marks: [Mark]) -> Set<Mark.ID> {
         keepWords()
-        let staying = pins.staying(of: Set(marks.map(\.id)), asking: asks.askingFirst)
+        let staying = pins.staying(of: Set(marks.map(\.id)), asking: asks.askingFirst, owed: pinsOwedWords)
         guard !staying.isEmpty else { return [] }
         var moved = false
         let hadKeys = note?.hasKeys == true

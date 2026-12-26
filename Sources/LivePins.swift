@@ -128,6 +128,18 @@ struct LivePins: Equatable {
         return Turn(removed: removed, step: send(waiting: waiting))
     }
 
+    /// The pins that Return now, or ⌘Return with `command`, would send, take away, or go on to for their words.
+    func reached(byReturn command: Bool, waiting: Set<Mark.ID> = []) -> Set<Mark.ID> {
+        var after = self
+        let turn = command ? after.pressCommandReturn(waiting: waiting) : after.pressReturn(waiting: waiting)
+        let removed = turn.removed.map(\.id)
+        return switch turn.step {
+        case .send(let sent): Set(sent + removed)
+        case .open(let next) where removed.isEmpty: [next]
+        case .open, .close: Set(removed)
+        }
+    }
+
     /// `Next` while another pin has no words, and how many go with this one once all have. A lone pin's
     /// button, and an empty pin's among pins with words, only shows the key.
     func button(waiting: Set<Mark.ID> = []) -> Button {
@@ -176,9 +188,10 @@ struct LivePins: Equatable {
     }
 
     /// Of `ids`, whose window closed or whose display went, the pins that stay on the screen: the unsent ones with
-    /// words, the one the field is on, and those an ask under way, `asking`, may give back.
-    func staying(of ids: Set<Mark.ID>, asking: Set<Mark.ID>) -> Set<Mark.ID> {
-        let kept = unsent.filter { $0.hasWords || $0.id == open } + sent.filter { asking.contains($0.id) }
+    /// words, the one the field is on, those `owed` words still on their way, and those an ask under way, `asking`, may
+    /// give back.
+    func staying(of ids: Set<Mark.ID>, asking: Set<Mark.ID>, owed: Set<Mark.ID> = []) -> Set<Mark.ID> {
+        let kept = unsent.filter { $0.hasWords || $0.id == open || owed.contains($0.id) } + sent.filter { asking.contains($0.id) }
         return ids.intersection(kept.map(\.id))
     }
 

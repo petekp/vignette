@@ -72,7 +72,7 @@ Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure:
 | a pin waits for a menu to close (`pinWaitsForMenu`) | Esc | step `dropWaitingPin` | that pin goes when it has no words; the field and the other pins stay |
 | text is being composed in the field with the keys, the comment's or Reply's (`composing`), and Esc comes without the chord's modifiers (not `escapeKeepsChord`) | Esc | no step | Esc goes to the input method; the one that ends the composition does nothing else |
 | the sessions an `@` in the field lists are up (`sessionListOpen`) | Esc | step `closeSessionList` | the list closes, and the `@` and its words leave the field |
-| note has keys, or note without keys and `justLetGo` | Esc | step `closeField` | the field closes, and its pin goes when it has no words |
+| note has keys, or note without keys and `justLetGo` | Esc | step `closeField`, or `takeBackReturn` while a Return waits | the field closes, and its pin goes when it has no words |
 | no note, and listening continues after the release (`listeningAfterRelease`) | Esc | step `closeField` | listening stops and its words go |
 | no note, an unsent pin Esc does not pass over (`pinsEscPassesOver`), and inking, `justLetGo` or the pointer on such a pin | Esc | step `discardPins` | every such pin goes; an answer's marks they took come back |
 | inking (chord held, or a press outliving it), none of the above | Esc | step `cancelHold` | inking and listening stop; a note by the pointer closes; nothing sent |

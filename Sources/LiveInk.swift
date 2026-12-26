@@ -65,9 +65,9 @@ final class LiveInk {
     var note: LiveNotePopover?
     /// Where the note hangs, in global top-left points, from the mark its `anchor` names, or by the pointer.
     var notePlace: PopoverPlace?
-    /// Listening to the person while the chord is held, with speech on. It can span several presses of the
-    /// chord, and several pins (`spokenTurns`).
-    var listening: LiveListening?
+    /// Listening to the person while the chord is held, with speech on, in the order the holds began. One can span several
+    /// presses of the chord, and several pins. They go together, once the last has its words.
+    var listenings: [LiveListening] = []
     /// Why speech cannot listen, or nil when it can. A note says so in its prompt.
     var speechProblem: String? {
         didSet { note?.speechProblem = speechProblem }
@@ -75,11 +75,8 @@ final class LiveInk {
     /// The field's words are the person's to keep: typed, or on its pin before the field opened there, so
     /// what they say no longer replaces them.
     var typedOver = false
-    /// Which pin each word `listening` hears goes to.
-    var spokenTurns = SpokenTurns()
-    /// What a listening that reached its limit before the note opened heard, for the note to take.
-    var heardBeforeNote: [SpokenWord]?
     var emptiedByPick: EmptiedByPick?
+    var returnForWords: ReturnForWords?
     var transcriberForHold = SpeechEngine.forHold
     /// The chord was let go with no pin and no note, and listening runs on for `ListeningEnd.tail`:
     /// words it hears open the note by the pointer.

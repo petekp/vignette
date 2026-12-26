@@ -17,6 +17,9 @@ final class LiveEscapeTests: XCTestCase {
         state.composing = false
         XCTAssertEqual(LiveEscape.next(state), .closeSessionList)
         state.sessionListOpen = false
+        state.returnWaits = true
+        XCTAssertEqual(LiveEscape.next(state), .takeBackReturn)
+        state.returnWaits = false
         XCTAssertEqual(LiveEscape.next(state), .closeField)
         state.note = .none
         state.pinsUnsent = true
