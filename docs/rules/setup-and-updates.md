@@ -66,9 +66,8 @@
   Continue changes besides waits in `SetupModel.whenStill` until the slide is over. So do the look at
   the permissions, the live ink guide's first pointer and hiding the page that went. A page sliding in
   hears of the pointer once the slide is over, and takes a press just before, since AppKit otherwise
-  has SwiftUI go over the page in the turn that starts the slide. The live ink page's title is
-  written before the page is hidden and held as drawn (`InkMarkLayer.isHeld`) until the page is back
-  in its place, since the ink's first drawings after a rest wait for the GPU.
+  has SwiftUI go over the page in the turn that starts the slide. The live ink page's demo plays
+  while the page is shown and stops once it is put away (`whileShown`).
   The skill page's switches start on, and closing the window installs the ones still on, but
   only for someone who reached that page: closed earlier, `agentSkill` stays `unasked`, and the next
   launch offers the skill in the Settings window instead. The Setup Lab (`SetupLab.swift`,

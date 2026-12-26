@@ -15,8 +15,8 @@ rough sketch of a whale, a few stars joined by straight lines, and three comment
    roll out from the pin to both sides along the bottom of the page.
 
 Each answer shows live ink's done light on its pin first. The drawing starts to change as the pin
-leaves (`LiveMarksLayer.doneHold` after the done light), so the pin is never over a part as it
-changes.
+leaves (`LiveMarksLayer.doneHold` after the done light), so only the pin's fade away
+(`LiveMarksLayer.doneAway`) is over the part as it starts to change.
 
 Then the page dithers back to the sketch, and the loop starts again.
 

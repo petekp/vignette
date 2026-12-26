@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The demo's chord keys and Return, under the small Mac's screen, drawn as layers so a press never
-/// runs AppKit layout. Each key is `KeyboardKey` as the dark appearance draws it at 22 by 20 points,
+/// runs AppKit layout. Each key is `KeyboardKey` as the dark appearance draws it at 20 by 17 points,
 /// on a plate of the page's dark colour so it reads in either look: it goes down at once, sunk and lit,
 /// and springs back.
 @MainActor
@@ -93,7 +93,7 @@ private final class Key {
     private static let darkening: CGFloat = 0.15
 
     init(glyph: String) {
-        let size = CGSize(width: 22, height: 20)
+        let size = InkDemoKeys.keySize
         for part in [layer, glow, edgeGlow, faceGlow, cap, edge, symbol] {
             part.actions = InkDemoKeys.still
             part.frame = CGRect(origin: .zero, size: size)

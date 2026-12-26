@@ -39,7 +39,7 @@ A test launch asks only when the file says `unasked`. Setting the file back to `
 | window up, `introducing` | `windowShouldClose` | unchanged | returns false: a second close during the intro is ignored |
 | window up | `windowShouldClose`, menu bar icon visible | `introducing = true` | returns false; `MenuBarIntro.play` closes the window later |
 | window up | `windowShouldClose`, no icon | closes | `introduceMenuBar` returned false |
-| window up | `windowWillClose` | `model = nil`, `window = nil` next turn | `inkPlayer.stop()`, `applyLiveInkChoice()`, `record` |
+| window up | `windowWillClose` | `model = nil`, `window = nil` next turn | `applyLiveInkChoice()`, `record` |
 | closed | `granted()` or `folderAnswered(_)` from `SetupModel.look` | — | log line only; `comeBack` guards `model != nil` |
 
 `record(_:)`, per close:

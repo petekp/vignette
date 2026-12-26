@@ -25,7 +25,7 @@ struct LiveInkPage: View {
                     .contentTransition(.opacity)
             }
             .animation(Anim.spring(0.5 * settings.motionScale), value: responders.askLine)
-            .padding(.top, 10)
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .whileShown { held.start() } stop: { held.stop() }
