@@ -23,3 +23,6 @@
 - Every image decode honours the file's EXIF orientation flag, or the picture shows sideways. Decode with
   `CGImageSourceCreateThumbnailAtIndex` and `kCGImageSourceCreateThumbnailWithTransform: true`.
   `scripts/check-image-decodes.py`, run by `build.sh --test`, enforces it.
+- A picture's brightness, which chooses a pin's edge, is worked out where the picture is decoded (`Thumbnailer.luminance`),
+  because it reads every pixel. The editor and a flight share the value from the file's first decode. A second
+  decode's differs slightly, and a pin near the point where the edges change would change edge with it.

@@ -11,7 +11,7 @@ import QuickLookThumbnailing
 /// `@unchecked Sendable`: every access to the mutable state below is inside `lock`/`unlock`, which
 /// is what actually makes it safe across the concurrent `queue`.
 enum Thumbnailer: @unchecked Sendable {
-    private struct Version: Equatable {
+    private struct Version: Hashable {
         let device: dev_t
         let inode: ino_t
         let size: off_t
@@ -70,6 +70,9 @@ enum Thumbnailer: @unchecked Sendable {
     /// `pixels` is an image's size in px as displayed (`PixelSize`), which a file with no DPI gives as
     /// its size in points too; nil for a recording and for a shape taken from iCloud's thumbnail.
     struct Header { let size: NSSize; let duration: TimeInterval?; var exact = true; var pixels: NSSize? = nil }
+    /// Each file's brightness, from its first decode, which is a card's when it opens from the stack. A later
+    /// decode gives slightly different values, and a pin's edge could change with them. By `Version`, which a rename leaves as it was.
+    nonisolated(unsafe) private static var luminances: [Version: LivePacket.Luminance] = [:]
     /// Decoded pixels the cache may hold, as RGBA bytes. About 30 cards at Retina card size plus a few
     /// screen-size flight decodes fit.
     nonisolated(unsafe) private static var budget = 96 << 20
@@ -92,6 +95,13 @@ enum Thumbnailer: @unchecked Sendable {
 
     /// A recording's length in seconds; nil for an image. Reads the file, as `pointSize` does.
     static func duration(of url: URL) -> TimeInterval? { header(of: url)?.duration }
+
+    /// The brightness of the image under `drawing`, in its px, once the file has been decoded at any size. Working
+    /// it out reads every pixel of a decode, so it is done on the thread that decodes.
+    static func luminance(under drawing: Drawing) -> LivePacket.Luminance? {
+        guard let version = Version(URL(fileURLWithPath: drawing.key)) else { return nil }
+        return lock.withLock { luminances[version] }?.filling(drawing.pixels.bounds)
+    }
 
     static func lookUp(_ url: URL) -> Lookup {
         if isDataless(url) { return .notDownloaded(kept(url)) }
@@ -171,7 +181,10 @@ enum Thumbnailer: @unchecked Sendable {
         let cg = converted(decoded, to: request.space)
         guard Version(url) == request.version else { return nil }
         let image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        let hasLuminance = lock.withLock { luminances[request.version] != nil }
+        let luminance = hasLuminance ? nil : LivePacket.Luminance(cg, frame: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
         lock.withLock {
+            if let luminance, luminances[request.version] == nil { luminances[request.version] = luminance }
             if request.caches {
                 insert(url.path, Entry(version: request.version, maxPixel: request.maxPixel, space: request.space,
                                        image: image, bytes: cg.width * cg.height * 4, preview: request.preview))
