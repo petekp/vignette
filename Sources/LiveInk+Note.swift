@@ -233,7 +233,7 @@ extension LiveInk {
     /// pointer, without the keys, so the words show as they are said. A menu still open waits for the
     /// release, which closes it first.
     func showNoteOnTheVoice() {
-        guard note == nil, pins.open == nil, isInking, isListening, releaseWatch == nil, LiveMenus.open().isEmpty else { return }
+        guard note == nil, pins.open == nil, isInking, isListening, releaseWatch == nil, LiveMenus.windowsOverApps().isEmpty else { return }
         showNote(takingKeys: false)
     }
 

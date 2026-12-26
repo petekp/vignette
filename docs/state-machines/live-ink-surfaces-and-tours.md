@@ -31,17 +31,18 @@ One overlay window per screen per Space holds the marks and the pointer field. `
 
 ### Menu hand-off: overMenus and LiveMenus (implicit)
 
-Owner: `LiveInk+Pins.swift` (`placePin`), `LiveInk+HandOff.swift` (`pinOverMenus`), `LiveMenus.swift` (`close`). Tests: none.
+Owner: `LiveInk+Pins.swift` (`placePin`), `LiveInk+HandOff.swift` (`pinOverMenus`), `LiveMenus.swift` (`awaited`, `Look`, `close`). Tests: `LiveMenusTests`.
 
 A pin placed over an open menu cannot belong to the menu's window. It stays on the surface until the menu closes, then moves onto its window.
 
-**States**: `overMenus`, `pinsAfterMenus`, each overlay's `keptAboveMenus`, `menusWaiting`, `menusStayOpen` (Esc left the menu under a waiting pin open).
+**States**: `overMenus`, `pinsAfterMenus`, each overlay's `keptAboveMenus`, `menuLook` (which windows are known to hold no menu), `menusWaiting`, `menusStayOpen` (Esc left the menu under a waiting pin open).
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | inking | a pin is placed over an open menu | pin on the surface | recorded in `overMenus` and `pinsAfterMenus`; the menu wait starts ([live-ink-inking](live-ink-inking.md)) |
+| inking | the hold starts, or a press comes down | same | a new `LiveMenus.Look` asks Accessibility which windows hold no menu |
 | inking ends during the wait | `stopInking(keepingInkAboveMenus: true)` | surfaces kept above menus | level `.screenSaver` |
 | menus closed or none | `pinOverMenus` | marks on their windows | a hand-off each ([live-ink-pins](live-ink-pins.md)), then the level drops |
 
@@ -53,6 +54,7 @@ A pin placed over an open menu cannot belong to the menu's window. It stays on t
 
 - A mark taken off before `pinOverMenus`: filtered by `screenMarks`, `LiveInk.swift`.
 - Window gone before `pinOverMenus`: the mark stays on the surface (`windows.target(id:)` is nil).
+- A look's late answer: the window counts as a menu, `LiveMenus.swift`.
 - `LiveMenus.close` makes up to 81 Accessibility calls per window on the main thread, each with a 0.25 s timeout, `LiveMenus.swift`.
 
 ### LiveEscape (explicit) and the Esc hotkey (implicit)

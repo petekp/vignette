@@ -17,6 +17,8 @@ final class LiveInk {
     var chord: ModifierChord?
     private var observers: [(NotificationCenter, Any)] = []
     let ownMenus = LiveMenus.Own()
+    /// The look at the windows over every app's made as the hold started, or at its last press.
+    var menuLook: LiveMenus.Look?
     /// Runs out the pointer field's delay after the chord goes down.
     var fieldTimer: Timer?
     /// The chord shows the pointer field on the surfaces taking ink: its delay passed, or a press came.
@@ -325,10 +327,6 @@ final class LiveInk {
     }
 
     // MARK: Asking
-
-    /// The person's own marks on screen now, by number, but for the area being drawn: a failure's note is
-    /// in their colour, but Vignette's.
-    var ink: [Mark] { asks.ink(among: shownMarks).filter { $0.id != press?.id } }
 
     var answerSizes: LiveAnswerLayout.Sizes { LiveAnswerLayout.Sizes(ui: Settings.shared.data.ui) }
 

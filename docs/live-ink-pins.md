@@ -28,7 +28,8 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - Over an open menu the pin stays above the menu, and the field waits. The menu closes once the picture
   that shows it is taken, or after `revealLimit` (0.8 s), with the chord still held. The pin then moves onto
   the window under it and the field opens (`docs/live-ink-surfaces.md`). A click on a pin, or on the field,
-  waits for the menu in the same way, because an open menu takes what is typed.
+  waits for the menu in the same way, because an open menu takes what is typed. A tooltip or a floating panel
+  beside the pins does not hold the field back.
 - Letting go of the chord gives presses back to the apps. The pins and the field stay as they are. With
   `liveInkSendWhenQuiet` on, pins whose words were all spoken are sent once listening ends
   (`docs/live-ink-note.md`).
