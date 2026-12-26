@@ -32,6 +32,13 @@ private final class LiveTextFieldCell: NSTextFieldCell {
 extension LiveComposingField {
     var isComposing: Bool { messageText?.hasMarkedText() == true }
 
+    /// Whether `change`, an `NSTextView.didChangeSelectionNotification`, is text being composed in this field. AppKit
+    /// reports no change to a field for composed text until it is confirmed: only the selection changes.
+    func isComposed(by change: Notification) -> Bool {
+        guard let editor = change.object as? NSTextView, editor === messageText else { return false }
+        return editor.hasMarkedText()
+    }
+
     /// Whether the composition there was at the last call has ended. Live ink asks before each wait of the main run loop.
     func readComposing() -> Bool {
         let ended = wasComposing && !isComposing

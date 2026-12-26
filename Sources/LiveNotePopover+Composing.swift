@@ -1,7 +1,7 @@
 import AppKit
 
-/// Text an input method or a dead key is still composing in the comment (marked text). It counts as typed, though
-/// AppKit reports no change to the field until it is confirmed: only the selection changes.
+/// Text an input method or a dead key is still composing in the comment (marked text). It counts as typed
+/// (`LiveComposingField.isComposed`).
 extension LiveNotePopover {
     func watchComposing() {
         NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification, object: nil)
@@ -9,7 +9,7 @@ extension LiveNotePopover {
 
     @objc private func selectionChanged(_ notification: Notification) {
         let isPutting = content.field.delegate == nil
-        guard !isPutting, let editor = notification.object as? NSTextView, editor === messageText, editor.hasMarkedText() else { return }
+        guard !isPutting, isComposed(by: notification) else { return }
         voice?.yield()
         onTyped?()
     }
