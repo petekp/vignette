@@ -14,6 +14,41 @@ extension AppDelegate {
         commentDeliveries.sendArrived = { [weak self] request in self?.requests.requests[request]?.arrived ?? true }
     }
 
+    /// Tells the comments that joined a Send what its client answered.
+    func sendAnswered(_ record: ScreenshotRequests.Record, _ outcome: SubmissionOutcome) {
+        let status = CommentDeliveries.Status(outcome)
+        let isUnwatched = record.status == .cleared && status == .queued
+        if isUnwatched { return commentDeliveries.sendChanged(record.id, to: .uncertain) }
+        commentDeliveries.sendChanged(record.id, to: status, reason: outcome.reason, line: outcome.queuedLine)
+    }
+
+    /// Tells them that its line was taken or removed, waits for another reason, or is watched no more.
+    func sendQueueChanged(_ record: ScreenshotRequests.Record) {
+        if let watch = requests.queueWatches[record.id], let reason = watch.shown {
+            return commentDeliveries.sendChanged(record.id, to: .queued, reason: reason, line: watch.line)
+        }
+        switch record.status {
+        case .submitted: commentDeliveries.sendChanged(record.id, to: .sent)
+        case .cleared where record.reachedClient != true: commentDeliveries.sendTakenBack(record.id)
+        case .cleared: commentDeliveries.sendChanged(record.id, to: .uncertain)
+        case .prepared, .uncertain, .failed: break
+        }
+    }
+
+    /// At launch: reads what the requests recorded as the app quit. Codex may still hold a line it took
+    /// then, so that one stays unconfirmed.
+    func settleUnansweredSends() {
+        for id in commentDeliveries.unansweredSends {
+            guard let record = requests.requests[id] else { continue }
+            switch record.status {
+            case .submitted where record.address.client != .codex: commentDeliveries.sendChanged(id, to: .sent)
+            case .failed: commentDeliveries.sendChanged(id, to: .failed)
+            case .cleared where record.handedOver == nil: commentDeliveries.sendTakenBack(id)
+            case .submitted, .cleared, .prepared, .uncertain: break
+            }
+        }
+    }
+
     /// The session the screenshot last exchanged with (`CommentTarget.last`), from what the file, its
     /// records and its pins keep. Send starts on it, and the pins' comments go to it.
     func lastSession(of key: ScreenshotKey, pins: [Pin]) -> DestinationChoice.LastSession? {
@@ -29,7 +64,7 @@ extension AppDelegate {
     private func pinsChanged(on shot: Screenshot, from before: Drawing, to after: Drawing) {
         commentDeliveries.update(on: shot.key, from: before.pins, to: after, running: annotator.runningSessions,
                                  last: lastSession(of: shot.key, pins: after.pins)?.address, picked: annotator.handPick,
-                                 grace: settings.data.ui.sendGraceSeconds)
+                                 onBar: annotator.tagSession, grace: settings.data.ui.sendGraceSeconds)
     }
 
     private func liveComments(on key: ScreenshotKey, pin: Pin) -> PinLiveComments {
@@ -37,9 +72,10 @@ extension AppDelegate {
         for comment in pin.comments { live.shown[comment.id] = commentDeliveries.shown(comment: comment.id, on: key) }
         let pins = annotator.editor.core.drawing.pins
         let last = lastSession(of: key, pins: pins.contains { $0.id == pin.id } ? pins : pins + [pin])?.address
-        let running = annotator.runningSessions, picked = annotator.handPick
-        live.agent = commentDeliveries.agent(for: pin, on: key, running: running, last: last, picked: picked)
-        live.offersTag = commentDeliveries.tag(for: pin, on: key, running: running, last: last, picked: picked) != nil
+        let isDraft = commentDeliveries.isDraft(pin, on: key)
+        live.session = commentDeliveries.tagSession(for: pin, isDraft: isDraft, on: key, running: annotator.runningSessions, last: last,
+                                                    picked: annotator.handPick, onBar: annotator.tagSession)
+        live.offersTag = isDraft && live.session != nil
         if let working = commentDeliveries.working(pin: pin.id, on: key) {
             // An answer on the pin since the line went ends the row, as the turn's end does.
             let since = Date(timeIntervalSince1970: working.since.timeIntervalSince1970.rounded(.down))

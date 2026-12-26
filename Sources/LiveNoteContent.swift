@@ -2,7 +2,7 @@ import AppKit
 
 /// The note's field, blended with the popover's glass as a label is. AppKit leaves an editable field
 /// out of vibrancy, so its placeholder draws as a flat grey that turns muddy over a light window.
-final class VibrantField: NSTextField {
+final class VibrantField: LiveTextField {
     override var allowsVibrancy: Bool { true }
 }
 

@@ -120,8 +120,15 @@ final class LiveInkOverlay: NSPanel {
         raise()
     }
 
+    /// The pin this surface was handing off is on its window, or gone.
+    func endHandOff(_ id: Mark.ID, fading: Bool) {
+        if fading { marks.cancelHandOff(id) } else { marks.endHandOff(id) }
+        raise()
+    }
+
     private func raise() {
-        let isRaised = takesInk || holdsField || keptAboveMenus
+        // Lower, a pin still drawn here would be behind Vignette's floating windows, which it can be placed on.
+        let isRaised = takesInk || holdsField || keptAboveMenus || marks.isHandingOff
         let drops = !isRaised && level != Self.restingLevel
         level = isRaised ? .screenSaver : Self.restingLevel
         // A window whose level drops lands behind the others there, and so behind the veil (`LiveVeilPanel`).

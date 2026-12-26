@@ -108,6 +108,12 @@ final class LiveListening {
         end.pressAgain()
     }
 
+    /// Ends as `finish` does, and drops a `pressedAgain` that came while it was finishing.
+    func finishForGood() {
+        pressedWhileFinishing = false
+        finish()
+    }
+
     /// Stops the microphone and answers the final words through `onFinished`.
     func finish() {
         guard !finishing else { return }

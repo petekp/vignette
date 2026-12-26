@@ -142,6 +142,8 @@ struct TactileButtonStyle: ButtonStyle {
     var hitSlop = EdgeInsets()
     /// Drawn hovered from the start, for a picture of a button the pointer is on.
     var startsHovered = false
+    /// How the hover fill grows with a label that grows on its own, on a card's send notice.
+    var growth = GrowsFromCentre(landed: true)
     @State private var hover: Bool?
     private var hovered: Bool { hover ?? startsHovered }
     private var motion: Double { Settings.shared.motionScale }
@@ -165,6 +167,7 @@ struct TactileButtonStyle: ButtonStyle {
                 }
                 .padding(hitSlop)
                 .animation(Anim.spring(0.12 * motion), value: hovered)
+                .modifier(growth)
             }
             .animation(Anim.spring(0.12 * motion)) { $0.scaleEffect(hovered && !pressed ? hoverScale : 1, anchor: anchor) }
             .animation(Anim.spring(0.2 * motion, bounce: 0.3)) { $0.scaleEffect(pressed ? 0.9 : 1, anchor: anchor) }

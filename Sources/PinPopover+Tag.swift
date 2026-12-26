@@ -25,15 +25,15 @@ enum CommentWords {
     private static var made: (lift: Double, color: NSColor)?
 
     /// `words` in `color`. Their tags take `tagColor`, or `color` too when `muted`.
-    static func styled(_ words: String, color: NSColor, muted: Bool = false, agent: AgentClient?) -> NSAttributedString {
+    static func styled(_ words: String, color: NSColor, muted: Bool = false, session: TagSession?) -> NSAttributedString {
         let styled = NSMutableAttributedString(string: words)
-        style(styled, color: color, tagColor: muted ? color : tagColor, agent: agent)
+        style(styled, color: color, tagColor: muted ? color : tagColor, session: session)
         return styled
     }
 
     /// Styles `words` in place, leaving `marked`, what an input method is still composing, as it is.
-    /// With no `agent` nothing is a tag that sends.
-    static func style(_ words: NSMutableAttributedString, color: NSColor, tagColor: NSColor, agent: AgentClient?,
+    /// With no `session` nothing is a tag that sends.
+    static func style(_ words: NSMutableAttributedString, color: NSColor, tagColor: NSColor, session: TagSession?,
                       except marked: NSRange? = nil) {
         let ui = Settings.shared.data.ui
         let length = words.length
@@ -41,7 +41,7 @@ enum CommentWords {
             ?? [NSRange(location: 0, length: length)]
         words.beginEditing()
         for range in plain { words.addAttributes([.font: ui.pinWordsFont, .foregroundColor: color], range: range) }
-        for tag in agent == nil ? [] : CommentTarget.tags(in: words.string, agent: agent) {
+        for tag in session == nil ? [] : CommentTarget.tags(in: words.string, session: session) {
             let isComposing = marked.map { NSIntersectionRange($0, tag.range).length > 0 } ?? false
             if !isComposing { words.addAttributes([.font: ui.pinTagFont, .foregroundColor: tagColor], range: tag.range) }
         }
@@ -54,11 +54,11 @@ enum CommentWords {
 final class ComposerField: NSTextField {
     var endedSelection: NSRange?
     let editor = ComposerEditor()
-    /// The agent an `@` tags, nil when `@` is plain text.
-    var agent: AgentClient? {
+    /// The session an `@` tags, nil when `@` is plain text.
+    var session: TagSession? {
         didSet {
-            guard agent != oldValue else { return }
-            editor.agent = agent
+            guard session != oldValue else { return }
+            editor.session = session
             styleWords()
         }
     }
@@ -74,7 +74,7 @@ final class ComposerField: NSTextField {
             defer { isTakingWords = false }
             // Settling can offer a name for what was composed, so the offer goes after it.
             if currentEditor() != nil { editor.settle() }
-            editor.dropOffer()
+            editor.endTyping()
             stringValue = newValue
             styleWords()
         }
@@ -87,7 +87,7 @@ final class ComposerField: NSTextField {
 
     override func textDidEndEditing(_ notification: Notification) {
         let offered = editor.offersName
-        editor.dropOffer()
+        editor.endTyping()
         endedSelection = (notification.object as? NSTextView)?.selectedRange()
         super.textDidEndEditing(notification)
         styleWords()
@@ -98,7 +98,7 @@ final class ComposerField: NSTextField {
         if currentEditor() != nil {
             editor.styleWords()
         } else if !stringValue.isEmpty {
-            attributedStringValue = CommentWords.styled(stringValue, color: .labelColor, agent: agent)
+            attributedStringValue = CommentWords.styled(stringValue, color: .labelColor, session: session)
         }
     }
 }
@@ -131,16 +131,24 @@ private final class ComposerFieldCell: NSTextFieldCell {
 /// still while the field grows to show them all, and scrolls to the caret once they are taller than the
 /// field grows.
 ///
-/// After an `@` that tags the agent it offers the rest of the agent's name, dimmed, after the caret
+/// After an `@` that tags a session it offers the rest of the session's name, dimmed, after the caret
 /// (`CommentTarget.completion`). The offer is laid out with the words, so they wrap and the caret sits
 /// as they will once it is accepted, but it is not one of them: `words` leaves it out, it goes before
 /// any other change reaches the text, and undo never holds it. While it shows, the caret is just before it.
 final class ComposerEditor: NSTextView {
     /// The tallest the field grows to show its words, past which they scroll.
     var tallest: CGFloat = 0
-    var agent: AgentClient? {
-        didSet { if agent != oldValue { dropOffer() } }
+    /// Another session's name takes the offered one's place, or comes after an `@` typed before there
+    /// was a session, while the caret is still where typing left it.
+    var session: TagSession? {
+        didSet {
+            guard session != oldValue else { return }
+            dropOffer()
+            if typedTo == selectedRange().location { offerName() }
+        }
     }
+    /// Where the last typed character left the caret, until the caret moves or the offer is put away.
+    private var typedTo: Int?
     /// An offer went with no change to the words, so their height may have changed.
     var offerWent: (() -> Void)?
     /// An input method changed the word it is composing, which AppKit reports only once it is accepted.
@@ -181,7 +189,7 @@ final class ComposerEditor: NSTextView {
     /// highlighted while the name shows.
     func styleWords() {
         guard let textStorage else { return }
-        CommentWords.style(textStorage, color: .labelColor, tagColor: CommentWords.tagColor, agent: agent,
+        CommentWords.style(textStorage, color: .labelColor, tagColor: CommentWords.tagColor, session: session,
                            except: hasMarkedText() ? markedRange() : nil)
         if let offer { textStorage.addAttribute(.foregroundColor, value: Self.offerColor(opacity: offerOpacity), range: offer.range) }
         typeInPlainWords()
@@ -227,12 +235,26 @@ final class ComposerEditor: NSTextView {
         isPlacingOffer = false
     }
 
+    /// The field's words are replaced, or its editing ends.
+    func endTyping() {
+        dropOffer()
+        typedTo = nil
+    }
+
     /// Takes the offered name out with no other change to come.
     private func dismissOffer(by cause: String = #function) {
         guard offer != nil else { return }
+        typedTo = nil
         dropOffer(by: cause)
         styleWords()
         offerWent?()
+    }
+
+    private func offerName() {
+        let caret = selectedRange()
+        guard caret.length == 0, !hasMarkedText(),
+              let completion = CommentTarget.completion(in: string, at: caret.location, session: session) else { return }
+        show(completion)
     }
 
     private func show(_ completion: CommentTarget.Completion) {
@@ -270,7 +292,7 @@ final class ComposerEditor: NSTextView {
 
     override func insertText(_ string: Any, replacementRange: NSRange) {
         let typed = (string as? NSAttributedString)?.string ?? string as? String
-        if typed == " ", offer?.completion.startsComment == true { acceptOffer() }
+        if typed == " ", offer?.completion.spaceAccepts == true { acceptOffer() }
         super.insertText(string, replacementRange: replacementRange)
     }
 
@@ -318,8 +340,9 @@ final class ComposerEditor: NSTextView {
     override func didChangeText() {
         let isUndo = undoManager?.isUndoing == true || undoManager?.isRedoing == true
         let caret = selectedRange()
-        if lastChangeInserted, !isUndo, !hasMarkedText(), caret.length == 0,
-           let completion = CommentTarget.completion(in: string, at: caret.location, agent: agent) { show(completion) }
+        let isTyping = lastChangeInserted && !isUndo
+        typedTo = isTyping ? caret.location : nil
+        if isTyping { offerName() }
         styleWords()
         let typedAt = lastChangeInserted && caret.location > 0 && (string as NSString).character(at: caret.location - 1) == 64
         if typedAt { logOffer() }
@@ -332,12 +355,13 @@ final class ComposerEditor: NSTextView {
         let offered = offer != nil, composing = hasMarkedText()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
             guard let self else { return }
-            Log.write("[comments] typed @ agent=\(agent?.rawValue ?? "none") offered=\(offered) composing=\(composing) shows=\(offer != nil) opacity=\(offerOpacity) went=\(offerWentBy ?? "none") key=\(window?.isKeyWindow == true)")
+            Log.write("[comments] typed @ session=\(session?.address.description ?? "none") offered=\(offered) composing=\(composing) shows=\(offer != nil) opacity=\(offerOpacity) went=\(offerWentBy ?? "none") key=\(window?.isKeyWindow == true)")
         }
     }
 
     /// The caret or a selection anywhere else takes the offer out first, so no selection holds part of it.
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        if !isPlacingOffer, ranges.map(\.rangeValue) != typedTo.map({ [NSRange(location: $0, length: 0)] }) { typedTo = nil }
         guard let offer, !isPlacingOffer, ranges.map(\.rangeValue) != [NSRange(location: offer.range.location, length: 0)] else {
             super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
             typeInPlainWords()

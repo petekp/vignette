@@ -6,7 +6,7 @@ This file continues [Live ink: the hand: the chord and inking](live-ink-inking.m
 
 Owner: `LiveInk.swift` (`activeSurfaces`); `LiveInk+Screens.swift` (`closeEmpty`, `screensChanged`); `LiveInkOverlay.swift`. Tests: none.
 
-One overlay window per screen per Space holds the marks and the pointer field. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks, unless they take presses or hold the note.
+One overlay window per screen per Space holds the marks and the pointer field. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks, unless they take presses, hold the note or still draw a pin on its way to its window (`isHandingOff`).
 
 **States**: `surfaces`, `inking`. Per overlay: `takesInk`, `holdsField`, `keptAboveMenus`, `level` (`raise`, `LiveInkOverlay.swift`: `.screenSaver` while it takes presses, holds the field or is kept above menus, else the resting level), `ignoresMouseEvents = !inking`, `notice`.
 
@@ -31,7 +31,7 @@ One overlay window per screen per Space holds the marks and the pointer field. `
 
 ### Menu hand-off: overMenus and LiveMenus (implicit)
 
-Owner: `LiveInk+Pins.swift` (`placePin`), `LiveInk.swift` (`pinOverMenus`), `LiveMenus.swift` (`close`). Tests: none.
+Owner: `LiveInk+Pins.swift` (`placePin`), `LiveInk+HandOff.swift` (`pinOverMenus`), `LiveMenus.swift` (`close`). Tests: none.
 
 A pin placed over an open menu cannot belong to the menu's window. It stays on the surface until the menu closes, then moves onto its window.
 
@@ -43,11 +43,10 @@ A pin placed over an open menu cannot belong to the menu's window. It stays on t
 |---|---|---|---|
 | inking | a pin is placed over an open menu | pin on the surface | recorded in `overMenus` and `pinsAfterMenus`; the menu wait starts ([live-ink-inking](live-ink-inking.md)) |
 | inking ends during the wait | `stopInking(keepingInkAboveMenus: true)` | surfaces kept above menus | level `.screenSaver` |
-| menus closed or none | `pinOverMenus` | marks on their windows | one turn, `handOff`; level dropped |
+| menus closed or none | `pinOverMenus` | marks on their windows | a hand-off each ([live-ink-pins](live-ink-pins.md)), then the level drops |
 
 **Invariants**
 
-- No frame shows two copies of a mark. Checked by: `LiveMarksLayer.handOff`, nothing tests it.
 - `clear()` empties `overMenus` and the emptied surfaces close, `LiveInk.swift`. Checked by: nothing.
 
 **Late and concurrent answers**
@@ -71,6 +70,7 @@ Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure:
 | `!isOn`, or the stack or the annotator holds the screen, or the note's menu is open | any | no step | Esc goes to the app |
 | the button is down in a press (`pressing`) | Esc | step `cancelPress` | the press places nothing and its area goes; the hold goes on |
 | a pin waits for a menu to close (`pinWaitsForMenu`) | Esc | step `dropWaitingPin` | that pin goes when it has no words; the field and the other pins stay |
+| text is being composed in the field with the keys, the comment's or Reply's (`composing`), and Esc comes without the chord's modifiers (not `escapeKeepsChord`) | Esc | no step | Esc goes to the input method; the one that ends the composition does nothing else |
 | the sessions an `@` in the field lists are up (`sessionListOpen`) | Esc | step `closeSessionList` | the list closes, and the `@` and its words leave the field |
 | note has keys, or note without keys and `justLetGo` | Esc | step `closeField` | the field closes, and its pin goes when it has no words |
 | no note, and listening continues after the release (`listeningAfterRelease`) | Esc | step `closeField` | listening stops and its words go |
@@ -152,11 +152,11 @@ An answer with steps is shown one step group at a time; clicking the target of t
 
 ### LiveListening and the transcriber chain (implicit)
 
-Owner: `LiveListening.swift`; `LiveInk+Listening.swift` (`listen`) (`doneListening`) (`stopListening`); `Microphone.swift`; `AppleTranscriber.swift`. Tests: `ListeningEnd` and `SpokenTurns` only.
+Owner: `LiveListening.swift`; `LiveInk+Listening.swift` (`listen`) (`doneListening`) (`stopListening`); `Microphone.swift`; `AppleTranscriber.swift`. Tests: `ListeningEnd`, `SpokenTurns`, `LiveInkListeningTests`.
 
 Captures speech while the chord is held and a short time after, and turns it into the note's words.
 
-**States**: in `LiveInk`: `listening: LiveListening?` (`LiveInk.swift`), `typedOver`, `spokenTurns`, `heardBeforeNote`, `tailMayOpenNote`, `speechProblem`. In `LiveListening`: `finishing` (one-way), `end: ListeningEnd`, the 0.1 s timer. `Microphone`: engine, `running`, a shared serial queue. `AppleTranscriber`: `request`, `task`, `latest`, `final`, `waiting`, under one lock. States of a listening: none, starting or listening, finishing (delivered or cancelled).
+**States**: in `LiveInk`: `listening: LiveListening?` (`LiveInk.swift`), `typedOver`, `spokenTurns`, `heardBeforeNote`, `tailMayOpenNote`, `speechProblem`, `emptiedByPick` (nil, waiting, listened). In `LiveListening`: `finishing` (one-way), `end: ListeningEnd`, the 0.1 s timer. `Microphone`: engine, `running`, a shared serial queue. `AppleTranscriber`: `request`, `task`, `latest`, `final`, `waiting`, under one lock. States of a listening: none, starting or listening, finishing (delivered or cancelled).
 
 **Transitions**
 
@@ -169,9 +169,12 @@ Captures speech while the chord is held and a short time after, and turns it int
 | listening | first words, chord held, no note or menu | same | `showNoteOnTheVoice`: note by the pointer, no keys |
 | starting, listening | `released()` | same | `end.release(at:)`; ends 0.3 s later |
 | starting, listening | start fails and `!finishing` | none | `failed` → `LiveInk.listening = nil`, `speechProblem = reason` |
-| starting, listening | `finish()` (0.1 s timer says `ListeningEnd.isOver`, or `typedInNote`) | finishing | mic stop queued behind start, `transcriber.finish(timeout: 2)`, then `onFinished` |
+| starting, listening | `finish()` (0.1 s timer says `ListeningEnd.isOver`) | finishing | mic stop queued behind start, `transcriber.finish(timeout: 2)`, then `onFinished` |
 | starting, listening | `cancel()` (from `stopListening`) | finishing, cancelled | mic stop, `transcriber.cancel()` |
+| any but none | `finishForGood()` (`typedInNote`, `endListeningAfterPick`) | finishing | as `finish()`; clears `pressedWhileFinishing` |
 | finishing | `finish()`, `cancel()` | — | ignored, `guard !finishing` |
+| none, finishing | `listenAfterPick`, a turn after `pickedInNote`: same hold and pin, keys held, field empty | starting, or finishing | `listen()`, or `pressedAgain()` while words are finishing |
+| any but none | the field closes, or the picked pin goes, in the hold a pick listened again in | none, or finishing | `endListeningAfterPick` |
 | finishing | `pressedAgain()`, `released()` | finishing | a press sets `pressedWhileFinishing`; `listen()` drops it if no words, else a note's `doneListening` listens again |
 | finishing | transcriber words | — | dropped, `LiveListening.swift` |
 | finishing (finish) | `onFinished`, `LiveInk.listening === listening` | none | `doneListening`: `listening = nil`; no note and no turns → `heardBeforeNote`; words from `tailMayOpenNote`'s tail open it by the pointer; otherwise `heard` gives each pin its words (`spokenTurns`), and `sendSaidPins` runs when `liveInkSendWhenQuiet` (default true), inking is over and every pin in sight, but those in `givenBack`, has only said words |

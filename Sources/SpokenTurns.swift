@@ -13,6 +13,9 @@ struct SpokenTurns: Equatable {
     /// No pin has had the field since listening began, so what was said waits for the first.
     var isEmpty: Bool { turns.isEmpty }
 
+    /// The pins that take what was said.
+    var takers: Set<Mark.ID> { Set(turns.compactMap(\.pin)) }
+
     /// The field went to `pin` at `time`, or, with nil, closed or went to a pin that takes no words. The
     /// first turn takes what was said before it.
     mutating func turn(to pin: Mark.ID?, at time: TimeInterval) {

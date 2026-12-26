@@ -49,12 +49,12 @@ extension PinPopover {
     }
 
     /// A comment's words, in the secondary label colour on a resolved pin, whose comments are done
-    /// with, the tags in the person's own highlighted; and what its delivery says.
+    /// with, the tags that sent the person's own highlighted; and what its delivery says.
     private func rowWords(_ comment: Pin.Comment) -> (text: NSAttributedString, status: String?, note: String?, clock: Bool) {
         let delivery = live.shown[comment.id]
         let resolved = shownState?.resolved != nil
         let text = CommentWords.styled(comment.text, color: resolved ? .secondaryLabelColor : .labelColor, muted: resolved,
-                                       agent: comment.agent ? nil : live.agent)
+                                       session: comment.agent ? nil : delivery?.session)
         return (text, delivery?.words, delivery?.note,
                 delivery?.noteHasClock ?? false)
     }

@@ -175,7 +175,7 @@ final class ToolbarOfferTests: XCTestCase {
         XCTAssertFalse(model.isHandPick(b), "a start Vignette chose, the kept pick included, is not one")
         XCTAssertNil(model.handPick)
         var changes: [AgentAddress?] = []
-        model.onHandPickChanged = { changes.append(model.handPick) }
+        model.onTagSessionChanged = { changes.append(model.handPick) }
         model.pick(b)
         model.pick(a)
         XCTAssertEqual(changes, [b.address, a.address], "picking the session already shown makes it the hand pick")
@@ -184,6 +184,30 @@ final class ToolbarOfferTests: XCTestCase {
         model.begin(replyTo: nil, carryingTarget: true)
         XCTAssertFalse(model.isHandPick(a), "a pick belongs to its own image")
         XCTAssertNil(model.handPick)
+    }
+
+    func testAnAtTagsTheRunningSessionTheBarShowsByTheNameItShows() {
+        let model = AnnotatorToolbar.Model()
+        let a = session("a"), b = session("b"), own = session("own")
+        var tagged: [TagSession?] = []
+        model.onTagSessionChanged = { tagged.append(model.tagSession) }
+        model.begin(replyTo: nil, carryingTarget: false)
+        XCTAssertNil(model.tagSession)
+        model.answered(answer([a, b], complete: true, kept: b))
+        XCTAssertEqual(tagged.last, TagSession(address: b.address, names: ["b"]), "a start Vignette chose counts")
+        model.begin(replyTo: nil, carryingTarget: true)
+        XCTAssertEqual(tagged.last, .some(nil), "the last image's target is not this one's yet")
+        model.answered(answer([a, b], complete: true, kept: b))
+        XCTAssertEqual(tagged.last, TagSession(address: b.address, names: ["b"]))
+        let renamed = AgentDestination(id: "b", name: "c", address: b.address)
+        model.answered(answer([a, renamed], complete: true))
+        XCTAssertEqual(model.tagSession?.names, ["c", "b"])
+        model.pick(AgentDestination(id: "new", name: "new", address: .claudeSession("new"), start: .new(folder: "/tmp")))
+        XCTAssertNil(model.tagSession)
+        model.pick(session("gone"))
+        XCTAssertNil(model.tagSession)
+        model.begin(replyTo: own, carryingTarget: false)
+        XCTAssertEqual(model.tagSession, TagSession(address: own.address))
     }
 
     func testAnImagesUnsentPickIsItsHandPickFromTheOpeningAndOnlyForThatImage() {

@@ -68,11 +68,13 @@ extension LiveNotePopover: AtSearchHost {
         case .onScreen(let client): pick(.responder(client))
         }
         if let place { messageText?.putCaret(at: place) }
+        onPicked?()
     }
 
     func keepTarget(caretAt place: Int) {
         pick(target)
         messageText?.putCaret(at: place)
+        onPicked?()
     }
 
     func returnInMessage() {

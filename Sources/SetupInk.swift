@@ -28,8 +28,7 @@ struct LiveInkPage: View {
             .padding(.top, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onAppear { held.start() }
-        .onDisappear { held.stop() }
+        .whileShown { held.start() } stop: { held.stop() }
     }
 
     /// The chord's keys, lit while the person holds them.

@@ -27,6 +27,7 @@ extension LiveInk {
         if let note {
             if let mark, notePlace?.anchor != mark.id {
                 let byThePointer = noteHangsAtPointer
+                fieldLeavesPin()
                 hang(note, from: mark, at: first, takingKeys: takingKeys)
                 showWords(of: mark.id, in: note, keeping: byThePointer)
                 learnWindow(under: mark, for: note)
@@ -73,6 +74,7 @@ extension LiveInk {
         panel.onTargetsOpening = { [weak self] in self?.chord?.cutShort() }
         panel.onEscape = { [weak self] in self?.escape() }
         panel.onTyped = { [weak self] in self?.typedInNote() }
+        panel.onPicked = { [weak self] in self?.pickedInNote() }
         panel.onListShown = { [weak self] list in self?.notePlace?.anchor.map { self?.veil.takeIn(list, for: $0) } }
         note = panel
         hang(panel, from: mark, at: first, takingKeys: takingKeys)
@@ -163,6 +165,7 @@ extension LiveInk {
     /// The note is no longer this one's to place: it was asked in, and hands over or fades where it is.
     func letGoOfNotePanel() {
         if let pin = notePlace?.anchor { veil.lift(from: [pin], because: "the field closed") }
+        endListeningAfterPick()
         note = nil
         notePlace = nil
         hangNote()

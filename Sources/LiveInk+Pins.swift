@@ -151,9 +151,8 @@ extension LiveInk {
             pinsAfterMenus[id] = target?.id
         }
         if let target, !isOverMenu {
-            // The area was drawn on the screen's surface. In one turn, so no frame shows two of it.
-            if isDrawn { surfaces.forEach { $0.overlay.marks.handOff([id]) } }
-            windows.pin(mark, to: target)
+            // The area was drawn on the screen's surface.
+            if isDrawn { handOff([(mark, target)]) } else { windows.pin(mark, to: target) }
         } else if let home = home(of: mark, among: among) {
             add(mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle)
         }

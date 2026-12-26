@@ -40,12 +40,13 @@ struct InkDemoMasthead: View {
         .accessibilityValue("A pointer pins three comments on a rough sketch of a whale in a browser, and the drawing answers each: "
             + "stars fill the sketch in, its small tail grows into full flukes, and rows of waves roll out along the bottom.")
         .accessibilityAddTraits(.isHeader)
-        .onAppear {
+        .whileShown {
             player.agent = agent
             player.play()
+        } stop: {
+            player.stop()
         }
         .onChange(of: agent) { player.agent = agent }
-        .onDisappear { player.stop() }
         .onChange(of: settings.motionScale) { player.refreshPlaying() }
         .onChange(of: settings.reduceMotion) { player.refreshPlaying() }
         .onChange(of: settings.data.liveInkChordChoice) { player.placeKeys() }

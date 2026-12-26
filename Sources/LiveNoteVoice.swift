@@ -80,7 +80,7 @@ final class NoteVoice: NSObject {
     private let layout = NoteWordsLayout()
     /// The field editor's caret colour, hidden while the waveform stands in for it.
     private var hiddenCaret: (editor: NSTextView, colour: NSColor)?
-    /// The words were last drawn by the field editor, rather than the field's cell.
+    /// The field editor has the words, rather than the field's cell.
     private var inEditor = false
     /// The words' height changed, so the note springs to it.
     var onResize: (() -> Void)?
@@ -120,6 +120,7 @@ final class NoteVoice: NSObject {
     func yield() {
         listening = false
         ending = true
+        inEditor = content?.field.currentEditor() != nil
         letters.showAll(at: CACurrentMediaTime())
         layout.set(content?.field.currentEditor()?.string ?? content?.field.stringValue ?? letters.text)
     }
@@ -127,8 +128,10 @@ final class NoteVoice: NSObject {
     /// Stops at once, with the words as they are, all shown.
     func cancel() { stop() }
 
-    @objc private func tick(_ link: CADisplayLink) {
-        let now = CACurrentMediaTime()
+    @objc private func tick(_ link: CADisplayLink) { step(to: CACurrentMediaTime()) }
+
+    /// Draws one refresh, at `now`.
+    func step(to now: CFTimeInterval) {
         let seconds = lastTick.map { min(now - $0, 0.1) } ?? 0
         lastTick = now
         let motion = Settings.shared.motionScale
@@ -158,15 +161,16 @@ final class NoteVoice: NSObject {
     private func paint(_ field: NSTextField, at now: TimeInterval, motion: Double) {
         let text = letters.text
         let colours = colourRanges(of: text, at: now, motion: motion)
-        if let editor = field.currentEditor() as? NSTextView, let manager = editor.layoutManager {
+        if let editor = field.currentEditor() as? NSTextView {
+            guard let manager = layoutManager(of: editor) else { return }
             if !inEditor {
                 inEditor = true
                 editor.string = text
                 editor.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
             }
-            let whole = NSRange(location: 0, length: (editor.string as NSString).length)
-            manager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: whole)
-            for (range, colour) in colours where NSMaxRange(range) <= whole.length {
+            clearColours(in: editor, manager)
+            let length = (editor.string as NSString).length
+            for (range, colour) in colours where NSMaxRange(range) <= length && NSIntersectionRange(range, editor.markedRange()).length == 0 {
                 manager.addTemporaryAttribute(.foregroundColor, value: colour, forCharacterRange: range)
             }
         } else {
@@ -174,6 +178,23 @@ final class NoteVoice: NSObject {
             let words = NSMutableAttributedString(string: text, attributes: [.font: NoteLayout.font, .foregroundColor: NSColor.labelColor])
             for (range, colour) in colours { words.addAttribute(.foregroundColor, value: colour, range: range) }
             field.attributedStringValue = words
+        }
+    }
+
+    /// Nil while text is composed in an editor that uses TextKit 2: reading its layout manager moves it to
+    /// TextKit 1, which ends the composition.
+    private func layoutManager(of editor: NSTextView) -> NSLayoutManager? {
+        let readingEndsComposition = editor.hasMarkedText() && editor.textLayoutManager != nil
+        return readingEndsComposition ? nil : editor.layoutManager
+    }
+
+    /// Text being composed keeps the look its input method gave it.
+    private func clearColours(in editor: NSTextView, _ manager: NSLayoutManager) {
+        let length = (editor.string as NSString).length
+        let marked = editor.hasMarkedText() ? editor.markedRange() : NSRange(location: length, length: 0)
+        let after = NSMaxRange(marked)
+        for range in [NSRange(location: 0, length: marked.location), NSRange(location: after, length: length - after)] {
+            manager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
         }
     }
 
@@ -214,8 +235,8 @@ final class NoteVoice: NSObject {
     private func stop() {
         link?.invalidate()
         link = nil
-        if let content, let editor = content.field.currentEditor() as? NSTextView, let manager = editor.layoutManager {
-            manager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: (editor.string as NSString).length))
+        if let editor = content?.field.currentEditor() as? NSTextView {
+            if let manager = layoutManager(of: editor) { clearColours(in: editor, manager) }
         } else if let content {
             content.field.stringValue = content.field.stringValue
         }

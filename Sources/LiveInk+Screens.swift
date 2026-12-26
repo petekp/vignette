@@ -3,6 +3,9 @@ import AppKit
 // MARK: Spaces and screens
 
 extension LiveInk {
+    /// The surfaces on the Space the person sees. A surface on another Space keeps its marks out of sight.
+    var surfacesInSight: [Surface] { surfaces.filter(\.overlay.isOnActiveSpace) }
+
     /// Inking stops, since its surfaces are on the Space just left.
     func spaceChanged() {
         veil.lift(because: "the Space changed")
@@ -111,11 +114,12 @@ extension LiveInk {
         Log.write("[live-ink] moved \(moves.count) onto the screen")
     }
 
-    /// A surface with no marks closes, unless it takes presses or holds the note, so an idle live ink puts no
-    /// full-screen window over every app.
+    /// A surface with no marks closes, unless it takes presses, holds the note or still draws a pin it is
+    /// handing off, so an idle live ink puts no full-screen window over every app.
     func closeEmpty(fade: TimeInterval) {
         let empty = surfaces.filter { surface in
             surface.marks.isEmpty && !inking.contains { $0 === surface } && !surface.overlay.marks.holdsNote
+                && !surface.overlay.marks.isHandingOff
         }
         empty.forEach { $0.overlay.close(after: fade) }
         surfaces.removeAll { surface in empty.contains { $0 === surface } }

@@ -59,4 +59,19 @@ enum AudioFeed {
 /// The one place that picks the speech engine, so another engine replaces Apple's here.
 enum SpeechEngine {
     static func make() -> Transcriber? { AppleTranscriber() }
+
+    /// What a hold's speech goes through, or why it cannot listen. Nil with speech off in Settings.
+    @MainActor
+    static func forHold() -> Result<Transcriber, TranscriberFailure>? {
+        guard Settings.shared.data.liveInkSpeech else { return nil }
+        guard SpeechPermission.granted else {
+            return .failure(TranscriberFailure(reason: LiveInk.speechNotice,
+                                               detail: "not listening: the microphone or speech recognition is not allowed"))
+        }
+        guard let transcriber = make() else {
+            return .failure(TranscriberFailure(reason: AppleTranscriber.noModel,
+                                               detail: "error no recognizer for \(Locale.current.identifier)"))
+        }
+        return .success(transcriber)
+    }
 }

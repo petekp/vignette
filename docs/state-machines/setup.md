@@ -39,7 +39,7 @@ A test launch asks only when the file says `unasked`. Setting the file back to `
 | window up, `introducing` | `windowShouldClose` | unchanged | returns false: a second close during the intro is ignored |
 | window up | `windowShouldClose`, menu bar icon visible | `introducing = true` | returns false; `MenuBarIntro.play` closes the window later |
 | window up | `windowShouldClose`, no icon | closes | `introduceMenuBar` returned false |
-| window up | `windowWillClose` | `model = nil`, `window = nil` next turn | `inkPlayer.stop()`, `record` |
+| window up | `windowWillClose` | `model = nil`, `window = nil` next turn | `inkPlayer.stop()`, `applyLiveInkChoice()`, `record` |
 | closed | `granted()` or `folderAnswered(_)` from `SetupModel.look` | — | log line only; `comeBack` guards `model != nil` |
 
 `record(_:)`, per close:
@@ -57,7 +57,7 @@ What a normal close leaves, by the page the window was on:
 | liveInk, liveInkSetup | done | true | `unasked` unless the agents page was visited | none |
 | agents | done | true if visited | `off` | chosen agents not yet installed |
 
-On a quit, none of this is written. `liveInk` was already written when Use Live Ink or Not Now was pressed (`SetupWindow.swift`, `SetupModel.useLiveInk`).
+On a quit, none of this is written. `liveInk` is written all the same: `windowWillClose` applies an answer still waiting for its slide (`SetupModel.applyLiveInkChoice`).
 
 **Invariants**
 
@@ -84,17 +84,19 @@ The pages of setup and the flags that decide what `record` writes. The window's 
 - `usesLiveInk`: Use Live Ink was pressed. It brings in `liveInkSetup`.
 - `seen: SetupConditions`, the last look. `agents`, refreshed only on `callbacks.changes`. `chosen: Set<URL>`, the agent switches.
 - Flags for `record`: `sawLiveInk`, `sawAgents`, `launchAtLogin` against `launchAtLoginAtOpen`.
-- `forward` only sets the slide direction.
+- `forward` only sets the slide direction. It, `page` and `usesLiveInk` are not published. `turned` tells `SetupView`, the window's content, that the page changed.
+- `liveInkChoice`: the live ink page's answer until it is written, and `stillAt`, when the last slide ends. `whenStill` runs its work then, or later if another slide began.
+- `SetupPager` holds a view for every page the scope can have. `SetupHost.isUp` is true for the page setup is on alone, which takes presses and key equivalents and which VoiceOver sees. `SetupPageState.isShown` is true for a page sliding out too: `whileShown` starts what a page runs as it comes in, and stops it once the page is out and nothing slides, when the window closes, or with motion off at once.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| welcome | Continue, folder `.ask` with a protected area | shortcut | `askFolder()` first |
-| shortcut | Continue | liveInk | `sawLiveInk = true`, `responders.look()` |
-| liveInk | Use Live Ink | liveInkSetup | `usesLiveInk = true`; `choseLiveInk(true)` writes `liveInk = true` now |
-| liveInk | Not Now, not last page | agents | `usesLiveInk = false`; `liveInk = false` written now |
-| liveInk | Not Now, last page (no agents, or scope `.liveInk`) | window closes | `done()` |
+| welcome | Continue, folder `.ask` with a protected area | shortcut | `askFolder()` once the page has slid in, if the folder is still `.ask` |
+| shortcut | Continue | liveInk | `sawLiveInk = true`; `responders.look()` once the page has slid in |
+| liveInk | Use Live Ink | liveInkSetup | `usesLiveInk = true`; `choseLiveInk(true)` writes `liveInk = true` once the page has slid in, or as the window closes |
+| liveInk | Not Now, not last page | agents | `usesLiveInk = false`; `liveInk = false` written once the page has slid in, or as the window closes |
+| liveInk | Not Now, last page (no agents, or scope `.liveInk`) | window closes | `liveInk = false` written, `done()` |
 | liveInkSetup | Continue | agents, or close | `sawAgents = true` on reaching agents |
 | agents | Done | close | `done()` |
 | any | Back | previous page | — |
@@ -131,7 +133,7 @@ A value type that picks the line the shortcut page's picture says as the person 
 | first hold | `hold(rowReady:)` | `counted.step = 0` | — |
 | later holds | `hold(rowReady:)` | moves on only while `rowReady && line != nil` | — |
 | any | `reveal()` (editor closed, or one turn after a hold with no editor open) | `shown` = `counted` | at the bye line, a 1.2 s timer calls `moveOn` if `saysBye` and `rowReady()` still hold |
-| any | `leftPage()` | "Bye." turns back into the greeting | — |
+| any | `leftPage()` (the shortcut page has slid out, or is come back to) | "Bye." turns back into the greeting | — |
 | any | `shortcutChanged()` (`SetupWindow.swift`) | `proven` cleared in `counted` and `shown`; `step` and `holds` stay | — |
 
 **Invariants**
@@ -224,7 +226,7 @@ A grant is left to each window's own poll: `SetupModel.look` 0.5 s, `SettingsVie
 
 ### ShortcutRecorderView (implicit)
 
-Owner: `SettingsWindow.swift`. Tests: none.
+Owner: `SettingsShortcutRecorder.swift`. Tests: none.
 
 The control that records a key combination for the shortcut. Mouse, key and window events drive it.
 

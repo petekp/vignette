@@ -8,7 +8,7 @@ comment field. The rest of live ink's rules, and which file owns which part, are
 - With a drag it comes in as the area is drawn, and the opening is the area, following each step. With a click
   it comes in as the pin blooms, and the opening is a circle round the pin. A further pin brings a new veil in
   while the one before it fades, so there is one opening, at the newest place (`LiveInk.showVeil`).
-- It lifts at the first letter typed or the first word heard, since the page must be readable while the person
+- It lifts at the first letter typed or composed, or the first word heard, since the page must be readable while the person
   writes. It also lifts when the field closes, goes to another pin or is sent, when its pin goes, when the pin's window
   moves, resizes, minimises or leaves the screen, and on another Space. An answer's first words, or why an ask
   failed, lift it, since a reply on a window is under it. Words that stream in later and the stops of a tour do not

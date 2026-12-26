@@ -147,21 +147,42 @@ extension AnnotatorToolbar {
 
         var onOfferChanged: ((ToolbarOffer) -> Void)?
         private var reportedOffer = ToolbarOffer.copy
-        var onHandPickChanged: (() -> Void)?
+        /// The session an `@` in a comment tags changed: the hand pick, or `tagSession`.
+        var onTagSessionChanged: (() -> Void)?
         private var reportedHandPick: AgentAddress?
+        /// The running session the bar shows, with the names it has shown it by on this image, which an
+        /// `@` on a draft pin tags. Nil with none, for one Vignette would start or that has ended, and
+        /// while the target is the image before's. While the bar offers Reply it is the card's session,
+        /// listed yet or not. It is kept, since the popover reads it on every key.
+        private(set) var tagSession: TagSession?
         /// The sessions on offer changed, or the target, or the image they are for.
         var onSessionsChanged: (() -> Void)?
 
         private func reportOffer() {
             onSessionsChanged?()
-            if handPick != reportedHandPick {
-                reportedHandPick = handPick
-                onHandPickChanged?()
-            }
             let offer = self.offer
+            let tagSession = tagSession(in: offer)
+            if handPick != reportedHandPick || tagSession != self.tagSession {
+                reportedHandPick = handPick
+                self.tagSession = tagSession
+                onTagSessionChanged?()
+            }
             guard offer != reportedOffer else { return }
             reportedOffer = offer
             onOfferChanged?(offer)
+        }
+
+        private func tagSession(in offer: ToolbarOffer) -> TagSession? {
+            switch offer {
+            case .copy, .choose: return nil
+            case .reply(let own): return TagSession(address: own.address)
+            case .send(let target):
+                let isRunning = CommentTarget.first(of: [target.address], running: listing.list) != nil
+                guard isRunning, target.start == nil, !carried else { return nil }
+                let earlier = tagSession.flatMap { $0.address == target.address ? $0.names : nil } ?? []
+                let name = TagSession.name(from: targetRow(for: target).title)
+                return TagSession(address: target.address, names: name.map { [$0] } ?? []).keeping(earlier)
+            }
         }
 
         /// A new image: nothing listed yet, and nothing picked. `carryingTarget`, when the bar is
@@ -179,7 +200,7 @@ extension AnnotatorToolbar {
             listed = false
             picked = false
             carried = carryingTarget && target != nil && unsentPick == nil
-            guard !carried else { return }
+            guard !carried else { return reportOffer() }
             listing = .nothingListed
             target = nil
         }

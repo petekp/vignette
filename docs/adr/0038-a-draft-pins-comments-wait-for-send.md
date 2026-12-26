@@ -3,7 +3,9 @@
 Status: accepted, 2026-12-14. Pete chose this design ("Agent's pins, plus @ to send"), and on
 2026-12-15 a placeholder that names the tag in place of a Draft mark. On 2026-12-15 the check for
 which comments Send leaves out changed from comparing times to comparing words. It
-supersedes the part of ADR 0035 that sends every comment as it is posted.
+supersedes the part of ADR 0035 that sends every comment as it is posted. ADR 0046 supersedes two of
+its rules: which session a tag means on a draft pin, and that a tagged comment takes the pin's other
+drafts with it.
 
 ADR 0035 sent every comment to a session as the person posted it. Pinning a screenshot of their
 own, the person often writes several comments before they mean any of them to go: a list of

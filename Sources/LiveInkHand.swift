@@ -464,17 +464,6 @@ final class InkMarkLayer: CALayer, GelLayer {
         GelDrawable.show([drawable], drawnBy: commands)
     }
 
-    /// Draws a short line once, out of sight, so the first gel a person sees does not wait for Metal
-    /// to set itself up.
-    static func warmUp(scale: CGFloat) {
-        let layer = InkMarkLayer(scale: scale)
-        let line = InkHand.Stroke(points: [CGPoint(x: 0, y: 0), CGPoint(x: 30, y: 4), CGPoint(x: 60, y: 0)], widths: [1, 1, 1])
-        layer.showPen(line, settled: 0, markStyle: Settings.shared.data.ui.markStyle)
-        guard let commands = InkGel.metal?.queue.makeCommandBuffer(),
-              layer.encode(at: CACurrentMediaTime(), time: InkClock.shared.time, into: commands) != nil else { return }
-        commands.commit()
-    }
-
     /// A copy in `markStyle`'s person colour, as the done state's green.
     func twin(in markStyle: MarkStyle) -> InkMarkLayer {
         let twin = InkMarkLayer(scale: contentsScale)
@@ -635,7 +624,12 @@ final class InkMarkLayer: CALayer, GelLayer {
     var readsScreen: Bool { true }
     var keepsDrifting: Bool { false }
 
+    /// Keeps the picture it last drew and draws no other, for what it lies on to move without waiting
+    /// for the gel.
+    var isHeld = false
+
     var isVisible: Bool {
+        guard !isHeld else { return false }
         var layer: CALayer? = self
         while let current = layer {
             if current.isHidden || current.opacity <= 0 { return false }

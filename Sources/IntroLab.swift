@@ -51,13 +51,13 @@ final class IntroLabController: NSObject, NSWindowDelegate {
     /// closing apply nothing: no settings, no plugins, no login item.
     private func standIn() -> NSWindow {
         let setup = SetupModel(callbacks: .init(), start: .shortcut)
-        let win = NSWindow(contentViewController: NSHostingController(rootView: SetupView(model: setup)))
-        win.styleMask = [.titled, .closable, .fullSizeContentView]
+        let view = SetupView(model: setup)
+        let win = NSWindow(contentRect: view.frame, styleMask: SetupView.windowStyle, backing: .buffered, defer: false)
+        win.contentView = view
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
         win.title = "Intro Lab stand-in"
         win.isReleasedWhenClosed = false
-        win.setContentSize(NSSize(width: SetupView.width, height: SetupView.height))
         win.center()
         setup.done = { [weak self, weak win] in
             guard let self, let win, !self.play(win) else { return }

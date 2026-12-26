@@ -68,8 +68,8 @@ rest of live ink's rules, and which file owns which part, are in `docs/live-ink.
   they reach the field. A press on a row picks it, and one anywhere else on the list does nothing; neither places a pin
   (`LiveNotePopover.pressList`). With a chord that has Shift in it, or a layout whose `@` needs ⌥, no `@` can be typed until
   both keys are up.
-- A key typed in the field ends listening for the rest of the hold, unless a pin is placed or opened after it. The next
-  hold listens again, and fills a comment left without words (`docs/live-ink-note.md`).
+- A key typed in the field, or text composed there, ends listening for the rest of the hold, unless a pin is placed or opened after it, or an `@`
+  picks a session and leaves the field without words. The next hold listens again, and fills a comment left without words (`docs/live-ink-note.md`).
 - Down opens the list of targets, which needs the pointer, so it ends the hold as a shortcut's key does
   (`ModifierChord.cutShort`).
 - With ⌃⇧ or ⌥⇧ no capital can be typed until both are up, since Shift is taken off. With ⌃⌘ or ⌥⌘, ⌘Return

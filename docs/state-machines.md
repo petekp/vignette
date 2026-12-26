@@ -147,6 +147,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | LivePinPress, one press on the live screen | `LivePinPress`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | LiveVeil, the dimming round the pin being placed | `LiveVeil`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | LivePins, the unsent and sent pins and the field's | `LivePins`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
+| PinHandOff, a pin going from a surface to its window | `LiveInk`, `LiveMarksLayer` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | LiveInkTap | `LiveInkTap` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | Overlay surfaces | `LiveInk`, `LiveInkOverlay` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |
 | Menu hand-off: overMenus and LiveMenus | `LiveInk`, `LiveMenus` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |

@@ -29,6 +29,97 @@ final class LiveNoteReturnTests: XCTestCase {
         return try XCTUnwrap(NSEvent(cgEvent: event))
     }
 
+    func testEscTakesBackAComposedWordBeforeItClosesTheComment() throws {
+        let note = LiveNotePopover(at: PopoverPlace(at: .zero, edge: .below, body: .zero, foot: .zero))
+        let window = KeyWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
+        window.contentView = note.content
+        XCTAssertTrue(window.makeFirstResponder(note.content.field))
+        note.setSessions(.init(destinations: [], complete: true, fresh: true))
+        var escapes = 0
+        note.onEscape = { escapes += 1 }
+        func take(_ key: NSEvent) {
+            note.content.field.currentEditor()?.inputContext?.activate()
+            note.take(key)
+        }
+        let text = try XCTUnwrap(note.messageText), escape = #selector(NSResponder.cancelOperation(_:))
+
+        text.insertText("make ", replacementRange: NSRange(location: NSNotFound, length: 0))
+        text.setMarkedText("に", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertFalse(note.readComposing())
+        XCTAssertTrue(note.control(note.content.field, textView: text, doCommandBy: escape))
+        XCTAssertEqual(note.content.field.stringValue, "make ")
+        XCTAssertFalse(note.isComposing)
+        XCTAssertEqual(escapes, 0)
+        XCTAssertTrue(note.readComposing())
+        XCTAssertTrue(note.control(note.content.field, textView: text, doCommandBy: escape))
+        XCTAssertEqual(escapes, 1)
+
+        let accent = try key(14, .maskAlternate)
+        try XCTSkipUnless(accent.characters?.isEmpty == true, "this keyboard layout has no dead key on Option-E")
+        for start in ["", "@"] {
+            text.insertText(start, replacementRange: NSRange(location: 0, length: (text.string as NSString).length))
+            take(accent)
+            XCTAssertTrue(note.isComposing)
+            XCTAssertFalse(note.readComposing())
+            take(try key(53))
+            XCTAssertEqual(note.content.field.stringValue, start + "´")
+            XCTAssertEqual(escapes, 1)
+            XCTAssertTrue(note.readComposing())
+        }
+        text.insertText("", replacementRange: NSRange(location: 0, length: 2))
+        take(try key(53))
+        XCTAssertEqual(escapes, 2)
+    }
+
+    private func press(_ key: NSEvent, in note: LiveNotePopover) {
+        note.content.field.currentEditor()?.inputContext?.activate()
+        note.take(key)
+    }
+
+    private func noteSearching(for words: String) throws -> (note: LiveNotePopover, window: NSWindow) {
+        let note = LiveNotePopover(at: PopoverPlace(at: .zero, edge: .below, body: .zero, foot: .zero))
+        let window = KeyWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
+        window.contentView = note.content
+        XCTAssertTrue(window.makeFirstResponder(note.content.field))
+        note.setSessions(.init(destinations: [AgentDestination(id: "i", name: "Inbox", detail: "/Users/p/Code/vignette", address: .claudeSession("i"),
+                                                               lastUsed: Date(timeIntervalSince1970: 0))], complete: true, fresh: true))
+        for letter in "@" + words {
+            press(try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                characters: String(letter), charactersIgnoringModifiers: String(letter), isARepeat: false, keyCode: 0)), in: note)
+        }
+        XCTAssertNotNil(note.search.open)
+        return (note, window)
+    }
+
+    func testEscHeldDownAsItEndsAComposedWordKeepsTheListOpen() throws {
+        let (note, window) = try noteSearching(for: "in")
+        defer { window.contentView = nil }
+        var escapes = 0
+        note.onEscape = { escapes += 1 }
+        let text = try XCTUnwrap(note.messageText)
+        text.setMarkedText("に", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertFalse(note.readComposing())
+        XCTAssertTrue(note.control(note.content.field, textView: text, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
+        XCTAssertTrue(note.readComposing())
+        XCTAssertNotNil(note.search.open)
+        press(try key(53, isRepeat: true), in: note)
+        XCTAssertNotNil(note.search.open)
+        XCTAssertEqual(note.content.field.stringValue, "@in")
+        press(try key(53), in: note)
+        XCTAssertNil(note.search.open)
+        XCTAssertEqual(note.content.field.stringValue, "")
+        XCTAssertEqual(escapes, 0)
+    }
+
+    func testInlinePredictionsStayOffAfterASearch() throws {
+        let (note, window) = try noteSearching(for: "in")
+        defer { window.contentView = nil }
+        note.search.cancel()
+        XCTAssertNil(note.search.open)
+        XCTAssertEqual(note.messageText?.inlinePredictionType, .no)
+    }
+
     func testKeysThatWaitedAreTypedInTheNoteAsIfJustPressed() throws {
         let note = LiveNotePopover(at: PopoverPlace(at: .zero, edge: .below, body: .zero, foot: .zero))
         let window = KeyWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
