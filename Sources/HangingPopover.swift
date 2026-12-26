@@ -107,6 +107,7 @@ final class HangingPopover {
     private func show(from start: CGFloat? = nil) -> Bool {
         guard let host, let edge, host.window?.isVisible == true else { return false }
         popover.show(relativeTo: rect, of: host, preferredEdge: edge.rectEdge(flipped: host.isFlipped))
+        window?.passOverInWindowScreenshots()
         window?.alphaValue = start ?? alpha
         window?.ignoresMouseEvents = ignoresPointer
         return true
@@ -116,6 +117,7 @@ final class HangingPopover {
     private func showAgain() {
         guard let host, let edge else { return }
         popover.show(relativeTo: rect, of: host, preferredEdge: edge.rectEdge(flipped: host.isFlipped))
+        window?.passOverInWindowScreenshots()
         window?.ignoresMouseEvents = ignoresPointer
     }
 

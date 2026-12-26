@@ -57,6 +57,7 @@ final class LiveDismissButton: NSPanel {
         view.layer?.addSublayer(disc)
 
         place(at: corner)
+        passOverInWindowScreenshots()
         alphaValue = 0
         reply.carry(self)
         orderFrontRegardless()

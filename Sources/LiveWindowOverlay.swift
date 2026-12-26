@@ -28,6 +28,7 @@ final class WindowOverlay: NSPanel {
         contentView = content
         content.layer?.addSublayer(marks)
         marks.host = content
+        passOverInWindowScreenshots()
     }
 
     override var canBecomeKey: Bool { false }
