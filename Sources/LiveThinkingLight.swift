@@ -97,7 +97,7 @@ final class ThinkingBand: CALayer {
     /// a loop past its start (`InkHand.even(for:markStyle:feel:)`).
     private static func oneTurn(of path: CGPath) -> (points: [CGPoint], length: CGFloat)? {
         var points: [CGPoint] = []
-        path.flattened(threshold: 0.5).applyWithBlock { element in
+        path.flattened(threshold: 0.05).applyWithBlock { element in
             switch element.pointee.type {
             case .moveToPoint, .addLineToPoint: points.append(element.pointee.points[0])
             default: break
