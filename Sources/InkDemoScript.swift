@@ -77,10 +77,11 @@ enum InkDemoScript {
 
     /// Drawn from its bottom right corner to its top left, so its pin is at the top left and its field
     /// has room above the sketch.
-    static let sketchArea = Place.area(from: CGPoint(x: 814, y: 622), to: CGPoint(x: 308, y: 342))
-    static let tailPin = CGPoint(x: 812, y: 584)
-    /// The waves roll out from this pin's column, placed so its field fits right of it.
-    static let wavesPin = CGPoint(x: 580, y: 720)
+    static let sketchArea = Place.area(from: CGPoint(x: 618, y: 632), to: CGPoint(x: 88, y: 340))
+    /// On the small tail, near enough the page's left that its field fits right of it, clear of the whale.
+    static let tailPin = CGPoint(x: 588, y: 584)
+    /// The waves roll out from this pin's column, under the tail, so its field fits right of it and clear of the flukes.
+    static let wavesPin = CGPoint(x: 575, y: 720)
 
     static let comments = [
         Comment(place: sketchArea, words: "fill this in with stars", changing: 2.6),
@@ -88,8 +89,8 @@ enum InkDemoScript {
         Comment(place: .point(wavesPin), words: "add waves down here", changing: 2.2),
     ]
 
-    /// Where the pointer waits between comments, low on the window's right.
-    static let rest = CGPoint(x: 1040, y: 700)
+    /// Where the pointer waits between comments, high on the page's right, clear of the fields and the waves.
+    static let rest = CGPoint(x: 1040, y: 380)
     /// The sketch before the first comment.
     static let intro: TimeInterval = 1.5
     /// The drawing dithers back to the sketch over this, after the last comment.

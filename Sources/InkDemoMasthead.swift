@@ -28,6 +28,9 @@ struct InkDemoMasthead: View {
                 .frame(width: Self.screen.width, height: Self.screen.height)
                 .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
                 .offset(x: Self.screen.minX, y: Self.screen.minY)
+            InkDemoKeysCanvas(view: player.keysView)
+                .frame(width: Self.screen.width, height: Self.glowRoom)
+                .offset(x: Self.screen.minX, y: Self.screen.maxY)
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
         .allowsHitTesting(false)

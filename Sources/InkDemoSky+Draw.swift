@@ -15,7 +15,7 @@ extension InkDemoSky {
 
         // Step 1: stars sweep over the sketch from the snout to the tail, and its lines go where they pass.
         let reach = p0 * 1.18
-        func passed(_ i: Int, _ j: Int) -> Bool { reach > (desk(i, j).x - 320) / 520 + 0.12 * InkDemoGlyphs.dither(i, j) }
+        func passed(_ i: Int, _ j: Int) -> Bool { reach > (desk(i, j).x - 100) / 520 + 0.12 * InkDemoGlyphs.dither(i, j) }
         // Step 2: the small tail grows a little past full size and settles.
         let tail = InkDemoWhale.smallTail + (1 - InkDemoWhale.smallTail) * InkDemoScript.back(p1, overshoot: 1.4)
         let whale = filled ? whaleCells(flukes: tail) : nil

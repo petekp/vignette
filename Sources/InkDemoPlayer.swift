@@ -10,6 +10,7 @@ final class InkDemoPlayer: ObservableObject {
     @Published private(set) var playing = false
 
     let stage = SetupInkStage()
+    let keysView = InkDemoKeysView()
     /// Screen points per desktop point.
     let scale: CGFloat
     private let picture: InkDemoPicture
@@ -58,7 +59,7 @@ final class InkDemoPlayer: ObservableObject {
         veil.place(size: screen, corner: InkDemoMasthead.cornerRadius, menuBar: InkDemoDesktop.menuBarHeight * scale)
         stage.layer?.addSublayer(field.layer)
         stage.layer?.addSublayer(pointer)
-        stage.layer?.addSublayer(keys.layer)
+        keysView.layer?.addSublayer(keys.layer)
         placeKeys()
         picture.showStill()
         stage.movedToWindow = { [weak self] in self?.refreshPlaying() }
@@ -155,15 +156,12 @@ final class InkDemoPlayer: ObservableObject {
         }
     }
 
-    /// The keys' gap from the browser window's left and bottom edges.
-    private static let keysInset: CGFloat = 8
+    /// The keys' gap below the screen.
+    static let keysGap: CGFloat = 4
 
-    /// Puts the person's chord on the keys, in the browser window's bottom left corner.
+    /// Puts the person's chord on the keys, centred under the screen.
     func placeKeys() {
-        let window = InkDemoDesktop.window, height = InkDemoDesktop.size.height
-        let bottom = ((height - window.maxY) * scale + Self.keysInset).rounded()
-        let corner = CGPoint(x: (window.minX * scale + Self.keysInset).rounded(), y: (height * scale).rounded() - bottom)
-        keys.place(glyphs: Settings.shared.data.liveInkChordChoice.keys.map(\.glyph), bottomLeft: corner)
+        keys.place(glyphs: Settings.shared.data.liveInkChordChoice.keys.map(\.glyph), across: InkDemoDesktop.size.width * scale, top: Self.keysGap)
     }
 
     private func screen(_ desk: CGPoint) -> CGPoint { CGPoint(x: desk.x * scale, y: desk.y * scale) }
@@ -283,12 +281,12 @@ final class InkDemoPlayer: ObservableObject {
             case .above: CGPoint(x: at.midX - size.width / 2, y: at.minY - arrow - size.height)
             case .below: CGPoint(x: at.midX - size.width / 2, y: at.maxY + arrow)
             }
-            if edge == .right || edge == .left {
-                origin.y = min(max(origin.y, room.minY), room.maxY - size.height)
-            } else {
-                origin.x = min(max(origin.x, room.minX), room.maxX - size.width)
-            }
             origin = CGPoint(x: origin.x.rounded(), y: origin.y.rounded())
+            if edge == .right || edge == .left {
+                origin.y = min(max(origin.y, room.minY.rounded(.up)), (room.maxY - size.height).rounded(.down))
+            } else {
+                origin.x = min(max(origin.x, room.minX.rounded(.up)), (room.maxX - size.width).rounded(.down))
+            }
             return FieldPlace(frame: CGRect(origin: origin, size: size), edge: edge,
                               tip: edge == .right || edge == .left ? at.midY - origin.y : at.midX - origin.x)
         }

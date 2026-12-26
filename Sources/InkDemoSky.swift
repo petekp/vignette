@@ -61,7 +61,7 @@ struct InkDemoSky: Sendable {
         let corners = [snout, whale.at(0.1, 1), whale.at(0.32, 1), whale.at(0.56, 1), whale.at(0.66, 1.28), whale.at(0.8, 1), end,
                        whale.fluke([21 * s, 64 * s]), whale.fluke([30 * s, 0]), whale.fluke([21 * s, -64 * s]), end,
                        whale.at(0.8, -1), whale.at(0.55, -1), whale.at(0.3, -1), whale.at(0.1, -1), snout]
-        let fin = [whale.at(0.34, -1), DeskPoint(600, 574)]
+        let fin = [whale.at(0.34, -1), DeskPoint(380, 574)]
         var lines = [UInt8](repeating: 0, count: width * height)
         let w = width, h = height
         for path in [corners, fin] {

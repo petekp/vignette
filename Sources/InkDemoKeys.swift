@@ -1,8 +1,10 @@
 import AppKit
+import SwiftUI
 
-/// The demo's chord keys and Return, in the browser window's bottom left corner, drawn as layers so a
-/// press never runs AppKit layout. Each key is `KeyboardKey` as the dark appearance draws it at 22 by
-/// 20 points, on a plate of the page's own colour: it goes down at once, sunk and lit, and springs back.
+/// The demo's chord keys and Return, under the small Mac's screen, drawn as layers so a press never
+/// runs AppKit layout. Each key is `KeyboardKey` as the dark appearance draws it at 22 by 20 points,
+/// on a plate of the page's dark colour so it reads in either look: it goes down at once, sunk and lit,
+/// and springs back.
 @MainActor
 final class InkDemoKeys {
     let layer = CALayer()
@@ -29,9 +31,9 @@ final class InkDemoKeys {
         plate.addSublayer(enter.layer)
     }
 
-    /// Lays the keys out for the person's chord, with their bottom left corner at `corner` in the
-    /// stage's top-left points.
-    func place(glyphs: [String], bottomLeft corner: CGPoint) {
+    /// Lays the keys out for the person's chord, centred across `width` points and `top` points down
+    /// their view.
+    func place(glyphs: [String], across width: CGFloat, top: CGFloat) {
         if glyphs != self.glyphs {
             self.glyphs = glyphs
             chord.forEach { $0.layer.removeFromSuperlayer() }
@@ -40,9 +42,9 @@ final class InkDemoKeys {
             chord.forEach { $0.show(down: chordDown, animated: false) }
         }
         let keys = chord + [enter]
-        let width = 2 * Self.padding + CGFloat(keys.count) * Self.keySize.width + CGFloat(keys.count - 1) * Self.spacing
+        let plateWidth = 2 * Self.padding + CGFloat(keys.count) * Self.keySize.width + CGFloat(keys.count - 1) * Self.spacing
         let height = 2 * Self.padding + Self.keySize.height
-        plate.frame = CGRect(x: corner.x, y: corner.y - height, width: width, height: height)
+        plate.frame = CGRect(x: ((width - plateWidth) / 2).rounded(), y: top, width: plateWidth, height: height)
         for (index, key) in keys.enumerated() {
             let x = Self.padding + CGFloat(index) * (Self.keySize.width + Self.spacing)
             key.layer.bounds.size = Self.keySize
@@ -178,4 +180,24 @@ private final class Key {
             return true
         }
     }
+}
+
+/// The view under the demo's screen that holds its keys, outside the screen's rounded clip.
+final class InkDemoKeysView: NSView {
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+struct InkDemoKeysCanvas: NSViewRepresentable {
+    let view: InkDemoKeysView
+
+    func makeNSView(context: Context) -> InkDemoKeysView { view }
+    func updateNSView(_ nsView: InkDemoKeysView, context: Context) {}
 }

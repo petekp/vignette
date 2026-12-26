@@ -57,9 +57,14 @@ final class InkDemoScriptTests: XCTestCase {
         }
     }
 
-    func testEachFieldHangsInsideThePageBesideItsPin() {
+    func testEachFieldHangsInsideThePageBesideItsPinAndOffTheWhale() {
         let style = InkDemoPlayer.markStyle()
         let bounds = CGRect(origin: .zero, size: screen.size)
+        let sky = InkDemoSky.shared
+        let whale = sky.fullTail.solid.indices.filter { sky.fullTail.solid[$0] != 0 || sky.sketch[$0] != 0 }.map { q in
+            let point = sky.desk(q % sky.width, q / sky.width)
+            return CGPoint(x: point.x * scale, y: point.y * scale)
+        }
         for comment in InkDemoScript.comments {
             let start = comment.place.start, end = comment.place.end
             let place: Pin.Place = comment.place.isArea
@@ -70,6 +75,7 @@ final class InkDemoScriptTests: XCTestCase {
             let field = InkDemoPlayer.fieldPlace(for: pin, markStyle: style, page: page).frame
             XCTAssertTrue(page.insetBy(dx: 4, dy: 4).contains(field), "\(comment.words) at \(field)")
             XCTAssertFalse(field.intersects(pin.frame(style.pin)), comment.words)
+            XCTAssertFalse(whale.contains { field.contains($0) }, "\(comment.words) covers the whale at \(field)")
             XCTAssertEqual(field.minX, field.minX.rounded())
             XCTAssertEqual(field.minY, field.minY.rounded())
         }

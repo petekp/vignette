@@ -71,16 +71,17 @@ Then the page dithers back to the sketch, and the loop starts again.
 - The player calls the veil from the pin's own state: its press, its placing and its field's words
   (`InkDemoPlayer.showVeil`). Nothing in it names a comment of the story, so a new story keeps it.
 - The veil is drawn in live ink's points and scaled to half, like the pins, so its opening keeps
-  its size beside them. It sits over the page and under the pins, the field, the pointer and the
-  keys. It covers the screen below the menu bar and stays inside the screen's rounded corners. The
+  its size beside them. It sits over the page and under the pins, the field and the pointer. It
+  covers the screen below the menu bar and stays inside the screen's rounded corners. The
   menu bar stays clear, since live ink's veil is under the real one.
 - The gesture is today's: the chord held, then a click or a drag, and the field opens at once with
   the keys still held. The area grows under a `LivePinPress`, and the pin is placed where the press
   places it. A pin with no area blooms out of its tip (`pinBloomDuration`), and its field waits until
   the pin is half grown, so the field never shows beside nothing.
-- The keys sit in the browser window's bottom left corner, 8 points in from both edges
-  (`InkDemoPlayer.keysInset`). They sit on a plate of the page's own colour, so no star shows
-  through a key and reads as part of its symbol.
+- The keys sit centred under the screen, 4 points below it (`InkDemoPlayer.keysGap`), in the room
+  the screen's light spreads into, in their own view (`InkDemoKeysView`) outside the screen's
+  rounded clip. They sit on a plate of the page's dark colour, since `KeyboardKey` draws them in its
+  dark appearance.
 - Nothing in the first comment builds or draws for the first time in the frame it appears. In the
   page's opening, from 0.5 s, `InkDemoPlayer.prepareNext` does one piece a frame: the field's colours and
   each of its words (`InkDemoField.prepareNext`), the gel's Metal state, and the screen backdrop's
@@ -108,9 +109,13 @@ Then the page dithers back to the sketch, and the loop starts again.
   teardrop, right of it first, then left, above and below, on the first side where it stays on the
   page and off the pin's own area (`InkDemoPlayer.fieldPlace`). On that side it is centred on the
   teardrop and slid along the side onto the page, and its arrow points back at the pin. A test
-  checks that each field stays inside the page and off its pin. Move a pin in `InkDemoScript` if its
-  field needs room: the first comment's area is drawn from its bottom right corner, so its pin is at
-  the top left and its field fits above the sketch.
+  checks that each field stays inside the page, off its pin and off the whale, its sketch and its
+  grown tail. The field is wide for the page, so the whale sits in the page's left half and the
+  fields hang in the sky to its right. Move a pin in `InkDemoScript` if its field needs room: the
+  first comment's area is drawn from its bottom right corner, so its pin is at the top left and its
+  field fits above the sketch, and the tail's and the waves' pins sit far enough left that their
+  fields fit right of them. The pointer waits high on the page's right, clear of the fields and the
+  waves.
 - The comment goes to a made-up session, "star whale", and nothing is sent. Its logo is Codex's on a
   Mac where only Codex can answer (`ResponderStatus.namedAgent`), and Claude's otherwise.
 

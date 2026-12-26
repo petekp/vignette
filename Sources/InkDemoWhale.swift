@@ -8,8 +8,8 @@ typealias DeskPoint = SIMD2<Double>
 /// its back and belly, two pectoral fins and the flukes, at any size of flukes.
 struct InkDemoWhale: Sendable {
     /// The spine, snout first, and the body's half-height above it (the back) and below it (the belly).
-    private static let spine: [DeskPoint] = [[330, 372], [358, 375], [390, 383], [426, 398], [464, 418], [504, 438], [546, 456], [588, 473],
-                                             [630, 489], [670, 505], [708, 523], [745, 549], [772, 567], [797, 583]]
+    private static let spine: [DeskPoint] = [[110, 372], [138, 375], [170, 383], [206, 398], [244, 418], [284, 438], [326, 456], [368, 473],
+                                             [410, 489], [450, 505], [488, 523], [525, 549], [552, 567], [577, 583]]
     private static let backRadii: [Double] = [5, 18, 26, 31, 34, 35, 34, 31, 28, 23, 17, 12, 9, 8]
     private static let bellyRadii: [Double] = [7, 23, 35, 43, 48, 50, 48, 43, 35, 26, 17, 12, 9, 8]
     /// One fluke in the tail's own frame: along the tail, and across it toward the back.
@@ -40,8 +40,8 @@ struct InkDemoWhale: Sendable {
         }
         let lengths = Self.cumulativeLengths(spine)
         along = lengths.map { $0 / (lengths.last ?? 1) }
-        nearFin = Blade([[524, 476], [544, 508], [566, 538], [592, 563], [620, 584]], width: 26)
-        farFin = Blade([[556, 462], [570, 488], [586, 508]], width: 16)
+        nearFin = Blade([[304, 476], [324, 508], [346, 538], [372, 563], [400, 584]], width: 26)
+        farFin = Blade([[336, 462], [350, 488], [366, 508]], width: 16)
         normals = Self.normals(spine)
         let end = spine[n - 1], direction = simd_normalize(end - spine[n - 4])
         tail = (end, direction, DeskPoint(direction.y, -direction.x))
