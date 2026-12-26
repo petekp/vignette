@@ -135,7 +135,8 @@
   reminder, so Sparkle shows its window, without activating the app. `[update]` lines log what each check found, and `[state] app.update` says what is waiting.
   The Settings window's General tab opens with the mark and the version (`SettingsMasthead.swift`).
   While `Updater.found` holds a version, an "Update to <version>" button takes the version's place
-  and opens Sparkle's window. Unlike `waiting`, `found` stays after the person has looked at that
+  and opens Sparkle's window. The button is disabled and dimmed while Sparkle's
+  `canCheckForUpdates` is false, as during a background download. Unlike `waiting`, `found` stays after the person has looked at that
   window, until they choose Skip This Version or a later check finds no update. It is held in memory,
   so after a relaunch the button returns with the next check that finds the update. The mark is drawn
   from the outline in `Resources/vignette.icon/Assets/favicon.svg`.

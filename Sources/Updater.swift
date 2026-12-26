@@ -17,6 +17,9 @@ final class Updater: NSObject {
     /// until they skip it or a later check finds none. Installing it relaunches the app.
     private(set) var found: String? { didSet { if found != oldValue { onFound?(found) } } }
     var onFound: ((String?) -> Void)?
+    /// Told `canCheck` when set, and again each time Sparkle changes it.
+    var onCanCheck: ((Bool) -> Void)? { didSet { onCanCheck?(canCheck) } }
+    private var canCheckWatch: NSKeyValueObservation?
     var hasStatusItem: () -> Bool = { false }
 
     private var controller: SPUStandardUpdaterController!
@@ -27,6 +30,11 @@ final class Updater: NSObject {
         self.feed = feed
         super.init()
         controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
+        canCheckWatch = controller.updater.observe(\.canCheckForUpdates, options: .new) { [weak self] _, change in
+            guard let canCheck = change.newValue else { return }
+            // Sparkle changes it on the main thread only.
+            MainActor.assumeIsolated { self?.onCanCheck?(canCheck) }
+        }
     }
 
     /// False while Sparkle downloads the feed or an update in the background.

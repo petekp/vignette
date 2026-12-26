@@ -15,6 +15,7 @@ extension AppDelegate {
         updater.hasStatusItem = { [weak self] in self?.statusItem != nil }
         updater.onChange = { [weak self] in self?.showStatusDot() }
         updater.onFound = { [weak self] version in self?.settingsWindow.update.version = version }
+        updater.onCanCheck = { [weak self] canCheck in self?.settingsWindow.update.canInstall = canCheck }
         settingsWindow.update.install = { [weak self] in self?.checkForUpdates() }
         self.updater = updater
     }

@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 final class UpdateOffer: ObservableObject {
     @Published var version: String?
+    /// False while Sparkle can't start or bring forward an update, as during a background download.
+    @Published var canInstall = true
     var install: () -> Void = {}
 }
 
@@ -39,6 +41,7 @@ struct SettingsMasthead: View {
                 if let update = offer.version {
                     Button("Update to \(update)") { offer.install() }
                         .buttonStyle(UpdateButtonStyle())
+                        .disabled(!offer.canInstall)
                         .transition(.opacity)
                 } else {
                     Text(version)
@@ -63,7 +66,7 @@ struct SettingsMasthead: View {
 }
 
 /// A soft blue capsule that is lighter under the pointer and darker while pressed, which the
-/// system's small bordered button does not do.
+/// system's small bordered button does not do. Disabled, it is dimmed and does not respond.
 struct UpdateButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Capsule(configuration: configuration)
@@ -72,6 +75,7 @@ struct UpdateButtonStyle: ButtonStyle {
     private struct Capsule: View {
         let configuration: ButtonStyle.Configuration
         @State private var hovering = false
+        @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             configuration.label
@@ -82,15 +86,18 @@ struct UpdateButtonStyle: ButtonStyle {
                 .background(fill, in: SwiftUI.Capsule())
                 .contentShape(SwiftUI.Capsule())
                 .contentShape(.focusEffect, SwiftUI.Capsule())
+                .opacity(isEnabled ? 1 : UpdateButtonStyle.disabledOpacity)
                 .onHover { hovering = $0 }
         }
 
         private var fill: Color {
+            guard isEnabled else { return UpdateButtonStyle.restFill }
             if configuration.isPressed { return UpdateButtonStyle.pressedFill }
             return hovering ? UpdateButtonStyle.hoverFill : UpdateButtonStyle.restFill
         }
     }
 
+    static let disabledOpacity = 0.45
     static let text = color(light: 0x0047A8, dark: 0xCFE4FF)
     static let restFill = color(light: 0xCFDFF5, dark: 0x1F4470)
     static let hoverFill = color(light: 0xDCE8F8, dark: 0x28568D)
