@@ -3,6 +3,9 @@ import AppKit
 // MARK: Spaces and screens
 
 extension LiveInk {
+    /// The surfaces on the Space the person sees. A surface on another Space keeps its marks out of sight.
+    var surfacesInSight: [Surface] { surfaces.filter(\.overlay.isOnActiveSpace) }
+
     /// Inking stops, since its surfaces are on the Space just left.
     func spaceChanged() {
         veil.lift(because: "the Space changed")

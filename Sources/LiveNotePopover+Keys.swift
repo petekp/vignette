@@ -8,6 +8,8 @@ extension LiveNotePopover {
     /// How long a prompt's window may stay listed after the keys left its process, as it closes.
     static let promptClosing: Duration = .seconds(1)
 
+    var hasKeys: Bool { content.window?.isKeyWindow == true }
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         let isRepeat = keyUnderWay?.isARepeat ?? false
         switch selector {
@@ -16,7 +18,9 @@ extension LiveNotePopover {
             if !isRepeat { returnInMessage() }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            if !search.command(.escape, isRepeat: isRepeat) { onEscape?() }
+            // Held down, the Esc that ended a composition would go on to close the list of sessions.
+            let hasDoneItsStep = escapeEndsComposing() || isRepeat
+            if !hasDoneItsStep, !search.command(.escape, isRepeat: false) { onEscape?() }
             return true
         case #selector(NSResponder.moveUp(_:)):
             return search.command(.up, isRepeat: isRepeat)

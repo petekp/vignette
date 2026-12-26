@@ -79,6 +79,8 @@ final class LiveInk {
     var spokenTurns = SpokenTurns()
     /// What a listening that reached its limit before the note opened heard, for the note to take.
     var heardBeforeNote: [SpokenWord]?
+    var emptiedByPick: EmptiedByPick?
+    var transcriberForHold = SpeechEngine.forHold
     /// The chord was let go with no pin and no note, and listening runs on for `ListeningEnd.tail`:
     /// words it hears open the note by the pointer.
     var tailMayOpenNote = false
@@ -164,9 +166,6 @@ final class LiveInk {
         var seen = Set<Mark.ID>()
         return inDrawnOrder(windows.marks.filter(\.shown).map(\.mark) + surfacesInSight.flatMap(\.marks).filter { seen.insert($0.id).inserted })
     }
-
-    /// The surfaces on the Space the person sees. A surface on another Space keeps its marks out of sight.
-    var surfacesInSight: [Surface] { surfaces.filter(\.overlay.isOnActiveSpace) }
 
     /// `marks` with the person's pins by number, and the rest after them in the order given. The windows'
     /// marks come window by window, in no order.

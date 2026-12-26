@@ -20,7 +20,7 @@ import AppKit
 /// with Control held, as the chord's is, makes Vignette frontmost, so closing hands them back through
 /// `FocusReturn` at once (`letGoOfKeys`) rather than when AppKit's fade ends.
 @MainActor
-final class LiveNotePopover: NSObject, NSTextFieldDelegate {
+final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     /// The words asked with, trimmed, the target, and the title a card sent to it shows (`send`).
     var onAsk: ((String, Target, _ title: String) -> Void)?
     /// Return in the field, or ⌘Return with `command`.
@@ -35,6 +35,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     var onEscape: (() -> Void)?
     /// The person typed in the note, which takes over from what they say.
     var onTyped: (() -> Void)?
+    /// An `@` picked the target.
+    var onPicked: (() -> Void)?
     /// The sessions an `@` lists are up, in this rect of global top-left points.
     var onListShown: ((CGRect) -> Void)?
     /// Whether it may ask with words: false while there is nothing to ask about.
@@ -62,6 +64,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     var messageNumber = 0
     /// The key `take` is handing to the field.
     var keyHandedOn: NSEvent?
+    var wasComposing = false
     /// The note's window moving and growing, which the sessions an `@` lists follow.
     var listFollowing: [NSObjectProtocol] = []
     var spellingWhileSearching: SpellingAsTyped?
@@ -106,6 +109,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         popover.animates = false
         content.field.delegate = self
         search.host = self
+        watchComposing()
         content.onCommandReturn = { [weak self] in self?.sendFromMessage(command: true) }
         content.session.onClick = { [weak self] in self?.showTargets() }
         show(target)
@@ -180,8 +184,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     }
 
     var sessionCount: Int { sessions.count }
-
-    var hasKeys: Bool { content.window?.isKeyWindow == true }
 
     /// Shows where it hangs, with its ink.
     var isShown: Bool { !closing && revealed && opacity > 0 && popover.isShown }
