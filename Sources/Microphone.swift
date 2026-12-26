@@ -13,31 +13,47 @@ import Speech
 /// every microphone, which takes starts and stops in order: a stop sent while a start is under way
 /// turns the microphone off once it is on, and only then lets the transcriber end, and one
 /// listening's stop is done before the next one's start.
+///
+/// A microphone can run while the recognition before its own still finishes: its sound is kept (`KeptSound`)
+/// until `recognize`.
 final class Microphone: @unchecked Sendable {
     /// Each engine and its `running` are touched only on this queue.
     private static let queue = DispatchQueue(label: "vignette.microphone", qos: .userInitiated)
     private var engine = AVAudioEngine()
     private var running = false
+    private let sound = KeptSound()
 
-    /// Starts the transcriber and the microphone into it, and answers on the main thread: nil once
-    /// both run, or why they could not. `onLevels` gets the input's level, 0 to 1, one for each
+    /// Starts the microphone into the transcriber, and answers on the main thread: nil once
+    /// it runs, or why it could not. The recognition starts too, or with `keepingSound` at `recognize`. `onLevels` gets the input's level, 0 to 1, one for each
     /// `VoiceLevels.step` of input, a buffer's worth at a time on the main thread.
-    func start(into transcriber: Transcriber, onLevels: @escaping @MainActor @Sendable ([Float]) -> Void,
+    func start(into transcriber: Transcriber, keepingSound: Bool, onLevels: @escaping @MainActor @Sendable ([Float]) -> Void,
                answer: @escaping @MainActor @Sendable (TranscriberFailure?) -> Void) {
         let report: @Sendable ([Float]) -> Void = { levels in
             DispatchQueue.main.async { MainActor.assumeIsolated { onLevels(levels) } }
         }
         Self.queue.async { [self] in
-            let failure = begin(transcriber, report: report)
+            let failure = begin(transcriber, keepingSound: keepingSound, report: report)
             DispatchQueue.main.async { MainActor.assumeIsolated { answer(failure) } }
         }
     }
 
-    private func begin(_ transcriber: Transcriber, report: @escaping @Sendable ([Float]) -> Void) -> TranscriberFailure? {
+    /// Starts the recognition, from the first sound this microphone heard.
+    func recognize(with transcriber: Transcriber) {
+        Self.queue.async { [self] in
+            transcriber.begin()
+            sound.pass(to: transcriber)
+        }
+    }
+
+    private func begin(_ transcriber: Transcriber, keepingSound: Bool, report: @escaping @Sendable ([Float]) -> Void) -> TranscriberFailure? {
         do {
-            try transcriber.begin()
+            try transcriber.prepare()
         } catch {
             return error as? TranscriberFailure ?? TranscriberFailure(reason: "Vignette couldn't start listening.", detail: "\(error)")
+        }
+        if !keepingSound {
+            transcriber.begin()
+            sound.pass(to: transcriber)
         }
         let (failure, pointed) = run(transcriber, report: report, choosing: true)
         guard let failure else { return nil }
@@ -64,8 +80,8 @@ final class Microphone: @unchecked Sendable {
         }
         let target = transcriber.format
         let converter = AVAudioConverter(from: format, to: target)
-        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(format.sampleRate / 10), format: format) { buffer, _ in
-            if let converted = AudioFeed.convert(buffer, with: converter, to: target) { transcriber.append(converted) }
+        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(format.sampleRate / 10), format: format) { [sound] buffer, _ in
+            if let converted = AudioFeed.convert(buffer, with: converter, to: target) { sound.append(converted) }
             report(Self.levels(of: buffer))
         }
         engine.prepare()
@@ -110,13 +126,24 @@ final class Microphone: @unchecked Sendable {
     /// Turns the microphone off, after any start still under way, then runs `then` on the main thread.
     func stop(then: @escaping @MainActor @Sendable () -> Void) {
         Self.queue.async { [self] in
-            if running {
-                engine.inputNode.removeTap(onBus: 0)
-                engine.stop()
-                running = false
-            }
+            turnOff()
             DispatchQueue.main.async { MainActor.assumeIsolated { then() } }
         }
+    }
+
+    /// Turns the microphone off and cancels the transcriber, before the next recognition on this queue starts.
+    func cancel(_ transcriber: Transcriber) {
+        Self.queue.async { [self] in
+            turnOff()
+            transcriber.cancel()
+        }
+    }
+
+    private func turnOff() {
+        guard running else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        running = false
     }
 
     static func levels(of buffer: AVAudioPCMBuffer) -> [Float] {
@@ -128,6 +155,35 @@ final class Microphone: @unchecked Sendable {
             var sum: Float = 0
             for i in start..<end { sum += samples[i] * samples[i] }
             return VoiceLevels.level(rms: (sum / Float(end - start)).squareRoot())
+        }
+    }
+}
+
+/// The sound on its way from a microphone to its transcriber: kept, in order, until `pass`, and passed on as it comes after.
+final class KeptSound: @unchecked Sendable {
+    /// Up to 16 s of what Apple's recognizer takes, 16 kHz at 16 bits. Sound past it is dropped.
+    static let mostBytes = 512_000
+    private let lock = NSLock()
+    private var kept: [AVAudioPCMBuffer] = []
+    private var bytes = 0
+    private var transcriber: Transcriber?
+
+    /// Called on the audio thread.
+    func append(_ buffer: AVAudioPCMBuffer) {
+        lock.withLock {
+            if let transcriber { return transcriber.append(buffer) }
+            let size = Int(buffer.frameLength * buffer.format.streamDescription.pointee.mBytesPerFrame)
+            guard bytes + size <= Self.mostBytes else { return }
+            kept.append(buffer)
+            bytes += size
+        }
+    }
+
+    func pass(to transcriber: Transcriber) {
+        lock.withLock {
+            kept.forEach(transcriber.append)
+            kept = []
+            self.transcriber = transcriber
         }
     }
 }

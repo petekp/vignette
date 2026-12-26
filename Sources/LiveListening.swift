@@ -30,7 +30,8 @@ struct ListeningEnd: Equatable {
 
 /// Live ink listening to the person while they place pins: the microphone into a transcriber, the words
 /// as they come, and the end that `ListeningEnd` decides. One listening can span several presses of
-/// the chord, and `SpokenTurns` shares its words out among the pins.
+/// the chord, and its `turns` share its words out among the pins. It may start while the one before is still
+/// getting its final words: it hears from the start, and its own words come from `takeTurn` on.
 @MainActor
 final class LiveListening {
     private let microphone = Microphone()
@@ -38,17 +39,30 @@ final class LiveListening {
     private var end: ListeningEnd
     private var timer: Timer?
     private(set) var finishing = false
+    /// Its final words are in, or it was cancelled.
+    private(set) var isDone = false
+    private var waitsForTurn = false
+    /// Which pin each word goes to.
+    var turns = SpokenTurns()
+    /// It began while a Return waited for earlier words. Until a pin takes its words, they are for what comes after
+    /// that Return.
+    var isAfterReturn = false
+    /// Whether its words may send the pins by themselves (`LiveInk.stopListening`).
+    var maySend = true
     /// When listening began, the time the words' times count from.
     let began = Date()
+    private var ended: Date?
     /// When the chord went down for this listening, which the log counts the first sound from.
     private let keysDown: Date
     private var soundCame = false
     private(set) var words: [SpokenWord] = []
-    var onWords: (([SpokenWord]) -> Void)?
+    var onWords: (() -> Void)?
     /// The input's level, 0 to 1, a slice at a time (`Microphone.start`).
     var onLevels: (([Float]) -> Void)?
     /// The final words, once listening has ended by itself or by `finish`.
-    var onFinished: (([SpokenWord]) -> Void)?
+    var onFinished: (() -> Void)?
+    /// It could not start, and is over.
+    var onFailed: ((TranscriberFailure) -> Void)?
 
     var text: String { Self.text(of: words) }
 
@@ -60,28 +74,33 @@ final class LiveListening {
         end = ListeningEnd(began: CACurrentMediaTime())
     }
 
-    /// Starts listening and answers at once: the microphone starts on its own queue. `failed` runs on
-    /// the main thread when it could not start, and listening is over then.
-    func start(failed: @escaping @MainActor @Sendable (TranscriberFailure) -> Void) {
+    /// Starts listening and answers at once: the microphone starts on its own queue. With `waitsForTurn`, what it
+    /// hears is recognized from `takeTurn` on, since only one recognition runs at a time.
+    func start(waitsForTurn: Bool) {
+        self.waitsForTurn = waitsForTurn
         transcriber.onWords = { [weak self] words in
             guard let self, !self.finishing else { return }
             self.words = words
-            self.onWords?(words)
+            self.onWords?()
         }
         let onLevels: @MainActor @Sendable ([Float]) -> Void = { [weak self] levels in
             guard let self, !self.finishing else { return }
             if !self.soundCame { self.firstSound() }
             self.onLevels?(levels)
         }
-        microphone.start(into: transcriber, onLevels: onLevels) { [weak self] failure in
+        microphone.start(into: transcriber, keepingSound: waitsForTurn, onLevels: onLevels) { [weak self] failure in
             guard let self, !self.finishing else { return }
             guard let failure else {
                 Log.write("[speech] listening engine=\(self.transcriber.name)")
                 return
             }
+            Log.write("[speech] error \(failure.detail)")
             self.finishing = true
+            self.isDone = true
             self.timer?.invalidate()
-            failed(failure)
+            // `takeTurn` may have started its recognition meanwhile.
+            self.microphone.cancel(self.transcriber)
+            self.onFailed?(failure)
         }
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -100,43 +119,49 @@ final class LiveListening {
 
     func released() { end.release(at: CACurrentMediaTime()) }
 
-    /// The chord went down again once this listening was finishing: that hold waits for its words.
-    private(set) var pressedWhileFinishing = false
+    func pressedAgain() { end.pressAgain() }
 
-    func pressedAgain() {
-        if finishing { pressedWhileFinishing = true }
-        end.pressAgain()
+    /// Whether the microphone was still on at `time`.
+    func heard(at time: Date) -> Bool { ended.map { time < $0 } ?? true }
+
+    /// The recognition before this one is over, so its own starts, from the first sound kept.
+    func takeTurn() {
+        guard waitsForTurn else { return }
+        waitsForTurn = false
+        microphone.recognize(with: transcriber)
+        if finishing { getFinalWords() }
     }
 
-    /// Ends as `finish` does, and drops a `pressedAgain` that came while it was finishing.
-    func finishForGood() {
-        pressedWhileFinishing = false
-        finish()
-    }
-
-    /// Stops the microphone and answers the final words through `onFinished`.
+    /// Stops the microphone, and `words` are final once `onFinished` runs.
     func finish() {
         guard !finishing else { return }
         finishing = true
+        ended = Date()
         timer?.invalidate()
-        let seconds = Date().timeIntervalSince(began)
+        if waitsForTurn { microphone.stop {} } else { getFinalWords() }
+    }
+
+    private func getFinalWords() {
+        let seconds = (ended ?? Date()).timeIntervalSince(began)
         microphone.stop { [weak self, transcriber] in
             Task { @MainActor [weak self, transcriber] in
                 let words = await transcriber.finish(timeout: 2)
-                guard let self else { return }
-                self.words = words
+                guard let self, !self.isDone else { return }
+                if !words.isEmpty { self.words = words }
+                self.isDone = true
                 Log.write("[speech] heard words=\(words.count) seconds=\(String(format: "%.1f", seconds))")
-                self.onFinished?(words)
+                self.onFinished?()
             }
         }
     }
 
-    /// Stops listening and drops what was heard.
+    /// Stops listening and drops what was heard, and a recognition still getting its final words.
     func cancel() {
-        guard !finishing else { return }
+        guard !isDone else { return }
         finishing = true
+        isDone = true
         timer?.invalidate()
-        microphone.stop { [transcriber] in transcriber.cancel() }
+        microphone.cancel(transcriber)
         Log.write("[speech] stopped listening")
     }
 }

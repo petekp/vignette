@@ -19,10 +19,12 @@ protocol Transcriber: AnyObject, Sendable {
     var format: AVAudioFormat { get }
     /// The words so far, each time they change. Their times may be zero until `finish` answers.
     var onWords: (@MainActor ([SpokenWord]) -> Void)? { get set }
-    /// Starts listening. Throws when the engine cannot transcribe on the Mac.
-    func begin() throws
+    /// Throws when the engine cannot transcribe on the Mac. Called before the microphone goes on.
+    func prepare() throws
+    /// Starts the recognition that `append` feeds.
+    func begin()
     func append(_ buffer: AVAudioPCMBuffer)
-    /// Ends the audio and answers the final words, or the last partial ones after `timeout`.
+    /// Ends the audio and answers the final words, or after `timeout` the last partial ones, with the recognition cancelled.
     func finish(timeout: TimeInterval) async -> [SpokenWord]
     func cancel()
 }

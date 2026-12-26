@@ -244,12 +244,14 @@ extension LiveInk {
     func pressReturn(command: Bool) {
         guard let note else { return }
         guard let open = pins.open else {
+            guard !returnWaitsForWords(command: command) else { return }
             heldReturn.swallow()
             return note.send()
         }
         // The field has not moved to the newest pin yet: a menu is closing.
         guard notePlace?.anchor == open else { return }
         keepWords()
+        guard !returnWaitsForWords(command: command) else { return }
         turnedAt = Date()
         take(command ? pins.pressCommandReturn(waiting: waitingPins) : pins.pressReturn(waiting: waitingPins))
     }
@@ -348,7 +350,7 @@ extension LiveInk {
     /// heard for no pin, first. The × can be clicked with either there, and what is typed or said stays where it is.
     var fieldMayOpen: Bool {
         let isTypingReply = actionsPanels.values.contains(where: \.isTyping)
-        let hasHeardWords = listening?.words.isEmpty == false
+        let hasHeardWords = listenings.contains { !$0.words.isEmpty }
         return mayInk() && note == nil && !hasHeardWords && !isTypingReply
     }
 

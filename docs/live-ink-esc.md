@@ -9,18 +9,20 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
      stays on the pin it was on, or stays closed, and the other pins stay.
   3. Close the sessions an `@` in the comment field lists (`close-session-list`), and take the `@` and the
      words after it out of the comment. The field stays open, with its target.
-  4. Close the comment field (`close-field`), while it has the keys or right after the release. A pin
+  4. Take back a Return that waits for the last words heard (`take-back-return`, `docs/live-ink-pins.md`). Nothing is sent, the field
+     stays open, and the words still come into it. They are not sent by themselves either.
+  5. Close the comment field (`close-field`), while it has the keys or right after the release. A pin
      without words goes with it, and one with words stays. While the chord is held, what is said next waits
      for the next pin. With no pin, the note by the pointer goes with its words, and so do words heard in
      the 0.3 s after the release.
-  5. Take the unsent pins in sight off the screen (`discard-pins`), once the field is closed, while the
+  6. Take the unsent pins in sight off the screen (`discard-pins`), once the field is closed, while the
      chord is held, right after the release, or with the pointer on one of them. An answer's marks they
      took come back. With the chord up, Esc passes over a pin that a failed ask gave back, or that the × gave back with no field opening, until the person opens
      it (`LivePins.givenBack`), even with the pointer still on its tip: the Esc is likely meant for their app.
-  6. End the hold (`cancel-hold`), while the chord is held or a press outlives it. Listening stops and
+  7. End the hold (`cancel-hold`), while the chord is held or a press outlives it. Listening stops and
      words heard for no pin go.
-  7. Close Reply's field, keeping its draft (`close-reply-field`).
-  8. Stop the newest ask under way or waiting its turn (`LiveInk.cancelAsk`, `LiveAsks.cancellable`),
+  8. Close Reply's field, keeping its draft (`close-reply-field`).
+  9. Stop the newest ask under way or waiting its turn (`LiveInk.cancelAsk`, `LiveAsks.cancellable`),
      one per press, with its note and any reply. The × on an ask under way stops that one the same way. After an ask sent with Return (`cancel-ask`) its pins are
      unsent again with their words, and the field opens on the newest. An ask `liveInkSendWhenQuiet` sent
      (`discard-ask`, `LiveAsks.Ask.sentOnRelease`) takes its pins and words with it, and no field opens. A
@@ -29,16 +31,16 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
      (`LiveResponder.cancel`), and the next ask waiting goes. An ask to a session is a step only with a
      send grace, until its send is stored: one stored after all is withdrawn
      (`LiveNoteCards.unsend`). Once stored, the card's Don't send takes it back.
-  9. End the tour (`end-tour`): the focus run, and the steps still to show.
-  10. Close the newest answer in sight (`close-answer`), one per press, as the × on an answer does
+  10. End the tour (`end-tour`): the focus run, and the steps still to show.
+  11. Close the newest answer in sight (`close-answer`), one per press, as the × on an answer does
      (`LiveAsks.newestAnswerToClose(inSight:)`, then `dismissed`): its reply, buttons, marks and the
      pins only it was about leave. An answer on another Space stays. A failure's reply counts.
-  11. Clear what is left (`clear-ink`, `clear()`), ending the conversation. Never while a pin is unsent, in
-     sight or not, since its words would go too: step 5 is the only one that takes unsent pins. So when
+  12. Clear what is left (`clear-ink`, `clear()`), ending the conversation. Never while a pin is unsent, in
+     sight or not, since its words would go too: step 6 is the only one that takes unsent pins. So when
      only unsent pins are left and the person has gone elsewhere, Esc inside a pin's area, off its outline, is
      the app's.
 
-  While an input method or a dead key composes text in the field with the keys, the comment's or Reply's, steps 3 to 11
+  While an input method or a dead key composes text in the field with the keys, the comment's or Reply's, steps 3 to 12
   wait: the hotkey is let go, and Esc is the input method's, as in any app (`Snapshot.composing`). An input method with
   no use for Esc leaves its text, which the field then takes back. The Esc that ends the composition does nothing else,
   nor do its repeats, and the next one closes the field (`LiveComposingField`). After a dead key, macOS types the accent
@@ -49,12 +51,12 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   macOS's inline predictions and maths completions are off in both fields (`LiveTextField`): AppKit shows them as marked
   text, as it does text being composed, so each would cost an extra Esc.
 
-  After a release that opens or keeps the field, steps 4, 5 and 8 apply wherever the pointer is, to a
+  After a release that opens or keeps the field, steps 4, 5, 6 and 9 apply wherever the pointer is, to a
   field without the keys too (`LiveEscapeAfterRelease`), until a press off the marks, a switch to
   an app (not Vignette returning the keys), until an ask fails and gives its pins back, or until no field,
   unsent pin or ask from it is left. Otherwise steps
-  8 to 11 apply only while the pointer is on a mark or a reply on the active Space
-  (`LiveInk.pointerIsOnInk`), and only steps 1, 2 and 6
+  9 to 12 apply only while the pointer is on a mark or a reply on the active Space
+  (`LiveInk.pointerIsOnInk`), and only steps 1, 2 and 7
   while the field is up without the keys.
 
   `LiveInk` holds Esc as a Carbon hotkey (`HotKey`, no permission) while `LiveEscape.next` has a step
