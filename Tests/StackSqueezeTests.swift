@@ -1,0 +1,68 @@
+import AppKit
+import XCTest
+
+@MainActor
+final class StackSqueezeTests: XCTestCase {
+    private var folder: URL!
+    private var controller: ThumbnailController!
+
+    override func setUp() async throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("squeeze-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        controller = ThumbnailController()
+    }
+
+    override func tearDown() async throws {
+        controller.dismiss(by: .esc)
+        run(0.8)
+        try FileManager.default.removeItem(at: folder)
+    }
+
+    private func run(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+
+    private func open(_ count: Int) throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 440, height: 280, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let picture = try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(context.makeImage())).representation(using: .png, properties: [:]))
+        let shots = try (0..<count).map { index in
+            let key = ScreenshotKey(folder: folder, name: "Screenshot \(index).png")
+            try picture.write(to: key.url)
+            return Screenshot(key: key)
+        }
+        controller.recentListing = { (shots, "") }
+        _ = controller.toggleRecent(by: .url)
+        run(0.8)
+    }
+
+    private func pressReturn(repeated: Bool = false) throws {
+        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                   windowNumber: controller.panel.windowNumber, context: nil, characters: "\r",
+                                                   charactersIgnoringModifiers: "\r", isARepeat: repeated, keyCode: 36))
+        XCTAssertTrue(controller.handleKey(event))
+    }
+
+    func testTheStackStaysDownWhileReturnIsAndComesUpWithNoKeyUp() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
+        try open(4)
+        var isReturnDown = true
+        controller.model.squeeze.isReturnDown = { isReturnDown }
+        func heights() -> [CGFloat] { controller.model.cards.map { controller.drawnFrame(of: $0).midY } }
+        let rest = heights()
+        XCTAssertEqual(rest.count, 4)
+
+        try pressReturn()
+        run(0.6)
+        let down = heights()
+        for (gap, pressed) in zip(zip(rest, rest.dropFirst()), zip(down, down.dropFirst())) {
+            XCTAssertLessThan(pressed.1 - pressed.0, gap.1 - gap.0)
+        }
+        XCTAssertTrue(zip(down, rest).allSatisfy { $0 < $1 })
+        try pressReturn(repeated: true)
+        run(0.1)
+        XCTAssertEqual(heights(), down)
+
+        isReturnDown = false
+        run(1.5)
+        for (now, before) in zip(heights(), rest) { XCTAssertEqual(now, before, accuracy: 0.1) }
+    }
+}

@@ -812,7 +812,7 @@ final class ThumbnailController {
             // A capture starts where it was taken, looking like the screen there. The flight is
             // drawn on one screen, so a capture on another one starts at its card. A window's
             // shadow may run past the screen's edge, where the flight is cut off as the shadow was.
-            var lookFrom = TransitionLayer.Look.card(ui)
+            var lookFrom = TransitionLayer.Look.card(ui, model.squeeze.drawn[card.id] ?? SqueezePose())
             if let origin = captureOrigin, origin.key == key {
                 captureOrigin = nil
                 if screen.frame.contains(CGPoint(x: origin.rect.midX, y: origin.rect.midY)) {

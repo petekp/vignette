@@ -52,6 +52,7 @@ private struct FlightPicture: View, Animatable {
             .aspectRatio(aspect, contentMode: .fill)
             .frame(width: f.frame.width, height: f.frame.height)
             .background(Color(nsColor: Config.matte).opacity(f.look.matte))
+            .overlay(Color.black.opacity(f.look.shade))
             .clipShape(RoundedRectangle(cornerRadius: f.look.corner, style: .continuous))
             // Cast by the clipped image, before the ring: a card casts its shadow from the same shape, and the
             // two have to match at the ends or the shadow steps when one takes the other's place.

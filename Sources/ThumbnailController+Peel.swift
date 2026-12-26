@@ -129,7 +129,8 @@ extension ThumbnailController {
         case nil, .shown: 0
         default: CardNotices.veil
         }
-        made.dim = 1 - (1 - shown) * (1 - hovered) * (1 - noticed)
+        let pressed = model.squeeze.drawn[card.id]?.shade ?? 0
+        made.dim = 1 - (1 - shown) * (1 - hovered) * (1 - noticed) * (1 - pressed)
         made.state = state
         if state.showsButtons {
             let reach = ui.buttonSize + CardView.buttonPad * 2, frame = drawnFrame(of: card)
@@ -243,10 +244,11 @@ extension ThumbnailController {
         layout.cardFrame(index: index, cards: slotSizes, panelFrame: panel.frame, scroll: model.scroll, safeBottom: area.safeBottom)
     }
 
-    /// Where `card` is drawn now, while a gap is held open or the column is moving.
+    /// Where `card` is drawn now, while a gap is held open, the column is moving or Return holds it down.
     func drawnFrame(of card: Card) -> NSRect {
         guard let index = model.slots.firstIndex(where: { $0.id == card.id }) else { return cardFrame(of: card) }
-        return slotFrame(index).offsetBy(dx: 0, dy: -model.drawnLift(card.id).distance)
+        let slot = slotFrame(index).offsetBy(dx: 0, dy: -model.drawnLift(card.id).distance)
+        return model.squeeze.drawn[card.id]?.frame(in: slot) ?? slot
     }
 
     /// The centre of `frame` from the top left of the stack's screen, y down.
