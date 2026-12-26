@@ -96,11 +96,13 @@ enum Thumbnailer: @unchecked Sendable {
     /// A recording's length in seconds; nil for an image. Reads the file, as `pointSize` does.
     static func duration(of url: URL) -> TimeInterval? { header(of: url)?.duration }
 
-    /// The brightness of the image under `drawing`, in its px, once the file has been decoded at any size. Working
-    /// it out reads every pixel of a decode, so it is done on the thread that decodes.
-    static func luminance(under drawing: Drawing) -> LivePacket.Luminance? {
-        guard let version = Version(URL(fileURLWithPath: drawing.key)) else { return nil }
-        return lock.withLock { luminances[version] }?.filling(drawing.pixels.bounds)
+    /// The brightness of the image under `drawing`, in its px. A decode works it out on its own thread, since that
+    /// reads every pixel. A file rewritten or gone since keeps the value it had until it is decoded again.
+    /// `picture` is what is shown of the file, read here only when no decode's value is left.
+    static func luminance(under drawing: Drawing, in picture: @autoclosure () -> CGImage?) -> LivePacket.Luminance? {
+        let version = Version(URL(fileURLWithPath: drawing.key))
+        let kept = lock.withLock { version.flatMap { luminances[$0] } ?? headers[drawing.key].flatMap { luminances[$0.version] } }
+        return kept?.filling(drawing.pixels.bounds) ?? picture().flatMap { LivePacket.Luminance($0, frame: drawing.pixels.bounds) }
     }
 
     static func lookUp(_ url: URL) -> Lookup {
