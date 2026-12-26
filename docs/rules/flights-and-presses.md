@@ -68,6 +68,8 @@
   card's to the editor's, on the flight's own frames (`MarkLayers.PinGrowth`),
   so they meet the editor's at the hand-over and need no animation of their own. Their bodies turn
   from flat to gel on the same frames (`MarkLayers+Gel.swift`), so they meet the editor's gel too.
+  A flight can start before its picture is decoded. Its pins then fly with the light edge, and when the picture
+  arrives they turn to the edge it gives them over the rest of the flight (`MarkLayers.EdgeTurn`).
 
   The way home is the same handover the other way round. The flight starts at the editor's frame,
   the editor's frame is hidden in the commit that starts the flight moving, and its window is ordered
