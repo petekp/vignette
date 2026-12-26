@@ -132,7 +132,7 @@ extension TweakCatalog {
     static func commentTweaks(for scene: AnnotationStudioStage.Scene) -> TweakSection {
         let specs = Dictionary(sections.flatMap(\.tweaks).map { ($0.key, $0) }) { first, _ in first }
         func group(_ title: String, _ keys: [String]) -> TweakGroup { TweakGroup(title, keys.compactMap { specs[$0] }) }
-        let edge = scene.isDark ? ["pinGelEdge"] : ["inkGelDeep", "inkGelDeepEdge", "inkGelSheathDepth"]
+        let edge = scene.isDark ? ["inkGelCore", "pinGelEdge"] : ["inkGelDeep", "inkGelDeepEdge", "inkGelSheathDepth"]
         let resolved = scene.finish == .newTint ? ["pinResolvedColor"] + (scene.isDark ? [] : ["pinGelDeep"]) : []
         return TweakSection("Live comment", [
             group("Light", ["inkGelSheen", "inkGelHighlightSharpness", "inkGelPointerLight", "inkGelPointerHeight", "inkGelLightAngle", "inkGelLightHeight",
