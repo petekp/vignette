@@ -71,6 +71,11 @@ final class LiveNoteReturnTests: XCTestCase {
         XCTAssertEqual(escapes, 2)
     }
 
+    private func press(_ key: NSEvent, in note: LiveNotePopover) {
+        note.content.field.currentEditor()?.inputContext?.activate()
+        note.take(key)
+    }
+
     private func noteSearching(for words: String) throws -> (note: LiveNotePopover, window: NSWindow) {
         let note = LiveNotePopover(at: PopoverPlace(at: .zero, edge: .below, body: .zero, foot: .zero))
         let window = KeyWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
@@ -79,10 +84,9 @@ final class LiveNoteReturnTests: XCTestCase {
         note.setSessions(.init(destinations: [AgentDestination(id: "i", name: "Inbox", detail: "/Users/p/Code/vignette", address: .claudeSession("i"),
                                                                lastUsed: Date(timeIntervalSince1970: 0))], complete: true, fresh: true))
         for letter in "@" + words {
-            note.content.field.currentEditor()?.inputContext?.activate()
-            note.take(try XCTUnwrap(NSEvent.keyEvent(
+            press(try XCTUnwrap(NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-                characters: String(letter), charactersIgnoringModifiers: String(letter), isARepeat: false, keyCode: 0)))
+                characters: String(letter), charactersIgnoringModifiers: String(letter), isARepeat: false, keyCode: 0)), in: note)
         }
         XCTAssertNotNil(note.search.open)
         return (note, window)
@@ -99,10 +103,10 @@ final class LiveNoteReturnTests: XCTestCase {
         XCTAssertTrue(note.control(note.content.field, textView: text, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
         XCTAssertTrue(note.readComposing())
         XCTAssertNotNil(note.search.open)
-        note.take(try key(53, isRepeat: true))
+        press(try key(53, isRepeat: true), in: note)
         XCTAssertNotNil(note.search.open)
         XCTAssertEqual(note.content.field.stringValue, "@in")
-        note.take(try key(53))
+        press(try key(53), in: note)
         XCTAssertNil(note.search.open)
         XCTAssertEqual(note.content.field.stringValue, "")
         XCTAssertEqual(escapes, 0)
