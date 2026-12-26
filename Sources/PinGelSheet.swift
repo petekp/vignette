@@ -62,6 +62,17 @@ final class GelSheet {
         return next != nil
     }
 
+    /// How many pictures drawings one after another take while the window server keeps up: the one on show, the one
+    /// it replaced, and one to draw into.
+    private static let running = 3
+
+    /// Makes one of the pictures a run of drawings needs, ahead of the first. False when it has them all.
+    func makeSpare(_ device: MTLDevice) -> Bool {
+        guard size != .zero, pictures.count < Self.running, let made = Self.picture(size, device: device) else { return false }
+        pictures.append(made)
+        return true
+    }
+
     func present() {
         if let next {
             replaced = shown.map { ($0.surface, CACurrentMediaTime()) }
