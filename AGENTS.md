@@ -100,6 +100,8 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `KeyMonitors.swift` waits until the app is trusted for Accessibility, then
   installs the double tap's key monitors and live ink's chord tap, or the chord's monitors when
   the app may not listen to keys or macOS refuses the tap.
+- Before changing the Annotation Studio (`AnnotationStudio*.swift`), where a live comment is tuned, or a way for a
+  comment to finish (`CommentFinish.swift`, `CommentPinLayer.swift`), read `docs/rules/settings.md`.
 - Before changing the Live Ink tab's masthead (`InkDemo*.swift`), read `docs/rules/ink-demo.md`.
 - Before changing live ink's other files (`Ink*`, `SetupInk*.swift`, `Note*.swift`,
   `*Driver.swift`, `Responder*.swift`, `JSONLinesProcess.swift`, `CodexIsolation.swift`,
