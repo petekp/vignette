@@ -71,6 +71,9 @@
   - The cards are numbered from the lowest one in view as the key goes down. Each drops one
     even step more than the card below it. Each is also slower, by steps that shrink above the fourth card, or a long
     column's cards would overlap on their way up. A card that joins the column during the press stays at rest.
+  - Only the cards near the view are posed, since posing the rest costs the press's first frame. The cards are chosen
+    as the first one is drawn, after an opening has narrowed the stack, and a card the view comes near while the key
+    is down is posed before it shows.
   - The key's state is read on a timer, and no key up is awaited: the key can come up in the editor or in another app.
   - The press's repeats go to no window. The editor would take one as Done and close the card the press opened.
   - The hover stands still while the cards move, or a still pointer would hand the focus to another card.

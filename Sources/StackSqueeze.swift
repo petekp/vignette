@@ -10,10 +10,17 @@ final class StackSqueeze: ObservableObject {
     struct Column {
         /// Each card's number, counted up from the lowest card in view.
         let numbers: [UUID: Int]
-        /// The cards in view and the next two past either end, since a press can drop those into view. It is
-        /// asked again as the key comes up: opening a card can narrow the stack and bring others into view.
+        /// The cards in view and the next two past either end, since a press can drop those into view.
         let inView: () -> Set<UUID>
+        /// The cards in view change only with this.
+        let viewPlace: () -> ViewPlace
         let holdHover: (TimeInterval) -> Void
+    }
+
+    struct ViewPlace: Equatable {
+        let scroll: CGFloat
+        let widthScale: CGFloat
+        let slots: Int
     }
 
     /// A tap shorter than this still shows.
@@ -25,6 +32,10 @@ final class StackSqueeze: ObservableObject {
     @Published private(set) var isDown = false
     /// The cards the press moved. One that joins the column later stays at rest.
     private var numbers: [UUID: Int] = [:]
+    private var column: Column?
+    /// The cards that are drawn pressed, and the view they were chosen for. Posing a card costs the press's first
+    /// frame whether or not it is in sight, so the rest stay as they were until the view comes near them.
+    private var posed: (cards: Set<UUID>, viewPlace: ViewPlace)?
     /// Any other card takes its new pose at once, out of sight, with no spring to run.
     private var springing: Set<UUID> = []
     /// How each card was drawn in the last frame, for a flight or a peel that starts there. No entry is at rest.
@@ -40,7 +51,8 @@ final class StackSqueeze: ObservableObject {
         pressedAt = CACurrentMediaTime()
         guard !isDown else { return }
         numbers = column.numbers
-        springing = column.inView()
+        self.column = column
+        posed = nil
         isDown = true
         column.holdHover(Self.settle)
         takeRepeats()
@@ -49,9 +61,12 @@ final class StackSqueeze: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return timer.invalidate() }
                 column.holdHover(Self.settle)
+                self.poseCardsComingIntoView()
                 guard CACurrentMediaTime() - self.pressedAt >= Self.shortestPress, !self.isReturnDown() else { return }
                 timer.invalidate()
                 self.springing = column.inView()
+                self.column = nil
+                self.posed = nil
                 self.isDown = false
             }
         }
@@ -72,8 +87,26 @@ final class StackSqueeze: ObservableObject {
         }
     }
 
+    /// Chosen as the first card is drawn, not as the key goes down: opening a card narrows the stack in the same
+    /// turn as the press, and brings others into view.
+    private func posedCards() -> Set<UUID> {
+        if let posed { return posed.cards }
+        guard let column else { return [] }
+        let cards = column.inView()
+        posed = (cards, column.viewPlace())
+        springing = cards
+        return cards
+    }
+
+    private func poseCardsComingIntoView() {
+        guard let column, let posed, posed.viewPlace != column.viewPlace() else { return }
+        let cards = posed.cards.union(column.inView())
+        self.posed = (cards, column.viewPlace())
+        if cards != posed.cards { objectWillChange.send() }
+    }
+
     fileprivate func pose(of card: UUID, inSlot: Bool, ui: UITweaks) -> SqueezePose {
-        guard isDown, inSlot, let number = numbers[card] else { return SqueezePose() }
+        guard isDown, inSlot, let number = numbers[card], posedCards().contains(card) else { return SqueezePose() }
         let depth = ui.returnDepth, dark = 0.1 * min(depth, 1)
         guard Settings.shared.motionScale > 0 else { return SqueezePose(dark: Settings.shared.fadeScale > 0 ? dark : 0) }
         return SqueezePose(drop: depth * SqueezeCurve.drop(number), press: depth, dark: dark)
@@ -205,6 +238,7 @@ extension ThumbnailController {
         guard let lowest = slots.firstIndex(where: { shown.contains($0.id) }) else { return }
         let numbers = slots.enumerated().map { ($1.id, max(0, $0 - lowest)) }
         model.squeeze.press(StackSqueeze.Column(numbers: Dictionary(numbers) { $1 }, inView: { [weak self] in self?.cardsAroundView ?? [] },
+                                                viewPlace: { [model] in StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.count) },
                                                 holdHover: { [weak self] in self?.holdHover(for: $0) }))
     }
 
