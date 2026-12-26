@@ -133,6 +133,12 @@
   in place of "Check for Updates…". The same dot is yellow while the screenshots folder can't be
   read (`docs/rules/capture.md`), and the yellow wins while both hold. With the menu bar icon hidden there is nowhere to show the
   reminder, so Sparkle shows its window, without activating the app. `[update]` lines log what each check found, and `[state] app.update` says what is waiting.
+  The Settings window's General tab opens with the mark and the version (`SettingsMasthead.swift`).
+  While `Updater.found` holds a version, an "Update to <version>" button takes the version's place
+  and opens Sparkle's window. Unlike `waiting`, `found` stays after the person has looked at that
+  window, until they choose Skip This Version or a later check finds no update. It is held in memory,
+  so after a relaunch the button returns with the next check that finds the update. The mark is drawn
+  from the outline in `Resources/vignette.icon/Assets/favicon.svg`.
   The dot springs in (scaling up from 0.3 with a little bounce) and springs out the same way
   without the bounce. The icon swaps with Core Animation's own fade (`CATransition`), which does not spring. All of it
   scales with `ui.motion` and is instant under Reduce Motion. A dot wanted again mid-exit reverses

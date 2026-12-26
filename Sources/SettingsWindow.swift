@@ -22,6 +22,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSToolbarDeleg
     }
 
     var callbacks = Callbacks()
+    let update = UpdateOffer()
 
     private let settings = Settings.shared
     private var window: NSWindow?
@@ -95,7 +96,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate, NSToolbarDeleg
         self.tab = tab
         win.title = tab.name
         win.toolbar?.selectedItemIdentifier = tab.itemIdentifier
-        let view = NSHostingView(rootView: SettingsView(tab: tab, callbacks: callbacks))
+        let view = NSHostingView(rootView: SettingsView(tab: tab, callbacks: callbacks, update: update))
         hosting = view
         win.contentView = view
         fit(animated: animated)

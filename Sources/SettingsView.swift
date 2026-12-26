@@ -14,6 +14,7 @@ struct SettingsView: View {
 
     let tab: SettingsTab
     let callbacks: SettingsWindowController.Callbacks
+    let update: UpdateOffer
 
     @ObservedObject private var settings = Settings.shared
     /// What is on disk for each agent.
@@ -65,6 +66,8 @@ struct SettingsView: View {
     // MARK: General
 
     @ViewBuilder private var general: some View {
+        // A section of its header alone draws no box round the masthead.
+        Section { } header: { SettingsMasthead(offer: update) }
         SettingsWarnings()
         Section {
             ShortcutSetting()

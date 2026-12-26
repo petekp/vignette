@@ -13,6 +13,10 @@ final class Updater: NSObject {
     /// displays it.
     private(set) var waiting: String? { didSet { if waiting != oldValue { onChange?() } } }
     var onChange: (() -> Void)?
+    /// The newest version found, as Sparkle displays it, kept after the person has looked at it,
+    /// until they skip it or a later check finds none. Installing it relaunches the app.
+    private(set) var found: String? { didSet { if found != oldValue { onFound?(found) } } }
+    var onFound: ((String?) -> Void)?
     var hasStatusItem: () -> Bool = { false }
 
     private var controller: SPUStandardUpdaterController!
@@ -37,6 +41,7 @@ final class Updater: NSObject {
     var stateJSON: [String: Any] {
         [
             "waiting": waiting as Any,
+            "found": found as Any,
             "canCheck": canCheck,
             "automaticChecks": controller.updater.automaticallyChecksForUpdates,
             "lastCheck": controller.updater.lastUpdateCheckDate.map { ISO8601DateFormatter().string(from: $0) } as Any,
@@ -48,13 +53,30 @@ extension Updater: SPUUpdaterDelegate {
     nonisolated func feedURLString(for updater: SPUUpdater) -> String? { feed }
 
     nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
-        let found = "\(item.displayVersionString) (\(item.versionString))"
-        MainActor.assumeIsolated { Log.write("[update] found \(found)") }
+        let version = item.displayVersionString
+        let line = "\(version) (\(item.versionString))"
+        MainActor.assumeIsolated {
+            Log.write("[update] found \(line)")
+            found = version
+        }
+    }
+
+    nonisolated func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice,
+                             forUpdate item: SUAppcastItem, state: SPUUserUpdateState) {
+        guard choice == .skip else { return }
+        let version = item.displayVersionString
+        MainActor.assumeIsolated {
+            Log.write("[update] skipped \(version)")
+            found = nil
+        }
     }
 
     nonisolated func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
         let reason = (error as NSError).localizedDescription
-        MainActor.assumeIsolated { Log.write("[update] none: \(reason)") }
+        MainActor.assumeIsolated {
+            Log.write("[update] none: \(reason)")
+            found = nil
+        }
     }
 
     nonisolated func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
