@@ -84,6 +84,7 @@ final class PinDrawingTests: XCTestCase {
         context.fill(CGRect(x: 0, y: 0, width: 300, height: 200))
         context.translateBy(x: 0, y: 200)
         context.scaleBy(x: 1, y: -1)
+        pins.layer.sublayers?.filter { $0 is PinGel }.forEach { $0.isHidden = true }
         pins.layer.render(in: context)
         let editor = NSBitmapImageRep(cgImage: try XCTUnwrap(context.makeImage()))
         let square = PinTeardrop(try XCTUnwrap(drawing.pins.first), in: drawing.pixels, pointScale: 1, markStyle: MarkStyle.standard).square

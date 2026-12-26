@@ -5,7 +5,7 @@ import QuartzCore
 /// its pins flat and the editor in gel (`EditorPins`). On the way to the editor the gel comes in under
 /// the flat body over the first half of the flight, and the flat body goes over the second half, so
 /// the pin is never see-through and lands all gel. The way home turns the same way back. The gel is
-/// drawn at the editor's scale and shrinks with the picture, so its textures keep one size through
+/// drawn at the editor's scale and shrinks with the picture, so its sheets keep one size through
 /// the flight instead of being made again on every frame.
 extension MarkLayers {
     struct PinBody {

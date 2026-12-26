@@ -181,22 +181,11 @@ final class PinLayer {
     func show(_ teardrop: PinTeardrop, maker: PinMaker, resolved: Bool = false, face: PinFace = .number, answeringAgent: PinMaker? = nil,
               pointScale: CGFloat, markStyle: MarkStyle) {
         let shading = PinShading(maker, resolved: resolved, pointScale: pointScale, markStyle: markStyle)
-        let box = teardrop.body.boundingBoxOfPath
-        var toBox = CGAffineTransform(translationX: -box.minX, y: -box.minY)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        rim.path = teardrop.body
-        rim.lineWidth = 2 * shading.rim
-        rim.strokeColor = shading.rimColor
-        rim.fillColor = shading.rimColor
-        rim.shadowPath = teardrop.body.copy(strokingWithWidth: 2 * shading.rim, lineCap: .round, lineJoin: .round, miterLimit: 10).union(teardrop.body)
-        rim.shadowOpacity = shading.shadowOpacity
-        rim.shadowRadius = shading.shadowRadius
-        rim.shadowOffset = CGSize(width: 0, height: shading.shadowOffset)
-        fill.frame = box
-        fill.colors = [shading.top, shading.bottom]
-        fillShape.path = teardrop.body.copy(using: &toBox)
-        if !drawsBody {
+        if drawsBody {
+            showBody(teardrop.body, shading)
+        } else {
             root.shadowOpacity = Float(min(max(markStyle.pin.gelFaceShadow, 0), 1))
             root.shadowRadius = markStyle.pin.gelFaceShadowRadius
         }
@@ -229,6 +218,22 @@ final class PinLayer {
             tip = teardrop.tip
             if growth != 1 { placeGrowth() }
         }
+    }
+
+    private func showBody(_ body: CGPath, _ shading: PinShading) {
+        let box = body.boundingBoxOfPath
+        var toBox = CGAffineTransform(translationX: -box.minX, y: -box.minY)
+        rim.path = body
+        rim.lineWidth = 2 * shading.rim
+        rim.strokeColor = shading.rimColor
+        rim.fillColor = shading.rimColor
+        rim.shadowPath = body.copy(strokingWithWidth: 2 * shading.rim, lineCap: .round, lineJoin: .round, miterLimit: 10).union(body)
+        rim.shadowOpacity = shading.shadowOpacity
+        rim.shadowRadius = shading.shadowRadius
+        rim.shadowOffset = CGSize(width: 0, height: shading.shadowOffset)
+        fill.frame = box
+        fill.colors = [shading.top, shading.bottom]
+        fillShape.path = body.copy(using: &toBox)
     }
 
     private func placeGrowth() {

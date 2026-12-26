@@ -31,8 +31,8 @@ final class CommentPinLayer {
     private var laid: Laid?
     private var backdrop: LivePacket.Luminance?
     private let outline = CALayer()
-    private let outlineGel = PinGel(scale: 2, name: "comment outline", bordered: true, inPieces: true)
-    private let teardropGel = PinGel(scale: 2, name: "comment teardrop", bordered: true, inPieces: true)
+    private let outlineGel = PinGel(scale: 2, name: "comment outline", bordered: true)
+    private let teardropGel = PinGel(scale: 2, name: "comment teardrop", bordered: true)
     private let number = PinLayer(scale: 2, body: false)
     private let checkFace = CALayer()
     private let check = CAShapeLayer()

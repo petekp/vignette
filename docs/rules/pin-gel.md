@@ -3,8 +3,8 @@
 The rest of the pins' rules are in `pins.md`, which lists them.
 
 - In the editor a pin is live ink's gel in its colour, the person's blue or the agent's brand
-  (`PinGel`, `InkGel.metal`). Two gel layers hold every pin, outline and cluster of the editor,
-  each shape carrying its own colour, so many pins cost two drawings a frame. The lower holds the areas'
+  (`PinGel`, `InkGelPieces.metal`). Two gels hold every pin, outline and cluster of the editor,
+  each shape carrying its own colour, so many pins cost two drawings a frame, in one command buffer (`PinGel.draw`). The lower holds the areas'
   outlines and handles, the upper every teardrop, cluster, ring and the comment offer. A rod passes
   under a teardrop and ends at the outer edge of any ring (`EditorPins.hideUnderRings`). What it wears is drawn over it (`PinLayer` without its body) and casts
   `ui.pinGelFaceShadow`. Its top has a `ui.pinGelBevel` bevel, and the pointer's light glints only there, so a
@@ -40,9 +40,21 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   has none. Cards, Copy, Send and Stitch keep the flat pin.
 
 - A pin on the live screen wears the same gel on its teardrop and its area's outline (`LivePinLayer`),
-  its edge chosen from the screen behind it. It keeps a picture only where the gel's light reaches
-  (`PinGelPieces`, `docs/live-ink-pins.md`). `InkGelLight.h` holds the light both ways of drawing share, so
-  a change to the look belongs there.
+  its edge chosen from the screen behind it.
+
+- A pin gel, in the editor, a flight, a hover card or live ink, keeps a picture only where its light
+  reaches (`PinGelPieces`), so a large area costs its edge and not its inside. Up to
+  `PinGelPieces.mostLayers` pieces are packed into two sheets (`GelSheet`), each piece shown by a layer of its
+  own. More pieces, as many pins make, are drawn in their places on one sheet the size of the gel, shown by
+  one layer. So no sheet grows with the number of pins, and none reaches the largest texture a GPU takes.
+  The pieces' layers and their sheets' pictures change in one transaction, the one that moves the picture.
+  A draw never waits for a picture to be free: it makes another, or shows the last one.
+  Measured on an M2 at 2x on 2026-12-25, main thread and GPU time in tests with no display, against one
+  Metal layer a gel: an area of 1500 x 1000 pt keeps 8 MB where it kept 104, and 50 areas 84 where they
+  kept 166. The GPU works longer, since it computes each pixel's distance to the shapes round it instead
+  of reading it from a picture: 4.0 ms at the 99th percentile for 50 areas where it took 2.5, 1.4 for 99
+  points where it took 1.0. Of the steps of a zoom or a pan, 2 to 5% took over 8.3 ms, where 21 to 33% did.
+  `InkGelLight.h` holds the light pins and live ink's lines share, so a change to that look belongs there.
 
 - A white border runs outside every pin shape in the editor and in a flight: an area's outline and
   handles, a teardrop and a cluster. It is `ui.pinGelBorder` wide, 1 pt as it ships, chosen by eye as thinner than the measured 1.25 pt, at

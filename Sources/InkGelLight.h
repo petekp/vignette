@@ -27,31 +27,6 @@ struct GelUniforms {
     float4 border;     // x: the white border outside a pin's edge, px, 0 for none; y: its opacity
 };
 
-// A rounded box's tint in its vertices' rb, a whole number: its square corner plus 1 (0 for none) in
-// bits 0-2, its colour's place in the light pass's palette in bits 3-5, how deep its edge is, 0 to 63,
-// in bits 6-11, and bit 12 set when it has no border. The field keeps it for the light pass as 1, plus
-// 1 for a box rather than a rod, plus the palette place times 2, plus the depth times 16, plus 1024
-// for no border: whole numbers up to 2048, which a half float holds exactly.
-struct BoxTint {
-    int sharp;
-    int colour;
-    int depth;
-    bool borderless;
-};
-
-static BoxTint boxTint(float rb) {
-    int code = int(rb + 0.5);
-    return BoxTint{(code & 7) - 1, (code >> 3) & 7, (code >> 6) & 63, (code >> 12) != 0};
-}
-
-/// The signed distance from `p` to a box of half size `extent` round the origin, each corner rounded
-/// by its own radius: top left, top right, bottom right, bottom left, with y down.
-static float roundedBox(float2 p, float2 extent, float4 radii) {
-    float r = p.x > 0 ? (p.y > 0 ? radii.z : radii.y) : (p.y > 0 ? radii.w : radii.x);
-    float2 q = abs(p) - extent + r;
-    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
-}
-
 /// A half float keeps a length along a line only to 2 pt past 2,048 pt, so the field keeps it in two
 /// parts: the whole length, below 0 so it never reads as a box's tint, and its remainder of `alongPart`
 /// pt, kept to 1/8 pt.
@@ -61,28 +36,6 @@ constant float alongPart = 256;
 static float alongLine(float4 here) {
     float whole = -1 - here.w;
     return round((whole - here.z) / alongPart) * alongPart + here.z;
-}
-
-/// The shimmer's wavelength, px.
-static float shimmerPeriod(constant GelUniforms &uni) { return 2 * M_PI_F * max(uni.lightPlace.x, 1.0) * uni.scale; }
-
-/// The field's depth, nearer the deeper inside a part a pixel is.
-static float fieldDepth(float sd) { return clamp((sd + 1024) / 4096, 0.0, 1.0); }
-
-/// The field at `pixel` of a rounded box round `centre`: its half size `extent`, its corners `radius`
-/// round but the one `tintCode` names (`boxTint`), which is square. With `rod` above 0, a rod that many px
-/// either side of its edge; otherwise the box itself, bevelled, and domed where -rod, its dome's radius,
-/// is above 0.
-static float4 boxField(float2 pixel, float2 centre, float2 extent, float radius, float tintCode, float rod,
-                       constant GelUniforms &uni) {
-    BoxTint tint = boxTint(tintCode);
-    float4 radii = float4(radius);
-    if (tint.sharp >= 0) radii[tint.sharp] = 0;
-    float box = roundedBox(pixel - centre, extent, radii);
-    bool isRod = rod > 0;
-    float fieldTint = 1 + (isRod ? 0 : 1) + tint.colour * 2 + tint.depth * 16 + (tint.borderless ? 1024 : 0);
-    return float4(isRod ? abs(box) - rod : box, isRod ? rod : -rod,
-                  fmod(pixel.x + pixel.y + uni.offset.z + uni.offset.w, shimmerPeriod(uni)), fieldTint);
 }
 
 /// How much of the deep sheath covers a place `across` a line, 0 at its middle and 1 at its edge, at the
