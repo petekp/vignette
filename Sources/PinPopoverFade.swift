@@ -82,7 +82,7 @@ enum PopoverFade {
         return copy
     }
 
-    private static func fadeOut(_ ghost: NSView, at frame: CGRect, in superview: NSView, above view: NSView, over duration: Double) {
+    static func fadeOut(_ ghost: NSView, at frame: CGRect, in superview: NSView, above view: NSView, over duration: Double) {
         ghost.translatesAutoresizingMaskIntoConstraints = true
         ghost.frame = frame
         ghost.setAccessibilityElement(false)
