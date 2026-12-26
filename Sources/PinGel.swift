@@ -14,47 +14,6 @@ import QuartzCore
 /// (`ui.pinGelBorder`), so a pin stands out from any picture.
 @MainActor
 final class PinGel: CALayer, GelLayer {
-    /// A corner of a box, with y down.
-    enum Corner: Int {
-        case topLeft, topRight, bottomRight, bottomLeft
-
-        init(right: Bool, bottom: Bool) {
-            self = bottom ? (right ? .bottomRight : .bottomLeft) : (right ? .topRight : .topLeft)
-        }
-    }
-
-    struct Shape: Equatable {
-        var rect: CGRect
-        var radius: CGFloat
-        /// The corner drawn square, as a teardrop's tip is.
-        var sharp: Corner?
-        /// The rod's width along the box's edge, or nil for the box itself.
-        var rod: CGFloat?
-        /// The radius of the dome on the box's top, in pt; a rod has none.
-        var dome: CGFloat = 0
-        var tint: Tint
-        /// Whether a `bordered` layer's border runs round it. A selected pin's ring and teardrop have
-        /// none, since theirs would fill the gap between them.
-        var bordered = true
-
-        static func body(of teardrop: PinTeardrop, dome: CGFloat, tint: Tint) -> Shape {
-            let square = teardrop.square
-            let tip = Corner(right: teardrop.tip.x > square.midX, bottom: teardrop.tip.y > square.midY)
-            return Shape(rect: square, radius: min(square.width, square.height) / 2, sharp: tip, rod: nil, dome: dome, tint: tint)
-        }
-
-        /// A rod `width` wide centred on `rect`'s edge, square at its inner corners.
-        static func outline(_ rect: CGRect, width: CGFloat, tint: Tint) -> Shape {
-            Shape(rect: rect, radius: 0, sharp: nil, rod: width, tint: tint)
-        }
-
-        func offsetBy(dx: CGFloat, dy: CGFloat) -> Shape {
-            var moved = self
-            moved.rect = rect.offsetBy(dx: dx, dy: dy)
-            return moved
-        }
-    }
-
     /// The most colours one layer draws; a shape in a colour past them takes the last one's.
     static let colours = 8
 
@@ -120,8 +79,9 @@ final class PinGel: CALayer, GelLayer {
         guard scale != contentsScale else { return }
         contentsScale = scale
         gel.contentsScale = scale
-        if let shown {
-            show(shown.shapes.map { $0.offsetBy(dx: gel.frame.minX, dy: gel.frame.minY) }, drifting: shown.drifting, within: clip, redraw: true, moving: false)
+        if let shown, place(shown.shapes.map({ $0.offsetBy(dx: gel.frame.minX, dy: gel.frame.minY) }), drifting: shown.drifting, within: clip,
+                            redraw: true, moving: false) {
+            Self.draw([self])
         }
     }
 
@@ -133,17 +93,18 @@ final class PinGel: CALayer, GelLayer {
     /// light it from the pointer's new place. `moving` says the shapes changed with something else on
     /// screen, as an outline does with a zoom's step or a drag, so a draw holds the clock off (`clockHold`).
     func show(_ shapes: [Shape], drifting: Bool, within: CGRect? = nil, moving: Bool) {
-        show(shapes, drifting: drifting, within: within, redraw: false, moving: moving)
+        if place(shapes, drifting: drifting, within: within, moving: moving) { Self.draw([self]) }
     }
 
-    private func show(_ shapes: [Shape], drifting: Bool, within: CGRect?, redraw: Bool, moving: Bool) {
+    /// Takes `shapes` as `show` does but leaves the drawing to `draw`. False when there is nothing new to draw.
+    func place(_ shapes: [Shape], drifting: Bool, within: CGRect?, redraw: Bool = false, moving: Bool) -> Bool {
         clip = within
         let reach = Self.reach(of: shapes).map { within.map($0.intersection) ?? $0 }
         guard let reach, !reach.isEmpty else {
             shown = nil
             gel.isHidden = true
             pieces?.clear()
-            return
+            return false
         }
         // On a grid of `frameStep`, so a zoom or a drag changes the frame's size, and the textures it
         // takes, only now and then.
@@ -165,13 +126,12 @@ final class PinGel: CALayer, GelLayer {
         guard !same else {
             needsGel = true
             InkClock.shared.wake()
-            return
+            return false
         }
         shown = (local, drifting)
         vertices = nil
-        // The new shape and its frame reach the screen in the same transaction, as live ink's do.
         if moving { movedAt = CACurrentMediaTime() }
-        drawNow()
+        return true
     }
 
     private static let frameStep: CGFloat = 32
@@ -199,11 +159,14 @@ final class PinGel: CALayer, GelLayer {
     private static let clockHold: CFTimeInterval = 0.3
     private var shownAt: CFTimeInterval = -.infinity
 
-    private func drawNow() {
-        guard let commands = InkGel.metal?.queue.makeCommandBuffer(),
-              let drawable = draw(time: InkClock.shared.time, from: "show", into: commands) else { return }
-        GelDrawable.show([drawable], drawnBy: commands)
-        shownAt = CACurrentMediaTime()
+    /// Draws the shapes `gels` were given by `place` in the transaction that placed them. They share one command
+    /// buffer, since the main thread waits for each to be scheduled.
+    static func draw(_ gels: [PinGel]) {
+        guard !gels.isEmpty, let commands = InkGel.metal?.queue.makeCommandBuffer() else { return }
+        let drawn = gels.compactMap { $0.draw(time: InkClock.shared.time, from: "show", into: commands) }
+        guard !drawn.isEmpty else { return }
+        GelDrawable.show(drawn, drawnBy: commands)
+        for gel in gels { gel.shownAt = CACurrentMediaTime() }
     }
 
     /// When a draw last logged what it missed, and how many misses it left out since, so a stall

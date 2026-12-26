@@ -309,9 +309,11 @@ final class EditorPins {
         edges.drawn()
         let drifting = !what.drifting.isEmpty
         let clip = clipped ? host?.bounds : nil
-        areaGel.show(areaShapes, drifting: drifting, within: clip, moving: moving)
+        let toDraw = [(areaGel, areaShapes), (gel, shapes)].filter { gel, shapes in
+            gel.place(shapes, drifting: drifting, within: clip, moving: moving)
+        }
+        PinGel.draw(toDraw.map(\.0))
         hideUnderRings(rings, of: areaShapes)
-        gel.show(shapes, drifting: drifting, within: clip, moving: moving)
         let layers = [areas, gel] + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
     }
