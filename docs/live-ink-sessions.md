@@ -39,6 +39,12 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   pure value, `NoteCardGroups`, holds every wait and groups the notes that end in one reading on one
   window. `NoteCardWait` decides each note, in any order of its reply, its turn's end and its
   delivery.
+- When a turn ends before its work is done, the note card says so instead of Done, offers Show session,
+  and Vignette does not look at the window again. A Claude Code turn an API error ended leaves a
+  `failed` file beside `turn` (the plugin's StopFailure hook, `turn.sh`), and one the person stopped
+  ends its transcript with Claude Code's interrupt marker. A Codex turn that was stopped ends in the
+  rollout with `turn_aborted`, and one an error ended with a `task_complete` that has an `error`. A
+  plugin from before the `failed` file reads as a turn that finished. Antigravity reports neither.
 - A session's answer with `scripts/reply --answer`, words and marks (`LiveAnswer`, in the reply's
   bundle), becomes the note's result card
   (`LiveNoteCards.answer`): the window captured afresh, since the session has usually changed what it

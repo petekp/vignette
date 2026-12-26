@@ -38,8 +38,18 @@ enum SessionTurn: Equatable {
     /// prompt or a question it asked there.
     case awaitingPerson
     case idle
+    /// Idle, after a turn that ended before its work was done.
+    case cutShort(CutShort)
 
     var isBusy: Bool { self == .busy || self == .awaitingPerson }
+}
+
+/// Why a session's turn ended before its work was done.
+enum CutShort: Hashable, Sendable {
+    /// An error ended it, such as one from the model's API.
+    case failed
+    /// The person stopped it in the session's own app.
+    case interrupted
 }
 
 extension AgentConnection {

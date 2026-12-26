@@ -1,9 +1,10 @@
 #!/bin/sh
 # Records this Claude Code session's state for inbox.sh, which delivers Vignette's requests only
 # between turns, and for Vignette, which reads the turn of a live ink note. $1 is `start`
-# (SessionStart, which also runs after /clear and /resume), `busy` (UserPromptSubmit), `idle` (Stop,
-# StopFailure), `asking` (Notification: a permission prompt or a question has waited about 6 s with
-# no typing) or `on` (PostToolUse, PostToolUseFailure: a tool call finished, so the session went on).
+# (SessionStart, which also runs after /clear and /resume), `busy` (UserPromptSubmit), `idle` (Stop),
+# `failed` (StopFailure: an API error ended the turn), `asking` (Notification: a permission prompt or a
+# question has waited about 6 s with no typing) or `on` (PostToolUse, PostToolUseFailure: a tool call
+# finished, so the session went on).
 # A hook's input is one line of JSON on stdin.
 
 # `on` runs after every tool call, and the session waits for it, so it takes no more than it needs:
@@ -25,7 +26,7 @@ mkdir -p "$box" 2>/dev/null && chmod 700 "$box" || exit 0
 # `asking` sits beside `turn`, which keeps saying busy: an inbox.sh from before it reads anything but
 # busy as between turns, and would hand a request over while the session waits on the person.
 [ "$1" = asking ] && { : > "$box/asking"; exit 0; }
-rm -f "$box/asking"
+rm -f "$box/asking" "$box/failed"
 
 field() { printf '%s' "$input" | sed -n "s/.*\"$1\" *: *\"\([^\"]*\)\".*/\1/p" | head -n 1; }
 session=$(field session_id)
@@ -40,6 +41,9 @@ old=$(cat "$box/session" 2>/dev/null)
 case "$1" in
     busy) echo busy > "$box/turn" ;;
     idle) echo idle > "$box/turn" ;;
+    # `failed` sits beside `turn`, which says idle: an inbox.sh or a Vignette from before it reads that alone.
+    # It comes first, so nobody reads idle without it.
+    failed) : > "$box/failed"; echo idle > "$box/turn" ;;
     start)
         echo idle > "$box/turn"
         # Without this, Claude takes the monitor's events for background output and asks before acting on one.

@@ -54,6 +54,28 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertTrue(wait.isFinished(at: t0 + 5 + TurnWatch.turnLimit + 1))
     }
 
+    func testATurnCutShortSaysHowWithNoLookAndALateAnswerGoesOnAFreshCapture() {
+        for how in [CutShort.failed, .interrupted] {
+            var wait = claude()
+            _ = wait.handle(.turn(.busy, replied: false), at: t0 + 0.5)
+            XCTAssertEqual(wait.handle(.turn(.cutShort(how), replied: false), at: t0 + 1), [])
+            XCTAssertEqual(wait.handle(.turn(.cutShort(how), replied: false), at: t0 + 3), [.turnEnded, .sayCutShort(how, quietly: false)])
+            XCTAssertEqual(wait.handle(.answer, at: t0 + 10), [.drawReplyOnFreshCapture])
+        }
+
+        var goesOn = claude()
+        _ = goesOn.handle(.turn(.busy, replied: false), at: t0 + 0.5)
+        _ = goesOn.handle(.turn(.cutShort(.failed), replied: false), at: t0 + 1)
+        XCTAssertEqual(goesOn.handle(.turn(.busy, replied: false), at: t0 + 2), [])
+        XCTAssertEqual(goesOn.handle(.turn(.idle, replied: false), at: t0 + 4), [])
+        XCTAssertEqual(goesOn.handle(.turn(.idle, replied: false), at: t0 + 6), [.turnEnded, .lookAgain])
+
+        var replied = claude()
+        _ = replied.handle(.turn(.busy, replied: false), at: t0 + 0.5)
+        _ = replied.handle(.turn(.cutShort(.failed), replied: true), at: t0 + 1)
+        XCTAssertEqual(replied.handle(.turn(.cutShort(.failed), replied: true), at: t0 + 3), [.turnEnded, .replyIsTheResult])
+    }
+
     func testOnlyTheFrontAppsFrontWindowOnTheScreenIsInFront() {
         func window(_ id: CGWindowID, pid: pid_t, layer: Int = 0, height: CGFloat = 600) -> [String: Any] {
             [kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
@@ -210,8 +232,8 @@ final class NoteCardWaitTests: XCTestCase {
     }
 
     func testAnyOrderOfEventsEndsTheWaitOnce() {
-        let turns: [SessionTurn?] = [.waiting, .busy, .awaitingPerson, .idle, nil]
-        let endings: Set<NoteCardWait.Effect> = [.sayDone, .replyIsTheResult]
+        let turns: [SessionTurn?] = [.waiting, .busy, .awaitingPerson, .idle, .cutShort(.failed), nil]
+        let endings: Set<NoteCardWait.Effect> = [.sayDone, .replyIsTheResult, .sayCutShort(.failed, quietly: false)]
         for seed in 0..<1000 {
             var rng = SeededGenerator(seed: UInt64(seed))
             let window = Bool.random(using: &rng)

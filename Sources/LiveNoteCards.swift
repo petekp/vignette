@@ -282,6 +282,10 @@ final class LiveNoteCards {
             let quietly = effect == .sayDoneQuietly
             Log.write("[live-ink] done with no result card request=\(id)" + (quietly ? " quiet" : ""))
             cards.finished(note.shot, request: id, in: note.destination, titled: note.title, quietly: quietly)
+        case .sayCutShort(let how, let quietly):
+            guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
+            Log.write("[live-ink] the session's turn was cut short how=\(how) request=\(id)" + (quietly ? " quiet" : ""))
+            cards.cutShort(note.shot, request: id, in: note.destination, titled: note.title, how, quietly: quietly)
         case .drawReplyOnFreshCapture:
             guard case .answer(let record, let answer, _, let done) = input else { return }
             drawFresh(answer, for: record, on: note, done: done)

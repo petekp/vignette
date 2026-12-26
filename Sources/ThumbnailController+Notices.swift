@@ -85,6 +85,11 @@ extension ThumbnailController {
         post(.finished(request: request, client: destination.client, sessionTitle: title), on: shot, comesUp: !quietly)
     }
 
+    /// The session's turn on the live ink note `shot` was cut short, which its card says as `finished` says Done.
+    func cutShort(_ shot: Screenshot, request: String, in destination: AgentDestination, titled title: String, _ how: CutShort, quietly: Bool) {
+        post(.cutShort(request: request, client: destination.client, sessionTitle: title, how), on: shot, comesUp: !quietly)
+    }
+
     /// The session's turn on the live ink note `shot` waits on the person in the session's own app.
     /// The card says so until `wentOn`, and a card not on screen comes up as the lone thumbnail to
     /// say it, staying as long as a notice that explains something. A card whose file is gone says nothing.

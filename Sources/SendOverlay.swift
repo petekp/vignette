@@ -14,7 +14,7 @@ struct SendOverlay: View {
     let notice: SendNotice
     let corner: CGFloat
     let onUnsend: () -> Void
-    /// Brings forward where the session waits on the person.
+    /// Brings forward where the session runs: it waits on the person, or its turn was cut short.
     var onShowSession: () -> Void = {}
     let onOverControl: (Bool) -> Void
     /// Drawn as it stands once landed, without its veil, over a deleted card's sheet (`PeelChrome`).
@@ -44,11 +44,25 @@ struct SendOverlay: View {
         case .replyFailed: return "Reply not shown"
         case .awaitingPerson: return "Waiting for you"
         case .done: return "Done in \(notice.sessionTitle)"
+        case .cutShort(.failed): return "Didn't finish"
+        case .cutShort(.interrupted): return "Stopped"
         }
     }
 
-    /// The reason under "Waiting for you" names the session, so its headline does not.
-    private var namesSession: Bool { state != .failed && state != .replyFailed && state != .awaitingPerson }
+    /// Where a reason names the session, or nothing does, the headline does not.
+    private var namesSession: Bool {
+        switch state {
+        case .failed, .replyFailed, .awaitingPerson, .cutShort: return false
+        case .inGrace, .sending, .sent, .queued, .uncertain, .done: return true
+        }
+    }
+
+    private var offersSession: Bool {
+        switch state {
+        case .awaitingPerson, .cutShort: return true
+        default: return false
+        }
+    }
 
     var body: some View {
         let motion = Settings.shared.motionScale
@@ -99,7 +113,7 @@ struct SendOverlay: View {
 
     /// What goes with the logo. While the send waits: the words, then Don't send, giving up the
     /// words, then the button's label, before the button, so a send in its grace can always be
-    /// cancelled. A line the session's queue holds, or a session waiting on the person: the words
+    /// cancelled. A line the session's queue holds, or a session waiting on the person or cut short: the words
     /// and why, then the button, giving up the reason before the words. Otherwise: the words, with
     /// any reason under them while the card has room.
     @ViewBuilder
@@ -159,7 +173,7 @@ struct SendOverlay: View {
             }
             .id(words)
             .transition(.blurReplace)
-        } else if state == .awaitingPerson {
+        } else if offersSession {
             Group {
                 if stacked {
                     let show = ViewThatFits(in: .horizontal) {
@@ -344,6 +358,9 @@ struct SendOverlay: View {
                     case .clock:
                         // One layer, its hands cut out, so they show the white ring beneath.
                         Image(systemName: "clock.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.orange)
+                    case .stop:
+                        Image(systemName: "stop.circle.fill").font(.system(size: 15, weight: .bold))
+                            .symbolRenderingMode(.palette).foregroundStyle(.white, Color(white: 0.42))
                     case .warning(let colour):
                         Image(systemName: "exclamationmark.circle.fill").font(.system(size: 15, weight: .bold))
                             .symbolRenderingMode(.palette).foregroundStyle(.white, colour)
@@ -362,14 +379,15 @@ struct SendOverlay: View {
 /// What a delivery's badge shows once it answered. Sent and Done are both the check, so the check
 /// stays put when a sent note's turn ends.
 private enum BadgeOutcome: Hashable {
-    case check, clock, warning(Color)
+    case check, clock, stop, warning(Color)
 
     init?(_ state: SendNotice.State) {
         switch state {
         case .inGrace, .sending, .awaitingPerson: return nil
         case .sent, .done: self = .check
         case .queued: self = .clock
-        case .uncertain: self = .warning(.orange)
+        case .cutShort(.interrupted): self = .stop
+        case .uncertain, .cutShort(.failed): self = .warning(.orange)
         case .failed, .replyFailed: self = .warning(.red)
         }
     }
@@ -377,7 +395,7 @@ private enum BadgeOutcome: Hashable {
     var rank: Double {
         switch self {
         case .check, .clock: return 0
-        case .warning: return 1
+        case .stop, .warning: return 1
         }
     }
 }
