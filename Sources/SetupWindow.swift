@@ -96,18 +96,17 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
             window.close()
         }
         self.model = model
-        let host = NSHostingController(rootView: SetupView(model: model))
-        let win = NSWindow(contentViewController: host)
+        let view = SetupView(model: model)
         // A welcome window rather than a form: no title bar across the top, and the app's icon and
         // name inside instead. The title still names the window for VoiceOver and Mission Control.
-        win.styleMask = [.titled, .closable, .fullSizeContentView]
+        let win = NSWindow(contentRect: view.frame, styleMask: SetupView.windowStyle, backing: .buffered, defer: false)
+        win.contentView = view
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
         win.isMovableByWindowBackground = true
         win.title = "Welcome to \(Identity.name)"
         win.isReleasedWhenClosed = false
         win.delegate = self
-        win.setContentSize(NSSize(width: SetupView.width, height: SetupView.height))
         win.center()
         place?(win)
         window = win
@@ -173,12 +172,13 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let model else { return }
         model.inkPlayer.stop()
+        model.applyLiveInkChoice()
         model.callbacks.closed(model)
         self.model = nil
         // The view's poll would otherwise keep running in the closed window. Let go after this
         // turn, since AppKit is still closing the window.
         DispatchQueue.main.async {
-            self.window?.contentViewController = nil
+            self.window?.contentView = nil
             self.window = nil
         }
     }
@@ -232,8 +232,14 @@ final class SetupModel: ObservableObject {
     /// The live ink page's demo, kept here so going back to the page shows where it rested.
     let inkPlayer = SetupInkPlayer()
     let inkGuide = SetupInkGuide()
+    /// Where setup is among its pages. Not published: every page is in the window, and SwiftUI would go
+    /// over each of them as a slide starts. The window hears it through `turned`.
+    private(set) var page = Page.welcome
+    /// Whether the last move was forward, which decides the side the pages slide to.
+    private(set) var forward = true
     /// Use Live Ink was pressed, which brings in the page for its permissions.
-    @Published private(set) var usesLiveInk = false
+    private(set) var usesLiveInk = false
+    var turned: () -> Void = {}
     /// Open at login. Saved with setup's other choices when the window closes (`record`).
     @Published var launchAtLogin: Bool
     private let launchAtLoginAtOpen: Bool
@@ -244,14 +250,12 @@ final class SetupModel: ObservableObject {
     /// keeps its focus ring on the screen, at full strength, until it has faded out.
     var dropFocus: () -> Void = {}
 
-    @Published var page = Page.welcome {
-        didSet { reached(page) }
-    }
-    /// Whether the last move was forward, which decides the side the pages slide to.
-    @Published var forward = true
     /// The agents whose switch is on. All that can take the plugin to start: the user installed
     /// Vignette to work with them, and a switch they can see is still their choice.
     @Published var chosen: Set<URL>
+    /// How many times the shortcut has fired while setup is up; each one presses the keycap again.
+    @Published var fires = 0
+    @Published var banter = SetupBanter()
     private(set) var sawAgents = false
     /// Whether live ink's page was shown, which makes its offer: a setup closed before it leaves the
     /// offer for the Settings window.
@@ -265,25 +269,20 @@ final class SetupModel: ObservableObject {
         seen = callbacks.conditions()
         let agents = callbacks.agents()
         self.agents = agents
-        usesLiveInk = start == .liveInkSetup
         launchAtLoginAtOpen = callbacks.launchAtLogin()
         launchAtLogin = launchAtLoginAtOpen
         chosen = Set(agents.filter(\.hasTool).map(\.root))
+        usesLiveInk = start == .liveInkSetup
         page = pages.contains(start) ? start : pages[0]
         if page == .agents { sawAgents = true }
+        inkPlayer.isUp = page == .liveInk
         changes = callbacks.changes.sink { [weak self] in
-            MainActor.assumeIsolated { self?.look(includingAgents: true) }
+            MainActor.assumeIsolated { self?.whenStill { self?.look(includingAgents: true) } }
         }
-        // Live ink's agents decide a button and words on setup's pages too.
-        responderChanges = callbacks.responders.objectWillChange.sink { [weak self] _ in
-            MainActor.assumeIsolated { self?.objectWillChange.send() }
-        }
-        // `page`'s observer does not run in `init`.
         reached(page)
     }
 
     private var changes: AnyCancellable?
-    private var responderChanges: AnyCancellable?
 
     /// Reads the conditions again, and moves a row that changed on setup's spring. The agents are read
     /// too only `includingAgents`, on `Callbacks.changes`: reading them reads files, too much for every
@@ -303,7 +302,7 @@ final class SetupModel: ObservableObject {
                 chosen.formUnion(withTool.subtracting(hadTool))
                 chosen.formIntersection(withTool)
             }
-            if agentsChanged, !pages.contains(page), let last = pages.last { show(last, forward: false, animation: SetupView.spring) }
+            if agentsChanged, !pages.contains(page), let last = pages.last { show(last, forward: false) }
         }
         if seen.trusted, !before.trusted { granted() }
         if before.pickerQuestion == .waiting, seen.pickerQuestion == .answered { pickerAnswered() }
@@ -312,6 +311,19 @@ final class SetupModel: ObservableObject {
         // Not from `.ask`: a folder already allowed answers at once, with no prompt to cover us.
         let folder = seen.folder
         if before.folder != .ask, before.folder != folder, folder == .granted || folder == .refused { folderAnswered(folder) }
+    }
+
+    /// The window's regular look. While a page slides it leaves the look to the next one.
+    func poll() {
+        if CACurrentMediaTime() >= stillAt { look() }
+    }
+
+    func askFolder() {
+        Log.write("[setup] asking for the folder")
+        callbacks.askFolder()
+        // Asking changes the folder's state at once, so the row shows the prompt coming up now rather
+        // than at the next poll.
+        look()
     }
 
     /// Points live ink's guide at the next step, while its page shows, as the agent setup names.
@@ -333,10 +345,15 @@ final class SetupModel: ObservableObject {
     /// without the plugin until they reload.
     var installsIntoClaude: Bool { claude.map { !$0.installed && chosen.contains($0.root) } ?? false }
 
-    /// Live ink's pages record the offer as made, and its first page asks which agent can answer.
+    /// Live ink's pages record the offer as made, and ask which agent can answer.
     private func reached(_ page: Page) {
-        if page == .liveInk || page == .liveInkSetup { sawLiveInk = true }
-        if page == .liveInk { callbacks.responders.look() }
+        guard page == .liveInk || page == .liveInkSetup else { return }
+        sawLiveInk = true
+        whenStill { [weak self, callbacks] in
+            callbacks.responders.look()
+            self?.pointGuide()
+            if self?.page == .liveInk { self?.inkPlayer.letTitleMove() }
+        }
     }
 
     var pages: [Page] {
@@ -359,74 +376,108 @@ final class SetupModel: ObservableObject {
 
     /// The live ink page's answer. Use Live Ink turns it on and goes on to its permissions; Not Now
     /// leaves it off and skips them, and closes the window when no page follows.
-    func useLiveInk(_ use: Bool, animation: Animation) {
+    func useLiveInk(_ use: Bool) {
         usesLiveInk = use
-        callbacks.choseLiveInk(use)
+        liveInkChoice = use
         Log.write("[setup] live ink \(use ? "used" : "not now")")
-        if !use, isLast { return done() }
-        go(by: 1, animation: animation)
+        if !use, isLast {
+            applyLiveInkChoice()
+            return done()
+        }
+        go(by: 1)
+        whenStill { [weak self] in self?.applyLiveInkChoice() }
     }
 
-    func go(by step: Int, animation: Animation) {
-        show(pages[min(max(index + step, 0), pages.count - 1)], forward: step > 0, animation: animation)
+    private var liveInkChoice: Bool?
+
+    /// Turns live ink on or off as the page's last answer says, if that is still to do. It waits for
+    /// the slide, since every page hears the settings change, and closing setup does it at once.
+    func applyLiveInkChoice() {
+        guard let use = liveInkChoice else { return }
+        liveInkChoice = nil
+        callbacks.choseLiveInk(use)
     }
 
-    /// The side is set a turn before the page changes: SwiftUI takes the leaving page's transition
-    /// from the last time it drew that page, so a side set in the same turn reaches only the new one.
-    private func show(_ target: Page, forward: Bool, animation: Animation) {
+    /// When the pages stop moving, on `CACurrentMediaTime`'s clock.
+    private var stillAt: CFTimeInterval = 0
+
+    /// Runs `work` once no page is sliding, at once if none is. For what changes the pages, which
+    /// SwiftUI takes longer than a frame to draw again.
+    private func whenStill(_ work: @escaping () -> Void) {
+        let left = stillAt - CACurrentMediaTime()
+        guard left > 0 else { return work() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + left) { [weak self] in self?.whenStill(work) }
+    }
+
+    func go(by step: Int) {
+        show(pages[min(max(index + step, 0), pages.count - 1)], forward: step > 0)
+    }
+
+    /// Continue or Done. Moving on from the welcome page without Allow still asks for the folder, over
+    /// the next page and with the reason still fresh, rather than later over nothing. It asks once
+    /// that page has slid in, since the answer changes the pages.
+    func next() {
+        let asks = page == .welcome && seen.protectedArea != nil && seen.folder == .ask
+        if isLast { done() } else { go(by: 1) }
+        guard asks else { return }
+        whenStill { [weak self] in
+            guard let self, self.seen.folder == .ask else { return }
+            self.askFolder()
+        }
+    }
+
+    /// Whether this page has nothing left to allow, so Continue or Done is the next thing to press
+    /// and carries the window's one default button. Until then the Allow… still to press carries it.
+    var pageIsDone: Bool {
+        let settings = Settings.shared.data
+        switch page {
+        case .welcome: return seen.protectedArea == nil || seen.folder == .granted
+        case .shortcut: return (!settings.usesDoubleTap || seen.trusted) && seen.folder == .granted && seen.saveTarget == "file"
+        case .liveInk: return true
+        case .liveInkSetup: return seen.trusted && seen.screenRecordingSetUp && !callbacks.responders.codexSignInLeft
+        case .agents: return true
+        }
+    }
+
+    /// The banter's "Bye." belongs to one stay on the shortcut page.
+    func leftShortcut() {
+        var next = banter
+        next.leftPage()
+        if next != banter { banter = next }
+    }
+
+    /// The page changes a turn later, so a second Continue in one turn names the same page again.
+    private func show(_ target: Page, forward: Bool) {
         guard target != page else { return }
         self.forward = forward
+        stillAt = CACurrentMediaTime() + SetupView.settles(SetupView.slideDuration)
         dropFocus()
+        // Back while the page is still sliding out, before that has reset it.
+        if target == .shortcut { leftShortcut() }
+        inkPlayer.isUp = target == .liveInk
         DispatchQueue.main.async {
-            withAnimation(animation) { self.page = target }
+            self.page = target
             if target == .agents { self.sawAgents = true }
+            self.reached(target)
+            self.turned()
         }
     }
 }
 
+/// One of setup's pages, laid out from the top of the room above the buttons.
 @MainActor
-struct SetupView: View {
-    static let width: CGFloat = 480
-    /// One height for every page, so the buttons along the bottom never move between pages.
-    static let height: CGFloat = 470
-
+struct SetupPage: View {
+    let shows: SetupModel.Page
     @ObservedObject var model: SetupModel
     @ObservedObject private var settings = Settings.shared
-    /// How many times the shortcut has fired on this page; each one presses the keycap again.
-    @State private var fires = 0
-    @State private var banter = SetupBanter()
-    /// Neither the grants nor macOS's folder prompt announce their answers, so the window looks.
-    private let poll = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
-    static var spring: Animation { Anim.spring(0.45 * Settings.shared.motionScale) }
+    init(shows: SetupModel.Page, model: SetupModel) {
+        self.shows = shows
+        self.model = model
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                page(model.page)
-                    .id(model.page)
-                    .transition(.asymmetric(insertion: .move(edge: model.forward ? .trailing : .leading),
-                                            removal: .move(edge: model.forward ? .leading : .trailing)))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .clipped()
-            // Closing flies the window into the icon and points at it. With no icon to point at,
-            // the last page says where the settings are instead.
-            if model.isLast, !model.seen.menuBarIconVisible {
-                Text("\(Identity.name)'s icon isn't showing in the menu bar. To get back to its settings, open \(Identity.name) again.")
-                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .frame(maxWidth: 400).padding(.bottom, 12)
-            }
-            buttons
-        }
-        .frame(width: SetupView.width, height: SetupView.height)
-        // Not a look: the model read the conditions as it opened.
-        .onAppear { model.pointGuide() }
-        .onReceive(poll) { _ in model.look() }
-        .onReceive(NotificationCenter.default.publisher(for: .hotKeyFired)) { _ in fires += 1 }
-        .answersHolds($banter, on: model.page, rowReady: { model.page == .shortcut && pageIsDone && model.seen.hasScreenshots },
-                      moveOn: next)
-        .onChange(of: settings.data.recentHotkey) { fires = 0; banter.shortcutChanged() }
+        page(shows).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder private func page(_ page: SetupModel.Page) -> some View {
@@ -467,7 +518,7 @@ struct SetupView: View {
         switch model.seen.folder {
         case .ask, .waiting:
             PermissionRow(symbol: "folder", title: "Vignette needs access to \(area)", reason: reason, status: .ask,
-                          isDefault: true, busy: model.seen.folder == .waiting) { askFolder() }
+                          isDefault: true, busy: model.seen.folder == .waiting) { model.askFolder() }
         case .refused:
             PermissionRow(symbol: "folder", title: "Vignette doesn't have access to \(area)", reason: reason,
                           status: .refused, isDefault: true, allow: model.callbacks.openFolderSettings)
@@ -479,7 +530,7 @@ struct SetupView: View {
     private var shortcut: some View {
         let spec = HotKeySpec.parse(settings.data.recentHotkey)
         return VStack(spacing: 14) {
-            KeyPicture(spec: spec, fires: fires, motion: settings.motionScale).padding(.top, 60).padding(.bottom, 6)
+            KeyPicture(spec: spec, fires: model.fires, motion: settings.motionScale).padding(.top, 60).padding(.bottom, 6)
             heading(shortcutHeading(spec), ShortcutSetting.caption(doubleTap: settings.data.usesDoubleTap))
             form {
                 Section {
@@ -488,6 +539,7 @@ struct SetupView: View {
                 }
             }
         }
+        .whileShown {} stop: { model.leftShortcut() }
     }
 
     private func shortcutHeading(_ spec: HotKeySpec?) -> String {
@@ -511,13 +563,13 @@ struct SetupView: View {
             // Ahead of `fired`: with nothing in the folder the shortcut opens nothing, so saying
             // it worked would be saying so about an empty corner.
             line("Take a screenshot with ⌘⇧4 first.", symbol: "camera", tint: .accentColor)
-        } else if let said = banter.line {
-            SetupBanterLine(line: said, bounce: settings.motionScale > 0 ? banter.bounce : 0)
-        } else if fires > 0 {
+        } else if let said = model.banter.line {
+            SetupBanterLine(line: said, bounce: settings.motionScale > 0 ? model.banter.bounce : 0)
+        } else if model.fires > 0 {
             // The stack has just come up beside this window, so the line points at it, then asks for
             // the hold, the half of the shortcut the caption describes and people miss.
             let hold = spec?.doubleTapKey != nil ? "holding the second tap" : "holding \(spec?.glyphs ?? settings.data.recentHotkey)"
-            line("There they are. Now try \(hold).", symbol: "checkmark.circle.fill", tint: .installed, bounce: fires)
+            line("There they are. Now try \(hold).", symbol: "checkmark.circle.fill", tint: .installed, bounce: model.fires)
         } else if let key = spec?.doubleTapKey {
             line("Try it now: tap \(key.label) twice.", symbol: "hand.tap", tint: .accentColor)
         } else {
@@ -525,115 +577,9 @@ struct SetupView: View {
         }
     }
 
-    private var agents: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 18) {
-                ForEach(model.agents) { row in
-                    if let image = Agent.logo(for: row.logoKey) {
-                        Image(nsImage: image).renderingMode(image.isTemplate ? .template : .original)
-                            .resizable().aspectRatio(contentMode: .fit).frame(width: 44, height: 44)
-                    }
-                }
-            }
-            .padding(.top, 60).padding(.bottom, 6)
-            .accessibilityHidden(true)
-            heading("Your coding agents", SettingsView.agentsLine)
-            form {
-                Section {
-                    ForEach(model.agents) { row in
-                        // Setup only adds. Removing stays in the Settings window's Agents tab.
-                        if row.installed {
-                            LabeledContent {
-                                Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.installed)
-                            } label: {
-                                AgentName(row: row)
-                            }
-                        } else {
-                            Toggle(isOn: chosen(row.root)) { AgentName(row: row) }
-                                .disabled(!row.hasTool)
-                        }
-                    }
-                } footer: {
-                    if model.claudeOn {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(ClaudeReadRule.setupNote)
-                            if model.installsIntoClaude {
-                                Text("Claude Code sessions already open need `/reload-plugins` to use it.")
-                            }
-                        }
-                        .font(.caption).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: Buttons
-
-    /// Back, the page dots and Continue. The dots are laid over the buttons rather than between
-    /// them, so they sit on the window's centre line whether or not there is a Back button, and
-    /// however wide the buttons are.
-    private var buttons: some View {
-        ZStack {
-            if model.steps.count > 1 {
-                HStack(spacing: 7) {
-                    ForEach(model.steps.indices, id: \.self) { i in
-                        Circle().fill(Color.primary.opacity(i == model.stepIndex ? 0.7 : 0.2)).frame(width: 7, height: 7)
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Page \(model.stepIndex + 1) of \(model.steps.count)")
-            }
-            HStack {
-                if model.index > 0 { Button("Back") { model.go(by: -1, animation: Self.spring) } }
-                Spacer()
-                if model.page == .liveInk {
-                    Button("Not Now") { model.useLiveInk(false, animation: Self.spring) }
-                    Button("Use Live Ink") { model.useLiveInk(true, animation: Self.spring) }
-                        .keyboardShortcut(.defaultAction)
-                } else {
-                    Button(model.isLast ? "Done" : "Continue", action: next)
-                        .keyboardShortcut(pageIsDone ? .defaultAction : nil)
-                }
-            }
-        }
-        .frame(height: 28)
-        .padding(.horizontal, 20).padding(.bottom, 20)
-    }
-
-    /// Whether this page has nothing left to allow, so Continue or Done is the next thing to press
-    /// and carries the window's one default button. Until then the Allow… still to press carries it.
-    private var pageIsDone: Bool {
-        let seen = model.seen
-        switch model.page {
-        case .welcome: return seen.protectedArea == nil || seen.folder == .granted
-        case .shortcut: return (!settings.data.usesDoubleTap || seen.trusted) && seen.folder == .granted && seen.saveTarget == "file"
-        case .liveInk: return true
-        case .liveInkSetup: return seen.trusted && seen.screenRecordingSetUp && !model.callbacks.responders.codexSignInLeft
-        case .agents: return true
-        }
-    }
-
-    private func next() {
-        // Moving on without Allow still asks: the prompt then comes up over the next page, with
-        // the reason still fresh, rather than later over nothing.
-        if model.page == .welcome, model.seen.protectedArea != nil, model.seen.folder == .ask { askFolder() }
-        if model.isLast { model.done() } else { model.go(by: 1, animation: Self.spring) }
-    }
-
-    private func askFolder() {
-        Log.write("[setup] asking for the folder")
-        model.callbacks.askFolder()
-        // Asking changes the folder's state at once, so the row shows the prompt coming up now rather
-        // than at the next poll.
-        model.look()
-    }
-
     // MARK: Pieces
 
-    private func heading(_ title: String, _ text: String) -> some View {
+    func heading(_ title: String, _ text: String) -> some View {
         VStack(spacing: 6) {
             Text(title).font(.title).bold()
             Text(text).multilineTextAlignment(.center).foregroundStyle(.secondary)
@@ -641,7 +587,7 @@ struct SetupView: View {
         }
     }
 
-    private func form<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    func form<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         Form { content() }.formStyle(.grouped).scrollDisabled(true).fixedSize(horizontal: false, vertical: true)
     }
 
@@ -650,10 +596,5 @@ struct SetupView: View {
             Image(systemName: symbol).foregroundStyle(tint)
                 .symbolEffect(.bounce, value: settings.motionScale > 0 ? bounce : 0)
         }
-    }
-
-    private func chosen(_ root: URL) -> Binding<Bool> {
-        Binding(get: { model.chosen.contains(root) },
-                set: { on in if on { model.chosen.insert(root) } else { model.chosen.remove(root) } })
     }
 }

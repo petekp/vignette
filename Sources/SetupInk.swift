@@ -70,16 +70,26 @@ final class SetupInkPlayer: ObservableObject {
         Log.write("[setup] live ink demo began")
     }
 
-    /// The page went: the demo stops, and its ink and note leave with it.
-    func stop() {
-        stage.isRunning = false
+    /// Whether setup is on the page. The note is a window of its own, which a slide leaves behind, so it
+    /// goes as the page starts to.
+    var isUp = false {
+        didSet { if !isUp { letGoOfNote() } }
+    }
+
+    private func letGoOfNote() {
+        guard note != nil else { return }
         stage.marks.hang(nil, place: nil)
         note?.fadeAway()
         note = nil
+    }
+
+    /// The demo stops, and its ink and note leave with it.
+    func stop() {
+        stage.isRunning = false
+        letGoOfNote()
         guard next < SetupInkDemo.steps.count || loop != nil else { return }
         next = SetupInkDemo.steps.count
         writing = []
-        // A title cut short is written whole the next time the page appears.
         titlePens.forEach { $0.removeFromSuperlayer() }
         titlePens = []
         loopPen?.removeFromSuperlayer()
@@ -91,11 +101,28 @@ final class SetupInkPlayer: ObservableObject {
         Log.write("[setup] live ink demo stopped")
     }
 
+    /// The page has slid out, and is about to be hidden. A title cut short is written whole now, and
+    /// held: writing it, and its first drawings after a rest, take longer than a frame of the slide
+    /// that brings the page back. When setup closed there is no page to come back.
+    func leave() {
+        stop()
+        guard stage.window?.isVisible == true else { return }
+        rest()
+        titlePens.forEach { $0.isHeld = true }
+    }
+
+    /// The page is back in its place: its title's ink moves again.
+    func letTitleMove() {
+        titlePens.forEach { $0.isHeld = false }
+        if !titlePens.isEmpty { InkClock.shared.wake() }
+    }
+
     /// The page as the demo leaves it: the title written, the words in and the keys grown.
     private func rest() {
         if titlePens.isEmpty, title != .zero { titlePens = SetupInkTitle.written(on: stage, in: title.origin) }
-        wordsShown = true
-        keysGrown = true
+        // Setting a published value has the page drawn again, though it is the same.
+        if !wordsShown { wordsShown = true }
+        if !keysGrown { keysGrown = true }
     }
 
     /// Each refresh, the demo as it stands at `now`, when that refresh shows: timed by the callback,
@@ -182,7 +209,7 @@ final class SetupInkPlayer: ObservableObject {
 
     /// The note opens from the loop where live ink would hang it, with the demo's targets.
     private func openNote() {
-        guard let loop, let window = stage.window, let origin = stage.globalOrigin else { return }
+        guard isUp, let loop, let window = stage.window, let origin = stage.globalOrigin else { return }
         let global = LiveWindows.translated(loop.mark, by: CGVector(dx: origin.x, dy: origin.y))
         // The page's words, as the glance at a window gives live ink its text: the title and the first
         // line. The second line moves out of the note's way, so it is not among them.
@@ -222,9 +249,13 @@ final class SetupInkPlayer: ObservableObject {
         show([loop.mark], finishing: [loop.mark.id: .done])
         let leave = LiveMarksLayer.popoverLeave(.done)
         // The second line comes back once the note has gone from over its place.
-        note?.fadeAway(after: leave.after, over: leave.fade) { [weak self] in
-            guard let self, self.note == nil else { return }
-            self.lineTwoDrop = 0
+        if let note {
+            note.fadeAway(after: leave.after, over: leave.fade) { [weak self] in
+                guard let self, self.note == nil else { return }
+                self.lineTwoDrop = 0
+            }
+        } else {
+            lineTwoDrop = 0
         }
         note = nil
         Log.write("[setup] live ink demo turn ended")
@@ -290,14 +321,13 @@ struct LiveInkPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .inkStage(player.stage) { player.place($0) }
-        .onAppear {
+        .whileShown {
             held.start()
             player.responders = responders
             player.play()
-        }
-        .onDisappear {
+        } stop: {
             held.stop()
-            player.stop()
+            player.leave()
         }
     }
 

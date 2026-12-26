@@ -102,15 +102,14 @@ extension View {
     /// Answers each hold of the shortcut with `banter`'s next line, once the editor the hold
     /// opened has closed, and presses Continue through `moveOn` a moment after "Bye.". `rowReady`
     /// says whether the shortcut page shows and its status row has nothing left to ask.
-    func answersHolds(_ banter: Binding<SetupBanter>, on page: SetupModel.Page, rowReady: @escaping () -> Bool,
+    func answersHolds(_ banter: Binding<SetupBanter>, rowReady: @escaping () -> Bool,
                       moveOn: @escaping () -> Void) -> some View {
-        modifier(SetupBanterHolds(banter: banter, page: page, rowReady: rowReady, moveOn: moveOn))
+        modifier(SetupBanterHolds(banter: banter, rowReady: rowReady, moveOn: moveOn))
     }
 }
 
 private struct SetupBanterHolds: ViewModifier {
     @Binding var banter: SetupBanter
-    let page: SetupModel.Page
     let rowReady: () -> Bool
     let moveOn: () -> Void
     @State private var editorOpen = false
@@ -126,7 +125,6 @@ private struct SetupBanterHolds: ViewModifier {
                 editorOpen = (note.object as? StackModel)?.annotating ?? false
                 if !editorOpen { reveal() }
             }
-            .onChange(of: page) { left, _ in if left == .shortcut { banter.leftPage() } }
     }
 
     private func reveal() {
