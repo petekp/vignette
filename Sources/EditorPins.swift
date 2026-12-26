@@ -95,10 +95,10 @@ final class EditorPins {
         }
     }
 
-    init(clipped: Bool = true, inPieces: Bool = false) {
+    init(clipped: Bool = true) {
         self.clipped = clipped
-        areaGel = PinGel(scale: 2, name: "areas", bordered: true, inPieces: inPieces)
-        gel = PinGel(scale: 2, name: "teardrops", bordered: true, inPieces: inPieces)
+        areaGel = PinGel(scale: 2, name: "areas", bordered: true)
+        gel = PinGel(scale: 2, name: "teardrops", bordered: true)
         handleCores.shadowColor = CGColor(gray: 0, alpha: 1)
         handleCores.shadowOffset = .zero
         underRings.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]

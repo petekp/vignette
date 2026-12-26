@@ -14,7 +14,7 @@ The names in brackets are `// MARK:` sections.
 | A press on the screen: placing a pin, drawing an area, what a click lands on (`docs/live-ink-pins.md`) | `LivePinPress.swift`, `LiveInk+Pins.swift`, `LiveInk+Hits.swift` |
 | Which pins are unsent, their words, the pin the field is on, what Return does | `LivePins.swift`, `LiveInk+Pins.swift` |
 | How ink looks, its settling onto its shape, and its colour fading as what is behind it changes. Setup's page and the Live Ink tab's masthead draw it | `LiveInkHand.swift`, `InkStroke.swift`, `InkSettle.swift`, `InkColourFade.swift` |
-| A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift`, `PinGelPieces.swift` (its picture, in pieces) |
+| A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift`, `PinGelPieces.swift` and `PinGelSheet.swift` (its picture, in pieces) |
 | The display dimming round the pin being placed (`docs/live-ink-veil.md`) | `LiveInk+Veil.swift` (when), `LiveVeilAppWatch.swift` (the person turning to another app), `LiveVeilScreenshotWatch.swift` (a macOS screenshot starting), `LiveVeil.swift`, `LiveVeilOpening.swift`, `LiveVeilDrawing.swift` |
 | How an agent's shapes look | `LiveInkLight.swift` |
 | The comment field, called the note in the code: opening, placing, sending, handing over to the conversation | `LiveInk+Note.swift`, `LiveInk.swift` (Asking), `LiveNotePopover.swift`, `LiveAnswerLayout+PinField.swift`, `WindowRemoval.swift` |

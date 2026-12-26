@@ -76,8 +76,7 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - Each pin has its own `LivePinLayer` in its mark's layer, so it fades, thinks and leaves alone. The
   teardrop and the area's outline are the editor's gel (`docs/rules/pin-gel.md`). Two pins that overlap
   stay two teardrops: live ink makes no clusters.
-- The gel is kept in pieces (`PinGelPieces`), since a Metal layer over a whole area of 1500 x 1000 pt
-  took 100 MB, nearly all of it empty.
+- The gel is kept in pieces (`PinGelPieces`, `docs/rules/pin-gel.md`).
 - Its edge is chosen from the screen behind it (`InkBackdrop.brightness(around:reading:)`). It is chosen as
   the pin first shows, when the screen is read again, and when its window comes to rest
   (`LiveWindows.Tracked.moved`).

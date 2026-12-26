@@ -7,7 +7,7 @@ import QuartzCore
 @MainActor
 final class LivePinLayer {
     let root = CALayer()
-    private let pins = EditorPins(clipped: false, inPieces: true)
+    private let pins = EditorPins(clipped: false)
     private var scale: CGFloat
     private var pin: LivePin?
     private var shown: EditorPins.Shown?
