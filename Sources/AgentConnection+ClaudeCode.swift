@@ -15,8 +15,8 @@ struct ClaudeCodeConnection: AgentConnection {
     var inboxes = AgentPlugin.inboxRoot
     /// Claude Code's transcripts, one folder per project, for a session whose inbox names none yet.
     var transcripts = AgentPlugin.claudeRoot?.appendingPathComponent("projects")
-    /// What the inbox mod knows about each session, by session id.
-    var modStore: @Sendable () -> [String: InboxModStore.Entry] = { InboxModStore.read() }
+    /// The goal the inbox plugin holds for each session, by session id.
+    var goals: @Sendable () -> [String: String] = { InboxSummaries.claudeGoals() }
     var isRunning: @Sendable (Int32) -> Bool = { kill($0, 0) == 0 }
     var now: @Sendable () -> Date = { Date() }
     var launch: @Sendable (SessionStart, String) -> HerdrLauncher.Started = { HerdrLauncher().start($0, session: $1) }
@@ -103,12 +103,12 @@ struct ClaudeCodeConnection: AgentConnection {
     func destinations() -> [AgentDestination] { destinations(of: liveInboxes(), withMenuFields: true) }
 
     /// The sessions of `inboxes`. `withMenuFields` adds what only the menus show: the place and
-    /// branch, and the inbox mod's goal.
+    /// branch, and the inbox plugin's goal.
     /// One session can run in two processes at once, as when it is resumed in a second terminal; it
     /// is listed once, from the first inbox holding it, and a send writes to that inbox.
     func destinations(of inboxes: [Inbox], withMenuFields: Bool) -> [AgentDestination] {
         let folders = transcripts.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } ?? []
-        let mod = withMenuFields ? modStore() : [:]
+        let goals = withMenuFields ? goals() : [:]
         var places: [String: SessionPlaces.Found] = [:]
         var listed: Set<String> = []
         return inboxes.compactMap { inbox -> AgentDestination? in
@@ -122,7 +122,7 @@ struct ClaudeCodeConnection: AgentConnection {
                 found = places[key] ?? SessionPlaces.resolve(folder: inbox.cwd)
                 places[key] = found
             }
-            return Self.destination(session: session, cwd: inbox.cwd, transcript: transcript, inbox: inbox, mod: mod[session], found: found)
+            return Self.destination(session: session, cwd: inbox.cwd, transcript: transcript, inbox: inbox, goal: goals[session], found: found)
         }
     }
 
@@ -131,7 +131,7 @@ struct ClaudeCodeConnection: AgentConnection {
     /// session that ran `cd .scratch` would read as a project called ".scratch". The place comes from
     /// the inbox's folder, never the transcript's `cwd`.
     static func destination(session: String, cwd: String?, transcript: Transcript, inbox: Inbox? = nil,
-                            mod: InboxModStore.Entry? = nil, found: SessionPlaces.Found? = nil,
+                            goal: String? = nil, found: SessionPlaces.Found? = nil,
                             home: String = NSHomeDirectory()) -> AgentDestination {
         let folder = cwd ?? transcript.cwd ?? ""
         let project = (folder as NSString).lastPathComponent
@@ -148,7 +148,7 @@ struct ClaudeCodeConnection: AgentConnection {
             started: inbox?.started,
             turn: inbox.flatMap { turn(of: $0) },
             inbox: inbox?.pid,
-            goal: mod?.goal,
+            goal: goal,
             hasOwnName: transcript.title != nil,
             folder: cwd)
     }
