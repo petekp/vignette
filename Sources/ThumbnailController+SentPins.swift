@@ -1,0 +1,97 @@
+import AppKit
+
+/// A sent comment's pins on their card (`SentPins`), kept by the card's file until the session's work on the comment is
+/// done, so a card that leaves and comes back still has them.
+extension ThumbnailController {
+    func sentPinsFile(_ request: String) -> ScreenshotKey? { model.sentPins.first { $0.value.request == request }?.key }
+
+    private func change(_ request: String, _ change: (inout SentPins) -> Void) {
+        guard let file = sentPinsFile(request), var pins = model.sentPins[file] else { return }
+        change(&pins)
+        if model.sentPins[file] != pins { model.sentPins[file] = pins }
+    }
+
+    /// The pins of the send `pins.request` go on `shot`'s card.
+    func carry(_ pins: SentPins, on shot: Screenshot) { model.sentPins[shot.key] = pins }
+
+    /// Their flight took off, and lands about `time`.
+    func sentPinsLand(_ request: String, at time: TimeInterval) {
+        change(request) { if $0.landsAt != nil { $0.landsAt = time } }
+    }
+
+    /// Their flight is over: the card draws them, and a fold that was to begin when they landed begins now.
+    func sentPinsLanded(_ request: String) {
+        let now = CACurrentMediaTime()
+        change(request) { pins in
+            pins.landsAt = nil
+            if case .folding(let from) = pins.phase, from < now { pins.phase = .folding(from: now) }
+        }
+        endFold(request)
+    }
+
+    /// The session waits on the person, or went on.
+    func sentPins(_ request: String, wait: Bool) {
+        change(request) { pins in
+            if pins.phase == .working || pins.phase == .waiting { pins.phase = wait ? .waiting : .working }
+        }
+    }
+
+    /// The session did what the comment asked, and `shot`'s card says so: the pins fold back on it. Called before the
+    /// card comes up, so it comes up with them. Each send in `others` was answered by the same card, and its pins go.
+    func foldSentPins(_ request: String, on shot: Screenshot, answering others: [String] = []) {
+        for other in others where other != request { dropSentPins(other) }
+        guard let file = sentPinsFile(request), var pins = model.sentPins[file] else { return }
+        if case .folding = pins.phase { return }
+        // A card that slides in is there before its pins fold.
+        let begins = max(CACurrentMediaTime() + (isSeen(shot) ? 0 : ui.expandDuration), pins.landsAt ?? 0)
+        pins.phase = .folding(from: begins)
+        if file != shot.key { model.sentPins[file] = nil }
+        model.sentPins[shot.key] = pins
+        endFold(request)
+    }
+
+    /// Lets the pins go once they have folded back, unless the fold begins later than it was to.
+    private func endFold(_ request: String) {
+        guard let file = sentPinsFile(request), let phase = model.sentPins[file]?.phase, case .folding(let from) = phase else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + from - CACurrentMediaTime() + SentPins.foldLength) { [weak self] in
+            guard let self, let file = sentPinsFile(request), let pins = model.sentPins[file], pins.phase == phase, pins.landsAt == nil else { return }
+            model.sentPins[file] = nil
+        }
+    }
+
+    /// The turn failed, was stopped or was lost sight of: the pins stay, unlit, and leave with the card. With the card
+    /// gone already, and not open in the annotator, so are they.
+    func endSentPins(_ request: String) {
+        guard let file = sentPinsFile(request) else { return }
+        guard run.key == file || model.cards.contains(where: { $0.shot.key == file }) else { return dropSentPins(request) }
+        change(request) { pins in
+            if pins.phase == .working || pins.phase == .waiting { pins.phase = .ended }
+        }
+    }
+
+    func dropSentPins(_ request: String) {
+        if let file = sentPinsFile(request) { model.sentPins[file] = nil }
+    }
+
+    /// Where the tip of a send's pins is on its card at rest, in global top-left points, or nil with the card off the screen.
+    func sentPinsTip(_ request: String) -> CGPoint? {
+        sentPinsCard(request).flatMap { sentPinsTip(on: $0) }
+    }
+
+    func sentPinsTip(on shot: Screenshot) -> CGPoint? { card(for: shot).flatMap { sentPinsTip(on: $0) } }
+
+    private func sentPinsTip(on card: Card) -> CGPoint? {
+        guard visible, run.key != card.shot.key else { return nil }
+        let frame = StateReport.flipped(cardFrame(of: card))
+        return CGPoint(x: frame.minX + SentPinsCornerView.tip.x, y: frame.minY + SentPinsCornerView.tip.y)
+    }
+
+    /// The card shows its controls, and its pins are out of their way.
+    func sentPinsStandAside(_ request: String) -> Bool {
+        sentPinsCard(request).map { model.hoveredCard == $0.id || model.inSelectionMode } ?? true
+    }
+
+    private func sentPinsCard(_ request: String) -> Card? {
+        sentPinsFile(request).flatMap { file in model.cards.first { $0.shot.key == file } }
+    }
+}

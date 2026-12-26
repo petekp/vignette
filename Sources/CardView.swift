@@ -36,6 +36,7 @@ struct CardView: View, Equatable {
     private var showsCircle: Bool { state.offersSelection && inSlot && (hovered || state.inSelectionMode || focused) }
     private var notice: CardNotices.Notice? { state.notice }
     private var showsButtons: Bool { state.showsButtons }
+    private var hidesPins: Bool { showsHover || showsCircle }
     nonisolated static let buttonPad: CGFloat = 6
     /// How far a corner control's hit area reaches past it into the card.
     static let hitReach: CGFloat = 8
@@ -204,6 +205,15 @@ struct CardView: View, Equatable {
                 .transition(.opacity)
             } else if inSlot {
                 agentBand.transition(.opacity)
+            }
+        }
+        // Over the notice, whose dark layer would cover them. They stand aside for the controls under them.
+        .overlay {
+            if let pins = state.sentPins, inSlot {
+                SentPinsCorner(pins: pins, markStyle: ui.markStyle)
+                    .opacity(hidesPins ? 0 : 1)
+                    .animation(Anim.spring(ui.hoverRevealDuration), value: hidesPins)
+                    .transition(.opacity)
             }
         }
         // What is drawn over the card comes in as the card lands and goes as it leaves: the flight

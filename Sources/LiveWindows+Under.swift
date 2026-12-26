@@ -8,6 +8,8 @@ extension LiveWindows {
         let app: String?
         /// In global top-left points.
         let frame: CGRect
+        /// Not in the Dock, on another Space or hidden with its app.
+        var onScreen = true
     }
 
     /// The topmost window under `point`, in global top-left points, below the Dock, whose window

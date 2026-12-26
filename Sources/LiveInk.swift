@@ -50,6 +50,8 @@ final class LiveInk {
     typealias SentNote = (request: String, session: AgentDestination)
     /// Withdraws a note sent to a session that is still in its grace (Don't send), by its request id.
     var unsendNote: ((String) -> Void)?
+    /// Flies the pins sent with a request to its card. False when they are to fade instead.
+    var flyPins: ((_ request: String, [SentPin]) -> Bool)?
     /// The × that dismisses an answer, shown while the pointer is over its note, and the ask it ends.
     var dismissButton: LiveDismissButton?
     var dismissing: LiveAsks.Ask.ID?
@@ -302,6 +304,10 @@ final class LiveInk {
     var pinsAfterMenus: [Mark.ID: CGWindowID] = [:]
     /// The pins on their way from the surfaces to their windows.
     var handOffs: [PinHandOff] = []
+    /// Sent pins that stay as they are until their copies take off for the note's card.
+    var flying: Set<Mark.ID> = []
+    /// Pins put back whose copies are still on the way.
+    var flyingBack: Set<Mark.ID> = []
 
     /// Takes marks off every surface and window, and they lose their part in the asks.
     func remove(_ ids: Set<Mark.ID>) {
@@ -531,6 +537,7 @@ final class LiveInk {
                     return
                 }
                 guard !effects.isEmpty else { return }
+                self.sendOff(Set(card.pins.map(\.id)), with: request)
                 // The note leaves as the conversation would have, before the ask's end lets it go.
                 let leaving = effects.lazy.compactMap { if case .finish(_, let how) = $0 { how } else { nil } }.first
                 self.letGoOfNote(of: id, as: leaving)
@@ -538,20 +545,6 @@ final class LiveInk {
             case .failure(let refusal):
                 self.failed(LiveResponder.Failure(reason: "Not sent. " + refusal.reason, detail: "send refused"), for: id)
             }
-        }
-    }
-
-    /// Shows marks the ask has set leaving (`LiveAsks.finishing`) going, and removes them once they have.
-    private func finish(_ ids: Set<Mark.ID>, _ how: LiveMarksLayer.Finish) {
-        Log.write("[live-ink] \(how) marks=\(ids.count)")
-        showMarks()
-        DispatchQueue.main.asyncAfter(deadline: .now() + LiveMarksLayer.finishDuration(how)) { [weak self] in
-            guard let self else { return }
-            let effects = self.asks.reduce(.finished(ids))
-            guard !effects.isEmpty else { return }
-            self.run(effects)
-            self.showMarks()
-            self.closeEmpty(fade: 0)
         }
     }
 
@@ -929,16 +922,16 @@ final class LiveInk {
     /// Shows `surface`'s marks alone, as a drag that changes only one of them does.
     func draw(_ surface: Surface) {
         let ui = Settings.shared.data.ui
-        surface.overlay.show(surface.marks, markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, pulsing: asks.pulsing,
-                             finishing: asks.finishing, overDark: overDark)
+        surface.overlay.show(surface.marks, markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, heldBack: flyingBack,
+                             pulsing: asks.pulsing, finishing: finishing, overDark: overDark)
     }
 
     func showMarks() {
         let ui = Settings.shared.data.ui
         overDark.formIntersection(asks.answerMarks)
         surfaces.forEach(draw)
-        windows.show(markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, heldBack: Set(handOffs.map(\.pin)),
-                     pulsing: asks.pulsing, finishing: asks.finishing, overDark: overDark)
+        windows.show(markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn,
+                     heldBack: flyingBack.union(handOffs.map(\.pin)), pulsing: asks.pulsing, finishing: finishing, overDark: overDark)
         drawingOn = []
         keepNoteWithItsInk()
         // Watched while the reply is out of sight too, as when its window is minimized, so its × and

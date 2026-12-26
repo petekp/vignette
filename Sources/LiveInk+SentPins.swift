@@ -1,0 +1,109 @@
+import AppKit
+import QuartzCore
+
+/// Pins sent to a session leave the screen as copies that fly to the note's card (`SentPinsTrips`), and Don't send puts them
+/// back.
+extension LiveInk {
+    struct SentPin {
+        /// In global top-left points, where it was last.
+        var mark: Mark
+        var window: CGWindowID?
+        /// The window's corner when the mark was there.
+        var origin: CGPoint
+        /// Its number and its words.
+        var entry: LivePins.Entry
+        /// The tint it was drawn in, or nil when its window was out of sight.
+        var tint: PinGel.Tint?
+    }
+
+    /// The pins `ids` left with `request`: those that fly to its card stay as they are until their copies take off.
+    func sendOff(_ ids: Set<Mark.ID>, with request: String) {
+        let sent = sentPins(ids)
+        guard !sent.isEmpty, flyPins?(request, sent) == true else { return }
+        flying.formUnion(sent.map(\.mark.id).filter(asks.isFinishing))
+    }
+
+    /// The pins `ids` as they are now, in number order.
+    private func sentPins(_ ids: Set<Mark.ID>) -> [SentPin] {
+        pins.sent.filter { ids.contains($0.id) }.compactMap { entry in
+            guard let place = place(of: entry.id) else { return nil }
+            return SentPin(mark: place.mark, window: place.window, origin: place.window.flatMap { windows.target(id: $0)?.frame.origin } ?? .zero,
+                           entry: entry, tint: place.shown ? tint(of: entry.id) : nil)
+        }
+    }
+
+    private func place(of id: Mark.ID) -> (mark: Mark, shown: Bool, window: CGWindowID?)? {
+        if let pin = windows.marks.first(where: { $0.mark.id == id }) { return (pin.mark, pin.shown, pin.window) }
+        return surfaces.lazy.flatMap(\.marks).first { $0.id == id }.map { ($0, true, nil) }
+    }
+
+    /// `pin` where it is drawn now, unless its window is out of sight.
+    func shown(_ pin: SentPin) -> SentPin? {
+        guard let place = place(of: pin.entry.id), place.shown else { return nil }
+        var now = pin
+        now.mark = place.mark
+        now.window = place.window
+        now.origin = place.window.flatMap { windows.target(id: $0)?.frame.origin } ?? .zero
+        return now
+    }
+
+    func tint(of id: Mark.ID) -> PinGel.Tint? { pinLayers.lazy.compactMap { $0.pinTint(id) }.first }
+
+    private var pinLayers: [LiveMarksLayer] { windows.marksLayers + surfaces.map(\.overlay.marks) }
+
+    /// The copies of these pins can be seen: the pins themselves go at once. One that another ask is about stays.
+    func sentPinsTookOff(_ ids: Set<Mark.ID>) {
+        let going = ids.intersection(flying)
+        flying.subtract(ids)
+        for layer in pinLayers {
+            for id in going {
+                layer.startHandOff(id)
+                layer.endHandOff(id)
+            }
+        }
+        finished(going)
+    }
+
+    /// The pins have no card to fly to: they fade where they are.
+    func fadeSentPins(_ ids: Set<Mark.ID>) {
+        flying.subtract(ids)
+        showMarks()
+        DispatchQueue.main.asyncAfter(deadline: .now() + LiveMarksLayer.finishDuration(.dismissed)) { [weak self] in self?.finished(ids) }
+    }
+
+    /// Don't send: the pins are the person's unsent ones again, with their words, where they were on their windows, or on the
+    /// screen when their window is gone. With `held` a copy still flies there, and they stay out of sight until
+    /// `showPutBack`. Answers them with the numbers they have now, or nothing when live ink is off.
+    func putBack(_ sent: [SentPin], held: Bool) -> [SentPin] {
+        guard isOn else { return [] }
+        // Those still fading out go now, or they would take the pins put back with them.
+        finished(Set(sent.map(\.mark.id).filter(asks.isFinishing)))
+        let entries = pins.restore(sent.map(\.entry)), among = inking.isEmpty ? activeSurfaces() : inking
+        let back = zip(sent, entries).map { pin, entry in
+            var pin = pin
+            pin.entry = entry
+            pin.mark.livePin?.number = entry.number
+            _ = asks.reduce(.drew(entry.id))
+            if held { flyingBack.insert(entry.id) } else { drawingOn.insert(entry.id) }
+            if let target = pin.window.flatMap(windows.existing(id:)) {
+                pin.mark = LiveWindows.translated(pin.mark, by: CGVector(dx: target.frame.minX - pin.origin.x, dy: target.frame.minY - pin.origin.y))
+                pin.origin = target.frame.origin
+                windows.pin(pin.mark, to: target)
+            } else if let home = home(of: pin.mark, among: among) {
+                pin.window = nil
+                add(pin.mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle)
+            }
+            return pin
+        }
+        Log.write("[live-ink] put \(back.count) pins back unsent")
+        showMarks()
+        showReturn()
+        closeEmpty(fade: 0)
+        return back
+    }
+
+    func showPutBack(_ ids: Set<Mark.ID>) {
+        flyingBack.subtract(ids)
+        for layer in pinLayers { ids.forEach(layer.reveal) }
+    }
+}

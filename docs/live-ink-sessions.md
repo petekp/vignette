@@ -10,7 +10,8 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   Copy to Clipboard and Instant Draw leave it alone, as they leave an `add`, and the card shows the
   send as a send from the editor does. Once the request is stored, the card slides into the corner
   as a new screenshot's card does, with the drawing on it from its first frame
-  (`ThumbnailController.show(_:drawing:)`), and the pins on the window go. It does not fly from
+  (`ThumbnailController.show(_:drawing:)`), and the pins fly from the window to its corner
+  (`docs/live-ink-sent-pins.md`). The card itself does not fly from
   the window: a flight from a whole window moves most of the screen at once, which disorients.
   A send refused before the request is stored
   takes the file back, and the pins stay, with the reason beside them.

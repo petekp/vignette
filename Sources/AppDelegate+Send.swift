@@ -183,7 +183,10 @@ extension AppDelegate {
         }
         requests.callbacks.laterAnswer = { [weak self] record, state, reason in
             guard let self else { return }
-            if state == .failed { commentDeliveries.sendChanged(record.id, to: .failed, reason: reason) }
+            if state == .failed {
+                commentDeliveries.sendChanged(record.id, to: .failed, reason: reason)
+                thumbnail.endSentPins(record.id)
+            }
             thumbnail.later(Screenshot(key: requests.sourceKey(of: record)), request: record.id, client: record.address.client,
                             titled: record.cardTitle ?? record.destinationName, state, reason: reason)
         }

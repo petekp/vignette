@@ -32,10 +32,10 @@ final class PinGel: CALayer, GelLayer {
     private(set) var needsGel = false
     private var clocked = false
 
-    /// `name` is the layer's name in the log.
-    init(scale: CGFloat, name: String, bordered: Bool) {
+    /// `name` is the layer's name in the log. `mostLayers` is how many pieces of it get a layer each.
+    init(scale: CGFloat, name: String, bordered: Bool, mostLayers: Int = PinGelPieces.mostLayers) {
         self.bordered = bordered
-        pieces = PinGelPieces()
+        pieces = PinGelPieces(mostLayers: mostLayers)
         super.init()
         pieces.shrank = { [weak self] in
             self?.needsGel = true
@@ -125,7 +125,11 @@ final class PinGel: CALayer, GelLayer {
     /// The box `shapes` and their light fill, in the coordinates they are given in, or nil for no shapes.
     static func reach(of shapes: [Shape]) -> CGRect? {
         let margin = lightMargin
-        return shapes.map { $0.rect.insetBy(dx: -($0.rod ?? 0) - margin, dy: -($0.rod ?? 0) - margin) }
+        return shapes.map { shape in
+            // Two shapes that melt together bulge by up to a quarter of the neck.
+            let past = (shape.rod ?? 0) + margin + (shape.melt?.neck ?? 0) / 4
+            return shape.rect.insetBy(dx: -past, dy: -past)
+        }
             .reduce(nil) { $0?.union($1) ?? $1 }
     }
 
@@ -262,6 +266,8 @@ final class PinGel: CALayer, GelLayer {
         let share = CGFloat(min(max(Settings.shared.data.ui.pinGelDeep, 0), 1))
         var colours: [(light: SRGB, deep: SRGB?)] = []
         func sides(_ r: CGRect) -> SIMD4<Float> { SIMD4(Float(r.minX * scale), Float(r.minY * scale), Float(r.maxX * scale), Float(r.maxY * scale)) }
+        // Shapes that melt together are drawn in one piece.
+        let whole = shapes.contains { $0.melt != nil } ? Self.reach(of: shapes) : nil
         let boxes = shapes.map { shape in
             let colour = colours.firstIndex(where: { $0.light == shape.tint.color && $0.deep == shape.tint.deep }) ?? {
                 guard colours.count < Self.colours else { return Self.colours - 1 }
@@ -270,17 +276,19 @@ final class PinGel: CALayer, GelLayer {
             }()
             let depth = Int((min(max(shape.tint.deepness, 0), 1) * 63).rounded())
             let tint = (shape.sharp.map { $0.rawValue + 1 } ?? 0) + colour * 8 + depth * 64 + (shape.bordered ? 0 : 4096)
+                + Int((min(max(shape.solid, 0), 1) * 63).rounded()) * 8192
             let rect = shape.rect
             let radius = min(shape.radius, rect.width / 2, rect.height / 2) * scale
             let rodOrDome = shape.rod.map { $0 / 2 * scale } ?? -max(shape.dome, 0) * scale
             // A band reaches past the rod by the margin, and in past a rounded corner's curve.
             let band = shape.rod.map { $0 / 2 + margin + shape.radius }
-            let outer = rect.insetBy(dx: -(band ?? margin), dy: -(band ?? margin))
+            let outer = whole ?? rect.insetBy(dx: -(band ?? margin), dy: -(band ?? margin))
             let hole = band.map { outer.insetBy(dx: 2 * $0, dy: 2 * $0) } ?? .null
             return PinGelPieces.Box(centre: SIMD2(Float(rect.midX * scale), Float(rect.midY * scale)),
                                     extent: SIMD2(Float(rect.width / 2 * scale), Float(rect.height / 2 * scale)),
-                                    look: SIMD4(Float(radius), Float(tint), Float(rodOrDome), 0),
-                                    outer: sides(outer), hole: hole.isNull ? .zero : sides(hole))
+                                    look: SIMD4(Float(radius), Float(tint), Float(rodOrDome), Float(min(shape.sharpRadius * scale, radius))),
+                                    outer: sides(outer), hole: hole.isNull ? .zero : sides(hole),
+                                    melt: SIMD4(Float((shape.melt?.neck ?? 0) * scale), Float(shape.melt?.lightRuns ?? 0), whole == nil ? 0 : 1, 0))
         }
         palette = colours.flatMap { pair -> [SIMD4<Float>] in
             let c = pair.light, d = pair.deep ?? SRGB(red: c.red * share, green: c.green * share, blue: c.blue * share)

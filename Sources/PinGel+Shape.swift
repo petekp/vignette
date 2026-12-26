@@ -15,6 +15,8 @@ extension PinGel {
         var radius: CGFloat
         /// The corner drawn square, as a teardrop's tip is.
         var sharp: Corner?
+        /// How round `sharp` is all the same, as a tip is while it turns from one corner to another.
+        var sharpRadius: CGFloat = 0
         /// The rod's width along the box's edge, or nil for the box itself.
         var rod: CGFloat?
         /// The radius of the dome on the box's top, in pt; a rod has none.
@@ -23,6 +25,17 @@ extension PinGel {
         /// Whether a `bordered` layer's border runs round it. A selected pin's ring and teardrop have
         /// none, since theirs would fill the gap between them.
         var bordered = true
+        /// How far, 0 to 1, a deep gel hides the little it lets through of what is behind it, such as another pin's number.
+        var solid: CGFloat = 0
+        /// How it melts into the shapes before it, in a gel whose shapes are one body, in the first one's colour.
+        var melt: Melt?
+
+        struct Melt: Equatable {
+            /// How far the two surfaces reach for each other, pt.
+            var neck: CGFloat = 0
+            /// How far, 0 to 1, its highlight runs on along the sides that face away from the light.
+            var lightRuns: CGFloat = 0
+        }
 
         static func body(of teardrop: PinTeardrop, dome: CGFloat, tint: Tint) -> Shape {
             let square = teardrop.square

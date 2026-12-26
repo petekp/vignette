@@ -11,13 +11,18 @@ final class LivePinLight {
 
     /// Shows `light` on `pin` at `size` of its size, or no light.
     func show(_ light: CommentPinLook.Light?, on pin: LivePin, size: CGFloat, style: PinStyle, scale: CGFloat) {
+        show(light, on: pin.teardrop(style), size: size, style: style, scale: scale)
+    }
+
+    func show(_ light: CommentPinLook.Light?, on teardrop: @autoclosure () -> PinTeardrop, size: CGFloat, style: PinStyle, scale: CGFloat) {
         guard let light, light.brightness > 0, size > 0 else {
             root.opacity = 0
             return
         }
-        let band = lay(round: pin.teardrop(style).body, look: ThinkingBand.Look(Settings.shared.data.ui, lineWidth: style.gelRod), scale: scale)
+        let teardrop = teardrop()
+        let band = lay(round: teardrop.body, look: ThinkingBand.Look(Settings.shared.data.ui, lineWidth: style.gelRod), scale: scale)
         root.opacity = Float(light.brightness)
-        let tip = pin.tip
+        let tip = teardrop.tip
         root.setAffineTransform(CGAffineTransform(translationX: tip.x, y: tip.y).scaledBy(x: size, y: size).translatedBy(x: -tip.x, y: -tip.y))
         let middle = light.start + light.length / 2
         for (index, stroke) in band.enumerated() {
@@ -42,11 +47,11 @@ final class LivePinLight {
         return strokes
     }
 
-    /// The thinking light on `pin`, `time` seconds into thinking, as live ink runs it, or holds it with `still`.
-    static func thinking(at time: Double, on pin: LivePin, style: PinStyle, still: Bool) -> CommentPinLook.Light {
+    /// The thinking light on `teardrop`, `time` seconds into thinking, as live ink runs it, or holds it with `still`.
+    static func thinking(at time: Double, on teardrop: PinTeardrop, style: PinStyle, still: Bool) -> CommentPinLook.Light {
         let look = ThinkingBand.Look(Settings.shared.data.ui, lineWidth: style.gelRod)
         guard !still else { return CommentPinLook.Light(start: 0, length: 1, evenness: 1, brightness: look.brightness * ThinkingBand.still) }
-        let lap = max(pin.teardrop(style).body.length, 1)
+        let lap = max(teardrop.body.length, 1)
         let turns = CGFloat(time / LiveMarksLayer.thinkingPeriod)
         return CommentPinLook.Light(start: turns.truncatingRemainder(dividingBy: 1), length: min(look.length / lap, ThinkingBand.mostOfLoop),
                                     brightness: look.brightness)

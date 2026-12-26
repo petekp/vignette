@@ -1,0 +1,64 @@
+# Live ink: a sent note's pins on its card
+
+The rules are in `docs/live-ink-sent-pins.md`.
+
+### SentPins, the pins on a card (explicit)
+
+Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPins` and driven by `ThumbnailController+SentPins.swift`. Tests: none.
+
+**States**: `working`, `waiting`, `ended`, `folding(from:)`, none. Beside the phase, `landsAt`: set while the flight still draws the pins, nil once the card does.
+
+**Transitions**
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| none | `carry`: the note was sent | `working` | `landsAt` is set when they fly |
+| `working` | `sentPins(wait: true)` | `waiting` | the thinking light fades out |
+| `waiting` | `sentPins(wait: false)` | `working` | the light fades in |
+| any but `folding` | `foldSentPins` | `folding` | they move to the card that reports the result; `endFold` is set |
+| `working`, `waiting` | `endSentPins`, the card in the column or open in the annotator | `ended` | the light fades out |
+| `working`, `waiting`, `ended` | `endSentPins`, the card gone | none | — |
+| `folding`, `landsAt` set | `sentPinsLanded` after the fold was to begin | `folding` from now | `endFold` is set again |
+| `folding` | `endFold`'s time is up | none | — |
+| any | `dropSentPins`: Don't send, a quiet Done out of sight, or another note's pins fold on the card | none | — |
+
+**Invariants**
+
+- A fold ends on time whether or not anything draws it. Checked by: `endFold`, a timer that asks no view.
+- The card holds its place only while `isFolding`, so pins cannot keep it up. Checked by: `leaveCorner` reads the clock.
+- A card's pins are drawn once. Checked by: `landsAt` keeps the card's copy all but clear.
+
+**Late and concurrent answers**
+
+- `endFold`'s timer for a fold that was moved to a later start: the phase it was set for differs, so it does nothing.
+- A turn that ends while the pins are in the air: `folding` waits for `landsAt`.
+- An entry whose card was deleted while the session works stays until the turn ends, then goes. An Undo of the delete finds it.
+
+### SentPinsTrip, the flight (explicit)
+
+Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests: none.
+
+**States**: `ready`, `out`, `landed`, `back`, `fading(from:then:)`, `over`. Beside the phase, `released`: the send can no longer be taken back.
+
+**Transitions**
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| `ready` | the copies were shown, the light faded and the card has a place | `out` | the copies show, then the windows' pins go |
+| `ready` | no place after `longestWait` | `landed` | the windows' pins fade |
+| `ready` | `takeOff` at motion 0 | `landed` | the windows' pins fade |
+| `out` | motion set to 0 | `fading`, then `landed` | — |
+| `out` | the flight is over and the card is there | `landed` | the card's pins show, then the copies go |
+| `out` | the card has no place, shows its controls near the end, or still moves after `longestChase` | `fading`, then `landed` | — |
+| `ready`, the copies not shown yet | `turnBack` | `over` | the windows' pins go and are put back in one turn |
+| `ready`, `out`, `landed`, `fading` | `turnBack` | `back` | `LiveInk.putBack`, held back on the windows |
+| any but `over` | `turnBack` that cannot fly: motion 0, screens that changed, or a card out of sight | `over` | `putBack`, shown at once |
+| `back` | the pins are home and their drawings on the windows were shown | `over` | the windows' pins show, then the copies go |
+| `back` | a window is out of sight | `fading`, then `over` | `showPutBack` |
+| `landed` | `release`, or landing once `released` | `over` | the panels close |
+
+**Invariants**
+
+- Every frame shows each pin. Meant by the order of the two commits in `leaveWindows`, `land`, `turnBack` and `flyBack`; only a film can check it.
+- Until `over`, the trip can be turned back. Checked by: `release` ends it only from `landed`.
+- The ask's marks leave once. Checked by: `LiveInk.flying` keeps them out of `finish`'s timer, and `finished` runs from the take-off.

@@ -75,12 +75,21 @@ struct PeelChromeView: View {
             }
             ForEach(chrome.worn.filter { $0.state.notice != nil }) { worn in
                 over(worn) { NoticeChrome(notice: worn.state.notice, corner: Settings.shared.motionUI.cardCornerRadius) }
-                    .transition(.asymmetric(insertion: .identity, removal: .opacity
-                        .animation(Anim.spring(PeelChrome.noticeFade * Settings.shared.motionScale))))
+                    .transition(.asymmetric(insertion: .identity, removal: noticeLeaves))
+            }
+            ForEach(chrome.worn.filter { $0.state.sentPins != nil && !$0.state.hovered }) { worn in
+                over(worn) {
+                    if let pins = worn.state.sentPins { SentPinsCorner(pins: pins, markStyle: Settings.shared.data.ui.markStyle) }
+                }
+                .transition(.asymmetric(insertion: .identity, removal: noticeLeaves))
             }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
+    }
+
+    private var noticeLeaves: AnyTransition {
+        .opacity.animation(Anim.spring(PeelChrome.noticeFade * Settings.shared.motionScale))
     }
 
     private func over(_ worn: PeelChrome.Worn, @ViewBuilder _ drawn: () -> some View) -> some View {

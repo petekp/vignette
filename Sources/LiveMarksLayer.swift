@@ -277,6 +277,9 @@ final class LiveMarksLayer: CALayer {
         CATransaction.commit()
     }
 
+    /// The tint a pin is drawn in.
+    func pinTint(_ id: Mark.ID) -> PinGel.Tint? { drawn[id]?.pin?.tint }
+
     /// Shows a pin that was held back.
     func reveal(_ id: Mark.ID) {
         CATransaction.begin()
