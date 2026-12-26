@@ -25,4 +25,19 @@ final class TagLightTests: XCTestCase {
             XCTAssertLessThanOrEqual(brightest, 1)
         }
     }
+
+    @MainActor
+    func testATagGlowsAtEveryWidthItsCommentWrapsAt() throws {
+        let session = TagSession(address: AgentAddress(client: .claude, id: "s"), names: ["Inbox"])
+        let words = CommentWords.posted("@Inbox make this heading tighter, and keep the icon where it is.", color: .black, muted: false, session: session)
+        let label = NSTextField(wrappingLabelWithString: "")
+        let cell = try XCTUnwrap(label.cell as? NSTextFieldCell)
+        for width in 280...300 {
+            let size = CGSize(width: width, height: 32)
+            let tag = try XCTUnwrap(TagLayers.make(for: words, in: cell, size: size, scale: 2).first)
+            let glow = try XCTUnwrap(tag.glow.mask?.contents.map { $0 as! CGImage })
+            let bytes = try XCTUnwrap(glow.dataProvider?.data) as Data
+            XCTAssertTrue(bytes.contains { $0 > 0 }, "no glow at \(width) points")
+        }
+    }
 }

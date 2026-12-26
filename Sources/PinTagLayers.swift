@@ -62,7 +62,8 @@ struct TagLayers {
             let mask = CALayer()
             mask.frame = CGRect(origin: .zero, size: frame.size)
             mask.contentsScale = scale
-            mask.contents = Self.picture(of: cell, size: size, in: frame, blur: blur, scale: scale)
+            let drawn = Self.picture(of: cell, size: size, in: frame, scale: scale)
+            mask.contents = blur > 0 ? drawn.flatMap { Self.blurred($0, by: blur * scale) } : drawn
             layer.mask = mask
         }
     }
@@ -72,27 +73,36 @@ struct TagLayers {
         glow.colors = places.map { colors.glow(at: light.level(at: $0, behind: Self.trail) * strength, strength: glowStrength) }
     }
 
-    /// What `cell` draws in `frame`, or with `blur` only the blur of it.
-    private static func picture(of cell: NSTextFieldCell, size: CGSize, in frame: CGRect, blur: CGFloat, scale: CGFloat) -> CGImage? {
+    /// What `cell` draws in `frame`.
+    private static func picture(of cell: NSTextFieldCell, size: CGSize, in frame: CGRect, scale: CGFloat) -> CGImage? {
         let width = Int((frame.width * scale).rounded(.up)), height = Int((frame.height * scale).rounded(.up))
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        var aside: CGFloat = 0
-        if blur > 0 {
-            // The letters are drawn outside the picture, and only their shadow falls in it. A shadow's offset and
-            // blur are in pixels, and its blur is twice the Gaussian's deviation.
-            aside = frame.width + size.width
-            context.setShadow(offset: CGSize(width: aside * scale, height: 0), blur: 2 * blur * scale, color: .black)
-        }
+        guard let context = context(width: width, height: height) else { return nil }
         context.translateBy(x: 0, y: CGFloat(height))
         context.scaleBy(x: scale, y: -scale)
-        context.translateBy(x: -frame.minX - aside, y: -frame.minY)
+        context.translateBy(x: -frame.minX, y: -frame.minY)
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
         cell.drawInterior(withFrame: CGRect(origin: .zero, size: size), in: NSView())
         NSGraphicsContext.restoreGraphicsState()
         return context.makeImage()
+    }
+
+    /// Only the blur of `picture`, `blur` pixels wide. It is the shadow of a finished picture, since a cell whose
+    /// line nearly fills it clips what it draws to its own frame, and a shadow with it.
+    private static func blurred(_ picture: CGImage, by blur: CGFloat) -> CGImage? {
+        guard let context = context(width: picture.width, height: picture.height) else { return nil }
+        // The picture is drawn beside the context, and only its shadow falls in it. A shadow's blur is twice the
+        // Gaussian's deviation.
+        context.setShadow(offset: CGSize(width: picture.width, height: 0), blur: 2 * blur, color: .black)
+        context.draw(picture, in: CGRect(x: -picture.width, y: 0, width: picture.width, height: picture.height))
+        return context.makeImage()
+    }
+
+    private static func context(width: Int, height: Int) -> CGContext? {
+        CGColorSpace(name: CGColorSpace.sRGB).flatMap {
+            CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: $0,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        }
     }
 }
 
