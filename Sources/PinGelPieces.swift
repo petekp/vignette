@@ -25,7 +25,7 @@ final class PinGelPieces {
     /// How many vertices `stacked` takes; the rest are `standing`'s.
     private var stackedVertices = 0, vertexCount = 0
     private var scale: CGFloat = 2
-    private var laidAt: CFTimeInterval = 0, drawnAt: CFTimeInterval = 0
+    private var laidAt: CFTimeInterval = 0, drawnAt: CFTimeInterval = 0, sparedAt: CFTimeInterval = 0
     /// The areas' sizes as last laid out, in pt: a drag changes them, and a pin's bloom does not.
     private var areas: [SIMD2<Float>] = []
     /// Where the gel's frame was when the pieces were last shown.
@@ -194,8 +194,13 @@ final class PinGelPieces {
                 CGRect(x: hole.maxX, y: hole.minY, width: rect.maxX - hole.maxX, height: hole.height)].filter { !$0.isEmpty }
     }
 
-    /// Makes one picture of those the next drawings need, unless the sheets have them all.
-    func makeSpare(_ device: MTLDevice) -> Bool { stacked.makeSpare(device) || standing.makeSpare(device) }
+    /// Makes one picture of those the next drawings need, unless the sheets have them all. They are let go once it is
+    /// not asked and nothing is drawn for `restDelay`.
+    func makeSpare(_ device: MTLDevice) -> Bool {
+        sparedAt = CACurrentMediaTime()
+        trimLater()
+        return stacked.makeSpare(device) || standing.makeSpare(device)
+    }
 
     /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.
     /// `inStep` is `GelSheet.prepare`'s.
@@ -296,7 +301,7 @@ final class PinGelPieces {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.restDelay) { [weak self] in
             guard let self else { return }
             willTrim = false
-            let now = CACurrentMediaTime(), rests = now - drawnAt >= Self.restDelay
+            let now = CACurrentMediaTime(), rests = now - max(drawnAt, sparedAt) >= Self.restDelay
             if rests { [stacked, standing].forEach { $0.dropSpares() } }
             if now - laidAt >= Self.restDelay, [stacked, standing].map({ $0.shrink() }).contains(true) { shrank?() }
             if !rests { trimLater() }

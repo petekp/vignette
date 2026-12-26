@@ -91,6 +91,7 @@ final class AnnotationStudioStage: NSView {
     func show(_ scene: Scene, at time: Double, jumped: Bool) {
         let life = Self.life(of: scene), ui = Settings.shared.data.ui, markStyle = ui.markStyle
         let starts = jumped || lastTime.map { time < $0 } ?? true
+        let playsOn = lastTime.map { time > $0 } ?? false
         lastTime = time
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -103,7 +104,8 @@ final class AnnotationStudioStage: NSView {
         if starts { commentID = UUID() }
         comment.show(pin, id: commentID, in: look(of: scene, pin: pin, at: time, of: life, ui: ui), markStyle: markStyle)
         if repainted { comment.readScreen() }
-        if time >= life.start(of: .done) { comment.readyToFold() }
+        let willFold = scene.finish == .foldBack && !Self.isStill(scene) && time >= life.start(of: .done)
+        if willFold, playsOn { comment.readyToFold() }
         let turnsGreen = scene.finish == .greenCheck && !Self.isStill(scene) && time >= life.start(of: .done)
         showGreenCheck(turnsGreen ? pin : nil, from: life.start(of: .done), starts: starts, markStyle: markStyle, textStyle: ui.textStyle)
         CATransaction.commit()
