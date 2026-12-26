@@ -57,7 +57,7 @@ enum InkDemoScript {
         let send: TimeInterval
         /// The answer is done: the pin shows the done light.
         let done: TimeInterval
-        /// The pin starts to leave, and the answer starts to change the drawing under it.
+        /// The pin has left, and the answer starts to change the drawing where it was.
         let change: TimeInterval
         let changing: TimeInterval
         /// The next comment starts.
@@ -72,7 +72,7 @@ enum InkDemoScript {
             typed = typing + InkDemoScript.perCharacter * Double(comment.words.count)
             send = typed + 1.1
             done = send + 1.1
-            change = done + LiveMarksLayer.doneHold
+            change = done + LiveMarksLayer.doneHold + LiveMarksLayer.doneAway
             changing = comment.changing
             end = change + comment.changing + InkDemoScript.holdingResult
         }

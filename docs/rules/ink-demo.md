@@ -14,9 +14,9 @@ rough sketch of a whale, a few stars joined by straight lines, and three comment
 3. It clicks the empty sky under the whale and types "add waves down here". Three rows of waves
    roll out from the pin to both sides along the bottom of the page.
 
-Each answer shows live ink's done light on its pin first. The drawing starts to change as the pin
-leaves (`LiveMarksLayer.doneHold` after the done light), so only the pin's fade away
-(`LiveMarksLayer.doneAway`) is over the part as it starts to change.
+Each answer shows live ink's done light on its pin first. The drawing starts to change once the pin
+has left (`LiveMarksLayer.doneHold` and `doneAway` after the done light), so the pin is never over a
+part as it changes.
 
 Then the page dithers back to the sketch, and the loop starts again.
 

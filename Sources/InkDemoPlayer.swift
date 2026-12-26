@@ -178,7 +178,7 @@ final class InkDemoPlayer: ObservableObject {
     }
 
     /// The pin and its field through one comment, by its times: the press, the area as it is drawn, the
-    /// field and its words, the thinking light once it is sent, and the done light, then the pin leaving as the drawing changes.
+    /// field and its words, the thinking light once it is sent, and the done light, then the pin leaving before the drawing changes.
     private func showComment(_ moment: InkDemoScript.Moment, loop: Int, reduceMotion: Bool) {
         guard let index = moment.comment, let times = moment.times, moment.isLive, moment.time >= times.click else {
             if comment != nil { clear() }
