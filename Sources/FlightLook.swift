@@ -72,7 +72,9 @@ extension MarkLayers {
         guard from.look.fillsWidth != to.look.fillsWidth else { return }
         if backdrop == nil, !pinBodies.isEmpty {
             // The editor's own, so a pin lands in the edge it flew in.
-            backdrop = drawing.flatMap { Thumbnailer.luminance(under: $0, in: image.cgImage(forProposedRect: nil, context: nil, hints: nil)) }
+            // A flight that starts before its picture is decoded gets it from `TransitionLayer.setImage`.
+            let picture = image.representations.isEmpty ? nil : image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+            backdrop = drawing.flatMap { Thumbnailer.luminance(under: $0, in: picture) }
         }
         func end(_ end: (frame: NSRect, look: TransitionLayer.Look)) -> PinGrowth.End {
             PinGrowth.End(zoom: end.look.zoom(of: image, in: end.frame, pixels: pixels), editor: end.look.fillsWidth)

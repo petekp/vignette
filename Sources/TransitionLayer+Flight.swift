@@ -27,4 +27,11 @@ extension TransitionLayer {
         /// was covering can take over. Aiming the flight again replaces it; arriving clears it.
         var dropped: (() -> Void)?
     }
+
+    /// A larger decode of the flight's picture, or its first one, arrived in mid-flight.
+    func setImage(id: UUID, _ image: NSImage) {
+        guard let i = model.flights.firstIndex(where: { $0.id == id }) else { return }
+        model.flights[i].image = image
+        model.flights[i].marks?.takeBrightness()
+    }
 }
