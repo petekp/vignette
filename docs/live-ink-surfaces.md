@@ -22,17 +22,25 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
 - An overlay joins no other Space, so macOS keeps it where it was put up; it is closed, never
   ordered out, since ordered in again it would come up on the active Space. A surface exists while
   it has marks or hands one to its window, and the active Space's while the chord is held, so an idle live ink puts no
-  full-screen window over every app. Captures show every live ink window as the person sees it. An
+  full-screen window over every app. Captures show every live ink window as the person sees it, but for
+  a screenshot of one window on macOS 27 (the next rule). An
   ask's own pictures leave Vignette's windows out, since the packet draws the pins in itself
-  (`LivePacket.shownInArea`). macOS's window picker (Space during ⌘⇧4, or ⌘⇧5's window
-  capture) takes the window whose pixels are under the pointer, at any level (measured on macOS 15),
-  so on a mark it takes the overlay and off one the app's window. At rest it sits at level 1, above normal windows and below
+  (`LivePacket.shownInArea`). At rest it sits at level 1, above normal windows and below
   the dim (2) and Vignette's floating windows, so the stack and the annotator cover the marks, and
   so do menus, the Dock and other apps' floating windows. It passes every press then
   (`ignoresMouseEvents`). While the chord is held it is inking: it rises to `.screenSaver` with the
-  flag off. The pointer's events then come from an event tap (the next rule). The overlay takes
+  flag off. The pointer's events then come from an event tap (`LiveInkTap`, below). The overlay takes
   presses itself, over clear pixels too, as the matte rule says, only when macOS
   refuses the tap.
+- On macOS 27, a screenshot of one window (Space during ⌘⇧4, or ⌘⇧5's window capture) takes the app's window under the
+  pins and the field, which stay up while the person picks. `screencapture` passes over a window with the property
+  `passOverInWindowScreenshots` sets. This was read in the code of `screencapture` 27.2.1, and no picture was taken
+  there. macOS 15.7.7 does not know the property (tried in a VM on 2026-12-25): a click on the field takes the pins
+  and the field alone, without the app's window. macOS 14 and 26 are unchecked.
+  Each panel and popover live ink puts up sets the property, a popover each time AppKit shows it, since AppKit may make
+  a new window. The target's menu is AppKit's own window and does not have it. The call that sets it,
+  `CGSSetWindowProperty`, is private and looked up as the app runs. Where it is missing or fails, the log says so.
+  macOS 15 accepts the property and ignores it, so there the log says nothing.
 - While inking, an active event tap takes the pointer's presses, drags, releases and moves before
   any app hears them (`LiveInkTap`). It drops each one, and hands the left button's events and the
   moves to the inking (`LiveInk.tapped`). An open menu hears every press on the screen, whatever
