@@ -65,8 +65,8 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   tap dropped. So the missed release (`watchRelease`) and the pointer field read the hardware's
   state instead (`LiveInkTap.isButtonDown`).
 - A window over every app's windows is one above the status bar's level that does not cover its
-  screen (`LiveMenus.open`, `LivePacket.menuBarLevel`). Menus, context menus and Control Center's
-  panel are at level 101. The window server's own windows are left out (`LivePacket.listed`): macOS's
+  screen (`LiveMenus.windowsOverApps`, `LivePacket.menuBarLevel`). Menus, context menus and Control Center's
+  panel are at level 101, and so are some apps' floating panels, so the level does not tell a menu from them. The window server's own windows are left out (`LivePacket.listed`): macOS's
   recording indicator is above every menu for about 4 s after any capture, live ink's own included,
   and counting it as a menu kept the note from opening until the release. A window's marks are drawn just above that window, so they would sit under
   a menu. A pin placed over a menu therefore stays on the screen's surface
@@ -84,6 +84,17 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   `[live-ink] menus closing count=<n> refused=<n>`, then `menus closed` or
   `menus still open after 0.5 s`, and `pinned <n> of <m> marks placed over a menu` once the marks
   have moved.
+- The comment field waits only for a window over every app's that may hold a menu, or that covers one of
+  the person's pins (`LiveMenus.awaited`, `LiveInk.windowsToAwait`). A tooltip or a floating panel beside the pins does not
+  hold it back. A window counts as holding no menu only once its app has answered so through Accessibility.
+  Those calls can block for 0.25 s each, so `LiveMenus.Look` makes them off the main thread, as the hold starts,
+  at each press and as below, and only the last look counts. A window with no answer yet, or whose app did not
+  answer, is waited for, so a press on the field itself waits as it does for a menu. A window
+  over a pin is waited for whatever it is, because the pin's picture shows it and it may close as the field
+  takes the keys. The log says `[live-ink] windows without a menu passed over count=<n>`.
+  The note that opens by the pointer on the first spoken word waits only for a window that may hold a menu.
+  It takes no keys, so a window over a pin does not hold it back. While a window that may hold a menu is up,
+  each word heard starts a new look. The pin's place above the windows (`overMenus`) counts every such window.
 - A pin goes from the surface to its window without leaving the screen: an area's as the button comes up,
   and one placed over a menu once the menu has closed (`LiveInk+HandOff.swift`). The two are different
   windows, and what a window's overlay draws can reach the display a refresh or two after a change on the

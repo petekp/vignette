@@ -12,7 +12,7 @@ comment field. The rest of live ink's rules, and which file owns which part, are
   writes. It also lifts when the field closes, goes to another pin or is sent, when its pin goes, when the pin's window
   moves, resizes, minimises or leaves the screen, and on another Space. An answer's first words, or why an ask
   failed, lift it, since a reply on a window is under it. Words that stream in later and the stops of a tour do not
-  (`LiveVeil.answerCame`). A letter typed in an answer's Reply lifts it too. Letting go of the chord with the field
+  (`LiveVeil.answerCame`). A letter typed or composed in an answer's Reply lifts it too. Letting go of the chord with the field
   empty leaves it up. It does not come back for the pin it lifted from.
 - It lifts when another app comes to the front with the field still empty, by a click, Command-Tab or the Dock
   (`LiveVeilAppWatch`). The empty comment stays where it is. macOS does not say how an app came forward, so one that

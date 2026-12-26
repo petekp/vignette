@@ -3,6 +3,10 @@ import AppKit
 // MARK: The capture made as a pin is placed
 
 extension LiveInk {
+    /// The person's own marks on screen now, by number, but for the area being drawn: a failure's note is
+    /// in their colour, but Vignette's.
+    var ink: [Mark] { asks.ink(among: shownMarks).filter { $0.id != press?.id } }
+
     /// The person's marks no ask has been about yet, by number.
     var newInk: [Mark] { asks.newInk(among: ink) }
 
