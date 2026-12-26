@@ -95,8 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         AgentTools.start()
         updateStatusItem()
         startUpdater()
-        // It records the frontmost app from the moment it exists, which has to be before the first
-        // window of ours can take the focus.
+        // It records the frontmost app once it exists, so it comes before any window of ours.
         _ = FocusReturn.shared
         thumbnail.actions = self
         connectUndo()
@@ -163,6 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             if !startAgentPlugin() { offerLiveInk() }
         }
         sessions.refreshKeptLists()
+        InboxSummaries.reportAtLaunch()
         CheckCoin.compileShaders()
         // The contract for agents: after this line every command answers.
         Log.write("[app] ready pid=\(ProcessInfo.processInfo.processIdentifier) build=\(BuildInfo.current.build) watching=\(watchFolder.path)")

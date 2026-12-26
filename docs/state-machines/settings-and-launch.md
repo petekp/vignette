@@ -164,7 +164,7 @@ The order of `applicationDidFinishLaunching`. Order that matters:
 6. `registerHotKey`, `liveInk.setOn`.
 7. `settings.onChange` is assigned, so changes made earlier, including `followAppleLocation` at launch, never reach `settingsChanged`.
 8. Either `setupWindow.show`, or the login item plus `startAgentPlugin`, then `offerLiveInk` when that offered nothing.
-9. `sessions.refreshKeptLists`, then `[app] ready`, then `launchGate.open()` last.
+9. `sessions.refreshKeptLists` and `InboxSummaries.reportAtLaunch`, then `[app] ready`, then `launchGate.open()` last.
 
 **Transitions**
 
