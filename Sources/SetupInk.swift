@@ -11,7 +11,7 @@ struct LiveInkPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            InkDemoMasthead(agent: responders.namedAgent)
+            InkDemoMasthead()
             VStack(spacing: 10) {
                 HStack(spacing: 0) {
                     Text("Hold ")

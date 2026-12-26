@@ -36,12 +36,6 @@ final class InkDemoPlayer: ObservableObject {
     /// Live ink's pins and areas at the size the small Mac's screen shows them.
     static let pinScale: CGFloat = 0.5
 
-    /// The agent the demo's comments go to.
-    var agent: AgentClient {
-        get { field.agent }
-        set { field.agent = newValue }
-    }
-
     init(screenWidth: CGFloat) {
         scale = screenWidth / InkDemoDesktop.size.width
         picture = InkDemoPicture(scale: scale)

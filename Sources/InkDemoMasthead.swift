@@ -15,8 +15,6 @@ struct InkDemoMasthead: View {
     }
     static var size: CGSize { CGSize(width: screen.width + 2 * glowRoom, height: screen.height + 2 * glowRoom) }
 
-    /// The agent the comments go to: Codex on a Mac where only Codex can answer.
-    var agent = AgentClient.claude
     @StateObject private var player = InkDemoPlayer(screenWidth: InkDemoMasthead.screen.width)
     @ObservedObject private var settings = Settings.shared
     @Environment(\.colorScheme) private var colorScheme
@@ -41,12 +39,10 @@ struct InkDemoMasthead: View {
             + "stars fill the sketch in, its small tail grows into full flukes, and rows of waves roll out along the bottom.")
         .accessibilityAddTraits(.isHeader)
         .whileShown {
-            player.agent = agent
             player.play()
         } stop: {
             player.stop()
         }
-        .onChange(of: agent) { player.agent = agent }
         .onChange(of: settings.motionScale) { player.refreshPlaying() }
         .onChange(of: settings.reduceMotion) { player.refreshPlaying() }
         .onChange(of: settings.data.liveInkChordChoice) { player.placeKeys() }

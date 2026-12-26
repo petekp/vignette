@@ -106,8 +106,9 @@ Then the page dithers back to the sketch, and the loop starts again.
   layers' opacity, so the bouncing spring cannot take them below zero.
 - The field is drawn for the demo (`InkDemoField`). Live ink's field is a macOS popover, which cannot
   be drawn smaller. The demo's field is 150 points wide, half `NoteLayout.width`, with words of
-  10.5 points. It takes its placeholder (`NoteContent.sendPlaceholder`), the session's logo
-  (`Agent.logo(for:)`), the chevron, the system's label colours and the thinking light's lap
+  10.5 points. It has one row, the words with Return beside them, and no target, since the comments
+  go nowhere. It takes its placeholder (`NoteContent.sendPlaceholder`), the system's label colours
+  and the thinking light's lap
   (`RimLight.beatsPerLap`, `LiveMarksLayer.thinkingPeriod`) from live ink. Change those in live ink,
   and the demo follows.
 - The field hangs from its pin as live ink's field does (`LiveAnswerLayout.fieldHang`): beside the
@@ -121,8 +122,6 @@ Then the page dithers back to the sketch, and the loop starts again.
   field fits above the sketch, and the tail's and the waves' pins sit far enough left that their
   fields fit right of them. The pointer waits high on the page's right, clear of the fields and the
   waves.
-- The comment goes to a made-up session, "star whale", and nothing is sent. Its logo is Codex's on a
-  Mac where only Codex can answer (`ResponderStatus.namedAgent`), and Claude's otherwise.
 
 ## What the demo may not do
 

@@ -28,7 +28,7 @@ struct LiveInkSettings: View {
     var body: some View {
         Group {
             // A header rather than a row, since a boxed row reads as a setting.
-            Section {} header: { InkDemoMasthead(agent: responders.namedAgent) }
+            Section {} header: { InkDemoMasthead() }
             if offeringLiveInk {
                 LiveInkOfferSection(pair: settings.data.liveInkChordChoice.glyphs, answer: answerLiveInkOffer)
             }
