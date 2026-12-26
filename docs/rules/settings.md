@@ -31,6 +31,12 @@
   constants, and timings tied to another motion (the row fade shares the fold's spring, the hover
   card's fade shares its growth). The Comments section's Comments Lab (`PinCommentsLab*.swift`) shows
   every state of the comments.
+- The Annotation Studio (`AnnotationStudio*.swift`) plays one live comment on a sample page. Its rows are
+  the catalog's own, picked by key (`TweakCatalog.commentTweaks`): add a tweak a live comment draws
+  with to that list too. The stage draws what one moment looks like and keeps no time, so everything
+  on it must follow from the time it is given: compute it, or run it on the stage's stopped clock
+  (`clocked`). The ways to finish (`CommentFinish`) are drawn only there. A real comment still leaves
+  as `LiveMarksLayer.finish` has it.
 - Settings changes push to Apple's `com.apple.screencapture` defaults (location, show-thumbnail,
   disable-shadow, type). Only keys that changed are written. First run is the one exception, and it
   writes one key: `show-thumbnail` goes off, because Apple's thumbnail withholds the file for about
