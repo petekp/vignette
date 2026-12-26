@@ -14,7 +14,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   The rows that start a session are in neither part unless no session is running (`docs/rules/send.md`). Recent sends rank first because when the agent last worked is a weaker guide: in a replay of 125 of Pete's sends (2026-09-29 to 2026-10-18), that alone ranked the session he chose first for 78, and this order did for 96. The menu's first row is a search field that has the keyboard: typing lists the matches, a session whose title is the query first, then the project of the best-ranked one, the rows that start one after the running ones (a query matches a row's details and the words at its right too; - and _ part words), Return picks the first, and Esc closes the menu (`SessionMenuSearch`). A row starts with its agent's logo, which macOS 27 shows only when the item asks for it (`SessionMenu.item`, `preferredImageVisibility`). A row's title is the name of the Herdr tab its terminal is in, unless Herdr numbered it, else
   the session's name. A session's row is one line: its details, the worktree, the branch and the
   inbox plugin's goal (`SessionMenu.Row.details`; `InboxSummaries` reads the summaries the plugin keeps
-  for other tools, only in the format it knows), are in its tooltip, under its title. At its right the row says
+  for other tools, only in the format it knows, and `LinkReport` says in counts what it read), are in its tooltip, under its title. At its right the row says
   working, after a green dot, while a turn runs, else when the session was last active
   (`SessionMenu.Activity`). Those words, and a project's count, follow the title after a right tab
   stop in its attributed title, with no `NSMenuItemBadge`, which has no API for its look or its

@@ -13,50 +13,48 @@ enum InboxSummaries {
         var goal: String?
     }
 
-    /// The goal of each of `client`'s sessions, by session id. Empty when the plugin keeps no summaries.
-    static func goals(of client: String, in folder: URL?) -> [String: String] {
-        guard let folder, let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [:] }
+    /// The goal of each of `client`'s sessions, by session id, and what the read came to. The link is
+    /// nil when the plugin is not there: it has no folder in `state`.
+    static func read(of client: String, in state: URL) -> (goals: [String: String], link: LinkReport.Link?) {
+        let inbox = state.appendingPathComponent("inbox"), manager = FileManager.default
+        guard manager.fileExists(atPath: inbox.path) else { return ([:], nil) }
+        var link = LinkReport.Link(with: "inbox", what: "session goals", state: .read)
+        let folder = inbox.appendingPathComponent("summaries")
+        guard manager.fileExists(atPath: folder.path) else {
+            link.state = .missing
+            return ([:], link)
+        }
+        guard let files = try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter({ $0.pathExtension == "json" }) else {
+            link.state = .failed
+            link.why = "the summaries folder could not be read"
+            return ([:], link)
+        }
+        let summaries = files.compactMap(summary(at:)), own = summaries.filter { $0.client == client }
         var goals: [String: String] = [:]
-        var unread: [String] = []
-        for file in files where file.pathExtension == "json" {
-            guard let summary = summary(at: file) else {
-                unread.append(file.lastPathComponent)
-                continue
-            }
-            guard summary.client == client, let goal = summary.goal?.trimmingCharacters(in: .whitespacesAndNewlines), !goal.isEmpty else { continue }
+        for summary in own {
+            guard let goal = summary.goal?.trimmingCharacters(in: .whitespacesAndNewlines), !goal.isEmpty else { continue }
             goals[summary.sessionId] = goal
         }
-        if let first = unread.first { complain("\(unread.count) of \(files.count) not read, such as \(first)") }
-        return goals
+        link.found = goals.count
+        link.of = own.count
+        if summaries.count < files.count {
+            link.why = "\(files.count - summaries.count) of \(files.count) summaries could not be read"
+            if summaries.isEmpty { link.state = .failed }
+        }
+        return (goals, link)
     }
 
+    /// The goals of the person's Claude Code sessions, reported in the app's `LinkReport`.
     static func claudeGoals() -> [String: String] {
-        goals(of: "claude-code", in: folder(home: AgentPlugin.appHome, environment: AgentPlugin.appEnvironment, personHome: AgentPlugin.personHome))
-    }
-
-    /// Nil in a test launch whose folder would be the person's own.
-    static func folder(home: URL, environment: [String: String], personHome: URL) -> URL? {
-        let moved = environment["XDG_STATE_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
-        let state = moved ?? home.appendingPathComponent(".local/state")
-        let isPersons = Launch.comparablePath(state) == Launch.comparablePath(personHome.appendingPathComponent(".local/state"))
-        guard !(Launch.isTest(in: environment) && isPersons) else { return nil }
-        return state.appendingPathComponent("inbox/summaries")
+        guard let state = LinkReport.appStateFolder() else { return [:] }
+        let (goals, link) = read(of: "claude-code", in: state)
+        if let link { LinkReport.note(link) }
+        return goals
     }
 
     private static func summary(at file: URL) -> Summary? {
         guard let data = try? Data(contentsOf: file), let summary = try? JSONDecoder().decode(Summary.self, from: data),
               summary.format == format else { return nil }
         return summary
-    }
-
-    private static let lock = NSLock()
-    private nonisolated(unsafe) static var complained = false
-
-    /// Logs the first failure only: the menus list the sessions at every opening.
-    private static func complain(_ why: String) {
-        lock.lock(); defer { lock.unlock() }
-        guard !complained else { return }
-        complained = true
-        Log.write("[sessions] inbox summaries: \(why)")
     }
 }

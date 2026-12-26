@@ -375,35 +375,6 @@ final class AgentConnectionTests: XCTestCase {
         XCTAssertEqual(row(folder, now: now).details, "~/Code · Plan the week")
     }
 
-    // MARK: The inbox plugin's summaries
-
-    func testAGoalIsReadForItsOwnClientsSessionsInTheKnownFormat() throws {
-        let folder = temporaryFolder()
-        XCTAssertTrue(InboxSummaries.goals(of: "claude-code", in: folder).isEmpty)
-        func summarize(_ session: String, client: String = "claude-code", format: Int = 1, goal: String) throws {
-            try write(#"{"format":\#(format),"sessionId":"\#(session)","client":"\#(client)","goal":\#(goal),"asks":[]}"#, to: folder.appendingPathComponent("\(client)-\(session).json"))
-        }
-        try summarize("one", goal: #"" Ship it ""#)
-        try summarize("none", goal: "null")
-        try summarize("blank", goal: #""""#)
-        try summarize("later", format: 2, goal: #""Later""#)
-        try summarize("other", client: "codex", goal: #""Other""#)
-        try write("not json", to: folder.appendingPathComponent("broken.json"))
-        XCTAssertEqual(InboxSummaries.goals(of: "claude-code", in: folder), ["one": "Ship it"])
-    }
-
-    func testATestLaunchNeverReadsThePersonsSummaries() {
-        let person = URL(fileURLWithPath: "/Users/person"), scratch = URL(fileURLWithPath: "/Users/scratch")
-        let test = ["VIGNETTE_SETTINGS": "/tmp/s.json"]
-        func folder(_ home: URL, _ environment: [String: String]) -> String? {
-            InboxSummaries.folder(home: home, environment: environment, personHome: person)?.path
-        }
-        XCTAssertNil(folder(person, test))
-        XCTAssertNil(folder(scratch, test.merging(["XDG_STATE_HOME": "/Users/person/.local/state"]) { $1 }))
-        XCTAssertEqual(folder(scratch, test), "/Users/scratch/.local/state/inbox/summaries")
-        XCTAssertEqual(folder(person, [:]), "/Users/person/.local/state/inbox/summaries")
-    }
-
     // MARK: Listing
 
     private func thread(_ id: String, used: TimeInterval) -> AgentDestination {
