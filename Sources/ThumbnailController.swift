@@ -534,6 +534,7 @@ final class ThumbnailController {
             model.cards = model.cards.map { $0.shot.key == old ? $0.with(shot: shot) : $0 }
             if sessionCard?.shot.key == old { sessionCard = sessionCard?.with(shot: shot) }
             model.notices.rename(from: old, to: new)
+            if let pins = model.sentPins[old] { (model.sentPins[old], model.sentPins[new]) = (nil, pins) }
             if captureOrigin?.key == old { captureOrigin?.key = new }
             flightImages.rename(from: old, to: new)
             drawingReads = drawingReads.map { $0 == old ? new : $0 }
@@ -1274,8 +1275,9 @@ final class ThumbnailController {
         leaveTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                let delivering = self.model.notices.awaitsAnswer(on: self.model.cards.map(\.shot.key))
-                if self.model.hoveredCard != nil || self.run.isActive || delivering { self.leaveCorner(after: 1.5); return }
+                let delivering = self.model.notices.awaitsAnswer(on: self.model.cards.map(\.shot.key)), now = CACurrentMediaTime()
+                let folding = !self.model.sentPins.isEmpty && self.model.cards.contains { self.model.sentPins[$0.shot.key]?.isFolding(at: now) == true }
+                if self.model.hoveredCard != nil || self.run.isActive || delivering || folding { self.leaveCorner(after: 1.5); return }
                 self.dismiss(by: .timeout)
             }
         }

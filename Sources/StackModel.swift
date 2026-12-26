@@ -109,6 +109,8 @@ final class StackModel: ObservableObject {
     @Published var notices = CardNotices() {
         didSet { cardsWithNotices = nil }
     }
+    /// The pins of the comments sent as these cards, by the card's file, on the card or on their way to it.
+    @Published var sentPins: [ScreenshotKey: SentPins] = [:]
     /// The cards an agent showed (`vignette://show`), until each leaves the column, opens or is shown again.
     @Published var shown: [UUID: Shown] = [:]
     /// The corner's other cards are dimmed while shown cards are up: for the dwell of the last `show`.
@@ -214,6 +216,7 @@ final class StackModel: ObservableObject {
     func removeCards(keepsMarks: Bool = false, where leaves: (Card) -> Bool) {
         for card in cards where leaves(card) {
             if !keepsMarks { card.marks?.clear() }
+            if let pins = sentPins[card.shot.key], pins.phase == .ended { sentPins[card.shot.key] = nil }
             if shown.removeValue(forKey: card.id) != nil {
                 _ = notices.post(.unshown, on: card.shot.key, seen: false, noticeHold: 0)
                 Log.write("[show] ended \(card.shot.url.lastPathComponent) by=left")
