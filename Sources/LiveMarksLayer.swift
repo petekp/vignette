@@ -104,8 +104,15 @@ final class LiveMarksLayer: CALayer {
             } else if let livePin = mark.livePin {
                 let pin = record.pin ?? LivePinLayer(scale: contentsScale, host: host, blooms: drawingOn.contains(mark.id))
                 if record.pin == nil { record.previewed.addSublayer(pin.root); record.pin = pin }
-                pin.show(livePin, id: mark.id, markStyle: markStyle)
-                pin.root.opacity = heldBack.contains(mark.id) ? Self.allButClear : 1
+                let isHeld = heldBack.contains(mark.id)
+                if isHeld, new {
+                    undrawn.insert(mark.id)
+                    HeldPins.shared.add(mark.id, number: livePin.number, on: self)
+                } else if !isHeld || !undrawn.contains(mark.id) || finishing[mark.id] != nil {
+                    undrawn.remove(mark.id)
+                    pin.show(livePin, id: mark.id, markStyle: markStyle)
+                }
+                pin.root.opacity = isHeld ? Self.allButClear : 1
             } else if case .text = mark.geometry {
                 let note = record.note ?? NoteLayer(scale: scale)
                 note.show(mark, textStyle: textStyle, markStyle: markStyle)
@@ -258,6 +265,17 @@ final class LiveMarksLayer: CALayer {
     /// copy does once it is revealed.
     private static let allButClear: Float = 0.001
 
+    /// The pins held back that `HeldPins` has yet to draw.
+    private var undrawn: Set<Mark.ID> = []
+
+    /// Draws a pin held back for the first time. False when it is drawn already, or gone.
+    @discardableResult
+    func drawHeldBack(_ id: Mark.ID) -> Bool {
+        guard undrawn.remove(id) != nil, let record = drawn[id], let pin = record.pin, let livePin = record.mark?.livePin, let markStyle else { return false }
+        pin.show(livePin, id: id, markStyle: markStyle)
+        return true
+    }
+
     /// Another layer draws this pin from now on, held back. This one keeps it where it is, whatever `show` is given.
     func startHandOff(_ id: Mark.ID) {
         guard let record = drawn.removeValue(forKey: id) else { return }
@@ -278,10 +296,11 @@ final class LiveMarksLayer: CALayer {
     }
 
     /// The tint a pin is drawn in.
-    func pinTint(_ id: Mark.ID) -> PinGel.Tint? { drawn[id]?.pin?.tint }
+    func pinTint(_ id: Mark.ID) -> PinGel.Tint? { drawn[id]?.pin?.tint ?? handedOff[id]?.pin?.tint }
 
     /// Shows a pin that was held back.
     func reveal(_ id: Mark.ID) {
+        drawHeldBack(id)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         drawn[id]?.pin?.root.opacity = 1
