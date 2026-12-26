@@ -57,6 +57,6 @@ struct LiveInkSetupPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .inkStage(guide.stage)
-        .onDisappear { guide.leave() }
+        .whileShown {} stop: { guide.leave() }
     }
 }

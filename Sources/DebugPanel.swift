@@ -16,6 +16,8 @@ final class DebugPanelController: NSObject, NSWindowDelegate {
         var setup: () -> Void
         /// Set by the controller, which keeps the Comments lab beside its panel.
         var comments: () -> Void = {}
+        /// Set by the controller too.
+        var annotationStudio: () -> Void = {}
     }
 
     private var panel: NSPanel?
@@ -24,11 +26,13 @@ final class DebugPanelController: NSObject, NSWindowDelegate {
     private let place = TweakPlace()
     private let samples = InkSamples()
     private let commentsLab = CommentsLabController()
+    private let annotationStudio = AnnotationStudioController()
 
     init(previews: Previews) {
         self.previews = previews
         super.init()
         self.previews.comments = { [weak self] in self?.commentsLab.show(beside: self?.panel) }
+        self.previews.annotationStudio = { [weak self] in self?.annotationStudio.show() }
     }
 
     func toggle() {
@@ -142,6 +146,7 @@ struct DebugPanelView: View {
                         Button("Check Lab", action: previews.check)
                         Button("Setup Lab", action: previews.setup)
                         Button("Comments Lab", action: previews.comments)
+                        Button("Annotation Studio", action: previews.annotationStudio)
                         Divider()
                         Button(samples.isShown ? "Hide Ink Samples" : "Ink Samples") { samples.toggle() }
                     } label: {
@@ -242,6 +247,7 @@ struct DebugPanelView: View {
         case .check: "Check Lab"
         case .setup: "Setup Lab"
         case .comments: "Comments Lab"
+        case .annotationStudio: "Annotation Studio"
         }
     }
 
@@ -251,6 +257,7 @@ struct DebugPanelView: View {
         case .check: previews.check()
         case .setup: previews.setup()
         case .comments: previews.comments()
+        case .annotationStudio: previews.annotationStudio()
         }
     }
 }

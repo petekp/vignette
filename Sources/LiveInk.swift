@@ -17,6 +17,8 @@ final class LiveInk {
     var chord: ModifierChord?
     private var observers: [(NotificationCenter, Any)] = []
     let ownMenus = LiveMenus.Own()
+    /// The look at the windows over every app's made as the hold started, or at its last press.
+    var menuLook: LiveMenus.Look?
     /// Runs out the pointer field's delay after the chord goes down.
     var fieldTimer: Timer?
     /// The chord shows the pointer field on the surfaces taking ink: its delay passed, or a press came.
@@ -65,9 +67,9 @@ final class LiveInk {
     var note: LiveNotePopover?
     /// Where the note hangs, in global top-left points, from the mark its `anchor` names, or by the pointer.
     var notePlace: PopoverPlace?
-    /// Listening to the person while the chord is held, with speech on. It can span several presses of the
-    /// chord, and several pins (`spokenTurns`).
-    var listening: LiveListening?
+    /// Listening to the person while the chord is held, with speech on, in the order the holds began. One can span several
+    /// presses of the chord, and several pins. They go together, once the last has its words.
+    var listenings: [LiveListening] = []
     /// Why speech cannot listen, or nil when it can. A note says so in its prompt.
     var speechProblem: String? {
         didSet { note?.speechProblem = speechProblem }
@@ -75,11 +77,10 @@ final class LiveInk {
     /// The field's words are the person's to keep: typed, or on its pin before the field opened there, so
     /// what they say no longer replaces them.
     var typedOver = false
-    /// Which pin each word `listening` hears goes to.
-    var spokenTurns = SpokenTurns()
-    /// What a listening that reached its limit before the note opened heard, for the note to take.
-    var heardBeforeNote: [SpokenWord]?
     var emptiedByPick: EmptiedByPick?
+    var returnForWords: ReturnForWords?
+    /// Pins that stay only for the words owed them (`keepOnScreen`).
+    var keptForWords: Set<Mark.ID> = []
     var transcriberForHold = SpeechEngine.forHold
     /// The chord was let go with no pin and no note, and listening runs on for `ListeningEnd.tail`:
     /// words it hears open the note by the pointer.
@@ -326,10 +327,6 @@ final class LiveInk {
     }
 
     // MARK: Asking
-
-    /// The person's own marks on screen now, by number, but for the area being drawn: a failure's note is
-    /// in their colour, but Vignette's.
-    var ink: [Mark] { asks.ink(among: shownMarks).filter { $0.id != press?.id } }
 
     var answerSizes: LiveAnswerLayout.Sizes { LiveAnswerLayout.Sizes(ui: Settings.shared.data.ui) }
 

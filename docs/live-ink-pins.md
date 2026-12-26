@@ -28,7 +28,8 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - Over an open menu the pin stays above the menu, and the field waits. The menu closes once the picture
   that shows it is taken, or after `revealLimit` (0.8 s), with the chord still held. The pin then moves onto
   the window under it and the field opens (`docs/live-ink-surfaces.md`). A click on a pin, or on the field,
-  waits for the menu in the same way, because an open menu takes what is typed.
+  waits for the menu in the same way, because an open menu takes what is typed. A tooltip or a floating panel
+  beside the pins does not hold the field back.
 - Letting go of the chord gives presses back to the apps. The pins and the field stay as they are. With
   `liveInkSendWhenQuiet` on, pins whose words were all spoken are sent once listening ends
   (`docs/live-ink-note.md`).
@@ -57,13 +58,23 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   failure leaves the pins.
 - When a window closes or its display goes, an unsent pin with words stays where it stood on the screen, or
   on the nearest screen. So does the pin the field is on, and a pin whose ask is under way, since the ask may
-  give it back. The field keeps the keys if it had them. The window's other pins go.
+  give it back, and a pin whose final words are still on their way. The field keeps the keys if it had them. The window's other pins go.
 - The picture sent shows the pins where they were as it was taken. One taken as a pin was placed is sent only
   while the pins' windows stand where they stood then. A picture that shows a menu is sent even after a window
   moved, with the pins' places from that moment (`LiveCapturedInk`). So is the picture of a window that has closed
   since, as long as the pins stayed where they stood.
 - Placing a pin reads the text of the page again. The reads run one at a time and off Swift's thread pool
   (`LivePacket.reading`).
+- Return waits while a pin it would send, take away or go on to is still to get its final words from speech
+  (`LiveInk.returnWaitsForWords`, `LivePins.reached`). Listening ends, and Return acts once the words are in, up to 2 s later for each hold still getting its words. The
+  field stays as it is until then. Words the person typed are never waited for. The note by the pointer waits the same way.
+  - A second Return changes nothing, and ⌘Return makes the one that waits a ⌘Return.
+  - Typing takes it back, and so does the field going to another pin or closing. Esc takes it back and leaves the field open.
+  - A new hold leaves it waiting until that hold places or opens a pin. The hold is heard for its next pin, or for the
+    comment by the pointer once Return has gone. After Esc its words go on in the field.
+  - A window that closes leaves the pins still owed words where they stood, and Return goes on waiting. Those that
+    get no words go then, unless the field is on one.
+  - With the field's pin out of sight as the words come, as on another Space, Return is taken back and the words stay.
 - Return held down counts once. The field ignores its repeats. Once Return has sent or closed the field, a
   hotkey takes the repeats until the key comes up, so none reaches the app in front (`LiveHeldReturn`).
 

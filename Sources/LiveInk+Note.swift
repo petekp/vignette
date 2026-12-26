@@ -56,7 +56,7 @@ extension LiveInk {
             let byThePointer = self.noteHangsAtPointer
             // A note by the pointer with no words has nothing to ask, and only closes.
             let pointer = byThePointer ? self.notePlace.map(LiveNotePopover.pointer(hungFrom:)) : nil
-            self.stopListening()
+            self.stopListeningInField()
             self.letGoOfNotePanel()
             self.lastTarget = LiveNotePopover.Sent(target: target, at: Date())
             let session = target.session.map { (destination: $0, title: title) }
@@ -105,11 +105,9 @@ extension LiveInk {
             panel.put(pins.entry(id)?.words ?? "")
             typedOver = pinHasWords
         }
-        if let listening {
-            turnSpeech(to: id, at: turnedAt.timeIntervalSince(listening.began))
-            // What was said since the press went to the pin the field was on until now.
-            if !listening.words.isEmpty { heard(listening.words) }
-        }
+        turnSpeech(to: id, at: turnedAt)
+        // What was said since the press went to the pin the field was on until now.
+        if listenings.contains(where: { !$0.words.isEmpty }) { showHeard() }
         listen(into: panel)
         showReturn()
     }
@@ -166,6 +164,8 @@ extension LiveInk {
     func letGoOfNotePanel() {
         if let pin = notePlace?.anchor { veil.lift(from: [pin], because: "the field closed") }
         endListeningAfterPick()
+        returnForWords = nil
+        listenings.forEach { $0.isAfterReturn = false }
         note = nil
         notePlace = nil
         hangNote()
@@ -186,11 +186,7 @@ extension LiveInk {
         keepWords()
         let isOnPin = pins.open != nil
         let gone = pins.closeField()
-        if isInking, isOnPin, let listening {
-            spokenTurns.turn(to: nil, at: Date().timeIntervalSince(listening.began))
-        } else {
-            stopListening()
-        }
+        if isOnPin { stopListeningInField() } else { stopListening() }
         closeNote()
         drop(gone.map { [$0] } ?? [])
         closeEmpty(fade: LiveMarksLayer.removalFade)
@@ -235,9 +231,15 @@ extension LiveInk {
 
     /// The first word was heard while the chord is held and no note is up: the note opens by the
     /// pointer, without the keys, so the words show as they are said. A menu still open waits for the
-    /// release, which closes it first.
+    /// release, which closes it first. A window not known to hold no menu, such as a tooltip that came up during
+    /// the hold, is looked at again, so the next words can open the note.
     func showNoteOnTheVoice() {
-        guard note == nil, pins.open == nil, isInking, listening != nil, releaseWatch == nil, LiveMenus.open().isEmpty else { return }
+        guard note == nil, pins.open == nil, isInking, isListening, releaseWatch == nil else { return }
+        let mayBeMenus = LiveMenus.awaited(LiveMenus.windowsOverApps(), withoutMenu: menuLook?.withoutMenu ?? [], over: [])
+        guard mayBeMenus.isEmpty else {
+            menuLook = LiveMenus.Look()
+            return
+        }
         showNote(takingKeys: false)
     }
 

@@ -42,10 +42,12 @@ ALLOWED = {
         "when Vignette opened, so the screen is left as Vignette found it"),
     "AppLocation.swift": (1,
         "relaunches Vignette itself from /Applications after the person agrees to move it there"),
-    "SettingsWindow.swift": (4,
-        "brings forward macOS's own Accessibility alert when it is already up, behind Settings; opens "
-        "System Settings at Files and Folders or at Accessibility, and opens the log, each from a "
-        "button the person pressed"),
+    "SettingsWindow.swift": (2,
+        "brings forward macOS's own Accessibility alert when it is already up, behind Settings, and "
+        "opens System Settings at Accessibility, from a button the person pressed"),
+    "SettingsView.swift": (2,
+        "opens System Settings at Files and Folders, and opens the log, each from a button the person "
+        "pressed"),
     "AppDelegate.swift": (4,
         "the Open action opens the chosen screenshots in their app; the menu opens the screenshot "
         "folder, the log, and System Settings at Files and Folders; each is the person's own request"),

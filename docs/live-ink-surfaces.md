@@ -22,17 +22,25 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
 - An overlay joins no other Space, so macOS keeps it where it was put up; it is closed, never
   ordered out, since ordered in again it would come up on the active Space. A surface exists while
   it has marks or hands one to its window, and the active Space's while the chord is held, so an idle live ink puts no
-  full-screen window over every app. Captures show every live ink window as the person sees it. An
+  full-screen window over every app. Captures show every live ink window as the person sees it, but for
+  a screenshot of one window on macOS 27 (the next rule). An
   ask's own pictures leave Vignette's windows out, since the packet draws the pins in itself
-  (`LivePacket.shownInArea`). macOS's window picker (Space during ⌘⇧4, or ⌘⇧5's window
-  capture) takes the window whose pixels are under the pointer, at any level (measured on macOS 15),
-  so on a mark it takes the overlay and off one the app's window. At rest it sits at level 1, above normal windows and below
+  (`LivePacket.shownInArea`). At rest it sits at level 1, above normal windows and below
   the dim (2) and Vignette's floating windows, so the stack and the annotator cover the marks, and
   so do menus, the Dock and other apps' floating windows. It passes every press then
   (`ignoresMouseEvents`). While the chord is held it is inking: it rises to `.screenSaver` with the
-  flag off. The pointer's events then come from an event tap (the next rule). The overlay takes
+  flag off. The pointer's events then come from an event tap (`LiveInkTap`, below). The overlay takes
   presses itself, over clear pixels too, as the matte rule says, only when macOS
   refuses the tap.
+- On macOS 27, a screenshot of one window (Space during ⌘⇧4, or ⌘⇧5's window capture) takes the app's window under the
+  pins and the field, which stay up while the person picks. `screencapture` passes over a window with the property
+  `passOverInWindowScreenshots` sets. This was read in the code of `screencapture` 27.2.1, and no picture was taken
+  there. macOS 15.7.7 does not know the property (tried in a VM on 2026-12-25): a click on the field takes the pins
+  and the field alone, without the app's window. macOS 14 and 26 are unchecked.
+  Each panel and popover live ink puts up sets the property, a popover each time AppKit shows it, since AppKit may make
+  a new window. The target's menu is AppKit's own window and does not have it. The call that sets it,
+  `CGSSetWindowProperty`, is private and looked up as the app runs. Where it is missing or fails, the log says so.
+  macOS 15 accepts the property and ignores it, so there the log says nothing.
 - While inking, an active event tap takes the pointer's presses, drags, releases and moves before
   any app hears them (`LiveInkTap`). It drops each one, and hands the left button's events and the
   moves to the inking (`LiveInk.tapped`). An open menu hears every press on the screen, whatever
@@ -57,8 +65,8 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   tap dropped. So the missed release (`watchRelease`) and the pointer field read the hardware's
   state instead (`LiveInkTap.isButtonDown`).
 - A window over every app's windows is one above the status bar's level that does not cover its
-  screen (`LiveMenus.open`, `LivePacket.menuBarLevel`). Menus, context menus and Control Center's
-  panel are at level 101. The window server's own windows are left out (`LivePacket.listed`): macOS's
+  screen (`LiveMenus.windowsOverApps`, `LivePacket.menuBarLevel`). Menus, context menus and Control Center's
+  panel are at level 101, and so are some apps' floating panels, so the level does not tell a menu from them. The window server's own windows are left out (`LivePacket.listed`): macOS's
   recording indicator is above every menu for about 4 s after any capture, live ink's own included,
   and counting it as a menu kept the note from opening until the release. A window's marks are drawn just above that window, so they would sit under
   a menu. A pin placed over a menu therefore stays on the screen's surface
@@ -76,6 +84,17 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   `[live-ink] menus closing count=<n> refused=<n>`, then `menus closed` or
   `menus still open after 0.5 s`, and `pinned <n> of <m> marks placed over a menu` once the marks
   have moved.
+- The comment field waits only for a window over every app's that may hold a menu, or that covers one of
+  the person's pins (`LiveMenus.awaited`, `LiveInk.windowsToAwait`). A tooltip or a floating panel beside the pins does not
+  hold it back. A window counts as holding no menu only once its app has answered so through Accessibility.
+  Those calls can block for 0.25 s each, so `LiveMenus.Look` makes them off the main thread, as the hold starts,
+  at each press and as below, and only the last look counts. A window with no answer yet, or whose app did not
+  answer, is waited for, so a press on the field itself waits as it does for a menu. A window
+  over a pin is waited for whatever it is, because the pin's picture shows it and it may close as the field
+  takes the keys. The log says `[live-ink] windows without a menu passed over count=<n>`.
+  The note that opens by the pointer on the first spoken word waits only for a window that may hold a menu.
+  It takes no keys, so a window over a pin does not hold it back. While a window that may hold a menu is up,
+  each word heard starts a new look. The pin's place above the windows (`overMenus`) counts every such window.
 - A pin goes from the surface to its window without leaving the screen: an area's as the button comes up,
   and one placed over a menu once the menu has closed (`LiveInk+HandOff.swift`). The two are different
   windows, and what a window's overlay draws can reach the display a refresh or two after a change on the

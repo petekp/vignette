@@ -13,7 +13,7 @@ The names in brackets are `// MARK:` sections.
 | Inking over an open menu: the event tap, closing the menu before the note | `LiveInkTap.swift`, `LiveMenus.swift`, `LiveInk+Inking.swift` |
 | A press on the screen: placing a pin, drawing an area, what a click lands on (`docs/live-ink-pins.md`) | `LivePinPress.swift`, `LiveInk+Pins.swift`, `LiveInk+Hits.swift` |
 | Which pins are unsent, their words, the pin the field is on, what Return does | `LivePins.swift`, `LiveInk+Pins.swift` |
-| How ink looks, its settling onto its shape, and its colour fading as what is behind it changes. Setup's page and the Live Ink tab's masthead draw it | `LiveInkHand.swift`, `InkStroke.swift`, `InkSettle.swift`, `InkColourFade.swift` |
+| How ink looks, its settling onto its shape, and its colour fading as what is behind it changes. Setup's page and the Live Ink tab's masthead draw it | `LiveInkHand.swift`, `LiveInkHand+WarmUp.swift`, `InkStroke.swift`, `InkSettle.swift`, `InkColourFade.swift` |
 | A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift`, `PinGelPieces.swift` and `PinGelSheet.swift` (its picture, in pieces) |
 | The display dimming round the pin being placed (`docs/live-ink-veil.md`) | `LiveInk+Veil.swift` (when), `LiveVeilAppWatch.swift` (the person turning to another app), `LiveVeilScreenshotWatch.swift` (a macOS screenshot starting), `LiveVeil.swift`, `LiveVeilOpening.swift`, `LiveVeilDrawing.swift` |
 | How an agent's shapes look | `LiveInkLight.swift` |
@@ -35,6 +35,7 @@ The names in brackets are `// MARK:` sections.
 | The agent pulling focus: rack focus, the tour, the loupe | `LiveFocus.swift`, `LiveInk+Focus.swift` |
 | The answer's ×, its buttons and Reply's field, pointing at an action | `LiveInk+Actions.swift`, `LiveAnswerActions.swift`, `LiveDismissButton.swift` |
 | Marks staying on their window: moving with it, covered by windows in front, fading as it minimises | `LiveWindows.swift`, `LiveWindows+Tick.swift` (following the window), `LiveWindows+Marks.swift`, `LiveWindowOverlay.swift`, `LiveInk+HandOff.swift` (a pin going from the screen's overlay to its window's) |
+| macOS's screenshot of one window passing over live ink's windows | `LiveScreenshotPick.swift` |
 | The pointer field (the lamp round the pointer) while inking | `PointerField.swift`, `PointerField.metal`, `LiveInk+PointerField.swift` |
 | Whether a session's turn changed what the pins were on | `LiveChange.swift`, `LiveNoteCards.swift` (`look(again:)`, which compares the notes on one window), `LiveNoteCards+Before.swift` (`before`) |
 

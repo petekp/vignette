@@ -37,7 +37,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `ScreenshotKey.swift`, `Screenshot.swift`, `FolderWrites*.swift`), or how a recording or an
   iCloud file is read, read `docs/rules/capture.md`.
 - Before changing setup, the Settings window or the menu bar icon (`Setup*.swift`,
-  `SettingsWindow.swift`, `MainMenu.swift`, `MenuBarIntro*.swift`, `IntroFunnel.metal`,
+  `SettingsWindow.swift`, `SettingsView.swift`, `SettingsRows.swift`, `SettingsMasthead.swift`, `MainMenu.swift`, `MenuBarIntro*.swift`, `IntroFunnel.metal`,
   `IntroLab.swift`, `FunnelFlight.swift`, `DropLanding.swift`, `PermissionRow.swift`,
   `AppLocation.swift`, `LoginItem.swift`, `Updater.swift`, `BuildInfo.swift`,
   `ProblemReport.swift`, `PickerQuestion.swift`, `SystemPrompts.swift`), read `docs/rules/setup-and-updates.md`. The status item's place is in
@@ -63,7 +63,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `docs/rules/annotator-toolbar.md`. Before changing `HeldToolLetter.swift`, read
   `docs/rules/editor-and-drawings.md`. Before changing `DestinationChoice.swift`, `AgentApp.swift` or
   where Send starts, read `docs/rules/send-start.md`; `DestinationChoice+LiveNote.swift`, where a live ink note starts,
-  `docs/live-ink-sessions.md`; `SessionMenu*.swift`, `*AtSearch.swift`, `AtSearchHost.swift`, `InboxModStore.swift` or
+  `docs/live-ink-sessions.md`; `SessionMenu*.swift`, `*AtSearch.swift`, `AtSearchHost.swift`, `InboxSummaries.swift`, `LinkReport.swift` or
   the target, `docs/rules/session-menu.md`. Read `docs/rules/send.md` for what Send does.
 - Before changing `Zoom.swift` or `AnnotatorZoom*.swift`, read `docs/rules/zoom.md`.
 - Before changing the editor, a mark, a pin or a drawing (`Editor*.swift`, `Drawing.swift`, `DrawingFile.swift`,
@@ -100,6 +100,8 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `KeyMonitors.swift` waits until the app is trusted for Accessibility, then
   installs the double tap's key monitors and live ink's chord tap, or the chord's monitors when
   the app may not listen to keys or macOS refuses the tap.
+- Before changing the Annotation Studio (`AnnotationStudio*.swift`), where a live comment is tuned, or a way for a
+  comment to finish (`CommentFinish.swift`, `CommentPinLayer.swift`), read `docs/rules/settings.md`.
 - Before changing the Live Ink tab's masthead (`InkDemo*.swift`), read `docs/rules/ink-demo.md`.
 - Before changing live ink's other files (`Ink*`, `SetupInk*.swift`, `Note*.swift`,
   `*Driver.swift`, `Responder*.swift`, `JSONLinesProcess.swift`, `CodexIsolation.swift`,

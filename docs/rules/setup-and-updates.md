@@ -54,7 +54,20 @@
   a warning whose Allow… opens Privacy & Security > Files and Folders. The window's one default
   button is the next step still to take: a missing permission's Allow…, then Continue or Done. The
   page dots are laid over the buttons, so they sit on the window's centre line whatever the buttons
-  are. The skill page's switches start on, and closing the window installs the ones still on, but
+  are. Every page and button is built before the window shows and stays in
+  it, hidden unless it is on the screen (`SetupPager`, `SetupButtons`), since building one or bringing
+  it into a window takes longer than a frame. Core Animation slides the pages and fades the buttons,
+  and a page's view stays where it is, since moving it has SwiftUI go over the page again.
+  So `onAppear` says nothing about a page: what one starts as it comes in and stops once it is out
+  goes in `whileShown`. A change to `SetupModel` or `Settings` has SwiftUI go over every page, which
+  is also longer than a frame: what a page change alone changes is not published, and what a press on
+  Continue changes besides waits in `SetupModel.whenStill` until the slide is over. So do the look at
+  the permissions, the live ink guide's first pointer and hiding the page that went. A page sliding in
+  hears of the pointer once the slide is over, and takes a press just before, since AppKit otherwise
+  has SwiftUI go over the page in the turn that starts the slide. The live ink page's title is
+  written before the page is hidden and held as drawn (`InkMarkLayer.isHeld`) until the page is back
+  in its place, since the ink's first drawings after a rest wait for the GPU.
+  The skill page's switches start on, and closing the window installs the ones still on, but
   only for someone who reached that page: closed earlier, `agentSkill` stays `unasked`, and the next
   launch offers the skill in the Settings window instead. The Setup Lab (`SetupLab.swift`,
   `vignette://setup-lab`, needs `debug`) runs setup as a new person sees it, all of it or live ink's
@@ -120,6 +133,13 @@
   in place of "Check for Updates…". The same dot is yellow while the screenshots folder can't be
   read (`docs/rules/capture.md`), and the yellow wins while both hold. With the menu bar icon hidden there is nowhere to show the
   reminder, so Sparkle shows its window, without activating the app. `[update]` lines log what each check found, and `[state] app.update` says what is waiting.
+  The Settings window's General tab opens with the mark and the version (`SettingsMasthead.swift`).
+  While `Updater.found` holds a version, an "Update to <version>" button takes the version's place
+  and opens Sparkle's window. The button is disabled and dimmed while Sparkle's
+  `canCheckForUpdates` is false, as during a background download. Unlike `waiting`, `found` stays after the person has looked at that
+  window, until they choose Skip This Version or a later check finds no update. It is held in memory,
+  so after a relaunch the button returns with the next check that finds the update. The mark is drawn
+  from the outline in `Resources/vignette.icon/Assets/favicon.svg`.
   The dot springs in (scaling up from 0.3 with a little bounce) and springs out the same way
   without the bounce. The icon swaps with Core Animation's own fade (`CATransition`), which does not spring. All of it
   scales with `ui.motion` and is instant under Reduce Motion. A dot wanted again mid-exit reverses

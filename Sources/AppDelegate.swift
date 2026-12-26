@@ -95,8 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         AgentTools.start()
         updateStatusItem()
         startUpdater()
-        // It records the frontmost app from the moment it exists, which has to be before the first
-        // window of ours can take the focus.
+        // It records the frontmost app once it exists, so it comes before any window of ours.
         _ = FocusReturn.shared
         thumbnail.actions = self
         connectUndo()
@@ -163,6 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             if !startAgentPlugin() { offerLiveInk() }
         }
         sessions.refreshKeptLists()
+        LinkReport.readAtLaunch()
         CheckCoin.compileShaders()
         // The contract for agents: after this line every command answers.
         Log.write("[app] ready pid=\(ProcessInfo.processInfo.processIdentifier) build=\(BuildInfo.current.build) watching=\(watchFolder.path)")
@@ -778,24 +778,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         ScreenRecording.openSystemSettings()
     }
 
-    @objc private func checkForUpdates() {
-        updater?.checkForUpdates(nil)
-    }
-
     @objc private func reportProblem() {
         ProblemReport.open()
-    }
-
-    private func startUpdater() {
-        let feed = Launch.isTest ? ProcessInfo.processInfo.environment["VIGNETTE_FEED"].flatMap { $0.isEmpty ? nil : $0 } : nil
-        if Launch.isTest, feed == nil {
-            Log.write("[update] test launch: no updater; VIGNETTE_FEED names a feed to test one")
-            return
-        }
-        let updater = Updater(feed: feed)
-        updater.hasStatusItem = { [weak self] in self?.statusItem != nil }
-        updater.onChange = { [weak self] in self?.showStatusDot() }
-        self.updater = updater
     }
 
     @objc private func openSettings() {

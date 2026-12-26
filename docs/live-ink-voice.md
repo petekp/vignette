@@ -6,7 +6,7 @@ and ends, typing over it, and what the agent gets.
 
 | Part | Where |
 | --- | --- |
-| Opening the note while the chord is held | `LiveInk+Listening.swift` (`heard`, `listen(into:)`) |
+| Opening the note while the chord is held | `LiveInk+Listening.swift` (`showHeard`, `listen(into:)`) |
 | Which pin each word goes to | `SpokenTurns.swift` |
 | The note by the pointer, before any pin | `LiveInk+Note.swift` (`showNoteOnTheVoice`, `noteMayMove`), `LiveNotePopover+Place.swift` (`pointerPlace`) |
 | The pointer field's light following the voice | `PointerFieldMotion.swift` (`hear`, `voice`), `PointerField.swift` (`ringVoice`) |
@@ -14,7 +14,8 @@ and ends, typing over it, and what the agent gets.
 | The waveform, the letters and the levels, as pure values | `VoiceCaret.swift` (`VoiceCaret`, `HeardLetters`, `VoiceLevels`) |
 | Drawing them in the note | `LiveNoteVoice.swift` (`NoteVoice`, `VoiceCaretView`, `NoteWordsLayout`) |
 | The input's level | `Microphone.swift` (`levels(of:)`) |
-| Tests | `Tests/VoiceCaretTests.swift`, `Tests/LiveInkTests+Voice.swift`, `Tests/SpokenTurnsTests.swift`, `Tests/LiveInkListeningTests.swift` |
+| The sound of a hold whose recognition waits for the one before | `Microphone.swift` (`KeptSound`), `LiveListening.swift` (`takeTurn`) |
+| Tests | `Tests/VoiceCaretTests.swift`, `Tests/LiveInkTests+Voice.swift`, `Tests/SpokenTurnsTests.swift`, `Tests/LiveInkListeningTests.swift`, `Tests/LiveInkQuickHoldsTests.swift`, `Tests/LiveInkReturnForWordsTests.swift` |
 
 ## Opening while the chord is held
 
@@ -29,8 +30,9 @@ distance of the note, the note slides out of its way on a spring and keeps its s
 
 A pin placed moves the note to it with its words, or opens the field there when nothing has been heard
 yet. A pin clicked that has words already keeps them, and the words heard go. The note takes the keys once it hangs from a pin, or at the chord's release. Words heard over an open
-menu open no note until the release, which closes the menu first.
+menu open no note until the release, which closes the menu first. A tooltip or a floating panel does not hold the note back.
 While it listens the words but the newest show at full strength, keys or not, and the empty note shows no prompt.
+The waveform shows only on a comment that is still to get words, so the words of a pin the field has left bring none.
 
 Let go with words and no pin, and the note stays by the pointer with the keys and the words. It
 sends nothing on its own: `liveInkSendWhenQuiet` waits for a pin. Return asks about the window under

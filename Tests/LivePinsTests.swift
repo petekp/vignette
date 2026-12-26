@@ -71,6 +71,15 @@ final class LivePinsTests: XCTestCase {
         XCTAssertEqual(empty.pressCommandReturn().step, .open(a))
     }
 
+    func testReturnReachesThePinsItSendsTakesAwayOrGoesOnToForWords() {
+        let visits = placed([(a, ""), (b, "second")])
+        XCTAssertEqual(visits.reached(byReturn: false), [a])
+        XCTAssertEqual(visits.reached(byReturn: true), [a, b])
+        XCTAssertEqual(visits.reached(byReturn: false, waiting: [a]), [b])
+        XCTAssertEqual(placed([(a, ""), (b, "")]).reached(byReturn: false), [b])
+        XCTAssertEqual(placed([(a, "first"), (b, "second")]).reached(byReturn: false), [a, b])
+    }
+
     func testPinsOutOfSightAreNeitherVisitedNorSent() {
         var pins = placed([(a, ""), (b, "second")])
         XCTAssertEqual(pins.button(waiting: [a]), .plain)
@@ -151,6 +160,7 @@ final class LivePinsTests: XCTestCase {
         var pins = placed([(a, "first"), (b, ""), (c, "")])
         XCTAssertEqual(pins.staying(of: [a, b, c], asking: []), [a, c])
         XCTAssertEqual(pins.staying(of: [b], asking: []), [])
+        XCTAssertEqual(pins.staying(of: [b], asking: [], owed: [b]), [b])
         pins.write("third", on: c)
         pins.open(b)
         XCTAssertEqual(pins.staying(of: [a, b, c], asking: []), [a, b, c])

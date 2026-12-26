@@ -12,7 +12,7 @@ comment field. The rest of live ink's rules, and which file owns which part, are
   writes. It also lifts when the field closes, goes to another pin or is sent, when its pin goes, when the pin's window
   moves, resizes, minimises or leaves the screen, and on another Space. An answer's first words, or why an ask
   failed, lift it, since a reply on a window is under it. Words that stream in later and the stops of a tour do not
-  (`LiveVeil.answerCame`). A letter typed in an answer's Reply lifts it too. Letting go of the chord with the field
+  (`LiveVeil.answerCame`). A letter typed or composed in an answer's Reply lifts it too. Letting go of the chord with the field
   empty leaves it up. It does not come back for the pin it lifted from.
 - It lifts when another app comes to the front with the field still empty, by a click, Command-Tab or the Dock
   (`LiveVeilAppWatch`). The empty comment stays where it is. macOS does not say how an app came forward, so one that
@@ -22,9 +22,10 @@ comment field. The rest of live ink's rules, and which file owns which part, are
   - An app Vignette hands the keys back to, within half a second of handing them back.
   - Vignette itself, and macOS's own permission prompts.
   - Any app while an area is still being dragged.
-- It goes at once, with no fade, and its windows close when macOS starts a screenshot that can pick a window
-  (`LiveVeilScreenshotWatch`). That picker takes the window whose pixels are under the pointer, at any level, so it
-  would take the veil's. No window property was found that keeps the veil out of the picker and in recordings.
+- It goes at once, with no fade, and its windows close when macOS starts a screenshot of an area or a window
+  (`LiveVeilScreenshotWatch`), so the picture of an area is not darkened and macOS 15's window
+  picker does not take the veil. macOS 27's picker passes over the veil, heard or not, as it does live ink's other
+  windows (`docs/live-ink-surfaces.md`).
   - The person's own shortcuts count: the ones Keyboard settings has for a selection, saved or copied, and for the
     Screenshot app. A listening tap hears the key about 60 ms before macOS shows anything (measured on macOS 15 in a
     VM). Without access to listen to keys, only the next sign is left.
