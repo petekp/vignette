@@ -19,7 +19,8 @@ final class InkDemoScriptTests: XCTestCase {
             XCTAssertLessThan(t.release, t.typing)
             XCTAssertLessThan(t.typing, t.typed)
             XCTAssertLessThan(t.typed, t.send)
-            XCTAssertLessThan(t.send, t.change)
+            XCTAssertLessThan(t.send, t.done)
+            XCTAssertLessThan(t.done, t.change)
             XCTAssertLessThan(t.change + t.changing, t.end)
             end = start + t.end
         }

@@ -15,9 +15,9 @@ final class InkDemoKeys {
     private var chordDown = false
     private var returnDown = false
 
-    private static let keySize = CGSize(width: 22, height: 20)
+    fileprivate static let keySize = CGSize(width: 20, height: 17)
     private static let spacing: CGFloat = 4
-    private static let padding: CGFloat = 4
+    private static let padding: CGFloat = 3
     private static let plateCorner: CGFloat = 8
 
     init() {
@@ -170,7 +170,7 @@ private final class Key {
     /// The symbol at 11 points, medium, in the dark appearance's secondary label colour, centred on
     /// the cap as SwiftUI centres a line of text.
     private static func picture(of glyph: String) -> NSImage {
-        let size = CGSize(width: 22, height: 20)
+        let size = InkDemoKeys.keySize
         let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11, weight: .medium),
                                                          .foregroundColor: NSColor(cgColor: NSColor.secondaryLabelColor.resolved(dark: true)) ?? .secondaryLabelColor]
         let text = NSAttributedString(string: glyph, attributes: attributes)

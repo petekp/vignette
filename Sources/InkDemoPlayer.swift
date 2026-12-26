@@ -184,7 +184,7 @@ final class InkDemoPlayer: ObservableObject {
     }
 
     /// The pin and its field through one comment, by its times: the press, the area as it is drawn, the
-    /// field and its words, the thinking light once it is sent, and the done light as the drawing changes.
+    /// field and its words, the thinking light once it is sent, and the done light, then the pin leaving as the drawing changes.
     private func showComment(_ moment: InkDemoScript.Moment, loop: Int, reduceMotion: Bool) {
         guard let index = moment.comment, let times = moment.times, moment.isLive, moment.time >= times.click else {
             if comment != nil { clear() }
@@ -197,8 +197,8 @@ final class InkDemoPlayer: ObservableObject {
         }
         guard var current = comment else { return }
         let style = Self.markStyle(), ui = Settings.shared.data.ui
-        let finishing = u >= times.change
-        let gone = u >= times.change + LiveMarksLayer.finishDuration(.done)
+        let finishing = u >= times.done
+        let gone = u >= times.done + LiveMarksLayer.finishDuration(.done)
         var appearing = Set<Mark.ID>()
         if var press = current.press {
             // With Reduce Motion the area is whole from the click, as the pointer waits at its far corner.

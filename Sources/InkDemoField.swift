@@ -35,6 +35,9 @@ final class InkDemoField {
     private let returnKey = CATextLayer()
     private let rim = CAGradientLayer()
     private let rimMask = CAShapeLayer()
+    /// Holds the rim light inside the field's outline, as live ink's rim light lies inside its field.
+    private let rimHolder = CALayer()
+    private let rimClip = CAShapeLayer()
     /// The agent whose logo the session wears.
     var agent = AgentClient.claude { didSet { paintLogo() } }
     private var shownWords: String?
@@ -62,7 +65,10 @@ final class InkDemoField {
             text.truncationMode = .end
             layer.addSublayer(text)
         }
-        for part in [caret, pill, logo, chevron, rim] { part.actions = Self.still; layer.addSublayer(part) }
+        for part in [caret, pill, logo, chevron, rimHolder] { part.actions = Self.still; layer.addSublayer(part) }
+        rim.actions = Self.still
+        rimHolder.addSublayer(rim)
+        rimHolder.mask = rimClip
         caret.backgroundColor = NSColor.controlAccentColor.cgColor
         pill.cornerRadius = 4
         logo.contentsGravity = .resizeAspect
@@ -71,7 +77,7 @@ final class InkDemoField {
         rim.mask = rimMask
         rimMask.fillColor = nil
         rimMask.strokeColor = CGColor(gray: 0, alpha: 1)
-        rimMask.lineWidth = 1.5
+        rimMask.lineWidth = 3
         layout()
     }
 
@@ -109,6 +115,7 @@ final class InkDemoField {
         body.path = path
         body.shadowPath = path
         rimMask.path = path
+        rimClip.path = path
     }
 
     /// Draws one more part of the field for the first time while it is still closed: its colours, then
@@ -179,7 +186,9 @@ final class InkDemoField {
         returnKey.fontSize = Self.labelSize
         returnKey.alignmentMode = .right
         returnKey.frame = CGRect(x: Self.width - Self.inset - 20, y: pillY + 1, width: 20, height: pillHeight)
-        rim.frame = CGRect(origin: .zero, size: Self.size).insetBy(dx: -Self.arrow, dy: -Self.arrow)
+        rimHolder.frame = CGRect(origin: .zero, size: Self.size)
+        rimClip.frame = rimHolder.bounds
+        rim.frame = rimHolder.bounds.insetBy(dx: -Self.arrow, dy: -Self.arrow)
         rim.startPoint = CGPoint(x: 0.5, y: 0.5)
         rimMask.frame = CGRect(x: Self.arrow, y: Self.arrow, width: Self.width, height: Self.height)
     }

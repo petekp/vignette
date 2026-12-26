@@ -25,7 +25,7 @@ struct LiveInkPage: View {
                     .contentTransition(.opacity)
             }
             .animation(Anim.spring(0.5 * settings.motionScale), value: responders.askLine)
-            .padding(.top, -InkDemoMasthead.glowRoom / 2)
+            .padding(.top, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear { held.start() }

@@ -55,7 +55,9 @@ enum InkDemoScript {
         let typed: TimeInterval
         /// Return.
         let send: TimeInterval
-        /// The answer starts to change the drawing.
+        /// The answer is done: the pin shows the done light.
+        let done: TimeInterval
+        /// The pin starts to leave, and the answer starts to change the drawing under it.
         let change: TimeInterval
         let changing: TimeInterval
         /// The next comment starts.
@@ -69,7 +71,8 @@ enum InkDemoScript {
             typing = open + 0.55
             typed = typing + InkDemoScript.perCharacter * Double(comment.words.count)
             send = typed + 1.1
-            change = send + 1.1
+            done = send + 1.1
+            change = done + LiveMarksLayer.doneHold
             changing = comment.changing
             end = change + comment.changing + InkDemoScript.holdingResult
         }
@@ -96,7 +99,7 @@ enum InkDemoScript {
     /// The drawing dithers back to the sketch over this, after the last comment.
     static let dissolve: TimeInterval = 1.3
     static let finale: TimeInterval = dissolve + 0.5
-    static let holdingResult: TimeInterval = 2.0
+    static let holdingResult: TimeInterval = 1.1
     static let dragging: TimeInterval = 0.62
     static let perCharacter: TimeInterval = 0.05
     /// The page's picture steps this many times a second, evenly. The pointer and live ink's parts move

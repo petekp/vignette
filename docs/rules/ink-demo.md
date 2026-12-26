@@ -14,6 +14,10 @@ rough sketch of a whale, a few stars joined by straight lines, and three comment
 3. It clicks the empty sky under the whale and types "add waves down here". Three rows of waves
    roll out from the pin to both sides along the bottom of the page.
 
+Each answer shows live ink's done light on its pin first. The drawing starts to change as the pin
+leaves (`LiveMarksLayer.doneHold` after the done light), so the pin is never over a part as it
+changes.
+
 Then the page dithers back to the sketch, and the loop starts again.
 
 ## The files
@@ -81,7 +85,8 @@ Then the page dithers back to the sketch, and the loop starts again.
 - The keys sit centred under the screen, 4 points below it (`InkDemoPlayer.keysGap`), in the room
   the screen's light spreads into, in their own view (`InkDemoKeysView`) outside the screen's
   rounded clip. They sit on a plate of the page's dark colour, since `KeyboardKey` draws them in its
-  dark appearance.
+  dark appearance. The plate ends 5 points above the masthead's bottom edge, so text placed under the
+  masthead, as on setup's live ink page, starts below the keys.
 - Nothing in the first comment builds or draws for the first time in the frame it appears. In the
   page's opening, from 0.5 s, `InkDemoPlayer.prepareNext` does one piece a frame: the field's colours and
   each of its words (`InkDemoField.prepareNext`), the gel's Metal state, and the screen backdrop's
