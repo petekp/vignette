@@ -414,24 +414,6 @@ private struct LeavesWhenCovered: ViewModifier, Animatable {
     }
 }
 
-/// A ring round the logo that empties as a send's grace runs out. It is drawn from the clock, linearly,
-/// to the absolute deadline: the motion scale does not shorten it, and a card shown late, or a
-/// second send of the same file, starts at what is left.
-private struct GraceRing: View {
-    let grace: SendNotice.Grace
-
-    var body: some View {
-        TimelineView(.animation) { _ in
-            ZStack {
-                Circle().stroke(.white.opacity(0.25), lineWidth: 2.5)
-                Circle().trim(from: 0, to: grace.remaining(at: ProcessInfo.processInfo.systemUptime))
-                    .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-        }
-    }
-}
-
 /// Draws its part of the notice growing out of the middle of the card as the notice lands. Only the
 /// drawing grows, so a button takes a press at its full place from the start.
 struct GrowsFromCentre: ViewModifier {

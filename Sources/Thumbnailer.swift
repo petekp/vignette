@@ -126,7 +126,7 @@ enum Thumbnailer: @unchecked Sendable {
         }
     }
 
-    private static func header(of url: URL) -> Header? {
+    static func header(of url: URL) -> Header? {
         if let hit = kept(url), hit.exact { return hit }
         return read(url)
     }
