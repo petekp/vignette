@@ -43,9 +43,9 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
   A gel layer's
   resize goes in the same transaction as the drawing for its new size (`InkMarkLayer.changingGel`):
   a resize committed on its own put the old drawing over the new frame for one refresh, a flash of
-  the whole line each time a pen's layer grew a step (measured 2026-10-25). It is adaptive ice
-  (`InkGel`): its colour follows what is behind it, ice over dark content and deep blue over light,
-  and a shimmer of light runs along it. On setup's page and in the masthead the stroke settles onto the shape it became on a
+  the whole line each time a pen's layer grew a step (measured 2026-10-25). It is gel
+  (`InkGel`) in the pins' look (`docs/rules/pin-gel.md`): blue (`ui.inkGelLight`) over dark content, and turned part of the way to
+  the deep blue over light, with a dark band along its edges on content between. On setup's page and in the masthead the stroke settles onto the shape it became on a
   spring (`InkSettle`), each point keeping its width, so the ellipse or arrow still looks drawn by
   hand. `ui.inkSettle` is the spring's length and `ui.inkSettleBounce` how far it swings past the
   shape. The line's end lets go first, and its start `ui.inkSettleStagger` later. A shape that
@@ -57,8 +57,7 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
 - A stroke has one colour along its whole length, chosen from what is behind it (`InkContrast`,
   `InkBackdrop`). Its first colour shows at once. A change, when the screen is read again or the pen
   crosses onto other content, fades over `ui.inkGelColourFade` (0.5 s) on a critically damped spring
-  (`InkColourFade`). The spring moves through the looks between the two colours evenly
-  (`InkGel.lookShare`), so the look changes at the spring's pace. Each
+  (`InkColourFade`). Each
   drawing of the stroke steps it, so a change that comes mid-fade turns it round from where it is. The
   drawing that starts a fade keeps the clock running, even with the pointer at rest (`InkClock`). The motion scale shortens the fade, and Reduce Motion makes it
   instant. A mark laid out again, by a tweak or a new shape, fades to its new colour.

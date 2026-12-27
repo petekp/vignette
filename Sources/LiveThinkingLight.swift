@@ -1,6 +1,6 @@
 import QuartzCore
 
-/// The thinking light on one stroke: a band of light `Look.length` long that runs along it once a
+/// The thinking light on one stroke of ink: a band of light `Look.length` long that runs along it once a
 /// beat. On an open stroke it runs from start to end, starting and finishing `runUp` off the stroke so
 /// each pass ends in a short rest. On a loop it laps the loop with no rest: the loop is cut to one turn
 /// where the line comes back to its start, closed, and laid twice end to end, and the band crosses
@@ -124,7 +124,7 @@ final class ThinkingBand: CALayer {
 
     /// The band's opacity at its middle, where every stroke is laid over the others.
     private static let middleAlpha: CGFloat = 0.82
-    /// Enough that no stroke's end shows as a step on a pin.
+    /// Enough that no stroke's end shows as a step.
     private static let strokeCount = 12
     /// The nested strokes, longest first: each one's length and width as shares of the band's.
     private static let layers: [(length: CGFloat, width: CGFloat)] = (0..<strokeCount).map { index in
@@ -134,8 +134,8 @@ final class ThinkingBand: CALayer {
     private static let runUp: CGFloat = 40
     /// The longest a band on a loop may be, as a share of the loop, so a small loop still shows where
     /// the band is.
-    static let mostOfLoop: CGFloat = 0.5
-    /// The band's opacity while it holds, with motion off, as a share of its brightness.
+    private static let mostOfLoop: CGFloat = 0.5
+    /// The band's opacity while it holds, with motion off, as a share of its brightness. A pin's light has it too.
     static let still: CGFloat = 0.35
 }
 

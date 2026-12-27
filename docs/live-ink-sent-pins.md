@@ -10,10 +10,10 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   comments went. A note with one comment keeps that comment's number. The pin is a little larger the more it holds
   (`SentPinsFlight`).
 - It is drawn over the card and its notice (`SentPinsCorner`), never into its picture, its drawing, Copy or Send.
-- The thinking light laps the pin while the session works. Core Animation runs it, so the light costs the main
+- The thinking light goes round inside the pin while the session works. Core Animation runs it, so the light costs the main
   thread nothing. It goes out while the session waits on the person,
   and when Codex answers that nothing has the thread open: it comes back once the comment's turn starts.
-- Only a turn that ended normally folds the pins back: the rim closes and they go into the tip, as Fold back does in
+- Only a turn that ended normally folds the pins back: the light spreads until the whole pin glows, and they go into the tip, as Fold back does in
   the Annotation Studio. They fold on the card that reports the result, the result card or the note's own. One card that
   answers several notes folds the pins of the first whose own card was not deleted, and the others' go. A card that
   left the corner without being deleted still owes its pins, and the card that reports brings them.
@@ -49,7 +49,7 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - A pin's number fades before its surface reaches for the card's. The number on the card changes once: the first
   pin's own fades just before the last comes near, and the count fades in from then, so the pin is blank for 50 ms at most.
 - In the shader the blended distance grows too slowly where surfaces meet, so `straightened` corrects it. Without that
-  the rim and the highlight widen into white patches at the neck. Each place on the surface keeps the dome and the lean of
+  the rim and the highlight widen into white patches at the neck. Each place on the surface keeps the radius and the lean of
   the pin it belongs to, or a pin's whole rim lights up in the frame it begins to join.
 - Three pins that touch each other can close in a gap for a frame, a light speck inside the gel. `SentPinsGaps`
   makes the last one's neck narrower so the gap stays open, and fills it only where the pins themselves close it in:

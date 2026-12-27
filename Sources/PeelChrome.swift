@@ -79,7 +79,9 @@ struct PeelChromeView: View {
             }
             ForEach(chrome.worn.filter { $0.state.sentPins != nil && !$0.state.hidesPins }) { worn in
                 over(worn) {
-                    if let pins = worn.state.sentPins { SentPinsCorner(pins: pins, markStyle: Settings.shared.data.ui.markStyle) }
+                    if let pins = worn.state.sentPins {
+                        SentPinsCorner(pins: pins, markStyle: Settings.shared.data.ui.markStyle, still: Settings.shared.motionScale == 0)
+                    }
                 }
                 .transition(.asymmetric(insertion: .identity, removal: noticeLeaves))
             }

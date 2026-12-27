@@ -69,7 +69,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   the target, `docs/rules/session-menu.md`. Read `docs/rules/send.md` for what Send does.
 - Before changing `Zoom.swift` or `AnnotatorZoom*.swift`, read `docs/rules/zoom.md`.
 - Before changing the editor, a mark, a pin or a drawing (`Editor*.swift`, `Drawing.swift`, `DrawingFile.swift`,
-  `CopiedItems.swift`, `Drawings*.swift`, `DrawingStore*.swift`, `Mark*.swift`, `Pin*.swift`, `Card.swift`,
+  `CopiedItems.swift`, `Drawings*.swift`, `DrawingStore*.swift`, `Mark*.swift`, `Pin*.swift`, `GelLook.swift`, `Card.swift`,
   `AgentMarks.swift`, `AgentPins.swift`, `RenderingQueue.swift`, `Clipboard.swift`, `DragItems.swift`,
   `CanvasView.swift`, `Leftovers.swift`), read `docs/rules/editor-and-drawings.md`, `pins.md`,
   `pin-popover.md` and `pin-popover-place.md`. `docs/editor.md` is how the editor behaves.

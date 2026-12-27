@@ -23,24 +23,39 @@ struct InkContrast: Equatable {
         return Self.ratio(deep, behind) > Self.ratio(ice, behind)
     }
 
-    /// `deepWins(behind:)` for a colour chosen before, `wasDeep`: the other one takes over only once its
-    /// contrast ratio is `margin` more, as a share, so content near the line between them keeps one.
-    func deepWins(behind cell: CGFloat, wasDeep: Bool, margin: Double) -> Bool {
-        let behind = Self.linear(Double(cell))
-        let deepRatio = Self.ratio(deep, behind), iceRatio = Self.ratio(ice, behind)
-        return wasDeep ? iceRatio <= deepRatio * (1 + margin) : deepRatio > iceRatio * (1 + margin)
+    /// What gel lies on, which its edge answers: 0 dark content, 0.5 white content and 1 content between, from its brightness
+    /// as the maps keep it. With `was`, what it was judged to lie on before, that holds within `margin`, as a share of
+    /// contrast ratio.
+    static func ground(behind cell: CGFloat, was: CGFloat? = nil, margin: Double = 0) -> CGFloat {
+        let behind = linear(Double(cell)) + 0.05
+        // Black is always dark content and white always white content, however wide the margin.
+        func isPast(_ limit: Double, held: Bool) -> Bool {
+            behind > min(max((limit + 0.05) * (held ? 1 / (1 + margin) : was == nil ? 1 : 1 + margin), 0.055), 1)
+        }
+        if !isPast(darkest, held: was.map { $0 > 0 } ?? false) { return 0 }
+        return isPast(whitest, held: was == 0.5) ? 0.5 : 1
     }
 
-    /// A stroke's colour from the share of its length over content where the deep blue wins: 0 the
-    /// ice, 1 the deep blue, and `mixed` for a stroke with a real share of both.
-    static func state(deepShare: CGFloat, mixed: CGFloat) -> CGFloat {
+    /// How light what a `ground` stands for is, from 0 for dark content to 1 for white content and content between.
+    static func lightness(of ground: CGFloat) -> CGFloat { min(max(ground * 2, 0), 1) }
+
+    /// The same for a line that crosses `dark` of one, `between` of the next and `white` of the last. Its edge is dark once a
+    /// real part of it is not over dark content, and full where a real part is over content between.
+    static func ground(dark: CGFloat, between: CGFloat, white: CGFloat) -> CGFloat {
+        let all = dark + between + white
+        guard all > 0 else { return 0 }
         func smoothstep(_ a: CGFloat, _ b: CGFloat, _ x: CGFloat) -> CGFloat {
             let t = min(max((x - a) / (b - a), 0), 1)
             return t * t * (3 - 2 * t)
         }
-        return deepShare <= 0.5 ? mixed * smoothstep(0.05, 0.2, deepShare)
-                                : mixed + (1 - mixed) * smoothstep(0.8, 0.95, deepShare)
+        return (1 - smoothstep(0.5, 0.95, dark / all)) * (0.5 + 0.5 * smoothstep(0.05, 0.3, between / all))
     }
+
+    /// The most luminance content that counts as dark has, and the least of content that counts as white.
+    private static let darkest = 0.1, whitest = 0.6
+
+    /// The contrast ratio of `colour` against content of brightness `cell`.
+    static func ratio(of colour: CGColor, behind cell: CGFloat) -> CGFloat { CGFloat(ratio(luminance(of: colour), linear(Double(cell)))) }
 
     /// The WCAG 2 contrast ratio between two relative luminances.
     static func ratio(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }

@@ -79,20 +79,15 @@ struct PinStyle: Equatable, Sendable {
     var oneColourLogoSize: CGFloat
     /// Every resolved pin's colour, whoever made it.
     var resolvedColor: SRGB
-    /// The person's pins, in live ink's colours (`ui.inkGelLight`, `ui.inkGelDeep`): the ice, which a
-    /// flat pin wears and the gel wears over dark content, and the deep blue the gel wears over light content.
+    /// The person's pins, in live ink's colours (`ui.inkGelLight`, `ui.inkGelDeep`): the blue every pin of theirs wears, and
+    /// the deep blue the gel turns toward over light content.
     var personColor: SRGB
     var personDeepColor: SRGB
-    /// The gel of a pin in the editor (`PinGel`), in screen pt at every zoom: the dome on its top as a
-    /// share of half its side, the share of its colour its deep edge keeps over light content, and how
-    /// much more one edge must stand out than the other, as a share of contrast ratio, to take its place; the
-    /// rod of its area's outline, the gel square on each corner of a selected area pin's area and the
-    /// white square in its middle, their rounding and the core's shadow, the ring round a selected pin
+    /// The gel of a pin in the editor (`PinGel`), in screen pt at every zoom: how far past the line between dark and light
+    /// content an edge or a ring changes, as a share of contrast ratio; the gel square on each corner of a selected area
+    /// pin's area and the white square in its middle, their rounding and the core's shadow, the ring round a selected pin
     /// and its gap from the pin, and the darkness of the shadow under its number or logo.
-    var gelDome: CGFloat
-    var gelDeep: CGFloat
     var gelDeepMargin: CGFloat
-    var gelRod: CGFloat
     var gelHandle: CGFloat
     var gelHandleCore: CGFloat
     var gelHandleRounding: CGFloat
@@ -101,7 +96,7 @@ struct PinStyle: Equatable, Sendable {
     var gelHandleCoreColor: SRGB
     var gelRing: CGFloat
     var gelRingGap: CGFloat
-    /// The ring's colour over dark content, and over light content.
+    /// The ring's colour, and an agent's or resolved pin's where that does not stand out.
     var gelRingColor: SRGB
     var gelRingDeepColor: SRGB
     var gelFaceShadow: CGFloat
@@ -142,6 +137,11 @@ struct SRGB: Equatable, Sendable {
 
     /// Defined in sRGB; Core Graphics converts it into whatever colour space it is drawn into.
     var cgColor: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
+
+    /// The colour `share` of the way from this one to `other`.
+    func mixed(with other: SRGB, by share: CGFloat) -> SRGB {
+        SRGB(red: red + (other.red - red) * share, green: green + (other.green - green) * share, blue: blue + (other.blue - blue) * share)
+    }
 
     var hex: String {
         String(format: "#%02x%02x%02x", Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
