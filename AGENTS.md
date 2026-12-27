@@ -57,6 +57,8 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `OutsideClick.swift`, `Anim.swift`, `Tween.swift`, `Motion.swift`, `WindowRemoval.swift`,
   `Config.matte`), read `docs/rules/flights-and-presses.md`, and
   `docs/rules/stack.md` for the card shadow a flight must match.
+- Before changing how a field of the annotator keeps the keys when another app comes forward
+  (`TypingHold.swift`, `TypingKeeper.swift`, `TypingKeyTap.swift`), read `docs/rules/typing-keys.md`.
 - Before changing `AnnotationRun.swift`, `AnnotatorTransition.swift`, `AnnotationWindow.swift` or
   `DimPanel.swift`, read `docs/rules/annotator.md`.
 - Before changing `AnnotatorToolbar*.swift` or `ToolbarOffer.swift`, read

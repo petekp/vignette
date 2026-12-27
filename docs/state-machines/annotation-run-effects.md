@@ -161,4 +161,24 @@ Reports a click outside every window of the app. State: `monitor: Any?`. The ann
 
 Owner: `FocusReturn.swift`. Tests: none.
 
-Remembers where the focus goes back to. State: `previousApp`, `previousAppSince`, `handedBackAt` and a weak `ownWindow`. `sessionStarting` records a titled key window (only if Vignette is active); another app's activation (a regular app other than System Settings) clears `ownWindow` and sets `previousApp`; `restore` prefers a visible `ownWindow` and does not clear it, so it persists until another app activates. `CornerKeys` calls `restore` on `.restoreFocus`; live ink and Vignette's own titled windows, as they close, call it too.
+Remembers where the focus goes back to. State: `previousApp`, `previousAppSince`, `handedBackAt` and a weak `ownWindow`. `sessionStarting` records a titled key window (only if Vignette is active); another app's activation (a regular app other than System Settings) clears `ownWindow` and sets `previousApp`, unless the annotator is open and the app came forward with no sign of the person's (`TypingKeeper.cameForward`); `annotatorCloses` records an app still in front, unless Vignette is active or was taking the keys back; `restore` prefers a visible `ownWindow` and does not clear it, so it persists until another app activates. `CornerKeys` calls `restore` on `.restoreFocus`; live ink and Vignette's own titled windows, as they close, call it too.
+
+### TypingKeeper (implicit)
+
+Owner: `TypingKeeper.swift`, with the decision in `TypingHold.swift` and the held letters in `TypingKeyTap.swift`. Tests: `TypingHoldTests`, `TypingKeyTapTests`.
+
+Keeps the keys in the field being typed in. It watches from `AnnotationController.prepare` until `hide` or `abandon`. While it watches:
+
+| State | Event | Next |
+|---|---|---|
+| typing | an app comes forward, `TypingHold` keeps | taking back |
+| typing | an app comes forward, `TypingHold` lets | typing until the window resigns the keys, which ends typing at once (`letGo`) |
+| typing | the window resigns the keys, Vignette is no longer active and the field may keep them | awaiting the app (`awaitsApp`, 60 ms) |
+| typing | the window resigns the keys otherwise | typing ended |
+| awaiting the app | the app comes forward | taking back, or typing ended |
+| awaiting the app | 60 ms pass | typing ended, and it counts as the person's sign |
+| taking back (`keeping`) | the window is key and Vignette is in front | typing; the held letters go to the field |
+| taking back | 0.4 s pass | typing ended; the held letters go to the app in front |
+| any | `stop` | not watching |
+
+`turn` counts the waits, so a check that a later event overtook does nothing.

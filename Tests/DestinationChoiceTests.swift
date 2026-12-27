@@ -86,6 +86,12 @@ final class DestinationChoiceTests: XCTestCase {
         let empty = opened(with: "fix this")
         empty.answered(answer([]))
         XCTAssertEqual(empty.offer, .copy, "there is no session to choose")
+
+        let emptied = opened(with: "fix this")
+        emptied.answered(answer([a, b, thread], fresh: false))
+        emptied.message = "fix this and"
+        emptied.answered(answer([]))
+        XCTAssertEqual(emptied.target?.id, "t", "its message field stays while the message is written")
     }
 
     func testSendStartsOnTheImagesLastSessionBeforeTheKeptPick() {

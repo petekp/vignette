@@ -60,8 +60,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     static let sessionList = SessionList()
     /// Counts the times the field was given its words (`put`), as when it moves to another pin.
     var messageNumber = 0
-    /// The key `take` is handing to the field.
-    var keyHandedOn: NSEvent?
     var wasComposing = false
     /// The note's window moving and growing, which the sessions an `@` lists follow.
     var listFollowing: [NSObjectProtocol] = []
