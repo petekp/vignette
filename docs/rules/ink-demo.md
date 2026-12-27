@@ -65,14 +65,14 @@ Then the page dithers back to the sketch, and the loop starts again.
   (`LiveMarksLayer+Finish.swift`), so it is halved with it. The pins are numbered 1, 2 and 3, as
   live ink numbers a screen's pins.
 - The demo shows only what live ink does.
-- The screen dims round each pin as live ink's veil dims a display (`docs/live-ink-veil.md`), at
-  both places the demo plays (Pete, 12-19 and 12-23). `InkDemoVeil` draws it with live ink's own
-  `LiveVeilDrawing` and `LiveVeilOpening`, and takes `LiveVeil`'s times: it comes in over
-  `liveInkVeilFade` as the drag or the click marks the place, follows the area while it is drawn,
-  takes the field in as the pin is placed, and lifts over `liveInkVeilLift` at the first letter
-  typed or when the field is sent. It is `liveInkVeilDark` deep, since the page is the black night
-  sky in both appearances. With Reduce Motion the opening keeps its size and only fades.
-- The player calls the veil from the pin's own state: its press, its placing and its field's words
+- The screen dims round a drawn box as live ink's veil dims a display (`docs/live-ink-veil.md`), at
+  both places the demo plays (Pete, 12-19 and 12-23), and only for a box (Pete, 12-26: "Only the
+  box"). A click on a point gets none. `InkDemoVeil` draws it with live ink's own `LiveVeilDrawing`
+  and `LiveVeilOpening`, and takes `LiveVeil`'s times: it comes in over `liveInkVeilFade` as the
+  drag draws the box, follows the box while it is drawn, and lifts over `liveInkVeilLift` at the
+  first letter typed or when the field is sent. It is `liveInkVeilDark` deep, since the page is the
+  black night sky in both appearances.
+- The player calls the veil from the pin's own state: its box and its field's words
   (`InkDemoPlayer.showVeil`). Nothing in it names a comment of the story, so a new story keeps it.
 - The veil is drawn in live ink's points and scaled to half, like the pins, so its opening keeps
   its size beside them. It sits over the page and under the pins, the field and the pointer. It
@@ -90,12 +90,10 @@ Then the page dithers back to the sketch, and the loop starts again.
 - Nothing in the first comment builds or draws for the first time in the frame it appears. In the
   page's opening, from 0.5 s, `InkDemoPlayer.prepareNext` does one piece a frame: the field's colours and
   each of its words (`InkDemoField.prepareNext`), the gel's Metal state, and the screen backdrop's
-  watch for clicks. Then it reads the pin number's face (`PinTeardrop.readFace`) and makes the gel's
-  pictures for a teardrop (`GelSheet.makeAhead`) off the main thread, and the first pin takes those
-  pictures. Never draw a pin early in a hidden layer: in the VM that frame took 12.7 ms, and the
-  next commit waited 68 ms on the window server. On the M4 Max, in an optimized test build, the
-  first pin's frame takes 2.1 ms with the preparation and 4.6 ms without it. Its letters take 0.4 ms
-  after the face is read and 2.7 to 3.1 ms before.
+  watch for clicks. Then it reads the pin number's face (`PinTeardrop.readFace`) off the main
+  thread. Never draw a pin early in a hidden layer: in the VM that frame took 12.7 ms, and the
+  next commit waited 68 ms on the window server. In an optimized test build on the M4 Max, the pin's
+  letters take 0.4 ms after the face is read and 2.7 to 3.1 ms before.
 - Everything that moves while the demo plays is a layer, the keys included: nothing SwiftUI
   watches changes until it stops. Setup's window can be dragged by its background, so each layout
   of its hosting view makes AppKit work out the window's drag region again. The next commit then

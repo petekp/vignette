@@ -28,6 +28,7 @@ struct StackView: View {
                 // The panel runs down to the screen's edge; the Dock's room at the bottom of it
                 // stays clear, so a click on a Dock icon under the column still reaches the Dock.
                 .padding(.bottom, model.safeBottom)
+                .padding(.top, StackLayout.pinRoom)
             // The swipe moves the column with the fingers, outside every animation.
             column.offset(x: model.swipe)
             if let strip = stripPlacement {
@@ -78,6 +79,14 @@ struct StackView: View {
         return layout.stripExitDistance
     }
 
+    /// How much of the column's top is faded, 0 to 1. The oldest card's pins hang over that edge once it is scrolled all
+    /// the way in, and only a card past it needs the fade.
+    private var topFade: Double {
+        guard !model.sentPins.isEmpty else { return 1 }
+        let content = layout.contentHeight(cards: model.slotSizes(in: layout))
+        return Double(min(max((content - model.scroll - model.viewport) / layout.inset, 0), 1))
+    }
+
     /// The cards, newest at the bottom, pulled down by `scroll`. What leaves the viewport fades
     /// out over the panel's inset instead of being cut.
     private var column: some View {
@@ -93,10 +102,12 @@ struct StackView: View {
         // As tall as the panel, which shrinks only once the cards have moved: a top edge that moved with
         // the column would cut the top card off on its way down.
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
-        .frame(width: layout.columnWidth + inset * 2, alignment: .trailing)
+        .frame(width: layout.columnWidth + inset * 2 + StackLayout.pinRoom, alignment: .trailing)
         .mask(
             VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: inset)
+                let past = Color.black.opacity(1 - topFade)
+                past.frame(height: StackLayout.pinRoom)
+                LinearGradient(colors: [past, .black], startPoint: .top, endPoint: .bottom).frame(height: inset)
                 Color.black
                 // The newest card rests on the viewport's bottom edge and its shadow falls in the
                 // inset below it, so the fade starts under that shadow: a card in the column and

@@ -23,6 +23,7 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField 
     var onPick: ((String) -> Void)?
     var onReply: ((String) -> Void)?
     var onDraft: ((String) -> Void)?
+    /// A letter was typed in the field, or is being composed there.
     var onTyped: (() -> Void)?
     var onPoint: ((LiveAnswer.Action?) -> Void)?
     /// Esc in the field, when the hotkey did not take it first: live ink decides what it does (`LiveEscape`).
@@ -113,8 +114,10 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField 
         fit()
         place(at: corner, width: width)
         NotificationCenter.default.addObserver(self, selector: #selector(resigned), name: NSWindow.didResignKeyNotification, object: self)
+        NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification, object: nil)
 
         let motion = Settings.shared.motionScale
+        passOverInWindowScreenshots()
         alphaValue = 0
         reply.carry(self)
         orderFrontRegardless()
@@ -255,6 +258,10 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField 
     }
 
     func controlTextDidChange(_ notification: Notification) { onTyped?() }
+
+    @objc private func selectionChanged(_ notification: Notification) {
+        if isComposed(by: notification) { onTyped?() }
+    }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {

@@ -48,9 +48,9 @@ One line of comment changes for one screenshot and one session, from its first c
 | queued | `removed` | failed | `CommentDeliveries.removedReason` |
 | queued | `threadGone` | failed | `ScreenshotRequests.threadGoneReason` |
 | queued | a look says why Codex holds it (`.show`) | queued | the reason stored |
-| sent | the turn reads busy or awaiting the person | sent and working | `[comments] working`; the popover shows the working row |
+| sent | the turn reads busy or awaiting the person | sent and working | `[comments] working`; light moves through the comment's tag, or with no tag the popover shows the working row |
 | sent | idle after 10 s with no busy turn, no turn read (nil) at any time, or 30 min | sent | the watch ends |
-| sent and working | idle or nil, or 30 min | sent | `[comments] turn ended`; the row goes |
+| sent and working | idle or nil, or 30 min | sent | `[comments] turn ended`; the light or the row goes |
 | any | a rename | the same | the hold's or delivery's file follows (`renamed`) |
 | any stored | the file leaves the folder | none | dropped (`filesRemoved`) |
 
@@ -67,7 +67,7 @@ One line of comment changes for one screenshot and one session, from its first c
 - An edit, delete, Resolve or Reopen goes only to a session that knows the comment or the pin (`CommentTarget.knows`). Checked by: `CommentChangeTests`, `CommentDeliveryTests`.
 - A tag goes to one session or to none: on a draft pin the running session on the bar, on a shared pin the hand pick or else the pin's own. An untagged comment never follows it to another agent's pin. Checked by: `CommentPickTests`.
 - What follows a comment that a tag sent, on a pin no agent commented on, goes to that session or to none, until a Send or Reply carries the pin to another (`Delivery.picks`, stored with the delivery). Checked by: `CommentPickTests.testWhatFollowsATaggedCommentStaysWithItsSessionWhenTheBarMovesUntilTheScreenshotIsSentElsewhere`.
-- The working row shows only for the turn after the line went in. A turn already running when the line went in reads `waiting` while the line sits in the Claude Code inbox (`ClaudeCodeConnection.turn`), and a Codex line is watched for its turn only once the thread took it. Checked by: `CommentDeliveryTests.testTheWorkingRowShowsForTheTurnThatStartsAfterTheLineWentIn`.
+- The light in a tag and the working row show only for the turn after the line went in. A turn already running when the line went in reads `waiting` while the line sits in the Claude Code inbox (`ClaudeCodeConnection.turn`), and a Codex line is watched for its turn only once the thread took it. Checked by: `CommentDeliveryTests.testTheWorkingRowShowsForTheTurnThatStartsAfterTheLineWentIn`.
 
 - Send and Reply leave out a comment only when the newest delivery to that session that carried it or said it was deleted, a failed one aside, is `sent`, or going on its own line now, and carried its current words, and no kept Send or Reply to that session carried other words, whatever its time (`heard`, `sends`). A record without words counts as not heard, and a Send's own words never count as heard, but for the comments that joined it while they waited. Checked by: `CommentDraftTests`, `CommentDeliveryTests.testDeliveriesAreReadBackAfterARelaunchFollowARenameAndGoWithTheFile`.
 

@@ -91,8 +91,8 @@
   placeholder screenshot is downloaded in the background (`Thumbnailer.download`), because the
   editor reads the file on the main thread when it opens; a recording is not downloaded, and its
   badge shows no length. Two things wait on the main thread for a
-  placeholder's download: opening it in the editor before the background download ends
-  (`PixelSize(imageAt:)`), and Copy or Stitch of a placeholder with a stored drawing
+  placeholder's download: opening it in the editor before the background download ends, when no exact
+  header of it is kept (`Thumbnailer.pixels(of:)`), and Copy or Stitch of a placeholder with a stored drawing
   (`Drawings.current`). Copy also waits when the first card is a placeholder with no drawing
   (`Clipboard.copy`).
 - A screen recording is a `Screenshot` whose `kind` is `.recording`, read from the `.mov`

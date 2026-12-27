@@ -28,8 +28,8 @@ final class InkDemoPlayer: ObservableObject {
     /// What placing the first comment's pin would otherwise build for the first time in that one frame,
     /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`). The pin's
     /// letters and gel pictures are made off the main thread.
-    private enum Preparation { case gel, backdropWatch, pinParts, veilEdges }
-    private var preparations: [Preparation] = [.gel, .backdropWatch, .pinParts, .veilEdges]
+    private enum Preparation { case gel, backdropWatch, pinParts }
+    private var preparations: [Preparation] = [.gel, .backdropWatch, .pinParts]
     /// Preparation waits this long into the page's opening, past the page's own entrance.
     private static let preparingFrom: TimeInterval = 0.5
 
@@ -143,10 +143,6 @@ final class InkDemoPlayer: ObservableObject {
         case .pinParts:
             let pin = Self.markStyle().pin, scale = stage.marks.contentsScale
             DispatchQueue.global(qos: .userInitiated).async { PinTeardrop.readFace(side: pin.side * scale, style: pin) }
-            if let device = InkGel.metal?.device {
-                GelSheet.makeAhead(GelSheet.most, fitting: PinGelPieces.teardropRoom(scale: scale), device: device)
-            }
-        case .veilEdges: LiveVeilEdge.makeReady()
         }
     }
 
@@ -218,18 +214,15 @@ final class InkDemoPlayer: ObservableObject {
         }
         comment = current
         if let pin = current.mark?.livePin {
-            showVeil(round: pin, id: current.id, placed: current.press == nil, written: InkDemoScript.typed(moment) > 0 || u >= times.send)
+            showVeil(round: pin, id: current.id, written: InkDemoScript.typed(moment) > 0 || u >= times.send)
         }
         showField(moment, times: times, index: index, reduceMotion: reduceMotion)
     }
 
-    /// Dims the screen round the pin as live ink does: while its area is drawn, and once it is `placed`, round its
-    /// field too, until something is `written` in the field.
-    private func showVeil(round pin: LivePin, id: Mark.ID, placed: Bool, written: Bool) {
+    /// Dims the screen round the pin's box as live ink does, until something is `written` in the field.
+    private func showVeil(round pin: LivePin, id: Mark.ID, written: Bool) {
         if written { return veil.lift(from: id) }
-        let style = Self.markStyle()
-        let body = placed ? Self.fieldPlace(for: pin, markStyle: style, page: page).frame : nil
-        veil.show(pin, id: id, markStyle: style, body: body, placed: placed)
+        veil.show(pin, id: id)
     }
 
     private func showField(_ moment: InkDemoScript.Moment, times: InkDemoScript.Times, index: Int, reduceMotion: Bool) {

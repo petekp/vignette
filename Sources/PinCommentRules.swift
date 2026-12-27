@@ -346,7 +346,7 @@ struct CommentTurnWatch: Equatable {
 
     enum Effect: Equatable {
         case wait
-        /// The comment's turn is running: the popover shows the working row.
+        /// The comment's turn is running, which the popover shows.
         case started
         /// The watch is over: the turn ended, or none started.
         case ended
@@ -361,7 +361,7 @@ struct CommentTurnWatch: Equatable {
             guard !working else { return .wait }
             working = true
             return .started
-        case .idle?:
+        case .idle?, .cutShort?:
             return working || now - since >= Self.startWithin ? .ended : .wait
         case nil:
             return .ended

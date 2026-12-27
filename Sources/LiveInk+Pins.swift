@@ -32,6 +32,7 @@ extension LiveInk {
     func pressed(at point: CGPoint) {
         // The release of the press before never came.
         if press != nil { released() }
+        menuLook = LiveMenus.Look()
         showFieldForChord()
         if note?.pressList(at: point) == true {
             holdUsesNote = true
@@ -39,8 +40,8 @@ extension LiveInk {
         }
         if let note, note.isShown, note.globalFrame?.contains(point) == true {
             holdUsesNote = true
-            let menus = LiveMenus.open()
-            guard !menus.isEmpty else { return note.takeKeys() }
+            let menus = windowsToAwait()
+            guard !menus.isEmpty || menusWaiting != nil else { return note.takeKeys() }
             keepWords()
             pins.open(notePlace?.anchor ?? pins.open)
             openNoteOnceClosed(menus)
@@ -138,14 +139,14 @@ extension LiveInk {
         keepWords()
         let mark = pinMark(id, number: number, at: place)
         let among = inking.isEmpty ? activeSurfaces() : inking
-        let menus = LiveMenus.open()
+        let overApps = LiveMenus.windowsOverApps()
         pins.place(id, taking: taken)
         _ = asks.reduce(.drew(id))
         let isDrawn = surfaces.contains { $0.marks.contains { $0.id == id } }
         if !isDrawn { drawingOn.insert(id) }
         surfaces.forEach { $0.marks.removeAll { $0.id == id } }
         let target = taken?.window.flatMap(windows.target(id:)) ?? windows.target(under: LiveWindows.point(of: mark))
-        let isOverMenu = menus.contains { menu in mark.shapeExtent.map(menu.frame.intersects) == true }
+        let isOverMenu = overApps.contains { window in mark.shapeExtent.map(window.frame.intersects) == true }
         if isOverMenu {
             overMenus.insert(id)
             pinsAfterMenus[id] = target?.id
@@ -160,7 +161,7 @@ extension LiveInk {
         holdUsesNote = true
         showMarks()
         prefetch(at: mark.livePin?.tip ?? LiveWindows.point(of: mark), showingMenu: !overMenus.isEmpty)
-        moveFieldToPin(past: menus)
+        moveFieldToPin(past: windowsToAwait(among: overApps))
         listenForNextPin()
         showVeil(round: mark, placed: true)
         if case .area = place { return .placed(.area) }
@@ -171,6 +172,7 @@ extension LiveInk {
     private func moveFieldToPin(past menus: [LiveMenus.Window]) {
         guard menus.isEmpty else { return openNoteOnceClosed(menus) }
         menusWaiting = nil
+        menusStayOpen = false
         pinOverMenus()
         showNote()
     }
@@ -228,7 +230,7 @@ extension LiveInk {
         keepWords()
         pins.open(id)
         holdUsesNote = true
-        moveFieldToPin(past: LiveMenus.open())
+        moveFieldToPin(past: windowsToAwait())
         listenForNextPin()
     }
 
@@ -244,12 +246,14 @@ extension LiveInk {
     func pressReturn(command: Bool) {
         guard let note else { return }
         guard let open = pins.open else {
+            guard !returnWaitsForWords(command: command) else { return }
             heldReturn.swallow()
             return note.send()
         }
         // The field has not moved to the newest pin yet: a menu is closing.
         guard notePlace?.anchor == open else { return }
         keepWords()
+        guard !returnWaitsForWords(command: command) else { return }
         turnedAt = Date()
         take(command ? pins.pressCommandReturn(waiting: waitingPins) : pins.pressReturn(waiting: waitingPins))
     }
@@ -315,7 +319,7 @@ extension LiveInk {
     func drop(_ entries: [LivePins.Entry]) {
         guard !entries.isEmpty else { return }
         for taken in entries.compactMap(\.taken) where asks.isAnswer(taken.mark.id) { putBack(taken) }
-        veil.lift(from: Set(entries.map(\.id)), because: "its pin went")
+        veil.lift(for: Set(entries.map(\.id)), because: "its pin went")
         remove(Set(entries.map(\.id)))
         showMarks()
         closeEmpty(fade: LiveMarksLayer.removalFade)
@@ -324,7 +328,7 @@ extension LiveInk {
     /// These marks left the screen, or went with their window. An answer's marks a pin took go for good
     /// with it, and the field moves off a pin that went.
     func pinsLeft(_ ids: Set<Mark.ID>) {
-        veil.lift(from: ids, because: "its pin went")
+        veil.lift(for: ids, because: "its pin went")
         let hadKeys = note?.hasKeys == true
         let (gone, step) = pins.left(ids, waiting: waitingPins)
         let taken = Set(gone.compactMap { $0.taken?.mark.id })
@@ -348,7 +352,7 @@ extension LiveInk {
     /// heard for no pin, first. The × can be clicked with either there, and what is typed or said stays where it is.
     var fieldMayOpen: Bool {
         let isTypingReply = actionsPanels.values.contains(where: \.isTyping)
-        let hasHeardWords = listening?.words.isEmpty == false
+        let hasHeardWords = listenings.contains { !$0.words.isEmpty }
         return mayInk() && note == nil && !hasHeardWords && !isTypingReply
     }
 

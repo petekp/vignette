@@ -105,6 +105,10 @@ answer's marks belong to no screenshot and are no drawing. One placed on a windo
 closes. One on no window stays where it was placed. A pin sent to an agent session goes into its note card.
 _Avoid_: Live annotation, screen drawing
 
+**Sent pins**:
+The pins of a sent note on the corner of its card, joined into one pin that says how many comments went.
+They wait there until the session is done, then fold back.
+
 **Note card**:
 The card a live ink note sent to an agent session becomes: the window without the pins, in the
 screenshots folder, with the pins and their comments as its drawing.

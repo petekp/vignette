@@ -16,10 +16,7 @@ struct GelVertex {
     packed_float2 b;    // its end
     float ra, rb;       // its half width at each end, px
     float s;            // px along the line at its start
-    float kind;         // 0 a segment, 1 the head, 2 a rounded box (a comment's pin, area or rim)
-    // A rounded box's a is its centre and b its half size, px; ra its corners' radius, px; rb its tint
-    // (`boxTint`); s a rod's half width along its edge, px, or for the box itself its dome's radius,
-    // px, negated.
+    float kind;         // 0 a segment, 1 the head
 };
 
 struct FieldVaryings {
@@ -35,8 +32,7 @@ struct FieldVaryings {
 };
 
 struct FieldOut {
-    // The signed distance to the edge in px and the half width there (a box's dome radius). Then for a
-    // rounded box the shimmer's phase and its `fieldTint`; for live ink its length along the line in pt,
+    // The signed distance to the edge in px and the half width there, then the length along the line in pt,
     // in two parts (`alongLine`).
     float4 field [[color(0)]];
     float depth [[depth(any)]];
@@ -50,9 +46,7 @@ vertex FieldVaryings gelFieldVertex(uint id [[vertex_id]], const device GelVerte
     float2 pos = float2(v.pos) - shift;
     out.position = float4(pos.x / uni.size.x * 2 - 1, 1 - pos.y / uni.size.y * 2, 0, 1);
     out.pixel = pos;
-    // A rounded box's b is its half size, which no shift moves.
-    bool box = v.kind > 1.5;
-    out.a = float2(v.a) - shift; out.b = box ? float2(v.b) : float2(v.b) - shift;
+    out.a = float2(v.a) - shift; out.b = float2(v.b) - shift;
     out.ra = v.ra; out.rb = v.rb; out.s = v.s; out.kind = v.kind;
     return out;
 }
@@ -75,13 +69,11 @@ static float polygon(float2 p, constant GelUniforms &uni, float2 shift) {
     return inside * sqrt(d);
 }
 
+/// The field's depth, nearer the deeper inside a part a pixel is.
+static float fieldDepth(float sd) { return clamp((sd + 1024) / 4096, 0.0, 1.0); }
+
 fragment FieldOut gelField(FieldVaryings in [[stage_in]], constant GelUniforms &uni [[buffer(1)]]) {
     FieldOut out;
-    if (in.kind > 1.5) {
-        out.field = boxField(in.pixel, in.a, in.b, in.ra, in.rb, in.s, uni);
-        out.depth = fieldDepth(out.field.x);
-        return out;
-    }
     float sd, r, s;
     if (in.kind < 0.5) {
         // A capsule whose half width runs from `ra` to `rb`.

@@ -121,7 +121,7 @@ struct PinTeardrop {
         return (system.withDesign(agent ? .monospaced : .rounded) ?? system) as CTFontDescriptor
     }
 
-    private static func letters(_ words: String, centredIn square: CGRect, size: CGFloat, widest: CGFloat, agent: Bool, weight: CGFloat) -> CGPath {
+    static func letters(_ words: String, centredIn square: CGRect, size: CGFloat, widest: CGFloat, agent: Bool, weight: CGFloat) -> CGPath {
         let face = face(agent: agent, weight: weight)
         func line(_ size: CGFloat) -> (line: CTLine, font: CTFont, width: CGFloat) {
             let font = CTFontCreateWithFontDescriptor(face, size, nil)

@@ -15,6 +15,8 @@ final class LiveNoteCards {
         let window: CGWindowID?
         let ink: CGRect
         var before: Before?
+        /// The person stopped the ask before its request was stored: the ask has settled what its comments and words do.
+        var stoppedEarly = false
         /// The result card made when the turn ended, which an answer that comes later is drawn on.
         var resultCard: Capture?
     }
@@ -37,7 +39,7 @@ final class LiveNoteCards {
     let folder: FolderWrites
     private let drawings: Drawings
     private let requests: ScreenshotRequests
-    private let cards: ThumbnailController
+    let cards: ThumbnailController
     private let connections: [AgentClient: any AgentConnection]
     /// Pins went to a session with a note, on its card's file, as the request named.
     var onPinsSent: ([Pin], ScreenshotKey, String, AgentDestination) -> Void = { _, _, _, _ in }
@@ -64,6 +66,8 @@ final class LiveNoteCards {
     func destination(of shot: Screenshot) -> AgentDestination? {
         notes.values.first { $0.shot.key == shot.key }?.destination
     }
+
+    func card(of request: String) -> Screenshot? { notes[request]?.shot }
 
     /// The notes whose session's turn is being read: `[state] liveInk.watching`.
     var watching: Int { notes.keys.filter { waits[$0]?.isWatching == true }.count }
@@ -95,17 +99,6 @@ final class LiveNoteCards {
                 store(picture, of: drawing, note, on: shot, to: destination, titled: title, message: message, done: done)
             }
         }
-    }
-
-    /// What `note`'s session is sent, or nil when its pins could not be drawn.
-    private func picture(of drawing: Drawing, _ note: LiveInk.NoteCard, at url: URL, done: @escaping (ScreenshotRequests.Picture?) -> Void) {
-        if let png = note.picture { return done(.drawing(png: png)) }
-        let ui = Settings.shared.data.ui
-        RenderingQueue.shared.render(drawing, imageAt: url, output: .request, style: ui.textStyle, markStyle: ui.markStyle, layout: .picture)
-            .whenDone { output in
-                if let failure = output.failure { Log.write("[live-ink] error \(failure.code.rawValue) note card: \(failure)") }
-                done(output.failure == nil ? output.png.map { .drawing(png: $0, pins: drawing.pins, base: output.base) } : nil)
-            }
     }
 
     /// Stores the request that sends `picture`, and shows its card.
@@ -169,30 +162,38 @@ final class LiveNoteCards {
     /// nothing once the line has gone.
     func unsend(request: String) {
         guard notes[request] != nil else { return }
+        notes[request]?.stoppedEarly = true
         requests.unsend(request: request)
     }
 
-    /// `ScreenshotRequests.Callbacks.cancelled`: Don't send on a note card. The note card is Vignette's
-    /// own, so it goes with its drawing; its ink left the window when the note was sent. Answers the
-    /// note card, or nil when the request is not a note card's.
-    @discardableResult
-    func cancelled(_ request: String) -> Screenshot? {
-        guard let note = notes.removeValue(forKey: request) else { return nil }
+    /// `ScreenshotRequests.Callbacks.cancelled`: Don't send on a note card, or its card was deleted during the
+    /// send's wait. The note card is Vignette's own, so its file goes with it when its comments are on their
+    /// windows. When they are not, as with live ink off or words sent with no pin, the file is the only copy of the
+    /// words: it goes to the Trash as a deleted card's does, where Undo finds it.
+    func cancelled(_ request: String, trips: SentPinsTrips?) {
+        guard let note = notes.removeValue(forKey: request) else { return }
+        let commentsAreBack = trips?.turnBack(request, stoppedEarly: note.stoppedEarly) ?? false
         Log.write("[live-ink] note card cancelled request=\(request) before it was sent")
         hold.send(.event(.cancelled(request), at: Date())) { handle($0) }
         cards.cancelled(note.shot, request: request)
-        folder.discard(note.shot)
-        return note.shot
+        let isInFolder = !folder.isLeaving(note.shot.key) && FileManager.default.fileExists(atPath: note.shot.url.path)
+        if commentsAreBack { folder.discard(note.shot) }
+        else if isInFolder { cards.timeline.trash([note.shot]) }
     }
 
     /// The client answered. Answers the note card the send notice goes on, or nil when the request is
     /// not a note card's or its client has answered already.
-    func delivered(_ request: String, failed: Bool) -> Screenshot? {
+    func delivered(_ request: String, failed: Bool, queued: Bool) -> Screenshot? {
         guard let note = notes[request] else { return nil }
         // A wait not registered yet has a `.sent` ahead of this answer in `hold`, so it is not answered.
         let alreadyAnswered = waits[request]?.delivered ?? false
-        hold.send(.event(.delivered(request, failed: failed), at: Date())) { handle($0) }
+        hold.send(.event(.delivered(request, failed: failed, queued: queued), at: Date())) { handle($0) }
         return alreadyAnswered ? nil : note.shot
+    }
+
+    /// `ScreenshotRequests.Callbacks.replyCancelled`. A wait that still runs ends the note's pins itself.
+    func replyCancelled(_ request: String) {
+        if waits[request] == nil { cards.endSentPins(request) }
     }
 
     /// `ScreenshotRequests.Callbacks.presentLive`: a session's answer to a note, as its result card.
@@ -219,6 +220,7 @@ final class LiveNoteCards {
         let registered = Set(notes.keys.filter { waits[$0] != nil })
         for action in waits.handle(event, at: now) { run(action, input) }
         // Only a note whose wait just ended goes: one sent but not yet registered has its `.sent` held.
+        for id in registered where waits[id] == nil && !requests.hasReply(to: id) { cards.endSentPins(id) }
         notes = notes.filter { !registered.contains($0.key) || waits[$0.key] != nil }
         for id in notes.keys {
             guard let wait = waits[id], !wait.isWatching, !wait.isLookingAgain else { continue }
@@ -245,7 +247,7 @@ final class LiveNoteCards {
             }
         case .makeResultCard(let ids):
             guard case .looked(_, let seen?, _) = input, let lead = notes[ids[0]] else { return }
-            addResult(seen.capture.image, pointScale: seen.capture.pointScale, marks: [], answering: ids.count, from: lead.destination) { [weak self] shot in
+            addResult(seen.capture.image, pointScale: seen.capture.pointScale, marks: [], answering: ids, from: lead.destination) { [weak self] shot in
                 guard let self else { return }
                 guard let shot else {
                     Log.write("[live-ink] result card not made notes=\(ids.count)")
@@ -263,25 +265,42 @@ final class LiveNoteCards {
         switch effect {
         case .watchTurn, .lookAgain:
             break
+        case .sayQueued:
+            Log.write("[live-ink] the session holds the note, and its turn has not started request=\(id)")
+            cards.sentPins(id, queued: true)
+        case .turnStarted:
+            Log.write("[live-ink] the session's turn started request=\(id)")
+            cards.sentPins(id, queued: false)
         case .turnEnded:
             Log.write("[live-ink] session's turn ended request=\(id)")
         case .stopWaiting:
             Log.write("[live-ink] stopped waiting on the session request=\(id)")
+            cards.endSentPins(id)
         case .replyIsTheResult:
             Log.write("[live-ink] the session's reply is the result request=\(id)")
         case .windowInFront:
             Log.write("[live-ink] no result card: the window is in front request=\(id)")
         case .sayAwaitingPerson:
             Log.write("[live-ink] the session waits on the person request=\(id)")
+            cards.sentPins(id, wait: true)
             cards.awaitingPerson(note.shot, request: id, in: note.destination, titled: note.title)
         case .clearAwaitingPerson:
             Log.write("[live-ink] the session went on request=\(id)")
+            cards.sentPins(id, wait: false)
             cards.wentOn(note.shot, request: id)
         case .sayDone, .sayDoneQuietly:
-            guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
             let quietly = effect == .sayDoneQuietly
+            let isShown = FileManager.default.fileExists(atPath: note.shot.url.path) && (!quietly || cards.isSeen(note.shot))
+            if isShown { cards.foldSentPins([id], on: note.shot) } else { cards.dropSentPins(id) }
+            guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
             Log.write("[live-ink] done with no result card request=\(id)" + (quietly ? " quiet" : ""))
             cards.finished(note.shot, request: id, in: note.destination, titled: note.title, quietly: quietly)
+        case .sayCutShort(let how, let quietly):
+            cards.endSentPins(id) {
+                guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
+                Log.write("[live-ink] the session's turn was cut short how=\(how) request=\(id)" + (quietly ? " quiet" : ""))
+                cards.cutShort(note.shot, request: id, in: note.destination, titled: note.title, how, quietly: quietly)
+            }
         case .drawReplyOnFreshCapture:
             guard case .answer(let record, let answer, _, let done) = input else { return }
             drawFresh(answer, for: record, on: note, done: done)

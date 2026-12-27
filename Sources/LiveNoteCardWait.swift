@@ -15,13 +15,17 @@ struct NoteCardWait: Equatable {
         /// The window changed under the ink while it was in front, so the person saw it and no
         /// result card was made. An answer that comes later goes on a fresh capture of the window.
         case seenInFront(looked: Date)
+        /// The turn was cut short, and the note card said so. The person may set the session going again,
+        /// and an answer that comes then goes on a fresh capture of the window.
+        case cutShort(ended: Date)
         case over
     }
 
     enum Event: Equatable {
         case sent
-        /// The client answered; `failed` for an outcome that did not reach the session.
-        case delivered(failed: Bool)
+        /// The client answered; `failed` for an outcome that did not reach the session, and `queued` when the
+        /// session holds the note, as a Codex thread that nothing has open does.
+        case delivered(failed: Bool, queued: Bool = false)
         /// One reading of the session's turn, and whether the session has replied to the note by now.
         case turn(SessionTurn?, replied: Bool)
         /// The look at the window answered, and `NoteCardGroups` decided how it ends for this note.
@@ -47,6 +51,9 @@ struct NoteCardWait: Equatable {
     enum Effect: Hashable {
         /// Read the session's turn twice a second.
         case watchTurn
+        /// The session holds the note, and no turn works on it until `turnStarted`.
+        case sayQueued
+        case turnStarted
         case turnEnded
         case stopWaiting
         /// Look at the window round the ink again, and answer `lookedAgain`. `NoteCardGroups` merges
@@ -64,6 +71,9 @@ struct NoteCardWait: Equatable {
         /// `sayDone` without bringing the card up if it is off screen. `NoteCardGroups` answers a note's
         /// `.sayDone` as this when a newer note of its group says Done or a result card comes up.
         case sayDoneQuietly
+        /// The note card says how the session's turn was cut short. `quietly`: without bringing the card
+        /// up, as `NoteCardGroups` answers it for all but the session's newest note that ended with it.
+        case sayCutShort(CutShort, quietly: Bool)
         /// Capture the note's window afresh and draw the answer on it.
         case drawReplyOnFreshCapture
         /// Draw the answer on the note's result card, made from the window when the turn ended.
@@ -78,6 +88,8 @@ struct NoteCardWait: Equatable {
     /// The note card says the session waits on the person: its last reading that could tell was
     /// `awaitingPerson`, and the note is still watched.
     private(set) var awaitingPerson = false
+    /// The session holds the note, and its turn has not been seen to start.
+    private(set) var isQueued = false
     /// The route can tell when the session's turn starts and ends.
     let reportsTurns: Bool
     /// The note was on one window.
@@ -106,7 +118,7 @@ struct NoteCardWait: Equatable {
         case .over: return true
         case .unwatched(let sent): return now.timeIntervalSince(sent) > TurnWatch.workingLimit
         case .resultCard(let made): return now.timeIntervalSince(made) > TurnWatch.turnLimit
-        case .seenInFront(let looked): return now.timeIntervalSince(looked) > TurnWatch.turnLimit
+        case .seenInFront(let ended), .cutShort(let ended): return now.timeIntervalSince(ended) > TurnWatch.turnLimit
         case .unsent, .watching, .lookingAgain: return false
         }
     }
@@ -115,6 +127,10 @@ struct NoteCardWait: Equatable {
         var effects = step(event, at: now)
         // A reading that cannot tell leaves the card as it is.
         if case .turn(let turn?, _) = event, isWatching {
+            if isQueued, turn.isBusy {
+                isQueued = false
+                effects.append(.turnStarted)
+            }
             let awaits = turn == .awaitingPerson
             if awaits != awaitingPerson { effects.append(awaits ? .sayAwaitingPerson : .clearAwaitingPerson) }
             awaitingPerson = awaits
@@ -150,6 +166,13 @@ struct NoteCardWait: Equatable {
                 }
                 phase = .lookingAgain
                 return [.turnEnded, .lookAgain]
+            case .cutShort(let how):
+                guard !replied else {
+                    phase = .over
+                    return [.turnEnded, .replyIsTheResult]
+                }
+                phase = .cutShort(ended: now)
+                return [.turnEnded, .sayCutShort(how, quietly: false)]
             case .stoppedWaiting:
                 phase = .over
                 return [.stopWaiting] + (replied ? [.replyIsTheResult] : [])
@@ -176,10 +199,15 @@ struct NoteCardWait: Equatable {
             phase = .over
             return [.sayDone]
 
-        case (_, .delivered(let failed)):
+        case (.watching(let watch), .delivered(failed: false, queued: true)) where !watch.seenBusy:
+            delivered = true
+            isQueued = true
+            return [.sayQueued]
+
+        case (_, .delivered(let failed, _)):
             delivered = true
             switch phase {
-            case .watching, .unwatched, .lookingAgain, .resultCard, .seenInFront: if failed { phase = .over }
+            case .watching, .unwatched, .lookingAgain, .resultCard, .seenInFront, .cutShort: if failed { phase = .over }
             case .unsent, .over: break
             }
             return []
@@ -193,8 +221,8 @@ struct NoteCardWait: Equatable {
                 return [.drawReplyOnSentPicture]
             }
             return [.drawReplyOnResultCard]
-        case (.seenInFront(let looked), .answer):
-            guard now.timeIntervalSince(looked) <= TurnWatch.turnLimit else {
+        case (.seenInFront(let ended), .answer), (.cutShort(let ended), .answer):
+            guard now.timeIntervalSince(ended) <= TurnWatch.turnLimit else {
                 phase = .over
                 return [.drawReplyOnSentPicture]
             }
@@ -228,7 +256,7 @@ struct TurnWatch: Equatable {
     /// turns one after another, idle for a moment between them.
     static let idleSettle: TimeInterval = 2
 
-    enum Verdict: Equatable { case stillWaiting, ended, stoppedWaiting }
+    enum Verdict: Equatable { case stillWaiting, ended, cutShort(CutShort), stoppedWaiting }
 
     /// When the request was sent.
     let asked: Date
@@ -255,11 +283,13 @@ struct TurnWatch: Equatable {
         case .busy, .awaitingPerson:
             seenBusy = true
             idleSince = nil
-        case .idle where seenBusy:
+        case .idle where seenBusy, .cutShort where seenBusy:
             let idle = idleSince ?? now
             idleSince = idle
-            return now.timeIntervalSince(idle) >= Self.idleSettle ? .ended : .stillWaiting
-        case .idle, nil:
+            guard now.timeIntervalSince(idle) >= Self.idleSettle else { return .stillWaiting }
+            if case .cutShort(let how) = turn { return .cutShort(how) }
+            return .ended
+        case .idle, .cutShort, nil:
             break
         }
         // A request still in the inbox counts from the ask, and anything else from when the session took it.

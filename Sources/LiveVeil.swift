@@ -1,19 +1,26 @@
 import AppKit
 import QuartzCore
 
-/// Dims the display a person comments on, but for an opening round the pin being placed, until they write.
+/// Dims the display a person draws a box on, but for the unsent boxes, until they write.
 /// `LiveInk+Veil.swift` says when. One veil shows at a time, and the one before it fades out as it comes in.
 @MainActor
 final class LiveVeil {
     /// The veil that is up or lifting.
     private struct Shown {
+        /// The newest box's.
         let pin: Mark.ID
         let display: CGDirectDisplayID
         let drawing: LiveVeilDrawing
+        var strength: CGFloat
         var lifting = false
     }
 
-    private var shown: Shown?
+    /// No veil shows any more, not even one fading out.
+    var onGone: (() -> Void)?
+
+    private var shown: Shown? {
+        didSet { if oldValue != nil, shown == nil { onGone?() } }
+    }
     private var panels: [CGDirectDisplayID: LiveVeilPanel] = [:]
     /// The chord is held, so a press may need a panel at once.
     private var isHeldReady = false
@@ -29,6 +36,11 @@ final class LiveVeil {
     /// The pin the veil is up for. Nil once it lifts.
     var pin: Mark.ID? { shown.flatMap { $0.lifting ? nil : $0.pin } }
 
+    /// The other boxes the veil for `pin` leaves clear. Nil with no veil for it.
+    func boxes(beside pin: Mark.ID) -> [LiveVeilOpening.Box]? {
+        shown.flatMap { $0.pin == pin ? $0.drawing.opening.boxes.filter { $0.id != pin } : nil }
+    }
+
     // MARK: Panels
 
     /// Puts a clear panel on each of `screens`, so a press neither waits for one nor adds a window between an
@@ -36,7 +48,6 @@ final class LiveVeil {
     /// surfaces at its level.
     @discardableResult
     func holdReady(on screens: [(CGDirectDisplayID, NSScreen)]) -> Bool {
-        LiveVeilEdge.makeReady()
         isHeldReady = true
         return screens.map { putUp(on: $0.1, display: $0.0) }.contains(true)
     }
@@ -46,10 +57,10 @@ final class LiveVeil {
         closeIdle()
     }
 
-    /// Puts the panel that shows a veil in front of its level. Answers whether there is one.
-    func comeForward() -> Bool {
+    /// Puts the panel that shows a veil in front of its level, or just under `overlay`. Answers whether there is one.
+    func comeForward(under overlay: CGWindowID?) -> Bool {
         guard let panel = shown.flatMap({ panels[$0.display] }), panel.isOnActiveSpace else { return false }
-        panel.orderFrontRegardless()
+        if let overlay { panel.order(.below, relativeTo: Int(overlay)) } else { panel.orderFrontRegardless() }
         return true
     }
 
@@ -70,8 +81,9 @@ final class LiveVeil {
     /// Takes a panel whose screen changed or whose Space was left out of use. Its veil goes with it.
     private func retire(_ panel: LiveVeilPanel, of display: CGDirectDisplayID) {
         panels[display] = nil
-        if shown?.display == display { shown = nil }
+        // Before `onGone`, which puts the pins back under where the panel was.
         panel.close()
+        if shown?.display == display { shown = nil }
     }
 
     private func closeIdle() {
@@ -85,16 +97,17 @@ final class LiveVeil {
     // MARK: Showing
 
     /// Shows the veil for `pin` with `opening`, in global top-left points, on `screen`. For the pin it is up for,
-    /// the opening moves there with each step of a drag, and fades over to it once the pin is `placed`. Answers
-    /// whether its panel is new, as `holdReady` does. `strength` is read as the veil comes up and as the pin is
-    /// placed, since reading the page under a large area on every step of a drag takes the main thread's time.
+    /// the opening moves there with each step of a drag. One going since its drag grew too short comes back. Answers whether its panel is new, as `holdReady` does. `strength` is read as
+    /// the veil comes up and as the pin is placed, since reading the page under a large area on every step of a drag takes the main thread's time.
     @discardableResult
     func show(_ opening: LiveVeilOpening, for pin: Mark.ID, on screen: NSScreen, display: CGDirectDisplayID, strength: @autoclosure () -> CGFloat, placed: Bool) -> Bool {
         guard pin != lastLifted else { return false }
         let began = CACurrentMediaTime()
         defer { count(since: began) }
         if let shown, shown.pin == pin, shown.display == display {
-            if placed { settle(on: opening, strength: strength()) } else { shown.drawing.move(to: opening) }
+            if shown.lifting { comeBack() }
+            shown.drawing.move(to: opening)
+            if placed { change(strength: strength()) }
             return false
         }
         let isNew = putUp(on: screen, display: display)
@@ -102,18 +115,9 @@ final class LiveVeil {
         steps = 0
         worstStep = 0
         let strength = strength()
-        replace(with: opening, for: pin, on: display, strength: strength, over: Self.fadeIn)
+        replace(with: opening, for: pin, on: display, strength: strength)
         Log.write("[live-ink] veil up strength=\(String(format: "%.2f", strength))")
         return isNew
-    }
-
-    /// Widens the opening to keep `rect` clear, as the comment field or the sessions an `@` lists come up there.
-    /// A veil already lifting takes it in too, so the list is not under what is left of it.
-    func takeIn(_ rect: CGRect, for pin: Mark.ID) {
-        guard let shown, shown.pin == pin else { return }
-        let began = CACurrentMediaTime()
-        settle(on: shown.drawing.opening.taking(in: rect), strength: shown.drawing.strength)
-        count(since: began)
     }
 
     /// `pin` is placed, on a window of `pinnedOn`: the veil lifts once the person turns to another app or takes a
@@ -128,7 +132,7 @@ final class LiveVeil {
         screenshotWatch = LiveVeilScreenshotWatch { [weak self] in self?.goAtOnce(because: "a screenshot started") }
     }
 
-    /// Lifts the veil with no fade and closes every panel, so macOS's window picker finds none of them.
+    /// Lifts the veil with no fade and closes every panel, so no picture of an area or a window has the veil.
     func goAtOnce(because reason: String) {
         lift(because: reason)
         for (display, panel) in panels { retire(panel, of: display) }
@@ -139,6 +143,25 @@ final class LiveVeil {
         screenshotWatch = nil
     }
 
+    /// The drag for `pin` is too short to be a box again. The veil goes, and comes back if the drag grows.
+    func rest(for pin: Mark.ID) {
+        guard var resting = shown, resting.pin == pin, !resting.lifting else { return }
+        resting.lifting = true
+        shown = resting
+        retire(resting, duration: Self.lift)
+    }
+
+    private func comeBack() {
+        shown?.lifting = false
+        if let shown { shown.drawing.fade(to: shown.strength, duration: Self.fadeIn) }
+    }
+
+    /// Lifts the veil when it leaves a box of one of `pins` clear.
+    func lift(for pins: Set<Mark.ID>, because reason: String) {
+        guard let shown, shown.drawing.opening.boxes.contains(where: { pins.contains($0.id) }) else { return }
+        lift(because: reason)
+    }
+
     /// Lifts the veil that is up for one of `pins`, or any with nil.
     func lift(from pins: Set<Mark.ID>? = nil, because reason: String) {
         guard var lifting = shown, !lifting.lifting, pins?.contains(lifting.pin) ?? true else { return }
@@ -146,7 +169,7 @@ final class LiveVeil {
         lastLifted = lifting.pin
         stopWatching()
         shown = lifting
-        retire(lifting, duration: Self.fadeOut)
+        retire(lifting, duration: Self.lift)
         Log.write("[live-ink] veil lifted: \(reason) steps=\(steps) worst=\(Int(worstStep * 1_000_000))us")
     }
 
@@ -158,55 +181,32 @@ final class LiveVeil {
 
     var stateJSON: [String: Any]? {
         guard let shown else { return nil }
-        let frame = shown.drawing.opening.frame
-        return ["opening": [frame.minX, frame.minY, frame.width, frame.height].map { Int($0.rounded()) },
-                "strength": Double(shown.drawing.strength), "lifting": shown.lifting, "display": Int(shown.display)]
+        let clear = shown.drawing.opening.boxes.map { [$0.area.minX, $0.area.minY, $0.area.width, $0.area.height].map { Int($0.rounded()) } }
+        return ["clear": clear, "strength": Double(shown.drawing.strength), "lifting": shown.lifting, "display": Int(shown.display)]
     }
 
     // MARK: Parts
 
     // Live ink's demo takes these too (`InkDemoVeil`).
     static var fadeIn: CFTimeInterval { Settings.shared.data.ui.liveInkVeilFade * Settings.shared.fadeScale }
-    static var fadeOut: CFTimeInterval { Settings.shared.data.ui.liveInkVeilLift * Settings.shared.fadeScale }
-    /// As long as the comment field takes to fade in, so its place is clear by the time it is there.
-    static var fadeOver: CFTimeInterval { HangingPopover.fadeIn * Settings.shared.fadeScale }
-    /// How long the opening takes to close in as the veil comes in, at full motion.
-    static let closing: CFTimeInterval = 0.45
-    /// How long it takes to widen while the veil lifts, so it is there well before the lift ends.
-    private static let wideningInLift: CFTimeInterval = 0.15
-    /// How much wider the opening is on each side as the veil comes in.
-    static let widening: CGFloat = 90
-
-    private func bringIn(_ opening: LiveVeilOpening, for pin: Mark.ID, on display: CGDirectDisplayID, strength: CGFloat, over duration: CFTimeInterval) {
-        guard let panel = panels[display] else { return }
-        let drawing = LiveVeilDrawing(opening, over: panel.frame.size)
-        panel.add(drawing)
-        if shown?.pin != pin { drawing.closeIn(from: Self.widening, duration: Self.closing * Settings.shared.motionScale) }
-        drawing.fade(to: strength, duration: duration)
-        shown = Shown(pin: pin, display: display, drawing: drawing)
-    }
+    static var lift: CFTimeInterval { Settings.shared.data.ui.liveInkVeilLift * Settings.shared.fadeScale }
 
     /// The new veil is in before the old one goes, since a panel with nothing on it closes.
-    private func replace(with opening: LiveVeilOpening, for pin: Mark.ID, on display: CGDirectDisplayID, strength: CGFloat, over duration: CFTimeInterval) {
+    private func replace(with opening: LiveVeilOpening, for pin: Mark.ID, on display: CGDirectDisplayID, strength: CGFloat) {
+        guard let panel = panels[display] else { return }
         let old = shown
-        bringIn(opening, for: pin, on: display, strength: strength, over: duration)
+        let drawing = LiveVeilDrawing(opening, over: StateReport.flipped(panel.frame))
+        panel.add(drawing)
+        drawing.fade(to: strength, duration: Self.fadeIn)
+        shown = Shown(pin: pin, display: display, drawing: drawing, strength: strength)
         // A second fade would end the first, which takes the veil away as it ends.
-        if let old, !old.lifting { retire(old, duration: duration) }
+        if let old, !old.lifting { retire(old, duration: Self.fadeIn) }
     }
 
-    /// Brings the opening to `opening`: a veil with it fades in over the one before. On a spring, the soft edge would
-    /// pass over the comment field as the field fades in. One that is lifting has a spring, since a new veil would dim
-    /// the page again.
-    private func settle(on opening: LiveVeilOpening, strength: CGFloat) {
-        guard let shown else { return }
-        if shown.lifting {
-            let motion = Settings.shared.motionScale
-            if motion > 0 { shown.drawing.ease(to: opening, duration: Self.wideningInLift * motion) }
-        } else if opening != shown.drawing.opening {
-            replace(with: opening, for: shown.pin, on: shown.display, strength: strength, over: Self.fadeOver)
-        } else if strength != shown.drawing.strength {
-            shown.drawing.fade(to: strength, duration: Self.fadeOver)
-        }
+    private func change(strength: CGFloat) {
+        guard let shown, strength != shown.strength else { return }
+        self.shown?.strength = strength
+        shown.drawing.fade(to: strength, duration: Self.fadeIn)
     }
 
     private func retire(_ old: Shown, duration: CFTimeInterval) {
@@ -249,6 +249,7 @@ final class LiveVeilPanel: NSPanel {
         content.wantsLayer = true
         contentView = content
         setFrame(screen.frame, display: false)
+        passOverInWindowScreenshots()
         orderFrontRegardless()
     }
 

@@ -83,20 +83,21 @@ also keeps Apple's screenshot settings in `<bundle id>.screencapture` instead of
   screenshot shows Safari and Xcode." Only app names are kept, never a window's title or a URL. A
   screenshot taken while it was off names none. Off by default.
 - **`liveInk`** is Live ink in Settings → Live Ink and in the menu bar menu. While it is on, hold
-  Control and Option, or the pair `liveInkChord` names, and click a spot or drag a box over any app to
-  pin a comment there. Return in the comment field asks Claude or Codex, which answers on the screen, or
-  sends the comment to an agent session. `open -g vignette://live-ink-clear` takes every pin and answer
-  off the screen. It needs Accessibility, like the double tap, and Screen Recording to ask. An ask to Claude runs Claude Code on your own Claude
+  Control and Option, or the pair `liveInkChord` names, and draw over any app: a loop becomes an
+  ellipse and any other stroke an arrow. Click a mark with the keys held to erase it, or erase every
+  mark with `open -g vignette://live-ink-clear`. Letting go opens a note where you can ask Claude or
+  Codex about what you drew, and the answer is drawn on the screen. It needs Accessibility, like the
+  double tap, and Screen Recording to ask. An ask to Claude runs Claude Code on your own Claude
   account and costs about one to four cents. An ask to Codex runs on a ChatGPT sign-in of its own
   and counts toward your plan's usage limit. Off by default.
-- **`liveInkChord`** is Hold to comment in Settings → Live Ink: the pair of modifiers you hold to
-  comment. It is `control+option` by default. The others are `control+shift`, `option+shift`,
+- **`liveInkChord`** is Hold to draw in Settings → Live Ink: the pair of modifiers you hold to draw.
+  It is `control+option` by default. The others are `control+shift`, `option+shift`,
   `control+command` and `option+command`.
-- **`liveInkSpeech`** is Speak while you comment: what you say while you hold the keys goes into the
-  comment. It needs the microphone and speech recognition, and the words are made on this Mac. Off by default.
+- **`liveInkSpeech`** is Speak while you draw: what you say while drawing goes into the note. It
+  needs the microphone and speech recognition, and the words are made on this Mac. Off by default.
 - **`liveInkSendWhenQuiet`**: with speech on, the ask goes as you let go of the keys, without
-  Return, once every pin has words and none were typed. Turned off, the comment waits for Return. On by
-  default. Settings → Live Ink has it as Ask when you let go, shown while Speak while you comment is on.
+  Return. Turned off, the note waits for Return. On by default. Settings → Live Ink has it as Ask
+  when you let go, shown while Speak while you draw is on.
 - **`liveInkOffered`** records that live ink's one-time offer was made, to an install that finished
   setup before setup had a live ink page. This Mac keeps its own record too, so a file synced from
   another Mac doesn't skip the offer here.

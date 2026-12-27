@@ -101,7 +101,11 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   covers the words. Beside the note it can cover some of the pins while it is open.
 - With `liveInkSpeech` on, live ink listens while the chord is held. Listening starts when the pointer field shows, so the chord on
   its way to a shortcut never turns the microphone on, and a press of the chord while it listens goes
-  on with the same listening. Each word goes to the pin the field was on when the word began
+  on with the same listening. A hold begun while the one before still gets its final words listens at once, on its own
+  (`LiveInk.listenings`, `LiveInkQuickHoldsTests`). Only one recognition runs at a time: the later hold's sound is kept from
+  its start (`KeptSound`, at most 512 KB a hold), and its words show once the earlier ones are in, at most 2 s later for each hold before it. With
+  four holds still getting their words, a further one is not heard. A later hold on a comment that is still getting words adds to
+  it. Each word goes to the pin the field was on when the word began
   (`SpokenTurns`, `SpokenTurnsTests`), so "this" and "that" said on two pins are two comments. A turn starts
   at the press that placed or opened the pin, or at Return. The first word heard before any pin opens the note by the
   pointer, and the first pin takes its words (`docs/live-ink-voice.md`). A key typed in the field ends listening
@@ -112,12 +116,12 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   gone. An `@` still being searched is words. Placing or opening another pin with the chord held listens again
   (`LiveInk.listenForNextPin`). So does an `@` pick that leaves the field without words with the chord held
   (`LiveInk.pickedInNote`), by Return, Tab or a click, by a Return that waited for the sessions, and by the caret leaving a name typed in full.
-  ⌘Return picks and sends, so it does not. Final words of another pin still on their way come first, for up to 2 s, and the waveform shows
-  once it listens. That listening ends when the field closes, though the chord is held, or when the picked pin goes. Esc, an ask and clearing drop what was heard. Standing aside stops listening;
-  the field keeps what it heard. A pin that already has words when the field opens on it keeps them, and speech
+  ⌘Return picks and sends, so it does not. That listening ends when the field closes, though the chord is held, or when the picked pin goes. Esc in the note by the pointer, an ask by the pointer and clearing drop what was heard. Esc on a pin with the chord up, an ask about pins and standing aside
+  stop listening, and the unsent pins still get their final words, which send nothing by themselves (`LiveInk.stopListening`). In a hold,
+  Esc on a pin and an ask leave the microphone on for the next pin (`LiveInk.stopListeningInField`). A pin that already has words when the field opens on it keeps them, and speech
   adds nothing to them. `ListeningEnd`
   decides the end: listening stops 0.3 s after the chord is let go, and never past 60 s; words heard
-  by then wait for the note. A release with no pin or note keeps that tail; its words open the note by the pointer. With `liveInkSendWhenQuiet`, the pins are sent once listening ends, when some words went to a pin, every pin in sight has words and none holds typed ones. Speech is
+  by then wait for the note. A release with no pin or note keeps that tail; its words open the note by the pointer. With `liveInkSendWhenQuiet`, the pins are sent once every hold has its words, when some words went to a pin, every pin in sight has words and none holds typed ones. Speech is
   turned into words on the Mac only: `SpeechEngine.make` picks a `Transcriber`, and `AppleTranscriber` refuses to run without an on-device model
   rather than send audio to Apple. Only the Settings switch asks for the microphone and speech
   recognition. `[speech]` lines log listening, and `[state] liveInk.listening`

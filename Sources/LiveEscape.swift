@@ -19,6 +19,8 @@ enum LiveEscape {
         case dropWaitingPin = "drop-waiting-pin"
         /// The sessions an `@` in the field lists close, and the `@` and the words after it go.
         case closeSessionList = "close-session-list"
+        /// A Return that waits for the last words heard is taken back: nothing is sent, and the field stays for them.
+        case takeBackReturn = "take-back-return"
         /// The comment field closes, and a pin without words goes with it. While the field has the keys, or
         /// right after the chord is let go. Words heard after the release for no pin go too.
         case closeField = "close-field"
@@ -62,6 +64,8 @@ enum LiveEscape {
         var escapeKeepsChord = false
         /// The sessions an `@` in the field lists are up.
         var sessionListOpen = false
+        /// A Return in the field waits for the last words heard (`LiveInk.returnForWords`).
+        var returnWaits = false
         /// An unsent pin is there that Esc may take.
         var pinsUnsent = false
         /// An unsent pin is there that Esc passes over (`LiveInk.pinsEscPassesOver`).
@@ -113,7 +117,7 @@ enum LiveEscape {
         case .withoutKeys: state.justLetGo
         case .none: state.listeningAfterRelease
         }
-        if fieldIsNext { return .closeField }
+        if fieldIsNext { return state.returnWaits ? .takeBackReturn : .closeField }
         let pinsAreNext = state.note == .none && state.pinsUnsent && (state.inking || state.justLetGo || state.pointerOnPin)
         if pinsAreNext { return .discardPins }
         if state.inking { return .cancelHold }

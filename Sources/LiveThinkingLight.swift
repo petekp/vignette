@@ -97,7 +97,7 @@ final class ThinkingBand: CALayer {
     /// a loop past its start (`InkHand.even(for:markStyle:feel:)`).
     private static func oneTurn(of path: CGPath) -> (points: [CGPoint], length: CGFloat)? {
         var points: [CGPoint] = []
-        path.flattened(threshold: 0.5).applyWithBlock { element in
+        path.flattened(threshold: 0.05).applyWithBlock { element in
             switch element.pointee.type {
             case .moveToPoint, .addLineToPoint: points.append(element.pointee.points[0])
             default: break
@@ -122,16 +122,21 @@ final class ThinkingBand: CALayer {
         return path
     }
 
+    /// The band's opacity at its middle, where every stroke is laid over the others.
+    private static let middleAlpha: CGFloat = 0.82
+    /// Enough that no stroke's end shows as a step on a pin.
+    private static let strokeCount = 12
     /// The nested strokes, longest first: each one's length and width as shares of the band's.
-    private static let layers: [(length: CGFloat, width: CGFloat)] = [(1, 0.55), (0.75, 0.7), (0.5, 0.85), (0.25, 1)]
-    /// Each stroke's opacity. Four laid over each other make 0.82 at the band's middle.
-    private static let strokeAlpha: CGFloat = 0.35
+    private static let layers: [(length: CGFloat, width: CGFloat)] = (0..<strokeCount).map { index in
+        (1 - CGFloat(index) / CGFloat(strokeCount), 0.55 + 0.45 * CGFloat(index) / CGFloat(strokeCount - 1))
+    }
+    private static let strokeAlpha = 1 - pow(1 - middleAlpha, 1 / CGFloat(strokeCount))
     private static let runUp: CGFloat = 40
     /// The longest a band on a loop may be, as a share of the loop, so a small loop still shows where
     /// the band is.
-    private static let mostOfLoop: CGFloat = 0.5
+    static let mostOfLoop: CGFloat = 0.5
     /// The band's opacity while it holds, with motion off, as a share of its brightness.
-    private static let still: CGFloat = 0.35
+    static let still: CGFloat = 0.35
 }
 
 /// The thinking light on a note: a sheen that crosses its tag a third of a beat after the band on

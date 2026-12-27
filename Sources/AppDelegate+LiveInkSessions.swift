@@ -20,6 +20,11 @@ extension AppDelegate {
             noteCards.send(note, to: destination, titled: title, message: message, done: done)
         }
         liveInk.unsendNote = { [weak self] request in self?.noteCards.unsend(request: request) }
+        sentPinsTrips = SentPinsTrips(liveInk: liveInk, cards: thumbnail)
+        liveInk.flyPins = { [weak self] request, pins in
+            guard let self, let trips = sentPinsTrips, let shot = noteCards.card(of: request) else { return false }
+            return trips.send(request, pins, to: shot, canTakeBack: requests.grace(of: request) != nil)
+        }
     }
 
     func showSession(_ shots: [Screenshot]) {

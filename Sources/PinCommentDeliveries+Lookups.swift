@@ -158,4 +158,12 @@ extension CommentDeliveries {
         return deliveries.last { $0.file == file.path && $0.pins.contains(pin) && turns[$0.id]?.working == true }
             .map { ($0.client, $0.at) }
     }
+
+    /// The client whose running turn a line with `comment` started. Nil when a newer line about it is held up or did
+    /// not go, which the comment says instead.
+    func working(on comment: UUID, in file: ScreenshotKey) -> AgentClient? {
+        guard turns.values.contains(where: \.working), let state = shown(comment: comment, on: file)?.state,
+              state == .sent || state == .sending else { return nil }
+        return deliveries.last { $0.file == file.path && $0.comments.contains(comment) && turns[$0.id]?.working == true }?.client
+    }
 }

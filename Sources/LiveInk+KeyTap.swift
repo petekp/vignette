@@ -112,7 +112,7 @@ extension LiveInk {
             // Out of the run loop's observer, which would not run again in the list of targets a key may open.
             RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.typeWaitingKeys() } }
             CFRunLoopWakeUp(CFRunLoopGetMain())
-        } else if let pin = pins.open, notePlace?.anchor == pin, !LiveMenus.open().isEmpty {
+        } else if let pin = pins.open, notePlace?.anchor == pin, !LiveMenus.windowsOverApps().isEmpty {
             writeWaitingKeys(on: pin)
         } else {
             let count = keyTap.giveBackWaitingKeys()

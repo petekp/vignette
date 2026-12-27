@@ -69,7 +69,10 @@ extension AppDelegate {
 
     private func liveComments(on key: ScreenshotKey, pin: Pin) -> PinLiveComments {
         var live = PinLiveComments()
-        for comment in pin.comments { live.shown[comment.id] = commentDeliveries.shown(comment: comment.id, on: key) }
+        for comment in pin.comments {
+            live.shown[comment.id] = commentDeliveries.shown(comment: comment.id, on: key)
+            live.workingOn[comment.id] = commentDeliveries.working(on: comment.id, in: key)
+        }
         let pins = annotator.editor.core.drawing.pins
         let last = lastSession(of: key, pins: pins.contains { $0.id == pin.id } ? pins : pins + [pin])?.address
         let isDraft = commentDeliveries.isDraft(pin, on: key)

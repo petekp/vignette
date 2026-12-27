@@ -2,7 +2,7 @@ import Foundation
 
 extension TweakCatalog {
     static let liveInkSections: [TweakSection] = [
-        TweakSection("Live ink gel", inkSamples: true, [
+        TweakSection("Live ink gel", lab: .annotationStudio, inkSamples: true, [
             TweakGroup(nil, [
                 .colour("inkGelLight", "Ice", \.inkGelLight),
                 .colour("inkGelDeep", "Deep blue", \.inkGelDeep),
@@ -65,7 +65,7 @@ extension TweakCatalog {
                 .number("lightGlintFade", "Glint fade", \.lightGlintFade, 0...1, step: 0.05, unit: "s", safe: 0...5),
             ], caption: { _ in "A bright piece of the line runs at the mark's head as it draws itself on, and fades over Glint fade once it is drawn." }),
         ]),
-        TweakSection("Live ink", [
+        TweakSection("Live ink", lab: .annotationStudio, [
             TweakGroup(nil, [
                 .number("liveInkDrawOn", "Answer draw-on", \.liveInkDrawOn, 0...2, step: 0.05, unit: "s", safe: 0...60),
                 .number("liveInkTextSize", "Answer text size", \.liveInkTextSize, 8...32, unit: "pt", safe: 4...200),

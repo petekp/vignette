@@ -25,14 +25,15 @@ extension PinPopover {
             let first = rowsNow.isEmpty
             if first { firstRow = row }
             let words = rowWords(comment)
-            row.show(words: words.text, status: words.status, note: words.note, clock: words.clock, over: duration)
+            let agentAtWork = words.posted.tags.isEmpty ? nil : live.workingOn[comment.id]
+            row.show(words: words.posted, isWorkedOn: agentAtWork != nil, status: words.status, note: words.note, clock: words.clock, over: duration)
             row.show(resolve: first ? resolveAction : nil, over: duration)
             row.setAccessibilityLabel(([author, PinHoverCard.Words.ago(comment, now: opened)].compactMap { $0 }.filter { !$0.isEmpty }
-                                       + [words.status, words.note].compactMap { $0 }).joined(separator: ", ") + ": \(comment.text)")
+                                       + [words.status, agentAtWork.map(PinLiveComments.isWorking), words.note].compactMap { $0 }).joined(separator: ", ") + ": \(comment.text)")
             rowsNow[comment.id] = row
             rows.append(row)
         }
-        if let client = live.working {
+        if let client = live.working, !tagShowsWork(on: pin) {
             if !rowsNow.isEmpty { separator("line working") }
             let row = working.flatMap { $0.client == client ? $0.row : nil }
                 ?? Self.workingRow(client, avatarSize: ui.pinAvatarSize, gap: ui.pinNameGap)
@@ -48,14 +49,20 @@ extension PinPopover {
         showComposerIndent(rowsShown: !rows.isEmpty, over: duration)
     }
 
+    /// Whether a tag on `pin` says the agent is at work, so no row does. A comment open in the field counts,
+    /// so that no row comes and goes with the edit.
+    private func tagShowsWork(on pin: Pin) -> Bool {
+        !pin.isResolved && pin.comments.contains { live.workingOn[$0.id] != nil && !rowWords($0).posted.tags.isEmpty }
+    }
+
     /// A comment's words, in the secondary label colour on a resolved pin, whose comments are done
     /// with, the tags that sent the person's own highlighted; and what its delivery says.
-    private func rowWords(_ comment: Pin.Comment) -> (text: NSAttributedString, status: String?, note: String?, clock: Bool) {
+    private func rowWords(_ comment: Pin.Comment) -> (posted: CommentWords.Posted, status: String?, note: String?, clock: Bool) {
         let delivery = live.shown[comment.id]
         let resolved = shownState?.resolved != nil
-        let text = CommentWords.styled(comment.text, color: resolved ? .secondaryLabelColor : .labelColor, muted: resolved,
-                                       session: comment.agent ? nil : delivery?.session)
-        return (text, delivery?.words, delivery?.note,
+        let posted = CommentWords.posted(comment.text, color: resolved ? .secondaryLabelColor : .labelColor, muted: resolved,
+                                         session: comment.agent ? nil : delivery?.session)
+        return (posted, delivery?.words, delivery?.note,
                 delivery?.noteHasClock ?? false)
     }
 
@@ -75,10 +82,7 @@ extension PinPopover {
         time.font = ui.pinDetailFont
         time.textColor = ui.pinDetailColor
         time.lineBreakMode = .byTruncatingTail
-        let words = NSTextField(wrappingLabelWithString: "")
-        words.font = ui.pinWordsFont
-        words.isSelectable = false
-        words.preferredMaxLayoutWidth = Self.rowWidth - Self.wordsIndent
+        let words = CommentWordsView(font: ui.pinWordsFont, wrapsAt: Self.rowWidth - Self.wordsIndent)
         return CommentRow(author: author, avatar: avatar, name: name, time: time, words: words, width: Self.rowWidth,
                           avatarSize: ui.pinAvatarSize, deleteSize: ui.pinDeleteSize,
                           gaps: (name: ui.pinNameGap, time: ui.pinTimeGap, words: ui.pinWordsGap, trash: ui.pinPopoverSpacing))

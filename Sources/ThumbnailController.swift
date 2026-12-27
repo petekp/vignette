@@ -534,6 +534,7 @@ final class ThumbnailController {
             model.cards = model.cards.map { $0.shot.key == old ? $0.with(shot: shot) : $0 }
             if sessionCard?.shot.key == old { sessionCard = sessionCard?.with(shot: shot) }
             model.notices.rename(from: old, to: new)
+            if let pins = model.sentPins[old] { (model.sentPins[old], model.sentPins[new]) = (nil, pins) }
             if captureOrigin?.key == old { captureOrigin?.key = new }
             flightImages.rename(from: old, to: new)
             drawingReads = drawingReads.map { $0 == old ? new : $0 }
@@ -812,7 +813,7 @@ final class ThumbnailController {
             // A capture starts where it was taken, looking like the screen there. The flight is
             // drawn on one screen, so a capture on another one starts at its card. A window's
             // shadow may run past the screen's edge, where the flight is cut off as the shadow was.
-            var lookFrom = TransitionLayer.Look.card(ui)
+            var lookFrom = TransitionLayer.Look.card(ui, model.squeeze.drawn[card.id] ?? SqueezePose())
             if let origin = captureOrigin, origin.key == key {
                 captureOrigin = nil
                 if screen.frame.contains(CGPoint(x: origin.rect.midX, y: origin.rect.midY)) {
@@ -863,6 +864,8 @@ final class ThumbnailController {
             }
             leavingWithColumn = nil
             parkedMarks = nil
+            // A lone card left the column when it opened, so `removeCards` does not see it go.
+            if let card = sessionCard, !model.cards.contains(where: { $0.id == card.id }) { model.dropEndedPins(on: card.shot.key) }
         case .join:
             break   // `show(_:)` inserts the card; the run only confirms the annotator stays open.
         case .next(let key, let place, let total):
@@ -938,6 +941,7 @@ final class ThumbnailController {
     private func flyAway(_ card: Card) {
         // Esc during the flight out: the card has not left the panel yet (see `.show`).
         if model.cards.contains(where: { $0.id == card.id }) { takeOutOfPanel(card) }
+        model.dropEndedPins(on: card.shot.key)
         areaReader.read(on: screen, layout: layout)
         let slot = layout.offscreen(layout.loneCardFrame(size: card.size, area: area))
         flights.fly(id: card.id, image: flightImages.image(for: card), marks: homeFlightMarks(for: card), caption: annotatorTitle(card.shot.key),
@@ -1274,8 +1278,9 @@ final class ThumbnailController {
         leaveTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                let delivering = self.model.notices.awaitsAnswer(on: self.model.cards.map(\.shot.key))
-                if self.model.hoveredCard != nil || self.run.isActive || delivering { self.leaveCorner(after: 1.5); return }
+                let delivering = self.model.notices.awaitsAnswer(on: self.model.cards.map(\.shot.key)), now = CACurrentMediaTime()
+                let folding = !self.model.sentPins.isEmpty && self.model.cards.contains { self.model.sentPins[$0.shot.key]?.isFolding(at: now) == true }
+                if self.model.hoveredCard != nil || self.run.isActive || delivering || folding { self.leaveCorner(after: 1.5); return }
                 self.dismiss(by: .timeout)
             }
         }

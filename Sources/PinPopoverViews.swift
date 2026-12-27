@@ -36,8 +36,7 @@ final class CommentRow: NSView {
     let author: String
     private let trash = RowButton()
     private let check = RowButton()
-    private let words: NSTextField
-    private var shownWords: NSAttributedString?
+    private let words: CommentWordsView
     /// Sending, queued, unconfirmed or failed, after the time.
     private let status = NSTextField(labelWithString: "")
     /// Why a delivery is queued, unconfirmed or failed, on its own row under the words, after a clock
@@ -62,7 +61,7 @@ final class CommentRow: NSView {
 
     /// The avatar, the name, the time, the status and the buttons share the top line, and the words,
     /// then any note, start under the name's left edge, so the avatar's column holds only avatars.
-    init(author: String, avatar: NSImageView, name: NSTextField, time: NSTextField, words: NSTextField, width: CGFloat,
+    init(author: String, avatar: NSImageView, name: NSTextField, time: NSTextField, words: CommentWordsView, width: CGFloat,
          avatarSize: CGFloat, deleteSize: CGFloat, gaps: (name: CGFloat, time: CGFloat, words: CGFloat, trash: CGFloat)) {
         self.author = author
         self.words = words
@@ -89,7 +88,7 @@ final class CommentRow: NSView {
         note.font = detailFont
         note.textColor = detailColor
         note.isSelectable = false
-        note.preferredMaxLayoutWidth = words.preferredMaxLayoutWidth
+        note.preferredMaxLayoutWidth = words.wrapsAt
         note.isHidden = true
         noteClock.image = NSImage(systemSymbolName: "clock", accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: detailFont.pointSize, weight: .regular))
@@ -145,11 +144,8 @@ final class CommentRow: NSView {
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size * Settings.shared.data.ui.pinButtonSymbolSize, weight: .regular))
     }
 
-    func show(words text: NSAttributedString, status statusWords: String?, note noteWords: String?, clock: Bool, over duration: Double) {
-        if shownWords != text {
-            shownWords = text
-            PopoverFade.change(words, over: duration) { words.attributedStringValue = text }
-        }
+    func show(words posted: CommentWords.Posted, isWorkedOn: Bool, status statusWords: String?, note noteWords: String?, clock: Bool, over duration: Double) {
+        words.show(posted, isWorkedOn: isWorkedOn, over: duration)
         let statusText = statusWords.map { " · \($0)" } ?? ""
         if status.stringValue != statusText { PopoverFade.change(status, over: duration) { status.stringValue = statusText } }
         showNote(noteWords, clock: noteWords != nil && clock, over: duration)

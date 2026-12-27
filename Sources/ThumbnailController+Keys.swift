@@ -38,6 +38,10 @@ extension ThumbnailController {
         let code = event.keyCode
         let isReturn = code == 36 || code == 76
         let isDelete = code == 51 || code == 117
+        if isReturn {
+            guard !event.isARepeat else { return true }
+            squeezeStack()
+        }
 
         if code == 53 {
             if model.inSelectionMode {

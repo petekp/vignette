@@ -4,7 +4,8 @@ import QuartzCore
 /// One screen's surface for live ink on one Space: a borderless, non-activating panel over the whole
 /// screen that shows the marks, and while the chord is held takes every press there to place pins. It
 /// does not join other Spaces, so macOS keeps it, and its marks, on the Space it was put up on.
-/// Screenshots, recordings and screen sharing show it as the person sees it.
+/// Screenshots, recordings and screen sharing show it as the person sees it, but for a screenshot of one window on
+/// macOS 27 (`passOverInWindowScreenshots`).
 ///
 /// At rest it sits at `restingLevel`, just above ordinary windows and below the dim and Vignette's
 /// floating windows, so the stack and the annotator cover the marks; so do menus, the Dock and other
@@ -50,6 +51,7 @@ final class LiveInkOverlay: NSPanel {
         contentView = canvas
         canvas.marksLayer.host = canvas
         fit(to: screen)
+        passOverInWindowScreenshots()
         orderFrontRegardless()
     }
 
@@ -86,9 +88,9 @@ final class LiveInkOverlay: NSPanel {
         ignoresMouseEvents = !inking
     }
 
-    func show(_ marks: [Mark], markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID> = [], pulsing: Set<Mark.ID> = [],
-              finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
-        canvas.marksLayer.show(marks, markStyle: markStyle, textStyle: textStyle, drawingOn: drawingOn, pulsing: pulsing,
+    func show(_ marks: [Mark], markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID> = [], heldBack: Set<Mark.ID> = [],
+              pulsing: Set<Mark.ID> = [], finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
+        canvas.marksLayer.show(marks, markStyle: markStyle, textStyle: textStyle, drawingOn: drawingOn, heldBack: heldBack, pulsing: pulsing,
                                finishing: finishing, overDark: overDark)
     }
 

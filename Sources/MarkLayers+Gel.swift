@@ -5,7 +5,7 @@ import QuartzCore
 /// its pins flat and the editor in gel (`EditorPins`). On the way to the editor the gel comes in under
 /// the flat body over the first half of the flight, and the flat body goes over the second half, so
 /// the pin is never see-through and lands all gel. The way home turns the same way back. The gel is
-/// drawn at the editor's scale and shrinks with the picture, so its textures keep one size through
+/// drawn at the editor's scale and shrinks with the picture, so its sheets keep one size through
 /// the flight instead of being made again on every frame.
 extension MarkLayers {
     struct PinBody {
@@ -14,6 +14,49 @@ extension MarkLayers {
         let resolved: Bool
         /// The pin's area, in px, or nil for a point pin or a cluster.
         var area: CGRect? = nil
+    }
+
+    /// The turn of a flight's pins from the edges `from` gave them to those `backdrop` gives. It takes what is left of
+    /// the flight, so it ends as the pins land, however late the picture came.
+    struct EdgeTurn {
+        let from: LivePacket.Luminance?
+        /// How far the flight had come at the turn's last step.
+        var progress: CGFloat
+        /// How much of the turn is over, from 0 to 1.
+        private(set) var done: CGFloat = 0
+
+        init(from: LivePacket.Luminance?, progress: CGFloat) {
+            self.from = from
+            self.progress = progress
+        }
+
+        /// Never turns back: a flight's spring passes its target and dips short of it before it rests.
+        mutating func advance(to progress: CGFloat) {
+            if progress >= 1 { done = 1 }
+            guard progress > self.progress, progress < 1 else { return }
+            done += (1 - done) * (progress - self.progress) / (1 - self.progress)
+            self.progress = progress
+        }
+    }
+
+    /// Goes on with the turn of `old`, whose flight was aimed again and carries these marks now.
+    func takeTurn(of old: MarkLayers) {
+        guard let turn = old.edgeTurn else { return }
+        backdrop = old.backdrop
+        zoom = old.zoom
+        edgeTurn = turn
+    }
+
+    /// The flight's picture arrived. Pins that already show turn to the edges it gives them. This takes only the brightness
+    /// the decode kept: reading the picture here would hold up the flight.
+    func takeBrightness() {
+        guard !pinBodies.isEmpty, let pinGrowth, let drawing, let arrived = Thumbnailer.luminance(under: drawing, in: nil),
+              arrived.cells != backdrop?.cells else { return }
+        let progress = zoom.map(pinGrowth.progress(atZoom:))
+        edgeTurn = progress.map { EdgeTurn(from: backdrop, progress: $0) }
+        backdrop = arrived
+        // No frame of the flight is left to draw them.
+        if progress == 1 { growPins() }
     }
 
     /// Puts the gel under the pins once the flight has an editor's end.
@@ -55,11 +98,19 @@ extension MarkLayers {
         guard share > 0 else { return }
         let atEditor = pinGrowth.growth(atZoom: editor.zoom, pointScale: drawing?.pointScale ?? 1)
         let style = markStyle.pin
+        if let zoom { edgeTurn?.advance(to: pinGrowth.progress(atZoom: zoom)) }
         let shapes = pinBodies.map { body in
             let tip = body.teardrop.tip
-            let tint = PinGel.Tint.pin(body.maker, resolved: body.resolved, over: body.teardrop.square.applying(Self.scaling(about: tip, by: atEditor)),
-                                       along: body.area.map { PinGel.Tint.strips(along: $0, width: style.gelRod / editor.zoom) } ?? [],
-                                       backdrop: backdrop, markStyle: markStyle)
+            let square = body.teardrop.square.applying(Self.scaling(about: tip, by: atEditor))
+            let strips = body.area.map { PinGel.Tint.strips(along: $0, width: style.gelRod / editor.zoom) } ?? []
+            func judged(_ backdrop: LivePacket.Luminance?) -> PinGel.Tint {
+                .pin(body.maker, resolved: body.resolved, over: square, along: strips, backdrop: backdrop, markStyle: markStyle)
+            }
+            var tint = judged(backdrop)
+            if let edgeTurn, edgeTurn.done < 1 {
+                let before = judged(edgeTurn.from).deepness
+                tint.deepness = before + (tint.deepness - before) * edgeTurn.done
+            }
             var shape = PinGel.Shape.body(of: body.teardrop, dome: 0, tint: tint)
             shape.rect = shape.rect.applying(Self.scaling(about: tip, by: growth).concatenating(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)))
             shape.radius = min(shape.rect.width, shape.rect.height) / 2

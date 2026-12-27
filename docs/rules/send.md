@@ -77,7 +77,8 @@
   means the line never went. When that record can't be written, the line does not go and the card
   says "Not sent". And a clear of the request, by `requests?clear=` or by the 50-request limit,
   stops its waiting send. So does deleting the card, before its file has moved to the Trash
-  (`FolderWrites.Callbacks.cancelHeld`), also when the file then can't move and the card comes back.
+  (`FolderWrites.Callbacks.cancelHeld`), also when the file then can't move and the card comes back. A live ink note's
+  comments go back to their windows then, as with Don't send (`docs/live-ink-sent-pins.md`).
   So does a file leaving the watch folder another way (`ScreenshotRequests.fileRemoved`). A rename inside the folder
   carries its waiting sends to the new name, so Don't send on the renamed card still stops them.
 - A send reports on the card it was sent from. Once the request is stored the card
@@ -93,7 +94,8 @@
   shows (`docs/rules/agent-push.md`). A failed or uncertain
   send writes nothing, and a send cancelled with Don't send never gets an outcome.
 - While the line waits, the card shows `.inGrace`: a ring round the logo that empties to the
-  deadline, and a Don't send button, the only part of the overlay that takes presses. It takes them at its
+  deadline, and a Don't send button, the only part of the overlay that takes presses. Core Animation runs the ring from
+  the deadline (`GraceStroke`), so the app draws nothing while it empties. The button takes presses at its
   full place while the notice still grows out of the card's middle (`GrowsFromCentre`). The button
   and `vignette://unsend` both run the `unsend` action, which cancels every send of that file
   still waiting and clears the request: the card shows only the newest, and an older one would go

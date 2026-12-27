@@ -1,7 +1,7 @@
 import AppKit
 
-/// Says when macOS starts a screenshot that can pick a window, while a veil is up. The picker takes the window whose
-/// pixels are under the pointer, so it would take the veil's.
+/// Says when macOS starts a screenshot of an area or a window, while a veil is up. The veil would darken the picture of
+/// an area, and macOS 15's window picker would take the veil for the window under the pointer.
 ///
 /// The person's own shortcut is heard as its key goes down, about 60 ms before macOS shows anything (measured on macOS
 /// 15 in a VM). The Screenshot app opened another way presses none: then macOS's process for it starting says so,

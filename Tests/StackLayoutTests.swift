@@ -39,9 +39,9 @@ final class StackLayoutTests: XCTestCase {
         let cards = [NSSize(width: 200, height: 100), NSSize(width: 100, height: 50)]
         XCTAssertEqual(layout.contentHeight(cards: cards), 160)
         let panel = layout.panelFrame(viewport: 160, area: area, showsStrip: false)
-        XCTAssertEqual(panel, NSRect(x: 1512 - 240 - 16 + 20, y: 16 - 20, width: 240, height: 200))
+        XCTAssertEqual(panel, NSRect(x: 1512 - 240 - 16 + 20 - StackLayout.pinRoom, y: 16 - 20, width: 240 + StackLayout.pinRoom, height: 200 + StackLayout.pinRoom))
         let wide = layout.panelFrame(viewport: 160, area: area, showsStrip: true)
-        XCTAssertEqual(wide.width, 240 + layout.stripWidth + layout.stripGap, "the strip widens the panel")
+        XCTAssertEqual(wide.width, panel.width + layout.stripWidth + layout.stripGap, "the strip widens the panel")
         XCTAssertEqual(wide.maxX, panel.maxX, "the right edge stays put, so the cards do not move")
         let newest = layout.cardFrame(index: 0, cards: cards, panelFrame: panel, scroll: 0, safeBottom: 0)
         let older = layout.cardFrame(index: 1, cards: cards, panelFrame: panel, scroll: 0, safeBottom: 0)
@@ -92,7 +92,7 @@ final class StackLayoutTests: XCTestCase {
         let viewport = layout.viewportHeight(content: 400, area: wide)
         let panel = layout.panelFrame(viewport: viewport, area: wide, showsStrip: true)
         XCTAssertEqual(panel.minY, 16 - 20, "the panel's bottom is the screen's, less the inset")
-        XCTAssertEqual(panel.height, viewport + 72 + 40)
+        XCTAssertEqual(panel.height, viewport + 72 + 40 + StackLayout.pinRoom)
         let strip = layout.stripPlacement(rows: 2, selection: [0], cards: cards, scroll: 0, viewport: viewport)!
         XCTAssertGreaterThanOrEqual(layout.stripFrame(strip, panelFrame: panel, scroll: 0, safeBottom: wide.safeBottom).minY, 72,
                                     "the strip stays out of the Dock too")

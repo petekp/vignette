@@ -33,6 +33,7 @@ extension LiveInk {
         if !isInking {
             holdUsesNote = false
             menusStayOpen = false
+            menuLook = LiveMenus.Look()
         }
         isInking = true
         escapeAfterRelease = nil
@@ -95,10 +96,22 @@ extension LiveInk {
         guard menusWaiting == nil else { return }
         let fieldGetsItsKeysBack = note?.isShown == true && !chordInterrupted
         let opensNote = pins.open == nil ? noteHangsAtPointer || heardWordsForNoPin : holdUsesNote || fieldGetsItsKeysBack
-        let menus = opensNote ? LiveMenus.open() : []
+        let overApps = opensNote ? LiveMenus.windowsOverApps() : []
+        let menus = menusStayOpen ? overApps : windowsToAwait(among: overApps)
         guard menus.isEmpty || menusStayOpen else { return openNoteOnceClosed(menus) }
         pinOverMenus()
         settleInking(opensNote: opensNote, takingKeys: menus.isEmpty, listensOn: pins.open == nil && !chordInterrupted)
+    }
+
+    /// The windows over every app's that the field waits for before it takes the keys (`LiveMenus.awaited`).
+    func windowsToAwait(among windows: [LiveMenus.Window] = LiveMenus.windowsOverApps()) -> [LiveMenus.Window] {
+        guard !windows.isEmpty else { return [] }
+        let pins = ink.flatMap { [$0.shapeExtent, $0.askedExtent()].compactMap { $0 } }
+        let awaited = LiveMenus.awaited(windows, withoutMenu: menuLook?.withoutMenu ?? [], over: pins)
+        if awaited.count < windows.count {
+            Log.write("[live-ink] windows without a menu passed over count=\(windows.count - awaited.count)")
+        }
+        return awaited
     }
 
     /// Closes `menus` (`LiveMenus`), and then opens the comment field: a menu still open would take its

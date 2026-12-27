@@ -9,7 +9,7 @@ back; the top of `scripts/measure/frames.swift` says what each subcommand takes.
 that shows for a frame on some repeats only is counted over many: a scenario that repeats the
 motion in one recording, both builds run twice in one boot, and a script that finds the fault in
 every frame. A `[gel]` line in the log says a pin gel's
-draw got no drawable or no command buffer.
+draw found no picture free to draw into, so its pins show at their last place for that step.
 
 Measuring a stutter: launch the app under Instruments and drive it as `docs/rules/driving-the-app.md` says.
 `xcrun xctrace record --template 'Time Profiler' --instrument 'Core Animation Commits' --env

@@ -17,6 +17,8 @@ final class LiveInk {
     var chord: ModifierChord?
     private var observers: [(NotificationCenter, Any)] = []
     let ownMenus = LiveMenus.Own()
+    /// The look at the windows over every app's made as the hold started, or at its last press.
+    var menuLook: LiveMenus.Look?
     /// Runs out the pointer field's delay after the chord goes down.
     var fieldTimer: Timer?
     /// The chord shows the pointer field on the surfaces taking ink: its delay passed, or a press came.
@@ -48,6 +50,8 @@ final class LiveInk {
     typealias SentNote = (request: String, session: AgentDestination)
     /// Withdraws a note sent to a session that is still in its grace (Don't send), by its request id.
     var unsendNote: ((String) -> Void)?
+    /// Flies the pins sent with a request to its card. False when they are to fade instead.
+    var flyPins: ((_ request: String, [SentPin]) -> Bool)?
     /// The × that dismisses an answer, shown while the pointer is over its note, and the ask it ends.
     var dismissButton: LiveDismissButton?
     var dismissing: LiveAsks.Ask.ID?
@@ -65,9 +69,9 @@ final class LiveInk {
     var note: LiveNotePopover?
     /// Where the note hangs, in global top-left points, from the mark its `anchor` names, or by the pointer.
     var notePlace: PopoverPlace?
-    /// Listening to the person while the chord is held, with speech on. It can span several presses of the
-    /// chord, and several pins (`spokenTurns`).
-    var listening: LiveListening?
+    /// Listening to the person while the chord is held, with speech on, in the order the holds began. One can span several
+    /// presses of the chord, and several pins. They go together, once the last has its words.
+    var listenings: [LiveListening] = []
     /// Why speech cannot listen, or nil when it can. A note says so in its prompt.
     var speechProblem: String? {
         didSet { note?.speechProblem = speechProblem }
@@ -75,11 +79,10 @@ final class LiveInk {
     /// The field's words are the person's to keep: typed, or on its pin before the field opened there, so
     /// what they say no longer replaces them.
     var typedOver = false
-    /// Which pin each word `listening` hears goes to.
-    var spokenTurns = SpokenTurns()
-    /// What a listening that reached its limit before the note opened heard, for the note to take.
-    var heardBeforeNote: [SpokenWord]?
     var emptiedByPick: EmptiedByPick?
+    var returnForWords: ReturnForWords?
+    /// Pins that stay only for the words owed them (`keepOnScreen`).
+    var keptForWords: Set<Mark.ID> = []
     var transcriberForHold = SpeechEngine.forHold
     /// The chord was let go with no pin and no note, and listening runs on for `ListeningEnd.tail`:
     /// words it hears open the note by the pointer.
@@ -184,7 +187,7 @@ final class LiveInk {
     init(mayInk: @escaping () -> Bool) {
         self.mayInk = mayInk
         windows.onGone = { [weak self] marks in self?.windowClosed(on: marks) }
-        windows.onMoved = { [weak self] ids in self?.veil.lift(from: ids, because: "its window moved or went") }
+        windows.onMoved = { [weak self] ids in self?.veil.lift(for: ids, because: "its window moved or went") }
         windows.onLifted = { [weak self] in self?.keepVeilOverWindows() }
         windows.drawnExtent = { [weak self] mark in self.flatMap { Self.drawnExtent(of: mark, sizes: $0.answerSizes) } }
         InkBackdrop.shared.isNearInk = { [weak self] in self?.pointerIsOnInk(reach: Self.backdropReach) ?? false }
@@ -301,6 +304,10 @@ final class LiveInk {
     var pinsAfterMenus: [Mark.ID: CGWindowID] = [:]
     /// The pins on their way from the surfaces to their windows.
     var handOffs: [PinHandOff] = []
+    /// Sent pins that stay as they are until their copies take off for the note's card.
+    var flying: Set<Mark.ID> = []
+    /// Pins put back whose copies are still on the way.
+    var flyingBack: Set<Mark.ID> = []
 
     /// Takes marks off every surface and window, and they lose their part in the asks.
     func remove(_ ids: Set<Mark.ID>) {
@@ -326,10 +333,6 @@ final class LiveInk {
     }
 
     // MARK: Asking
-
-    /// The person's own marks on screen now, by number, but for the area being drawn: a failure's note is
-    /// in their colour, but Vignette's.
-    var ink: [Mark] { asks.ink(among: shownMarks).filter { $0.id != press?.id } }
 
     var answerSizes: LiveAnswerLayout.Sizes { LiveAnswerLayout.Sizes(ui: Settings.shared.data.ui) }
 
@@ -534,6 +537,7 @@ final class LiveInk {
                     return
                 }
                 guard !effects.isEmpty else { return }
+                self.sendOff(Set(card.pins.map(\.id)), with: request)
                 // The note leaves as the conversation would have, before the ask's end lets it go.
                 let leaving = effects.lazy.compactMap { if case .finish(_, let how) = $0 { how } else { nil } }.first
                 self.letGoOfNote(of: id, as: leaving)
@@ -541,20 +545,6 @@ final class LiveInk {
             case .failure(let refusal):
                 self.failed(LiveResponder.Failure(reason: "Not sent. " + refusal.reason, detail: "send refused"), for: id)
             }
-        }
-    }
-
-    /// Shows marks the ask has set leaving (`LiveAsks.finishing`) going, and removes them once they have.
-    private func finish(_ ids: Set<Mark.ID>, _ how: LiveMarksLayer.Finish) {
-        Log.write("[live-ink] \(how) marks=\(ids.count)")
-        showMarks()
-        DispatchQueue.main.asyncAfter(deadline: .now() + LiveMarksLayer.finishDuration(how)) { [weak self] in
-            guard let self else { return }
-            let effects = self.asks.reduce(.finished(ids))
-            guard !effects.isEmpty else { return }
-            self.run(effects)
-            self.showMarks()
-            self.closeEmpty(fade: 0)
         }
     }
 
@@ -932,16 +922,16 @@ final class LiveInk {
     /// Shows `surface`'s marks alone, as a drag that changes only one of them does.
     func draw(_ surface: Surface) {
         let ui = Settings.shared.data.ui
-        surface.overlay.show(surface.marks, markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, pulsing: asks.pulsing,
-                             finishing: asks.finishing, overDark: overDark)
+        surface.overlay.show(surface.marks, markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, heldBack: flyingBack,
+                             pulsing: asks.pulsing, finishing: finishing, overDark: overDark)
     }
 
     func showMarks() {
         let ui = Settings.shared.data.ui
         overDark.formIntersection(asks.answerMarks)
         surfaces.forEach(draw)
-        windows.show(markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, heldBack: Set(handOffs.map(\.pin)),
-                     pulsing: asks.pulsing, finishing: asks.finishing, overDark: overDark)
+        windows.show(markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn,
+                     heldBack: flyingBack.union(handOffs.map(\.pin)), pulsing: asks.pulsing, finishing: finishing, overDark: overDark)
         drawingOn = []
         keepNoteWithItsInk()
         // Watched while the reply is out of sight too, as when its window is minimized, so its × and

@@ -7,6 +7,13 @@ the pins' rules are in `pins.md`.
   styles the tweaks name, so they follow the system's text size. Only the pin's teardrop and its hover
   card wear the pin's colour. The field's placeholder names no session: the toolbar's Send target and
   the working row do.
+- A posted comment's tag glows, and light moves through its letters while the session it went to works on that
+  comment (`CommentWordsView`). `TagLight` is the light: its waves only advance and its parts follow springs, so it
+  has no loop point and can turn round at any moment. Turn it with `turn(on:)`, and never set or restart it. Layers
+  draw the tag's letters and its glow, and the row's label leaves those letters clear, so draw them nowhere else. Every
+  frame changes only the gradients' colours: that took less time than drawing the word again (`TagLayers`). The light
+  stops while the popover is out of sight. With Reduce Motion, or `ui.motion` at 0, the tag fades to one even,
+  brighter level. A resolved pin's tags, and the field's, have no glow and no light.
 - What is highlighted in the field is what sends the comment. `CommentTarget.tags` finds the tags, and
   `live-comments.md` says what counts as one and which session it tags. With no session (`PinLiveComments.session` nil) nothing is highlighted or offered.
   A posted comment is highlighted by the session it went to, so a change of the bar leaves it alone.

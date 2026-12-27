@@ -1,6 +1,6 @@
 import AppKit
 
-/// How a comment's words look in the popover's rows and its field: each tag (`CommentTarget.tags`) at
+/// How a comment's words look in the popover's field, and in its rows but for a posted tag (`CommentWordsView`): each tag (`CommentTarget.tags`) at
 /// `ui.pinTagWeight` in `tagColor`, the rest plain.
 @MainActor
 enum CommentWords {
@@ -24,10 +24,10 @@ enum CommentWords {
     }
     private static var made: (lift: Double, color: NSColor)?
 
-    /// `words` in `color`. Their tags take `tagColor`, or `color` too when `muted`.
-    static func styled(_ words: String, color: NSColor, muted: Bool = false, session: TagSession?) -> NSAttributedString {
+    /// `words` in `color`, with their tags in `tagColor`.
+    static func styled(_ words: String, color: NSColor, session: TagSession?) -> NSAttributedString {
         let styled = NSMutableAttributedString(string: words)
-        style(styled, color: color, tagColor: muted ? color : tagColor, session: session)
+        style(styled, color: color, tagColor: tagColor, session: session)
         return styled
     }
 

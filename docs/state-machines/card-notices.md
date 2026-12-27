@@ -8,9 +8,9 @@ Owner: `CardNotices.swift`, held as `StackModel.notices` (`StackModel.swift`); t
 
 A value that holds the one notice each card shows, such as "Copied" or a send's state, and the send each card still waits on. The controller turns its `hold` into a timer that calls `expire`.
 
-**States**: `shown: [ScreenshotKey: (id, Notice)]`, `awaitingAnswer: [ScreenshotKey: SendNotice]`, `awaitingPerson: [ScreenshotKey: SendNotice]`, `lastID`. `Notice` is `.copied`, `.notCopied`, `.notSaved`, `.shown(Shown)` or `.send(SendNotice)`. `SendNotice.State` is `inGrace`, `sending`, `sent`, `queued`, `uncertain`, `failed`, `replyFailed`, `awaitingPerson`, `done`. A notice "explains" when it carries a reason; it holds three times as long.
+**States**: `shown: [ScreenshotKey: (id, Notice)]`, `awaitingAnswer: [ScreenshotKey: SendNotice]`, `awaitingPerson: [ScreenshotKey: SendNotice]`, `lastID`. `Notice` is `.copied`, `.notCopied`, `.notSaved`, `.shown(Shown)` or `.send(SendNotice)`. `SendNotice.State` is `inGrace`, `sending`, `sent`, `queued`, `uncertain`, `failed`, `replyFailed`, `awaitingPerson`, `done`, `cutShort(failed or interrupted)`. A notice "explains" when it carries a reason; it holds three times as long.
 
-Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending`, `released`, `cancelled`, `answered`, `withdrawing`, `later`, `replyFailed`, `awaitingPerson`, `wentOn`, `finished`. Also `expire(_ id: Int)`, `rename(from:to:)` and `name(_:of:)` (a session list's answer names the sender in the shown notices that lack one). The controller's senders are `showCopied` (`showCopied(_:after:)` posts it once a rendering succeeds) and `showFailed` (`ThumbnailController.swift`), and `showNotCopied`, `showNotSaved`, `showSending`, `released`, `cancelled`, `delivered`, `withdrawing`, `later`, `awaitingPerson`, `wentOn`, `finished` and `replyFailed` in `ThumbnailController+Notices.swift`, called from `AppDelegate` and `LiveNoteCards`. `shown` and `unshown` are posted from `ThumbnailController+Show.swift` and `StackModel.swift`.
+Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending`, `released`, `cancelled`, `answered`, `withdrawing`, `later`, `replyFailed`, `awaitingPerson`, `wentOn`, `finished`, `cutShort`. Also `expire(_ id: Int)`, `rename(from:to:)` and `name(_:of:)` (a session list's answer names the sender in the shown notices that lack one). The controller's senders are `showCopied` (`showCopied(_:after:)` posts it once a rendering succeeds) and `showFailed` (`ThumbnailController.swift`), and `showNotCopied`, `showNotSaved`, `showSending`, `released`, `cancelled`, `delivered`, `withdrawing`, `later`, `awaitingPerson`, `wentOn`, `finished`, `cutShort` and `replyFailed` in `ThumbnailController+Notices.swift`, called from `AppDelegate` and `LiveNoteCards`. `shown` and `unshown` are posted from `ThumbnailController+Show.swift` and `StackModel.swift`.
 
 **Transitions**
 
@@ -20,7 +20,7 @@ Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending
 | any | `shown` | `shown[file]` replaced with a new id | no hold: it goes with the card's shown state |
 | `shown[file]` is a `.shown` notice | `unshown` | that notice expired | — |
 | any other | `unshown` | — | — |
-| any | `replyFailed`, `finished` | `shown[file]` replaced with a new id when no later send waits; else — | hold 1x, or 3x if it explains; — |
+| any | `replyFailed`, `finished`, `cutShort` | `shown[file]` replaced with a new id when no later send waits; else — | hold 1x, or 3x if it explains; — |
 | any | `sending` | `awaitingAnswer[file]` set, `awaitingPerson[file]` cleared; `shown` replaced; state `inGrace` if a grace is given | no hold |
 | a later send than `r` waits | `awaitingPerson(r)` | — | — (dropped) |
 | otherwise | `awaitingPerson(r)` | `awaitingPerson[file]` set; `shown` replaced | no hold; a card that was not seen comes up and leaves after 3x |
@@ -54,5 +54,5 @@ Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending
 - A timer that fires after a newer notice: the id token in `expire`, `CardNotices.swift`.
 - A late `released`, `cancelled` or `answered`: compared by request id.
 - An answer for a card nobody sees: the unseen-card rule.
-- `finished` and `replyFailed` defer to a later waiting send.
+- `finished`, `cutShort` and `replyFailed` defer to a later waiting send.
 - A file renamed after a send: `sentShots` follows the rename in `AppDelegate`.

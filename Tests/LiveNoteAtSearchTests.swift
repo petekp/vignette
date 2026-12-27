@@ -54,6 +54,15 @@ final class LiveNoteAtSearchTests: XCTestCase {
         XCTAssertEqual(returns, [false])
     }
 
+    func testAWindowScreenshotPassesOverTheSessionList() throws {
+        let note = try note([session("i", "Inbox")])
+        window?.orderFrontRegardless()
+        defer { window?.close() }
+        try type("@", in: note)
+        runTheMainQueue()
+        XCTAssertTrue(note.search.list.panel.isPassedOverInWindowScreenshots)
+    }
+
     private func list(_ sessions: [AgentDestination], complete: Bool = true, in note: LiveNotePopover) {
         note.setSessions(.init(destinations: sessions, complete: complete, fresh: complete))
     }
@@ -287,10 +296,11 @@ final class LiveNoteAtSearchTests: XCTestCase {
         XCTAssertEqual(returns, [false])
     }
 
-    func testAReturnStopsWaitingOnEscAndWhenTheFieldIsLeft() throws {
+    func testAReturnStopsWaitingOnEscOrCommandWAndWhenTheFieldIsLeft() throws {
         let sessions = [session("i", "Inbox"), session("r", "Release")]
         let ways: [(left: String, leave: (LiveNotePopover) throws -> Void)] = [
             ("fix ", { try self.type("\u{1B}", in: $0) }),
+            ("fix ", { try self.type("w", .command, in: $0) }),
             ("fix ", { $0.search.cancel() }),
             ("fix @inbox this", { $0.search.leavePickingNamed() }),
             ("another pin", { $0.put("another pin") }),

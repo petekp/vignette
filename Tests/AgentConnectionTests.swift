@@ -6,7 +6,7 @@ final class AgentConnectionTests: XCTestCase {
     func claude(inboxes root: URL, running: Set<Int32> = [101, 102], now: Date = Date()) -> ClaudeCodeConnection {
         var connection = ClaudeCodeConnection()
         connection.inboxes = root
-        connection.modStore = { [:] }
+        connection.goals = { [:] }
         connection.transcripts = URL(fileURLWithPath: "/nonexistent/projects")
         connection.isRunning = { running.contains($0) }
         connection.now = { now }
@@ -373,47 +373,6 @@ final class AgentConnectionTests: XCTestCase {
         folder.branch = nil
         folder.goal = "Plan the week"
         XCTAssertEqual(row(folder, now: now).details, "~/Code · Plan the week")
-    }
-
-    // MARK: The inbox mod's store
-
-    func testTheInboxModsGoalIsReadBySession() throws {
-        let store: [String: Any] = [
-            "s:one": ["ledger": ["card": ["goal": " Ship it "], "items": []]],
-            "s:two": ["ledger": ["items": [["ask": "Which branch?"]]]],
-            "s:three": ["ledger": ["card": ["goal": ""], "items": [["ask": ""]]]],
-            "other": ["ledger": ["card": ["goal": "x"]]],
-        ]
-        let found = InboxModStore.entries(in: store)
-        XCTAssertEqual(found, ["one": .init(goal: "Ship it")])
-    }
-
-    func testTheStoreIsFoundByPatternAndAMissingOneIsNoEntries() throws {
-        let folder = temporaryFolder()
-        XCTAssertTrue(InboxModStore.entries(in: folder).isEmpty)
-        try write(#"{"s:old":{"ledger":{"card":{"goal":"Old"}}}}"#, to: folder.appendingPathComponent("inbox_inline-aaa.json"))
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -100)],
-                                              ofItemAtPath: folder.appendingPathComponent("inbox_inline-aaa.json").path)
-        try write(#"{"s:new":{"ledger":{"card":{"goal":"New"}}}}"#, to: folder.appendingPathComponent("inbox_inline-bbb.json"))
-        try write(#"{"s:x":{"ledger":{"card":{"goal":"Other mod"}}}}"#, to: folder.appendingPathComponent("session-card_inline-ccc.json"))
-        XCTAssertEqual(InboxModStore.entries(in: folder).keys.sorted(), ["new"])
-        try write("not json", to: folder.appendingPathComponent("inbox_inline-ddd.json"))
-        XCTAssertTrue(InboxModStore.entries(in: folder).isEmpty)
-    }
-
-    func testATestLaunchNeverReadsThePersonsStore() throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent("store-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: base) }
-        let person = base.appendingPathComponent("person").path
-        let scratch = base.appendingPathComponent("scratch").path
-        for home in [person, scratch] {
-            try FileManager.default.createDirectory(atPath: home + "/.claude", withIntermediateDirectories: true)
-        }
-        let test = ["VIGNETTE_SETTINGS": "/tmp/s.json"]
-        XCTAssertNil(InboxModStore.folder(home: person, environment: test, personHome: person))
-        XCTAssertNil(InboxModStore.folder(home: scratch, environment: test.merging(["CLAUDE_CONFIG_DIR": person + "/.claude"]) { $1 }, personHome: person))
-        XCTAssertEqual(InboxModStore.folder(home: scratch, environment: test, personHome: person)?.path, scratch + "/.claude/plugins/store")
-        XCTAssertEqual(InboxModStore.folder(home: person, environment: [:], personHome: person)?.path, person + "/.claude/plugins/store")
     }
 
     // MARK: Listing

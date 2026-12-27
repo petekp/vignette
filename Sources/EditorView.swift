@@ -154,7 +154,7 @@ final class EditorView: NSView {
         CATransaction.setDisableActions(true)
         self.picture.open(image, pixels: drawing.pixels)
         CATransaction.commit()
-        pinUI.pins.backdrop = image.flatMap { LivePacket.Luminance($0, frame: drawing.pixels.bounds) }
+        pinUI.pins.backdrop = Thumbnailer.luminance(under: drawing, in: image)
         placedPicture = picture
         handle(.open(drawing, style: style, metrics: metrics, markStyle: markStyle, selectsNewest: selectsNewest, message: message, history: history))
         dropLingering()
@@ -192,7 +192,7 @@ final class EditorView: NSView {
         CATransaction.setDisableActions(true)
         picture.setImage(image)
         CATransaction.commit()
-        pinUI.pins.backdrop = LivePacket.Luminance(image, frame: core.drawing.pixels.bounds)
+        pinUI.pins.backdrop = Thumbnailer.luminance(under: core.drawing, in: image)
         refresh()
     }
 

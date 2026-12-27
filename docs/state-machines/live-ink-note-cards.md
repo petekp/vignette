@@ -31,13 +31,13 @@ Glue between `ScreenshotRequests` and `NoteCardGroups`. After a person sends a l
 
 ### NoteCardWait (explicit)
 
-Owner: `LiveNoteCardWait.swift`, with `Phase`. Tests: `NoteCardWaitTests.testAnyOrderOfEventsEndsTheWaitOnce`, `NoteCardGroupsTests.testAHeldNoteWatchesNoTurnUntilItsLineIsReleased`, `NoteCardGroupsTests.testACancelledHeldNoteIsNeverWaitedFor`, `NoteCardWaitTests.testANoteIsForgottenOnlyOnceDeliveredAndOver`, `testAFailedDeliveryEndsTheWaitSilently`, `testAWindowInFrontSaysDoneAndALateAnswerGoesOnAFreshCapture`, `testTheCardSaysTheSessionWaitsOnThePersonUntilItGoesOn`, `testTheCardStopsSayingTheSessionWaitsWhenTheWatchEnds`, and the `NoteCardGroups` tests.
+Owner: `LiveNoteCardWait.swift`, with `Phase`. Tests: `NoteCardWaitTests.testAnyOrderOfEventsEndsTheWaitOnce`, `NoteCardGroupsTests.testAHeldNoteWatchesNoTurnUntilItsLineIsReleased`, `NoteCardGroupsTests.testACancelledHeldNoteIsNeverWaitedFor`, `NoteCardWaitTests.testANoteIsForgottenOnlyOnceDeliveredAndOver`, `testAFailedDeliveryEndsTheWaitSilently`, `testAWindowInFrontSaysDoneAndALateAnswerGoesOnAFreshCapture`, `testATurnCutShortSaysHowWithNoLookAndALateAnswerGoesOnAFreshCapture`, `testTheCardSaysTheSessionWaitsOnThePersonUntilItGoesOn`, `testTheCardStopsSayingTheSessionWaitsWhenTheWatchEnds`, and the `NoteCardGroups` tests.
 
 The wait of one sent note. It decides when the note's turn is over and what to draw.
 
-**States**: `Phase`: `unsent` (initial, never stored), `watching(TurnWatch)`, `unwatched(sent)`, `lookingAgain`, `resultCard(made)`, `seenInFront(looked)`, `over`. Flags `delivered`, and `awaitingPerson` (the card says the session waits on the person).
+**States**: `Phase`: `unsent` (initial, never stored), `watching(TurnWatch)`, `unwatched(sent)`, `lookingAgain`, `resultCard(made)`, `seenInFront(looked)`, `cutShort(ended)`, `over`. Flags `delivered`, `isQueued` (the session holds the note, and its turn has not been seen to start), and `awaitingPerson` (the card says the session waits on the person).
 
-**Events**: `sent`, `delivered(failed)`, `turn(turn, replied)`, `lookedAgain(outcome)`, `cardFailed`, `answer`.
+**Events**: `sent`, `delivered(failed, queued)`, `turn(turn, replied)`, `lookedAgain(outcome)`, `cardFailed`, `answer`.
 
 **Transitions**
 
@@ -46,29 +46,32 @@ The wait of one sent note. It decides when the note's turn is over and what to d
 | `unsent` | `sent`, route reports turns | `watching` | `watchTurn` |
 | `unsent` | `sent`, route does not | `unwatched` | `stopWaiting` |
 | `watching` | `turn` `.stillWaiting` | — | — |
+| `watching`, no turn seen to start | `delivered(queued: true)` | `delivered`, `isQueued = true` | `sayQueued` |
+| `watching`, `isQueued` | `turn` reading `busy` or `awaitingPerson` | `isQueued = false` | `turnStarted`, before what the reading says of the person |
 | `watching`, not `awaitingPerson` | `turn` reading `awaitingPerson` | `awaitingPerson = true` | `sayAwaitingPerson`, after the phase's own effects |
-| `watching`, `awaitingPerson` | `turn` reading `waiting`, `busy` or `idle` | `awaitingPerson = false` | `clearAwaitingPerson`, after the phase's own effects |
+| `watching`, `awaitingPerson` | `turn` reading `waiting`, `busy`, `idle` or `cutShort` | `awaitingPerson = false` | `clearAwaitingPerson`, after the phase's own effects |
 | `awaitingPerson` | any event that leaves `watching` | `awaitingPerson = false` | `clearAwaitingPerson`, before the phase's own effects |
 | `watching` | `turn` `.ended`, no before-picture | `over` | `turnEnded`, and `replyIsTheResult` or `sayDone` |
 | `watching` | `turn` `.ended`, with before-picture | `lookingAgain` | `turnEnded`, `lookAgain` |
+| `watching` | `turn` `.cutShort` | `cutShort`, or `over` if replied | `turnEnded`, and `sayCutShort` or `replyIsTheResult` |
 | `watching` | `turn` `.stoppedWaiting` | `over` | `stopWaiting` (+ `replyIsTheResult` if replied) |
 | `lookingAgain` | `lookedAgain` replied | `over` | reply |
 | `lookingAgain` | `lookedAgain` `cardMade` | `resultCard` | — |
 | `lookingAgain` | `lookedAgain` `noCard` | `over` | `sayDone` |
 | `lookingAgain` | `lookedAgain` `windowInFront` | `seenInFront` | `windowInFront`, `sayDone` |
 | `resultCard` | `cardFailed` | `over` | `sayDone` |
-| `watching`, `unwatched`, `lookingAgain`, `resultCard`, `seenInFront` | `delivered(failed: true)` | `over` | none (silent) |
+| `watching`, `unwatched`, `lookingAgain`, `resultCard`, `seenInFront`, `cutShort` | `delivered(failed: true)` | `over` | none (silent) |
 | any | `delivered` | `delivered = true` | — |
 | `watching`, with window | `answer` | `watching` | `drawReplyOnFreshCapture` |
 | `watching` without window, `lookingAgain`, `over` | `answer` | unchanged | `drawReplyOnSentPicture` |
 | `resultCard`, within 30 min | `answer` | `resultCard` | `drawReplyOnResultCard` |
 | `resultCard`, later | `answer` | `over` | `drawReplyOnSentPicture` |
-| `seenInFront`, within 30 min | `answer` | `seenInFront` | fresh capture if there is a window, else sent picture |
-| `seenInFront`, later | `answer` | `over` | `drawReplyOnSentPicture` |
+| `seenInFront` or `cutShort`, within 30 min | `answer` | unchanged | fresh capture if there is a window, else sent picture |
+| `seenInFront` or `cutShort`, later | `answer` | `over` | `drawReplyOnSentPicture` |
 | `unwatched`, within 3 min | `answer` | `unwatched` | fresh capture if there is a window, else sent picture |
 | `unwatched`, later | `answer` | `over` | `drawReplyOnSentPicture` |
 
-`isFinished(at:)` needs `delivered`. `over` is finished at once, `unwatched` after 3 min, `resultCard` and `seenInFront` after 30 min. `lookingAgain` is never finished.
+`isFinished(at:)` needs `delivered`. `over` is finished at once, `unwatched` after 3 min, `resultCard`, `seenInFront` and `cutShort` after 30 min. `lookingAgain` is never finished.
 
 **Invariants**
 
@@ -82,7 +85,7 @@ The wait of one sent note. It decides when the note's turn is over and what to d
 
 Owner: `LiveNoteCardWait.swift`, `read`. Tests: `LiveInkTests.testATurnSeenToStartEndsOnceItHasBeenIdleTwoSeconds`, `testABusyMomentBetweenTurnsStartsTheIdleSpellOver`, `NoteCardWaitTests.testWaitingOnThePersonIsABusyTurn`.
 
-Decides from readings of a session (`waiting`, `busy`, `awaitingPerson`, `idle`, or nil when it cannot tell) whether its turn has ended.
+Decides from readings of a session (`waiting`, `busy`, `awaitingPerson`, `idle`, `cutShort`, or nil when it cannot tell) whether its turn has ended, and whether it was cut short.
 
 **States**: `seenBusy`, `idleSince`, `since`.
 
@@ -92,9 +95,9 @@ Decides from readings of a session (`waiting`, `busy`, `awaitingPerson`, `idle`,
 |---|---|---|---|
 | any | reading `waiting` | `seenBusy`, `idleSince`, `since` reset | `.stillWaiting` |
 | any | reading `busy` or `awaitingPerson` | `seenBusy = true`, `idleSince` cleared | `.stillWaiting` |
-| `seenBusy` | reading `idle` | `idleSince ?? now` | `.ended` after 2 s idle |
-| any | reading nil, or `idle` before `seenBusy` | — | `.stillWaiting` |
-| any | a reading that does not end the turn, past its limit | — | `.stoppedWaiting`: 3 min after `since` on nil or on `idle` before `seenBusy`, 30 min after `since` on `busy` or `awaitingPerson`, 30 min after the ask on `waiting` |
+| `seenBusy` | reading `idle` or `cutShort` | `idleSince ?? now` | after 2 s of either, `.ended` or `.cutShort`, as the last reading says |
+| any | reading nil, or `idle` or `cutShort` before `seenBusy` | — | `.stillWaiting` |
+| any | a reading that does not end the turn, past its limit | — | `.stoppedWaiting`: 3 min after `since` on nil, or on `idle` or `cutShort` before `seenBusy`, 30 min after `since` on `busy` or `awaitingPerson`, 30 min after the ask on `waiting` |
 
 **Invariants**
 
@@ -108,7 +111,7 @@ Holds the waits of all sent notes and decides which note makes the result card w
 
 **States**: `held[request]` (in its grace, not yet a wait), `entries[request]` (a `NoteCardWait` plus session, window and sequence).
 
-**Events** (`Input`): `sent`, `held`, `released`, `cancelled`, `delivered`, `turns`, `looked`, `cardFailed`, `answer`. Each but `held` and `cancelled` is routed to the entry's `NoteCardWait`. `looked` resolves one maker (the first changed, unreplied, compared member), one `makeResultCard`, or none when the look found the window in front (`inFront`: every member the card would have answered gets `windowInFront`). Every `sayDone` is quiet but the newest's, and that one too when a card is made (`sayingDoneOnce`). Finished entries are pruned at the end of every `handle`.
+**Events** (`Input`): `sent`, `held`, `released`, `cancelled`, `delivered`, `turns`, `looked`, `cardFailed`, `answer`. Each but `held` and `cancelled` is routed to the entry's `NoteCardWait`. `looked` resolves one maker (the first changed, unreplied, compared member), one `makeResultCard`, or none when the look found the window in front (`inFront`: every member the card would have answered gets `windowInFront`). Every `sayDone` is quiet but the newest's, and that one too when a card is made (`sayingDoneOnce`). Every `sayCutShort` is quiet but the one of each session's newest note (`sayingCutShortOnce`). Finished entries are pruned at the end of every `handle`.
 
 **Invariants**
 
@@ -126,6 +129,6 @@ Owner: `CodexRollout.swift`. Tests: `CodexRolloutTests`.
 
 Reads a Codex session's rollout file to say whether the session is waiting, busy or idle, for `TurnWatch`.
 
-**States**: per thread `Watch`: `turns` (`RolloutTurns`: `pending` lines, `openTurn`, `openTurnHeard`, `questions`, `owesBusy`, `unreadable`), `path`, `offset`, `partial`, `grew`, `asked`, `askAfter`, `loaded`, `logged`, `quietTurn`.
+**States**: per thread `Watch`: `turns` (`RolloutTurns`: `pending` lines, `openTurn`, `openTurnHeard`, `questions`, `owesBusy`, `cutShort`, `unreadable`), `path`, `offset`, `partial`, `grew`, `asked`, `askAfter`, `loaded`, `logged`, `quietTurn`.
 
-**Events**: `sending(line)`, `unsent(line)`, `turn(of:)` (every 0.5 s tick, off the main thread), rollout lines. `reading()` gives `waiting` (a line not yet seen), `busy`, `awaitingPerson` (the open turn has a `request_user_input` with no output yet), `idle`, or nil when unreadable. Unreadable stays nil until restart, so `.idle` never comes after it.
+**Events**: `sending(line)`, `unsent(line)`, `turn(of:)` (every 0.5 s tick, off the main thread), rollout lines. `reading()` gives `waiting` (a line not yet seen), `busy`, `awaitingPerson` (the open turn has a `request_user_input` with no output yet), `idle`, `cutShort` (the last turn to end was aborted, or its `task_complete` carries an `error`), or nil when unreadable. Unreadable stays nil until restart, so `.idle` never comes after it.

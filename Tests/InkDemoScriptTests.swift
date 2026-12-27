@@ -82,7 +82,7 @@ final class InkDemoScriptTests: XCTestCase {
         }
     }
 
-    func testTheVeilDimsTheScreenButItsMenuBarThePinAndItsFieldUntilItLifts() throws {
+    func testTheVeilDimsTheScreenButItsMenuBarAndTheBoxUntilItLifts() throws {
         let style = InkDemoPlayer.markStyle(), bounds = CGRect(origin: .zero, size: screen.size)
         let menuBar = InkDemoDesktop.menuBarHeight * scale
         let veil = InkDemoVeil()
@@ -91,9 +91,9 @@ final class InkDemoScriptTests: XCTestCase {
         picture.root.isGeometryFlipped = true
         picture.root.addSublayer(veil.layer)
         let id = UUID()
-        let pin = LivePin(number: 1, at: .point(CGPoint(x: 120, y: 140)), on: bounds, markStyle: style)
-        let field = InkDemoPlayer.fieldPlace(for: pin, markStyle: style, page: page).frame
-        veil.show(pin, id: id, markStyle: style, body: field, placed: true)
+        let box = CGRect(x: 100, y: 90, width: 80, height: 50)
+        let pin = LivePin(number: 1, at: .area(box, tip: .bottomRight), on: bounds, markStyle: style)
+        veil.show(pin, id: id)
         CATransaction.flush()
         let width = Int(bounds.width), height = Int(bounds.height)
         func green(_ greens: [UInt8], _ x: CGFloat, _ y: CGFloat) -> UInt8 { greens[(height - 1 - Int(y)) * width + Int(x)] }
@@ -104,15 +104,25 @@ final class InkDemoScriptTests: XCTestCase {
         for corner in [CGPoint(x: 0, y: height - 1), CGPoint(x: width - 1, y: height - 1)] {
             XCTAssertEqual(green(dimmed, corner.x, corner.y), 255, "past the screen's rounded corner at \(corner)")
         }
-        let square = pin.square(style.pin)
-        for point in [pin.tip, CGPoint(x: square.midX, y: square.midY), CGPoint(x: field.minX, y: field.minY),
-                      CGPoint(x: field.maxX - 1, y: field.maxY - 1)] {
+        for point in [CGPoint(x: box.midX, y: box.midY), CGPoint(x: box.minX + 1, y: box.minY + 1), CGPoint(x: box.maxX - 1, y: box.maxY - 1)] {
             XCTAssertEqual(green(dimmed, point.x, point.y), 255, "\(point)")
         }
         veil.lift(from: id)
-        veil.show(pin, id: id, markStyle: style, body: field, placed: true)
+        veil.show(pin, id: id)
         CATransaction.flush()
         XCTAssertEqual(try picture.greens(at: CACurrentMediaTime() + 2).min(), 255, "the veil stays away from the pin it lifted from")
+    }
+
+    func testAPinOnAPointGetsNoVeil() throws {
+        let style = InkDemoPlayer.markStyle(), bounds = CGRect(origin: .zero, size: screen.size)
+        let veil = InkDemoVeil()
+        veil.place(size: bounds.size, corner: InkDemoMasthead.cornerRadius, menuBar: InkDemoDesktop.menuBarHeight * scale)
+        let picture = try RenderedLayer(size: bounds.size)
+        picture.root.isGeometryFlipped = true
+        picture.root.addSublayer(veil.layer)
+        veil.show(LivePin(number: 1, at: .point(CGPoint(x: 120, y: 140)), on: bounds, markStyle: style), id: UUID())
+        CATransaction.flush()
+        XCTAssertEqual(try picture.greens(at: CACurrentMediaTime() + 2).min(), 255)
     }
 
     func testThePictureStepsTwelveTimesASecond() {

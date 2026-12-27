@@ -135,6 +135,10 @@ struct StackLayout {
         min(content, max(0, area.bounds.height - area.safeBottom - margin * 2))
     }
 
+    /// More room past the inset at the panel's top and left, for the pins that hang over a card's corner
+    /// (`SentPinsCorner`) and the glow of their light.
+    static let pinRoom: CGFloat = 40
+
     /// The panel makes room for the selection strip on its left while cards are selected: the icon
     /// column, the gap to the cards, and `reveal`, the room the labels grow into.
     /// The panel's right edge never moves, so the cards stay where they are. Always the stack's
@@ -142,7 +146,7 @@ struct StackLayout {
     /// the annotator simply draws in part of it and no window is resized while it moves.
     func panelSize(viewport: CGFloat, showsStrip: Bool, reveal: CGFloat = 0) -> NSSize {
         let strip = showsStrip ? stripWidth + stripGap + reveal : 0
-        return NSSize(width: maxCardWidth + strip + inset * 2, height: viewport + inset * 2)
+        return NSSize(width: maxCardWidth + strip + inset * 2 + Self.pinRoom, height: viewport + inset * 2 + Self.pinRoom)
     }
 
     /// Panel frame anchored to the bottom-right corner of the stack's area. Its bottom edge is the

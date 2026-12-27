@@ -50,6 +50,10 @@
   placement refuse (`ThumbnailController.stripFrame` and `StackView.stripPlacement`), never
   `showsStrip`, which sizes the panel, because the panel's window is not resized while a card is in
   the annotator.
+- A sent note's pins hang over their card's corner (`docs/live-ink-sent-pins.md`), so the panel has
+  `StackLayout.pinRoom` more room at its top and left. While a card has pins, the column's top fades only as far as
+  older cards run past it (`StackView.topFade`). A press on a pin goes to what is under it, the card or another app
+  (`SentPinsLayer.root`).
 - A deleted card's picture peels off while a gap holds its place, so the drawn column is
   `StackModel.slots`, not `StackModel.cards`. `docs/rules/peel.md` has its rules.
 - The column reaching back past its first `recentCount` to older screenshots, and building only
@@ -64,3 +68,18 @@
   (`ThumbnailController+Show.swift`, `Shown.swift`). A `show` waits while the person's hand is in the corner (`handInCorner`): a press, a
   drag, a drag-select, a swipe, a converging stitch or a slide-out. A card that moves under the hand
   makes the person miss what they reached for.
+- The stack rests on the Return key (`StackSqueeze`). A press of Return or Enter in the stack drops the cards and
+  closes the gaps between them, whatever the key does there, and they spring back as it comes up. The rules it keeps:
+  - Each card watches `StackModel.squeeze`, which is not published by the model, and moves by an offset and a scale. A
+    press must not run `CardColumn`'s body.
+  - The cards are numbered from the lowest one in view as the key goes down. Each drops one
+    even step more than the card below it. Each is also slower, by steps that shrink above the fourth card, or a long
+    column's cards would overlap on their way up. A card that joins the column during the press stays at rest.
+  - Only the cards near the view are posed, since posing the rest costs the press's first frame. The cards are chosen
+    as the first one is drawn, after an opening has narrowed the stack, and a card the view comes near while the key
+    is down is posed before it shows.
+  - The key's state is read on a timer, and no key up is awaited: the key can come up in the editor or in another app.
+  - The press's repeats go to no window. The editor would take one as Done and close the card the press opened.
+  - The hover stands still while the cards move, or a still pointer would hand the focus to another card.
+  - `drawnFrame(of:)` counts the press in, so a flight or a peel starts where the card is drawn.
+  - Under Reduce Motion the cards only darken. With `ui.motion` at 0 they do nothing.

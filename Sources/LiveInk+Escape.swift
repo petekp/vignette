@@ -37,10 +37,11 @@ extension LiveInk {
             composing: fieldWithKeys?.isComposing == true,
             escapeKeepsChord: chord?.isHeld == true && keyTap?.fieldTakesKeys != true,
             sessionListOpen: note?.search.open != nil,
+            returnWaits: returnForWords?.takenBack == false,
             pinsUnsent: pins.unsent.contains { !passedOver.contains($0.id) },
             pinsPassedOver: !passedOver.isEmpty,
             justLetGo: escapeAfterRelease != nil,
-            listeningAfterRelease: tailMayOpenNote && !(listening?.words.isEmpty ?? true),
+            listeningAfterRelease: tailMayOpenNote && heardWordsForNoPin,
             note: note.map { $0.hasKeys ? .hasKeys : .withoutKeys } ?? LiveEscape.Note.none,
             replyFieldOpen: actionsPanels.values.contains(where: \.isTyping),
             askCanBeCancelled: cancellable != nil,
@@ -122,6 +123,8 @@ extension LiveInk {
             dropWaitingPin()
         case .closeSessionList:
             note?.search.cancel()
+        case .takeBackReturn:
+            takeBackReturn()
         case .closeField:
             closeField()
         case .discardPins:

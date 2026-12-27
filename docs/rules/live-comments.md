@@ -145,7 +145,11 @@ or Reply. `pins.md` has the pins themselves, `send.md` how a line reaches a sess
   failed, it also shows "Sending to Claude", "Queued for Codex", "Not confirmed" or "Not sent"
   (`CommentDeliveries.Shown`, `PinPopover+Delivery.swift`). For a queued, unconfirmed or failed
   delivery, the reason has its own row under the comment's words. Only a queued delivery's reason
-  follows a clock, since a clock says the line will still go. While the turn the comment started
-  runs, a row under the pin's comments holds the agent's avatar, "Claude is working" and the
+  follows a clock, since a clock says the line will still go. While the turn a comment started
+  runs, light moves through the comment's tag (`PinLiveComments.workingOn`, `pin-popover.md`), and VoiceOver
+  reads "Claude is working" with the comment. The light leaves when the turn ends or its watch does, and not
+  when the agent answers, since an agent says what it will do before it does it. It leaves too when a newer line
+  about the comment is queued or did not go. With no tag to light,
+  a row under the pin's comments holds the agent's avatar, "Claude is working" and the
   system's small spinner, still at `ui.motion` 0. The row goes when the turn ends, or when the
   agent answers on the pin.

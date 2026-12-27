@@ -14,14 +14,17 @@ struct SendOverlay: View {
     let notice: SendNotice
     let corner: CGFloat
     let onUnsend: () -> Void
-    /// Brings forward where the session waits on the person.
+    /// Brings forward where the session runs: it waits on the person, or its turn was cut short.
     var onShowSession: () -> Void = {}
     let onOverControl: (Bool) -> Void
     /// Drawn as it stands once landed, without its veil, over a deleted card's sheet (`PeelChrome`).
     var overSheet = false
     @State private var hasLanded = false
     @State private var shown: SendNotice.State?
+    @State private var shownReason: String?
     @State private var since = Date()
+    /// When the last step of the notice's changes shows.
+    @State private var lastStep = Date.distantPast
     @State private var badgeMayShow = false
     private static let sendingHold: TimeInterval = 0.45
     /// The logo over the smallest Don't send. A card shorter than this puts the button beside it.
@@ -30,6 +33,10 @@ struct SendOverlay: View {
     private static let shortestCut: CGFloat = 40
 
     private var state: SendNotice.State { shown ?? notice.state }
+    /// The reason of the state shown, which a new notice's own reason waits for.
+    private var reason: String? { state == notice.state ? notice.reason : shownReason }
+    /// How long a step's spring takes to first reach its end: the logo is at its new place, and a new badge is whole.
+    private var glide: TimeInterval { Anim.passesTarget(0.35 * Settings.shared.motionScale, bounce: 0.35) }
     private var landed: Bool { hasLanded || overSheet }
     private var growth: GrowsFromCentre { GrowsFromCentre(landed: landed) }
 
@@ -44,11 +51,25 @@ struct SendOverlay: View {
         case .replyFailed: return "Reply not shown"
         case .awaitingPerson: return "Waiting for you"
         case .done: return "Done in \(notice.sessionTitle)"
+        case .cutShort(.failed): return "Didn't finish"
+        case .cutShort(.interrupted): return "Stopped"
         }
     }
 
-    /// The reason under "Waiting for you" names the session, so its headline does not.
-    private var namesSession: Bool { state != .failed && state != .replyFailed && state != .awaitingPerson }
+    /// Where a reason names the session, or nothing does, the headline does not.
+    private var namesSession: Bool {
+        switch state {
+        case .failed, .replyFailed, .awaitingPerson, .cutShort: return false
+        case .inGrace, .sending, .sent, .queued, .uncertain, .done: return true
+        }
+    }
+
+    private var offersSession: Bool {
+        switch state {
+        case .awaitingPerson, .cutShort: return true
+        default: return false
+        }
+    }
 
     var body: some View {
         let motion = Settings.shared.motionScale
@@ -71,6 +92,7 @@ struct SendOverlay: View {
         .coordinateSpace(.named(GrowsFromCentre.card))
         .onAppear {
             shown = notice.state
+            shownReason = notice.reason
             since = Date()
             withAnimation(Anim.spring(0.4 * motion, bounce: 0.45)) { hasLanded = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + Settings.shared.motionUI.sendBadgeDelay) {
@@ -79,17 +101,21 @@ struct SendOverlay: View {
         }
         .onChange(of: notice.state) { previous, next in
             let spring = Anim.spring(0.35 * motion, bounce: 0.35)
-            // The logo has arrived when its spring first reaches the new place.
-            let glide = Anim.passesTarget(0.35 * motion, bounce: 0.35)
             var wait = shown == .sending ? max(0, Self.sendingHold - Date().timeIntervalSince(since)) : 0
+            // A step that still waits shows before this change's own.
+            wait = max(wait, lastStep.timeIntervalSinceNow + 0.001)
             var last = shown ?? previous
             for step in SendNotice.steps(from: previous, to: next) {
                 let leavesGrace = last == .inGrace && step != .inGrace
+                lastStep = Date().addingTimeInterval(wait)
                 DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
                     // The grace is not the sending state: the hold counts from when the logo has
                     // glided to its place.
                     if step == .sending { since = Date().addingTimeInterval(leavesGrace ? glide : 0) }
-                    withAnimation(spring) { shown = step }
+                    withAnimation(spring) {
+                        shown = step
+                        shownReason = step == next ? notice.reason : nil
+                    }
                 }
                 wait += (leavesGrace ? glide : 0) + Self.sendingHold
                 last = step
@@ -99,7 +125,7 @@ struct SendOverlay: View {
 
     /// What goes with the logo. While the send waits: the words, then Don't send, giving up the
     /// words, then the button's label, before the button, so a send in its grace can always be
-    /// cancelled. A line the session's queue holds, or a session waiting on the person: the words
+    /// cancelled. A line the session's queue holds, or a session waiting on the person or cut short: the words
     /// and why, then the button, giving up the reason before the words. Otherwise: the words, with
     /// any reason under them while the card has room.
     @ViewBuilder
@@ -131,7 +157,7 @@ struct SendOverlay: View {
                         unsendMark
                     }
                     ViewThatFits(in: .vertical) {
-                        if let reason = notice.reason {
+                        if let reason {
                             VStack(spacing: 5) {
                                 VStack(spacing: 3) {
                                     headline
@@ -159,7 +185,7 @@ struct SendOverlay: View {
             }
             .id(words)
             .transition(.blurReplace)
-        } else if state == .awaitingPerson {
+        } else if offersSession {
             Group {
                 if stacked {
                     let show = ViewThatFits(in: .horizontal) {
@@ -167,7 +193,7 @@ struct SendOverlay: View {
                         showSessionMark
                     }
                     ViewThatFits(in: .vertical) {
-                        if let reason = notice.reason {
+                        if let reason {
                             VStack(spacing: 5) {
                                 VStack(spacing: 3) {
                                     headline
@@ -199,7 +225,7 @@ struct SendOverlay: View {
             Group {
                 if stacked {
                     ViewThatFits(in: .vertical) {
-                        if let reason = notice.reason, state != .sending {
+                        if let reason, state != .sending {
                             VStack(spacing: 3) {
                                 headline
                                 reasonText(reason)
@@ -344,6 +370,9 @@ struct SendOverlay: View {
                     case .clock:
                         // One layer, its hands cut out, so they show the white ring beneath.
                         Image(systemName: "clock.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.orange)
+                    case .stop:
+                        Image(systemName: "stop.circle.fill").font(.system(size: 15, weight: .bold))
+                            .symbolRenderingMode(.palette).foregroundStyle(.white, Color(white: 0.42))
                     case .warning(let colour):
                         Image(systemName: "exclamationmark.circle.fill").font(.system(size: 15, weight: .bold))
                             .symbolRenderingMode(.palette).foregroundStyle(.white, colour)
@@ -352,8 +381,9 @@ struct SendOverlay: View {
                 .id(outcome)
                 // States only move on, so a later outcome draws over the one it replaces.
                 .zIndex(outcome.rank)
+                // The one that goes stays opaque until the one coming in has reached its full size over it.
                 .transition(.asymmetric(insertion: .scale(scale: 0.3).combined(with: .opacity),
-                                        removal: .modifier(active: LeavesWhenCovered(shown: 0), identity: LeavesWhenCovered(shown: 1))))
+                                        removal: .opacity.animation(Anim.spring(0.01).delay(glide))))
             }
         }
     }
@@ -362,14 +392,15 @@ struct SendOverlay: View {
 /// What a delivery's badge shows once it answered. Sent and Done are both the check, so the check
 /// stays put when a sent note's turn ends.
 private enum BadgeOutcome: Hashable {
-    case check, clock, warning(Color)
+    case check, clock, stop, warning(Color)
 
     init?(_ state: SendNotice.State) {
         switch state {
         case .inGrace, .sending, .awaitingPerson: return nil
         case .sent, .done: self = .check
         case .queued: self = .clock
-        case .uncertain: self = .warning(.orange)
+        case .cutShort(.interrupted): self = .stop
+        case .uncertain, .cutShort(.failed): self = .warning(.orange)
         case .failed, .replyFailed: self = .warning(.red)
         }
     }
@@ -377,39 +408,7 @@ private enum BadgeOutcome: Hashable {
     var rank: Double {
         switch self {
         case .check, .clock: return 0
-        case .warning: return 1
-        }
-    }
-}
-
-/// A badge going stays opaque until its spring first reaches the end, which is when the badge
-/// coming in on the same spring has reached its full size and opacity over it.
-private struct LeavesWhenCovered: ViewModifier, Animatable {
-    var shown: Double
-    var animatableData: Double {
-        get { shown }
-        set { shown = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.opacity(shown > 0 ? 1 : 0)
-    }
-}
-
-/// A ring round the logo that empties as a send's grace runs out. It is drawn from the clock, linearly,
-/// to the absolute deadline: the motion scale does not shorten it, and a card shown late, or a
-/// second send of the same file, starts at what is left.
-private struct GraceRing: View {
-    let grace: SendNotice.Grace
-
-    var body: some View {
-        TimelineView(.animation) { _ in
-            ZStack {
-                Circle().stroke(.white.opacity(0.25), lineWidth: 2.5)
-                Circle().trim(from: 0, to: grace.remaining(at: ProcessInfo.processInfo.systemUptime))
-                    .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
+        case .stop, .warning: return 1
         }
     }
 }

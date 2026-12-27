@@ -21,6 +21,8 @@ extension TransitionLayer {
         /// How far inside `ui.ring`'s line the ring is stroked. A card strokes it centred on the line;
         /// the annotator's ring is its clip's border, which lies wholly inside the frame.
         var ringInset: CGFloat = 0
+        /// How dark the picture is, 0 to 1, as Return held down leaves a card (`StackSqueeze`).
+        var shade = 0.0
         /// The picture spans the frame's width and is never cut at the sides, as the editor draws it,
         /// rather than filling the frame and cutting off the excess, as a card does. The fitted frame
         /// is on whole points, so its height differs from the picture's by under half a point; the
@@ -30,6 +32,13 @@ extension TransitionLayer {
         static func card(_ ui: UITweaks) -> Look {
             Look(corner: ui.cardCornerRadius, shadowOpacity: ui.cardShadowOpacity,
                  shadowRadius: ui.cardShadowRadius, shadowY: ui.cardShadowY)
+        }
+        static func card(_ ui: UITweaks, _ pose: SqueezePose) -> Look {
+            var look = card(ui)
+            look.shadowRadius *= pose.shadowRadius
+            look.shadowY *= pose.shadowY
+            look.shade = pose.shade
+            return look
         }
         /// The annotator window's frame view carries exactly this shadow; see `AnnotationController`.
         static func annotator(_ ui: UITweaks) -> Look {
@@ -61,8 +70,11 @@ extension MarkLayers {
     /// editor. A flight between two cards leaves them as they were.
     func growPins(image: NSImage, from: (frame: NSRect, look: TransitionLayer.Look), to: (frame: NSRect, look: TransitionLayer.Look)) {
         guard from.look.fillsWidth != to.look.fillsWidth else { return }
-        if backdrop == nil, !pinBodies.isEmpty, let picture = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-            backdrop = LivePacket.Luminance(picture, frame: pixels.bounds)
+        if backdrop == nil, !pinBodies.isEmpty {
+            // The editor's own, so a pin lands in the edge it flew in.
+            // A flight that starts before its picture is decoded gets it from `TransitionLayer.setImage`.
+            let picture = image.representations.isEmpty ? nil : image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+            backdrop = drawing.flatMap { Thumbnailer.luminance(under: $0, in: picture) }
         }
         func end(_ end: (frame: NSRect, look: TransitionLayer.Look)) -> PinGrowth.End {
             PinGrowth.End(zoom: end.look.zoom(of: image, in: end.frame, pixels: pixels), editor: end.look.fillsWidth)

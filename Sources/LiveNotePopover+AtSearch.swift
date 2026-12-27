@@ -51,7 +51,7 @@ extension LiveNotePopover: AtSearchHost {
         // The search places its list after this.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.search.open != nil else { return }
-            self.onListShown?(self.search.list.globalFrame)
+            self.search.list.panel.passOverInWindowScreenshots()
         }
         listFollowing = [NSWindow.didMoveNotification, NSWindow.didResizeNotification].map { name in
             NotificationCenter.default.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in

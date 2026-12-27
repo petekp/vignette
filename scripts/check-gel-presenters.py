@@ -27,7 +27,7 @@ PRESENT = re.compile(r"\bdrawable\s*\.\s*present\s*\(|\.\s*present\s*\(\s*(?:\w+
 
 ALLOWED = {
     "PinGel.swift":
-        "drawNow presents the pin gel's drawing itself, so a shape the editor adds reaches the screen "
+        "draw presents the pin gel's drawing itself, so a shape the editor adds reaches the screen "
         "in the transaction that moves the picture (docs/rules/pin-gel.md); the clock leaves the gel "
         "alone for PinGel.clockHold afterwards, so the two do not both draw it during a zoom",
     "LiveInkHand.swift":
