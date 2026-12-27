@@ -123,7 +123,8 @@
   starts none (`show(watchesClickOutside:)`), and the stack's dismissal takes the editor down with
   the column. The run then ends as `clickedAway` (`DismissReason.runEnding`), so the focus goes back
   as the editor closes, after a zoomed editor's fit-out, as it does for a click outside the editor
-  over lone thumbnails. Over lone thumbnails only the annotator's watch runs. The choice made in
+  over lone thumbnails. A press on another app's window tells `FocusReturn` first, and the person stays in that app
+  (`docs/rules/stack.md`). Over lone thumbnails only the annotator's watch runs. The choice made in
   `show` holds while the annotator watches: `CornerPresentation` makes no stack from `selected` or
   `cardLanded` while the editor is open, and the shortcut closes the editor, which stops its watch,
   before it lists. The annotator's ignores clicks
