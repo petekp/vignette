@@ -1,4 +1,4 @@
-import QuartzCore
+import AppKit
 
 extension LiveWindows {
     /// A window's overlay floated over normal windows, and why.
@@ -10,6 +10,8 @@ extension LiveWindows {
             /// macOS says nothing of it, and Dia brings its window to the front about 20 ms later,
             /// over the overlay.
             case keysBack
+            /// Its marks show over live ink's veil. `coveredBy`: the windows over its marks as it rose.
+            case overVeil(coveredBy: Set<CGWindowID>)
         }
 
         let cause: Cause
@@ -23,13 +25,97 @@ extension LiveWindows {
 
         /// Whether the overlay goes back down, just above its window: once no other app's window
         /// overlaps it from above, after its app came forward; as soon as one does, while its app
-        /// takes the keys back; and after `limit` either way.
-        func ends(coveredByAnotherApp covered: Bool, at now: CFTimeInterval) -> Bool {
-            if now - since > Self.limit { return true }
+        /// takes the keys back; and after `limit` either way. Over the veil it stays until the veil is gone
+        /// (`sinkFromVeil`), or a window that was not over its marks as it rose is (`marksCoveredBy`).
+        func ends(coveredByAnotherApp covered: Bool, marksCoveredBy windows: Set<CGWindowID>, at now: CFTimeInterval) -> Bool {
             switch cause {
-            case .activating: return !covered
-            case .keysBack: return covered
+            case .activating: !covered || now - since > Self.limit
+            case .keysBack: covered || now - since > Self.limit
+            case .overVeil(let before): !windows.isSubset(of: before)
             }
         }
+    }
+
+    // MARK: Over the veil
+
+    /// Raises the overlays that hold `pin` or one of `others` in front of the veil's panel, so their marks and the
+    /// comment field are not dimmed. One with a mark that another window covers stays down, since that mark would show
+    /// through the window. `pin` itself does not count: the person has just drawn it over whatever is there.
+    func riseOverVeil(_ pin: Mark.ID, and others: Set<Mark.ID>) {
+        let began = CACurrentMediaTime()
+        for window in windows.values where window.onScreen {
+            // On one of Vignette's floating windows the overlay is over the veil as it is.
+            if let host = window.host, host.level > Lift.level { continue }
+            let holdsPin = window.pins.contains { $0.mark.id == pin }
+            let wasOver = window.isOverVeil
+            guard holdsPin || wasOver || window.pins.contains(where: { others.contains($0.mark.id) }) else { continue }
+            if holdsPin || !wasOver {
+                let above = WindowList.describe(WindowList.ids(above: window.id))
+                guard wasOver || Self.windows(above, covering: window.extents { $0 != pin }).isEmpty else {
+                    Log.write("[live-ink] window=\(window.id) stays under the veil: a window covers one of its marks")
+                    continue
+                }
+                window.lift = Lift(cause: .overVeil(coveredBy: Self.windows(above, covering: window.extents())), since: began)
+            }
+            // A child stays with its window, whatever its level.
+            window.overlay.parent?.removeChildWindow(window.overlay)
+            window.overlay.level = Lift.level
+            // One at the level already may be under the panel: its app came forward, or the panel is new.
+            window.overlay.orderFrontRegardless()
+            guard !wasOver else { continue }
+            Log.write("[live-ink] window=\(window.id) over the veil in=\(Int((CACurrentMediaTime() - began) * 1_000_000))us")
+        }
+    }
+
+    /// The veil is gone: the overlays that were over it go back just above their windows.
+    func sinkFromVeil() {
+        windows.values.filter(\.isOverVeil).forEach(sink)
+    }
+
+    /// Ordering an overlay whose window is away would bring it onto the screen, so that one only gets its level back.
+    func sink(_ window: Tracked) {
+        // Read before the level drops: until it is ordered, the overlay may be behind its window.
+        let isOnScreen = WindowList.describe([window.id]).first?[kCGWindowIsOnscreen as String] as? Bool == true
+        window.lift = nil
+        window.overlay.level = window.host?.level ?? .normal
+        if isOnScreen { orderAbove(window) }
+        Log.write("[live-ink] window=\(window.id) back from over the veil")
+    }
+
+    /// The backmost overlay over the veil, which the veil's panel has to stay under.
+    var backmostOverVeil: CGWindowID? {
+        let raised = windows.values.filter(\.isOverVeil).map { CGWindowID($0.overlay.windowNumber) }
+        guard raised.count > 1 else { return raised.first }
+        return raised.map { (id: $0, above: WindowList.ids(above: $0).count) }.max { $0.above < $1.above }?.id
+    }
+
+    /// The ordinary windows in `windows`, the window list's entries, that cover part of one of `extents`. Of Vignette's
+    /// own only the titled ones do: its overlays and popovers are clear, or belong to the marks.
+    static func windows(_ windows: [[String: Any]], covering extents: [CGRect]) -> Set<CGWindowID> {
+        self.windows(windows, covering: extents, own: ProcessInfo.processInfo.processIdentifier,
+                     ownTitled: Set(titledWindows().map { CGWindowID($0.windowNumber) }))
+    }
+
+    nonisolated static func windows(_ windows: [[String: Any]], covering extents: [CGRect], own: pid_t, ownTitled: Set<CGWindowID>) -> Set<CGWindowID> {
+        Set(windows.compactMap { info in
+            guard info[kCGWindowLayer as String] as? Int == 0, let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  info[kCGWindowOwnerPID as String] as? pid_t != own || ownTitled.contains(id),
+                  (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let frame = WindowList.bounds(info), frame.width > 60, frame.height > 60,
+                  extents.contains(where: frame.intersects) else { return nil }
+            return id
+        })
+    }
+}
+
+extension LiveWindows.Tracked {
+    var isOverVeil: Bool {
+        if case .overVeil = lift?.cause { true } else { false }
+    }
+
+    /// Where its marks that show are drawn, in global top-left points.
+    func extents(where test: (Mark.ID) -> Bool = { _ in true }) -> [CGRect] {
+        pins.filter { !$0.aside && !$0.outside && test($0.mark.id) }
+            .compactMap { ($0.extent ?? $0.mark.shapeExtent)?.offsetBy(dx: frame.minX, dy: frame.minY) }
     }
 }

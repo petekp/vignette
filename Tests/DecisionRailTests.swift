@@ -185,39 +185,26 @@ final class DecisionRailTests: XCTestCase {
         XCTAssertEqual(crowded.maxY, 988)
     }
 
-    @MainActor
-    func testACardOpenedAgainGetsARailAsTallAsTheFirstTime() throws {
-        let toolbar = AnnotatorToolbar()
-        let rail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
-        func heightOnOpen() throws -> CGFloat {
-            rail.open(try card(), sent: [])
-            rail.place(beside: NSRect(x: 100, y: 100, width: 600, height: 700), in: NSRect(x: 0, y: 0, width: 1400, height: 1000))
-            toolbar.railPanel.contentView?.layoutSubtreeIfNeeded()
-            runTheMainQueue(within: 1) { (rail.model?.naturalHeight ?? 0) > 0 }
-            let height = try XCTUnwrap(rail.model).naturalHeight
-            rail.open(nil, sent: [])
-            return height
+    func testTheMessageBoxGrowsUntilTheRailFillsTheRoomAndThenItsWordsScroll() {
+        func fit(words: CGFloat, options: CGFloat = 400, noteOpen: Bool = false) -> DecisionRailFit {
+            DecisionRailFit(.init(head: 90, note: 70, options: options, words: words), noteOpen: noteOpen, fixed: 74, oneLine: 16, room: 782)
         }
-        let first = try heightOnOpen()
-        XCTAssertGreaterThan(first, 100)
-        XCTAssertEqual(try heightOnOpen(), first)
-    }
+        let empty = fit(words: 16)
+        XCTAssertEqual(empty.height, 580)
+        XCTAssertEqual(fit(words: 112).height, 676, "the rail grows with the message")
+        XCTAssertEqual(fit(words: 208).height, 772)
 
-    @MainActor
-    func testACommentsPopoverKeepsLeftOfTheRailWhileAQuestionIsOpen() {
-        let controller = ThumbnailController()
-        let screen = controller.screen.visibleFrame
-        let gap = Settings.shared.data.ui.annotationToolbarGap
-        controller.steppedAside = true
-        XCTAssertNil(controller.roomBesideStack, "with the stack aside and no rail, nothing bounds the popover")
-        let rail = NSRect(x: screen.minX + 900, y: screen.minY + 100, width: DecisionRailView.width, height: 400)
-        controller.decisionRailFrame = { rail }
-        guard let room = controller.roomBesideStack else { return XCTFail("no room beside the rail") }
-        XCTAssertEqual(room.minX, screen.minX)
-        XCTAssertEqual(room.maxX, rail.minX - gap)
-        XCTAssertEqual(room.minY, screen.minY)
-        XCTAssertEqual(room.height, screen.height)
-        controller.decisionRailFrame = { nil }
-        XCTAssertNil(controller.roomBesideStack, "a hidden rail bounds nothing")
+        let long = fit(words: 592)
+        XCTAssertEqual(long.words, 208, "the words scroll in the whole lines that the options leave room for")
+        XCTAssertEqual(long.height, 772, "it stops at the screen's margins, less the part of a line left over")
+        XCTAssertEqual(long.shownQuestion, 490, "no option is cut for the message")
+        XCTAssertEqual(DecisionRailFit.top(height: long.height, pictureTop: 200, room: 782), 10)
+        XCTAssertEqual(DecisionRailFit.top(height: empty.height, pictureTop: 200, room: 782), 200)
+        XCTAssertEqual(fit(words: 592, noteOpen: true).words, 144, "an open note takes its room from the words")
+
+        let crowded = fit(words: 592, options: 900)
+        XCTAssertEqual(crowded.height, 782)
+        XCTAssertEqual(crowded.words, 16, "options taller than the screen scroll over one line of words")
+        XCTAssertEqual(crowded.shownQuestion, 692)
     }
 }

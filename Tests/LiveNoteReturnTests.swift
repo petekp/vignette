@@ -112,6 +112,41 @@ final class LiveNoteReturnTests: XCTestCase {
         XCTAssertEqual(escapes, 0)
     }
 
+    func testCommandWTakesTheSameStepsAsEsc() throws {
+        let (note, window) = try noteSearching(for: "in")
+        defer { window.contentView = nil }
+        var escapes = 0
+        note.onEscape = { escapes += 1 }
+        let text = try XCTUnwrap(note.messageText)
+        func pressCommandW(isRepeat: Bool = false) {
+            text.inputContext?.activate()
+            let commandW = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil,
+                characters: "w", charactersIgnoringModifiers: "w", isARepeat: isRepeat, keyCode: 13)
+            XCTAssertEqual(commandW.map(window.performKeyEquivalent), true)
+        }
+
+        pressCommandW()
+        XCTAssertNil(note.search.open)
+        XCTAssertEqual(escapes, 0)
+
+        text.insertText("make ", replacementRange: NSRange(location: 0, length: (text.string as NSString).length))
+        pressCommandW()
+        pressCommandW(isRepeat: true)
+        XCTAssertEqual(escapes, 1)
+
+        let accent = try key(14, .maskAlternate)
+        try XCTSkipUnless(accent.characters?.isEmpty == true, "this keyboard layout has no dead key on Option-E")
+        for (words, close) in [("make ´", { self.press($0, in: note) }), ("make ´´", { _ in pressCommandW() })] as [(String, (NSEvent) -> Void)] {
+            press(accent, in: note)
+            XCTAssertFalse(note.readComposing())
+            close(try key(53))
+            XCTAssertEqual(note.content.field.stringValue, words)
+            XCTAssertTrue(note.readComposing())
+            XCTAssertEqual(escapes, 1)
+        }
+    }
+
     func testInlinePredictionsStayOffAfterASearch() throws {
         let (note, window) = try noteSearching(for: "in")
         defer { window.contentView = nil }

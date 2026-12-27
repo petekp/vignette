@@ -25,7 +25,7 @@ final class TransitionLayer {
     var onPress: ((UUID?, FlightPress.Event) -> Void)?
 
     private let panel: NSPanel
-    private let model = Model()
+    let model = Model()
     private let hosting: NSHostingView<FlightsView>
     private var pressedFlight: UUID?
     private var pressDown = false
@@ -298,7 +298,7 @@ final class TransitionLayer {
         if let i = model.flights.firstIndex(where: { $0.id == id }) {
             model.flights[i].generation = gen
             model.flights[i].image = image
-            if let old = model.flights[i].marks, old !== marks { old.clear() }
+            if let old = model.flights[i].marks, old !== marks { marks?.takeTurn(of: old); old.clear() }
             model.flights[i].marks = marks
             if let caption { model.flights[i].caption = caption }
             model.flights[i].previousPath = model.flights[i].path
@@ -324,11 +324,6 @@ final class TransitionLayer {
 
     func restyle(_ style: TextStyle, markStyle: MarkStyle) {
         for flight in model.flights { flight.marks?.restyle(style, markStyle: markStyle) }
-    }
-
-    func setImage(id: UUID, _ image: NSImage) {
-        guard let i = model.flights.firstIndex(where: { $0.id == id }) else { return }
-        model.flights[i].image = image
     }
 
     /// The thing the flight stands in for is on screen now and draws the shadow itself. Called in

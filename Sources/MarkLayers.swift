@@ -47,11 +47,12 @@ final class MarkLayers {
     var pinGrowth: PinGrowth? {
         didSet {
             guard pinGrowth != oldValue else { return }
+            if let pinGrowth, let zoom { edgeTurn?.progress = pinGrowth.progress(atZoom: zoom) }
             wearGel()
             growPins()
         }
     }
-    private var zoom: CGFloat?
+    var zoom: CGFloat?
     /// A flight's gel for its pins' bodies, while one of its ends is the editor (`MarkLayers+Gel.swift`).
     var gel: PinGel?
     /// The teardrops of the last `show`, its lone pins' and its clusters', in px, for the gel.
@@ -59,6 +60,8 @@ final class MarkLayers {
     private(set) var markStyle: MarkStyle?
     /// The picture's brightness, in image px, which decides whether the gel takes its deep edge.
     var backdrop: LivePacket.Luminance?
+    /// A flight's, while its pins turn to the edges a new `backdrop` gives them.
+    var edgeTurn: EdgeTurn?
     /// The view the marks are shown in, whose window the gel is lit in.
     weak var host: NSView? {
         didSet { gel?.host = host }
@@ -140,6 +143,7 @@ final class MarkLayers {
         gel = nil
         pinBodies = []
         backdrop = nil
+        edgeTurn = nil
     }
 
     /// Marks shown at one scale over a part of the image, a card's or a flight's, shown again in a
@@ -156,7 +160,7 @@ final class MarkLayers {
         growPins()
     }
 
-    private func growPins() {
+    func growPins() {
         let growth = pinGrowth.flatMap { growth in zoom.map { growth.growth(atZoom: $0, pointScale: drawing?.pointScale ?? 1) } } ?? 1
         let gelShare = gel == nil ? 0 : pinGrowth.flatMap { growth in zoom.map(growth.towardEditor(atZoom:)) } ?? 0
         let bodyOpacity = Float(Self.bodyOpacity(gelShare: gelShare))

@@ -52,7 +52,7 @@ final class SessionMenuSearchTests: XCTestCase {
         staleBeside.place = resume.place
         XCTAssertEqual(SessionMenu.matching("lead", in: SessionMenu.menu([resume], destination: staleBeside, now: now)).map { $0.rows.map(\.id) },
                        [["stale", "resume"]], "in one group too, the running session comes before the row that starts one")
-        XCTAssertEqual(SessionMenu.searchWords(in: " - _ "), [], "a query of only hyphens and underscores searches for nothing")
+        XCTAssertEqual(SessionMenu.searchWords(in: " - _ : "), [], "a query of only hyphens, underscores and colons searches for nothing")
     }
 
     func testASessionFoundByItsNameComesBeforeAFresherOneThatOnlyMentionsIt() {
@@ -73,6 +73,20 @@ final class SessionMenuSearchTests: XCTestCase {
         XCTAssertEqual(ids("inbox"), [["named"], ["mentions", "starts", "within"]])
         XCTAssertEqual(ids("inb"), [["mentions", "starts", "within"], ["named"]], "no title is the query, so the freshest leads")
         XCTAssertEqual(ids("mods"), [["beside", "named"]], "a header's rows keep their order")
+    }
+
+    func testANameFollowedByAColonAndMoreWordsIsALongerName() throws {
+        let now = Date()
+        func titled(_ title: String) -> AgentDestination {
+            var session = session(title, used: 1, place: repo("mods"), now: now)
+            session.hostLabel = title
+            return session
+        }
+        let short = titled("tw-fade"), menu = SessionMenu.menu([short, titled("tw-fade: Redesign")], destination: short, now: now)
+        for query in ["tw-fade re", "tw-fade: re"] {
+            XCTAssertEqual(SessionMenu.matching(query, in: menu).flatMap(\.rows).map(\.title), ["tw-fade: Redesign"], query)
+        }
+        XCTAssertTrue(try XCTUnwrap(SessionMenu.leadingTitle(of: "tw-fade re", in: menu)).mayGoOn)
     }
 
     func testAnAtOpensTheSearchOnlyWhereAWordWouldStart() {

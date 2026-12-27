@@ -41,11 +41,16 @@ A decision is a question an agent asks about its card, with the options the pers
   tested in `DecisionRailTests`. The rail shows the decision's first question. Nothing is staged
   when it opens, the recommended option included.
 - Return sends only to the session the card came from (`ToolbarOffer.reply`). On a card that names
-  none, Return shows "⌘Return sends to the session you pick" under Send, and ⌘Return sends. With
+  none, Return shows "⌘Return sends to the session you pick" under the message box, and ⌘Return sends. With
   nothing staged, typed or drawn, Return pulses the options and sends nothing. An option that can't
   be undone goes only by a click (ADR 0041): Return and ⌘Return show "Click <title> to send it".
   `AnnotationController.allowsSend` applies these to every send from the card, the bar's and a
   comment popover's ⌘Return included.
+- An option that can't be undone and was already sent is locked (`DecisionRail.isLocked`). It reads as
+  unavailable without fading: its title is in the grey of the details, and its card has no fill, no hover
+  fill and no number, since its key does nothing.
+- The panel's small words share one grey, `DecisionRailView.quiet`. In light it is darker than the
+  system's secondary grey, which is under 4.5:1 on white. The message box's hint keeps the system's.
 - The rail has no close button. Esc and a click outside close the card and leave its question open.
 - A card whose question is open wears "Asks" on its tab until a send from it reaches a session
   (`Card.asks`, `DecisionCard.asks(at:)`). `ThumbnailController.refreshAsks` reads it again after each send.
@@ -54,8 +59,22 @@ A decision is a question an agent asks about its card, with the options the pers
   card is open, keeping the open card's empty slot, and slides back when the editor lets go
   (`ThumbnailController.makeRoom(for:)`). The rail follows the frame at every zoom tick
   (`AnnotationController.moveFrame`), its top at the picture's.
-- With no session to send to, the foot offers "Choose a session", which opens the bar's session menu,
-  or says "No session to send to" when there is none to choose.
+- With no session to send to, the message box offers "Choose a session" at the left of Send, which
+  opens the bar's session menu, or says "No session to send to" when there is none to choose.
+- "Your note", the line under the question, opens and closes the person's note. It is closed each time
+  a card opens.
+- The message box holds its words over a row of their own for Send, so no word runs under it. The rail
+  grows with the message, down to the screen's margin and then up, until it fills the room between the
+  margins. Then the box shows as many whole lines as fit and the words scroll in it, and the options and
+  Send stay in view. Options taller than the room scroll over a box of one line. `DecisionRailFit`
+  holds this arithmetic. AppKit does not scroll the box to the caret, since the field in it is as tall
+  as its words: `followCaret` does. The box's scroll bar is drawn over the words, whatever the Mac's
+  setting, so the field keeps its width when the box fills (`ScrollBarOverWords`).
+- The rail's panel is as tall as that room at all times, and the rail grows inside it on a spring, so
+  no window is resized while it moves. A press, a scroll and a move of the pointer over the clear rest of
+  the panel are for what is under it. The panel ignores the mouse while the pointer is there
+  (`DecisionRailPanel.passMouseBesideRail`), since macOS 15 can give a window what falls on its clear pixels.
+  `DecisionRailPanel.shownFrame` is where the rail is, not the panel's frame.
 
 ## The light on the picture
 

@@ -4,7 +4,7 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
 
 - `Tests/LiveInkTests.swift` holds the unit tests: the chord, placement and result cards.
   `Tests/LivePinsTests.swift` holds what placing, Return, Esc and a stopped ask do to the pins, and when a press is a drag.
-  `Tests/LiveVeilTests.swift` holds what the veil's opening keeps clear, and which pin and which app lift it.
+  `Tests/LiveVeilTests.swift` holds what the veil leaves clear, that the drawn veil matches it, and which pin and which app lift it.
   `Tests/SpokenTurnsTests.swift` holds which pin each spoken word goes to.
   `Tests/LiveInkListeningTests.swift` holds which comments speech fills, with a stand-in transcriber and no microphone.
   `Tests/LiveInkQuickHoldsTests.swift` holds what each hold's comment gets when the next hold follows at once.

@@ -65,4 +65,23 @@ final class StackSqueezeTests: XCTestCase {
         run(1.5)
         for (now, before) in zip(heights(), rest) { XCTAssertEqual(now, before, accuracy: 0.1) }
     }
+
+    func testCardsThatComeIntoViewWhileReturnIsDownAreDownToo() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
+        try open(30)
+        let squeeze = controller.model.squeeze
+        squeeze.isReturnDown = { true }
+        defer { squeeze.isReturnDown = { false } }
+        try pressReturn()
+        run(0.3)
+        let first = Set(squeeze.drawn.keys)
+        XCTAssertTrue(controller.cardsInView.isSubset(of: first))
+        XCTAssertLessThan(first.count, 30)
+
+        controller.model.widthScale = 0.4
+        run(0.3)
+        let shown = controller.cardsInView
+        XCTAssertFalse(shown.isSubset(of: first))
+        XCTAssertTrue(shown.isSubset(of: Set(squeeze.drawn.keys)))
+    }
 }

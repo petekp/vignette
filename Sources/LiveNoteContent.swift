@@ -17,6 +17,7 @@ final class NoteContent: NSView {
         didSet { if returnDoes != oldValue { wordKey() } }
     }
     var onCommandReturn: (() -> Void)?
+    var onCommandW: (() -> Void)?
     let light = RimLight()
     /// The waveform caret, over the words while live ink listens (`NoteVoice`).
     let voiceView = VoiceCaretView()
@@ -46,8 +47,11 @@ final class NoteContent: NSView {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let isCommandReturn = event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command) && [36, 76].contains(event.keyCode)
-        guard isCommandReturn, let onCommandReturn else { return super.performKeyEquivalent(with: event) }
-        if !event.isARepeat { onCommandReturn() }
+        // Left to the menu's Close, the popover's window would close itself, and live ink would still count the note as open.
+        guard let act = isCommandReturn ? onCommandReturn : event.isCommandW ? onCommandW : nil else {
+            return super.performKeyEquivalent(with: event)
+        }
+        if !event.isARepeat { act() }
         return true
     }
 

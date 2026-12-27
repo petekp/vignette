@@ -1,0 +1,40 @@
+# Live ink: the hand: the windows marks are pinned to
+
+This file continues [Live ink: the hand: the chord and inking](live-ink-inking.md), which has the area's introduction and terms.
+
+### LiveWindows Tracked (implicit)
+
+Owner: `LiveWindows.swift` and `LiveWindows+Tick.swift`; per window `Tracked`; `update`. Tests: `LiveInkTests` covers `fits` (`testAMarkPastAShrunkWindowsEdgeNoLongerFits`, `testAnArrowFitsByItsHeadNotItsTail`, `testAReplyHangingPastTheWindowStillFits`); `LiveWindowsLiftTests` covers when an overlay lifted as the keys go back, as its app comes forward, or over live ink's veil goes back down.
+
+Pins marks to the windows they were drawn on, so marks move, fade and leave with the window. A display link drives it: 10 Hz when idle, display rate while a window is moving.
+
+**States**: per window `frame`, `onScreen`, `showFrom`, `lift`, `minimisingSince`, `pins`, `overlay`. Global: `link`, `monitors`, `observers`, `watchers` (Accessibility, per pid), `activeUntil`, `buttonDown`, `askedForTree`. Derived: `isAway = minimisingSince != nil || showFrom != nil`. A pin is drawn when `!isAway && !outside`, and shown when drawn and not aside. Window states: on screen, minimising, away (`!onScreen`, overlay ordered out), landing (`showFrom` set), lifted (`lift` set, level 1), gone.
+
+**Transitions** (`update`)
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| on screen | not on screen in the window list | away | `orderOut`. One over the veil sinks first |
+| away | on screen again | landing | level `.normal`, order above, `minimisingSince = nil`, `showFrom = now + 0.2`, marks faded to 0 |
+| landing | `now >= showFrom` | on screen | `showAgain`: fade to opacity |
+| on screen | ⌘M or minimise-button release | minimising | `fadeForMinimise` |
+| minimising | still on screen 1 s later | landing | `showFrom = now`, marks back |
+| any | frame size changed | same | `fitMarks`, `fitOverlay`; pin `outside` toggles |
+| any | frame origin changed | same | overlay `move(over:)` |
+| any | its app activated, or the keys go back to it while it is frontmost (front window only) | lifted | level 1 until `Lift.ends` (`keepInPlace`). One over the veil stays as it is |
+| on screen, lifted | live ink's veil shows, it holds an unsent pin, and no window covers another of its marks (`riseOverVeil`) | over the veil | level 1, in front of the veil's panel. A child overlay, on a window of Vignette's own, leaves its parent. On one of Vignette's floating windows nothing changes: its overlay is over the panel |
+| over the veil | the veil is gone (`sinkFromVeil`), or a window that did not cover its marks as it rose does (`keepInPlace`) | on screen | its window's level, order above, a child again on Vignette's own window (`sink`). Away from the screen, the level only |
+| any | id missing from the window list | gone | `onMoved`, which lifts the veil round their boxes, then overlay closed at once, `onGone(marks)` → `LiveInk.windowClosed`, which keeps the unsent pins with words, the open one and those of an ask under way on the screen |
+| any | `pin` of a mark for a moved window before the next tick | same | uses the old `frame`, so the mark is displaced for good |
+| last window gone | | link stopped | `stop()` |
+
+**Invariants**
+
+- Marks move with the window, fade as it minimises, go when it closes unless `LivePins.staying(of:asking:)` keeps them, and hide when the window shrinks past the point. Checked by: `fits` tests only; tracking itself has no test (`LiveWindowsLiftTests` covers the lift only).
+
+**Late and concurrent answers**
+
+- `lift` left set when the window goes away: heals on the next `keepInPlace` (`Lift.limit`). One over the veil sinks as its window goes.
+- Asking for a page tree: deduped by pid, retried when it could not tell, `LiveWindows.swift`.
+- The minimise-button Accessibility probe re-looks the window up on main.
+- A re-pin to a retired window id makes a fresh `Tracked` and overlay, `retire`, `tracked`.
