@@ -27,6 +27,10 @@ struct SendOverlay: View {
     @State private var lastStep = Date.distantPast
     @State private var badgeMayShow = false
     private static let sendingHold: TimeInterval = 0.45
+    /// The words giving way to the next. With Reduce Motion they fade in place.
+    private static var wordsChange: AnyTransition { Settings.shared.motionScale > 0 ? AnyTransition(.blurReplace) : plainFade }
+    private static var graceEnd: AnyTransition { Settings.shared.motionScale > 0 ? .opacity : plainFade }
+    private static var plainFade: AnyTransition { .opacity.animation(Anim.spring(0.2 * Settings.shared.fadeScale)) }
     /// The logo over the smallest Don't send. A card shorter than this puts the button beside it.
     private static let stackedHeight: CGFloat = 57
     /// The narrowest a cut headline is shown at: a few letters either side of the ellipsis.
@@ -148,7 +152,7 @@ struct SendOverlay: View {
                     unsendMark
                 }
             }
-            .transition(.opacity)
+            .transition(Self.graceEnd)
         } else if state == .queued, notice.withdrawable {
             Group {
                 if stacked {
@@ -184,7 +188,7 @@ struct SendOverlay: View {
                 }
             }
             .id(words)
-            .transition(.blurReplace)
+            .transition(Self.wordsChange)
         } else if offersSession {
             Group {
                 if stacked {
@@ -220,7 +224,7 @@ struct SendOverlay: View {
                 }
             }
             .id(words)
-            .transition(.blurReplace)
+            .transition(Self.wordsChange)
         } else {
             Group {
                 if stacked {
@@ -239,7 +243,7 @@ struct SendOverlay: View {
                 }
             }
             .id(words)
-            .transition(.blurReplace)
+            .transition(Self.wordsChange)
             .allowsHitTesting(false)
         }
     }
