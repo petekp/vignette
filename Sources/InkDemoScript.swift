@@ -113,9 +113,6 @@ enum InkDemoScript {
     /// Then it dithers back to the sketch over this.
     static let dissolve: TimeInterval = 1.3
     static let finale: TimeInterval = held + dissolve + 0.5
-    /// The waves end here, in desktop points, left of the card at rest in the corner at the default card settings,
-    /// so the card never covers them.
-    static let wavesEnd: CGFloat = 840
     /// From Return until the request is stored and the card comes: the card's file and the window's picture are made.
     static let storing: TimeInterval = 0.1
     /// How long a pin's flight to the card takes, until it is still there (`SentPinsFlight.length`). A real card's

@@ -168,21 +168,6 @@ final class InkDemoScriptTests: XCTestCase {
         }
     }
 
-    func testTheWavesEndLeftOfTheCardInTheCorner() throws {
-        let sky = InkDemoSky.shared
-        let waves = try XCTUnwrap(InkDemoScript.comments.indices.last)
-        let start = InkDemoScript.starts[waves], t = InkDemoScript.comments[waves].times
-        let before = sky.cells(at: start + t.change, reduceMotion: true)
-        let after = sky.cells(at: start + t.change + t.changing, reduceMotion: true)
-        let card = InkDemoCard.frame(on: screen.size, ui: UITweaks())
-        let added = after.indices.filter { after[$0] != 0 && before[$0] == 0 }
-        XCTAssertFalse(added.isEmpty)
-        for index in added {
-            let right = CGFloat(sky.origin.x + (index % sky.width + 1) * InkDemoSky.cell) / 2
-            XCTAssertLessThan(right, card.minX)
-        }
-    }
-
     private func assertNear(_ a: CGPoint, _ b: CGPoint, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertLessThan(hypot(a.x - b.x, a.y - b.y), 1, "\(a) is not \(b)", file: file, line: line)
     }

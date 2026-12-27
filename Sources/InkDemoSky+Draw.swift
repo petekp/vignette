@@ -3,6 +3,8 @@ import Foundation
 extension InkDemoSky {
     /// The rows of waves the third comment adds, in desktop points down the page.
     static let waveRows: [Double] = [690, 716, 742]
+    /// How many cells a second the waves drift sideways.
+    static let waveDrift = 3
 
     /// One state of the page: `progress` holds how far each comment's change has got.
     func draw(_ progress: [Double], _ frame: Frame) -> [UInt8] {
@@ -47,16 +49,18 @@ extension InkDemoSky {
             }
         }
 
-        // Step 3: rows of waves roll out from the pin's column to both sides, drifting as they go, and end left of the card.
+        // Step 3: rows of waves roll out from the pin's column to both sides, drifting as they go.
         if p2 > 0 {
             let centre = cellIndex(DeskPoint(InkDemoScript.wavesPin.x, InkDemoScript.wavesPin.y)).0
-            let last = min(w - 1, cellIndex(DeskPoint(InkDemoScript.wavesEnd, 0)).0)
-            let reach = Double(max(centre, last - centre) + 6) * InkDemoScript.ease(p2)
-            let drift = frame.live ? Int((frame.time * 3).rounded(.down)) : 0
+            let reach = Double(max(centre, w - centre) + 6) * InkDemoScript.ease(p2)
+            // Counted in whole picture steps: the loop time is a step's time less a little after wrapping round the
+            // loop's length, and rounding that down would make some drift steps a picture step late.
+            let step = Int((frame.time * InkDemoScript.pictureRate).rounded())
+            let drift = frame.live ? step / (Int(InkDemoScript.pictureRate) / Self.waveDrift) : 0
             let period = 16
             for (r, y) in Self.waveRows.enumerated() {
                 let row = cellIndex(DeskPoint(0, y)).1, offset = r * 8 + (r % 2 != 0 ? -drift : drift)
-                for i in 0...last where Double(abs(i - centre)) <= reach {
+                for i in 0..<w where Double(abs(i - centre)) <= reach {
                     let phase = ((i + offset) % period + period) % period, u = Double(phase) / Double(period)
                     let crest = Int((4 * pow(sin(.pi * u), 0.6)).rounded())
                     plot(i, row - crest)

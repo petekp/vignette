@@ -12,8 +12,8 @@ rough sketch of a whale, a few stars joined by straight lines, and three comment
 2. It clicks the whale's small tail and types "make this tail bigger". The tail grows a little past
    full flukes and settles.
 3. It clicks the empty sky under the whale and types "add waves down here". Three rows of waves
-   roll out from the pin to both sides along the bottom of the page, and end left of the card's
-   corner, so the card never covers them (`InkDemoScript.wavesEnd`).
+   roll out from the pin to both sides along the bottom of the page, across its full width. The
+   card covers their right end while it is up.
 
 Each sent comment leaves the window as a card, as a real one does (`docs/live-ink-sent-pins.md`). The
 card slides into the screen's bottom right corner, the pin flies to its top left corner, and the
@@ -60,7 +60,8 @@ The finished drawing then holds, whole and uncovered, for about 2 s after the la
 - `InkDemoSky.starColor` and `skyColor` are the picture's two colours. The black night sky with
   white stars is the chosen pair. White paper with black stars is the same two constants swapped.
 - Once the whale is filled in, only its eye moves: it blinks every 4.3 seconds and looks toward the
-  pointer. The waves drift sideways three cells a second, each row the other way from the one above.
+  pointer. The waves drift sideways three cells a second, each row the other way from the one above. The
+  drift counts whole picture steps, so it steps evenly: every 4 steps at the picture's 12 a second.
 
 ## Live ink's parts in the demo
 
