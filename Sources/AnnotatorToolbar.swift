@@ -170,7 +170,7 @@ final class AnnotatorToolbar {
             let onField = field != nil
             onPress?()
             if onField, field !== searchField.text { search.leavePickingNamedOrCancel() }
-            if atSearch?.isAlone == true { leaveSearch() }
+            if atSearch?.isAlone == true { search.leave() }
             onMessageTypingEnded?()
             model.pressed()
             keepHeldTool()

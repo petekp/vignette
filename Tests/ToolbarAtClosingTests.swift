@@ -169,6 +169,7 @@ final class ToolbarAtClosingTests: AtSearchTestCase {
             runTheMainQueue()
             XCTAssertNil(toolbar.atSearch)
             XCTAssertEqual(toolbar.model.message, message)
+            XCTAssertEqual(toolbar.messageText?.selectedRange(), NSRange(location: 4, length: 0))
             XCTAssertEqual(toolbar.model.target?.id, "vignette")
         }
     }

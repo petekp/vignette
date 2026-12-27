@@ -57,8 +57,13 @@ extension AnnotatorToolbar: AtSearchHost {
         model.searchMark = isScrolled ? nil : messageField.map { $0.convert(panel.convertFromScreen(caret), from: nil) }
         model.searchHasLetters = false
         searchField.open(at: .init(place: place, image: model.imageNumber), target: targetTitle)
+        // Before the keys move, so the bar never draws a message field that is not typed in.
+        model.searching = true
         panel.makeFirstResponder(searchField.text)
-        guard search.start(at: place) else { return returnLetters() }
+        guard search.start(at: place) else {
+            model.searching = false
+            return returnLetters()
+        }
         model.typedAt = true
         caretTrip.hideCaret(of: searchField.text)
         caretTrip.go(from: caret, to: searchField.text.caretOnScreen, over: barView)
@@ -66,10 +71,7 @@ extension AnnotatorToolbar: AtSearchHost {
 
     func searchChanged(isOpen: Bool) {
         targetShade?.show(open: isOpen)
-        if isOpen {
-            model.searching = true
-            return
-        }
+        if isOpen { return }
         let start = searchField.text.caretOnScreen, target = targetRowID, width = targetWidth
         let hadKeys = panel.firstResponder === searchField.text, isQuiet = leavesSearchQuietly
         returnLetters()
@@ -92,7 +94,6 @@ extension AnnotatorToolbar: AtSearchHost {
         text.unmarkText()
         let whole = message, letters = "@" + text.string
         var caret = text.selectedRange()
-        caret.location += origin.place + 1
         let hadKeys = panel.firstResponder === text
         searchField.close()
         if hadKeys { panel.makeFirstResponder(messageField) }
@@ -100,6 +101,7 @@ extension AnnotatorToolbar: AtSearchHost {
         if let message = messageText {
             let place = min(origin.place, (message.string as NSString).length)
             message.insertText(letters, replacementRange: NSRange(location: place, length: 0))
+            caret.location += place + 1
             message.setSelectedRange(caret)
             message.scrollRangeToVisible(caret)
             caretTrip.hideCaret(of: message)
