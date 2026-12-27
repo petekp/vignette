@@ -54,8 +54,9 @@ final class InkDemoPlayer: ObservableObject {
         let screen = CGSize(width: screenWidth, height: (InkDemoDesktop.size.height * scale).rounded())
         veil.place(size: screen, corner: InkDemoMasthead.cornerRadius, menuBar: InkDemoDesktop.menuBarHeight * scale)
         card.place(size: screen, corner: InkDemoMasthead.cornerRadius)
-        stage.layer?.insertSublayer(card.layer, above: stage.marks)
+        // Over the field, as Vignette's cards are over a live note's popover, which hangs from live ink's overlay.
         stage.layer?.addSublayer(field.layer)
+        stage.layer?.addSublayer(card.layer)
         stage.layer?.addSublayer(pointer)
         keysView.layer?.addSublayer(keys.layer)
         placeKeys()

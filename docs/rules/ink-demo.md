@@ -7,20 +7,23 @@ sky, drawn the way the first Macintosh drew: one bit a pixel, in large square ce
 rough sketch of a whale, a few stars joined by straight lines, and three comments make it a drawing
 (Pete, 12-25: "3 Sketch to drawing").
 
-1. The pointer holds the chord, drags an area round the sketch and types "fill this in with stars".
+1. The pointer holds the chord, drags an area round the sketch and types "draw this out of stars".
    Stars sweep over the sketch from snout to tail, and its lines go where they pass.
 2. It clicks the whale's small tail and types "make this tail bigger". The tail grows a little past
    full flukes and settles.
 3. It clicks the empty sky under the whale and types "add waves down here". Three rows of waves
-   roll out from the pin to both sides along the bottom of the page.
+   roll out from the pin to both sides along the bottom of the page, and end left of the card's
+   corner, so the card never covers them (`InkDemoScript.wavesEnd`).
 
 Each sent comment leaves the window as a card, as a real one does (`docs/live-ink-sent-pins.md`). The
 card slides into the screen's bottom right corner, the pin flies to its top left corner, and the
 thinking light laps the pin there while the drawing changes. When the change is done, the pin folds
 back (Pete's pick in the Annotation Studio, Fold back) and the card slides out before the next
-comment starts. The demo shows one card at a time, and no notice on it.
+comment starts. The demo shows one card at a time, and no notice on it. The pointer stays where it
+clicked until the pin is on the card, so it never seems to drag the pin.
 
-Then the page dithers back to the sketch, and the loop starts again.
+The finished drawing then holds, whole and uncovered, for about 2 s after the last card has left
+(`InkDemoScript.held`). Then the page dithers back to the sketch, and the loop starts again.
 
 ## The files
 
@@ -72,7 +75,10 @@ Then the page dithers back to the sketch, and the loop starts again.
   follow a real send in order: Return, the card slides in, the pin's thinking light fades on the
   window, the copy takes off, lands, the answer changes the page, the turn ends, the pin folds, the
   card leaves. Some waits are shorter than a real send's (`InkDemoScript.storing`, `reading`,
-  `turnEnds` and `cardStays`), and the card does not draw the pin on its own picture yet.
+  `turnEnds` and `cardStays`), and the card does not draw the pin on its own picture yet. The card is
+  over the comment field, as a card's panel is over live ink's resting overlay, which the note's
+  popover hangs from. It is laid out past the screen's edge at Return, and its pins' gels are made in
+  the frames before it slides in.
 - The demo shows only what live ink does.
 - The screen dims round a drawn box as live ink's veil dims a display (`docs/live-ink-veil.md`), at
   both places the demo plays (Pete, 12-19 and 12-23), and only for a box (Pete, 12-26: "Only the

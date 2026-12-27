@@ -3,7 +3,7 @@ import Foundation
 
 /// The Live Ink demo's story, in desktop points (`InkDemoDesktop.size`) and seconds: three comments on
 /// a rough sketch of a whale, a few stars joined by straight lines, drawn as the first Macintosh drew.
-/// A drag with the chord held draws an area round the sketch and asks to fill it in with stars, a click
+/// A drag with the chord held draws an area round the sketch and asks to draw it out of stars, a click
 /// on its small tail asks for a bigger one, and a click on the empty sky under it asks for waves. Each
 /// answer changes the drawing. Nothing here draws.
 enum InkDemoScript {
@@ -99,7 +99,7 @@ enum InkDemoScript {
     static let wavesPin = CGPoint(x: 582, y: 730)
 
     static let comments = [
-        Comment(place: sketchArea, words: "fill this in with stars", changing: 2.6),
+        Comment(place: sketchArea, words: "draw this out of stars", changing: 2.6),
         Comment(place: .point(tailPin), words: "make this tail bigger", changing: 1.6),
         Comment(place: .point(wavesPin), words: "add waves down here", changing: 2.2),
     ]
@@ -108,9 +108,14 @@ enum InkDemoScript {
     static let rest = CGPoint(x: 1040, y: 380)
     /// The sketch before the first comment.
     static let intro: TimeInterval = 1.5
-    /// The drawing dithers back to the sketch over this, after the last comment.
+    /// After the last comment the finished drawing holds this long, about 2 s from the last card leaving.
+    static let held: TimeInterval = 1.7
+    /// Then it dithers back to the sketch over this.
     static let dissolve: TimeInterval = 1.3
-    static let finale: TimeInterval = dissolve + 0.5
+    static let finale: TimeInterval = held + dissolve + 0.5
+    /// The waves end here, in desktop points, left of the card at rest in the corner at the default card settings,
+    /// so the card never covers them.
+    static let wavesEnd: CGFloat = 840
     /// From Return until the request is stored and the card comes: the card's file and the window's picture are made.
     static let storing: TimeInterval = 0.1
     /// How long a pin's flight to the card takes, until it is still there (`SentPinsFlight.length`). A real card's
@@ -161,7 +166,7 @@ enum InkDemoScript {
         /// The comment's beats are under way: not the intro and not the finale.
         var isLive: Bool { comment != nil && sinceFinale == nil }
         /// How far the drawing has dithered back to the sketch.
-        var dissolving: Double { sinceFinale.map { smooth(0, dissolve, $0) } ?? 0 }
+        var dissolving: Double { sinceFinale.map { smooth(held, held + dissolve, $0) } ?? 0 }
     }
 
     static func moment(at time: TimeInterval) -> Moment {
@@ -184,7 +189,7 @@ enum InkDemoScript {
     }
 
     /// The pointer's tip: it reaches from the rest to the comment's spot, waits, drags for an area,
-    /// holds through Return, and goes back.
+    /// holds through Return and the pin's flight to the card, and goes back.
     static func pointer(_ moment: Moment) -> CGPoint {
         guard moment.isLive, let index = moment.comment, let times = moment.times else { return rest }
         let place = comments[index].place, u = moment.time
@@ -194,8 +199,8 @@ enum InkDemoScript {
             let m = minJerk((u - times.click) / (times.open - times.click))
             return CGPoint(x: lerp(from.x, to.x, m), y: lerp(from.y, to.y, m))
         }
-        if u < times.send + 0.3 { return place.end }
-        return reach(from: place.end, to: rest, progress: (u - times.send - 0.3) / 0.9, bow: 0.08)
+        if u < times.lands { return place.end }
+        return reach(from: place.end, to: rest, progress: (u - times.lands) / 0.9, bow: 0.08)
     }
 
     /// The chord is down: from the pointer reaching its spot until the field has opened.

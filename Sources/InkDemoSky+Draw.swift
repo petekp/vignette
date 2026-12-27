@@ -47,15 +47,16 @@ extension InkDemoSky {
             }
         }
 
-        // Step 3: rows of waves roll out from the pin's column to both sides, drifting as they go.
+        // Step 3: rows of waves roll out from the pin's column to both sides, drifting as they go, and end left of the card.
         if p2 > 0 {
             let centre = cellIndex(DeskPoint(InkDemoScript.wavesPin.x, InkDemoScript.wavesPin.y)).0
-            let reach = Double(max(centre, w - centre) + 6) * InkDemoScript.ease(p2)
+            let last = min(w - 1, cellIndex(DeskPoint(InkDemoScript.wavesEnd, 0)).0)
+            let reach = Double(max(centre, last - centre) + 6) * InkDemoScript.ease(p2)
             let drift = frame.live ? Int((frame.time * 3).rounded(.down)) : 0
             let period = 16
             for (r, y) in Self.waveRows.enumerated() {
                 let row = cellIndex(DeskPoint(0, y)).1, offset = r * 8 + (r % 2 != 0 ? -drift : drift)
-                for i in 0..<w where Double(abs(i - centre)) <= reach {
+                for i in 0...last where Double(abs(i - centre)) <= reach {
                     let phase = ((i + offset) % period + period) % period, u = Double(phase) / Double(period)
                     let crest = Int((4 * pow(sin(.pi * u), 0.6)).rounded())
                     plot(i, row - crest)

@@ -139,10 +139,12 @@ final class InkDemoCard {
               page pageImage: () -> (image: CGImage, frame: CGRect, page: CGSize)?, dark: Bool, reduceMotion: Bool) -> [PinGel] {
         let ui = Settings.shared.data.ui, style = InkDemoPlayer.markStyle()
         let rest = Self.frame(on: layer.bounds.size, ui: ui)
-        guard u >= times.card, u < times.end else {
+        guard u >= times.send, u < times.end else {
             clear()
             return []
         }
+        // The card is laid out past the screen's edge as the comment is sent, and its pins' gels made in the next
+        // frames, so the frame it slides in from does little.
         if shown?.index != index || shown?.loop != loop {
             guard let pin, let tint else { return [] }
             let flight = Self.flight(from: pin, tint: tint, style: style, on: layer.bounds.size, ui: ui)
@@ -150,8 +152,10 @@ final class InkDemoCard {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             build(rest, page: pageImage(), ui: ui, dark: dark)
+            card.position = CGPoint(x: rest.minX + Self.offscreen(rest, ui: ui), y: rest.minY)
             card.isHidden = false
             CATransaction.commit()
+            return []
         }
         guard let flight = shown?.flight else { return [] }
         slide(at: u, times: times, rest: rest, ui: ui)
@@ -165,7 +169,7 @@ final class InkDemoCard {
             duration > 0 ? CGFloat(Spring(duration: duration, bounce: bounce).value(target: 1.0, time: time)) : 1
         }
         let away = Self.offscreen(rest, ui: ui)
-        let shift = u < times.cardLeaves ? away * (1 - sprung(u - times.card, over: paced.slideInDuration, bounce: Anim.flightBounce))
+        let shift = u < times.card ? away : u < times.cardLeaves ? away * (1 - sprung(u - times.card, over: paced.slideInDuration, bounce: Anim.flightBounce))
             : away * sprung(u - times.cardLeaves, over: paced.slideOutDuration, bounce: 0)
         card.position = CGPoint(x: rest.minX + shift, y: rest.minY)
     }
