@@ -156,6 +156,10 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   thread. Never draw a pin early in a hidden layer: in the VM that frame took 12.7 ms, and the
   next commit waited 68 ms on the window server. In an optimized test build on the M4 Max, the pin's
   letters take 0.4 ms after the face is read and 2.7 to 3.1 ms before.
+- The demo's marks keep a gone pin's layers as a spare (`LiveMarksLayer.sparePins`, one, since the demo
+  shows one pin at a time), so each later pin takes them rather than making its own, with the picture
+  each of their gels last showed. `LivePinLayer.reuse` makes the spare as a new one is. Live ink's own screens keep no spares and
+  make each pin anew.
 - Everything that moves while the demo plays is a layer, the keys included: nothing SwiftUI
   watches changes until it stops. Setup's window can be dragged by its background, so each layout
   of its hosting view makes AppKit work out the window's drag region again. The next commit then

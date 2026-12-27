@@ -88,6 +88,22 @@ final class LivePinLayer {
         return InkBackdrop.shared.brightness(around: tip, reading: pin.tip)
     }
 
+    /// Takes it off its mark for a later pin (`LiveMarksLayer.sparePins`), hidden, so the gel's clock leaves it, and unlit.
+    func putAway() {
+        root.removeFromSuperlayer()
+        root.isHidden = true
+        pins.light?.show(nil)
+    }
+
+    /// Makes a layer put away as a new one is, for a pin that `blooms` as it first shows. It keeps its gel's
+    /// layers and pictures.
+    func reuse(scale: CGFloat, blooms: Bool) {
+        (pin, shown, look) = (nil, nil, CommentPinLook())
+        pins.bloomsNumbered = blooms
+        setScale(scale)
+        root.isHidden = false
+    }
+
     /// The pin drawn flat in `color`, to lay over its gel as its ask is done.
     func twin(in color: SRGB, markStyle: MarkStyle) -> CALayer {
         let twin = CALayer()
