@@ -70,6 +70,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 
 - The pins are back on their windows, unsent, with their words, and the field stays closed. When one of their numbers was
   used meanwhile, they all take new ones (`LivePins.restore`).
+- Pins that have not left their windows yet stay there and are unsent a moment later, once the flying copies can cover the
+  change: put back at once, they were gone for a frame and grew again.
 - They fly to where their windows are now. A window that is out of sight has them when it shows again.
 - The ask holds the pins until the send's grace is over (`SentPinsTrip.release`).
 - Deleting the note's card while its send waits is Don't send too (`FolderWrites.Callbacks.cancelHeld`). The note's file is
