@@ -2,14 +2,16 @@ import AppKit
 
 struct PinLiveComments: Equatable {
     var shown: [UUID: CommentDeliveries.Shown] = [:]
-    /// The agent an `@` in a comment on this pin tags: nil with no session the comment would go to,
+    /// The session an `@` in a comment on this pin tags: nil with none the comment would go to,
     /// where `@` is plain text.
-    var agent: AgentClient?
-    /// Whether the placeholder says what `@` does: on a draft pin with an `agent`. A shared pin's
+    var session: TagSession?
+    /// Whether the placeholder says what `@` does: on a draft pin with a `session`. A shared pin's
     /// comments go as posted.
     var offersTag = false
-    /// The agent whose turn, started by a comment on this pin, is running.
+    /// The agent whose turn, started by a comment on this pin, is running, until it answers on the pin.
     var working: AgentClient?
+    /// The comments that running turns are about, each with its agent.
+    var workingOn: [UUID: AgentClient] = [:]
 
     static func name(of client: AgentClient) -> String {
         switch client {
@@ -18,6 +20,8 @@ struct PinLiveComments: Equatable {
         case .antigravity: "Antigravity"
         }
     }
+
+    static func isWorking(_ client: AgentClient) -> String { "\(name(of: client)) is working" }
 }
 
 extension CommentDeliveries.Shown {
@@ -45,7 +49,7 @@ extension CommentDeliveries.Shown {
 }
 
 extension PinPopover {
-    /// The row under the comments while the turn a comment started runs: the agent's avatar, the
+    /// The row under the comments while the turn a comment with no tag started runs: the agent's avatar, the
     /// system's small spinner, and "Claude is working". The spinner stands still at `ui.motion` 0 and
     /// under Reduce Motion.
     static func workingRow(_ client: AgentClient, avatarSize: CGFloat, gap: CGFloat) -> NSView {
@@ -61,7 +65,7 @@ extension PinPopover {
         spinner.isIndeterminate = true
         spinner.isDisplayedWhenStopped = true
         if Settings.shared.motionScale > 0 { spinner.startAnimation(nil) }
-        let words = NSTextField(labelWithString: "\(PinLiveComments.name(of: client)) is working")
+        let words = NSTextField(labelWithString: PinLiveComments.isWorking(client))
         words.font = Settings.shared.data.ui.pinDetailFont
         words.textColor = Settings.shared.data.ui.pinDetailColor
         let row = NSStackView(views: [avatar, words, spinner])

@@ -147,7 +147,7 @@ final class AnnotationController {
             panel.onCommandKey = { [weak self] event in self?.fieldCommand(event) ?? false }
         }
         toolbar.model.onOfferChanged = { [weak self] offer in self?.offerChanged(offer) }
-        toolbar.model.onHandPickChanged = { [weak self] in self?.editor.refreshLiveComments() }
+        toolbar.model.onTagSessionChanged = { [weak self] in self?.editor.refreshLiveComments() }
         toolbar.onSend = { [weak self] destination in self?.editor.send(to: destination) }
         editor.onTool = { [weak self] tool in self?.toolbar.model.tool = tool }
         editor.pinUI.onCount = { [weak self] count in

@@ -278,7 +278,7 @@ final class EditorPinPopoverTests: XCTestCase {
     }
 
     func testEditingAnotherCommentWhilePartOfANameIsComposedPostsTheWordsAndTakesTheOtherComments() throws {
-        view.pinUI.live = { _ in PinLiveComments(agent: .claude) }
+        view.pinUI.live = { _ in PinLiveComments(session: TagSession(address: .claudeSession("a"))) }
         let popover = try openPin(comments: ["Ok"])
         try type("Ask @", in: popover)
         let editor = try XCTUnwrap(popover.field.currentEditor() as? NSTextView)

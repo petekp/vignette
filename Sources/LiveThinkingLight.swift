@@ -129,9 +129,9 @@ final class ThinkingBand: CALayer {
     private static let runUp: CGFloat = 40
     /// The longest a band on a loop may be, as a share of the loop, so a small loop still shows where
     /// the band is.
-    private static let mostOfLoop: CGFloat = 0.5
+    static let mostOfLoop: CGFloat = 0.5
     /// The band's opacity while it holds, with motion off, as a share of its brightness.
-    private static let still: CGFloat = 0.35
+    static let still: CGFloat = 0.35
 }
 
 /// The thinking light on a note: a sheen that crosses its tag a third of a beat after the band on

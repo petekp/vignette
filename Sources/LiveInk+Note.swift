@@ -27,6 +27,7 @@ extension LiveInk {
         if let note {
             if let mark, notePlace?.anchor != mark.id {
                 let byThePointer = noteHangsAtPointer
+                fieldLeavesPin()
                 hang(note, from: mark, at: first, takingKeys: takingKeys)
                 showWords(of: mark.id, in: note, keeping: byThePointer)
                 learnWindow(under: mark, for: note)
@@ -55,7 +56,7 @@ extension LiveInk {
             let byThePointer = self.noteHangsAtPointer
             // A note by the pointer with no words has nothing to ask, and only closes.
             let pointer = byThePointer ? self.notePlace.map(LiveNotePopover.pointer(hungFrom:)) : nil
-            self.stopListening()
+            self.stopListeningInField()
             self.letGoOfNotePanel()
             self.lastTarget = LiveNotePopover.Sent(target: target, at: Date())
             let session = target.session.map { (destination: $0, title: title) }
@@ -68,11 +69,13 @@ extension LiveInk {
             guard let self, let panel else { return }
             self.refreshTargets(of: panel)
         }
-        panel.onKeysLeaving = { [weak self] in self?.letGoOfKeyTap(because: "the note let go of the keys") }
+        panel.onKeysLeaving = { [weak self] in self?.giveFieldKeys(false, because: "the note let go of the keys") }
         // The list needs the pointer, which inking holds, so it ends the hold as a key does.
         panel.onTargetsOpening = { [weak self] in self?.chord?.cutShort() }
         panel.onEscape = { [weak self] in self?.escape() }
         panel.onTyped = { [weak self] in self?.typedInNote() }
+        panel.onPicked = { [weak self] in self?.pickedInNote() }
+        panel.onListShown = { [weak self] list in self?.notePlace?.anchor.map { self?.veil.takeIn(list, for: $0) } }
         note = panel
         hang(panel, from: mark, at: first, takingKeys: takingKeys)
         panel.reveal()
@@ -85,21 +88,26 @@ extension LiveInk {
     }
 
     /// Shows pin `id`'s words in the field that just came to it, and what is said goes there from now, unless
-    /// it has words already. With `keeping`, the field's own words, from by the pointer, become the pin's.
-    private func showWords(of id: Mark.ID, in panel: LiveNotePopover, keeping: Bool = false) {
-        if keeping {
+    /// it has words already. With `keeping`, the field's own words, from by the pointer, become the pin's, unless it
+    /// has words already.
+    func showWords(of id: Mark.ID, in panel: LiveNotePopover, keeping: Bool = false) {
+        let pinHasWords = pins.entry(id)?.hasWords == true
+        if keeping, !pinHasWords {
             let words = panel.content.field.stringValue
-            if typedOver { pins.type(words, on: id) } else { pins.write(words, on: id) }
+            if typedOver {
+                pins.type(words, on: id)
+            } else {
+                pins.takeSpeech(on: id)
+                pins.write(words, on: id)
+            }
         } else {
             panel.dropWaveform()
             panel.put(pins.entry(id)?.words ?? "")
-            typedOver = pins.entry(id)?.hasWords == true
+            typedOver = pinHasWords
         }
-        if let listening {
-            spokenTurns.turn(to: typedOver ? nil : id, at: turnedAt.timeIntervalSince(listening.began))
-            // What was said since the press went to the pin the field was on until now.
-            if !listening.words.isEmpty { heard(listening.words) }
-        }
+        turnSpeech(to: id, at: turnedAt)
+        // What was said since the press went to the pin the field was on until now.
+        if listenings.contains(where: { !$0.words.isEmpty }) { showHeard() }
         listen(into: panel)
         showReturn()
     }
@@ -120,6 +128,7 @@ extension LiveInk {
         place.anchor = mark?.id
         notePlace = place
         hangNote(takingKeys: takingKeys)
+        fieldHung(at: place)
     }
 
     /// Hands the note to the overlays: the one that draws the mark it hangs from, its window's or its
@@ -153,6 +162,10 @@ extension LiveInk {
 
     /// The note is no longer this one's to place: it was asked in, and hands over or fades where it is.
     func letGoOfNotePanel() {
+        if let pin = notePlace?.anchor { veil.lift(from: [pin], because: "the field closed") }
+        endListeningAfterPick()
+        returnForWords = nil
+        listenings.forEach { $0.isAfterReturn = false }
         note = nil
         notePlace = nil
         hangNote()
@@ -173,11 +186,7 @@ extension LiveInk {
         keepWords()
         let isOnPin = pins.open != nil
         let gone = pins.closeField()
-        if isInking, isOnPin, let listening {
-            spokenTurns.turn(to: nil, at: Date().timeIntervalSince(listening.began))
-        } else {
-            stopListening()
-        }
+        if isOnPin { stopListeningInField() } else { stopListening() }
         closeNote()
         drop(gone.map { [$0] } ?? [])
         closeEmpty(fade: LiveMarksLayer.removalFade)
@@ -193,6 +202,7 @@ extension LiveInk {
             note.standAside(true)
             Log.write("[live-ink] note hidden: the stack or the annotator is up")
         }
+        veil.lift(because: "the stack or the annotator is up")
         stopListening()
         guard isInking else { return }
         stopInking(because: "the stack or the annotator is up")
@@ -221,9 +231,15 @@ extension LiveInk {
 
     /// The first word was heard while the chord is held and no note is up: the note opens by the
     /// pointer, without the keys, so the words show as they are said. A menu still open waits for the
-    /// release, which closes it first.
+    /// release, which closes it first. A window not known to hold no menu, such as a tooltip that came up during
+    /// the hold, is looked at again, so the next words can open the note.
     func showNoteOnTheVoice() {
-        guard note == nil, pins.open == nil, isInking, listening != nil, releaseWatch == nil, LiveMenus.open().isEmpty else { return }
+        guard note == nil, pins.open == nil, isInking, isListening, releaseWatch == nil else { return }
+        let mayBeMenus = LiveMenus.awaited(LiveMenus.windowsOverApps(), withoutMenu: menuLook?.withoutMenu ?? [], over: [])
+        guard mayBeMenus.isEmpty else {
+            menuLook = LiveMenus.Look()
+            return
+        }
         showNote(takingKeys: false)
     }
 

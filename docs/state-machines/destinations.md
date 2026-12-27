@@ -19,7 +19,7 @@ Asks each agent connection for its sessions.
 | source not in `asking` | `ask` without id | `asking[source]` set | runs the job |
 | source in `asking` | `ask` without id | callback appended | joins the running job |
 | any | `ask` with ids (sessions read by id, `readByID`) | — | own job, not joined, not kept |
-| job answers | main-thread answer | `kept[source]` set when `keepsList` even if the list is empty ([toolbar-2](plausible-findings-run-to-toolbar.md#toolbar-2)); `asking[source]` cleared | all waiters called; `answers.lists`, `fresh`, `herdr` set; `deliver()` sends `complete` (every client has a list) and `fresh` (every list is fresh) |
+| job answers | main-thread answer | `kept[source]` set when `keepsList` even if the list is empty; `asking[source]` cleared | all waiters called; `answers.lists`, `fresh`, `herdr` set; `deliver()` sends `complete` (every client has a list) and `fresh` (every list is fresh) |
 
 **Invariants**
 
@@ -132,7 +132,7 @@ Lists Codex threads and queues a line to one. Both are linear.
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | discover | no binary | `[]` | — |
-| discover | `converse` fails (no process, timeout, parse) | `[]`, the same as "no threads" ([toolbar-2](plausible-findings-run-to-toolbar.md#toolbar-2)) | — |
+| discover | `converse` fails (no process, timeout, parse) | `[]`, the same as "no threads" | — |
 | discover | `converse` answers | threads | with ids, appends each read thread that is absent, in the order of the ids |
 | submit | no binary | `noAgent` | — |
 | submit | `watchingTurn` | — | reads the rollout through another app-server first |
@@ -165,7 +165,7 @@ Runs one `codex app-server` process per call and reads its answers.
 **Invariants**
 
 - No path leaves the process running after `run()` returns without `terminate()` and a stdin close. Checked by: `testAConversationReturnsWhenItsAnswersHaveArrivedAndNotBefore`.
-- A partial conversation yields partial data. A timeout and an empty store both give no threads ([toolbar-2](plausible-findings-run-to-toolbar.md#toolbar-2)). Checked by: nothing.
+- A partial conversation yields partial data. A timeout and an empty store both give no threads. Checked by: nothing.
 
 **Late and concurrent answers**
 
@@ -212,4 +212,4 @@ Plays a send notice's states on a card in order. The notice's own state comes fr
 
 **Invariants**
 
-- The card shows the notice's states in order. Checked by: nothing. Steps queued by an earlier change are not cancelled ([toolbar-5](plausible-findings-run-to-toolbar.md#toolbar-5)).
+- The card shows the notice's states in order. Checked by: nothing. Steps queued by an earlier change are not cancelled.

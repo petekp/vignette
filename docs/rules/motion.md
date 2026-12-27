@@ -19,6 +19,8 @@ How every animation moves, and where a display link comes from.
   field growing or losing a line, which eases out on whole points (`PinPopoverColumn`,
   `docs/rules/pin-popover.md`), the menu bar intro, the menu bar icon's crossfade (`setIcon`), and
   the card slide-in's eased choices for `ui.slideInCurve` (`Anim.swiftUI`).
+  The light in a comment's tag (`TagLight`) arrives and leaves on springs, and between them moves at a steady speed
+  that `ui.motion` does not scale. At 0, and with Reduce Motion, it fades to one even level instead of moving.
   A fade that moves nothing may keep its duration under Reduce Motion, as Apple's guidance gives a
   crossfade in place of motion: it scales by `Settings.fadeScale`, which `ui.motion` still sets and
   Reduce Motion leaves alone. A deleted card fades out that way, whose picture otherwise peels off (`docs/rules/peel.md`).

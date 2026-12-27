@@ -60,8 +60,8 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 - A removed mark loses its roles and its finish; asks under way are unchanged. Checked by: `testAnErasedMarkLosesItsRolesAndItsFinish`.
 - Overlapping finish timers: the first ends the marks. Checked by: `testAnOverlappingFinishIsEndedByTheFirstTimer`, `testAFinishAfterAClearDoesNothing`.
 - Ids strictly increase. Checked by: `testRandomSequencesKeepTheInvariants`.
-- Every ask ends by answer, failure, stop or clear. Checked by: `LiveResponderTests.testAnAskUnderWayWhenTheSignInGoesFailsOnce` for the sign-out (**fixed**, [asks-1](findings.md#asks-1)). The test model drops a responder-held ask only on `clear` (`LiveAsksTests.testRandomSequencesKeepTheInvariants`), so it assumes the responder drops one no other way.
-- Removing the reply mark of an ask under way: the ask keeps `say`, and the next `replyCame` draws it again. Checked by: nothing ([asks-6](plausible-findings-requests-to-live-ink.md#asks-6)).
+- Every ask ends by answer, failure, stop or clear. Checked by: `LiveResponderTests.testAnAskUnderWayWhenTheSignInGoesFailsOnce` for the sign-out. The test model drops a responder-held ask only on `clear` (`LiveAsksTests.testRandomSequencesKeepTheInvariants`), so it assumes the responder drops one no other way.
+- Removing the reply mark of an ask under way: the ask keeps `say`, and the next `replyCame` draws it again. Checked by: nothing.
 
 **Late and concurrent answers**
 
@@ -95,13 +95,13 @@ Runs the effects `LiveAsks` returns and keeps per-ask tables that must agree wit
 | `waiting` | effect `send(id)` | `asking` | `sendHeld` calls `responders.ask`; a failure calls `failed` |
 | `asking` | effect `interrupt` | — | `responders.cancel()` (all agents) |
 | marks settled | effect `finish(ids)` | — | `finish`: `showMarks`, then `asyncAfter(finishDuration)` sends `.finished` |
-| step answer showing | click on the step's target | next step after 0.35 s | the advance closure removes the done marks and draws the next step. A second click inside the pause skips a step, and Esc or × inside it still draws the next step ([asks-2](plausible-findings-requests-to-live-ink.md#asks-2)) |
+| step answer showing | click on the step's target | next step after 0.35 s | the advance closure removes the done marks and draws the next step. A second click inside the pause skips a step, and Esc or × inside it still draws the next step |
 
 **Invariants**
 
 - Every ask that leaves the list releases `held`, `answerers`, `handing`, `handingTo`, ×, buttons and its tour (`release`). Checked by: reducer-level `ended` ordering only.
 - After `.send(id)`, `held[id]` and `answerers[id]` exist. A miss would leave the ask `asking` forever. Checked by: nothing.
-- The step advance closure runs while the clicked step's mark is still the answer's, whether or not its tour is still held. Checked by: nothing ([asks-2](plausible-findings-requests-to-live-ink.md#asks-2)).
+- The step advance closure runs while the clicked step's mark is still the answer's, whether or not its tour is still held. Checked by: nothing.
 
 **Late and concurrent answers**
 
@@ -150,13 +150,13 @@ Valid combinations: `asking` implies `current != nil` or `interrupting`; `curren
 | `interrupting` | `askTimer` 3 s | — | `interruptUnanswered`: `stop()`, then `ask(pending)` again |
 | any | `idleTimer` | `stopped` | `stop()` only if no `current` or `pending` |
 | any | `stop()` | `stopped`; `failed` stays `failed` | `shutDown(nil, …)`: `current` and `pending` dropped with no answer and no failure |
-| any | `stop(failingAsks: true)` | `stopped` | `current` and `pending` each fail with the driver's `couldNotAnswer` (**fixed**, [asks-1](findings.md#asks-1)) |
+| any | `stop(failingAsks: true)` | `stopped` | `current` and `pending` each fail with the driver's `couldNotAnswer` |
 | any | `restart(whenIdle:)` | — | sets `restartDue`; acts when `current == nil`, not `interrupting`, not `starting`: `shutDown(nil, .stopped)` then `ask(pending)` |
 
 **Invariants**
 
 - One ask at a time (`LiveResponder.swift`). Holds only because `LiveAsks.sendNext` sends one; `ask` itself overwrites `pending`. Checked by: nothing here; `LiveAsks` random test covers the sender.
-- A `stop()` gives the ask under way or pending no answer and no failure. That is right for `endConversation`, which clears `LiveAsks` first, and for the idle stop and the conversation limit, which hold no ask. The sign-out, which tells `LiveAsks` nothing, stops with `failingAsks` (**fixed**, [asks-1](findings.md#asks-1)). Checked by: `LiveResponderTests.testAnAskUnderWayWhenTheSignInGoesFailsOnce`.
+- A `stop()` gives the ask under way or pending no answer and no failure. That is right for `endConversation`, which clears `LiveAsks` first, and for the idle stop and the conversation limit, which hold no ask. The sign-out, which tells `LiveAsks` nothing, stops with `failingAsks`. Checked by: `LiveResponderTests.testAnAskUnderWayWhenTheSignInGoesFailsOnce`.
 - A command found after a stop starts nothing. Checked by: the guard `start == starts, running`.
 - A driver reports nothing after its own stop. Checked by: `ClaudeDriver.stop` setting `report = nil`; `JSONLinesProcess.stop` clearing `relay.onLine` and `relay.onEnd`; `CodexDriver.stop` dropping `run`, whose callbacks are weak.
 

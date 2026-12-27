@@ -26,8 +26,8 @@ final class ClearedRequestFoldersTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: submissions.path))
     }
 
-    func testAClearedRequestLosesItsImageAndItsPinsWordsButKeepsItsTicket() throws {
-        for name in ["image.png", "pins.json", "ticket.json"] { try Data("x".utf8).write(to: folder.appendingPathComponent(name)) }
+    func testAClearedRequestLosesItsImagesAndItsPinsWordsButKeepsItsTicket() throws {
+        for name in ["image.png", "base.png", "pins.json", "ticket.json"] { try Data("x".utf8).write(to: folder.appendingPathComponent(name)) }
         var folders = ClearedRequestFolders(root: root)
 
         folders.removePayloads(of: "request", now: later)

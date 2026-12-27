@@ -79,7 +79,6 @@ struct LiveInkSetupFooter: View {
                 if drawsNote { Color.clear.frame(height: rooms.note).screenSpot(SetupInkGuide.noteRoom, in: spots) }
             }
             .padding(.top, keepsLabelRoom ? rooms.label : Self.gap)
-            .onAppear { status.look() }
         }
     }
 }

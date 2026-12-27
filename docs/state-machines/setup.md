@@ -39,14 +39,14 @@ A test launch asks only when the file says `unasked`. Setting the file back to `
 | window up, `introducing` | `windowShouldClose` | unchanged | returns false: a second close during the intro is ignored |
 | window up | `windowShouldClose`, menu bar icon visible | `introducing = true` | returns false; `MenuBarIntro.play` closes the window later |
 | window up | `windowShouldClose`, no icon | closes | `introduceMenuBar` returned false |
-| window up | `windowWillClose` | `model = nil`, `window = nil` next turn | `inkPlayer.stop()`, `record` |
+| window up | `windowWillClose` | `model = nil`, `window = nil` next turn | `inkPlayer.stop()`, `applyLiveInkChoice()`, `record` |
 | closed | `granted()` or `folderAnswered(_)` from `SetupModel.look` | — | log line only; `comeBack` guards `model != nil` |
 
 `record(_:)`, per close:
 
 - `quitting`: logs `[setup] quit before it was done` and writes nothing. `setup` stays `unasked`, so the next launch asks again.
-- Otherwise: `askFolder()` if the last look saw `.ask`. One `settings.update` runs `SetupModel.record`: it writes `setup = done`, records live ink's offer if its page was reached (`liveInkOffered = true`, and `liveInkOfferedOnThisMac` in this Mac's defaults, through `ThisMac.recordLiveInkOffer`), and writes `launchAtLogin` only if the switch moved. Then `setupDoneOnThisMac = true` and `returnsToLiveInkSetup = false`. ([setup-2](plausible-findings-requests-to-live-ink.md#setup-2))
-- If the agents page was reached (`sawAgents`): install the chosen agents that are not installed (`installAgentPlugin(roots)`), apply `ClaudeReadRule` if Claude's plugin is already in, and write `agentSkill = off`. The install is only queued; nothing waits for it. ([setup-4](plausible-findings-requests-to-live-ink.md#setup-4)) If the page was not reached, `agentSkill` stays `unasked` and the next launch makes the offer in Settings (`AppDelegate.swift`).
+- Otherwise: `askFolder()` if the last look saw `.ask`. One `settings.update` runs `SetupModel.record`: it writes `setup = done`, records live ink's offer if its page was reached (`liveInkOffered = true`, and `liveInkOfferedOnThisMac` in this Mac's defaults, through `ThisMac.recordLiveInkOffer`), and writes `launchAtLogin` only if the switch moved. Then `setupDoneOnThisMac = true` and `returnsToLiveInkSetup = false`.
+- If the agents page was reached (`sawAgents`): install the chosen agents that are not installed (`installAgentPlugin(roots)`), apply `ClaudeReadRule` if Claude's plugin is already in, and write `agentSkill = off`. The install is only queued; nothing waits for it. If the page was not reached, `agentSkill` stays `unasked` and the next launch makes the offer in Settings (`AppDelegate.swift`).
 - `applyLoginItem()` (defers while the intro plays), then `FocusReturn.restore` next turn.
 
 What a normal close leaves, by the page the window was on:
@@ -57,7 +57,7 @@ What a normal close leaves, by the page the window was on:
 | liveInk, liveInkSetup | done | true | `unasked` unless the agents page was visited | none |
 | agents | done | true if visited | `off` | chosen agents not yet installed |
 
-On a quit, none of this is written. `liveInk` was already written when Use Live Ink or Not Now was pressed (`SetupWindow.swift`, `SetupModel.useLiveInk`). ([setup-16](plausible-findings-requests-to-live-ink.md#setup-16))
+On a quit, none of this is written. `liveInk` is written all the same: `windowWillClose` applies an answer still waiting for its slide (`SetupModel.applyLiveInkChoice`).
 
 **Invariants**
 
@@ -84,17 +84,19 @@ The pages of setup and the flags that decide what `record` writes. The window's 
 - `usesLiveInk`: Use Live Ink was pressed. It brings in `liveInkSetup`.
 - `seen: SetupConditions`, the last look. `agents`, refreshed only on `callbacks.changes`. `chosen: Set<URL>`, the agent switches.
 - Flags for `record`: `sawLiveInk`, `sawAgents`, `launchAtLogin` against `launchAtLoginAtOpen`.
-- `forward` only sets the slide direction.
+- `forward` only sets the slide direction. It, `page` and `usesLiveInk` are not published. `turned` tells `SetupView`, the window's content, that the page changed.
+- `liveInkChoice`: the live ink page's answer until it is written, and `stillAt`, when the last slide ends. `whenStill` runs its work then, or later if another slide began.
+- `SetupPager` holds a view for every page the scope can have. `SetupHost.isUp` is true for the page setup is on alone, which takes presses and key equivalents and which VoiceOver sees. `SetupPageState.isShown` is true for a page sliding out too: `whileShown` starts what a page runs as it comes in, and stops it once the page is out and nothing slides, when the window closes, or with motion off at once.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| welcome | Continue, folder `.ask` with a protected area | shortcut | `askFolder()` first |
-| shortcut | Continue | liveInk | `sawLiveInk = true`, `responders.look()` |
-| liveInk | Use Live Ink | liveInkSetup | `usesLiveInk = true`; `choseLiveInk(true)` writes `liveInk = true` now |
-| liveInk | Not Now, not last page | agents | `usesLiveInk = false`; `liveInk = false` written now |
-| liveInk | Not Now, last page (no agents, or scope `.liveInk`) | window closes | `done()` |
+| welcome | Continue, folder `.ask` with a protected area | shortcut | `askFolder()` once the page has slid in, if the folder is still `.ask` |
+| shortcut | Continue | liveInk | `sawLiveInk = true`; `responders.look()` once the page has slid in |
+| liveInk | Use Live Ink | liveInkSetup | `usesLiveInk = true`; `choseLiveInk(true)` writes `liveInk = true` once the page has slid in, or as the window closes |
+| liveInk | Not Now, not last page | agents | `usesLiveInk = false`; `liveInk = false` written once the page has slid in, or as the window closes |
+| liveInk | Not Now, last page (no agents, or scope `.liveInk`) | window closes | `liveInk = false` written, `done()` |
 | liveInkSetup | Continue | agents, or close | `sawAgents = true` on reaching agents |
 | agents | Done | close | `done()` |
 | any | Back | previous page | — |
@@ -131,7 +133,7 @@ A value type that picks the line the shortcut page's picture says as the person 
 | first hold | `hold(rowReady:)` | `counted.step = 0` | — |
 | later holds | `hold(rowReady:)` | moves on only while `rowReady && line != nil` | — |
 | any | `reveal()` (editor closed, or one turn after a hold with no editor open) | `shown` = `counted` | at the bye line, a 1.2 s timer calls `moveOn` if `saysBye` and `rowReady()` still hold |
-| any | `leftPage()` | "Bye." turns back into the greeting | — |
+| any | `leftPage()` (the shortcut page has slid out, or is come back to) | "Bye." turns back into the greeting | — |
 | any | `shortcutChanged()` (`SetupWindow.swift`) | `proven` cleared in `counted` and `shown`; `step` and `holds` stay | — |
 
 **Invariants**
@@ -150,7 +152,7 @@ The live ink page's scripted demo and the pointer that retires marks. The setup 
 
 **States**
 
-- `SetupInkPlayer`: `played`, `next` (index into `SetupInkDemo.steps`), `writing`, `loopPen`, `loop`, `note`, `wait: NoteCardWait`, `stage.isRunning`. It plays once per window; a second `play()` calls `rest()`. `stop()` (from `windowWillClose` at `SetupWindow.swift`, and when the page is left) clears everything and sets `next = steps.count`.
+- `SetupInkPlayer`: `played`, `next` (index into `SetupInkDemo.steps`), `writing`, `loopPen`, `loop`, `note`, `wait: NoteCardWait`, `stage.isRunning`. It plays once per window; a second `play()` calls `rest()`. `isUp` is true while setup is on the page: the note is a window of its own, so it goes as the page starts to slide out, and none opens after. `stop()` (from `windowWillClose` at `SetupWindow.swift`, and from `leave()`) clears everything and sets `next = steps.count`. `leave()`, once the page has slid out, stops the demo, then writes the title and holds it as drawn, and `letTitleMove()` lets go of it once the page has slid back in.
 - `SetupInkGuide`: `pointing`, `aimedAt`, `agent`, `shown`, `leaving`. `point(at:)` retires old marks with a timer that removes only the ids it captured. `leave()` clears all.
 
 **Transitions**
@@ -159,7 +161,10 @@ The live ink page's scripted demo and the pointer that retires marks. The setup 
 |---|---|---|---|
 | not played | `play()` | playing | steps run in order |
 | played | `play()` | — | `rest()` |
+| playing | `isUp = false` | playing | the note goes, and the steps run on without it |
 | playing | `stop()` | `next = steps.count` | all state cleared |
+| playing, played | `leave()` | `next = steps.count`, title held | `stop()`, then `rest()` if the window is still up, so the title is there when the page comes back |
+| title held | `letTitleMove()` | title drifts | the ink clock wakes |
 
 **Invariants**
 
@@ -191,8 +196,8 @@ There is no enum. The phases are idle (`finished == nil`), capturing (up to 0.25
 | idle | `play`, picture ok | flying | panel up, `window.hasShadow = false` at +0.02 s, `close()` at +0.05 s |
 | flying | arrival | popover | panel out, popover at +0.12 times the motion scale |
 | popover | timeout, click on the icon, or `.hotKeyFired` | idle | `dismiss`: `closePopover`, then `finished()` |
-| capturing, flying or popover | `play` again | restarts | `dismiss()` runs the first intro's `finished`; the first intro's deferred closures still run against the second ([setup-7](plausible-findings-requests-to-live-ink.md#setup-7)) |
-| flying | icon hidden by `settingsChanged` | unchanged | the popover still shows on the kept `button` ([setup-11](plausible-findings-requests-to-live-ink.md#setup-11)) |
+| capturing, flying or popover | `play` again | restarts | `dismiss()` runs the first intro's `finished`; the first intro's deferred closures still run against the second |
+| flying | icon hidden by `settingsChanged` | unchanged | the popover still shows on the kept `button` |
 
 While an intro plays, `AppDelegate.applyLoginItem` (`AppDelegate.swift`) sets `loginItemAfterIntro`. The intro's `finished` clears it and calls `applyLoginItem()` again. A quit before then drops nothing: every later launch applies the setting.
 
@@ -202,10 +207,10 @@ While an intro plays, `AppDelegate.applyLoginItem` (`AppDelegate.swift`) sets `l
 
 **Late and concurrent answers**
 
-- A second `play` while one is up calls `dismiss()` and orders out the old panel, guard at `MenuBarIntro.swift`. The first intro's closures are not cancelled. ([setup-7](plausible-findings-requests-to-live-ink.md#setup-7))
+- A second `play` while one is up calls `dismiss()` and orders out the old panel, guard at `MenuBarIntro.swift`. The first intro's closures are not cancelled.
 - The capture races its 250 ms limit through `Gate`, guard.
 - The popover timer, monitors and shortcut observer are removed together in `closePopover`.
-- `canSee` is checked once, when setup closes (`AppDelegate.swift`). ([setup-11](plausible-findings-requests-to-live-ink.md#setup-11))
+- `canSee` is checked once, when setup closes (`AppDelegate.swift`).
 
 ### Accessibility.request (implicit)
 
@@ -221,8 +226,8 @@ Raises macOS's Accessibility alert from a button press and brings the asking win
 |---|---|---|---|
 | alert up | `request` | unchanged | `bringForward(alert)`, no new Task |
 | no alert yet | `request` | Task started | `trusted(prompt: true)`; waits up to 1.5 s for the alert; if it came, waits until it is gone; else opens the pane |
-| alert already up but not yet seen | `request` | second Task | a second prompt and Task start ([setup-5](plausible-findings-requests-to-live-ink.md#setup-5)) |
-| already trusted | `request` | Task started | no alert appears, the wait times out, and System Settings opens ([setup-6](plausible-findings-requests-to-live-ink.md#setup-6)) |
+| alert already up but not yet seen | `request` | second Task | a second prompt and Task start |
+| already trusted | `request` | Task started | no alert appears, the wait times out, and System Settings opens |
 | Task, after alert or pane | System Settings in front | waits | polls every 250 ms for trust or System Settings quitting |
 | Task end | not trusted and `asking` visible | — | `makeKeyAndOrderFront` on the asking window |
 
@@ -230,8 +235,8 @@ A grant is left to each window's own poll: `SetupModel.look` 0.5 s, `SettingsVie
 
 **Invariants**
 
-- One alert at a time. Checked by: the guard at `SettingsWindow.swift`, which only sees an alert already on screen ([setup-5](plausible-findings-requests-to-live-ink.md#setup-5)).
-- No pane opens for a permission already granted. Checked by: nothing (`ScreenRecording.request` has this guard at `ScreenRecording.swift`; this one does not) ([setup-6](plausible-findings-requests-to-live-ink.md#setup-6)).
+- One alert at a time. Checked by: the guard at `SettingsWindow.swift`, which only sees an alert already on screen.
+- No pane opens for a permission already granted. Checked by: nothing (`ScreenRecording.request` has this guard at `ScreenRecording.swift`; this one does not).
 
 **Late and concurrent answers**
 
@@ -241,7 +246,7 @@ A grant is left to each window's own poll: `SetupModel.look` 0.5 s, `SettingsVie
 
 ### ShortcutRecorderView (implicit)
 
-Owner: `SettingsWindow.swift`. Tests: none.
+Owner: `SettingsShortcutRecorder.swift`. Tests: none.
 
 The control that records a key combination for the shortcut. Mouse, key and window events drive it.
 

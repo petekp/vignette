@@ -154,7 +154,7 @@ final class EditorView: NSView {
         CATransaction.setDisableActions(true)
         self.picture.open(image, pixels: drawing.pixels)
         CATransaction.commit()
-        pinUI.pins.backdrop = image.flatMap { LivePacket.Luminance($0, frame: drawing.pixels.bounds) }
+        pinUI.pins.backdrop = Thumbnailer.luminance(under: drawing, in: image)
         placedPicture = picture
         handle(.open(drawing, style: style, metrics: metrics, markStyle: markStyle, selectsNewest: selectsNewest, message: message, history: history))
         dropLingering()
@@ -192,7 +192,7 @@ final class EditorView: NSView {
         CATransaction.setDisableActions(true)
         picture.setImage(image)
         CATransaction.commit()
-        pinUI.pins.backdrop = LivePacket.Luminance(image, frame: core.drawing.pixels.bounds)
+        pinUI.pins.backdrop = Thumbnailer.luminance(under: core.drawing, in: image)
         refresh()
     }
 
@@ -338,9 +338,8 @@ final class EditorView: NSView {
         guard core.drawing.pixels.width > 0, zoom > 0 else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let transform = toView
         let geometry = core.geometry
-        picture.layer.setAffineTransform(transform)
+        picture.place(toView, in: bounds, scale: backingScale)
         picture.show(core.drawing, typing: core.typing?.id, covered: lingering?.id, hiding: settling == nil ? nil : lingering?.id,
                      geometry: geometry, resolution: resolution, gesture: core.gesture != nil)
         showOverlay()

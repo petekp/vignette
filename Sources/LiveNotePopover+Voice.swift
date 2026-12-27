@@ -9,10 +9,17 @@ extension LiveNotePopover {
         voice.hear(words)
     }
 
+    /// No words typed or heard.
+    var isEmpty: Bool { content.field.stringValue.allSatisfy(\.isWhitespace) }
+
+    /// It has the keys and no words, and no `@` lists sessions, so what is said can fill it.
+    var waitsForWords: Bool { hasKeys && canSearchFromMessage && search.open == nil && isEmpty }
+
     /// Live ink is listening into the empty note: the waveform stands where the words will go, and the
-    /// prompt fades for it.
+    /// prompt fades for it. One still folding away from the listening before goes.
     func startListening() {
-        guard voice == nil, !sent, !closing, isEmpty else { return }
+        guard voice?.listening != true, !sent, !closing, isEmpty else { return }
+        dropVoice()
         let voice = NoteVoice(content: content)
         voice.onResize = { [weak self] in self?.refit() }
         voice.onDone = { [weak self, weak voice] in
@@ -47,7 +54,9 @@ extension LiveNotePopover {
     /// Puts `words` in the field, the caret after them.
     func put(_ words: String) {
         guard !sent, !closing else { return }
-        content.field.stringValue = words
+        search.end()
+        messageNumber += 1
+        replaceWords(with: words)
         caret = nil
         (content.field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: (words as NSString).length, length: 0))
         refit()

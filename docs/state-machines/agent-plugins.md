@@ -15,7 +15,7 @@ Installs, updates and removes the Vignette plugin in Claude Code, Codex and Anti
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | plugin not on, legacy skill folder present, agent folder not recorded | `launch` (`startAgentPlugin`, `AppDelegate.swift`, once setup is asked) | on | installs the plugin; the folder is recorded in `LegacySkillMigrations`, then removed |
-| plugin not on, legacy skill is a link, folder not recorded | `launch` | on | installs the plugin and records the folder; the link stays ([setup-1](findings.md#setup-1), [issue 12](issues.md#issue-12)) |
+| plugin not on, legacy skill is a link, folder not recorded | `launch` | on | installs the plugin and records the folder; the link stays |
 | plugin not on, legacy skill present (folder or link), agent folder recorded | `launch` | — | — (the switch's off holds) |
 | plugin on, legacy skill present | `launch`, or `install(into:)` succeeding | on | records the folder and removes an old skill folder; a link stays (`retireLegacySkill`) |
 | plugin not on, no legacy skill | `launch` | — | — |
@@ -29,8 +29,8 @@ Installs, updates and removes the Vignette plugin in Claude Code, Codex and Anti
 - A launch never removes the plugin, and installs only where the skill from before the plugin is. Checked by: `testLaunchInstallsNothingWhereNothingWas`, `testLaunchMigratesTheOldSkillAndUpdatesOlderPlugins`. A link counts as that skill.
 - A test launch never reads or changes the person's `.claude`, `.codex`, `.gemini` or `.agents`, and the `.agents` skill goes only with the Codex folder the environment names. Checked by: `testATestLaunch…` and `testAnInstall…`.
 - A test launch stages its marketplace and lists inboxes only under its own data folder (`Launch.dataHome`), never the person's own app's Application Support, whatever its bundle id. Checked by: `IdentityTests.testATestLaunch…`.
-- A launch installs for the old skill at most once per agent folder, so the switch's off holds. Checked by: `testALaunchLeavesThePluginOffAfterTheSwitchTurnedItOffWhereTheOldSkillIsALink`, `testALaunchThatFindsThePluginBesideALinkedSkillLeavesItOffOnceTheSwitchTurnsItOff` ([setup-1](findings.md#setup-1)).
-- An install started by setup finishes before the app quits. Checked by: nothing; `applicationWillTerminate` (`AppDelegate+Quit.swift`) does not wait for this queue ([setup-4](plausible-findings-requests-to-live-ink.md#setup-4)).
+- A launch installs for the old skill at most once per agent folder, so the switch's off holds. Checked by: `testALaunchLeavesThePluginOffAfterTheSwitchTurnedItOffWhereTheOldSkillIsALink`, `testALaunchThatFindsThePluginBesideALinkedSkillLeavesItOffOnceTheSwitchTurnsItOff`.
+- An install started by setup finishes before the app quits. Checked by: nothing; `applicationWillTerminate` (`AppDelegate+Quit.swift`) does not wait for this queue.
 - `ClaudeReadRule.set` does not lose a concurrent write to Claude's `settings.json`. Checked by: nothing; it reads and rewrites without a lock.
 
 **Late and concurrent answers**
@@ -62,7 +62,7 @@ A test launch stays in "not started", so `path(...)` never waits.
 
 **Invariants**
 
-- A tool the login shell finds late is not reported missing. Checked by: nothing; a timeout signals the baton with `fromShell` empty, so a waiter returns nothing and `PluginHost.steps` returns `.noTool` (`AgentPluginHost.swift`) ([setup-12](plausible-findings-requests-to-live-ink.md#setup-12)).
+- A tool the login shell finds late is not reported missing. Checked by: nothing; a timeout signals the baton with `fromShell` empty, so a waiter returns nothing and `PluginHost.steps` returns `.noTool` (`AgentPluginHost.swift`).
 
 **Late and concurrent answers**
 

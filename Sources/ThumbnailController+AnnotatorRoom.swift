@@ -5,7 +5,8 @@ import SwiftUI
 
 extension ThumbnailController {
     func targetFrame(for card: Card) -> NSRect {
-        layout.annotationFrame(for: card.pointSize, visibleFrame: annotatorRoom(for: card), below: annotatorBelow()) { [annotatorAbove] in
+        layout.annotationFrame(for: card.pointSize, visibleFrame: annotatorRoom(for: card), pixelScale: screen.backingScaleFactor,
+                               below: annotatorBelow()) { [annotatorAbove] in
             annotatorAbove(card.shot, $0)
         }
     }

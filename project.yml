@@ -35,6 +35,11 @@ targets:
       - path: Resources/vignette.icon
         type: file
         buildPhase: resources
+      # The mark's one outline, which the Settings window's masthead draws.
+      - path: Resources/vignette.icon/Assets/favicon.svg
+        buildPhase: resources
+        # Grouped with its folders, the path resolves inside the .icon document's own entry and fails.
+        createIntermediateGroups: false
       # The status item image: the logomark as a template PNG pair, so macOS tints it for the bar.
       - path: Resources/MenuBarIcon.png
         buildPhase: resources
@@ -140,7 +145,7 @@ targets:
     sources:
       - path: Tests
       - path: Sources
-        excludes: [AppDelegate.swift, AppDelegate+Annotator.swift, AppDelegate+CaptureApps.swift, AppDelegate+Copy.swift, AppDelegate+Drawings.swift, AppDelegate+Listing.swift, AppDelegate+Quit.swift, AppDelegate+LiveInkOffer.swift, AppDelegate+LiveInkSessions.swift, AppDelegate+Send.swift, AppDelegate+Show.swift, AppDelegate+Stitch.swift, AppDelegate+UndoTimeline.swift, AppDelegate+StatusIcon.swift, AppDelegate+Blockers.swift, AppDelegate+Comments.swift, AppDelegate+CommentDelivery.swift, AppDelegate+Connections.swift, AppDelegate+CommandLine.swift, Updater.swift]
+        excludes: [AppDelegate.swift, AppDelegate+Annotator.swift, AppDelegate+CaptureApps.swift, AppDelegate+Copy.swift, AppDelegate+Drawings.swift, AppDelegate+Listing.swift, AppDelegate+Quit.swift, AppDelegate+LiveInkOffer.swift, AppDelegate+LiveInkSessions.swift, AppDelegate+Send.swift, AppDelegate+Show.swift, AppDelegate+Stitch.swift, AppDelegate+UndoTimeline.swift, AppDelegate+StatusIcon.swift, AppDelegate+Blockers.swift, AppDelegate+Comments.swift, AppDelegate+CommentDelivery.swift, AppDelegate+Connections.swift, AppDelegate+CommandLine.swift, AppDelegate+Updates.swift, Updater.swift]
     settings:
       base:
         SWIFT_VERSION: "5.10"

@@ -32,7 +32,7 @@ final class AppleTranscriber: Transcriber, @unchecked Sendable {
         lock.withLock { request?.nativeAudioFormat } ?? SFSpeechAudioBufferRecognitionRequest().nativeAudioFormat
     }
 
-    func begin() throws {
+    func prepare() throws {
         // Without an on-device model the request would go to Apple's servers, which speech input
         // never does.
         guard recognizer.supportsOnDeviceRecognition else {
@@ -41,6 +41,9 @@ final class AppleTranscriber: Transcriber, @unchecked Sendable {
         guard recognizer.isAvailable else {
             throw TranscriberFailure(reason: "Speech recognition isn't available right now.", detail: "recognizer unavailable")
         }
+    }
+
+    func begin() {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
@@ -78,7 +81,7 @@ final class AppleTranscriber: Transcriber, @unchecked Sendable {
                 return nil
             }
             if let done { continuation.resume(returning: done) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in self?.answer(timedOut: true) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in self?.giveUp() }
         }
         lock.withLock { task = nil }
         return words
@@ -90,7 +93,15 @@ final class AppleTranscriber: Transcriber, @unchecked Sendable {
             return self.task
         }
         task?.cancel()
-        answer(timedOut: true)
+        answer()
+    }
+
+    /// The final words are late. The recognition is cancelled, so the next one does not start beside it.
+    private func giveUp() {
+        let kept = lock.withLock { waiting == nil || final != nil ? nil : latest.count }
+        guard let kept else { return }
+        Log.write("[speech] \(name) final words late, kept \(kept) partial")
+        cancel()
     }
 
     private func received(_ result: SFSpeechRecognitionResult?, error: Error?) {
@@ -104,23 +115,22 @@ final class AppleTranscriber: Transcriber, @unchecked Sendable {
                 return self.handler
             }
             if let handler { DispatchQueue.main.async { MainActor.assumeIsolated { handler(words) } } }
-            if result.isFinal { answer(timedOut: false) }
+            if result.isFinal { answer() }
         }
         if let error {
             // "No speech detected" ends a request that heard nothing; it is not a failure.
             Log.write("[speech] \(name) ended: \((error as NSError).domain) \((error as NSError).code)")
-            answer(timedOut: false)
+            lock.withLock { final = final ?? latest }
+            answer()
         }
     }
 
     /// Answers a waiting `finish` with the final words, or the latest ones when there are none.
-    private func answer(timedOut: Bool) {
+    private func answer() {
         let (waiting, words) = lock.withLock { () -> (CheckedContinuation<[SpokenWord], Never>?, [SpokenWord]) in
             defer { self.waiting = nil }
             return (self.waiting, final ?? latest)
         }
-        guard let waiting else { return }
-        if timedOut, lock.withLock({ final == nil }) { Log.write("[speech] \(name) final words late, kept \(words.count) partial") }
-        waiting.resume(returning: words)
+        waiting?.resume(returning: words)
     }
 }

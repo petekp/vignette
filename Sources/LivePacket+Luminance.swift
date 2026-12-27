@@ -39,6 +39,13 @@ extension LivePacket {
             return moved
         }
 
+        /// The same picture filling `frame`.
+        func filling(_ frame: CGRect) -> Luminance {
+            var filling = self
+            filling.frame = frame
+            return filling
+        }
+
         /// The luminance, 0 to 1, of the cell under `point`, in global top-left points, or nil when
         /// it is outside the capture.
         func value(at point: CGPoint) -> CGFloat? {

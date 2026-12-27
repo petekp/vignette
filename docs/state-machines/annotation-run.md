@@ -4,7 +4,7 @@ The annotation run decides which image is in the annotator (the editor window), 
 
 ### AnnotatorTransition (explicit)
 
-Owner: `AnnotatorTransition.swift`, held privately by `AnnotationRun.transition` (`AnnotationRun.swift`). Tests: `AnnotatorTransitionTests.testRandomSequencesKeepTheInvariants`, `AnnotatorTransitionTests.testRequestingTheImageParkingForASwapOpensItAgainAfterThePark`, `AnnotatorTransitionTests.testRemovingTheFileParkingForASwapHidesItAndOpensNothing` ([issue 8](issues.md#issue-8)).
+Owner: `AnnotatorTransition.swift`, held privately by `AnnotationRun.transition` (`AnnotationRun.swift`). Tests: `AnnotatorTransitionTests.testRandomSequencesKeepTheInvariants`, `AnnotatorTransitionTests.testRequestingTheImageParkingForASwapOpensItAgainAfterThePark`, `AnnotatorTransitionTests.testRemovingTheFileParkingForASwapHidesItAndOpensNothing`.
 
 Decides how the annotator moves between images and when it closes. `AnnotationRun` is the only sender (`forward`, `AnnotationRun.swift`).
 
@@ -36,7 +36,7 @@ An `Opening` (`AnnotatorTransition.swift`) is one image sent to the annotator. I
 | any other state | `parked`, or a `parked` for another opening | — | — |
 | `flyingOut(o)` | `close` | `idle` | `abandon(o)`, `returnCard(o, false)` (same turn) |
 | `annotating(o)` | `close` | `parking(o, close)` | `park(o)` |
-| `parking(o, annotate(o2))` | `close` | `parking(o, close)` (**fixed**, [run-2](findings.md#run-2)) | — |
+| `parking(o, annotate(o2))` | `close` | `parking(o, close)` | — |
 | `parking(o, close, finish, dismiss or remove)` | `close` | — | — |
 | `flyingOut(o)`, `annotating(o)` | `finish` | `parking(o, finish)` | `park(o)` |
 | `parking(o, any N)` | `finish` | — (ignored in every `N`) | — |
@@ -45,7 +45,7 @@ An `Opening` (`AnnotatorTransition.swift`) is one image sent to the annotator. I
 | `flyingOut(o)`, `annotating(o)` | `remove(r)`, other key | — | — |
 | `parking(o, annotate(o2))` | `remove(r)`, `r == o2.key` | `parking(o, close)` | — |
 | `parking(o, close or finish)` | `remove(r)`, `r == o.key` | `parking(o, remove)` | — |
-| `parking(o, annotate(o2))` | `remove(r)`, `r == o.key` | `parking(o, remove)`: the annotator hides and nothing opens (**fixed**, [run-3](findings.md#run-3)) | — |
+| `parking(o, annotate(o2))` | `remove(r)`, `r == o.key` | `parking(o, remove)`: the annotator hides and nothing opens | — |
 | `parking(o, dismiss or remove)` | `remove` | — | — |
 | not `idle` | `newShot(n)` | unchanged | `join(n)` |
 | not `idle` | `renamed(old, new)` | unchanged, `o` re-keyed (also the `o2` in `annotate(o2)`) | — |
@@ -58,7 +58,7 @@ An `Opening` (`AnnotatorTransition.swift`) is one image sent to the annotator. I
 - At most one park is in flight, and `park` and `abandon` name the prepared opening. Checked by: the same test.
 - An answer naming another opening changes nothing. Checked by: the same test and the guards.
 - `annotating` implies the image was prepared. A dismissal ends `idle` with everything hidden. Checked by: the same test.
-- A close takes effect over a swap that is parking. Checked by: `AnnotationRunTests.testACancelDuringASwapsParkClosesInsteadOfOpeningTheNextImage` (**fixed**, [run-2](findings.md#run-2)). A close or a finish during any other park is ignored: the park already ends the image.
+- A close takes effect over a swap that is parking. Checked by: `AnnotationRunTests.testACancelDuringASwapsParkClosesInsteadOfOpeningTheNextImage`. A close or a finish during any other park is ignored: the park already ends the image.
 - `returnCard` is never emitted for a file that no longer exists. Checked by: `AnnotatorTransitionTests.testRemovingTheFileParkingForASwapHidesItAndOpensNothing`, `testRemovingTheAnnotatedFileHidesWithoutReturn` and `testRemovingTheFileDuringAFinishHidesWithoutReturn`.
 
 **Late and concurrent answers**
@@ -68,7 +68,7 @@ An `Opening` (`AnnotatorTransition.swift`) is one image sent to the annotator. I
 
 ### AnnotationRun (explicit, composite)
 
-Owner: `AnnotationRun.swift`, held in `ThumbnailController.run` (`ThumbnailController.swift`); only `handle` writes it. Tests: `AnnotationRunTests.testRandomSequencesKeepTheInvariants` (in `AnnotationRunTests+Sequences.swift`), `AnnotationRunTests.testAFileGoneFromTheQueueSkipsNoNumber`, `AnnotationRunTests.testADismissalEndsTheRunAndSaysWhetherAHandEndedIt`, `AnnotationRunTests.testACancelDuringASwapsParkClosesInsteadOfOpeningTheNextImage` and `AnnotationRunTests.testRemovingTheOpenFileDuringASwapsParkEndsTheRun` ([issue 8](issues.md#issue-8)).
+Owner: `AnnotationRun.swift`, held in `ThumbnailController.run` (`ThumbnailController.swift`); only `handle` writes it. Tests: `AnnotationRunTests.testRandomSequencesKeepTheInvariants` (in `AnnotationRunTests+Sequences.swift`), `AnnotationRunTests.testAFileGoneFromTheQueueSkipsNoNumber`, `AnnotationRunTests.testADismissalEndsTheRunAndSaysWhetherAHandEndedIt`, `AnnotationRunTests.testACancelDuringASwapsParkClosesInsteadOfOpeningTheNextImage` and `AnnotationRunTests.testRemovingTheOpenFileDuringASwapsParkEndsTheRun`.
 
 Owns the list of files to annotate and how a hand ended the run. It wraps the transition, adds the queue, and emits `endRun` once per run. `ThumbnailController` sends the events.
 
@@ -101,15 +101,15 @@ Owns the list of files to annotate and how a hand ended the run. It wraps the tr
 | any | `page(key)` | refused unless `takesPage`: `heading != nil`, and a repeat also needs `annotating` and `lift.lifted`. Else as `annotate([key], paged)` | as `T` |
 | any | `loaded`, `takesPresses`, `arrived` for `o == opening` | sets that `Lift` flag | `takesPresses` adds `handOverPresses`, `arrived` adds `landed`; `liftFlight` once when all three are in |
 | any | `shown`, `parked` | as `T` | as `T` |
-| any | `cancel(how)` | `ending = how` if active; `queue = []` always, then `T.close` ([run-1](findings.md#run-1), [run-2](findings.md#run-2)) | as `T` |
+| any | `cancel(how)` | `ending = how` if active; `queue = []` always, then `T.close` | as `T` |
 | any | `undo` | `queue = []`, `ending` unset, then `T.close` | as `T`; `endRun(nil)`, so the corner hands no keys back |
 | any | `sent` | `ending = .sent` if active; queue kept, then `T.close` | as `T` |
-| any | `finish` | `ending = .finished` if active; queue kept, then `T.finish` ([run-4](findings.md#run-4)) | as `T` |
+| any | `finish` | `ending = .finished` if active; queue kept, then `T.finish` | as `T` |
 | any | `dismiss(e)` | `ending = e` if `e` is set and active; `queue = []`, then `T.dismiss` | as `T` |
-| any | `remove(keys)` | drops them from `queue` (`total` is not reduced, [run-6](plausible-findings-run-to-toolbar.md#run-6)); if the open key is removed, `queue = []`, then one `T.remove` per key ([run-3](findings.md#run-3)) | as `T` |
+| any | `remove(keys)` | drops them from `queue` (`total` is not reduced); if the open key is removed, `queue = []`, then one `T.remove` per key | as `T` |
 | any | `renamed` | re-keys `queue`, `fromQueue`, `uncopied` and `T` | — |
 | active, list not ended | `selectionChanged` | removes, then appends the added keys | `queued` |
-| active, list ended (`total == 0`: Esc, a dismissal or the open file going) | `selectionChanged` | — (**fixed**, [run-1](findings.md#run-1)) | — |
+| active, list ended (`total == 0`: Esc, a dismissal or the open file going) | `selectionChanged` | — | — |
 | idle | `selectionChanged` | — | — |
 | `parking(o, finish)` | `failed(o)` | `uncopied = o` | — |
 | other | `failed` | — | — |
@@ -119,15 +119,15 @@ After every `T` result:
 - `.prepare` resets `uncopied` and `lift`.
 - `.returnCard` drops the Copied mark if `uncopied == opening`.
 - `.hideAnnotator` calls `endQueue`.
-- When the transition goes from active to idle, `continueOrEnd` opens `queue.first` (`next`, then annotate) or emits `endRun(ending)` and clears `ending`. `reduce` also clears `ending` whenever a `prepare` is left after the files that cannot open are passed over (**fixed**, [run-4](findings.md#run-4)).
+- When the transition goes from active to idle, `continueOrEnd` opens `queue.first` (`next`, then annotate) or emits `endRun(ending)` and clears `ending`. `reduce` also clears `ending` whenever a `prepare` is left after the files that cannot open are passed over.
 - `reduce` asks `opens(key)` for the last `prepare`. When the file cannot open it deletes that `prepare` and `next`, and `cannotOpen` resets the transition to `idle` and calls `continueOrEnd`.
 
 **Invariants**
 
 - The queue is empty whenever idle and right after a cancel or dismiss. `endRun` comes exactly when the run goes idle, once per run. Nothing opens while a dismissal ends the run. Every opening is new. A flight lifts once. Handover, landed and lift name the opening in the editor. A file that does not open is never prepared. A failed copy leaves its card unmarked. A page replaces the queue. A repeat in flight changes nothing. Checked by: `AnnotationRunTests.testRandomSequencesKeepTheInvariants`.
-- Once Esc, a dismissal or the open file going empties the queue, nothing refills it before the park ends. Checked by: `AnnotationRunTests.testACardSelectedWhileEscParksQueuesNothing` (**fixed**, [run-1](findings.md#run-1)).
-- `ending` describes only the image it was set for (a code comment says so). Checked by: `AnnotationRunTests.testAHandoverForgetsHowTheImageBeforeEnded` (**fixed**, [run-4](findings.md#run-4)).
-- `place ... of total` stays inside `1...total`. Checked by: the random test. `total` is not reduced when a queued file is removed, so the log says "2 of 3" for two files (`AnnotationRunTests.testAFileGoneFromTheQueueSkipsNoNumber` asserts it); log only ([run-6](plausible-findings-run-to-toolbar.md#run-6)).
+- Once Esc, a dismissal or the open file going empties the queue, nothing refills it before the park ends. Checked by: `AnnotationRunTests.testACardSelectedWhileEscParksQueuesNothing`.
+- `ending` describes only the image it was set for (a code comment says so). Checked by: `AnnotationRunTests.testAHandoverForgetsHowTheImageBeforeEnded`.
+- `place ... of total` stays inside `1...total`. Checked by: the random test. `total` is not reduced when a queued file is removed, so the log says "2 of 3" for two files (`AnnotationRunTests.testAFileGoneFromTheQueueSkipsNoNumber` asserts it); log only.
 
 **Late and concurrent answers**
 
@@ -135,7 +135,7 @@ After every `T` result:
 - A file that stops reading before it opens: `cannotOpen`.
 - A session-ending event clears the queue before a park can answer in the same turn.
 - `uncopied` is matched by opening id.
-- A flight dropped before it arrives sends no `arrived`, so `lift.lifted` stays false and a held Left/Right stops repeating. No guard ([run-5](plausible-findings-run-to-toolbar.md#run-5)).
+- A flight dropped before it arrives sends no `arrived`, so `lift.lifted` stays false and a held Left/Right stops repeating. No guard.
 
 ### EventHold (explicit)
 

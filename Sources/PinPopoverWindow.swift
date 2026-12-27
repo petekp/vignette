@@ -83,6 +83,7 @@ final class PinPopoverWindow {
         isOpen = false
         place = nil
         panel.takesKeys = false
+        panel.stopWatchingPointer()
         panel.ignoresMouseEvents = true
         slide.stop()
         // Holds itself until it has faded out.
@@ -103,6 +104,7 @@ final class PinPopoverWindow {
         panel.takesKeys = true
         fade(to: 1, growing: growing, over: openDuration)
         layOut()
+        panel.watchPointer()
         if let window = host?.window, panel.parent == nil { window.addChildWindow(panel, ordered: .above) }
     }
 
@@ -114,6 +116,7 @@ final class PinPopoverWindow {
     }
 
     private func orderOut() {
+        panel.stopWatchingPointer()
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)
     }

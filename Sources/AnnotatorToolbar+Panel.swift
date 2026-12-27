@@ -118,25 +118,9 @@ final class ToolbarPanel: NSPanel {
                 break
             }
         }
-        let at = composing ? nil : startOfWord(typing: event)
+        let at = composing ? nil : (firstResponder as? NSTextView)?.startOfWord(typing: event)
         super.sendEvent(event)
-        if let at, typedAt(at) { onAt?(at) }
-    }
-
-    /// The caret's place when `event` types an `@` there and a word would start there. By the
-    /// character, since each keyboard layout has its own key for it.
-    private func startOfWord(typing event: NSEvent) -> Int? {
-        guard event.type == .keyDown, event.modifierFlags.isDisjoint(with: [.command, .control]), event.characters == "@",
-              let text = firstResponder as? NSTextView else { return nil }
-        let place = text.selectedRange().location
-        return AtSearch.canStart(in: text.string, at: place) ? place : nil
-    }
-
-    /// The field took the `@` as typed, and no input method is composing with it.
-    private func typedAt(_ place: Int) -> Bool {
-        guard let text = firstResponder as? NSTextView, !text.hasMarkedText(),
-              text.selectedRange() == NSRange(location: place + 1, length: 0) else { return false }
-        return (text.string as NSString).substring(with: NSRange(location: place, length: 1)) == "@"
+        if let at, (firstResponder as? NSTextView)?.typedAt(at) == true { onAt?(at) }
     }
 }
 

@@ -2,7 +2,7 @@ import Foundation
 
 extension TweakCatalog {
     static let liveInkSections: [TweakSection] = [
-        TweakSection("Live ink gel", inkSamples: true, [
+        TweakSection("Live ink gel", lab: .annotationStudio, inkSamples: true, [
             TweakGroup(nil, [
                 .colour("inkGelLight", "Ice", \.inkGelLight),
                 .colour("inkGelDeep", "Deep blue", \.inkGelDeep),
@@ -65,7 +65,7 @@ extension TweakCatalog {
                 .number("lightGlintFade", "Glint fade", \.lightGlintFade, 0...1, step: 0.05, unit: "s", safe: 0...5),
             ], caption: { _ in "A bright piece of the line runs at the mark's head as it draws itself on, and fades over Glint fade once it is drawn." }),
         ]),
-        TweakSection("Live ink", [
+        TweakSection("Live ink", lab: .annotationStudio, [
             TweakGroup(nil, [
                 .number("liveInkDrawOn", "Answer draw-on", \.liveInkDrawOn, 0...2, step: 0.05, unit: "s", safe: 0...60),
                 .number("liveInkTextSize", "Answer text size", \.liveInkTextSize, 8...32, unit: "pt", safe: 4...200),
@@ -73,6 +73,12 @@ extension TweakCatalog {
                 .number("liveInkHideFade", "Hide fade", \.liveInkHideFade, 0...1, step: 0.01, unit: "s", safe: 0...10),
                 .number("liveInkShowFade", "Show fade", \.liveInkShowFade, 0...1, step: 0.01, unit: "s", safe: 0...10),
             ], caption: { _ in "A window's marks fade out as it minimises or shrinks past them, and fade back in when they can show again." }),
+            TweakGroup("Dim round a comment", [
+                .number("liveInkVeilLight", "Over light pages", \.liveInkVeilLight, 0...0.8, step: 0.01, safe: 0...1),
+                .number("liveInkVeilDark", "Over dark pages", \.liveInkVeilDark, 0...0.8, step: 0.01, safe: 0...1),
+                .number("liveInkVeilFade", "Fade in", \.liveInkVeilFade, 0...1.5, step: 0.05, unit: "s", safe: 0...10),
+                .number("liveInkVeilLift", "Fade out", \.liveInkVeilLift, 0...1.5, step: 0.05, unit: "s", safe: 0...10),
+            ], caption: { _ in "Placing a comment dims the rest of the display until you write in it. The first two are how dark it gets." }),
             TweakGroup("Thinking light", [
                 .number("thinkingBrightness", "Band brightness", \.thinkingBrightness, 0...1, step: 0.05, safe: 0...1),
                 .number("thinkingLength", "Band length", \.thinkingLength, 10...240, unit: "pt", safe: 1...2000),

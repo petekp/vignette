@@ -13,8 +13,34 @@ enum SessionMenu {
     static func newSession(in project: String) -> String { "New session in \(project)" }
 
     struct Row: Equatable, Identifiable {
-        let destination: AgentDestination
-        var id: String { destination.id }
+        /// Where a pick of the row sends to.
+        enum Pick: Equatable {
+            case session(AgentDestination)
+            /// An agent that answers a live comment on the screen, by its name there (`onScreen`).
+            case onScreen(AgentClient)
+        }
+
+        let pick: Pick
+        /// The row's session, or nil for an agent that answers on the screen.
+        var destination: AgentDestination? {
+            if case .session(let destination) = pick { return destination }
+            return nil
+        }
+        var client: AgentClient {
+            switch pick {
+            case .session(let destination): destination.client
+            case .onScreen(let client): client
+            }
+        }
+        var id: String { Self.id(of: pick) }
+        static func id(of pick: Pick) -> String {
+            switch pick {
+            case .session(let destination): destination.id
+            case .onScreen(let client): "on-screen:\(client.rawValue)"
+            }
+        }
+        /// Whether a pick starts a session, which is not running.
+        var startsSession: Bool { destination?.startsProcess == true }
         /// The herdr tab's label without its repository prefix, else the session's name, with a
         /// suffix when another session in the group has the same title, unless it is the one row the
         /// suffix leaves plain.
@@ -48,6 +74,7 @@ enum SessionMenu {
         /// Each session's place in the order the menu shows it, from 0, by id: the top rows as they
         /// stand, then the rest of `everyone`. What search orders its groups by.
         let rank: [String: Int]
+        let folded = FoldedWords()
         /// The rows from top to bottom, which is also live ink's Tab order after the responder.
         var topRows: [Row] { top.flatMap(\.rows) }
     }
@@ -132,7 +159,7 @@ enum SessionMenu {
         guard let title = startTitle(of: destination) else { return row }
         let shared = everyone.contains { $0.id != destination.id && startTitle(of: $0)?.lowercased() == title.lowercased() }
         let suffix = shared ? filer.titleSuffixes()[destination.id] : nil
-        return Row(destination: row.destination, title: suffix.map { "\(title) (\($0))" } ?? title, details: row.details,
+        return Row(pick: row.pick, title: suffix.map { "\(title) (\($0))" } ?? title, details: row.details,
                    activity: row.activity, tooltip: row.tooltip)
     }
 
@@ -165,7 +192,7 @@ enum SessionMenu {
     /// What the sent card calls `row`'s session: the row's title, or the project of a session Send
     /// starts, which the row titles by what sending to it does.
     static func cardTitle(of row: Row) -> String {
-        row.destination.startsProcess ? row.destination.project : row.title
+        row.destination.flatMap { $0.startsProcess ? $0.project : nil } ?? row.title
     }
 
     // MARK: Groups

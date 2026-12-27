@@ -12,10 +12,10 @@
   the picture fills the frame as a card's does or spans its width as the editor's does) animated
   from `.annotator(ui)` to `.card(ui)`; `AnnotationController` reads the annotator window's frame
   shadow from the same `Look.annotator`, so the two ends cannot drift apart. The fitted frame is
-  on whole points with the image's shape (`StackLayout.annotationFrame`), and the editor spans its
-  width with the picture pinned to the top, so the picture the flight centres there is less than
-  half a point taller or shorter than the frame, and moves under a quarter of a point as the editor
-  takes over. `dropShadow(id:)` zeroes a flight's shadow
+  the image's shape (`StackLayout.annotationFrame`): its width is on whole points, and its height is
+  rounded up to a pixel, so it holds the picture's last row. The editor spans its width with the
+  picture pinned to the top, so the picture the flight centres there is less than a pixel shorter
+  than the frame, and moves under half a pixel as the editor takes over. `dropShadow(id:)` zeroes a flight's shadow
   in the same run-loop turn the card appears or the annotator turns its own shadow on, so the
   shadow is never drawn twice and never missing for a frame.
 - Nothing takes a flight's place until it has arrived; the annotator hides behind it before then. A
@@ -68,6 +68,8 @@
   card's to the editor's, on the flight's own frames (`MarkLayers.PinGrowth`),
   so they meet the editor's at the hand-over and need no animation of their own. Their bodies turn
   from flat to gel on the same frames (`MarkLayers+Gel.swift`), so they meet the editor's gel too.
+  A flight can start before its picture is decoded. Its pins then fly with the light edge, and when the picture
+  arrives they turn to the edge it gives them over the rest of the flight (`MarkLayers.EdgeTurn`).
 
   The way home is the same handover the other way round. The flight starts at the editor's frame,
   the editor's frame is hidden in the commit that starts the flight moving, and its window is ordered

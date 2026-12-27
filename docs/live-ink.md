@@ -9,12 +9,13 @@ The names in brackets are `// MARK:` sections.
 
 | To change | Look in |
 |---|---|
-| The chord, inking, the overlays per screen and Space | `LiveInk+Inking.swift`, `LiveInk.swift` (Surfaces), `LiveInkOverlay.swift`, `LiveMarksLayer.swift` (the layers that draw the marks), `ModifierChord.swift` |
+| The chord, inking, the overlays per screen and Space | `LiveInk+Inking.swift`, `LiveInk.swift` (Surfaces), `LiveInkOverlay.swift`, `LiveMarksLayer.swift` (the layers that draw the marks), `ModifierChord.swift`, `LiveListeningTap.swift` (hears modifiers and keys, drops none) |
 | Inking over an open menu: the event tap, closing the menu before the note | `LiveInkTap.swift`, `LiveMenus.swift`, `LiveInk+Inking.swift` |
-| A press on the screen: placing a pin, drawing an area, what a click lands on (`docs/live-ink-pins.md`) | `LivePinPress.swift`, `LiveInk+Pins.swift` |
+| A press on the screen: placing a pin, drawing an area, what a click lands on (`docs/live-ink-pins.md`) | `LivePinPress.swift`, `LiveInk+Pins.swift`, `LiveInk+Hits.swift` |
 | Which pins are unsent, their words, the pin the field is on, what Return does | `LivePins.swift`, `LiveInk+Pins.swift` |
-| How ink looks, its settling onto its shape, and its colour fading as what is behind it changes. Setup's page and the Live Ink tab's masthead draw it | `LiveInkHand.swift`, `InkStroke.swift`, `InkSettle.swift`, `InkColourFade.swift` |
-| A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift`, `PinGelPieces.swift` (its picture, in pieces) |
+| How ink looks, its settling onto its shape, and its colour fading as what is behind it changes. Setup's page and the Live Ink tab's masthead draw it | `LiveInkHand.swift`, `LiveInkHand+WarmUp.swift`, `InkStroke.swift`, `InkSettle.swift`, `InkColourFade.swift` |
+| A person's pin: its place, how it looks, its edge's colour (`docs/live-ink-pins.md`) | `LivePin.swift`, `LivePinLayer.swift`, `EditorPins.swift`, `PinGel.swift`, `PinGelPieces.swift` and `PinGelSheet.swift` (its picture, in pieces) |
+| The display dimming round the pin being placed (`docs/live-ink-veil.md`) | `LiveInk+Veil.swift` (when), `LiveVeilAppWatch.swift` (the person turning to another app), `LiveVeilScreenshotWatch.swift` (a macOS screenshot starting), `LiveVeil.swift`, `LiveVeilOpening.swift`, `LiveVeilDrawing.swift` |
 | How an agent's shapes look | `LiveInkLight.swift` |
 | The comment field, called the note in the code: opening, placing, sending, handing over to the conversation | `LiveInk+Note.swift`, `LiveInk.swift` (Asking), `LiveNotePopover.swift`, `LiveAnswerLayout+PinField.swift`, `WindowRemoval.swift` |
 | The asks: each one's phase, their turns at the responder, which late callbacks they drop, the answer put back after a failure, and each mark's role and the answer it belongs to, which a mark that leaves loses | `LiveAsks.swift`, `LiveInk.swift` (Asking, Answering) |
@@ -22,7 +23,8 @@ The names in brackets are `// MARK:` sections.
 | Where an answer's marks and words go on a result card | `ResultCard.swift`, `LiveAnswer.swift` (`cardMarks`), `AgentMarks.swift` (`AgentMark.note`) |
 | What an ask sends | `LivePacket.swift`, `LivePacket+Reading.swift` (the text in the picture), `LivePacket+Drawing.swift` (the pins drawn on it), `LivePacket+Message.swift` (the words) |
 | Where a note's target starts: the recent pick, the page's checkout, Herdr's focus (`docs/live-ink-sessions.md`) | `DestinationChoice+LiveNote.swift`, `LiveInk+NoteStart.swift`, `LivePageServer.swift` |
-| Typing in the note with the chord still held (`docs/live-ink-typing.md`) | `LiveKeyTap.swift`, `ModifierChord.swift` (`lastFieldKey`) |
+| An `@` in the note, which picks its target (`docs/live-ink-note.md`) | `LiveNotePopover+AtSearch.swift`, `LiveNotePopover+WaitingReturn.swift`, `FieldAtSearch.swift`, `AtSearchHost.swift`, `AtSearch.swift`, `SessionMenu+OnScreen.swift` |
+| Typing in the note from the click that opens it, and with the chord still held (`docs/live-ink-typing.md`) | `LiveKeyTap.swift`, `LiveFieldKeys.swift`, `LiveWaitingKeys.swift`, `LiveInk+KeyTap.swift`, `LiveNotePopover+Keys.swift` (`take`), `ModifierChord.swift` (`lastFieldKey`) |
 | Speaking while the chord is held | `LiveInk+Listening.swift`, `SpokenTurns.swift` (which pin each word goes to), `LiveListening.swift`, `Microphone.swift`, `Transcriber.swift`, `AppleTranscriber.swift` |
 | Claude and Codex on the screen (`docs/live-ink-responders.md`) | `LiveResponders.swift`, `LiveResponder.swift`, `ClaudeDriver.swift`, `CodexDriver.swift`, `CodexIsolation.swift`, `CodexSignIn.swift` |
 | Esc: which step is next, the hotkey that holds it | `LiveEscape.swift`, `LiveInk+Escape.swift`, `HotKey.swift` |
@@ -32,7 +34,8 @@ The names in brackets are `// MARK:` sections.
 | Where the person's note, the reply, labels and pointing marks go | `LiveAnswerLayout.swift` (Pointing, Notes) |
 | The agent pulling focus: rack focus, the tour, the loupe | `LiveFocus.swift`, `LiveInk+Focus.swift` |
 | The answer's ×, its buttons and Reply's field, pointing at an action | `LiveInk+Actions.swift`, `LiveAnswerActions.swift`, `LiveDismissButton.swift` |
-| Marks staying on their window: moving with it, covered by windows in front, fading as it minimises | `LiveWindows.swift`, `LiveWindows+Tick.swift` (following the window), `LiveWindows+Marks.swift`, `LiveWindowOverlay.swift` |
+| Marks staying on their window: moving with it, covered by windows in front, fading as it minimises | `LiveWindows.swift`, `LiveWindows+Tick.swift` (following the window), `LiveWindows+Marks.swift`, `LiveWindowOverlay.swift`, `LiveInk+HandOff.swift` (a pin going from the screen's overlay to its window's) |
+| macOS's screenshot of one window passing over live ink's windows | `LiveScreenshotPick.swift` |
 | The pointer field (the lamp round the pointer) while inking | `PointerField.swift`, `PointerField.metal`, `LiveInk+PointerField.swift` |
 | Whether a session's turn changed what the pins were on | `LiveChange.swift`, `LiveNoteCards.swift` (`look(again:)`, which compares the notes on one window), `LiveNoteCards+Before.swift` (`before`) |
 
@@ -47,6 +50,7 @@ Live ink's rules are one file per topic. Read the ones for the part you change:
 - `docs/live-ink-surfaces.md`: the overlays that hold the pins on each screen and Space, the marks on windows, the event tap that takes the pointer while inking, and inking over menus.
 - `docs/live-ink-inking.md`: the chord, the pointer field, and how ink and an agent's shapes are drawn.
 - `docs/live-ink-pins.md`: a person's numbered pins on the live screen: placing them, what a click and Return do, and how they are drawn.
+- `docs/live-ink-veil.md`: the display dimming round the pin being placed: when it lifts, its window, and how it is drawn.
 - `docs/live-ink-esc.md`: how Esc backs out of live ink, one step per press.
 - `docs/live-ink-note.md`: the comment field on a pin: where it hangs, its target, how it is sent, and speaking into it.
 - `docs/live-ink-typing.md`: typing in the field while the chord is held, and the tap on the keys that allows it.

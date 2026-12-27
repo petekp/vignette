@@ -112,7 +112,7 @@ Decides when the panel is on screen, when cards slide out, and when a slide-out 
 **Invariants**
 
 - A slide-out's removal runs only if `dismissGeneration == gen && !visible`. Checked by: the guard in `slideOut`; `PeelStackTests.testAStackReopenedAsItsGapsCloseStandsWhereItBelongs`.
-- After a `slidOut` that finds `mode == .hidden`, focus goes back. Checked by: `CornerPresentationTests.testTheFocusGoesBackOnceTheColumnHasSlidOut`, for the reducer only. The controller path skips `slidOut` when the generation was bumped ([corner-6](plausible-findings-run-to-toolbar.md#corner-6)).
+- After a `slidOut` that finds `mode == .hidden`, focus goes back. Checked by: `CornerPresentationTests.testTheFocusGoesBackOnceTheColumnHasSlidOut`, for the reducer only. The controller path skips `slidOut` when the generation was bumped.
 
 **Late and concurrent answers**
 
@@ -141,7 +141,7 @@ Takes lone thumbnails off screen after a delay.
 **Invariants**
 
 - The newest `leaveCorner` call sets the time, and no timer runs while the stack is up. Checked by: nothing (a code comment says so).
-- `leavesOnItsOwn` going false invalidates the timer but going true again does not re-arm it. ([corner-5](plausible-findings-run-to-toolbar.md#corner-5))
+- `leavesOnItsOwn` going false invalidates the timer but going true again does not re-arm it.
 
 ### Shown state and the waiting `show` calls (implicit)
 

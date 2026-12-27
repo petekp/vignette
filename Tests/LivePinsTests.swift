@@ -71,6 +71,15 @@ final class LivePinsTests: XCTestCase {
         XCTAssertEqual(empty.pressCommandReturn().step, .open(a))
     }
 
+    func testReturnReachesThePinsItSendsTakesAwayOrGoesOnToForWords() {
+        let visits = placed([(a, ""), (b, "second")])
+        XCTAssertEqual(visits.reached(byReturn: false), [a])
+        XCTAssertEqual(visits.reached(byReturn: true), [a, b])
+        XCTAssertEqual(visits.reached(byReturn: false, waiting: [a]), [b])
+        XCTAssertEqual(placed([(a, ""), (b, "")]).reached(byReturn: false), [b])
+        XCTAssertEqual(placed([(a, "first"), (b, "second")]).reached(byReturn: false), [a, b])
+    }
+
     func testPinsOutOfSightAreNeitherVisitedNorSent() {
         var pins = placed([(a, ""), (b, "second")])
         XCTAssertEqual(pins.button(waiting: [a]), .plain)
@@ -92,6 +101,27 @@ final class LivePinsTests: XCTestCase {
         pins.type("two, wider", on: b)
         XCTAssertFalse(pins.isAllSaid())
         XCTAssertFalse(LivePins().isAllSaid())
+    }
+
+    func testSaidPinsGoOnlyWhenSomethingJustSaidWentToOne() {
+        var pins = placed([(a, "old")])
+        XCTAssertFalse(pins.goAsTalkingStops(heard: [:]))
+        XCTAssertFalse(pins.goAsTalkingStops(heard: [a: ""]))
+        XCTAssertFalse(pins.goAsTalkingStops(heard: [b: "new"]))
+        XCTAssertTrue(pins.goAsTalkingStops(heard: [a: "old"]))
+        pins.type("old, wider", on: a)
+        XCTAssertFalse(pins.goAsTalkingStops(heard: [a: "old"]))
+    }
+
+    func testOnlyAPinWhoseTypedWordsWereAllDeletedTakesSpeechAgain() {
+        var pins = placed([(a, ""), (b, "")])
+        pins.type("@inbox", on: a)
+        XCTAssertFalse(pins.takeSpeech(on: a))
+        XCTAssertEqual(pins.entry(a)?.typed, true)
+        pins.type(" ", on: a)
+        XCTAssertTrue(pins.takeSpeech(on: a))
+        XCTAssertEqual(pins.entry(a)?.typed, false)
+        XCTAssertFalse(pins.takeSpeech(on: b))
     }
 
     func testAPinGivenBackWithNoFieldOnItIsNotSentWithTheSaidOnes() {
@@ -130,6 +160,7 @@ final class LivePinsTests: XCTestCase {
         var pins = placed([(a, "first"), (b, ""), (c, "")])
         XCTAssertEqual(pins.staying(of: [a, b, c], asking: []), [a, c])
         XCTAssertEqual(pins.staying(of: [b], asking: []), [])
+        XCTAssertEqual(pins.staying(of: [b], asking: [], owed: [b]), [b])
         pins.write("third", on: c)
         pins.open(b)
         XCTAssertEqual(pins.staying(of: [a, b, c], asking: []), [a, b, c])

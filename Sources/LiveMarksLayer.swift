@@ -26,6 +26,12 @@ final class LiveMarksLayer: CALayer {
     }
 
     private(set) var drawn: [Mark.ID: Drawn] = [:]
+    /// Pins another layer has taken over, drawn here until that one's copy can be seen (`PinHandOff`).
+    private var handedOff: [Mark.ID: Drawn] = [:]
+    /// Draws the pins handed off, in the marks' coordinates. A surface puts it under its pointer field, as a window's
+    /// overlay is, so a pin looks the same when the overlay's copy takes its place.
+    let handedOffLayer = CALayer()
+    var isHandingOff: Bool { !handedOff.isEmpty }
     private var previewing: Mark.ID?
     private var markStyle: MarkStyle?
     let scale: CGFloat
@@ -43,6 +49,7 @@ final class LiveMarksLayer: CALayer {
         super.init()
         anchorPoint = .zero
         contentsScale = scale
+        handedOffLayer.anchorPoint = .zero
     }
 
     override init(layer: Any) {
@@ -53,11 +60,12 @@ final class LiveMarksLayer: CALayer {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     /// `drawingOn` names the marks that draw themselves on as they appear, in the order of `marks`,
-    /// `pulsing` the ones that carry the thinking light, `finishing` the ones that leave, and how, `overDark` the
-    /// agent's shapes whose window is dark behind them, and `hands` how the person drew their marks. A
-    /// person's mark that draws itself on eases from where the hand drew it, when its hand is known.
-    func show(_ marks: [Mark], markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, pulsing: Set<Mark.ID>,
-              finishing: [Mark.ID: Finish] = [:], overDark: Set<Mark.ID> = [], hands: [Mark.ID: InkHand] = [:]) {
+    /// `heldBack` the pins another layer still shows, `pulsing` the ones that carry the thinking light,
+    /// `finishing` the ones that leave, and how, `overDark` the agent's shapes whose window is dark behind
+    /// them, and `hands` how the person drew their marks. A person's mark that draws itself on eases from
+    /// where the hand drew it, when its hand is known.
+    func show(_ marks: [Mark], markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, heldBack: Set<Mark.ID> = [],
+              pulsing: Set<Mark.ID>, finishing: [Mark.ID: Finish] = [:], overDark: Set<Mark.ID> = [], hands: [Mark.ID: InkHand] = [:]) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let ids = Set(marks.map(\.id))
@@ -71,8 +79,9 @@ final class LiveMarksLayer: CALayer {
         let checked = (done.first { if case .text = $0.geometry { true } else { false } } ?? done.last)?.id
         var appearing = Set<Mark.ID>()
         for mark in marks {
-            var record = drawn[mark.id] ?? Drawn()
-            let new = drawn[mark.id] == nil
+            let known = drawn[mark.id] ?? takeBack(mark.id)
+            var record = known ?? Drawn()
+            let new = known == nil
             if new {
                 record.holder.anchorPoint = .zero
                 record.previewed.anchorPoint = .zero
@@ -96,6 +105,7 @@ final class LiveMarksLayer: CALayer {
                 let pin = record.pin ?? LivePinLayer(scale: contentsScale, host: host, blooms: drawingOn.contains(mark.id))
                 if record.pin == nil { record.previewed.addSublayer(pin.root); record.pin = pin }
                 pin.show(livePin, id: mark.id, markStyle: markStyle)
+                pin.root.opacity = heldBack.contains(mark.id) ? Self.allButClear : 1
             } else if case .text = mark.geometry {
                 let note = record.note ?? NoteLayer(scale: scale)
                 note.show(mark, textStyle: textStyle, markStyle: markStyle)
@@ -242,17 +252,58 @@ final class LiveMarksLayer: CALayer {
         CATransaction.commit()
     }
 
-    /// Takes these marks off without a fade, in the turn another layer starts drawing them where they
-    /// are, so no frame shows two of one mark.
-    func handOff(_ ids: Set<Mark.ID>) {
+    // MARK: Handing a pin to another layer
+
+    /// Too faint to change a pixel, and yet drawn: the gel's clock keeps it lit, so it looks as the other layer's
+    /// copy does once it is revealed.
+    private static let allButClear: Float = 0.001
+
+    /// Another layer draws this pin from now on, held back. This one keeps it where it is, whatever `show` is given.
+    func startHandOff(_ id: Mark.ID) {
+        guard let record = drawn.removeValue(forKey: id) else { return }
+        handedOff[id] = record
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for id in ids {
-            if previewing == id { previewing = nil }
-            popovers.removeValue(forKey: id)?.close(fade: 0)
-            drawn.removeValue(forKey: id)?.holder.removeFromSuperlayer()
-        }
+        handedOffLayer.addSublayer(record.holder)
         CATransaction.commit()
+    }
+
+    /// Moves a pin handed off by `offset` from where it was drawn, as its window moves.
+    func moveHandedOff(_ id: Mark.ID, by offset: CGPoint) {
+        guard let holder = handedOff[id]?.holder, holder.position != offset else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        holder.position = offset
+        CATransaction.commit()
+    }
+
+    /// Shows a pin that was held back.
+    func reveal(_ id: Mark.ID) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        drawn[id]?.pin?.root.opacity = 1
+        CATransaction.commit()
+    }
+
+    /// Takes a pin handed off away without a fade: the other layer's copy can be seen.
+    func endHandOff(_ id: Mark.ID) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        handedOff.removeValue(forKey: id)?.holder.removeFromSuperlayer()
+        CATransaction.commit()
+    }
+
+    /// Fades a pin handed off out, as the other layer lost it.
+    func cancelHandOff(_ id: Mark.ID) {
+        if let holder = handedOff.removeValue(forKey: id)?.holder { Self.fadeOut(holder) }
+    }
+
+    /// A pin handed off that is this layer's again, back where it is laid out.
+    private func takeBack(_ id: Mark.ID) -> Drawn? {
+        guard let record = handedOff.removeValue(forKey: id) else { return nil }
+        record.holder.position = .zero
+        addSublayer(record.holder)
+        return record
     }
 
     /// Fades a mark out and lets it go, rather than taking it off in a frame.

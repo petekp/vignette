@@ -28,7 +28,8 @@ extension AnnotationController {
         let bar = self.bar
         openDecision(of: shot)
         toolbar.place(below: frame, gap: bar.margin)
-        run(.prepare(fitted: frame, room: Self.room(room, below: title, over: frame, ui: ui), bar: bar))
+        let pixels = PixelSize(imageAt: shot.url)
+        run(.prepare(fitted: frame, room: Self.room(room, below: title, over: frame, ui: ui), bar: bar, image: pixels?.bounds.size))
         zoomTween.set(1)
         place(win, frame: frame)
         placeDecision(beside: frame)
@@ -39,7 +40,7 @@ extension AnnotationController {
         win.alphaValue = 0
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        open(shot, opening: opening, started: started)
+        open(shot, pixels: pixels, opening: opening, started: started)
     }
 
     /// The room changed under the open image: a Dock appeared, hid or moved, or a screen changed.
@@ -67,9 +68,9 @@ extension AnnotationController {
     /// Opens the drawing with the screenshot's decode at the screen's size: the one a hovered card's
     /// flight already asked for when there is one, else decoded off the main thread and handed to
     /// the editor when it is ready. The drawing opens at once either way, so the keys work from here.
-    private func open(_ shot: Screenshot, opening: Opening, started: CFTimeInterval) {
+    private func open(_ shot: Screenshot, pixels: PixelSize?, opening: Opening, started: CFTimeInterval) {
         let key = shot.key.path, name = shot.url.lastPathComponent
-        guard let pixels = PixelSize(imageAt: shot.url) else {
+        guard let pixels else {
             Log.write("[annotate] error \(CommandError.unreadableImage.rawValue) \(name)")
             restoreMessage("")
             cancel(via: .unreadableImage)

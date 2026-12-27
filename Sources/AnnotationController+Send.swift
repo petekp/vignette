@@ -43,7 +43,7 @@ extension AnnotationController {
         let model = toolbar.model
         guard model.offer.offersTarget else { return }
         let top = SessionMenu.menu(model.listing.sessions, destination: model.offer.destination,
-                                   targetNotFirst: true).topRows.map(\.destination)
+                                   targetNotFirst: true).topRows.compactMap(\.destination)
         Log.write("[send] menu request=\(record.id) top=\(top.map(TargetMenuActions.loggedName).joined(separator: ","))")
     }
 
@@ -80,6 +80,9 @@ extension AnnotationController {
 
     /// The session the person picked by hand for the open image, which a comment that tags its agent goes to.
     var handPick: AgentAddress? { toolbar.model.handPick }
+
+    /// The running session the bar shows, which a comment that tags it on a draft pin goes to.
+    var tagSession: TagSession? { toolbar.model.tagSession }
 
     func commentDeliveriesChanged(_ key: ScreenshotKey) {
         guard current?.key == key else { return }

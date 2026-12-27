@@ -81,6 +81,8 @@ final class EditorPins {
         var covered: Set<Pin.ID> = []
         /// The teardrop a box just drawn offers to become a comment with.
         var offer: EditorCore.CommentOffer?
+        /// The share of its size each pin has, out of its tip, and of its width its outline has, on top of a bloom's.
+        var size: CGFloat = 1
 
         /// Whether the picture moved since `earlier`, as in a zoom's step, or a pin both show is in another
         /// place, as in a drag or a nudge.
@@ -95,10 +97,10 @@ final class EditorPins {
         }
     }
 
-    init(clipped: Bool = true, inPieces: Bool = false) {
+    init(clipped: Bool = true) {
         self.clipped = clipped
-        areaGel = PinGel(scale: 2, name: "areas", bordered: true, inPieces: inPieces)
-        gel = PinGel(scale: 2, name: "teardrops", bordered: true, inPieces: inPieces)
+        areaGel = PinGel(scale: 2, name: "areas", bordered: true)
+        gel = PinGel(scale: 2, name: "teardrops", bordered: true)
         handleCores.shadowColor = CGColor(gray: 0, alpha: 1)
         handleCores.shadowOffset = .zero
         underRings.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
@@ -128,6 +130,9 @@ final class EditorPins {
         growOffer(what.offer, style: what.markStyle.pin)
         draw(what, moving: moving)
     }
+
+    /// Makes one picture of those the pins' next steps draw into, so the first of a run makes none.
+    func makeSpare() { _ = areaGel.makeSpare() || gel.makeSpare() }
 
     /// The offer blooms in as a new pin does, to `PinStyle.offerSize` of a pin's size, grows to a whole
     /// pin under the pointer and back when it leaves, on the bloom's spring.
@@ -179,7 +184,7 @@ final class EditorPins {
 
     private func draw(_ what: Shown, moving: Bool) {
         shown = what
-        func grown(_ id: Pin.ID) -> CGFloat { blooms[id].map { min(max($0.value, 0), 1) } ?? 1 }
+        func grown(_ id: Pin.ID) -> CGFloat { (blooms[id].map { min(max($0.value, 0), 1) } ?? 1) * what.size }
         let transform = what.transform, zoom = transform.a, style = what.markStyle.pin
         let toImage = transform.inverted()
         var tints: [TintedShape: PinGel.Tint] = [:], drawn: [TintedShape: PinGel.Tint] = [:]
@@ -309,9 +314,11 @@ final class EditorPins {
         edges.drawn()
         let drifting = !what.drifting.isEmpty
         let clip = clipped ? host?.bounds : nil
-        areaGel.show(areaShapes, drifting: drifting, within: clip, moving: moving)
+        let toDraw = [(areaGel, areaShapes), (gel, shapes)].filter { gel, shapes in
+            gel.place(shapes, drifting: drifting, within: clip, moving: moving)
+        }
+        PinGel.draw(toDraw.map(\.0))
         hideUnderRings(rings, of: areaShapes)
-        gel.show(shapes, drifting: drifting, within: clip, moving: moving)
         let layers = [areas, gel] + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
     }

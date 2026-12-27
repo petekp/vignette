@@ -101,6 +101,7 @@ struct HerdrFocus: Equatable, Sendable {
         }
         let (status, ls, terminals) = answers.withLock { ($0.status, $0.ls, $0.terminals) }
         let result = reading(status: status, ls: ls, terminals: terminals)
+        if let link = link(for: result) { LinkReport.note(link) }
         switch result {
         case .success(let focus):
             note(nil)
@@ -111,7 +112,31 @@ struct HerdrFocus: Equatable, Sendable {
         }
     }
 
-    struct Unread: Error, Equatable { let reason: String }
+    struct Unread: Error, Equatable {
+        enum Cause {
+            /// A command gave no answer, as while the Herdr window is closed.
+            case silent
+            case unreadable
+            /// The answers disagree: the focus moved between them.
+            case moved
+        }
+
+        let reason: String
+        let cause: Cause
+    }
+
+    /// What `result` says of the link to Herdr. Nil when the focus moved, which says nothing of it.
+    static func link(for result: Result<HerdrFocus, Unread>) -> LinkReport.Link? {
+        var link = LinkReport.Link(with: "herdr", what: "the session in front", state: .read, found: 1, of: 1)
+        guard case .failure(let unread) = result else { return link }
+        (link.found, link.of) = (0, 0)
+        switch unread.cause {
+        case .silent: (link.state, link.why) = (.missing, "the Herdr app or its window is not open")
+        case .unreadable: (link.state, link.why) = (.failed, unread.reason)
+        case .moved: return nil
+        }
+        return link
+    }
 
     /// The focus from the three answers, or why there is none. The focused terminal is the one in
     /// the focused pane, or else the one whose inbox mod panel has the focus. A pane that is neither,
@@ -119,9 +144,9 @@ struct HerdrFocus: Equatable, Sendable {
     static func reading(status: Answer?, ls: Answer?, terminals: [String]) -> Result<HerdrFocus, Unread> {
         if let failed = failure(status, "status") ?? failure(ls, "ls") { return .failure(failed) }
         guard let window = object(status?.output), let focused = window["focused_pane"] as? String,
-              let tab = window["tab"] as? String else { return .failure(Unread(reason: "status unreadable")) }
-        guard let spaces = object(ls?.output)?["spaces"] as? [[String: Any]] else { return .failure(Unread(reason: "ls unreadable")) }
-        guard let core = terminalRecords(in: terminals) else { return .failure(Unread(reason: "hc did not answer")) }
+              let tab = window["tab"] as? String else { return .failure(Unread(reason: "status unreadable", cause: .unreadable)) }
+        guard let spaces = object(ls?.output)?["spaces"] as? [[String: Any]] else { return .failure(Unread(reason: "ls unreadable", cause: .unreadable)) }
+        guard let core = terminalRecords(in: terminals) else { return .failure(Unread(reason: "hc did not answer", cause: terminals.isEmpty ? .silent : .unreadable)) }
 
         var placed: [(terminal: String, pane: String, tab: String, isAgent: Bool)] = []
         var labels: [String: String] = [:]
@@ -136,12 +161,12 @@ struct HerdrFocus: Equatable, Sendable {
                 placed.append((address, pane, id, terminal["app"] is String))
             }
         }
-        guard tabs.contains(tab) else { return .failure(Unread(reason: "status's tab \(tab) is not in ls")) }
+        guard tabs.contains(tab) else { return .failure(Unread(reason: "status's tab \(tab) is not in ls", cause: .moved)) }
 
         let owner = core.first { $0.value.labels["inbox.panel"] == focused }?.key
         let focusedTerminal = placed.first { $0.pane == focused } ?? placed.first { $0.terminal == owner }
         if let focusedTerminal, focusedTerminal.tab != tab {
-            return .failure(Unread(reason: "status's tab \(tab) is not the focused terminal's \(focusedTerminal.tab)"))
+            return .failure(Unread(reason: "status's tab \(tab) is not the focused terminal's \(focusedTerminal.tab)", cause: .moved))
         }
         func pane(_ terminal: (terminal: String, pane: String, tab: String, isAgent: Bool)) -> AgentPane {
             AgentPane(pane: terminal.pane, session: terminal.isAgent ? core[terminal.terminal]?.labels["inbox.session"] : nil,
@@ -200,10 +225,10 @@ struct HerdrFocus: Equatable, Sendable {
     }
 
     private static func failure(_ answer: Answer?, _ name: String) -> Unread? {
-        guard let answer else { return Unread(reason: "\(name) did not run") }
-        if answer.timedOut { return Unread(reason: "\(name) timed out") }
+        guard let answer else { return Unread(reason: "\(name) did not run", cause: .silent) }
+        if answer.timedOut { return Unread(reason: "\(name) timed out", cause: .silent) }
         guard answer.status == 0 else {
-            return Unread(reason: "\(name) exit \(answer.status)" + (Subprocess.detail(answer.output).map { ": \($0)" } ?? ""))
+            return Unread(reason: "\(name) exit \(answer.status)" + (Subprocess.detail(answer.output).map { ": \($0)" } ?? ""), cause: .silent)
         }
         return nil
     }

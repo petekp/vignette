@@ -35,6 +35,7 @@ The menu bar menu names the switch as the Live Ink tab does.
 | macOS's microphone prompt (`NSMicrophoneUsageDescription`) | Vignette hears what you say while you comment, and turns it into words on this Mac. |
 | macOS's speech recognition prompt (`NSSpeechRecognitionUsageDescription`) | Vignette turns what you say while you comment into words, on this Mac. |
 | The note's target, and its tooltip | *agent* ⌄, "*agent* answers on the screen.", or why it can't answer / *title* ⌄, whose tooltip is the row's title, its second line and its repository |
+| The sessions an `@` lists | "On the screen" heads the agents that answer on the screen: Claude, Codex. The sessions are as in the target's menu |
 | The target's menu | Claude, on the screen; Codex, on the screen. "Other folders" heads the sessions in no repository |
 | The search field, the first row of both target menus | Search sessions |
 | The row when what was typed matches no session | No session matches |

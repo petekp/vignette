@@ -20,7 +20,7 @@ import AppKit
 /// with Control held, as the chord's is, makes Vignette frontmost, so closing hands them back through
 /// `FocusReturn` at once (`letGoOfKeys`) rather than when AppKit's fade ends.
 @MainActor
-final class LiveNotePopover: NSObject, NSTextFieldDelegate {
+final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     /// The words asked with, trimmed, the target, and the title a card sent to it shows (`send`).
     var onAsk: ((String, Target, _ title: String) -> Void)?
     /// Return in the field, or ⌘Return with `command`.
@@ -35,13 +35,17 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     var onEscape: (() -> Void)?
     /// The person typed in the note, which takes over from what they say.
     var onTyped: (() -> Void)?
+    /// An `@` picked the target.
+    var onPicked: (() -> Void)?
+    /// The sessions an `@` lists are up, in this rect of global top-left points.
+    var onListShown: ((CGRect) -> Void)?
     /// Whether it may ask with words: false while there is nothing to ask about.
     var mayAsk: (() -> Bool)?
     private(set) var target: Target
     /// The agents that answer on the screen (`offer`). A note aimed at one that cannot answer says why
     /// in place of its prompt, and its row in the target menu says why.
     private(set) var responders: [Responder] = [.claude]
-    private var conversing: AgentClient?
+    private(set) var conversing: AgentClient?
     /// Why speech cannot listen, or nil when it can. The empty note says so in place of its prompt.
     var speechProblem: String? {
         didSet { if speechProblem != oldValue { showPlaceholder() } }
@@ -53,6 +57,20 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     let hanging = HangingPopover(alpha: 0)
     private var popover: NSPopover { hanging.popover }
     let content = NoteContent.take()
+    let search = FieldAtSearch(list: LiveNotePopover.sessionList)
+    /// One for every comment: it outlasts the comment it fades out with, and is made ahead (`NoteContent.makeReady`).
+    static let sessionList = SessionList()
+    /// Counts the times the field was given its words (`put`), as when it moves to another pin.
+    var messageNumber = 0
+    /// The key `take` is handing to the field.
+    var keyHandedOn: NSEvent?
+    var wasComposing = false
+    /// The note's window moving and growing, which the sessions an `@` lists follow.
+    var listFollowing: [NSObjectProtocol] = []
+    var spellingWhileSearching: SpellingAsTyped?
+    var waitingReturn: WaitingReturn?
+    /// The sessions took too long to list.
+    var gaveUpOnSessions = false
     /// The words heard and the waveform, while live ink listens into the note.
     var voice: NoteVoice?
     private var place: PopoverPlace
@@ -90,7 +108,9 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         popover.contentViewController = controller
         popover.animates = false
         content.field.delegate = self
-        content.onCommandReturn = { [weak self] in self?.onReturn?(true) }
+        search.host = self
+        watchComposing()
+        content.onCommandReturn = { [weak self] in self?.sendFromMessage(command: true) }
         content.session.onClick = { [weak self] in self?.showTargets() }
         show(target)
         popover.contentSize = content.layOut()
@@ -165,13 +185,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
 
     var sessionCount: Int { sessions.count }
 
-    var hasKeys: Bool { content.window?.isKeyWindow == true }
-
     /// Shows where it hangs, with its ink.
     var isShown: Bool { !closing && revealed && opacity > 0 && popover.isShown }
-
-    /// No words typed or heard.
-    var isEmpty: Bool { content.field.stringValue.isEmpty }
 
     /// Takes the keys back, with the caret where it was, as a click on it does.
     func takeKeys() {
@@ -188,30 +203,13 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         content.field.currentEditor()?.selectedRange = caret ?? end
     }
 
-    /// The sessions after the responder, from answers `DestinationChoice` lets in.
-    func setSessions(_ candidates: DestinationChoice.Candidates) {
-        guard !sent, !closing, choice.take(candidates) else { return }
-        resolve()
-    }
-
-    /// What the note knows of where its ink is, which resolves its start again.
-    var facts: DestinationChoice.NoteFacts {
-        get { choice.facts }
-        set { if !sent, !closing, newValue != choice.facts { choice.facts = newValue; resolve() } }
-    }
-
-    private func resolve() {
-        guard !sent, !closing, let (found, listed) = choice.resolve(conversing: conversing, responders: responders) else { return }
-        sessions = listed
-        if found == target { wordTarget() } else { show(found) }
-    }
-
     /// What live ink offers: the agents that answer on the screen, and the one the conversation is with.
     func offer(_ responders: [Responder], conversing: AgentClient?) {
         guard responders != self.responders || conversing != self.conversing else { return }
         self.responders = responders
         self.conversing = conversing
         show(target)
+        search.sessionsChanged()
         resolve()
     }
 
@@ -255,11 +253,13 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         voice?.yield()
         refit()
         onTyped?()
+        searchFromTypedAt()
     }
 
     /// Asks with `words`, which it shows from then on, or with the field's own.
     func send(_ words: String? = nil) {
         guard !sent, !closing else { return }
+        search.end()
         let shown = words ?? content.field.stringValue
         let words = shown.trimmingCharacters(in: .whitespacesAndNewlines)
         guard words.isEmpty || mayAsk?() != false else { return NSSound.beep() }
@@ -306,6 +306,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
     /// conversation is on the screen, with no fade, since the two look the same.
     func handOver(when ready: @escaping () -> Void) {
         guard !closing else { return ready() }
+        search.end()
         closing = true
         handingOver = true
         dropVoice()
@@ -334,6 +335,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
             gone?()
             return
         }
+        search.end()
         closing = true
         handingOver = false
         dropVoice()
@@ -388,6 +390,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate {
         guard !menuOpen else { return }
         onKeysLeaving?()
         guard !closing, !sent else { return }
+        search.leavePickingNamed()
         caret = content.field.currentEditor()?.selectedRange
         content.showsKeys(false, duration: Self.focusFade * Settings.shared.motionScale)
         DispatchQueue.main.async { if NSApp.keyWindow == nil { FocusReturn.shared.restore(reason: "live ink note") } }

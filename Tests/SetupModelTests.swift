@@ -16,7 +16,7 @@ final class SetupModelTests: XCTestCase {
         let model = SetupModel(callbacks: withClaude, scope: .whole, start: .liveInk)
         var closed = false
         model.done = { closed = true }
-        model.useLiveInk(false, animation: .default)
+        model.useLiveInk(false)
         let moved = expectation(description: "the page moved")
         DispatchQueue.main.async { moved.fulfill() }
         wait(for: [moved], timeout: 1)
@@ -50,7 +50,7 @@ final class SetupModelTests: XCTestCase {
         let model = SetupModel(callbacks: withClaude, scope: .liveInk, start: .liveInk)
         var closed = false
         model.done = { closed = true }
-        model.useLiveInk(false, animation: .default)
+        model.useLiveInk(false)
         XCTAssertTrue(closed)
     }
 

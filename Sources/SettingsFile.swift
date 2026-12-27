@@ -80,6 +80,9 @@ extension Settings {
             return boot
         case .unreadable(let reason):
             var d = SettingsData.fromSystem()
+            d.appleOriginal = AppleOriginal.capture()
+            // The last quit handed Apple's thumbnail back, so its value now is not the file's wish.
+            d.appleThumbnail = false
             // The file's wish is unknown, and the launch would unregister the login item for `false`.
             d.launchAtLogin = LoginItem.isRegistered
             var boot = Bootstrap(data: d)
@@ -95,6 +98,9 @@ extension Settings {
             let moved = (try? FileManager.default.moveItem(at: url, to: aside)) != nil
             var d = SettingsData.fromSystem()
             d.appleOriginal = AppleOriginal.capture()
+            // Unknown, as for a file that cannot be read.
+            d.appleThumbnail = false
+            d.launchAtLogin = LoginItem.isRegistered
             var boot = Bootstrap(data: d)
             boot.log.append("error settings-invalid \(url.path): \(reason)")
             if moved {

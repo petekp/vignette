@@ -13,7 +13,7 @@ import AppKit
 /// macOS draws them as it draws any control in an app that is not frontmost, which Vignette never is
 /// while an answer shows, so none is filled with the accent colour.
 @MainActor
-final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
+final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField {
     enum Pick: Equatable {
         case action(String)
         /// Words typed in the field Reply opens.
@@ -23,6 +23,8 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
     var onPick: ((String) -> Void)?
     var onReply: ((String) -> Void)?
     var onDraft: ((String) -> Void)?
+    /// A letter was typed in the field, or is being composed there.
+    var onTyped: (() -> Void)?
     var onPoint: ((LiveAnswer.Action?) -> Void)?
     /// Esc in the field, when the hotkey did not take it first: live ink decides what it does (`LiveEscape`).
     var onEscape: (() -> Void)?
@@ -32,10 +34,12 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
     private let replyButton = ActionButton(title: LiveAnswerActions.replyTitle)
     /// The field and Cancel, which take the row's place while the person types.
     private let fieldRow = NSView()
-    private let field = NSTextField()
+    private let field = LiveTextField()
     private let cancelButton = ActionButton(title: LiveAnswerActions.cancelTitle)
     /// The field is up in the row's place, and the panel has the keys.
     private(set) var isTyping = false
+    var messageText: NSTextView? { field.currentEditor() as? NSTextView }
+    var wasComposing = false
     /// The reply's width inside its padding, which the field spans.
     private var width: CGFloat
 
@@ -110,8 +114,10 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
         fit()
         place(at: corner, width: width)
         NotificationCenter.default.addObserver(self, selector: #selector(resigned), name: NSWindow.didResignKeyNotification, object: self)
+        NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification, object: nil)
 
         let motion = Settings.shared.motionScale
+        passOverInWindowScreenshots()
         alphaValue = 0
         reply.carry(self)
         orderFrontRegardless()
@@ -251,6 +257,12 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
         }
     }
 
+    func controlTextDidChange(_ notification: Notification) { onTyped?() }
+
+    @objc private func selectionChanged(_ notification: Notification) {
+        if isComposed(by: notification) { onTyped?() }
+    }
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
@@ -260,7 +272,7 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate {
             if !words.isEmpty { onReply?(words) }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            onEscape?()
+            if !escapeEndsComposing() { onEscape?() }
             return true
         default:
             return false

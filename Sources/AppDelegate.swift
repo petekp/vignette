@@ -95,8 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         AgentTools.start()
         updateStatusItem()
         startUpdater()
-        // It records the frontmost app from the moment it exists, which has to be before the first
-        // window of ours can take the focus.
+        // It records the frontmost app once it exists, so it comes before any window of ours.
         _ = FocusReturn.shared
         thumbnail.actions = self
         connectUndo()
@@ -163,6 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             if !startAgentPlugin() { offerLiveInk() }
         }
         sessions.refreshKeptLists()
+        LinkReport.readAtLaunch()
         CheckCoin.compileShaders()
         // The contract for agents: after this line every command answers.
         Log.write("[app] ready pid=\(ProcessInfo.processInfo.processIdentifier) build=\(BuildInfo.current.build) watching=\(watchFolder.path)")
@@ -778,24 +778,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         ScreenRecording.openSystemSettings()
     }
 
-    @objc private func checkForUpdates() {
-        updater?.checkForUpdates(nil)
-    }
-
     @objc private func reportProblem() {
         ProblemReport.open()
-    }
-
-    private func startUpdater() {
-        let feed = Launch.isTest ? ProcessInfo.processInfo.environment["VIGNETTE_FEED"].flatMap { $0.isEmpty ? nil : $0 } : nil
-        if Launch.isTest, feed == nil {
-            Log.write("[update] test launch: no updater; VIGNETTE_FEED names a feed to test one")
-            return
-        }
-        let updater = Updater(feed: feed)
-        updater.hasStatusItem = { [weak self] in self?.statusItem != nil }
-        updater.onChange = { [weak self] in self?.showStatusDot() }
-        self.updater = updater
     }
 
     @objc private func openSettings() {
@@ -874,13 +858,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             watchFolder: { [weak self] in self?.watchFolder ?? FileManager.default.temporaryDirectory },
             delivered: { [weak self] record, outcome in
                 guard let self else { return }
-                let state: SendNotice.State
-                switch outcome {
-                case .accepted: state = .sent
-                case .queued: state = .queued
-                case .uncertain: state = .uncertain
-                case .notSubmitted, .destinationChanged: state = .failed
-                }
+                sendAnswered(record, outcome)
+                let state = SendNotice.State(outcome)
                 let noteCard = noteCards.delivered(record.id, failed: state == .failed)
                 guard let shot = sentShots.removeValue(forKey: record.id) ?? noteCard else { return }
                 thumbnail.delivered(shot, request: record.id, state, reason: outcome.reason)
@@ -897,6 +876,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             },
             cancelled: { [weak self] record in
                 guard let self else { return }
+                commentDeliveries.sendTakenBack(record.id)
                 if let shot = sentShots.removeValue(forKey: record.id) { thumbnail.cancelled(shot, request: record.id) }
                 else { _ = noteCards.cancelled(record.id) }
             },
@@ -904,6 +884,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         connectSendsToCards()
         connectCommentDeliveries()
         requests.load(clearingUnsent: clearingUnsent)
+        settleUnansweredSends()
     }
 
     private func present(_ shot: Screenshot, annotate: Bool, from origin: NSRect?) {

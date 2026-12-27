@@ -25,7 +25,7 @@ extension AnnotatorToolbar {
         Log.write("[send] picked \(destination.address.description) project=\(destination.detail) role=\(destination.role ?? "none")")
         if let menuLine { Log.write(menuLine) }
         // A session listed later must not take this pick's place because an earlier `@` names it.
-        endSearch()
+        search.end()
         // Before the pick changes the offer, which may offer the field the keys as on open.
         onPick?(destination)
         withAnimation(Anim.spring(0.35 * Settings.shared.motionScale)) { model.pick(destination) }

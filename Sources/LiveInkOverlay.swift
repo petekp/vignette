@@ -4,7 +4,8 @@ import QuartzCore
 /// One screen's surface for live ink on one Space: a borderless, non-activating panel over the whole
 /// screen that shows the marks, and while the chord is held takes every press there to place pins. It
 /// does not join other Spaces, so macOS keeps it, and its marks, on the Space it was put up on.
-/// Screenshots, recordings and screen sharing show it as the person sees it.
+/// Screenshots, recordings and screen sharing show it as the person sees it, but for a screenshot of one window on
+/// macOS 27 (`passOverInWindowScreenshots`).
 ///
 /// At rest it sits at `restingLevel`, just above ordinary windows and below the dim and Vignette's
 /// floating windows, so the stack and the annotator cover the marks; so do menus, the Dock and other
@@ -50,6 +51,7 @@ final class LiveInkOverlay: NSPanel {
         contentView = canvas
         canvas.marksLayer.host = canvas
         fit(to: screen)
+        passOverInWindowScreenshots()
         orderFrontRegardless()
     }
 
@@ -120,8 +122,19 @@ final class LiveInkOverlay: NSPanel {
         raise()
     }
 
+    /// The pin this surface was handing off is on its window, or gone.
+    func endHandOff(_ id: Mark.ID, fading: Bool) {
+        if fading { marks.cancelHandOff(id) } else { marks.endHandOff(id) }
+        raise()
+    }
+
     private func raise() {
-        level = takesInk || holdsField || keptAboveMenus ? .screenSaver : Self.restingLevel
+        // Lower, a pin still drawn here would be behind Vignette's floating windows, which it can be placed on.
+        let isRaised = takesInk || holdsField || keptAboveMenus || marks.isHandingOff
+        let drops = !isRaised && level != Self.restingLevel
+        level = isRaised ? .screenSaver : Self.restingLevel
+        // A window whose level drops lands behind the others there, and so behind the veil (`LiveVeilPanel`).
+        if drops, isVisible, isOnActiveSpace { orderFrontRegardless() }
     }
 
     override func close() {

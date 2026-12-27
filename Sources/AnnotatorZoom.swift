@@ -24,6 +24,8 @@ struct AnnotatorZoom: Equatable {
     private(set) var room = CGRect.zero
     /// The bar under the frame, which the frame carries down as it grows.
     private(set) var bar = ZoomBar.none
+    /// The image's size in px. Its shape is not quite the frame's, whose sides are in whole points and pixels.
+    private(set) var image: CGSize?
     /// How far the image is magnified past the fitted frame, as the spring has carried it. One
     /// number: `Zoom.split` divides it between the frame's growth and the magnification inside it,
     /// one division per side, so those two can never disagree about it.
@@ -42,6 +44,9 @@ struct AnnotatorZoom: Equatable {
     /// The frame the rules put on screen at the level. During a re-fit the frame drawn is on its way
     /// here from where it was (`placed`).
     private(set) var frame = CGRect.zero
+    /// The part of the screen the picture fills, before the frame round it goes on the pixel grid. The picture
+    /// takes its scale from here, so the rounding of one side of the frame never moves another.
+    private(set) var pictureArea = CGRect.zero
     /// What the last `.place` or `.movePicture` drew.
     private(set) var placed = Placement(frame: .zero, picture: .zero, barTop: 0, barCenter: 0)
     /// A room that changed while the flight's image was still drawn, taken once it has gone.
@@ -59,9 +64,10 @@ struct AnnotatorZoom: Equatable {
 
     mutating func reduce(_ input: Input) -> Effect? {
         switch input {
-        case .prepare(let fitted, let room, let bar):
+        case .prepare(let fitted, let room, let bar, let image):
             self = AnnotatorZoom(edge: edge, pixelScale: pixelScale, phase: .flying, fitted: fitted,
-                                 room: Zoom.room(room, fitted: fitted, bar: bar), bar: bar, frame: fitted)
+                                 room: Zoom.room(room, fitted: fitted, bar: bar), bar: bar, image: image, frame: fitted)
+            pictureArea = fittedPicture
             placed = Placement(frame: fitted, picture: picture, barTop: barTop, barCenter: fitted.midX)
             return nil
         case .landed:
@@ -158,8 +164,8 @@ struct AnnotatorZoom: Equatable {
         camera = step.camera
         center = pan.center(at: step.camera)
         // Kept in the room: a frame grown to the screen's height slides rather than clips.
-        frame = Zoom.frame(fitted: fitted, scale: step.window, anchor: aim.anchor(at: level), within: room)
-        if let pixelScale { frame = Zoom.aligned(frame, to: pixelScale, within: room) }
+        pictureArea = Zoom.frame(fitted: fittedPicture, scale: step.window, anchor: aim.anchor(at: level), within: room)
+        frame = pixelScale.map { Zoom.covering(pictureArea, on: $0) } ?? pictureArea
         return place()
     }
 
@@ -212,9 +218,10 @@ struct AnnotatorZoom: Equatable {
         let next = target <= 1.001 ? 1 : min(maxLevel, max(1, pictureWidth / fitted.width))
         level = next
         target = next
-        let anchor = Zoom.anchor(fitted: fitted, within: room)
+        let anchor = Zoom.anchor(fitted: fittedPicture, within: room)
         aim = ZoomAim(was: anchor, now: anchor, from: next, to: next)
-        pan = ZoomPan(center: center, camera: split(next).camera, cursor: Zoom.center)
+        camera = split(next).camera
+        pan = ZoomPan(center: center, camera: camera, cursor: Zoom.center)
         refitFrom = placed
         refitProgress = 0
         return .refit(seconds: Self.stepSeconds)
@@ -228,7 +235,7 @@ struct AnnotatorZoom: Equatable {
     /// nothing to aim.
     private mutating func aimFrame(at cursor: CGPoint) {
         guard target != level else { return }
-        aim = Zoom.aim(at: cursor, of: frame, fitted: fitted, window: split(target).window,
+        aim = Zoom.aim(at: cursor, of: pictureArea, fitted: fittedPicture, window: split(target).window,
                        from: level, to: target, within: room)
     }
 
@@ -247,7 +254,6 @@ struct AnnotatorZoom: Equatable {
     /// `Zoom.clamped(center:camera:)` pins it.
     private mutating func aimPan(at cursor: CGPoint) {
         let aimed = Zoom.pulledToEdges(cursor, in: frame.size, band: edge.band, pull: edge.pull)
-        let camera = split(level).camera
         pan = ZoomPan(center: pan.center(at: camera), camera: camera, cursor: aimed)
     }
 
@@ -260,7 +266,8 @@ struct AnnotatorZoom: Equatable {
         guard picture.width > 0, picture.height > 0, delta.dx.isFinite, delta.dy.isFinite,
               delta.dx != 0 || delta.dy != 0 else { return nil }
         // The content follows the fingers, so the middle of what is in view moves the other way.
-        return show(CGPoint(x: center.x - delta.dx / picture.width, y: center.y - delta.dy / picture.height))
+        return show(CGPoint(x: camera.width > 1 ? center.x - delta.dx / picture.width : center.x,
+                            y: camera.height > 1 ? center.y - delta.dy / picture.height : center.y))
     }
 
     /// Moves the part of a magnified picture in view just far enough to show `rect`, in image px,

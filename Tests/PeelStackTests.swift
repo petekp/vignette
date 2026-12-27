@@ -81,6 +81,7 @@ final class PeelStackTests: XCTestCase {
     private func delete(_ indices: Int...) { controller.timeline.trash(indices.map { controller.model.cards[$0].shot }) }
 
     private func assertAtRest(_ cards: Int, file: StaticString = #filePath, line: UInt = #line) {
+        run(3) { !controller.peels.isRunning }
         let model = controller.model
         XCTAssertEqual(model.cards.count, cards, file: file, line: line)
         XCTAssertEqual(Set(model.cards.map(\.shot.key)), Set(onDisk), file: file, line: line)

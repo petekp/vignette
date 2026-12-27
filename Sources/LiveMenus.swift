@@ -16,11 +16,47 @@ enum LiveMenus {
 
     /// The windows over every app's, above the menu bar's level, that are not Vignette's and not as
     /// large as a screen: open menus, and such windows as tooltips, which `close` leaves alone.
-    static func open() -> [Window] {
-        let screens = StateReport.screenFrames
-        return LivePacket.listedWindows().filter { window in
+    static func windowsOverApps() -> [Window] {
+        overApps(among: LivePacket.listedWindows(), screens: StateReport.screenFrames)
+    }
+
+    nonisolated private static func overApps(among listed: [LivePacket.Listed], screens: [CGRect]) -> [Window] {
+        listed.filter { window in
             window.layer > LivePacket.menuBarLevel && !screens.contains { window.frame.contains($0) }
         }.map { Window(id: $0.id, pid: $0.pid, frame: $0.frame) }
+    }
+
+    /// Of `windows`, the ones the comment field waits for: those that may hold a menu, which would take its keys, and
+    /// those over `pins`, the boxes of the person's pins, whose picture shows them. A menu an app draws itself, as
+    /// Control Center does, can close once the field takes the keys, so its picture comes first.
+    nonisolated static func awaited(_ windows: [Window], withoutMenu: Set<CGWindowID>, over pins: [CGRect]) -> [Window] {
+        windows.filter { window in !withoutMenu.contains(window.id) || pins.contains(where: window.frame.intersects) }
+    }
+
+    /// One look, made ahead of the need, at which windows over every app's hold no menu. Its calls block on each
+    /// window's app, so they run off the main thread.
+    @MainActor
+    final class Look {
+        private static let queue = DispatchQueue(label: "vignette.live-menus", qos: .userInitiated)
+
+        /// The windows whose app answered that no menu is there. One whose app has not answered is not among them.
+        private(set) var withoutMenu: Set<CGWindowID> = []
+
+        init() {
+            let screens = StateReport.screenFrames
+            Self.queue.async { [weak self] in
+                let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+                let listed = LivePacket.listed(list, own: ProcessInfo.processInfo.processIdentifier)
+                for window in LiveMenus.overApps(among: listed, screens: screens) {
+                    guard self != nil else { return }
+                    let found = LiveMenus.outermostMenu(in: window)
+                    guard found.menu == nil, found.isSure else { continue }
+                    DispatchQueue.main.async { [weak self] in
+                        MainActor.assumeIsolated { _ = self?.withoutMenu.insert(window.id) }
+                    }
+                }
+            }
+        }
     }
 
     /// How long `close` waits for a cancelled menu to leave the screen.
@@ -33,7 +69,7 @@ enum LiveMenus {
         var menus: [AXUIElement] = []
         var waiting: Set<CGWindowID> = []
         for window in windows {
-            guard let menu = outermostMenu(in: window) else { continue }
+            guard let menu = outermostMenu(in: window).menu else { continue }
             waiting.insert(window.id)
             if !menus.contains(where: { CFEqual($0, menu) }) { menus.append(menu) }
         }
@@ -45,7 +81,7 @@ enum LiveMenus {
     }
 
     private static func waitForLeaving(_ ids: Set<CGWindowID>, until deadline: Date, then done: @escaping (Bool) -> Void) {
-        let left = ids.isDisjoint(with: open().map(\.id))
+        let left = ids.isDisjoint(with: windowsOverApps().map(\.id))
         guard left || Date() > deadline else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
                 MainActor.assumeIsolated { waitForLeaving(ids, until: deadline, then: done) }
@@ -90,20 +126,31 @@ enum LiveMenus {
     }
 
     /// The menu at `window`'s middle, or the menu it opened from, all the way up, as Accessibility
-    /// sees it in the window's app.
-    private static func outermostMenu(in window: Window) -> AXUIElement? {
+    /// sees it in the window's app. `isSure` is false when the app left a question unanswered.
+    nonisolated private static func outermostMenu(in window: Window) -> (menu: AXUIElement?, isSure: Bool) {
         let app = AXUIElementCreateApplication(window.pid)
         AXUIElementSetMessagingTimeout(app, 0.25)
         var hit: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(app, Float(window.frame.midX), Float(window.frame.midY), &hit) == .success else { return nil }
+        let answer = AXUIElementCopyElementAtPosition(app, Float(window.frame.midX), Float(window.frame.midY), &hit)
+        guard answer == .success, var element = hit else { return (nil, isSure: answer == .noValue) }
         var menu: AXUIElement?
-        var current = hit
+        var isSure = true
         for _ in 0..<40 {
-            guard let element = current else { break }
             AXUIElementSetMessagingTimeout(element, 0.25)
-            if WindowAccessibility.attribute(element, kAXRoleAttribute) as? String == kAXMenuRole { menu = element }
-            current = WindowAccessibility.attribute(element, kAXParentAttribute).map { $0 as! AXUIElement }
+            let role = attribute(kAXRoleAttribute, of: element)
+            if role.value as? String == kAXMenuRole { menu = element }
+            let parent = attribute(kAXParentAttribute, of: element)
+            isSure = isSure && role.isAnswered && parent.isAnswered
+            guard let next = parent.value else { return (menu, isSure) }
+            element = next as! AXUIElement
         }
-        return menu
+        return (menu, isSure: false)
+    }
+
+    /// An attribute's value, and whether the app answered, if only that there is none.
+    nonisolated private static func attribute(_ name: String, of element: AXUIElement) -> (value: CFTypeRef?, isAnswered: Bool) {
+        var value: CFTypeRef?
+        let answer = AXUIElementCopyAttributeValue(element, name as CFString, &value)
+        return (answer == .success ? value : nil, isAnswered: [.success, .noValue, .attributeUnsupported].contains(answer))
     }
 }

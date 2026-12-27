@@ -11,6 +11,10 @@ import QuartzCore
 final class LiveWindows {
     /// Marks whose window closed, given where they stood on the screen.
     var onGone: (([Mark]) -> Void)?
+    /// Marks whose window moved, changed size, or is leaving the screen.
+    var onMoved: ((Set<Mark.ID>) -> Void)?
+    /// Overlays were raised to the level `LiveInkOverlay` rests at, in front of what is there.
+    var onLifted: (() -> Void)?
     /// The rect a mark draws in, its stroke, edge and shadows included, in the mark's own coordinates.
     var drawnExtent: ((Mark) -> CGRect?)?
 
@@ -225,11 +229,11 @@ final class LiveWindows {
 
     var marksLayers: [LiveMarksLayer] { windows.values.map(\.overlay.marks) }
 
-    func show(markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, pulsing: Set<Mark.ID>,
-              finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
+    func show(markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, heldBack: Set<Mark.ID> = [],
+              pulsing: Set<Mark.ID>, finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
         for window in windows.values {
             window.overlay.marks.show(window.pins.map(\.mark), markStyle: markStyle, textStyle: textStyle,
-                                      drawingOn: drawingOn, pulsing: pulsing, finishing: finishing, overDark: overDark)
+                                      drawingOn: drawingOn, heldBack: heldBack, pulsing: pulsing, finishing: finishing, overDark: overDark)
             fadeOutUndrawn(window)
         }
     }

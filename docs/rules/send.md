@@ -72,8 +72,8 @@
   Once the request is stored, its line waits `ui.sendGraceSeconds` (3 by default, 0 for no wait)
   before the client gets it (`SendGrace`, run by `ScreenshotRequests`). The wait is time, not
   motion: the scale and Reduce Motion never shorten it. Quitting hands every waiting line over at
-  once and waits up to 2 s for the clients (`releaseHeld`, 0.5 s for comment deliveries and 1.5 s
-  for requests, less when moves to the Trash used part of the 2 s first). Every hand-over records its request uncertain before the line leaves, so `prepared`
+  once and waits up to 2 s for the clients (`releaseHeld`, 1.5 s for requests, then 0.5 s
+  for comment deliveries, which the requests leave them, less when moves to the Trash used part of the 2 s first). Every hand-over records its request uncertain before the line leaves, so `prepared`
   means the line never went. When that record can't be written, the line does not go and the card
   says "Not sent". And a clear of the request, by `requests?clear=` or by the 50-request limit,
   stops its waiting send. So does deleting the card, before its file has moved to the Trash
@@ -93,7 +93,8 @@
   shows (`docs/rules/agent-push.md`). A failed or uncertain
   send writes nothing, and a send cancelled with Don't send never gets an outcome.
 - While the line waits, the card shows `.inGrace`: a ring round the logo that empties to the
-  deadline, and a Don't send button, the only part of the overlay that takes presses. The button
+  deadline, and a Don't send button, the only part of the overlay that takes presses. It takes them at its
+  full place while the notice still grows out of the card's middle (`GrowsFromCentre`). The button
   and `vignette://unsend` both run the `unsend` action, which cancels every send of that file
   still waiting and clears the request: the card shows only the newest, and an older one would go
   out unseen. An editor card keeps its screenshot and goes back to no

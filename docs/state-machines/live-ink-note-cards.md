@@ -20,8 +20,8 @@ Glue between `ScreenshotRequests` and `NoteCardGroups`. After a person sends a l
 
 - `done` of `.answer` is called exactly once on every path (`handle`, `runNote`, `drawFresh`, `drawOnResultCard`). Checked by: nothing.
 - A note whose `.sent` is still in `hold` is not registered: `delivered` reads `waits[request]?.delivered` before the queued events, and `handle`'s prune ignores unregistered notes (`registered`). Checked by: the guards.
-- A window capture held in `Note.resultCard` is released when the note is pruned, but pruning runs only at the end of `handle`, so after the last note it can stay in memory ([asks-3](plausible-findings-requests-to-live-ink.md#asks-3)). Checked by: nothing.
-- A reply that arrives while the result card is being written goes on the sent picture, not the result card ([asks-4](plausible-findings-requests-to-live-ink.md#asks-4)). Checked by: nothing.
+- A window capture held in `Note.resultCard` is released when the note is pruned, but pruning runs only at the end of `handle`, so after the last note it can stay in memory. Checked by: nothing.
+- A reply that arrives while the result card is being written goes on the sent picture, not the result card. Checked by: nothing.
 
 **Late and concurrent answers**
 
@@ -75,7 +75,7 @@ The wait of one sent note. It decides when the note's turn is over and what to d
 - A note ends once, with a card, Done or the reply, after one look. Checked by: `testAnyOrderOfEventsEndsTheWaitOnce` (single wait only).
 - A held note watches no turn until released, and a cancelled held note is never waited for. Checked by: `testAHeldNoteWatchesNoTurnUntilItsLineIsReleased`, `testACancelledHeldNoteIsNeverWaitedFor`.
 - One look and one card per turn end; notes sent minutes apart end together; a reply is its own result. Checked by: `NoteCardGroupsTests` and `NoteCardGroupsEndingTests`.
-- `drawReplyOnResultCard` only after a card exists. Checked by: the random test, which asserts `madeCard` equals phase `resultCard`. That is weaker than the need (the card file exists), see [asks-4](plausible-findings-requests-to-live-ink.md#asks-4).
+- `drawReplyOnResultCard` only after a card exists. Checked by: the random test, which asserts `madeCard` equals phase `resultCard`. That is weaker than the need (the card file exists).
 - The card says the session waits on the person only while the note is watched, and stops saying it before anything else the wait says. Checked by: `testTheCardStopsSayingTheSessionWaitsWhenTheWatchEnds`.
 
 ### TurnWatch (implicit)
@@ -98,7 +98,7 @@ Decides from readings of a session (`waiting`, `busy`, `awaitingPerson`, `idle`,
 
 **Invariants**
 
-- A nil reading does not reset an idle spell, so `idle, nil, idle` can end the turn without 2 s of continuous idle ([asks-7](plausible-findings-requests-to-live-ink.md#asks-7)). Checked by: nothing.
+- A nil reading does not reset an idle spell, so `idle, nil, idle` can end the turn without 2 s of continuous idle. Checked by: nothing.
 
 ### NoteCardGroups (explicit)
 
@@ -112,7 +112,7 @@ Holds the waits of all sent notes and decides which note makes the result card w
 
 **Invariants**
 
-- Entries are pruned only when an input arrives, so a finished `resultCard` can outlive its 30 min until then ([asks-3](plausible-findings-requests-to-live-ink.md#asks-3)). Checked by: nothing.
+- Entries are pruned only when an input arrives, so a finished `resultCard` can outlive its 30 min until then. Checked by: nothing.
 
 **Late and concurrent answers**
 

@@ -39,8 +39,7 @@ enum InkGel {
         return (device, queue, fieldState, depthState, lightState, pieceState)
     }()
 
-    /// The field's distance and half width, then a box's shimmer phase and tint or live ink's length
-    /// along its line, a pixel each.
+    /// The field's distance and half width, then the length along the line, a pixel each.
     static let fieldFormat = MTLPixelFormat.rgba16Float
     /// What the field reads where no part of the mark is near.
     static let far: Double = 10_000
@@ -153,11 +152,9 @@ enum InkGel {
     }
 
     /// Encodes the field pass and the light pass of `draws`, the vertex buffers of one layer's shapes,
-    /// into `commands`, drawing into `drawable`. `palette` holds a rounded box's light and deep colours
-    /// in pairs (`BoxTint` in InkGelLight.h).
+    /// into `commands`, drawing into `drawable`.
     static func encode(_ draws: [(buffer: MTLBuffer, count: Int)], uniforms: Uniforms,
-                       targets: (field: MTLTexture, depth: MTLTexture), into drawable: CAMetalDrawable, commands: MTLCommandBuffer,
-                       palette: [SIMD4<Float>] = []) -> Bool {
+                       targets: (field: MTLTexture, depth: MTLTexture), into drawable: CAMetalDrawable, commands: MTLCommandBuffer) -> Bool {
         guard let metal else { return false }
         var uniforms = uniforms
         func pass(into texture: MTLTexture, clear: MTLClearColor) -> MTLRenderPassDescriptor {
@@ -189,7 +186,8 @@ enum InkGel {
         light.setFragmentTexture(targets.field, index: 0)
         light.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
         light.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-        light.setFragmentBytes(palette + [.zero], length: (palette.count + 1) * MemoryLayout<SIMD4<Float>>.stride, index: 2)
+        var untinted = SIMD4<Float>.zero
+        light.setFragmentBytes(&untinted, length: MemoryLayout<SIMD4<Float>>.stride, index: 2)
         for draw in draws where draw.count > 0 {
             light.setVertexBuffer(draw.buffer, offset: 0, index: 0)
             light.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: draw.count)

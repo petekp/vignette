@@ -26,6 +26,11 @@ extension UITweaks {
         // The note that opens on the first word heard, before any ink: how far it keeps from the pointer,
         // in points from the middle of the pointer's ring to the note's arrow
         var liveInkNoteClearance = 40.0
+        // The veil that dims the display round the pin being placed
+        var liveInkVeilLight = 0.2       // 0 to 1: how dark it is over a light page
+        var liveInkVeilDark = 0.42       // over a dark page
+        var liveInkVeilFade = 0.4        // how long it takes to come in
+        var liveInkVeilLift = 0.5        // how long it takes to go once the person writes
         // Live ink's answers
         var liveInkDrawOn = 0.5          // how long an answer's mark takes to draw itself on
         var liveInkHideFade = 0.12       // a mark fading out as its window minimises or shrinks past it, or as it is set aside

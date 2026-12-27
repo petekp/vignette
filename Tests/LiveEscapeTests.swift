@@ -9,13 +9,25 @@ final class LiveEscapeTests: XCTestCase {
     func testEscBacksOutOneStepAtATimeInOrder() {
         var state = everything()
         state.pressing = true
+        state.sessionListOpen = true
+        state.composing = true
         XCTAssertEqual(LiveEscape.next(state), .cancelPress)
         state.pressing = false
+        XCTAssertNil(LiveEscape.next(state), "the input method takes Esc while it composes")
+        state.composing = false
+        XCTAssertEqual(LiveEscape.next(state), .closeSessionList)
+        state.sessionListOpen = false
+        state.returnWaits = true
+        XCTAssertEqual(LiveEscape.next(state), .takeBackReturn)
+        state.returnWaits = false
         XCTAssertEqual(LiveEscape.next(state), .closeField)
         state.note = .none
         state.pinsUnsent = true
         state.pointerOnPin = true
         XCTAssertEqual(LiveEscape.next(state), .discardPins)
+        state.composing = true
+        XCTAssertNil(LiveEscape.next(state), "the input method takes Esc in Reply's field too")
+        state.composing = false
         state.pinsUnsent = false
         let steps: [(LiveEscape.Step, WritableKeyPath<LiveEscape.Snapshot, Bool>)] = [
             (.closeReplyField, \.replyFieldOpen), (.cancelAsk, \.askCanBeCancelled),
@@ -84,11 +96,19 @@ final class LiveEscapeTests: XCTestCase {
         state.pressing = true
         XCTAssertEqual(LiveEscape.next(state), .cancelPress)
         state.pressing = false
+        state.composing = true
+        XCTAssertNil(LiveEscape.next(state), "the key tap takes the chord off Esc, so the input method hears it")
+        state.escapeKeepsChord = true
+        XCTAssertEqual(LiveEscape.next(state), .closeField, "text composed in an older comment, which gets no plain Esc in this hold")
+        state.composing = false
         XCTAssertEqual(LiveEscape.next(state), .closeField)
         state.note = .none
         XCTAssertEqual(LiveEscape.next(state), .discardPins)
         state.pinsUnsent = false
         XCTAssertEqual(LiveEscape.next(state), .cancelHold)
+        state.composing = true
+        XCTAssertEqual(LiveEscape.next(state), .cancelHold, "text composed in Reply's field, which gets no Esc under the chord")
+        state.composing = false
         state.note = .withoutKeys
         XCTAssertEqual(LiveEscape.next(state), .cancelHold)
         XCTAssertFalse(LiveEscape.needsPointer(state))
@@ -131,6 +151,9 @@ final class LiveEscapeTests: XCTestCase {
         var state = LiveEscape.Snapshot(isOn: true, justLetGo: true, note: .withoutKeys, askCanBeCancelled: true, tourRunning: true,
                                         answerShown: true, marksShown: true)
         XCTAssertEqual(LiveEscape.next(state), .closeField, "a note a menu kept the keys from")
+        state.composing = true
+        XCTAssertNil(LiveEscape.next(state), "the person composes in Reply's field, with the note still up")
+        state.composing = false
         state.note = .none
         XCTAssertEqual(LiveEscape.next(state), .cancelAsk)
         XCTAssertFalse(LiveEscape.needsPointer(state))

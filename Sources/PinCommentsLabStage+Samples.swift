@@ -39,13 +39,16 @@ extension CommentsLabStage {
             point(band.minX + 40 + CGFloat(column) * 370, band.minY + (row == 0 ? 160 : 385))
         }
         let reply = person("Good catch, thanks.", 0.5)
+        let tagged = person("@Claude can it keep its label beside the icon?", 1)
         samples = [
-            Sample(title: "A thread, the pointer on its first comment",
+            Sample(title: "A thread, the pointer on its first comment, Claude at work on its last",
                    pin: Pin(id: UUID(), number: 11, place: at(0, 0), comments: [
                        person("The Save button drops below the fold on a 13-inch screen.", 4),
                        agent("Claude", "Moved it into the toolbar, so it stays in view at every window height.", 3),
-                       person("Can it keep its label beside the icon?", 1),
-                   ]), composer: Self.composer(nil), holdsButtons: true),
+                       tagged,
+                   ]), composer: Self.composer(nil),
+                   live: PinLiveComments(shown: [tagged.id: CommentDeliveries.Shown(state: .sent, client: .claude, reason: nil, session: Self.session)],
+                                         workingOn: [tagged.id: .claude]), holdsButtons: true),
             Sample(title: "Typing, with the agent at work",
                    pin: Pin(id: UUID(), number: 12, place: at(1, 0), comments: [person("This spacing feels tight next to the avatar.", 1)]),
                    composer: Self.composer(nil, draft: "Try 8 points and see how it reads"),
@@ -73,6 +76,8 @@ extension CommentsLabStage {
             }
         }
     }
+
+    private static let session = TagSession(address: AgentAddress(client: .claude, id: "lab"))
 
     private static func codexPin(at place: Pin.Place, ago: (Double) -> Date) -> Pin {
         Pin(id: UUID(), number: 14, place: place, comments: [

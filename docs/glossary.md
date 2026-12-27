@@ -148,12 +148,13 @@ written. Words drawn on the picture are a note, never a comment.
 
 **Shared pin**:
 A pin the agent is in: an agent commented on it, or a line took one of its comments to a session.
-A comment the person posts on it goes to the session as they post it.
+A comment the person posts on it goes to the session as they post it. It can still hold drafts, written
+before a tagged comment shared it, which wait for Send or Reply.
 
 **Draft pin**:
 A pin no agent is in yet. Its comments are drafts that wait for Send or Reply, unless one tags the
-agent with an @ at its start or end, or with its name, as in `@Claude`. That sends it at once, to the
-session picked by hand in the bar if there is one, and makes the pin a shared pin.
+session on the bar with an @ at its start or end, or with its name, as in `@tw-fade` or `@Claude`. That
+sends that comment alone to that session at once, and makes the pin a shared pin.
 
 **Pin number**:
 The number a pin shows, from 1. A deleted pin's number is never given to another pin on that

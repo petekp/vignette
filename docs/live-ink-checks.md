@@ -4,13 +4,18 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
 
 - `Tests/LiveInkTests.swift` holds the unit tests: the chord, placement and result cards.
   `Tests/LivePinsTests.swift` holds what placing, Return, Esc and a stopped ask do to the pins, and when a press is a drag.
+  `Tests/LiveVeilTests.swift` holds what the veil's opening keeps clear, and which pin and which app lift it.
   `Tests/SpokenTurnsTests.swift` holds which pin each spoken word goes to.
+  `Tests/LiveInkListeningTests.swift` holds which comments speech fills, with a stand-in transcriber and no microphone.
+  `Tests/LiveInkQuickHoldsTests.swift` holds what each hold's comment gets when the next hold follows at once.
+  `Tests/LiveInkReturnForWordsTests.swift` holds how Return waits for words still on their way.
   `Tests/LivePacketPinsTests.swift` holds how pins are drawn and named in what an ask sends.
   `Tests/NoteCardWaitTests.swift` holds how a note card's wait ends, in any order of reply, turn end and delivery.
   `Tests/NoteCardGroups*.swift` hold how the notes one turn end answers end together.
   `Tests/LiveAsksTests.swift` holds the asks' sequences: asks waiting their turn, answers on the screen together, late
   callbacks, marks that leave, follow-ups, dismiss, finish and clear, and random sequences that check the invariants.
-- `Tests/LiveKeyTapTests.swift` holds what becomes of each key typed with the chord held. The tap itself needs
+- `Tests/LiveKeyTapTests.swift` holds what becomes of each key typed with the chord held, and of
+  those typed before the field has the keys. The tap itself needs
   posted or real keys: `scripts/input.swift` posts a held chord from a process trusted for Accessibility.
 - A script reaches the note with no hand on the keys: `live-ink-chord-down`, `live-ink-stroke` per
   pin, then `live-ink-chord-up` (all need `debug`). A VM's VNC cannot press ⌃⌥, so a VM check
