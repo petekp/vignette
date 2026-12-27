@@ -1,7 +1,32 @@
+import Combine
 import XCTest
 
 @MainActor
 final class ToolbarAtClosingTests: AtSearchTestCase {
+    func testTheNameThatComesBackIsTheOneThatStaysInEveryOrderOfQuickKeys() throws {
+        let searches = ["@\r", "@\u{1B}", "@in\r", "@in\u{1B}"]
+        for first in searches {
+            for second in searches {
+                for pauses in [false, true] {
+                    let toolbar = AnnotatorToolbar(), model = toolbar.model
+                    var namesBack: [String?] = []
+                    let reader = model.$searching.dropFirst().sink { if !$0 { namesBack.append(model.target?.id) } }
+                    _ = try typing([session("vignette"), session("Inbox")], in: toolbar)
+                    for key in first + second {
+                        try type(String(key), in: toolbar)
+                        if pauses { runTheMainQueue() }
+                    }
+                    runTheMainQueue()
+                    let picks = [first, first + second].map { $0.contains("@in\r") ? "Inbox" : "vignette" }
+                    XCTAssertEqual(namesBack.last, picks.last, "\(first) \(second)")
+                    if pauses { XCTAssertEqual(namesBack, picks, "\(first) \(second)") }
+                    XCTAssertEqual(model.message, "")
+                    reader.cancel()
+                }
+            }
+        }
+    }
+
     func testAnAtAloneNeverStaysAndReturnOrTabKeepsTheSessionWhileCmdReturnSendsToIt() throws {
         let closings: [(String, (AnnotatorToolbar, NSTextView) throws -> Void)] = [
             ("Return", { toolbar, _ in try self.type("\r", in: toolbar) }),

@@ -207,7 +207,8 @@ extension ToolbarView {
                             .id(target?.id ?? "")
                             .transition(Self.nameSwap)
                         }
-                        .transition(.asymmetric(insertion: Self.searchEnd, removal: Self.nameSwap))
+                        // It goes at once, so a search that ends right away never brings back a name still leaving.
+                        .transition(.asymmetric(insertion: Self.searchEnd, removal: .identity))
                     }
                 }
                 .frame(width: 14 + 6 + nameWidth, alignment: .leading)
@@ -252,33 +253,29 @@ extension ToolbarView {
         let trailing: CGFloat = 9
         let lettersWidth = Self.targetWidth(nameWidth: nameWidth) - nameStart - trailing
         return ZStack(alignment: .leading) {
-            if model.searching {
-                ZStack(alignment: .leading) {
-                    Text("@").frame(width: 14).padding(.leading, 8)
-                    if !model.searchHasLetters {
-                        Text(name).foregroundStyle(.tertiary)
-                            .lineLimit(1).truncationMode(.middle)
-                            .frame(width: nameWidth, alignment: .leading)
-                            .padding(.leading, nameStart + SearchField.caretRoom)
-                            // At once, since the first letter is drawn in its place.
-                            .transition(.asymmetric(insertion: Self.nameSwap, removal: .identity))
-                    }
-                }
-                .transition(.asymmetric(insertion: Self.nameSwap, removal: Self.searchEnd))
+            Text("@").frame(width: 14).padding(.leading, 8)
+            if !model.searchHasLetters {
+                Text(name).foregroundStyle(.tertiary)
+                    .lineLimit(1).truncationMode(.middle)
+                    .frame(width: nameWidth, alignment: .leading)
+                    .padding(.leading, nameStart + SearchField.caretRoom)
+                    // At once, since the first letter is drawn in its place.
+                    .id(name)
+                    .transition(.identity)
             }
             SearchFieldSpot(field: searchField)
                 .frame(width: lettersWidth + 2 * SearchField.caretRoom, height: 30)
                 .padding(.leading, nameStart - SearchField.caretRoom)
-                .animation(endOfSearch) { $0.opacity(model.searching ? 1 : 0) }
                 // Before the first letter a press there is on the target's name, which opens its menu.
                 .allowsHitTesting(model.searching && model.searchHasLetters)
-                .accessibilityHidden(!model.searching)
         }
         .font(.system(size: 13, weight: .semibold))
+        .animation(endOfSearch) { $0.opacity(model.searching ? 1 : 0) }
+        .accessibilityHidden(!model.searching)
     }
 
-    /// The `@`, its letters and the target's name change places in one fade as a search ends. The letters are
-    /// there at once as one starts.
+    /// The `@`, its letters and the target's name change places in one fade as a search ends, and at once as
+    /// one starts.
     private var endOfSearch: Animation? { model.searching ? nil : Self.searchEndFade }
 
     func targetNameWidth(_ target: AgentDestination?) -> CGFloat {

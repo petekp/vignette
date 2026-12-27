@@ -19,7 +19,8 @@ lists every session, are in `session-menu.md`.
   - When the search ends, the `@` and its letters go into the message and what the ending takes out is taken out in the same turn
     (`AnnotatorToolbar.returnLetters`). So every ending has the message, the caret and the Undo steps it would have had
     with the letters typed there.
-  - The logo and the name come back in the same fade in which the `@` and its letters go (`ToolbarView.searchEnd`).
+  - The logo and the name go in the frame in which the `@` comes, so a name still leaving is never brought back by a quick
+    ending. They come back in the same fade in which the `@` and its letters go (`ToolbarView.searchEnd`).
   - VoiceOver hears "Find a session. tw-fade now." as the field takes the keys, then "Session: inbox" after a pick or
     "Still tw-fade" when the session stays.
 - An `@` typed in the message field lists the sessions under the target, where a word would start:
