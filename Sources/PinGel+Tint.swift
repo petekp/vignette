@@ -25,6 +25,17 @@ extension PinGel {
                         deep: PinShading.deepColor(of: maker, resolved: resolved, markStyle: markStyle))
         }
 
+        /// The one colour of the pin's thinking light (`LivePinLight`): paler the darker what the pin lies on.
+        var lit: Tint {
+            let share = GelLook.deepShare, light = InkContrast.lightness(of: ground)
+            let deep = deep ?? SRGB(red: color.red * share, green: color.green * share, blue: color.blue * share)
+            let pale = Self.paleOnDark.mixed(with: Self.paleOnLight, by: light)
+            let color = color.mixed(with: deep, by: light * turns).mixed(with: pale, by: 0.8 - 0.34 * light)
+            return Tint(color: color, ground: ground, deep: color, turns: turns)
+        }
+
+        private static let paleOnDark = SRGB(red: 0.84, green: 0.92, blue: 1), paleOnLight = SRGB(red: 0.68, green: 0.76, blue: 1)
+
         /// A selected pin's ring over `rect` of the picture: white, or the first of `dark` that stands out from what is there.
         /// The colour it wore before, `was`, holds within `margin`. It has no dark edge of its own.
         static func ring(_ white: SRGB, dark: [SRGB], over rect: CGRect, backdrop: LivePacket.Luminance?, was: Tint?, margin: CGFloat) -> Tint {

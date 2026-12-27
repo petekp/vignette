@@ -10,4 +10,17 @@ extension EditorPins {
         return .ring(markStyle.pin.gelRingColor, dark: [own] + (deeper.map { [$0] } ?? []), over: rect.applying(toImage), backdrop: backdrop, was: was,
                      margin: markStyle.pin.gelDeepMargin)
     }
+
+    /// Masks the areas' gel and handles by `rings`, in this layer's coordinates, over the light of `areaShapes`,
+    /// or lifts the mask when no ring is over them, so they draw without one.
+    func hideUnderRings(_ rings: CGPath?, of areaShapes: [PinGel.Shape]) {
+        guard let rings, let reach = PinGel.reach(of: areaShapes), rings.boundingBoxOfPath.intersects(reach) else {
+            areas.mask = nil
+            return
+        }
+        underRings.frame = reach
+        var toMask = CGAffineTransform(translationX: -reach.minX, y: -reach.minY)
+        underRings.path = rings.copy(using: &toMask).map { CGPath(rect: CGRect(origin: .zero, size: reach.size), transform: nil).subtracting($0) }
+        if areas.mask !== underRings { areas.mask = underRings }
+    }
 }

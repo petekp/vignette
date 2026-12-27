@@ -25,6 +25,8 @@ final class PinGel: CALayer, GelLayer {
     /// Whether `pieces` holds `shown`'s shapes, in the settings now in force.
     private var isLaid = false
     private var palette: [SIMD4<Float>] = []
+    /// Whether it draws its shapes as a pin's thinking light (`LivePinLight`), in the look for what the first lies on.
+    var isLight = false
     private(set) var needsGel = false
     private var clocked = false
 
@@ -225,7 +227,8 @@ final class PinGel: CALayer, GelLayer {
             uniforms.pointer = SIMD4(Float((mouse.x - place.minX) * scale), Float((StateReport.primaryHeight - mouse.y - place.minY) * scale),
                                      Float(ui.inkGelPointerHeight * scale), Float(ui.inkGelPointerLight))
         }
-        guard pieces.encode(uniforms, look: GelLook(ui), palette: palette, inStep: !onClock, into: commands) else {
+        let look = isLight ? GelLook(ui).lit(over: shown.shapes.first?.tint.ground ?? 0) : GelLook(ui)
+        guard pieces.encode(uniforms, look: look, palette: palette, inStep: !onClock, into: commands) else {
             logMissedDraw(onClock: onClock)
             // The pieces still show the last shapes, so the clock's next tick draws these.
             pieces.stay()

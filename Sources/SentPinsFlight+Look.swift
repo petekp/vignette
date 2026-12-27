@@ -185,9 +185,4 @@ extension SentPinsFlight {
         var stretch: PinStretch
         var share: CGFloat
     }
-
-    /// The outline of the pin on the card, which its thinking light laps.
-    var teardrop: PinTeardrop {
-        PinTeardrop(number: 0, agent: false, tip: landing, orientation: .upRight, side: style.side * Self.size(of: pins.count), style: style)
-    }
 }

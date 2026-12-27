@@ -49,7 +49,9 @@ struct GelLook: Equatable {
     // An outline or a line, too thin to stand up.
     var thinFlat: Float    // it lies flat rather than round like a tube
     var thinLight: Float   // and is brighter, a little lighter on one side
-    var thinEdge: Float    // how much of the dark band it has along both edges over content between dark and white
+    /// Where a pin's thinking light is whole, as a share of the way from its middle to its edge. It fades from there toward the
+    /// middle, and 0 is a gel that is not a light.
+    var fades: Float = 0
     /// How far past a body's edge its shadow and the light it throws go.
     var reach: Float = 0
 
@@ -61,7 +63,7 @@ struct GelLook: Equatable {
         lamp: 0.12, follow: 0.8, angle: -122 * .pi / 180, tilt: 0.55, thinQuiet: 0.6, strip: 0, wander: 0.35, calm: 0.85,
         rim: 0.4, rimWidth: 0.8, rimWhite: 0.6, rimTurn: 0.45, deepEdge: 1, deepWidth: 1.6, whiteEdge: 0.4,
         contact: 0, shadow: 0.13, shadowSize: 3, shadowDrop: 1, shadowTint: 0.35, caustic: 0,
-        thinFlat: 0.9, thinLight: 1, thinEdge: 0.5, reach: 8.8)
+        thinFlat: 0.9, thinLight: 1, reach: 8.8)
 
     /// How far a line and a pin turn toward their deep colour over light content.
     static let deepOnLight: Float = 0.3
@@ -86,6 +88,18 @@ extension GelLook {
         for knob in GelKnob.allCases { knob.turn(&self, by: Float(min(max(ui[keyPath: knob.setting], -1), 1))) }
         hold()
         reach = laid
+    }
+
+    /// The look of a pin's thinking light (`LivePinLight`) over what the pin lies on: paler all through, and with nothing
+    /// under it, since the pin it lies on has that.
+    func lit(over ground: CGFloat) -> GelLook {
+        let light = Float(InkContrast.lightness(of: ground))
+        var look = self
+        (look.pale, look.deepen, look.shade) = (0.1, 0.25, 0.2)
+        look.gather = 0.25 + 0.35 * light
+        look.fades = 0.85 - 0.13 * light
+        (look.contact, look.shadow, look.caustic) = (0, 0, 0)
+        return look
     }
 
     /// Keeps every value a knob moves where the shader can draw it.

@@ -138,6 +138,11 @@ struct SRGB: Equatable, Sendable {
     /// Defined in sRGB; Core Graphics converts it into whatever colour space it is drawn into.
     var cgColor: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
 
+    /// The colour `share` of the way from this one to `other`.
+    func mixed(with other: SRGB, by share: CGFloat) -> SRGB {
+        SRGB(red: red + (other.red - red) * share, green: green + (other.green - green) * share, blue: blue + (other.blue - blue) * share)
+    }
+
     var hex: String {
         String(format: "#%02x%02x%02x", Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
     }

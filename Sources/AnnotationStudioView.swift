@@ -135,7 +135,7 @@ extension TweakCatalog {
         return TweakSection("Live comment", [
             TweakGroup("Moonrise", GelKnob.allCases.map(\.tweak)),
             group("Colour and light", ["inkGelLight"] + (scene.isDark ? [] : ["inkGelDeep"]) + ["inkGelMotion", "inkGelPointerLight", "inkGelPointerHeight"]),
-            group("Thinking light", ["thinkingBrightness", "thinkingLength", "thinkingWidth", "thinkingGlow", "thinkingRimBrightness"]),
+            group("Thinking light", ["thinkingPinBrightness", "thinkingRimBrightness"]),
             group("Pin", ["pinSize", "pinBloomDuration", "pinBloomFrom", "pinNumberSize", "pinNumberWeight", "pinGelFaceShadow", "pinGelFaceShadowRadius"]),
             group("Dimming while you place it", [scene.isDark ? "liveInkVeilDark" : "liveInkVeilLight", "liveInkVeilFade", "liveInkVeilLift"]),
         ])

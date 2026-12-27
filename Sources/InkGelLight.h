@@ -28,7 +28,8 @@ struct GelLook {
     float lamp, follow, angle, tilt, thinQuiet, strip, wander, calm;
     float rim, rimWidth, rimWhite, rimTurn, deepEdge, deepWidth, whiteEdge;
     float contact, shadow, shadowSize, shadowDrop, shadowTint, caustic;
-    float thinFlat, thinLight, thinEdge;
+    float thinFlat, thinLight;
+    float fades;
     float reach;       // how far past a body's edge its shadow and the light it throws go, pt
 };
 
@@ -126,7 +127,7 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
     // Its edge.
     float in = max(at.depth, 0.0) / px;
     float slimBand = min(look.deepWidth, 0.42 * at.radius / px);
-    float band = mix(exp(-pow(in / look.deepWidth, 3.0)), mix(0.2, exp(-pow(in / slimBand, 3.0)), between * look.thinEdge), flatly);
+    float band = mix(exp(-pow(in / look.deepWidth, 3.0)), mix(0.2, exp(-pow(in / slimBand, 3.0)), between), flatly);
     float dark = band * look.deepEdge * edgeWanted;
     body = mix(body, colour * pure * 0.09, dark);
     float lights = dot(outward, lightward);
@@ -161,7 +162,7 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
                                      + 0.45 * pow(1 - up, 3.0) * sky + 0.12 * (1 - smoothstep(-0.02 - turn, 0.02 + turn, toPane)) * offFace);
     }
     shine *= 1 - overLight * min(dark * 1.15, 1.0) * domed;
-    float cover = clamp(at.depth + 0.5, 0.0, 1.0);
+    float cover = clamp(at.depth + 0.5, 0.0, 1.0) * (look.fades > 0 ? smoothstep(0.1, look.fades, out) : 1.0);
     float4 gel = float4(encoded(body + shine * mix(bright * 1.15, float3(1), 0.6)), 1) * cover;
 
     // What it lays on what is under it.

@@ -99,7 +99,7 @@ final class AnnotationStudioStage: NSView {
         // A new pin's edge owes nothing to the last one's.
         if starts { commentID = UUID() }
         showVeil(round: pin, at: time, of: life, ui: ui)
-        comment.show(pin, id: commentID, in: look(of: scene, pin: pin, at: time, of: life, ui: ui), markStyle: markStyle)
+        comment.show(pin, id: commentID, in: look(of: scene, at: time, of: life, ui: ui), markStyle: markStyle)
         if repainted { comment.readScreen() }
         let willFold = scene.finish == .foldBack && !Self.isStill(scene) && time >= life.start(of: .done)
         if willFold, playsOn { comment.readyToFold() }
@@ -125,10 +125,10 @@ final class AnnotationStudioStage: NSView {
         return LivePin(number: 1, at: .area(frame, tip: Pin.Corner(from: start, to: end)), on: room, markStyle: markStyle)
     }
 
-    private func look(of scene: Scene, pin: LivePin, at time: Double, of life: AnnotationStudioLife, ui: UITweaks) -> CommentPinLook {
+    private func look(of scene: Scene, at time: Double, of life: AnnotationStudioLife, ui: UITweaks) -> CommentPinLook {
         let still = Self.isStill(scene), done = life.start(of: .done), thinking = life.start(of: .thinking)
         func light(at time: Double) -> CommentPinLook.Light {
-            LivePinLight.thinking(at: time - thinking, on: pin.teardrop(ui.markStyle.pin), style: ui.markStyle.pin, still: still)
+            LivePinLight.thinking(at: time - thinking, still: still)
         }
         guard time < done else {
             let start = CommentFinish.Start(light: light(at: done), bloom: ui.pinBloomDuration)

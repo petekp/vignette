@@ -36,6 +36,9 @@ struct InkContrast: Equatable {
         return isPast(whitest, held: was == 0.5) ? 0.5 : 1
     }
 
+    /// How light what a `ground` stands for is, from 0 for dark content to 1 for white content and content between.
+    static func lightness(of ground: CGFloat) -> CGFloat { min(max(ground * 2, 0), 1) }
+
     /// The same for a line that crosses `dark` of one, `between` of the next and `white` of the last. Its edge is dark once a
     /// real part of it is not over dark content, and full where a real part is over content between.
     static func ground(dark: CGFloat, between: CGFloat, white: CGFloat) -> CGFloat {

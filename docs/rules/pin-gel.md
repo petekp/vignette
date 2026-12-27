@@ -18,7 +18,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
 - A pin's edge follows what it lies on (`InkContrast.ground`): a pale rim over dark content, a dark band over
   content between, and less of that band over white, where the body stands out by itself. It is judged from the
   picture's brightness under the pin (`EditorPins.backdrop`). On content between, an outline or a line takes a
-  narrower band along both its edges, at `GelLook.thinEdge` of its strength, so a blue line on blue can be read. Over light content a person's pin turns
+  narrower band along both its edges, as strong as a pin's, so a blue line on blue can be read. Over light content a person's pin turns
   `GelLook.deepOnLight` of the way to live ink's deep blue, `ui.inkGelDeep` (`PinShading.deepColor`).
   What a pin is judged to lie on holds within `ui.pinGelDeepMargin` of contrast ratio
   (`EditorPins.shownTints`), and a change fades (`PinEdgeFades`). Live ink's own choices have no margin: its
@@ -66,4 +66,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   percentile: 4.6 ms of GPU time for 50 areas and 1.6 for 99 points. The main thread took 4.0 and 4.9 ms at
   the median. GPU and main thread together took over 8.3 ms in 2 to 5% of the steps with 50 areas, and in
   none with 99 points.
+  A pin that waits is drawn twice, the second time as its thinking light (`LivePinLight`,
+  `docs/live-ink-thinking-light.md`).
+
   `InkGelLight.h` holds the light pins and live ink's lines share, so a change to that look belongs there.

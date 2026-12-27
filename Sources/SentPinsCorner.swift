@@ -26,8 +26,6 @@ final class SentPinsCornerView: NSView {
     }
 
     private var layers: SentPinsLayer?
-    private var band: ThinkingBand?
-    private var light: LivePinLight?
     private var shown: (pins: SentPins, markStyle: MarkStyle, landed: SentPinsFlight)?
     /// The fold under way: when it began, and the light it began with.
     private var fold: (from: TimeInterval, start: CommentFinish.Start)?
@@ -94,8 +92,8 @@ final class SentPinsCornerView: NSView {
             SentPinsClock.shared.run(self) { [weak self] in self?.step(at: $0, from: from) ?? [] }
         } else {
             SentPinsClock.shared.run(self, nil)
+            if fold != nil { layers.light?.show(nil) }
             fold = nil
-            light?.root.opacity = 0
         }
         guard fold == nil else { return }
         PinGel.draw(layers.place(shown.landed.look(), own: shown.pins.numbers, markStyle: shown.markStyle, moving: false))
@@ -104,61 +102,27 @@ final class SentPinsCornerView: NSView {
 
     // MARK: The thinking light
 
-    /// Core Animation runs the light, so it costs the main thread nothing.
     private func think(_ on: Bool) {
-        guard let shown, let layers, let window else { return }
-        let look = ThinkingBand.Look(Settings.shared.data.ui, lineWidth: GelLook.outline)
-        guard on, look.brightness > 0 else {
-            if let band { fade(band, to: 0) { band.removeFromSuperlayer() } }
-            band = nil
-            return
-        }
-        guard band?.look != look else { return }
-        band?.removeFromSuperlayer()
-        let made = ThinkingBand(along: shown.landed.teardrop.body, loops: true, look: look, scale: window.backingScaleFactor,
-                                still: Settings.shared.motionScale == 0)
-        layers.root.addSublayer(made)
-        if band == nil { fade(made, from: 0, to: made.opacity) }
-        band = made
-    }
-
-    private func fade(_ layer: CALayer, from: Float? = nil, to: Float, done: @escaping () -> Void = {}) {
-        let duration = LiveMarksLayer.thinkingFade * Settings.shared.fadeScale
-        guard duration > 0 else { return done() }
-        CATransaction.begin()
-        CATransaction.setCompletionBlock(done)
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = from ?? layer.presentation()?.opacity ?? layer.opacity
-        fade.toValue = to
-        fade.duration = duration
-        layer.opacity = to
-        layer.add(fade, forKey: "fade")
-        CATransaction.commit()
+        guard let layers, on || layers.light != nil else { return }
+        layers.lit().run(on, fade: LiveMarksLayer.thinkingFade * Settings.shared.fadeScale)
     }
 
     // MARK: The fold
 
     private func step(at now: CFTimeInterval, from: TimeInterval) -> [PinGel] {
-        guard let shown, let layers, let window, now >= from else {
+        guard let shown, let layers, now >= from else {
             _ = layers?.makeSpare()
             return []
         }
-        let motion = Settings.shared.motionScale, still = motion == 0, style = shown.markStyle.pin, teardrop = shown.landed.teardrop
+        let motion = Settings.shared.motionScale, still = motion == 0
         let start = fold?.start ?? {
-            var light = LivePinLight.thinking(at: from - LiveMarksLayer.thinkingEpoch, on: teardrop, style: style, still: still)
-            light.brightness = band == nil ? 0 : light.brightness
+            var light = LivePinLight.thinking(at: from - LiveMarksLayer.thinkingEpoch, still: still)
+            if layers.light?.isOn != true { light.brightness = 0 }
             return CommentFinish.Start(light: light, bloom: Settings.shared.data.ui.pinBloomDuration)
         }()
-        if fold == nil {
-            fold = (from, start)
-            band?.removeFromSuperlayer()
-            band = nil
-        }
+        fold = (from, start)
         let look = CommentFinish.foldBack.look(at: still ? now - from : (now - from) / motion, from: start, still: still)
-        let light = light ?? LivePinLight()
-        if light.root.superlayer == nil { layers.root.addSublayer(light.root) }
-        self.light = light
-        light.show(look.light, on: teardrop, size: look.size, style: style, scale: window.backingScaleFactor)
+        layers.lit().show(look.light)
         layers.root.opacity = Float(look.opacity)
         guard look.size > 0.01, look.opacity > 0 else {
             layers.root.opacity = 0

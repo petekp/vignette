@@ -16,6 +16,7 @@ final class EditorPins {
         didSet {
             areaGel.host = host
             gel.host = host
+            light?.setHost(host)
         }
     }
     /// The picture's brightness, in image px, which a pin's edge follows.
@@ -38,14 +39,16 @@ final class EditorPins {
     /// along a teardrop's edge passes under it rather than joining it.
     private let areaGel: PinGel
     private let gel: PinGel
+    /// The thinking light in the teardrops, over their gel and under what they wear. Only a live pin has one (`LivePinLayer`).
+    private(set) var light: LivePinLight?
     private var drops: [Pin.ID: PinLayer] = [:]
     private var clusters: [[Pin.ID]: PinLayer] = [:]
     /// The white squares in the middle of an area pin's corner handles.
     private let handleCores = CAShapeLayer()
-    private let areas = CALayer()
+    let areas = CALayer()
     /// Hides the areas' outlines and handles under each selected teardrop's ring, its gap included, so the
     /// gap stays clear all round and an outline ends at the ring.
-    private let underRings = CAShapeLayer()
+    let underRings = CAShapeLayer()
     private var scale: CGFloat = 2
     private var shown: Shown?
     /// Each shape's tint when last shown. A shape in the same colours keeps its edge until the other one
@@ -119,6 +122,16 @@ final class EditorPins {
         for face in Array(drops.values) + Array(clusters.values) { face.setScale(scale) }
         areaGel.setScale(scale)
         gel.setScale(scale)
+        light?.setScale(scale)
+    }
+
+    /// The thinking light, made when it is first asked for.
+    func lit() -> LivePinLight {
+        if let light { return light }
+        let made = LivePinLight(scale: scale, host: host)
+        light = made
+        if let shown { draw(shown, moving: false) }
+        return made
     }
 
     /// A new pin showing for the first time, whether a drag or a press placed it,
@@ -132,7 +145,7 @@ final class EditorPins {
     }
 
     /// Makes one picture of those the pins' next steps draw into, so the first of a run makes none.
-    func makeSpare() { _ = areaGel.makeSpare() || gel.makeSpare() }
+    func makeSpare() { _ = areaGel.makeSpare() || gel.makeSpare() || light?.makeSpare() == true }
 
     /// The offer blooms in as a new pin does, to `PinStyle.offerSize` of a pin's size, grows to a whole
     /// pin under the pointer and back when it leaves, on the bloom's spring.
@@ -314,24 +327,12 @@ final class EditorPins {
         let toDraw = [(areaGel, areaShapes), (gel, shapes)].filter { gel, shapes in
             gel.place(shapes, drifting: drifting, within: clip, moving: moving)
         }
+        let lit = light?.place(on: shapes, moving: moving)
         // The gel is lit from its place on the screen, which it has only under its parent.
-        let layers = [areas, gel] + faces
+        let layers = [areas, gel] + [light?.root].compactMap { $0 } + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
-        PinGel.draw(toDraw.map(\.0))
+        PinGel.draw(toDraw.map(\.0) + [lit].compactMap { $0 })
         hideUnderRings(rings, of: areaShapes)
-    }
-
-    /// Masks the areas' gel and handles by `rings`, in this layer's coordinates, over the light of `areaShapes`,
-    /// or lifts the mask when no ring is over them, so they draw without one.
-    private func hideUnderRings(_ rings: CGPath?, of areaShapes: [PinGel.Shape]) {
-        guard let rings, let reach = PinGel.reach(of: areaShapes), rings.boundingBoxOfPath.intersects(reach) else {
-            areas.mask = nil
-            return
-        }
-        underRings.frame = reach
-        var toMask = CGAffineTransform(translationX: -reach.minX, y: -reach.minY)
-        underRings.path = rings.copy(using: &toMask).map { CGPath(rect: CGRect(origin: .zero, size: reach.size), transform: nil).subtracting($0) }
-        if areas.mask !== underRings { areas.mask = underRings }
     }
 
     /// Pin `id`'s teardrop as the editor last placed it, in the view's coordinates, and its gel's tint,

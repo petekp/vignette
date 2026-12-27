@@ -3,11 +3,11 @@ import QuartzCore
 
 /// How a comment's pin looks at one moment. As it starts out, it is whole and at rest.
 struct CommentPinLook: Equatable {
-    /// The thinking light on the teardrop's edge. Its places and lengths are in turns round the edge.
+    /// The thinking light in the teardrop (`LivePinLight`).
     struct Light: Equatable {
-        var start: CGFloat
-        var length: CGFloat
-        /// How far its shorter, brighter strokes have grown to its whole length, 0 to 1.
+        /// Where its middle is, in turns round the pin from the top.
+        var turned: CGFloat
+        /// How far it has spread round the whole pin, 0 to 1.
         var evenness: CGFloat = 0
         var brightness: CGFloat
     }
@@ -41,7 +41,7 @@ enum CommentFinish: String, CaseIterable, Identifiable {
 
     var summary: String {
         switch self {
-        case .foldBack: "The thinking light closes into a full bright rim, and the pin folds back into its tip, the way it bloomed."
+        case .foldBack: "The thinking light spreads until the whole pin glows, and the pin folds back into its tip, the way it bloomed."
         case .greenCheck: "What setup and the demo play today: a flat green copy fades in over the pin, and a check rises behind it."
         }
     }
@@ -49,14 +49,14 @@ enum CommentFinish: String, CaseIterable, Identifiable {
     /// What it does with Reduce Motion.
     var stillSummary: String {
         switch self {
-        case .foldBack: "With Reduce Motion, the pin's whole rim brightens and holds, then the pin fades."
+        case .foldBack: "With Reduce Motion, the whole pin brightens and holds, then the pin fades."
         case .greenCheck: "With Reduce Motion, the pin fades, as it does in setup and the demo today."
         }
     }
 
     // MARK: Times, at full motion
 
-    private static let closing: Double = 0.45
+    private static let spreading: Double = 0.45
     private static let brightHold: Double = 0.65
     private static let lightFade: Double = 0.2
     /// The share of its size under which a folding pin fades. Its edge and its shadow keep their width at every
@@ -87,19 +87,18 @@ enum CommentFinish: String, CaseIterable, Identifiable {
     private func movingLook(at time: Double, from start: Start) -> CommentPinLook {
         var look = CommentPinLook()
         var running = start.light
-        running.start = (running.start + CGFloat(time / LiveMarksLayer.thinkingPeriod)).truncatingRemainder(dividingBy: 1)
-        running.brightness *= 1 - Self.faded(time, over: Self.lightFade)
-        look.light = running
+        running.turned = (running.turned + CGFloat(time / LiveMarksLayer.thinkingPeriod)).truncatingRemainder(dividingBy: 1)
         switch self {
         case .foldBack:
-            let closed = Self.sprung(time, over: Self.closing)
-            look.light = CommentPinLook.Light(start: start.light.start, length: start.light.length + (1 - start.light.length) * closed,
-                                              evenness: closed, brightness: start.light.brightness + (1 - start.light.brightness) * closed)
+            let spread = Self.sprung(time, over: Self.spreading)
+            running.evenness += (1 - running.evenness) * spread
+            running.brightness += (1 - running.brightness) * spread
             look.size = Self.folded(time - Self.brightHold, over: start.bloom)
             look.opacity = min(look.size / Self.fadesUnder, 1)
         case .greenCheck:
-            break
+            running.brightness *= 1 - Self.faded(time, over: Self.lightFade)
         }
+        look.light = running
         return look
     }
 
