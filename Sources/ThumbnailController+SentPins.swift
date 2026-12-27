@@ -29,6 +29,13 @@ extension ThumbnailController {
         endFold(request)
     }
 
+    /// The session holds the comment for a turn that has not started, or that turn started.
+    func sentPins(_ request: String, queued: Bool) {
+        change(request) { pins in
+            if pins.phase == (queued ? .working : .queued) { pins.phase = queued ? .queued : .working }
+        }
+    }
+
     /// The session waits on the person, or went on.
     func sentPins(_ request: String, wait: Bool) {
         change(request) { pins in
@@ -67,7 +74,10 @@ extension ThumbnailController {
     /// in the annotator, the pins go.
     func endSentPins(_ request: String, says: () -> Void = {}) {
         change(request) { pins in
-            if pins.phase == .working || pins.phase == .waiting { pins.phase = .ended }
+            switch pins.phase {
+            case .working, .queued, .waiting: pins.phase = .ended
+            case .ended, .folding: break
+            }
         }
         let file = sentPinsFile(request), pins = file.flatMap { model.sentPins[$0] }
         says()

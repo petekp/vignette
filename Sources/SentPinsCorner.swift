@@ -99,7 +99,7 @@ final class SentPinsCornerView: NSView {
         }
         guard fold == nil else { return }
         PinGel.draw(layers.place(shown.landed.look(), own: shown.pins.numbers, markStyle: shown.markStyle, moving: false))
-        think(shown.pins.phase != .waiting && shown.pins.phase != .ended && shown.pins.landsAt == nil)
+        think(shown.pins.phase.isLit && shown.pins.landsAt == nil)
     }
 
     // MARK: The thinking light

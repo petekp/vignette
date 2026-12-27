@@ -27,6 +27,12 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertTrue(wait.isWatching)
         XCTAssertEqual(endTurn(&wait), [.turnEnded, .lookAgain])
         XCTAssertFalse(wait.isWatching, "a note looked at again no longer has its turn read")
+
+        var queued = claude()
+        XCTAssertEqual(queued.handle(.delivered(failed: false, queued: true), at: t0 + 1), [.sayQueued])
+        XCTAssertEqual(queued.handle(.turn(.waiting, replied: false), at: t0 + 900), [])
+        XCTAssertEqual(queued.handle(.turn(.busy, replied: false), at: t0 + 901), [.turnStarted])
+        XCTAssertEqual(queued.handle(.turn(.busy, replied: false), at: t0 + 901.5), [])
     }
 
     func testACardMadeAnswersTheNoteAndNoCardSaysDone() {
@@ -248,7 +254,7 @@ final class NoteCardWaitTests: XCTestCase {
                 let event: NoteCardWait.Event
                 switch step == 0 ? 0 : Int.random(in: 0...5, using: &rng) {
                 case 0: event = .sent
-                case 1: event = .delivered(failed: Bool.random(using: &rng))
+                case 1: event = .delivered(failed: Bool.random(using: &rng), queued: Bool.random(using: &rng))
                 case 2: event = .turn(turns.randomElement(using: &rng)!, replied: Bool.random(using: &rng))
                 case 3: event = .lookedAgain(looksAt.randomElement(using: &rng)!)
                 case 4: event = .cardFailed

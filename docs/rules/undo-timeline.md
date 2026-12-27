@@ -12,7 +12,8 @@
   the cards it took out of the column; redoing it puts the file back and takes them out again.
 - Copy, Copy Without Drawing, Copy Paths, Open, a selection, a scroll, a dismissal and a drag out
   change no file the stack owns, so they make no step, and Don't send is already the undo of a
-  send. No stack action renames a file. A rename in Finder is Finder's to undo, and the steps follow
+  send. Don't send on a live ink note does make one when its comments have no window to go back to, since
+  the note's file goes to the Trash then (`docs/live-ink-sent-pins.md`). No stack action renames a file. A rename in Finder is Finder's to undo, and the steps follow
   it to the new name.
 - A step acts on the file it was recorded for, and never on another that has taken a name it had. So a
   step holds the file (`UndoTimeline.TrackedFile`), whose name a rename changes, and never a name to look

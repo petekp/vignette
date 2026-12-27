@@ -37,9 +37,12 @@ final class SentPinsTrips {
 
     func release(_ request: String) { trips[request]?.release() }
 
-    /// Called before the card of `request` goes.
-    func turnBack(_ request: String) {
+    /// Called before the card of `request` goes. Answers whether its comments are then on their windows. Words sent with
+    /// no pin have no trip and no window, and an ask stopped early has no trip since its pins never left.
+    func turnBack(_ request: String, stoppedEarly: Bool) -> Bool {
+        let hasPlaces = trips[request] != nil || stoppedEarly
         trips[request]?.turnBack()
         cards.dropSentPins(request)
+        return hasPlaces && liveInk.isOn
     }
 }

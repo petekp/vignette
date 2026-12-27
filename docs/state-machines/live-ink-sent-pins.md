@@ -6,17 +6,19 @@ The rules are in `docs/live-ink-sent-pins.md`.
 
 Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPins` and driven by `ThumbnailController+SentPins.swift`. Tests: none.
 
-**States**: `working`, `waiting`, `ended`, `folding(from:)`, none. Beside the phase, `landsAt`: set while the flight still draws the pins, nil once the card does.
+**States**: `working`, `queued`, `waiting`, `ended`, `folding(from:)`, none. Beside the phase, `landsAt`: set while the flight still draws the pins, nil once the card does.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | none | `carry`: the note was sent | `working` | `landsAt` is set when they fly |
+| `working` | `sentPins(queued: true)`: the client answered that the session holds the comment | `queued` | the light fades out |
+| `queued` | `sentPins(queued: false)`: its turn started | `working` | the light fades in |
 | `working` | `sentPins(wait: true)` | `waiting` | the thinking light fades out |
 | `waiting` | `sentPins(wait: false)` | `working` | the light fades in |
 | any but `folding` | `foldSentPins` | `folding` | they move to the card that reports the result; `endFold` is set |
-| `working`, `waiting` | `endSentPins`, the card in the column or open in the annotator once it has said so | `ended` | the light fades out; a card that comes back to say so has the pins, unlit |
+| `working`, `queued`, `waiting` | `endSentPins`, the card in the column or open in the annotator once it has said so | `ended` | the light fades out; a card that comes back to say so has the pins, unlit |
 | any | `endSentPins`, still no card once it has said so | none | — |
 | `ended` | `dropEndedPins`: the card leaves the corner, flies away from the annotator or closes with it | none | — |
 | `folding`, `landsAt` set | `sentPinsLanded` after the fold was to begin | `folding` from now | `endFold` is set again |

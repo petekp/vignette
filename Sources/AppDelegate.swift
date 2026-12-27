@@ -769,7 +769,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
                 sendAnswered(record, outcome)
                 let state = SendNotice.State(outcome)
                 @MainActor func says() {
-                    let noteCard = noteCards.delivered(record.id, failed: state == .failed)
+                    let noteCard = noteCards.delivered(record.id, failed: state == .failed, queued: state == .queued)
                     sentPinsTrips?.release(record.id)
                     guard let shot = sentShots.removeValue(forKey: record.id) ?? noteCard else { return }
                     thumbnail.delivered(shot, request: record.id, state, reason: outcome.reason)
@@ -793,9 +793,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             cancelled: { [weak self] record in
                 guard let self else { return }
                 commentDeliveries.sendTakenBack(record.id)
-                sentPinsTrips?.turnBack(record.id)
                 if let shot = sentShots.removeValue(forKey: record.id) { thumbnail.cancelled(shot, request: record.id) }
-                else { _ = noteCards.cancelled(record.id) }
+                else { noteCards.cancelled(record.id, trips: sentPinsTrips) }
             },
             storedDrawing: { [weak self] in self?.storedDrawing($0) })
         connectSendsToCards()

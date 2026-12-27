@@ -27,7 +27,7 @@ struct NoteCardGroups: Equatable {
         case released(String)
         /// The held note was cancelled before its line went: nothing will be waited for.
         case cancelled(String)
-        case delivered(String, failed: Bool)
+        case delivered(String, failed: Bool, queued: Bool = false)
         /// One reading of each watched note's session's turn, all from one tick.
         case turns([Reading])
         /// A group's look answered: `changed`, the members whose own region changed (empty when the
@@ -99,8 +99,8 @@ struct NoteCardGroups: Equatable {
             held[request] = nil
             entries[request] = nil
 
-        case .delivered(let request, let failed):
-            actions = step(request, .delivered(failed: failed), at: now)
+        case .delivered(let request, let failed, let queued):
+            actions = step(request, .delivered(failed: failed, queued: queued), at: now)
 
         case .answer(let request):
             actions = step(request, .answer, at: now)
