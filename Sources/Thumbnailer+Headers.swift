@@ -42,6 +42,11 @@ extension Thumbnailer {
         return header
     }
 
+    /// An image's size in px as displayed, from the header kept for its card, so the file is opened only when there is none.
+    static func pixels(of url: URL) -> PixelSize? {
+        header(of: url)?.pixels.map { PixelSize(width: Int($0.width), height: Int($0.height)) }
+    }
+
     static func readImageHeader(of url: URL) -> Header? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

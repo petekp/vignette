@@ -28,7 +28,7 @@ extension AnnotationController {
         let bar = self.bar
         openDecision(of: shot)
         toolbar.place(below: frame, gap: bar.margin)
-        let pixels = PixelSize(imageAt: shot.url)
+        let pixels = Thumbnailer.pixels(of: shot.url)
         run(.prepare(fitted: frame, room: Self.room(room, below: title, over: frame, ui: ui), bar: bar, image: pixels?.bounds.size))
         zoomTween.set(1)
         place(win, frame: frame)
