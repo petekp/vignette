@@ -28,7 +28,7 @@ final class SentPinsPanel: NSPanel {
         content.layer?.addSublayer(pins.root)
         setFrame(screen.frame, display: false)
         pins.root.position = CGPoint(x: -area.minX, y: -area.minY)
-        strength = Self.allButClear
+        pins.root.opacity = strength
         passOverInWindowScreenshots()
         orderFrontRegardless()
     }
@@ -40,7 +40,7 @@ final class SentPinsPanel: NSPanel {
     /// Too faint to change a pixel, and yet drawn, so the pins can be shown in one frame.
     static let allButClear: Float = 0.001
 
-    var strength: Float = 1 {
+    var strength = SentPinsPanel.allButClear {
         didSet {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
