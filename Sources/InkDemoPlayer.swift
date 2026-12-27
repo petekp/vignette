@@ -320,6 +320,8 @@ final class InkDemoPlayer: ObservableObject {
         style.pin.gelHandleCore *= k
         style.pin.gelHandleRounding *= k
         style.pin.gelHandleCoreShadowRadius *= k
+        style.pin.gelOutline *= k
+        style.pin.gelOutlineCorner *= k
         style.pin.gelRing *= k
         style.pin.gelRingGap *= k
         style.pin.gelFaceShadowRadius *= k
