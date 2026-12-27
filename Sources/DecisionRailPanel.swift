@@ -14,10 +14,18 @@ final class DecisionRailPanel {
     private(set) var model: DecisionRailModel?
     private var hosting: NSHostingView<Root>?
     private var hideGeneration = 0
-    /// Where `place` last put the rail, so a change in its height places it again.
+    /// Where `place` last put the rail, so a change in its height updates `railFrame`.
     private var placed: (frame: NSRect, room: NSRect)?
     private var heightWatch: AnyCancellable?
     private var railFrame: NSRect?
+    private var selectionWatch: AnyCancellable?
+    /// The message's selection when its box last followed it.
+    private var selection = NSRange()
+    /// Where the pointer is on the screen.
+    var pointer: () -> CGPoint = { NSEvent.mouseLocation }
+    private var pointerWatch: [Any] = []
+    /// The rail's frame before its height last changed, while the rail is still on its way from it.
+    private var leaving: NSRect?
 
     /// The rail's frame on screen while it is shown, nil while it is hidden or the open card asks nothing.
     var shownFrame: NSRect? { model?.shown == true ? railFrame : nil }
@@ -44,7 +52,17 @@ final class DecisionRailPanel {
     init(panel: ToolbarPanel, bar: AnnotatorToolbar.Model) {
         self.panel = panel
         self.bar = bar
+        selectionWatch = NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)
+            .filter { [weak panel] in ($0.object as? NSTextView)?.window === panel }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.followCaret()
+                // A drag over the words keeps its mouse-up from the monitors.
+                self?.passMouseBesideRail()
+            }
     }
+
+    isolated deinit { stopWatchingPointer() }
 
     /// The width the rail takes from the editor's room beside the picture, its gap included.
     static func reservedWidth(_ ui: UITweaks) -> CGFloat { DecisionRailView.width + ui.annotationToolbarGap }
@@ -56,7 +74,6 @@ final class DecisionRailPanel {
             model = nil
             heightWatch = nil
             placed = nil
-            railFrame = nil
             return
         }
         let model = DecisionRailModel(rail: DecisionRail(card: card, sent: sent))
@@ -70,9 +87,13 @@ final class DecisionRailPanel {
                                     onMessageEnd: { [weak self] in self?.onMessageEnd?() },
                                     onClose: { [weak self] in self?.onClose?() },
                                     onType: { [weak self] in self?.onType?() },
-                                    onChooseSession: { [weak self] in self?.onChooseSession?() })
-        heightWatch = model.$naturalHeight.removeDuplicates().dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async { self?.placeAgain() }
+                                    onChooseSession: { [weak self] in self?.onChooseSession?() },
+                                    onFocusField: { [weak self] in self?.focusField() })
+        heightWatch = model.$naturalHeight.removeDuplicates().scan((old: 0, new: 0)) { (old: $0.new, new: $1) }.dropFirst().sink { [weak self] height in
+            DispatchQueue.main.async {
+                self?.placeAgain(wasMeasured: height.old > 0)
+                self?.followCaret()
+            }
         }
         if let hosting {
             hosting.rootView = Root(rail: rail)
@@ -80,7 +101,8 @@ final class DecisionRailPanel {
             let hosting = NSHostingView(rootView: Root(rail: rail))
             hosting.sizingOptions = []
             hosting.autoresizingMask = [.width, .height]
-            let content = NSView()
+            let content = PointerView()
+            content.onPointer = { [weak self] in self?.passMouseBesideRail() }
             content.addSubview(hosting)
             panel.contentView = content
             self.hosting = hosting
@@ -90,30 +112,91 @@ final class DecisionRailPanel {
     /// Puts the rail beside `frame`, the picture, inside `room`, the screen's visible frame: its top
     /// at the picture's top and as tall as what it holds, past the picture's foot when it holds more.
     /// It rises when the screen's foot would cut it, and scrolls only when the screen is shorter than
-    /// it. At once: the frame it follows is already on a spring.
+    /// it. The panel is as tall as the room, so the rail grows inside it with no window resized at each
+    /// step. At once: the frame it follows is already on a spring.
     func place(beside frame: NSRect, in room: NSRect) {
         guard let model else { return }
         placed = (frame, room)
+        let margin = Settings.shared.data.ui.annotationToolbarGap
         let rail = Self.railFrame(beside: frame, height: model.naturalHeight > 0 ? model.naturalHeight : Self.unmeasuredHeight,
-                                  in: room, margin: Settings.shared.data.ui.annotationToolbarGap)
+                                  in: room, margin: margin)
         railFrame = rail
-        let framed = rail.insetBy(dx: -DecisionRailView.padding, dy: -DecisionRailView.padding)
+        let tall = max(1, room.height - 2 * margin), pictureTop = room.maxY - margin - frame.maxY
+        if model.room != tall { model.room = tall }
+        if model.place.pictureTop != pictureTop { model.place.pictureTop = pictureTop }
+        let column = NSRect(x: rail.minX, y: room.minY + margin, width: rail.width, height: tall)
+        let framed = column.insetBy(dx: -DecisionRailView.padding, dy: -DecisionRailView.padding)
         if panel.frame != framed { panel.setFrame(framed, display: true) }
         hosting?.frame = panel.contentView?.bounds ?? .zero
+        passMouseBesideRail()
+    }
+
+    /// While the panel is up, a press or a scroll beside the rail goes to what is under it: the panel ignores
+    /// the mouse while the pointer is there. macOS 15 can give a window what falls on its clear pixels.
+    private func watchPointer() {
+        guard pointerWatch.isEmpty else { return }
+        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseUp, .rightMouseUp, .otherMouseUp]
+        let heard: () -> Void = { [weak self] in MainActor.assumeIsolated { self?.passMouseBesideRail() } }
+        // While it ignores the mouse, only the windows under it hear the pointer.
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { _ in heard() }) { pointerWatch.append(global) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: events, handler: { heard(); return $0 }) { pointerWatch.append(local) }
+        passMouseBesideRail()
+    }
+
+    private func stopWatchingPointer() {
+        pointerWatch.forEach(NSEvent.removeMonitor)
+        pointerWatch = []
+    }
+
+    private func passMouseBesideRail() {
+        // A drag goes on where it began.
+        guard !pointerWatch.isEmpty, NSEvent.pressedMouseButtons == 0 else { return }
+        let point = pointer()
+        let isOnRail = [railFrame, leaving].contains { $0.map { DecisionRailView.shape.path(in: $0).contains(point) } ?? false }
+        let isBesideRail = panel.frame.contains(point) && !isOnRail
+        if panel.ignoresMouseEvents != isBesideRail { panel.ignoresMouseEvents = isBesideRail }
+    }
+
+    /// The message field takes the keys, as from a press on its words (`AnnotatorToolbar.focusMessage`).
+    private func focusField() {
+        if let text = panel.firstResponder as? NSTextView { text.putCaret(at: .max) } else if !bar.message.isEmpty { panel.caretOnFocus = .max }
+        bar.focus = .message
+        panel.takeKeys()
+        bar.askForMessage()
     }
 
     /// The rail's frame beside the picture `frame` for a rail of `height`, in screen points, y up.
     static func railFrame(beside frame: NSRect, height: CGFloat, in room: NSRect, margin: CGFloat) -> NSRect {
         let x = min(frame.maxX + margin, room.maxX - margin - DecisionRailView.width)
-        let roomTop = room.maxY - margin, roomFoot = room.minY + margin
-        let tall = min(height, roomTop - roomFoot)
-        let top = min(max(min(frame.maxY, roomTop), roomFoot + tall), roomTop)
+        let roomTop = room.maxY - margin, most = room.height - 2 * margin
+        let tall = min(height, most)
+        let top = roomTop - DecisionRailFit.top(height: tall, pictureTop: roomTop - frame.maxY, room: most)
         return NSRect(x: x, y: top - tall, width: DecisionRailView.width, height: max(1, tall))
     }
 
-    private func placeAgain() {
+    /// Scrolls a message longer than its box to the end of the selection that moved. AppKit scrolls the
+    /// text only inside its field, and the field is as tall as all its words.
+    private func followCaret() {
+        guard let model, model.naturalHeight > model.room, let text = panel.firstResponder as? NSTextView else { return }
+        let old = selection, new = text.selectedRange()
+        selection = new
+        let startMoved = new.location != old.location, endMoved = new.upperBound != old.upperBound
+        guard new.length == 0 || startMoved != endMoved, let words = text.enclosingScrollView?.documentView,
+              let line = text.line(at: startMoved ? new.location : new.upperBound) else { return }
+        words.scrollToVisible(words.convert(line, from: text))
+    }
+
+    /// The rail moves from the height it had, except when that was only the guess before it was measured.
+    private func placeAgain(wasMeasured: Bool) {
         guard let placed else { return }
+        let before = wasMeasured ? railFrame : nil
+        leaving = before
         place(beside: placed.frame, in: placed.room)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Settings.shared.motionUI.relayoutDuration) { [weak self] in
+            guard let self, leaving == before else { return }
+            leaving = nil
+            passMouseBesideRail()
+        }
     }
 
     /// Orders the panel in and lets the rail slide into place a turn later, so the entrance animates.
@@ -121,6 +204,7 @@ final class DecisionRailPanel {
         guard let model else { return }
         hideGeneration += 1
         panel.orderFront(nil)
+        watchPointer()
         DispatchQueue.main.async { model.shown = true }
     }
 
@@ -131,7 +215,85 @@ final class DecisionRailPanel {
         model?.shown = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2 * Settings.shared.motionScale) { [weak self] in
             guard let self, hideGeneration == generation else { return }
+            stopWatchingPointer()
             panel.orderOut(nil)
         }
     }
+}
+
+/// Says when the pointer moves over it, whichever app is active.
+private final class PointerView: NSView {
+    var onPointer: (() -> Void)?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func mouseEntered(with event: NSEvent) { onPointer?() }
+    override func mouseMoved(with event: NSEvent) { onPointer?() }
+}
+
+private extension NSTextView {
+    /// The line that holds the caret at `place`, in the text view's coordinates.
+    func line(at place: Int) -> NSRect? {
+        guard let layout = layoutManager, let container = textContainer else { return nil }
+        layout.ensureLayout(for: container)
+        let length = (string as NSString).length
+        guard length > 0 else { return nil }
+        let line = place >= length && layout.extraLineFragmentTextContainer != nil
+            ? layout.extraLineFragmentRect
+            : layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: min(place, length - 1)), effectiveRange: nil)
+        return line.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+    }
+}
+
+/// What the decision rail draws besides the rail's own rules (`DecisionRail`): what the person
+/// drew, and the moment's feedback on Return.
+@MainActor
+final class DecisionRailModel: ObservableObject {
+    @Published var rail: DecisionRail
+    /// Drives the entrance and exit.
+    @Published var shown = false
+    /// Whether Send has a session to go to.
+    @Published var hasSession = false
+    /// The person's own marks and comments on the picture, which go with Send.
+    @Published var marks = 0
+    @Published var comments = 0
+    /// Counts the presses of Return with nothing to send: each one pulses the options.
+    @Published private(set) var pulses = 0
+    /// Words under the message box for a moment, such as Return on an option that can't be undone.
+    @Published private(set) var hint: String?
+    /// The rail's height with nothing scrolled.
+    @Published var naturalHeight: CGFloat = 0
+    /// The most the rail may be: the screen's height between its margins.
+    @Published var room: CGFloat = .greatestFiniteMagnitude
+    let place = DecisionRailPlace()
+    private var hintGeneration = 0
+
+    init(rail: DecisionRail) { self.rail = rail }
+
+    func pulse() { pulses += 1 }
+
+    static let hintSeconds: TimeInterval = 2.5
+
+    func show(hint words: String) {
+        hint = words
+        hintGeneration += 1
+        let generation = hintGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.hintSeconds) { [weak self] in
+            guard let self, hintGeneration == generation else { return }
+            hint = nil
+        }
+    }
+}
+
+/// How far under the top of the rail's panel the picture's top is. Apart from the model, since it
+/// changes at every zoom step and only the rail's place follows it.
+@MainActor
+final class DecisionRailPlace: ObservableObject {
+    @Published var pictureTop: CGFloat = 0
 }

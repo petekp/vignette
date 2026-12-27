@@ -49,22 +49,24 @@ Owner: `LiveVeil.swift`, held as `LiveInk.veil` and driven by `LiveInk+Veil.swif
 |---|---|---|---|
 | none, lifting | `show` for another pin | up | a new drawing fades in; one already lifting goes on lifting |
 | up | `show` for another pin | up | the old drawing fades out as the new one comes in |
-| up | `show` for its own pin | up | the opening moves at once. Once the pin is `placed`, a drawing with the new opening fades in over the old one |
+| up | `show` for its own pin | up | the opening moves at once. Once the pin is `placed`, the drawing fades to the strength the page has now |
 | none, lifting | `show` for the pin it last lifted from (`lastLifted`) | unchanged | nothing, also in the middle of a drag |
-| up | `takeIn` for its pin | up | a drawing with the wider opening fades in over the old one |
-| lifting | `takeIn` for its pin | lifting | the opening widens on a spring |
-| up | `lift` for its pin, or for any | lifting | fades over `liveInkVeilLift` |
+| up | `rest` for its pin: the drag shrank back to less than a box | lifting | fades over `liveInkVeilLift`, and `lastLifted` stays as it was |
+| lifting after `rest` | `show` for its own pin: the drag is a box again | up | the same drawing fades back in |
+| up | `lift` for its pin or for any, or `lift(for:)` for a pin whose box it leaves clear | lifting | fades over `liveInkVeilLift` |
 | up | `liftOnceAway` for its pin, as it is placed | unchanged | `appWatch` and `screenshotWatch` start, and end as the veil lifts or another comes in |
 | up | another app comes to the front while `appWatch` runs (`isPersonTurning`) | lifting | as `lift` |
 | up | a macOS screenshot that can pick a window starts while `screenshotWatch` runs | none | `goAtOnce`: no fade, and every panel closes, also while `isHeldReady` |
 | lifting | the fade ends | none | the drawing goes, and an empty panel closes unless `isHeldReady` |
+| any but none | the next state is none | none | `onGone`: the overlays over the veil sink (`LiveWindows.sinkFromVeil`) |
 | up, lifting | its display goes or changes size, or the chord goes down on another Space | none | the panel closes with it |
 
 **Invariants**
 
 - One veil at most is up. Checked by: `shown` is one value; `LiveVeilTests`.
 - A panel exists only while `isHeldReady` or while it holds a drawing. Checked by: `closeIdle`, nothing tests it.
-- A drawing fades out once, since a second fade would end the first and take the drawing away. Checked by: `show` and `lift` both pass over a lifting one.
+- `onGone` runs only when no veil is up or fading, so not as one box's veil takes over from another's. Checked by: `LiveVeilTests`.
+- A drawing is taken away only as the last fade it was given ends. Checked by: `LiveVeilDrawing.fade` runs `done` only while its own fade is the current one; `LiveVeilTests`.
 
 ### LivePins (explicit)
 

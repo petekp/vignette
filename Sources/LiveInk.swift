@@ -185,7 +185,7 @@ final class LiveInk {
     init(mayInk: @escaping () -> Bool) {
         self.mayInk = mayInk
         windows.onGone = { [weak self] marks in self?.windowClosed(on: marks) }
-        windows.onMoved = { [weak self] ids in self?.veil.lift(from: ids, because: "its window moved or went") }
+        windows.onMoved = { [weak self] ids in self?.veil.lift(for: ids, because: "its window moved or went") }
         windows.onLifted = { [weak self] in self?.keepVeilOverWindows() }
         windows.drawnExtent = { [weak self] mark in self.flatMap { Self.drawnExtent(of: mark, sizes: $0.answerSizes) } }
         InkBackdrop.shared.isNearInk = { [weak self] in self?.pointerIsOnInk(reach: Self.backdropReach) ?? false }

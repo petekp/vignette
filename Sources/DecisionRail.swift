@@ -159,3 +159,57 @@ struct DecisionRail: Equatable {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
+
+/// How the rail shares its height. The question and its options come first, and the message box grows
+/// in what is left until the rail fills the room between the screen's margins; then its words scroll.
+/// Options taller than that room scroll over a box of one line.
+struct DecisionRailFit: Equatable {
+    /// The height each part takes by itself.
+    struct Parts: Equatable {
+        /// The session's words, the question and the line that opens the note.
+        var head: CGFloat = 0
+        /// The person's note, 0 on a card without one.
+        var note: CGFloat = 0
+        var options: CGFloat = 0
+        var words: CGFloat = 0
+        /// The words under the message box, 0 with none.
+        var under: CGFloat = 0
+
+        var isMeasured: Bool { head > 0 && options > 0 && words > 0 }
+    }
+
+    let head: CGFloat
+    /// The note's height, 0 while it is closed.
+    let note: CGFloat
+    let options: CGFloat
+    let under: CGFloat
+    /// How much of the head, the note and the options shows.
+    let shownQuestion: CGFloat
+    /// How much of the message's words shows.
+    let words: CGFloat
+    /// The rail's height, and what it would be with nothing scrolled.
+    let height: CGFloat
+    let natural: CGFloat
+
+    /// `fixed` is what the rail holds besides its parts. `oneLine` is the least of the words that shows,
+    /// and words that scroll show in whole lines.
+    init(_ parts: Parts, noteOpen: Bool, fixed: CGFloat, oneLine: CGFloat, room: CGFloat) {
+        head = parts.head
+        note = noteOpen ? parts.note : 0
+        options = parts.options
+        under = parts.under
+        let question = head + note + options
+        let left = room - fixed - under
+        shownQuestion = max(0, min(question, left - oneLine))
+        let leftForWords = left - shownQuestion
+        words = max(oneLine, parts.words <= leftForWords ? parts.words : (leftForWords / oneLine).rounded(.down) * oneLine)
+        height = shownQuestion + words + under + fixed
+        natural = question + parts.words + under + fixed
+    }
+
+    /// How far the rail's top is under the top of the room: level with the picture's, and higher when
+    /// its foot would pass the room's.
+    static func top(height: CGFloat, pictureTop: CGFloat, room: CGFloat) -> CGFloat {
+        max(0, min(max(0, pictureTop), room - height))
+    }
+}

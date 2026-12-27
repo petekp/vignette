@@ -1,18 +1,103 @@
+import AppKit
 import XCTest
 
 final class LiveWindowsLiftTests: XCTestCase {
     func testAnOverlayLiftedAsTheKeysGoBackStaysUpWhileNothingCoversItsWindow() {
         let lift = LiveWindows.Lift(cause: .keysBack, since: 10)
-        XCTAssertFalse(lift.ends(coveredByAnotherApp: false, at: 10.02), "the app brings its window forward about 20 ms later")
-        XCTAssertFalse(lift.ends(coveredByAnotherApp: false, at: 10 + LiveWindows.Lift.limit))
-        XCTAssertTrue(lift.ends(coveredByAnotherApp: false, at: 10 + LiveWindows.Lift.limit + 0.01))
-        XCTAssertTrue(lift.ends(coveredByAnotherApp: true, at: 10.02), "another app's window over it covers its marks at once")
+        XCTAssertFalse(lift.ends(coveredByAnotherApp: false, marksCoveredBy: [], at: 10.02), "the app brings its window forward about 20 ms later")
+        XCTAssertFalse(lift.ends(coveredByAnotherApp: false, marksCoveredBy: [], at: 10 + LiveWindows.Lift.limit))
+        XCTAssertTrue(lift.ends(coveredByAnotherApp: false, marksCoveredBy: [], at: 10 + LiveWindows.Lift.limit + 0.01))
+        XCTAssertTrue(lift.ends(coveredByAnotherApp: true, marksCoveredBy: [], at: 10.02), "another app's window over it covers its marks at once")
     }
 
     func testAnOverlayLiftedAsItsAppComesForwardGoesDownOnceTheAppHasRaisedItsWindow() {
         let lift = LiveWindows.Lift(cause: .activating, since: 10)
-        XCTAssertFalse(lift.ends(coveredByAnotherApp: true, at: 10.1))
-        XCTAssertTrue(lift.ends(coveredByAnotherApp: false, at: 10.1))
-        XCTAssertTrue(lift.ends(coveredByAnotherApp: true, at: 10 + LiveWindows.Lift.limit + 0.01))
+        XCTAssertFalse(lift.ends(coveredByAnotherApp: true, marksCoveredBy: [], at: 10.1))
+        XCTAssertTrue(lift.ends(coveredByAnotherApp: false, marksCoveredBy: [], at: 10.1))
+        XCTAssertTrue(lift.ends(coveredByAnotherApp: true, marksCoveredBy: [], at: 10 + LiveWindows.Lift.limit + 0.01))
+    }
+
+    func testAnOverlayOverTheVeilStaysUntilAWindowThatWasNotOverItsMarksIs() {
+        let lift = LiveWindows.Lift(cause: .overVeil(coveredBy: [7]), since: 10)
+        XCTAssertFalse(lift.ends(coveredByAnotherApp: true, marksCoveredBy: [], at: 60))
+        XCTAssertFalse(lift.ends(coveredByAnotherApp: true, marksCoveredBy: [7], at: 60), "the box was drawn over it")
+        XCTAssertTrue(lift.ends(coveredByAnotherApp: false, marksCoveredBy: [7, 8], at: 10.01))
+    }
+
+    func testOnlyAnOrdinaryWindowOverAMarkCoversIt() {
+        let mark = CGRect(x: 100, y: 100, width: 80, height: 60), over = CGRect(x: 150, y: 120, width: 300, height: 200)
+        func window(_ id: CGWindowID, pid: pid_t = 2, layer: Int = 0, alpha: Double = 1, _ frame: CGRect) -> [String: Any] {
+            [kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
+             kCGWindowAlpha as String: alpha, kCGWindowBounds as String: frame.dictionaryRepresentation]
+        }
+        let windows = [
+            window(1, over), window(2, CGRect(x: 180, y: 160, width: 300, height: 200)), window(3, layer: 3, over), window(4, alpha: 0, over),
+            window(5, pid: 1, over), window(6, pid: 1, over), window(7, CGRect(x: 100, y: 100, width: 300, height: 28)),
+        ]
+        XCTAssertEqual(LiveWindows.windows(windows, covering: [mark], own: 1, ownTitled: [6]), [1, 6])
+        XCTAssertEqual(LiveWindows.windows(windows, covering: [], own: 1, ownTitled: [6]), [])
+    }
+
+    @MainActor
+    func testAnOverlayRaisedOverTheVeilComesOverALaterPanelAndGoesBackAboveItsWindow() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let pin = UUID(), windows = LiveWindows()
+        let host = titled(.normal), tracked = track(pin, on: host, in: windows)
+        let first = LiveVeilPanel(screen: screen)
+        defer { [first, tracked.overlay, host].forEach { $0.close() } }
+
+        windows.riseOverVeil(pin, and: [pin])
+        XCTAssertTrue(isOver(tracked.overlay, first))
+        let later = LiveVeilPanel(screen: screen)
+        defer { later.close() }
+        XCTAssertTrue(isOver(later, tracked.overlay))
+        windows.riseOverVeil(pin, and: [pin])
+        XCTAssertTrue(isOver(tracked.overlay, later))
+        host.orderFrontRegardless()
+        XCTAssertTrue(isOver(tracked.overlay, later))
+
+        windows.sinkFromVeil()
+        XCTAssertFalse(tracked.isOverVeil)
+        XCTAssertTrue(isOver(later, tracked.overlay))
+        XCTAssertTrue(isOver(tracked.overlay, host))
+    }
+
+    @MainActor
+    func testAnOverlayOnAFloatingWindowStaysOverThatWindowWhileTheVeilShows() {
+        let pin = UUID(), windows = LiveWindows()
+        let host = titled(.floating), tracked = track(pin, on: host, in: windows)
+        defer { [tracked.overlay, host].forEach { $0.close() } }
+        windows.riseOverVeil(pin, and: [pin])
+        XCTAssertTrue(isOver(tracked.overlay, host))
+        windows.sinkFromVeil()
+        XCTAssertTrue(isOver(tracked.overlay, host))
+    }
+
+    @MainActor
+    private func titled(_ level: NSWindow.Level) -> NSWindow {
+        let window = NSWindow(contentRect: CGRect(x: 200, y: 200, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.level = level
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        return window
+    }
+
+    @MainActor
+    private func track(_ pin: Mark.ID, on host: NSWindow, in windows: LiveWindows) -> LiveWindows.Tracked {
+        let id = CGWindowID(host.windowNumber), frame = StateReport.flipped(host.frame)
+        let tracked = LiveWindows.Tracked(id: id, pid: ProcessInfo.processInfo.processIdentifier, app: nil, frame: frame, host: host)
+        tracked.pins = [LiveWindows.Placed(mark: Mark(id: pin, geometry: .ellipse(CGRect(x: 40, y: 60, width: 40, height: 20))))]
+        tracked.overlay.place(over: frame, extent: frame)
+        windows.windows[id] = tracked
+        windows.orderAbove(tracked)
+        return tracked
+    }
+
+    @MainActor
+    private func isOver(_ window: NSWindow, _ other: NSWindow) -> Bool {
+        let frontToBack = (NSWindow.windowNumbers(options: []) ?? []).map(\.intValue)
+        guard let front = frontToBack.firstIndex(of: window.windowNumber), let back = frontToBack.firstIndex(of: other.windowNumber) else { return false }
+        return front < back
     }
 }

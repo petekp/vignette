@@ -107,9 +107,12 @@ extension LiveWindows {
     private func lift(_ pid: pid_t?, _ cause: Lift.Cause, only: (Tracked) -> Bool = { _ in true }) {
         let now = CACurrentMediaTime()
         activeUntil = now + 1
-        let raised = windows.values.filter { $0.pid == pid && $0.host == nil && $0.onScreen && only($0) }
+        let backmost = backmostOverVeil
+        let raised = windows.values.filter { $0.pid == pid && $0.host == nil && $0.onScreen && !$0.isOverVeil && only($0) }
         for window in raised {
             window.overlay.level = Lift.level
+            // The veil's panel goes between them (`LiveInk.keepVeilOverWindows`).
+            if let backmost { window.overlay.order(.below, relativeTo: Int(backmost)) }
             window.lift = Lift(cause: cause, since: now)
         }
         if !raised.isEmpty { onLifted?() }
@@ -156,7 +159,9 @@ extension LiveWindows {
         // Marks waiting for their window to land are let back as soon as it has. A window off the
         // screen is waited on at the idle rate.
         if windows.values.contains(where: { $0.onScreen && $0.isAway }) { activeUntil = max(activeUntil, now + 0.1) }
-        let active = buttonDown || now < activeUntil
+        // The overlay of a window of Vignette's own leaves it while over the veil, and only a tick moves it then.
+        let followsOwnWindow = windows.values.contains { $0.host != nil && $0.overlay.parent == nil && $0.onScreen }
+        let active = buttonDown || followsOwnWindow || now < activeUntil
         // At rest the windows are looked at ten times a second, which still catches one moved by a
         // script or another app.
         guard active || now - lastIdleTick >= 0.1 else { return }
@@ -177,7 +182,10 @@ extension LiveWindows {
         let gone = closed.flatMap { window in
             window.pins.map { Self.translated($0.mark, by: CGVector(dx: window.frame.minX, dy: window.frame.minY)) }
         }
-        if !gone.isEmpty { onGone?(gone) }
+        if !gone.isEmpty {
+            onMoved?(Set(gone.map(\.id)))
+            onGone?(gone)
+        }
         // After `onGone`, which may hang the note elsewhere: an overlay that closes takes a note hung from it along.
         closed.forEach { $0.overlay.close() }
         if windows.isEmpty { stop() }
@@ -196,9 +204,10 @@ extension LiveWindows {
                 window.showFrom = now + Self.landing
                 fadeOut(window, duration: 0)
                 activeUntil = max(activeUntil, now + 0.6)
-            } else if window.host == nil {
+            } else {
+                if window.isOverVeil { sink(window) }
                 // A child is ordered out with its window, and back in with it.
-                window.overlay.orderOut(nil)
+                if window.overlay.parent == nil { window.overlay.orderOut(nil) }
             }
             Log.write("[live-ink] window=\(window.id) \(onScreen ? "back" : "away")")
         }
@@ -232,21 +241,28 @@ extension LiveWindows {
     /// raising it, came between them. Only the window's own app's windows may sit between the two:
     /// a titled window has a small window of its own over its title bar, and a sheet is a window too.
     private func keepInPlace(_ window: Tracked, now: CFTimeInterval) {
-        guard window.host == nil else { return }
+        // AppKit keeps a child above its window. Over the veil the overlay is no child.
+        guard window.host == nil || window.isOverVeil else { return }
         let above = WindowList.ids(above: window.id)
         let mine = CGWindowID(window.overlay.windowNumber)
         if let lift = window.lift {
             // Vignette's own panels at the normal level, such as the answer's dismiss button, are not
             // another app's windows.
             let own = ProcessInfo.processInfo.processIdentifier
-            let covered = WindowList.describe(above.filter { $0 != mine }).contains {
+            let others = WindowList.describe(above.filter { $0 != mine })
+            let covered = others.contains {
                 let owner = $0[kCGWindowOwnerPID as String] as? pid_t
                 return ($0[kCGWindowLayer as String] as? Int) == 0 && owner != window.pid && owner != own
                     && WindowList.bounds($0).map { $0.intersects(window.frame) } == true
             }
-            guard lift.ends(coveredByAnotherApp: covered, at: now) else { return }
-            orderAbove(window)
-            window.lift = nil
+            let over = window.isOverVeil ? Self.windows(others, covering: window.extents()) : []
+            guard lift.ends(coveredByAnotherApp: covered, marksCoveredBy: over, at: now) else { return }
+            if window.isOverVeil {
+                sink(window)
+            } else {
+                orderAbove(window)
+                window.lift = nil
+            }
             return
         }
         var inPlace = false
