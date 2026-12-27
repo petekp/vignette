@@ -21,6 +21,7 @@ struct SendOverlay: View {
     var overSheet = false
     @State private var hasLanded = false
     @State private var shown: SendNotice.State?
+    @State private var shownReason: String?
     @State private var since = Date()
     @State private var badgeMayShow = false
     private static let sendingHold: TimeInterval = 0.45
@@ -30,6 +31,10 @@ struct SendOverlay: View {
     private static let shortestCut: CGFloat = 40
 
     private var state: SendNotice.State { shown ?? notice.state }
+    /// The reason of the state shown, which a new notice's own reason waits for.
+    private var reason: String? { state == notice.state ? notice.reason : shownReason }
+    /// How long a step's spring takes to first reach its end: the logo is at its new place, and a new badge is whole.
+    private var glide: TimeInterval { Anim.passesTarget(0.35 * Settings.shared.motionScale, bounce: 0.35) }
     private var landed: Bool { hasLanded || overSheet }
     private var growth: GrowsFromCentre { GrowsFromCentre(landed: landed) }
 
@@ -85,6 +90,7 @@ struct SendOverlay: View {
         .coordinateSpace(.named(GrowsFromCentre.card))
         .onAppear {
             shown = notice.state
+            shownReason = notice.reason
             since = Date()
             withAnimation(Anim.spring(0.4 * motion, bounce: 0.45)) { hasLanded = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + Settings.shared.motionUI.sendBadgeDelay) {
@@ -93,8 +99,6 @@ struct SendOverlay: View {
         }
         .onChange(of: notice.state) { previous, next in
             let spring = Anim.spring(0.35 * motion, bounce: 0.35)
-            // The logo has arrived when its spring first reaches the new place.
-            let glide = Anim.passesTarget(0.35 * motion, bounce: 0.35)
             var wait = shown == .sending ? max(0, Self.sendingHold - Date().timeIntervalSince(since)) : 0
             var last = shown ?? previous
             for step in SendNotice.steps(from: previous, to: next) {
@@ -103,7 +107,10 @@ struct SendOverlay: View {
                     // The grace is not the sending state: the hold counts from when the logo has
                     // glided to its place.
                     if step == .sending { since = Date().addingTimeInterval(leavesGrace ? glide : 0) }
-                    withAnimation(spring) { shown = step }
+                    withAnimation(spring) {
+                        shown = step
+                        shownReason = step == next ? notice.reason : nil
+                    }
                 }
                 wait += (leavesGrace ? glide : 0) + Self.sendingHold
                 last = step
@@ -145,7 +152,7 @@ struct SendOverlay: View {
                         unsendMark
                     }
                     ViewThatFits(in: .vertical) {
-                        if let reason = notice.reason {
+                        if let reason {
                             VStack(spacing: 5) {
                                 VStack(spacing: 3) {
                                     headline
@@ -181,7 +188,7 @@ struct SendOverlay: View {
                         showSessionMark
                     }
                     ViewThatFits(in: .vertical) {
-                        if let reason = notice.reason {
+                        if let reason {
                             VStack(spacing: 5) {
                                 VStack(spacing: 3) {
                                     headline
@@ -213,7 +220,7 @@ struct SendOverlay: View {
             Group {
                 if stacked {
                     ViewThatFits(in: .vertical) {
-                        if let reason = notice.reason, state != .sending {
+                        if let reason, state != .sending {
                             VStack(spacing: 3) {
                                 headline
                                 reasonText(reason)
@@ -369,8 +376,9 @@ struct SendOverlay: View {
                 .id(outcome)
                 // States only move on, so a later outcome draws over the one it replaces.
                 .zIndex(outcome.rank)
+                // The one that goes stays opaque until the one coming in has reached its full size over it.
                 .transition(.asymmetric(insertion: .scale(scale: 0.3).combined(with: .opacity),
-                                        removal: .modifier(active: LeavesWhenCovered(shown: 0), identity: LeavesWhenCovered(shown: 1))))
+                                        removal: .opacity.animation(Anim.spring(0.01).delay(glide))))
             }
         }
     }
@@ -397,20 +405,6 @@ private enum BadgeOutcome: Hashable {
         case .check, .clock: return 0
         case .stop, .warning: return 1
         }
-    }
-}
-
-/// A badge going stays opaque until its spring first reaches the end, which is when the badge
-/// coming in on the same spring has reached its full size and opacity over it.
-private struct LeavesWhenCovered: ViewModifier, Animatable {
-    var shown: Double
-    var animatableData: Double {
-        get { shown }
-        set { shown = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.opacity(shown > 0 ? 1 : 0)
     }
 }
 
