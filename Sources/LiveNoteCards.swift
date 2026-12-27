@@ -15,6 +15,8 @@ final class LiveNoteCards {
         let window: CGWindowID?
         let ink: CGRect
         var before: Before?
+        /// The person stopped the ask before its request was stored: the ask has settled what its comments and words do.
+        var stoppedEarly = false
         /// The result card made when the turn ended, which an answer that comes later is drawn on.
         var resultCard: Capture?
     }
@@ -160,13 +162,16 @@ final class LiveNoteCards {
     /// nothing once the line has gone.
     func unsend(request: String) {
         guard notes[request] != nil else { return }
+        notes[request]?.stoppedEarly = true
         requests.unsend(request: request)
     }
 
+    func wasStoppedEarly(_ request: String) -> Bool { notes[request]?.stoppedEarly ?? false }
+
     /// `ScreenshotRequests.Callbacks.cancelled`: Don't send on a note card, or its card was deleted during the
-    /// send's wait. The note card is Vignette's own, so its file goes with it once its comments are back on their
-    /// windows. When they are not, the file is the only copy of the words: it goes to the Trash as a deleted card's
-    /// does, where Undo finds it. Answers the note card, or nil when the request is not a note card's.
+    /// send's wait. The note card is Vignette's own, so its file goes with it when its comments are on their
+    /// windows. When they are not, as with live ink off or words sent with no pin, the file is the only copy of the
+    /// words: it goes to the Trash as a deleted card's does, where Undo finds it. Answers the note card, or nil when the request is not a note card's.
     @discardableResult
     func cancelled(_ request: String, commentsAreBack: Bool) -> Screenshot? {
         guard let note = notes.removeValue(forKey: request) else { return nil }

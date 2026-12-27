@@ -75,10 +75,11 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   change: put back at once, they were gone for a frame and grew again.
 - They fly to where their windows are now. A window that is out of sight has them when it shows again.
 - The ask holds the pins until the send's grace is over (`SentPinsTrip.release`).
-- Deleting the note's card while its send waits is Don't send too (`FolderWrites.Callbacks.cancelHeld`). While live ink is on,
-  the note's file is deleted with it, not moved to the Trash, so Undo of that delete has nothing to put back: the comments are on their windows.
-- With live ink turned off during the wait there is no window to put them back on. The note's file, with its words, then goes to
-  the Trash as a deleted card's does, by Don't send and by deleting the card, and Undo brings it back
-  (`LiveNoteCards.cancelled`).
+- Deleting the note's card while its send waits is Don't send too (`FolderWrites.Callbacks.cancelHeld`). The note's file is
+  deleted with it, not moved to the Trash, so Undo of that delete has nothing to put back: the comments are on their windows.
+- When no comment goes back, the note's file holds the only copy of the words: words sent with no pin, or live ink turned off
+  during the wait. The file then goes to the Trash as a deleted card's does, by Don't send and by deleting the card, and Undo
+  brings it back (`LiveNoteCards.cancelled`). An ask stopped with Esc or its × before its send was stored makes no such file:
+  what happens to its words is in `docs/live-ink-esc.md`.
 
 ADR 0023 still holds: the note leaves the window as a card, and the card, not the window, says what happened.
