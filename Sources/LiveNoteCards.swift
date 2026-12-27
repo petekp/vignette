@@ -166,22 +166,19 @@ final class LiveNoteCards {
         requests.unsend(request: request)
     }
 
-    func wasStoppedEarly(_ request: String) -> Bool { notes[request]?.stoppedEarly ?? false }
-
     /// `ScreenshotRequests.Callbacks.cancelled`: Don't send on a note card, or its card was deleted during the
     /// send's wait. The note card is Vignette's own, so its file goes with it when its comments are on their
     /// windows. When they are not, as with live ink off or words sent with no pin, the file is the only copy of the
-    /// words: it goes to the Trash as a deleted card's does, where Undo finds it. Answers the note card, or nil when the request is not a note card's.
-    @discardableResult
-    func cancelled(_ request: String, commentsAreBack: Bool) -> Screenshot? {
-        guard let note = notes.removeValue(forKey: request) else { return nil }
+    /// words: it goes to the Trash as a deleted card's does, where Undo finds it.
+    func cancelled(_ request: String, trips: SentPinsTrips?) {
+        guard let note = notes.removeValue(forKey: request) else { return }
+        let commentsAreBack = trips?.turnBack(request, stoppedEarly: note.stoppedEarly) ?? false
         Log.write("[live-ink] note card cancelled request=\(request) before it was sent")
         hold.send(.event(.cancelled(request), at: Date())) { handle($0) }
         cards.cancelled(note.shot, request: request)
         let isInFolder = !folder.isLeaving(note.shot.key) && FileManager.default.fileExists(atPath: note.shot.url.path)
         if commentsAreBack { folder.discard(note.shot) }
         else if isInFolder { cards.timeline.trash([note.shot]) }
-        return note.shot
     }
 
     /// The client answered. Answers the note card the send notice goes on, or nil when the request is

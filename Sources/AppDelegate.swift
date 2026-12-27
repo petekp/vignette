@@ -793,9 +793,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             cancelled: { [weak self] record in
                 guard let self else { return }
                 commentDeliveries.sendTakenBack(record.id)
-                let commentsAreBack = sentPinsTrips?.turnBack(record.id, stoppedEarly: noteCards.wasStoppedEarly(record.id)) ?? false
                 if let shot = sentShots.removeValue(forKey: record.id) { thumbnail.cancelled(shot, request: record.id) }
-                else { _ = noteCards.cancelled(record.id, commentsAreBack: commentsAreBack) }
+                else { noteCards.cancelled(record.id, trips: sentPinsTrips) }
             },
             storedDrawing: { [weak self] in self?.storedDrawing($0) })
         connectSendsToCards()
