@@ -34,8 +34,6 @@ final class AnnotationStudioStage: NSView {
     private var note: LiveNotePopover?
     private var noteWords: String?
     private var notePin: LivePin?
-    /// Where the comment field hangs, which the veil's opening keeps clear.
-    private var fieldFrame: CGRect?
     private var lastTime: Double?
 
     /// Live ink's own finish, under way, and what it was started with.
@@ -47,7 +45,6 @@ final class AnnotationStudioStage: NSView {
 
     /// Any time but 0, which Core Animation takes to mean now.
     private static let clockStart: CFTimeInterval = 1000
-    private static let veilCloses: (from: CGFloat, over: Double) = (90, 0.45)
 
     init() {
         super.init(frame: CGRect(origin: .zero, size: Self.size))
@@ -98,10 +95,10 @@ final class AnnotationStudioStage: NSView {
         clocked.timeOffset = Self.clockStart + time
         let repainted = paint(dark: scene.isDark)
         let pin = Self.pin(of: scene, dragged: life.dragged(at: time), markStyle: markStyle)
-        let fieldOpened = showNote(life.typed(at: time), on: pin, sent: !starts, markStyle: markStyle)
-        showVeil(round: pin, at: time, of: life, starts: starts, fieldOpened: fieldOpened, still: Self.isStill(scene), ui: ui)
+        showNote(life.typed(at: time), on: pin, sent: !starts, markStyle: markStyle)
         // A new pin's edge owes nothing to the last one's.
         if starts { commentID = UUID() }
+        showVeil(round: pin, at: time, of: life, ui: ui)
         comment.show(pin, id: commentID, in: look(of: scene, pin: pin, at: time, of: life, ui: ui), markStyle: markStyle)
         if repainted { comment.readScreen() }
         let willFold = scene.finish == .foldBack && !Self.isStill(scene) && time >= life.start(of: .done)
@@ -149,25 +146,21 @@ final class AnnotationStudioStage: NSView {
 
     // MARK: The veil
 
-    private func showVeil(round pin: LivePin, at time: Double, of life: AnnotationStudioLife, starts: Bool, fieldOpened: Bool, still: Bool, ui: UITweaks) {
-        var opening = LiveVeilOpening(area: pin.area, tip: pin.tip, square: pin.square(ui.markStyle.pin))
-        if let fieldFrame, time >= life.fieldOpens { opening = opening.taking(in: fieldFrame) }
-        let needsNew = starts || veil?.opening.shape != opening.shape
-        if needsNew {
-            veil?.root.removeFromSuperlayer()
-            let new = LiveVeilDrawing(opening, over: Self.size)
-            clocked.addSublayer(new.root)
-            veil = new
-            let closesIn = time < Self.veilCloses.over / 2 && !still
-            if closesIn { new.closeIn(from: Self.veilCloses.from, duration: Self.veilCloses.over * Settings.shared.motionScale) }
-        } else if fieldOpened, !still {
-            veil?.ease(to: opening, duration: Self.veilCloses.over * Settings.shared.motionScale)
-        } else {
-            veil?.move(to: opening)
-        }
+    /// Dims the page as live ink does (`LiveInk.showVeil`): only for a box. The pin and the field are over the dimming.
+    private func showVeil(round pin: LivePin, at time: Double, of life: AnnotationStudioLife, ui: UITweaks) {
         let isDarkPage = (brightness?.mean(in: bounds) ?? 1) <= LivePacket.Luminance.dark
         let comes = Self.reached(time, over: ui.liveInkVeilFade), lifts = Self.reached(time - life.start(of: .typed), over: ui.liveInkVeilLift)
-        veil?.fade(to: (isDarkPage ? ui.liveInkVeilDark : ui.liveInkVeilLight) * comes * (1 - lifts), duration: 0)
+        let strength = (isDarkPage ? ui.liveInkVeilDark : ui.liveInkVeilLight) * comes * (1 - lifts)
+        guard strength > 0, let box = LiveVeilOpening.Box(pin, id: commentID, smallest: ui.smallestRectangle) else {
+            veil?.root.removeFromSuperlayer()
+            return veil = nil
+        }
+        let opening = LiveVeilOpening(boxes: [box])
+        let drawing = veil ?? LiveVeilDrawing(opening, over: bounds)
+        if veil == nil { clocked.addSublayer(drawing.root) }
+        veil = drawing
+        drawing.move(to: opening)
+        drawing.fade(to: strength, duration: 0)
     }
 
     private static func reached(_ time: Double, over duration: Double) -> CGFloat {
@@ -177,9 +170,9 @@ final class AnnotationStudioStage: NSView {
 
     // MARK: The comment field
 
-    /// Shows the comment field with `words` in it, or lets it go: sent, or taken away when `sent` is false. Says
-    /// whether it has just opened. The field is a popover, so it needs the window on screen.
-    private func showNote(_ words: String?, on pin: LivePin, sent: Bool, markStyle: MarkStyle) -> Bool {
+    /// Shows the comment field with `words` in it, or lets it go: sent, or taken away when `sent` is false. The field
+    /// is a popover, so it needs the window on screen.
+    private func showNote(_ words: String?, on pin: LivePin, sent: Bool, markStyle: MarkStyle) {
         guard let words else {
             if let note {
                 if sent { note.send() }
@@ -187,20 +180,18 @@ final class AnnotationStudioStage: NSView {
             }
             note = nil
             noteWords = nil
-            return false
+            return
         }
         if let note, notePin != pin {
             note.fadeAway()
             self.note = nil
             noteWords = nil
         }
-        let opens = note == nil
-        if opens { openNote(on: pin, markStyle: markStyle) }
+        if note == nil { openNote(on: pin, markStyle: markStyle) }
         if let note, words != noteWords {
             noteWords = words
             note.put(words)
         }
-        return opens && note != nil
     }
 
     /// How long the field shows its own thinking light once it is sent.
@@ -217,7 +208,6 @@ final class AnnotationStudioStage: NSView {
         note = new
         notePin = pin
         let onStage = place.offsetBy(dx: -stage.minX, dy: -stage.minY)
-        fieldFrame = onStage.body
         FocusReturn.shared.sessionStarting()
         new.hang(from: self, at: onStage.at, place: onStage, takingKeys: false)
         new.reveal()

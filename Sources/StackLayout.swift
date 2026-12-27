@@ -136,8 +136,8 @@ struct StackLayout {
     }
 
     /// More room past the inset at the panel's top and left, for the pins that hang over a card's corner
-    /// (`SentPinsCorner`).
-    static let pinRoom: CGFloat = 16
+    /// (`SentPinsCorner`) and the glow of their light.
+    static let pinRoom: CGFloat = 40
 
     /// The panel makes room for the selection strip on its left while cards are selected: the icon
     /// column, the gap to the cards, and `reveal`, the room the labels grow into.

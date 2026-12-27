@@ -145,7 +145,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | LiveKeyTap | `FieldKeys`, `LiveKeyTap`, `LiveInk` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | LiveInk inking lifecycle | `LiveInk` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | LivePinPress, one press on the live screen | `LivePinPress`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
-| LiveVeil, the dimming round the pin being placed | `LiveVeil`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
+| LiveVeil, the dimming round the boxes a person draws | `LiveVeil`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | LivePins, the unsent and sent pins and the field's | `LivePins`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | PinHandOff, a pin going from a surface to its window | `LiveInk`, `LiveMarksLayer` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | LiveInkTap | `LiveInkTap` | [live-ink-inking](state-machines/live-ink-inking.md) |
@@ -155,7 +155,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | FocusRun, the focus tour | `LiveInk` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |
 | Steps tour | `LiveInk` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |
 | LiveListening and the transcriber chain | `LiveListening`, `Microphone`, `AppleTranscriber` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |
-| LiveWindows Tracked | `LiveWindows` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |
+| LiveWindows Tracked | `LiveWindows` | [live-ink-windows](state-machines/live-ink-windows.md) |
 | LiveInk.setOn and the chord object | `LiveInk` | [live-ink-surfaces-and-tours](state-machines/live-ink-surfaces-and-tours.md) |
 | LiveAsks | `LiveAsks`, `LiveInk` | [live-ink-asks](state-machines/live-ink-asks.md) |
 | LiveInk ask glue | `LiveInk` | [live-ink-asks](state-machines/live-ink-asks.md) |

@@ -96,6 +96,8 @@ extension LiveInk {
             return pin
         }
         Log.write("[live-ink] put \(back.count) pins back unsent")
+        // One that is up is for a newer box, and would dim them.
+        veil.lift(because: "a send was taken back")
         showMarks()
         showReturn()
         closeEmpty(fade: 0)

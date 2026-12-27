@@ -47,6 +47,8 @@ final class SentPinsTrip {
     private var last: CFTimeInterval?
     private var drawn = 0
     private var released = false
+    /// The send was taken back while the pins were not ready to leave their windows.
+    private var turnsBackOnceReady = false
 
     init(_ request: String, _ sent: [LiveInk.SentPin], landingTint: PinGel.Tint, liveInk: LiveInk, cards: ThumbnailController,
          over: @escaping (SentPinsTrip) -> Void) {
@@ -100,6 +102,9 @@ final class SentPinsTrip {
     /// Whether the display has shown each copy.
     private var areDrawn: Bool { drawn > Self.refreshes + sent.count }
 
+    /// Whether the copies can take the windows' pins' place: those lose their thinking light first, which the copies do not have.
+    private func canLeaveWindows(at now: CFTimeInterval) -> Bool { areDrawn && now - began >= LiveMarksLayer.thinkingFade * motion }
+
     // MARK: Each refresh
 
     private func step(at now: CFTimeInterval) -> [PinGel] {
@@ -140,8 +145,8 @@ final class SentPinsTrip {
             flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin, in: room)
         }
         panels.forEach { _ = $0.makeSpare() }
-        // The windows' pins lose their thinking light first, which the copies do not have.
-        guard areDrawn, now - began >= LiveMarksLayer.thinkingFade * motion else { return }
+        guard canLeaveWindows(at: now) else { return }
+        if turnsBackOnceReady { return SentPinsClock.shared.afterStep { [self] in turnBack() } }
         guard tip != nil else {
             if now - began > Self.longestWait {
                 SentPinsClock.shared.afterStep { [self] in
@@ -200,6 +205,7 @@ final class SentPinsTrip {
     // MARK: Taking the send back
 
     /// Don't send: the pins fly back to where they were on their windows, from wherever they are. Called before the card goes.
+    /// Those still on their windows stay there, and are unsent once the copies can cover the change.
     func turnBack() {
         guard !isOver else { return }
         released = true
@@ -207,10 +213,16 @@ final class SentPinsTrip {
         let canFly = motion > 0 && !panels.isEmpty && panels.map(\.frame) == screens
         switch phase {
         case .ready:
-            guard canFly, areDrawn else {
+            let someAreInSight = sent.contains { liveInk.shown($0) != nil }
+            guard canFly, someAreInSight else {
                 liveInk.sentPinsTookOff(ids)
                 return putBackAtOnce()
             }
+            guard canLeaveWindows(at: CACurrentMediaTime()) else {
+                turnsBackOnceReady = true
+                return
+            }
+            rate = -1
             leaveWindows()
         case .landed where canFly:
             guard let corner = SentPinsCornerView.drawing(request), let tip = corner.tipOnScreen else { return putBackAtOnce() }
