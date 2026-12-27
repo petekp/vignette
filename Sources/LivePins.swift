@@ -235,6 +235,20 @@ struct LivePins: Equatable {
         }
     }
 
+    /// Pins that left with a note taken back before it was sent are unsent again, with their words and no field open on
+    /// them. All take new numbers when one of theirs was used meanwhile. Answers them as they are now.
+    mutating func restore(_ entries: [Entry]) -> [Entry] {
+        let used = Set((unsent + sent).map(\.number)), areTaken = entries.contains { used.contains($0.number) }
+        let highest = max(lastNumber, used.max() ?? 0)
+        let back = entries.enumerated().map { index, entry in
+            Entry(id: entry.id, number: areTaken ? highest + index + 1 : entry.number, words: entry.words, typed: true)
+        }
+        lastNumber = max(used.max() ?? 0, back.map(\.number).max() ?? 0)
+        unsent = (unsent + back).sorted { $0.number < $1.number }
+        givenBack.formUnion(back.map(\.id))
+        return back
+    }
+
     // MARK: Parts
 
     private func firstWithoutWords(waiting: Set<Mark.ID>) -> Entry? {

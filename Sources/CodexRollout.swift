@@ -25,6 +25,8 @@ struct RolloutTurns: Equatable {
     /// A sent line's turn started after the last reading said busy. A turn that starts and ends
     /// between two readings still reads busy once, since `TurnWatch` ends a turn only after it.
     private var owesBusy = false
+    /// How the last turn to end was cut short: `turn_aborted`, or a `task_complete` that carries an `error`.
+    private var cutShort: CutShort?
     /// Why the rollout cannot be read, once it is not.
     private(set) var unreadable: String?
 
@@ -62,6 +64,8 @@ struct RolloutTurns: Equatable {
             }
             openTurn = nil
             questions = []
+            let failed = payload["error"].map { !($0 is NSNull) } ?? false
+            cutShort = payload["type"] as? String == "turn_aborted" ? .interrupted : failed ? .failed : nil
         case ("response_item", "function_call") where payload["name"] as? String == "request_user_input":
             if openTurn != nil, let call = payload["call_id"] as? String { questions.insert(call) }
         case ("response_item", "function_call_output"):
@@ -91,8 +95,8 @@ struct RolloutTurns: Equatable {
     var expectsMore: Bool { !pending.isEmpty || openTurn != nil }
 
     /// `waiting` while a sent line has not reached the rollout, `busy` while a turn runs after it,
-    /// `awaitingPerson` while that turn's question has no answer, and `idle` after that. Nil once
-    /// the rollout is unreadable.
+    /// `awaitingPerson` while that turn's question has no answer, and `idle` or `cutShort` after
+    /// that. Nil once the rollout is unreadable.
     mutating func reading() -> SessionTurn? {
         guard unreadable == nil else { return nil }
         if !pending.isEmpty { return .waiting }
@@ -100,7 +104,7 @@ struct RolloutTurns: Equatable {
             owesBusy = false
             return openTurn != nil && !questions.isEmpty ? .awaitingPerson : .busy
         }
-        return .idle
+        return cutShort.map(SessionTurn.cutShort) ?? .idle
     }
 }
 

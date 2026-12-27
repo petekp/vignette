@@ -189,7 +189,7 @@ final class AnnotatorToolbar {
             if field == nil, model.focus != .message { model.focus = nil }
         }
         railPanel.onCommandReturn = { [weak self] in self?.onDecisionReturn?() }
-        keyObservers = [panel, railPanel].flatMap(observeKeys)
+        keyObservers = [panel, railPanel].map(observeKeys)
     }
 
     /// Sends to the bar's session as it is now. SwiftUI keeps a text field's submit action from before
@@ -201,28 +201,24 @@ final class AnnotatorToolbar {
 
     /// A field keeps first responder in a panel that is not key, and AppKit makes it the panel's
     /// first responder when the panel comes up. So the field counts as typed in only while its
-    /// panel is key, and losing the keys ends typing in it, as a click elsewhere does.
-    private func observeKeys(of panel: ToolbarPanel) -> [NSObjectProtocol] {
-        [
-            NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.model.keyed = true
-                    self?.model.focus = .message
-                }
-            },
-            NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
-                MainActor.assumeIsolated {
-                    self?.model.keyed = false
-                    self?.fieldLostKeys()
-                    self?.onMessageTypingEnded?()
-                    self?.keepHeldTool()
-                    self?.model.tookKeysOnOpen = false
-                    panel?.caretOnFocus = nil
-                    if self?.model.focus == .message { self?.model.focus = nil }
-                    _ = panel?.makeFirstResponder(nil)
-                }
-            },
-        ]
+    /// panel is key, and losing the keys for good (`TypingKeeper`) ends typing in it, as a click elsewhere does.
+    private func observeKeys(of panel: ToolbarPanel) -> NSObjectProtocol {
+        panel.onTypingEnded = { [weak self, weak panel] in
+            self?.model.keyed = false
+            self?.fieldLostKeys()
+            self?.onMessageTypingEnded?()
+            self?.keepHeldTool()
+            self?.model.tookKeysOnOpen = false
+            panel?.caretOnFocus = nil
+            if self?.model.focus == .message { self?.model.focus = nil }
+            _ = panel?.makeFirstResponder(nil)
+        }
+        return NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.model.keyed = true
+                self?.model.focus = .message
+            }
+        }
     }
 
     /// Makes room for the bar, about its centre, when its width changed: Send and the target arrive

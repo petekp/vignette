@@ -27,6 +27,12 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertTrue(wait.isWatching)
         XCTAssertEqual(endTurn(&wait), [.turnEnded, .lookAgain])
         XCTAssertFalse(wait.isWatching, "a note looked at again no longer has its turn read")
+
+        var queued = claude()
+        XCTAssertEqual(queued.handle(.delivered(failed: false, queued: true), at: t0 + 1), [.sayQueued])
+        XCTAssertEqual(queued.handle(.turn(.waiting, replied: false), at: t0 + 900), [])
+        XCTAssertEqual(queued.handle(.turn(.busy, replied: false), at: t0 + 901), [.turnStarted])
+        XCTAssertEqual(queued.handle(.turn(.busy, replied: false), at: t0 + 901.5), [])
     }
 
     func testACardMadeAnswersTheNoteAndNoCardSaysDone() {
@@ -52,6 +58,28 @@ final class NoteCardWaitTests: XCTestCase {
         XCTAssertFalse(wait.isFinished(at: t0 + 5 + TurnWatch.turnLimit))
         XCTAssertEqual(wait.handle(.answer, at: t0 + 5 + TurnWatch.turnLimit + 1), [.drawReplyOnSentPicture])
         XCTAssertTrue(wait.isFinished(at: t0 + 5 + TurnWatch.turnLimit + 1))
+    }
+
+    func testATurnCutShortSaysHowWithNoLookAndALateAnswerGoesOnAFreshCapture() {
+        for how in [CutShort.failed, .interrupted] {
+            var wait = claude()
+            _ = wait.handle(.turn(.busy, replied: false), at: t0 + 0.5)
+            XCTAssertEqual(wait.handle(.turn(.cutShort(how), replied: false), at: t0 + 1), [])
+            XCTAssertEqual(wait.handle(.turn(.cutShort(how), replied: false), at: t0 + 3), [.turnEnded, .sayCutShort(how, quietly: false)])
+            XCTAssertEqual(wait.handle(.answer, at: t0 + 10), [.drawReplyOnFreshCapture])
+        }
+
+        var goesOn = claude()
+        _ = goesOn.handle(.turn(.busy, replied: false), at: t0 + 0.5)
+        _ = goesOn.handle(.turn(.cutShort(.failed), replied: false), at: t0 + 1)
+        XCTAssertEqual(goesOn.handle(.turn(.busy, replied: false), at: t0 + 2), [])
+        XCTAssertEqual(goesOn.handle(.turn(.idle, replied: false), at: t0 + 4), [])
+        XCTAssertEqual(goesOn.handle(.turn(.idle, replied: false), at: t0 + 6), [.turnEnded, .lookAgain])
+
+        var replied = claude()
+        _ = replied.handle(.turn(.busy, replied: false), at: t0 + 0.5)
+        _ = replied.handle(.turn(.cutShort(.failed), replied: true), at: t0 + 1)
+        XCTAssertEqual(replied.handle(.turn(.cutShort(.failed), replied: true), at: t0 + 3), [.turnEnded, .replyIsTheResult])
     }
 
     func testOnlyTheFrontAppsFrontWindowOnTheScreenIsInFront() {
@@ -210,8 +238,8 @@ final class NoteCardWaitTests: XCTestCase {
     }
 
     func testAnyOrderOfEventsEndsTheWaitOnce() {
-        let turns: [SessionTurn?] = [.waiting, .busy, .awaitingPerson, .idle, nil]
-        let endings: Set<NoteCardWait.Effect> = [.sayDone, .replyIsTheResult]
+        let turns: [SessionTurn?] = [.waiting, .busy, .awaitingPerson, .idle, .cutShort(.failed), nil]
+        let endings: Set<NoteCardWait.Effect> = [.sayDone, .replyIsTheResult, .sayCutShort(.failed, quietly: false)]
         for seed in 0..<1000 {
             var rng = SeededGenerator(seed: UInt64(seed))
             let window = Bool.random(using: &rng)
@@ -226,7 +254,7 @@ final class NoteCardWaitTests: XCTestCase {
                 let event: NoteCardWait.Event
                 switch step == 0 ? 0 : Int.random(in: 0...5, using: &rng) {
                 case 0: event = .sent
-                case 1: event = .delivered(failed: Bool.random(using: &rng))
+                case 1: event = .delivered(failed: Bool.random(using: &rng), queued: Bool.random(using: &rng))
                 case 2: event = .turn(turns.randomElement(using: &rng)!, replied: Bool.random(using: &rng))
                 case 3: event = .lookedAgain(looksAt.randomElement(using: &rng)!)
                 case 4: event = .cardFailed

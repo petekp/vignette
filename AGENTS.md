@@ -57,6 +57,8 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `OutsideClick.swift`, `Anim.swift`, `Tween.swift`, `Motion.swift`, `WindowRemoval.swift`,
   `Config.matte`), read `docs/rules/flights-and-presses.md`, and
   `docs/rules/stack.md` for the card shadow a flight must match.
+- Before changing how a field of the annotator keeps the keys when another app comes forward
+  (`TypingHold.swift`, `TypingKeeper.swift`, `TypingKeyTap.swift`), read `docs/rules/typing-keys.md`.
 - Before changing `AnnotationRun.swift`, `AnnotatorTransition.swift`, `AnnotationWindow.swift` or
   `DimPanel.swift`, read `docs/rules/annotator.md`.
 - Before changing `AnnotatorToolbar*.swift` or `ToolbarOffer.swift`, read
@@ -104,7 +106,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   comment to finish (`CommentFinish.swift`), read `docs/rules/settings.md`.
 - Before changing the Live Ink tab's masthead (`InkDemo*.swift`), read `docs/rules/ink-demo.md`.
 - Before changing live ink's other files (`Ink*`, `SetupInk*.swift`, `Note*.swift`,
-  `*Driver.swift`, `Responder*.swift`, `JSONLinesProcess.swift`, `CodexIsolation.swift`,
+  `*Driver.swift`, `Responder*.swift`, `SentPins*.swift`, `JSONLinesProcess.swift`, `CodexIsolation.swift`,
   `CodexRollout.swift`, `CodexSignIn.swift`, `Microphone*.swift`, `*Transcriber.swift`,
   `HandStroke.swift`, `PointerField*`, `HangingPopover.swift`, `PopoverPlace.swift`,
   `ScreenRecording.swift`, `ScreenSpots.swift`, `ScreenLink.swift`, `ResultCard.swift`,

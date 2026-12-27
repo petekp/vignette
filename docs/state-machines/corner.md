@@ -134,7 +134,7 @@ Takes lone thumbnails off screen after a delay.
 |---|---|---|---|
 | any | `leaveCorner(after:)` from `show`, a `show` call's `place`, `post`, `cancelled`, `awaitingPerson`, `returnCard`'s arrival | newest call sets the time | — |
 | `!leavesOnItsOwn` | `leaveCorner(after:)` | — | not armed (guard) |
-| armed | fires, `hoveredCard != nil` or `run.isActive` or a send awaits an answer | re-armed for 1.5 s | — |
+| armed | fires, `hoveredCard != nil` or `run.isActive` or a send awaits an answer or a card's sent pins fold back (`SentPins.isFolding`) | re-armed for 1.5 s | — |
 | armed | fires, none of those | — | `dismiss(.timeout)` (no-op when `!visible`) |
 | armed | `presentationChanged` with `!new.leavesOnItsOwn`, `perform(.prepare)`, `slideOut`, `present` | nil | invalidated |
 
