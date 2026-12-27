@@ -70,9 +70,9 @@ extension PinGel {
         /// How round the tip of a teardrop `radius` round is: `GelLook.tip`, or less on a smaller one, as on a pin that blooms.
         static func tip(of radius: CGFloat) -> CGFloat { min(GelLook.tip, radius * 0.12) }
 
-        /// A rod `width` wide centred on `rect`'s edge.
-        static func outline(_ rect: CGRect, width: CGFloat, tint: Tint) -> Shape {
-            Shape(rect: rect, radius: max(GelLook.outlineCorner, width / 2), rod: width, tint: tint)
+        /// A rod `width` wide centred on `rect`'s edge, its corners `corner` round or half its width, whichever is rounder.
+        static func outline(_ rect: CGRect, width: CGFloat, corner: CGFloat, tint: Tint) -> Shape {
+            Shape(rect: rect, radius: max(corner, width / 2), rod: width, tint: tint)
         }
 
         func offsetBy(dx: CGFloat, dy: CGFloat) -> Shape {

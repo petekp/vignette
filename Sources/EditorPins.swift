@@ -227,7 +227,7 @@ final class EditorPins {
             .merging(what.placement.clusters.flatMap { cluster in cluster.pins.map { ($0, cluster.frame) } }) { drop, _ in drop }
         func pinTint(_ id: Pin.ID, maker: PinMaker, resolved: Bool, area: CGRect?) -> PinGel.Tint {
             judged(.pin(id)) {
-                .pin(maker, resolved: resolved, over: squares[id] ?? area ?? .null, along: area.map { PinGel.Tint.strips(along: $0, width: GelLook.outline / zoom) } ?? [],
+                .pin(maker, resolved: resolved, over: squares[id] ?? area ?? .null, along: area.map { PinGel.Tint.strips(along: $0, width: style.gelOutline / zoom) } ?? [],
                      backdrop: backdrop, markStyle: what.markStyle, was: $0?.ground)
             }
         }
@@ -235,7 +235,7 @@ final class EditorPins {
         var areaShapes: [PinGel.Shape] = [], shapes: [PinGel.Shape] = []
         for pin in what.outlined {
             guard case .area(let frame, _) = pin.place, grown(pin.id) > 0 else { continue }
-            areaShapes.append(.outline(frame.applying(transform), width: GelLook.outline * grown(pin.id),
+            areaShapes.append(.outline(frame.applying(transform), width: style.gelOutline * grown(pin.id), corner: style.gelOutlineCorner,
                                        tint: pinTint(pin.id, maker: pin.maker, resolved: pin.isResolved, area: frame)))
         }
         var rings: CGPath?
@@ -265,7 +265,7 @@ final class EditorPins {
             if offer.hovered {
                 shapes.append(body)
             } else {
-                let rod = min(GelLook.outline, side / 4)
+                let rod = min(style.gelOutline, side / 4)
                 shapes.append(PinGel.Shape(rect: body.rect.insetBy(dx: rod / 2, dy: rod / 2), radius: body.radius - rod / 2, sharp: body.sharp,
                                            sharpRadius: rod / 2, rod: rod, tint: tint))
             }

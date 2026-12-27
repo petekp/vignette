@@ -96,7 +96,7 @@ final class LivePinLayer {
         style.personColor = color
         style.pin.personColor = color
         if let area = pin.area {
-            style.strokeWidth = GelLook.outline
+            style.strokeWidth = markStyle.pin.gelOutline
             let outline = ShapeMarkLayer(scale: scale)
             outline.show(Mark(geometry: .rectangle(area)), pointScale: 1, markStyle: style)
             twin.addSublayer(outline.root)

@@ -65,6 +65,7 @@ extension UITweaks {
                  gelHandle: self.pinGelHandle, gelHandleCore: self.pinGelHandleCore,
                  gelHandleRounding: self.pinGelHandleRounding, gelHandleCoreShadow: self.pinGelHandleCoreShadow,
                  gelHandleCoreShadowRadius: self.pinGelHandleCoreShadowRadius, gelHandleCoreColor: color(\.pinGelHandleCoreColor),
+                 gelOutline: self.pinGelOutline, gelOutlineCorner: GelLook.outlineCorner,
                  gelRing: self.pinGelRing, gelRingGap: self.pinGelRingGap,
                  gelRingColor: color(\.pinGelRingColor), gelRingDeepColor: color(\.pinGelRingDeepColor),
                  gelFaceShadow: self.pinGelFaceShadow, gelFaceShadowRadius: self.pinGelFaceShadowRadius,

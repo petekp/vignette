@@ -98,6 +98,7 @@ extension UITweaks {
         var pinHoverShadowRadius = 8.0
         var pinHoverShadowOffset = 0.0   // down
         var pinGelDeepMargin = 0.25      // how far past the line between dark and light content, as a share of contrast ratio, an edge or a ring changes in the editor
+        var pinGelOutline = 4.5          // an area's outline, screen pt
         var pinGelHandle = 12.0          // the gel square on each corner of a selected area pin's area, screen pt
         var pinGelHandleCore = 5.0       // the white square in its middle, screen pt
         var pinGelHandleRounding = 0.5   // the rounding of the square and its core, a share of its side
