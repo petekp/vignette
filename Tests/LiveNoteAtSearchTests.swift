@@ -296,10 +296,11 @@ final class LiveNoteAtSearchTests: XCTestCase {
         XCTAssertEqual(returns, [false])
     }
 
-    func testAReturnStopsWaitingOnEscAndWhenTheFieldIsLeft() throws {
+    func testAReturnStopsWaitingOnEscOrCommandWAndWhenTheFieldIsLeft() throws {
         let sessions = [session("i", "Inbox"), session("r", "Release")]
         let ways: [(left: String, leave: (LiveNotePopover) throws -> Void)] = [
             ("fix ", { try self.type("\u{1B}", in: $0) }),
+            ("fix ", { try self.type("w", .command, in: $0) }),
             ("fix ", { $0.search.cancel() }),
             ("fix @inbox this", { $0.search.leavePickingNamed() }),
             ("another pin", { $0.put("another pin") }),

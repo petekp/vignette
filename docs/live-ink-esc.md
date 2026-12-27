@@ -48,6 +48,9 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   comment. Without that no field gets a plain Esc (`Snapshot.escapeKeepsChord`), so Esc takes its step: it closes an
   older comment the hold has not gone to, or ends the hold when the text is in Reply's field.
 
+  ⌘W in the comment field takes Esc's step (`NoteContent.performKeyEquivalent`), and gives the input method an Esc while text is being
+  composed. Left to AppKit, it would close the popover alone, with its pin still open and any dimming still up.
+
   macOS's inline predictions and maths completions are off in both fields (`LiveTextField`): AppKit shows them as marked
   text, as it does text being composed, so each would cost an extra Esc.
 

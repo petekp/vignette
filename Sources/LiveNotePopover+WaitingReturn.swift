@@ -43,12 +43,12 @@ extension LiveNotePopover {
 
     @objc private func giveUpOnSessions() { finishWaitingReturn() }
 
-    /// Whether `key` waits behind a Return that does. Esc takes the `@` back with everything typed after it. Up and Down
+    /// Whether `key` waits behind a Return that does. Esc or ⌘W takes the `@` back with everything typed after it. Up and Down
     /// move the highlight, and right after the Return they take it back, so the next one picks and does not send.
     func waitsBehindReturn(_ key: NSEvent) -> Bool {
         guard let waiting = waitingReturn, key.type == .keyDown else { return false }
         let isListKey = [53, 125, 126].contains(key.keyCode) && key.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
-        if isListKey {
+        if isListKey || key.isCommandW {
             if waiting.keys.isEmpty, search.open?.matches.rows.isEmpty == false { endWaitingReturn() }
             return false
         }

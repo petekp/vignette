@@ -37,8 +37,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var onTyped: (() -> Void)?
     /// An `@` picked the target.
     var onPicked: (() -> Void)?
-    /// The sessions an `@` lists are up, in this rect of global top-left points.
-    var onListShown: ((CGRect) -> Void)?
     /// Whether it may ask with words: false while there is nothing to ask about.
     var mayAsk: (() -> Bool)?
     private(set) var target: Target
@@ -111,6 +109,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         search.host = self
         watchComposing()
         content.onCommandReturn = { [weak self] in self?.sendFromMessage(command: true) }
+        content.onCommandW = { [weak self] in self?.closeAsEscapeDoes() }
         content.session.onClick = { [weak self] in self?.showTargets() }
         show(target)
         popover.contentSize = content.layOut()

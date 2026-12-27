@@ -1,5 +1,13 @@
 import AppKit
 
+extension NSEvent {
+    /// Read from what the key types with ⌘ held, which on some layouts is another letter than without it.
+    var isCommandW: Bool {
+        guard type == .keyDown, modifierFlags.contains(.command), modifierFlags.isDisjoint(with: [.option, .control, .shift]) else { return false }
+        return characters?.lowercased() == "w"
+    }
+}
+
 extension LiveNotePopover {
     /// How long the words and the ↩ take to dim or come back as the note loses or takes the keys.
     static let focusFade: TimeInterval = 0.18
@@ -18,9 +26,7 @@ extension LiveNotePopover {
             if !isRepeat { returnInMessage() }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            // Held down, the Esc that ended a composition would go on to close the list of sessions.
-            let hasDoneItsStep = escapeEndsComposing() || isRepeat
-            if !hasDoneItsStep, !search.command(.escape, isRepeat: false) { onEscape?() }
+            escapeInMessage()
             return true
         case #selector(NSResponder.moveUp(_:)):
             return search.command(.up, isRepeat: isRepeat)
@@ -36,6 +42,21 @@ extension LiveNotePopover {
         default:
             return false
         }
+    }
+
+    private func escapeInMessage() {
+        // Held down, the Esc that ended a composition would go on to close the list of sessions.
+        let hasDoneItsStep = escapeEndsComposing() || keyUnderWay?.isARepeat == true
+        if !hasDoneItsStep, !search.command(.escape, isRepeat: false) { onEscape?() }
+    }
+
+    /// While text is being composed, Esc is the input method's, which keeps or drops the text.
+    func closeAsEscapeDoes() {
+        // Made from a CGEvent: after a dead key, AppKit types the accent for no other Esc.
+        let press = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: true)
+        press?.flags = []
+        guard isComposing, let window = content.window, let escape = press.flatMap(NSEvent.init(cgEvent:)) else { return escapeInMessage() }
+        window.sendEvent(escape)
     }
 
     /// The key down that the field is answering now. NSApp's current event is another while `take` hands one on.

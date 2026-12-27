@@ -75,7 +75,6 @@ extension LiveInk {
         panel.onEscape = { [weak self] in self?.escape() }
         panel.onTyped = { [weak self] in self?.typedInNote() }
         panel.onPicked = { [weak self] in self?.pickedInNote() }
-        panel.onListShown = { [weak self] list in self?.notePlace?.anchor.map { self?.veil.takeIn(list, for: $0) } }
         note = panel
         hang(panel, from: mark, at: first, takingKeys: takingKeys)
         panel.reveal()
