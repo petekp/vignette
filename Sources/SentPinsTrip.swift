@@ -57,8 +57,9 @@ final class SentPinsTrip {
         self.over = over
         markStyle = Settings.shared.data.ui.markStyle
         landing = Follower(cards.sentPinsTip(request) ?? sent[0].mark.livePin?.tip ?? .zero)
+        // The curves are planned on the first refresh, not in Send's own turn, which shows the card.
         flight = SentPinsFlight(Self.pins(sent, tint: landingTint, style: markStyle.pin), landing: landing.place, landingTint: landingTint, style: markStyle.pin,
-                                in: Self.room(round: landing.place, card: cards.sentPinsCardFrame(request)))
+                                in: Self.room(round: landing.place, card: nil))
     }
 
     private static func room(round point: CGPoint, card: CGRect?) -> SentPinsMotion.Room {

@@ -59,9 +59,9 @@ struct SentPinsFlight: Equatable {
         }
         planned = pins.indices.map { way($0, bow: 0) }
         times = SentPinsTimes(planned, sides: sides, melt: melt, side: style.side)
-        // Without a card yet they do not leave, and are planned again when it has a place.
-        let leaves = room.card != nil && pins.contains { $0.square != .zero }
-        if leaves { keepClear(sides, way) }
+        // They leave only for a card that has a place, so they are not kept clear of each other before that.
+        let canLeave = room.card != nil && pins.contains { $0.square != .zero }
+        if canLeave { keepClear(sides, way) }
         swell = swellOfEach()
     }
 
