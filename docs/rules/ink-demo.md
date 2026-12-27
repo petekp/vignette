@@ -116,7 +116,9 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   `turnEnds` and `cardStays`), and the card does not draw the pin on its own picture yet. The card is
   over the comment field, as a card's panel is over live ink's resting overlay, which the note's
   popover hangs from. It is laid out past the screen's edge at Return, and its pins' gels are made in
-  the frames before it slides in.
+  the frames before it slides in. In the page's opening the card's gels are placed, laid out
+  (`PinGel.lay`), given the pictures they are drawn into (`PinGel.makeSpare`) and drawn, each in a
+  frame of its own.
 - The pins, their areas' outlines, the card's pin and the light inside it are lit from the demo's
   arrow, as a real pin's are from the pointer, and their gel's edges, shadow and pointer light are as
   fine for their half size as a real pin's (`GelStage`, which `InkDemoStage` is). The real pointer

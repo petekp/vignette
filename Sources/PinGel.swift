@@ -224,13 +224,7 @@ final class PinGel: CALayer, GelLayer {
         let ui = Settings.shared.data.ui
         let scale = contentsScale
         let size = CGSize(width: (gel.bounds.width * scale).rounded(), height: (gel.bounds.height * scale).rounded())
-        if !isLaid {
-            let host = host?.bounds.size ?? .zero
-            pieces.lay(boxes(of: shown.shapes, margin: Self.lightMargin), within: CGRect(origin: .zero, size: size),
-                       longest: CGSize(width: max(size.width, host.width * scale), height: max(size.height, host.height * scale)),
-                       scale: scale, device: metal.device)
-            isLaid = true
-        }
+        lay(shown.shapes, size: size, device: metal.device)
         var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, ground: 0)
         let stage = host as? GelStage, pinScale = stage?.pinScale ?? 1
         let pointer = if let stage { pointerOnStage(stage) } else {
@@ -249,6 +243,22 @@ final class PinGel: CALayer, GelLayer {
             return nil
         }
         return .pieces(pieces)
+    }
+
+    /// Lays out the pieces of the shapes `place` was given, so the draw that follows only encodes them.
+    func lay() {
+        guard let metal = InkGel.metal, let shown, !gel.isHidden, gel.bounds.width > 0, gel.bounds.height > 0 else { return }
+        let scale = contentsScale
+        lay(shown.shapes, size: CGSize(width: (gel.bounds.width * scale).rounded(), height: (gel.bounds.height * scale).rounded()), device: metal.device)
+    }
+
+    private func lay(_ shapes: [Shape], size: CGSize, device: MTLDevice) {
+        guard !isLaid else { return }
+        let host = host?.bounds.size ?? .zero, scale = contentsScale
+        pieces.lay(boxes(of: shapes, margin: Self.lightMargin), within: CGRect(origin: .zero, size: size),
+                   longest: CGSize(width: max(size.width, host.width * scale), height: max(size.height, host.height * scale)),
+                   scale: scale, device: device)
+        isLaid = true
     }
 
     /// The stage's pointer from the corner of the gel's frame, in points.

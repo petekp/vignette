@@ -29,8 +29,8 @@ final class InkDemoPlayer: ObservableObject {
     /// What placing the first comment's pin would otherwise build for the first time in that one frame,
     /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`). The pin's
     /// letters and gel pictures, and the gel's pipelines (`InkGel.buildAhead`), are made off the main thread.
-    private enum Preparation { case pageBrightness, pinParts, sentPins, sentPinsDrawn }
-    private var preparations: [Preparation] = [.pageBrightness, .pinParts, .sentPins, .sentPinsDrawn]
+    private enum Preparation { case pageBrightness, pinParts, sentPins, sentPinsLaid, sentPinsPictures, sentPinsDrawn }
+    private var preparations: [Preparation] = [.pageBrightness, .pinParts, .sentPins, .sentPinsLaid, .sentPinsPictures, .sentPinsDrawn]
     /// The page's brightness, which the pins choose their edge from, as a pin on a page does (`LivePinLayer`).
     /// The page is the same night sky in either appearance.
     private var pageBrightness: LivePacket.Luminance?
@@ -154,6 +154,8 @@ final class InkDemoPlayer: ObservableObject {
             let pin = Self.markStyle().pin, scale = stage.marks.contentsScale
             DispatchQueue.global(qos: .userInitiated).async { PinTeardrop.readFace(side: pin.side * scale, style: pin) }
         case .sentPins: card.prepare()
+        case .sentPinsLaid: card.layPrepared()
+        case .sentPinsPictures: card.makePreparedPictures()
         case .sentPinsDrawn:
             CATransaction.begin()
             CATransaction.setDisableActions(true)

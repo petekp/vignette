@@ -224,6 +224,12 @@ final class InkDemoCard {
         prepared = pins.place(flight.look(), own: [1], markStyle: style, moving: false)
     }
 
+    /// Lays out the gels `prepare` made, a frame before they are drawn.
+    func layPrepared() { prepared?.forEach { $0.lay() } }
+
+    /// Makes the picture each gel `prepare` made is drawn into, a frame before it is.
+    func makePreparedPictures() { prepared?.forEach { _ = $0.makeSpare() } }
+
     /// The gels `prepare` made, once, for `PinGel.draw`.
     func drawPrepared() -> [PinGel] {
         defer { prepared = prepared.map { _ in [] } }
