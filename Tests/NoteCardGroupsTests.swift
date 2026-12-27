@@ -81,6 +81,20 @@ final class NoteCardGroupsTests: XCTestCase, NoteCardGroupsTesting {
         XCTAssertTrue(looks.contains(.look(["x1"])) && looks.contains(.look(["y1"])))
     }
 
+    func testOnlyEachSessionsNewestNoteSaysAloudThatItsTurnWasCutShort() {
+        var waits = NoteCardGroups()
+        sendAll(&waits, ["a1"], to: onWindow(1, session: "s1"))
+        sendAll(&waits, ["b1"], to: onWindow(1, session: "s2"))
+        sendAll(&waits, ["a2"], to: onWindow(2, session: "s1"))
+        let ids = ["a1", "b1", "a2"]
+        _ = waits.handle(turns(ids, .busy), at: t0 + 0.5)
+        _ = waits.handle(turns(ids, .cutShort(.failed)), at: t0 + 1)
+        let said = waits.handle(turns(ids, .cutShort(.failed)), at: t0 + 3)
+        XCTAssertEqual(said.filter { if case .note(_, .sayCutShort) = $0 { return true } else { return false } },
+                       [.note("a1", .sayCutShort(.failed, quietly: true)), .note("b1", .sayCutShort(.failed, quietly: false)),
+                        .note("a2", .sayCutShort(.failed, quietly: false))])
+    }
+
     func testNotesSentMinutesApartEndInOneGroupWhenTheSessionEndsOneTurn() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()

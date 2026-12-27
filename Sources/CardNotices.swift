@@ -9,7 +9,8 @@ struct SendNotice: Equatable {
     /// `awaitingPerson`: the session's turn on a live ink note waits on the person in the session's
     /// own app, at a permission prompt or a question; it lasts until the session goes on.
     /// `done`: the session's turn on a live ink note ended with nothing to show as a result card.
-    enum State: Equatable { case inGrace, sending, sent, queued, uncertain, failed, replyFailed, awaitingPerson, done }
+    /// `cutShort`: the session's turn on a live ink note ended before its work was done.
+    enum State: Hashable { case inGrace, sending, sent, queued, uncertain, failed, replyFailed, awaitingPerson, done, cutShort(CutShort) }
     let request: String   // the request's id, so an answer to an earlier send is never taken for this one's
     let client: AgentClient
     /// What the card calls the session: the title the target showed when Send was pressed
@@ -44,6 +45,14 @@ struct SendNotice: Equatable {
         case .claude: return "\(title) is asking you something in its terminal."
         case .codex: return "\(title) is asking you something in Codex."
         case .antigravity: return "\(title) is asking you something in Antigravity."
+        }
+    }
+
+    /// What the card says about how the turn of the session `title` was cut short (docs/voice.md).
+    static func cutShortReason(_ how: CutShort, title: String) -> String {
+        switch how {
+        case .failed: return "\(title) ran into an error."
+        case .interrupted: return "\(title) was stopped before it finished."
         }
     }
 
@@ -112,6 +121,8 @@ struct CardNotices {
         case wentOn(request: String)
         /// The session's turn on `request`, a live ink note, ended with no result card.
         case finished(request: String, client: AgentClient, sessionTitle: String)
+        /// The session's turn on `request`, a live ink note, ended before its work was done.
+        case cutShort(request: String, client: AgentClient, sessionTitle: String, CutShort)
         /// An agent showed the card; a later `shown` replaces it.
         case shown(Shown)
         /// The card's shown state ended: its notice goes, if it is still the one on the card.
@@ -205,6 +216,10 @@ struct CardNotices {
         case .finished(let request, let client, let sessionTitle):
             if let later = awaitingAnswer[file], later.request != request { return nil }
             notice = .send(SendNotice(request: request, client: client, sessionTitle: sessionTitle, state: .done))
+        case .cutShort(let request, let client, let sessionTitle, let how):
+            if let later = awaitingAnswer[file], later.request != request { return nil }
+            notice = .send(SendNotice(request: request, client: client, sessionTitle: sessionTitle, state: .cutShort(how),
+                                      reason: SendNotice.cutShortReason(how, title: sessionTitle)))
         }
         return show(notice, on: file, hold: noticeHold * (Self.explains(notice) ? 3 : 1))
     }

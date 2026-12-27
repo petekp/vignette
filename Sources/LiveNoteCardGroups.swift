@@ -44,6 +44,7 @@ struct NoteCardGroups: Equatable {
         case watchTurn
         /// One note's effect. `NoteCardGroups` answers a note's `.watchTurn` and `.lookAgain` as `.watchTurn` and `.look`,
         /// and its `.sayDone` as `.sayDoneQuietly` unless it is the newest of the notes ended together without a result card.
+        /// Its `.sayCutShort` is quiet unless it is the newest of the session's notes whose turn ended with it.
         case note(String, NoteCardWait.Effect)
         /// Capture the window once and compare each request's region, in send order.
         case look([String])
@@ -121,6 +122,7 @@ struct NoteCardGroups: Equatable {
                     looks[entry.sessionWindow, default: []].append(reading.request)
                 }
             }
+            actions = sayingCutShortOnce(actions)
             actions += windows.compactMap { looks[$0].map(Action.look) }
 
         case .looked(let requests, let changed, let replied, let uncompared, let inFront):
@@ -158,6 +160,18 @@ struct NoteCardGroups: Equatable {
         return actions.enumerated().map { index, action in
             guard case .note(let id, .sayDone) = action, quietlyAll || index != newest else { return action }
             return .note(id, .sayDoneQuietly)
+        }
+    }
+
+    /// Only a session's newest note says aloud that the turn was cut short, as only one says Done.
+    private func sayingCutShortOnce(_ actions: [Action]) -> [Action] {
+        var newest: [String: Int] = [:]
+        for (index, action) in actions.enumerated() {
+            if case .note(let id, .sayCutShort) = action, let session = entries[id]?.sessionWindow.session { newest[session] = index }
+        }
+        return actions.enumerated().map { index, action in
+            guard case .note(let id, .sayCutShort(let how, _)) = action else { return action }
+            return .note(id, .sayCutShort(how, quietly: !newest.values.contains(index)))
         }
     }
 

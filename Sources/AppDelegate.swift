@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     /// True on a first launch whose folder macOS protects, until setup asks for it.
     private var watcherWaitsForSetup = false
     /// Why the last plugin install failed, by agent directory, for the Agents tab.
-    private var pluginFailures: [URL: String] = [:]
+    var pluginFailures: [URL: String] = [:]
     private var wakeObserver: Any?
     private var terminateSignal: DispatchSourceSignal?
     private var screenObserver: Any?
@@ -61,10 +61,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     let commentDeliveries = CommentDeliveries(store: CommentDeliveries.defaultStore, connections: AppDelegate.connections)
     lazy var sessions = SessionListing(connections: AppDelegate.connections, sends: { [unowned self] in requests.sendHistory() },
                                                startable: { StartableSessions().destinations() })
-    private let agentPlugins = AgentPlugins()
+    let agentPlugins = AgentPlugins()
     /// The screenshot each request Send sent from the editor this launch was made from, until its
     /// client answers. A note card's is LiveNoteCards'.
     var sentShots: [String: Screenshot] = [:]
+    var sentPinsTrips: SentPinsTrips?
     lazy var noteCards = LiveNoteCards(
         folder: folderWrites, drawings: drawings, requests: requests, cards: thumbnail, connections: AppDelegate.connections,
         addMarks: { [weak self] marks, agent, url, done in
@@ -209,103 +210,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     }
 
     private var loginItemAfterIntro = false
-
-    // MARK: The agent plugin
-
-    /// Launch: the offer if it has never been made, then the marketplace written and every
-    /// installed plugin brought up to this app's version (`AgentPlugins.launch`).
-    /// Answers whether the offer was made.
-    private func startAgentPlugin() -> Bool {
-        let offered = settings.data.agentSkillChoice == .unasked && offerAgentPlugin()
-        agentPlugins.launch { _ in }
-        return offered
-    }
-
-    /// The Agents tab's switch, the setup window and `install-skill`. `AgentPlugins` logs each
-    /// result, and the Agents tab shows a failure under the agent's name.
-    func installAgentPlugin(into roots: [URL], completion: @escaping ([AgentPlugin.Result]) -> Void = { _ in }) {
-        agentPlugins.install(into: roots) { [weak self] results in
-            for result in results {
-                let failed = [.failed, .noTool].contains(result.outcome)
-                self?.pluginFailures[result.root] = failed ? "Couldn't install: \(result.detail)" : nil
-            }
-            completion(results)
-        }
-    }
-
-    /// A person turning agents on, in setup or the Agents tab: the plugin, and for Claude Code the
-    /// permission to open the drawings Vignette sends (`ClaudeReadRule`), once the plugin is in.
-    /// `install-skill` installs without it, since a script must not change a person's settings.
-    func turnOnAgents(_ roots: [URL], completion: @escaping ([AgentPlugin.Result]) -> Void = { _ in }) {
-        installAgentPlugin(into: roots) { results in
-            for result in results where ![.failed, .noTool].contains(result.outcome) && AgentPlugin.appClient(of: result.root) == .claude {
-                ClaudeReadRule.apply(true, in: result.root)
-            }
-            completion(results)
-        }
-    }
-
-    /// Setup has closed by the time its install answers, so a failure opens the Agents tab, which
-    /// says why and whose switch tries again.
-    private func installAgentPluginFromSetup(_ roots: [URL]) {
-        turnOnAgents(roots) { [weak self] results in
-            guard results.contains(where: { [.failed, .noTool].contains($0.outcome) }) else { return }
-            self?.settingsWindow.show(tab: .agents, activating: false)
-        }
-    }
-
-    /// The Agents tab's switch, turned off. For Claude Code the permission goes with the plugin, so
-    /// its settings are left as they were before Vignette.
-    func removeAgentPlugin(from root: URL, completion: @escaping (AgentPlugin.Result) -> Void) {
-        agentPlugins.remove(from: root) { result in
-            if ![.failed, .noTool].contains(result.outcome), AgentPlugin.appClient(of: root) == .claude {
-                ClaudeReadRule.apply(false, in: root)
-            }
-            completion(result)
-        }
-    }
-
-    /// The offer, once: the app has never asked and this Mac has an agent directory. The offer is
-    /// the Settings window, and the answer is the switches in it.
-    /// Recorded as `off` as it is made, so the question is asked once whatever the user does.
-    private func offerAgentPlugin() -> Bool {
-        let roots = AgentPlugin.appRoots()
-        guard !roots.isEmpty else { return false }
-        settings.update { $0.agentSkill = AgentSkill.off.rawValue }
-        Log.write("[plugin] offered \(roots.map(\.lastPathComponent).joined(separator: " "))")
-        settingsWindow.show(tab: .agents, activating: false)
-        return true
-    }
-
-    private func installedPluginRoots() -> [String] {
-        AgentPlugin.appStatuses().filter(\.installed).map(\.root.path)
-    }
-
-    /// `vignette://install-skill`, for a script: it installs the plugin for every agent on this Mac,
-    /// or with `root=` into that one config folder, and answers when the agents' tools have. It
-    /// writes no setting; the agents' own settings are what a later launch reads.
-    private func installSkill(_ request: CommandRequest) {
-        if let root = request.root, !settings.data.debug {
-            Commands.error("install-skill", .debugDisabled, "root=\(root.path) needs \"debug\": true in settings.json"); return
-        }
-        guard AgentPlugin.bundled != nil, AgentPlugin.bundledSkill != nil else {
-            Commands.error("install-skill", .missingFile, "the plugin is not in the bundle"); return
-        }
-        let roots = request.root.map { [$0] } ?? AgentPlugin.appRoots()
-        guard !roots.isEmpty else {
-            Commands.error("install-skill", .noAgent, "no agent folder in this home folder"); return
-        }
-        installAgentPlugin(into: roots) { results in
-            let detail = results.filter { ![.absent].contains($0.outcome) }
-                .map { "\($0.root.path)=\($0.outcome.rawValue)" }.joined(separator: " ")
-            if let bad = results.first(where: { [.failed, .noTool].contains($0.outcome) }) {
-                Commands.error("install-skill", bad.outcome == .noTool ? .noAgent : .writeFailed,
-                               bad.detail.isEmpty ? detail : "\(detail) \(bad.detail)")
-                return
-            }
-            Commands.ok("install-skill", detail)
-        }
-    }
 
     private func registerHotKey() {
         hotKey = nil
@@ -850,7 +754,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
                 return LiveAnswer.Canvas(pixels: pixels, pointScale: pointScale, style: ui.textStyle, smallestText: ui.smallestNoteText,
                                          agent: agent)
             },
-            present: { [weak self] shot in self?.folderWrites.published(shot) },
+            present: { [weak self] shot in
+                guard let self else { return }
+                if let reply = requests.keptReply(at: shot.url) { thumbnail.foldSentPins([reply.requestID], on: shot) }
+                folderWrites.published(shot)
+            },
             presentLive: { [weak self] record, answer, done in
                 guard let self else { return done(nil) }
                 noteCards.answer(record, answer, done: done)
@@ -860,23 +768,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
                 guard let self else { return }
                 sendAnswered(record, outcome)
                 let state = SendNotice.State(outcome)
-                let noteCard = noteCards.delivered(record.id, failed: state == .failed)
-                guard let shot = sentShots.removeValue(forKey: record.id) ?? noteCard else { return }
-                thumbnail.delivered(shot, request: record.id, state, reason: outcome.reason)
+                @MainActor func says() {
+                    let noteCard = noteCards.delivered(record.id, failed: state == .failed)
+                    sentPinsTrips?.release(record.id)
+                    guard let shot = sentShots.removeValue(forKey: record.id) ?? noteCard else { return }
+                    thumbnail.delivered(shot, request: record.id, state, reason: outcome.reason)
+                }
+                if state == .failed { thumbnail.endSentPins(record.id, says: says) } else { says() }
             },
             replyFailed: { [weak self] record, reason in
                 guard let self else { return }
-                let shot = Screenshot(key: requests.sourceKey(of: record))
-                guard FileManager.default.fileExists(atPath: shot.url.path) else { return }
-                thumbnail.replyFailed(shot, request: record.id, client: record.address.client, reason: reason)
+                thumbnail.endSentPins(record.id) {
+                    let shot = Screenshot(key: self.requests.sourceKey(of: record))
+                    guard FileManager.default.fileExists(atPath: shot.url.path) else { return }
+                    self.thumbnail.replyFailed(shot, request: record.id, client: record.address.client, reason: reason)
+                }
             },
+            replyCancelled: { [weak self] in self?.noteCards.replyCancelled($0.id) },
             released: { [weak self] record in
+                self?.sentPinsTrips?.release(record.id)
                 guard let self, let shot = noteCards.released(record.id) ?? sentShots[record.id] else { return }
                 thumbnail.released(shot, request: record.id)
             },
             cancelled: { [weak self] record in
                 guard let self else { return }
                 commentDeliveries.sendTakenBack(record.id)
+                sentPinsTrips?.turnBack(record.id)
                 if let shot = sentShots.removeValue(forKey: record.id) { thumbnail.cancelled(shot, request: record.id) }
                 else { _ = noteCards.cancelled(record.id) }
             },

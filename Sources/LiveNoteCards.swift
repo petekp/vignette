@@ -37,7 +37,7 @@ final class LiveNoteCards {
     let folder: FolderWrites
     private let drawings: Drawings
     private let requests: ScreenshotRequests
-    private let cards: ThumbnailController
+    let cards: ThumbnailController
     private let connections: [AgentClient: any AgentConnection]
     /// Pins went to a session with a note, on its card's file, as the request named.
     var onPinsSent: ([Pin], ScreenshotKey, String, AgentDestination) -> Void = { _, _, _, _ in }
@@ -64,6 +64,8 @@ final class LiveNoteCards {
     func destination(of shot: Screenshot) -> AgentDestination? {
         notes.values.first { $0.shot.key == shot.key }?.destination
     }
+
+    func card(of request: String) -> Screenshot? { notes[request]?.shot }
 
     /// The notes whose session's turn is being read: `[state] liveInk.watching`.
     var watching: Int { notes.keys.filter { waits[$0]?.isWatching == true }.count }
@@ -195,6 +197,11 @@ final class LiveNoteCards {
         return alreadyAnswered ? nil : note.shot
     }
 
+    /// `ScreenshotRequests.Callbacks.replyCancelled`. A wait that still runs ends the note's pins itself.
+    func replyCancelled(_ request: String) {
+        if waits[request] == nil { cards.endSentPins(request) }
+    }
+
     /// `ScreenshotRequests.Callbacks.presentLive`: a session's answer to a note, as its result card.
     /// Answers nil, and the reply becomes a card on the picture the session was sent, for a request
     /// that is not a note card's this launch, or whose window cannot be captured afresh.
@@ -219,6 +226,7 @@ final class LiveNoteCards {
         let registered = Set(notes.keys.filter { waits[$0] != nil })
         for action in waits.handle(event, at: now) { run(action, input) }
         // Only a note whose wait just ended goes: one sent but not yet registered has its `.sent` held.
+        for id in registered where waits[id] == nil && !requests.hasReply(to: id) { cards.endSentPins(id) }
         notes = notes.filter { !registered.contains($0.key) || waits[$0.key] != nil }
         for id in notes.keys {
             guard let wait = waits[id], !wait.isWatching, !wait.isLookingAgain else { continue }
@@ -245,7 +253,7 @@ final class LiveNoteCards {
             }
         case .makeResultCard(let ids):
             guard case .looked(_, let seen?, _) = input, let lead = notes[ids[0]] else { return }
-            addResult(seen.capture.image, pointScale: seen.capture.pointScale, marks: [], answering: ids.count, from: lead.destination) { [weak self] shot in
+            addResult(seen.capture.image, pointScale: seen.capture.pointScale, marks: [], answering: ids, from: lead.destination) { [weak self] shot in
                 guard let self else { return }
                 guard let shot else {
                     Log.write("[live-ink] result card not made notes=\(ids.count)")
@@ -267,21 +275,32 @@ final class LiveNoteCards {
             Log.write("[live-ink] session's turn ended request=\(id)")
         case .stopWaiting:
             Log.write("[live-ink] stopped waiting on the session request=\(id)")
+            cards.endSentPins(id)
         case .replyIsTheResult:
             Log.write("[live-ink] the session's reply is the result request=\(id)")
         case .windowInFront:
             Log.write("[live-ink] no result card: the window is in front request=\(id)")
         case .sayAwaitingPerson:
             Log.write("[live-ink] the session waits on the person request=\(id)")
+            cards.sentPins(id, wait: true)
             cards.awaitingPerson(note.shot, request: id, in: note.destination, titled: note.title)
         case .clearAwaitingPerson:
             Log.write("[live-ink] the session went on request=\(id)")
+            cards.sentPins(id, wait: false)
             cards.wentOn(note.shot, request: id)
         case .sayDone, .sayDoneQuietly:
-            guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
             let quietly = effect == .sayDoneQuietly
+            let isShown = FileManager.default.fileExists(atPath: note.shot.url.path) && (!quietly || cards.isSeen(note.shot))
+            if isShown { cards.foldSentPins([id], on: note.shot) } else { cards.dropSentPins(id) }
+            guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
             Log.write("[live-ink] done with no result card request=\(id)" + (quietly ? " quiet" : ""))
             cards.finished(note.shot, request: id, in: note.destination, titled: note.title, quietly: quietly)
+        case .sayCutShort(let how, let quietly):
+            cards.endSentPins(id) {
+                guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
+                Log.write("[live-ink] the session's turn was cut short how=\(how) request=\(id)" + (quietly ? " quiet" : ""))
+                cards.cutShort(note.shot, request: id, in: note.destination, titled: note.title, how, quietly: quietly)
+            }
         case .drawReplyOnFreshCapture:
             guard case .answer(let record, let answer, _, let done) = input else { return }
             drawFresh(answer, for: record, on: note, done: done)

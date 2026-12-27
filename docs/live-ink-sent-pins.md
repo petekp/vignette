@@ -1,0 +1,78 @@
+# Live ink: a sent note's pins on its card
+
+Part of live ink (`docs/live-ink.md`). A note sent to a session leaves the window as a card
+(`docs/live-ink-sessions.md`). Its pins fly to that card's top left corner and wait there until the
+session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
+
+## On the card
+
+- The pins of one note become one pin, in the pins' own gel, with its tip on the card's corner. It shows how many
+  comments went. A note with one comment keeps that comment's number. The pin is a little larger the more it holds
+  (`SentPinsFlight`).
+- It is drawn over the card and its notice (`SentPinsCorner`), never into its picture, its drawing, Copy or Send.
+- The thinking light laps the pin while the session works. Core Animation runs it, so the light costs the main
+  thread nothing. It goes out while the session waits on the person.
+- Only a turn that ended normally folds the pins back: the rim closes and they go into the tip, as Fold back does in
+  the Annotation Studio. They fold on the card that reports the result, the result card or the note's own. One card that
+  answers several notes folds the pins of the first whose own card was not deleted, and the others' go. A card that
+  left the corner without being deleted still owes its pins, and the card that reports brings them.
+- A turn that failed, was stopped or was lost sight of puts the light out. The pins stay, and leave with the card
+  however it goes (`StackModel.dropEndedPins`). A card that had left the corner and comes back to say so has them,
+  unlit from its first frame (`endSentPins`). A reply that was cleared before it had a card puts the light out too
+  (`ScreenshotRequests.Callbacks.replyCancelled`).
+- The pins fade out while the pointer or the keyboard is on the card or cards are being selected, where the card's
+  buttons and the selection circle are (`CardState.hidesPins`). A fade turns round from where it is.
+- They are kept by the card's file (`StackModel.sentPins`), so a card that leaves and comes back still has them, a
+  renamed one too. They are in memory only: after a relaunch no card has any.
+
+## The flight
+
+- Each pin flies its own way from its own place on its window, along one curve with no turn back
+  (`SentPinsPath`). In number order, each is given a free side of the card's pin that is near its own direction and
+  away from the sides of those just before it (`SentPinsMotion.sides`). Of a few curves to its side, each
+  takes the one that stays clearest of the other pins, those that still wait at their own places too
+  (`SentPinsFlight.keepClear`), since a pin with a higher number is drawn over one with a lower. Nothing is random: the same
+  comments fly the same way.
+- A pin that starts under the card goes round its left edge, and one that starts below and to the right of it goes over
+  its top right corner. So it stays off the card's words, and it stays on the screen.
+- They land in number order, and a pin near the card leaves later, so the flight of 12 takes little longer than the
+  flight of one (`SentPinsTimes`), 1.1 s at most.
+- A pin gathers before it leaves, leans into its curve and stretches with its speed (`PinStretch`, which keeps its
+  area). One that waits longer gathers for longer, so it never sits still and then jumps.
+- The first pin lands on the card's corner, and each later one joins it as gel does, and gives it a push from its side. As it comes close the two
+  surfaces reach for each other, a neck forms, it is drawn in, and the pin on the card swells and settles
+  (`SentPinsMelt`). They are one lit surface: the shader blends their outlines (`melted` in `InkGelPieces.metal`).
+- Each pin reaches for the pin on the card alone, and two that meet there blend. Farther out they pass in front of each other.
+- With more than three pins, each comes smaller, joins quicker and goes in from another side than the last, so the
+  pin on the card keeps its shape. With more than four, only the last sets off the swell.
+- A pin's number fades before its surface reaches for the card's. The number on the card changes once: the first
+  pin's own fades just before the last comes near, and the count fades in from then, so the pin is blank for 50 ms at most.
+- In the shader the blended distance grows too slowly where surfaces meet, so `straightened` corrects it. Without that
+  the rim and the highlight widen into white patches at the neck. Each place on the surface keeps the dome and the lean of
+  the pin it belongs to, or a pin's whole rim lights up in the frame it begins to join.
+- Three pins that touch each other can close in a gap for a frame, a light speck inside the gel. `SentPinsGaps`
+  makes the last one's neck narrower so the gap stays open, and fills it only where the pins themselves close it in:
+  a filled gap is a lump for one frame.
+- `SentPinsFlight.look(at:)` is the whole flight as a function of time. Don't send plays it backwards from where it is.
+- The flight is drawn on a clear panel over each screen that passes every press through (`SentPinsPanel`). Vignette's own captures leave it out.
+- The pins on the window wait for their thinking light to fade, and meanwhile the panels draw the flying copies all
+  but clear, one more pin each refresh, since a gel's first drawing is the dear one.
+- A pin is never missing for a frame. Each hand-over is two commits, the new copy's first: from the window to the
+  panel, from the panel to the card, and back.
+- Every gel that moves in one refresh is drawn in one GPU submission (`SentPinsClock`, `PinGel.draw`). The main
+  thread waits for each submission, and five of them missed frames.
+- The flight follows a card that is still sliding in or that moves. Each pin's curve is planned on the first refresh in which the card has a place, and again if the window or the card moves
+  before the pins leave. From then on only its ends move, with the window and the card (`SentPinsPath.moved`). Planned again on the way, a pin could take another route and jump. When the card has no place on the screen, as when it is
+  deleted or opened in the editor, or shows its controls as the pins come near, they fade instead.
+- With Reduce Motion or `ui.motion` 0 nothing flies. The pins fade on the window and are on the card.
+
+## Don't send
+
+- The pins are back on their windows, unsent, with their words, and the field stays closed. When one of their numbers was
+  used meanwhile, they all take new ones (`LivePins.restore`).
+- They fly to where their windows are now. A window that is out of sight has them when it shows again.
+- The ask holds the pins until the send's grace is over (`SentPinsTrip.release`).
+- Deleting the note's card while its send waits is Don't send too (`FolderWrites.Callbacks.cancelHeld`). The note's file is
+  deleted with it, not moved to the Trash, so Undo of that delete has nothing to put back: the comments are on their windows.
+
+ADR 0023 still holds: the note leaves the window as a card, and the card, not the window, says what happened.

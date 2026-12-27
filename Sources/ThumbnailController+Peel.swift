@@ -274,7 +274,7 @@ extension ThumbnailController {
     /// Where the column's mask fades it out (`StackView.column`).
     private var columnFade: SIMD4<Double> {
         let inset = layout.inset, bottom = Double(screen.frame.maxY - panel.frame.minY - area.safeBottom)
-        let top = Double(screen.frame.maxY - panel.frame.maxY)
+        let top = Double(screen.frame.maxY - panel.frame.maxY + StackLayout.pinRoom)
         return SIMD4(top, top + Double(inset), bottom - Double(inset - layout.cardShadowRoom), bottom)
     }
 }

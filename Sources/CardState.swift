@@ -17,6 +17,8 @@ struct CardState: Equatable {
     var isForming: Bool
     var offscreen: Bool
     var notice: CardNotices.Notice?
+    /// The pins of the comment sent as this card, on its corner.
+    var sentPins: SentPins?
     /// Another card in the corner is shown by an agent and this one is not, nor under the pointer.
     var dimmed: Bool
     var entering: Bool
@@ -31,6 +33,9 @@ struct CardState: Equatable {
     /// transition layer has no hover state.
     var showsButtons: Bool { hovered && !isOut && !isForming && !pressed && !dragged && !inSelectionMode && notice == nil }
 
+    /// The sent pins are out of the way of the hover state's buttons and of the selection circle.
+    var hidesPins: Bool { hovered || offersSelection && (inSelectionMode || focused) }
+
     @MainActor init(of card: Card, in model: StackModel) {
         hovered = model.hoveredCard == card.id
         pressed = model.pressedCard == card.id
@@ -43,6 +48,7 @@ struct CardState: Equatable {
         // A swipe carries the column off as one piece, so the card does not slide on its own.
         offscreen = model.offscreen.contains(card.id) && !model.swipeExit
         notice = model.notices.notice(on: card.shot.key)
+        sentPins = model.sentPins.isEmpty ? nil : model.sentPins[card.shot.key]
         dimmed = model.dimsUnshown && model.shown[card.id] == nil && model.hoveredCard != card.id
         entering = model.entering == card.id
         entranceRank = model.entranceRanks[card.id]

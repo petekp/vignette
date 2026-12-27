@@ -58,6 +58,9 @@ final class LivePinLayer {
         light?.show(self.look.light, on: pin, size: size, style: markStyle.pin, scale: scale)
     }
 
+    /// The tint its teardrop is drawn in.
+    var tint: PinGel.Tint? { shown?.placement.drops.first.flatMap { pins.teardrop(of: $0.id)?.tint } }
+
     /// Makes one of the pictures the pin's gel will be drawn into. A finish calls it at each step, so the
     /// pictures for its fold are made one by one while the rim closes and not all in the fold's first step.
     func readyToFold() { pins.makeSpare() }

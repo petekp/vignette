@@ -92,6 +92,13 @@ extension ScreenshotRequests {
         }
     }
 
+    /// Whether a new file in the watch folder is an ordinary capture. A managed reply never is: it
+    /// is presented once by its own import, and a late watcher event for it must not copy it to
+    /// the clipboard or open the editor.
+    func isCapture(_ url: URL) -> Bool {
+        ReplyProtocol.replyID(fromFileName: url.lastPathComponent) == nil
+    }
+
     func sourceKey(of record: Record) -> ScreenshotKey {
         record.sourceKey.map { ScreenshotKey(asGiven: $0) } ?? ScreenshotKey(folder: callbacks.watchFolder(), name: record.source)
     }
