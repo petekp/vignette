@@ -3,34 +3,17 @@ import Foundation
 extension TweakCatalog {
     static let liveInkSections: [TweakSection] = [
         TweakSection("Live ink gel", lab: .annotationStudio, inkSamples: true, [
-            TweakGroup(nil, [
-                .colour("inkGelLight", "Ice", \.inkGelLight),
+            TweakGroup("Moonrise", GelKnob.allCases.map(\.tweak),
+                       caption: { _ in "What live ink, comment pins and areas' outlines are made of. Moonrise is every knob at 0. " + GelKnob.allCases.map { "\($0.name) runs from \($0.ends.low.lowercased()) to \($0.ends.high.lowercased())." }.joined(separator: " ") }),
+            TweakGroup("Colour and light", [
+                .colour("inkGelLight", "Blue", \.inkGelLight),
                 .colour("inkGelDeep", "Deep blue", \.inkGelDeep),
-                .number("inkGelColourFade", "Colour fade", \.inkGelColourFade, 0...2, step: 0.05, unit: "s", safe: 0...10),
+                .number("inkGelColourFade", "Edge fade", \.inkGelColourFade, 0...2, step: 0.05, unit: "s", safe: 0...10),
                 .number("inkGelWidth", "Width", \.inkGelWidth, 1...12, step: 0.25, unit: "pt", safe: 0.5...30),
-                .number("inkGelCore", "White middle", \.inkGelCore, 0...1, step: 0.05, safe: 0...1),
-                .number("inkGelSheen", "Highlight", \.inkGelSheen, 0...2, step: 0.05, safe: 0...2),
-                .number("inkGelGlow", "Glow", \.inkGelGlow, 0...2, step: 0.05, safe: 0...2),
-                .number("inkGelBloom", "Bloom toward light", \.inkGelBloom, 0...2, step: 0.05, safe: 0...2),
-                .number("inkGelGlowRadius", "Glow reach", \.inkGelGlowRadius, 0...24, step: 0.5, unit: "pt", safe: 0...60),
-                .number("inkGelShadow", "Shadow", \.inkGelShadow, 0...1, step: 0.01, safe: 0...1),
                 .number("inkGelMotion", "Drift speed", \.inkGelMotion, 0...3, step: 0.05, safe: 0...3),
-                .number("inkGelShimmer", "Shimmer", \.inkGelShimmer, 0...3, step: 0.05, safe: 0...3),
-                .number("inkGelWander", "Light wander", \.inkGelWander, 0...1.5, step: 0.05, unit: " rad", safe: 0...1.5),
-            ], caption: { _ in "Your live ink is luminous ice over dark windows and deep blue over light ones, whichever of the two has more contrast with what is behind it. Your comment pins take the same two colours. Each stroke takes one colour for its whole length; one that crosses both kinds of content gets a light middle in a deep blue sheath. Vignette reads what is behind the ink when you start inking and after an answer is drawn. When that changes a stroke's colour, the stroke fades to it over Colour fade, and so does a comment pin's edge. The light drifts slowly round the line, and drift speed 0 holds it still." }),
-            TweakGroup("Material", [
-                .number("inkGelHighlightSharpness", "Highlight sharpness", \.inkGelHighlightSharpness, 10...300, safe: 1...1000),
-                .number("inkGelGlowFalloff", "Glow falloff", \.inkGelGlowFalloff, 0.5...6, step: 0.1, safe: 0.1...20),
-                .number("inkGelDeepEdge", "Deep blue edge", \.inkGelDeepEdge, 0...1, step: 0.01, safe: 0...1),
-                .number("inkGelEdgeOpacity", "Ice edge opacity", \.inkGelEdgeOpacity, 0...1, step: 0.01, safe: 0...1),
-                .number("inkGelSheathDepth", "Deep sheath depth", \.inkGelSheathDepth, 0...2.5, step: 0.05, safe: 0...5),
-                .number("inkGelShimmerLength", "Shimmer length", \.inkGelShimmerLength, 10...400, step: 5, unit: "pt", safe: 1...2000),
-                .number("inkGelShimmerSpeed", "Shimmer speed", \.inkGelShimmerSpeed, 0...4, step: 0.05, safe: 0...20),
-                .number("inkGelLightAngle", "Light angle", \.inkGelLightAngle, -180...180, unit: "°", safe: -360...360),
-                .number("inkGelLightHeight", "Light height", \.inkGelLightHeight, 0.2...3, step: 0.05, safe: 0.01...10),
                 .number("inkGelPointerLight", "Light from pointer", \.inkGelPointerLight, 0...1, step: 0.05, safe: 0...1),
                 .number("inkGelPointerHeight", "Pointer light height", \.inkGelPointerHeight, 10...600, step: 5, unit: "pt", safe: 1...5000),
-            ], caption: { _ in "Highlight sharpness makes the highlight a smaller, harder spot. Glow falloff is how fast the glow fades past the line. Deep blue edge is how dark the deep blue gets at the line's edge, and Ice edge opacity how clear the ice is there. Deep sheath depth is how far the deep blue reaches in over light content. The shimmer runs along the line in waves Shimmer length apart. The light hangs over the pointer, Pointer light height above the screen, so the highlights follow it; lower lights the line from its side. Light from pointer at 0 lights it from Light angle instead, 0 to the right, with Light height lower lighting it from the side." }),
+            ], caption: { _ in "Your live ink and your comment pins are the blue, and turn some of the way to the deep blue over light windows. Their edge is lit over dark windows and dark over light ones. A stroke that crosses both takes one edge for its whole length. Vignette reads what is behind the ink when you start inking and after an answer is drawn. When that changes the edge, it fades over Edge fade, and so does a comment pin's. The light drifts slowly by itself, and drift speed 0 holds it still. The light hangs over the pointer, Pointer light height above the screen, so the highlights follow it; lower lights the gel from its side. Light from pointer at 0 keeps the light at the gel's upper left." }),
         ]),
         TweakSection("Live ink hand", inkSamples: true, [
             TweakGroup("Width from speed", [

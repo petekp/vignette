@@ -334,8 +334,7 @@ struct InkHand: Equatable {
     private static let rectangleCorner: CGFloat = 4
 }
 
-/// The person's ink: a rod of adaptive ice whose width follows the hand, drawn by `InkGel` into a Metal
-/// layer, with a glow under it.
+/// The person's ink: a rod of gel whose width follows the hand, drawn by `InkGel` into a Metal layer.
 @MainActor
 final class InkMarkLayer: CALayer, GelLayer {
     private let gel = CAMetalLayer()
@@ -368,19 +367,20 @@ final class InkMarkLayer: CALayer, GelLayer {
     }
     /// The widest the line is, in points.
     private var widest: CGFloat = 0
-    /// What the line passes over, read once a map cell along it: the length read, in points, how much
-    /// of it is over content where the deep blue stands out more, the length since the last reading,
-    /// how many of its points are counted, and the backdrop they were read from.
+    /// What the line passes over, read once a map cell along it: how much of it, in points, lies over dark content, over
+    /// white content and over content between, the length since the last reading, how many of its points are counted, and
+    /// the backdrop they were read from.
     private var behind = Behind()
     private struct Behind {
-        var read: CGFloat = 0
-        var deep: CGFloat = 0
+        var dark: CGFloat = 0
+        var between: CGFloat = 0
+        var white: CGFloat = 0
         var pending: CGFloat = 0
         var counted = 0
         var generation = -1
     }
-    /// The line's colour as it shows, fading to the one the content behind it gives (`InkGel.fade`).
-    private var colour: InkColourFade?
+    /// What the line lies on as it shows, fading to what the content behind it gives.
+    private var groundFade: InkColourFade?
 
     init(scale: CGFloat) {
         super.init()
@@ -442,7 +442,7 @@ final class InkMarkLayer: CALayer, GelLayer {
             settle = nil
             // A new stroke starts the layer afresh; one under way only grows it.
             let growing = stroke.points.count > 3 && pen.map { $0.stroke.points.first == stroke.points.first && settled >= $0.settled } ?? false
-            if !growing { (settledLine, colour) = (nil, nil) }
+            if !growing { (settledLine, groundFade) = (nil, nil) }
             let covered = growing ? max(0, (pen?.settled ?? 0) - 8) : 0
             pen = (stroke, settled, markStyle)
             lay(stroke, head: [], width: Self.inkStyle(markStyle).strokeWidth, growOnly: growing, from: covered)
@@ -468,7 +468,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     func twin(in markStyle: MarkStyle) -> InkMarkLayer {
         let twin = InkMarkLayer(scale: contentsScale)
         twin.override = markStyle.color(.person)
-        twin.colour = colour
+        twin.groundFade = groundFade
         if let shown { twin.show(shown.mark, hand: shown.hand, markStyle: markStyle) }
         return twin
     }
@@ -534,7 +534,7 @@ final class InkMarkLayer: CALayer, GelLayer {
         reveal.path = line
         reveal.fillColor = nil
         reveal.strokeColor = CGColor(gray: 0, alpha: 1)
-        // Wide enough for the glow, and round its end for the head.
+        // Wide enough for its shadow, and round its end for the head.
         reveal.lineWidth = widest + 2 * Self.reach + 8
         reveal.lineCap = .round
         reveal.lineJoin = .round
@@ -573,7 +573,7 @@ final class InkMarkLayer: CALayer, GelLayer {
         InkClock.shared.add(self)
     }
 
-    /// Sizes the Metal layer to cover `strokes`, their heads and the glow. The pen's layer only grows,
+    /// Sizes the Metal layer to cover `strokes`, their heads and their shadow. The pen's layer only grows,
     /// in steps, so its drawables are not made again at every pointer event.
     private func fit(covering strokes: [InkHand.Stroke], growOnly: Bool) {
         guard let box = reach(around: strokes.flatMap(\.points) + (shape?.head ?? [])) else { return }
@@ -611,7 +611,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     }
 
     func isEasing(at now: CFTimeInterval) -> Bool {
-        if colour?.isFading == true { return true }
+        if groundFade?.isFading == true { return true }
         guard settle != nil else { return false }
         if settle?.moves(at: now) == true { return true }
         // One more drawing, exactly on its shape.
@@ -651,16 +651,17 @@ final class InkMarkLayer: CALayer, GelLayer {
         let ui = Settings.shared.data.ui
         if built == nil { built = build(shape, device: metal.device) }
         let place = onScreen(gel.frame)
-        let colour = deepness(of: shape.stroke, onScreenAt: place.map { CGPoint(x: $0.minX - gel.frame.minX, y: $0.minY - gel.frame.minY) },
-                              ui: ui, at: now)
+        let ground = ground(of: shape.stroke, onScreenAt: place.map { CGPoint(x: $0.minX - gel.frame.minX, y: $0.minY - gel.frame.minY) },
+                            at: now)
         let width = Int(gel.drawableSize.width), height = Int(gel.drawableSize.height)
         if targets.map({ $0.field.width != width || $0.field.height != height }) ?? true {
             targets = InkGel.targets(width: width, height: height, device: metal.device)
         }
         guard let built, let targets, let drawable = gel.nextDrawable() else { return nil }
         hasDrawn = true
-        var uniforms = InkGel.uniforms(ui, size: gel.drawableSize, scale: contentsScale, time: time, override: override, deepness: colour)
-        uniforms.offset = SIMD4(Float((gel.frame.minX - built.origin.x) * contentsScale), Float((gel.frame.minY - built.origin.y) * contentsScale), 0, 0)
+        var uniforms = InkGel.uniforms(ui, size: gel.drawableSize, scale: contentsScale, time: time, override: override, ground: ground)
+        uniforms.offset = SIMD4(Float((gel.frame.minX - built.origin.x) * contentsScale), Float((gel.frame.minY - built.origin.y) * contentsScale),
+                                 Float(-gel.frame.minX * contentsScale), Float(-gel.frame.minY * contentsScale))
         InkGel.head(of: shape, origin: built.origin, scale: contentsScale, grown: headGrown, into: &uniforms)
         if let place {
             let mouse = LiveInkTap.pointer
@@ -668,7 +669,7 @@ final class InkMarkLayer: CALayer, GelLayer {
                                      Float(ui.inkGelPointerHeight * contentsScale), Float(ui.inkGelPointerLight))
         }
 
-        guard InkGel.encode(built.draws, uniforms: uniforms, targets: targets,
+        guard InkGel.encode(built.draws, uniforms: uniforms, look: GelLook(ui), targets: targets,
                             into: drawable, commands: commands) else { return nil }
         return .metal(drawable)
     }
@@ -678,7 +679,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     private func build(_ shape: InkGel.Shape, device: MTLDevice) -> (draws: [Draw], origin: CGPoint)? {
         func buffer(_ floats: [Float]) -> Draw? {
             guard !floats.isEmpty, let buffer = device.makeBuffer(bytes: floats, length: floats.count * MemoryLayout<Float>.stride) else { return nil }
-            return (buffer, floats.count / 10)
+            return (buffer, floats.count / InkGel.Builder.floats)
         }
         guard let pen, settle == nil else {
             let whole = InkGel.Builder(width: shape.width, origin: gel.frame.origin, scale: contentsScale, reach: Self.reach).vertices(shape)
@@ -690,8 +691,8 @@ final class InkMarkLayer: CALayer, GelLayer {
         }
         guard let line = settledLine else { return nil }
         line.extend(shape.stroke, settled: pen.settled, device: device)
-        let end = builder.segments(shape.stroke, line.segments..<max(shape.stroke.points.count - 1, line.segments), startLength: line.length)
-        let fresh = buffer(builder.ends(of: shape.stroke, length: end.endLength) + end.vertices)
+        let end = builder.segments(shape.stroke, line.segments..<max(shape.stroke.points.count - 1, line.segments))
+        let fresh = buffer(builder.ends(of: shape.stroke) + end)
         return ([line.vertices.buffer.map { ($0, line.vertices.vertexCount) }, fresh].compactMap { $0 }, .zero)
     }
 
@@ -715,15 +716,13 @@ final class InkMarkLayer: CALayer, GelLayer {
         return inView.offsetBy(dx: window.frame.minX, dy: StateReport.primaryHeight - window.frame.maxY)
     }
 
-    /// The line's colour at `now`, 0 the ice and 1 the deep blue, from the content behind `stroke`
-    /// sampled every map cell along it. `shift` takes a point of this layer to global top-left
-    /// points; without it, or without a map, the line is the ice. The pen's settled points are
-    /// counted once.
-    private func deepness(of stroke: InkHand.Stroke, onScreenAt shift: CGPoint?, ui: UITweaks, at now: CFTimeInterval) -> CGFloat {
+    /// What the line lies on at `now` (`InkContrast.ground`), from the content behind `stroke` sampled every map cell along
+    /// it. `shift` takes a point of this layer to global top-left points; without it, or without a map, that is dark content.
+    /// The pen's settled points are counted once.
+    private func ground(of stroke: InkHand.Stroke, onScreenAt shift: CGPoint?, at now: CFTimeInterval) -> CGFloat {
         let backdrop = InkBackdrop.shared
         if behind.generation != backdrop.generation { behind = Behind(generation: backdrop.generation) }
         if let shift, behind.counted < stroke.points.count {
-            let contrast = InkContrast(ui)
             let points = stroke.points
             for index in behind.counted..<points.count {
                 let point = points[index]
@@ -732,15 +731,20 @@ final class InkMarkLayer: CALayer, GelLayer {
                 guard index == 0 || behind.pending >= InkBackdrop.cell,
                       let cell = backdrop.cell(at: CGPoint(x: point.x + shift.x, y: point.y + shift.y)) else { continue }
                 let weight = max(behind.pending, 1)
-                behind.read += weight
-                if contrast.deepWins(behind: cell) { behind.deep += weight }
+                switch InkContrast.ground(behind: cell) {
+                case 0: behind.dark += weight
+                case 1: behind.between += weight
+                default: behind.white += weight
+                }
                 behind.pending = 0
             }
             behind.counted = points.count
         }
-        let share = behind.read > 0 ? min(behind.deep / behind.read, 1) : 0
-        let target = InkContrast.state(deepShare: share, mixed: InkGel.mixedDeepness(sheathDepth: ui.inkGelSheathDepth))
-        return InkGel.fade(&colour, toward: target, at: now, sheathDepth: ui.inkGelSheathDepth)
+        let ground = InkContrast.ground(dark: behind.dark, between: behind.between, white: behind.white)
+        var fade = groundFade ?? InkColourFade(at: ground, now: now)
+        let shown = fade.step(to: now, toward: ground, settling: Settings.shared.motionUI.inkGelColourFade)
+        groundFade = fade
+        return shown
     }
 
     /// The style its line is laid out in: the mark's, at the gel's width.
@@ -750,19 +754,8 @@ final class InkMarkLayer: CALayer, GelLayer {
         return style
     }
 
-    /// How far the glow and the shadow show past the line, in points: where the falloffs in
-    /// `lit` (`InkGelLight.h`) drop below one step of an 8-bit colour at their strongest.
-    private static var reach: CGFloat {
-        let ui = Settings.shared.data.ui
-        let radius = ui.inkGelGlowRadius
-        // The glow is at most (glow + bloom) at the shimmer's peak, times 0.7, and falls as
-        // exp(-falloff (d / radius)²).
-        let glow = (ui.inkGelGlow + ui.inkGelBloom) * (1 + 0.25 * ui.inkGelShimmer) * 0.7
-        let glowReach = glow * 255 > 1 ? radius * sqrt(log(255 * glow) / max(ui.inkGelGlowFalloff, 0.01)) : 0
-        // The shadow starts 1.5 px past the edge and falls as exp(-2 (d / radius)²).
-        let shadowReach = ui.inkGelShadow * 255 > 1 ? 1.5 + radius * sqrt(log(255 * ui.inkGelShadow) / 2) : 0
-        return max(glowReach, shadowReach)
-    }
+    /// How far the line's shadow, and the light it throws, show past it, in points.
+    private static var reach: CGFloat { CGFloat(GelLook(Settings.shared.data.ui).reach) }
 
     private static let growStep: CGFloat = 64
 }

@@ -13,7 +13,7 @@ extension LiveMarksLayer {
         let shown = record.previewed.sublayers?.first(where: lit) ?? record.note?.sublayers?.first(where: lit)
         let fade = Self.thinkingFade * Settings.shared.motionScale
         let ui = Settings.shared.data.ui
-        let lineWidth = record.pin != nil ? markStyle.pin.gelRod : record.ink == nil ? markStyle.strokeWidth : CGFloat(ui.inkGelWidth)
+        let lineWidth = record.pin != nil ? GelLook.outline : record.ink == nil ? markStyle.strokeWidth : CGFloat(ui.inkGelWidth)
         let look = ThinkingBand.Look(ui, lineWidth: lineWidth)
         let bandIsDark = record.note == nil && look.brightness <= 0
         guard on, !bandIsDark, let mark = record.mark else {

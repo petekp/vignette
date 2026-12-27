@@ -107,7 +107,7 @@ final class SentPinsCornerView: NSView {
     /// Core Animation runs the light, so it costs the main thread nothing.
     private func think(_ on: Bool) {
         guard let shown, let layers, let window else { return }
-        let look = ThinkingBand.Look(Settings.shared.data.ui, lineWidth: shown.markStyle.pin.gelRod)
+        let look = ThinkingBand.Look(Settings.shared.data.ui, lineWidth: GelLook.outline)
         guard on, look.brightness > 0 else {
             if let band { fade(band, to: 0) { band.removeFromSuperlayer() } }
             band = nil

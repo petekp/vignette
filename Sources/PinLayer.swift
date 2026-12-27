@@ -29,7 +29,7 @@ struct PinShading {
         return Agent.brandColors[name] ?? markStyle.agentColor
     }
 
-    /// The colour a pin's gel wears over light content when it is not `ui.pinGelDeep` of `color(of:)`:
+    /// The colour a pin's gel turns toward over light content when it is not `GelLook.deepShare` of `color(of:)`:
     /// live ink's deep blue on an open pin the person made.
     static func deepColor(of maker: PinMaker, resolved: Bool = false, markStyle: MarkStyle) -> SRGB? {
         resolved || maker.isAgent ? nil : markStyle.pin.personDeepColor

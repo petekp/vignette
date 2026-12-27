@@ -196,6 +196,16 @@ final class SettingsTests: XCTestCase {
     }
 
     @MainActor
+    func testValuesOfTweaksThatAreGoneChangeNothing() throws {
+        try write(#"{"version": \#(Settings.currentVersion), "ui": {"pinSize": 30, "pinGelBevel": 9, "pinGelDome": "tall", "inkGelGlow": null}}"#)
+        let boot = Settings.bootstrap(at: file)
+        var expected = UITweaks()
+        expected.pinSize = 30
+        XCTAssertEqual(boot.data.ui, expected)
+        XCTAssertFalse(boot.readOnly)
+    }
+
+    @MainActor
     func testFileWithoutVersionIsMigratedAndRewritten() throws {
         try write(#"{"recentCount": 7}"#)
         let boot = Settings.bootstrap(at: file)

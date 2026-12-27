@@ -9,17 +9,22 @@ final class InkContrastTests: XCTestCase {
         XCTAssertTrue(contrast.deepWins(behind: 1), "deep blue on white")
         XCTAssertFalse(contrast.deepWins(behind: 0.3))
         XCTAssertTrue(contrast.deepWins(behind: 0.4))
-        XCTAssertTrue(contrast.deepWins(behind: 0.33, wasDeep: true, margin: 0.25), "near the line, a held deep blue stays")
-        XCTAssertFalse(contrast.deepWins(behind: 0.37, wasDeep: false, margin: 0.25), "near the line, a held ice stays")
-        XCTAssertFalse(contrast.deepWins(behind: 0.2, wasDeep: true, margin: 0.25))
-        XCTAssertTrue(contrast.deepWins(behind: 0.5, wasDeep: false, margin: 0.25))
+    }
 
-        let mixed: CGFloat = 0.4
-        XCTAssertEqual(InkContrast.state(deepShare: 0, mixed: mixed), 0)
-        XCTAssertEqual(InkContrast.state(deepShare: 0.03, mixed: mixed), 0, "a little light content leaves it ice")
-        XCTAssertEqual(InkContrast.state(deepShare: 0.5, mixed: mixed), mixed, "both kinds give the sheath")
-        XCTAssertEqual(InkContrast.state(deepShare: 0.97, mixed: mixed), 1)
-        XCTAssertEqual(InkContrast.state(deepShare: 1, mixed: mixed), 1)
+    func testGelsEdgeAnswersWhatItLiesOnAndHoldsNearTheLine() {
+        XCTAssertEqual(InkContrast.ground(behind: 0), 0)
+        XCTAssertEqual(InkContrast.ground(behind: 0.5), 1, "content between dark and white takes the full edge")
+        XCTAssertEqual(InkContrast.ground(behind: 1), 0.5)
+        XCTAssertEqual(InkContrast.ground(behind: 0.36, was: 0, margin: 0.25), 0, "near the line, what it lay on holds")
+        XCTAssertEqual(InkContrast.ground(behind: 0.34, was: 1, margin: 0.25), 1)
+        XCTAssertEqual(InkContrast.ground(behind: 0.6, was: 0, margin: 0.25), 1)
+        XCTAssertEqual(InkContrast.ground(behind: 1, was: 0, margin: 4), 0.5, "white content counts as white at any margin")
+        XCTAssertEqual(InkContrast.ground(behind: 0, was: 1, margin: 4), 0, "black content counts as dark at any margin")
+
+        XCTAssertEqual(InkContrast.ground(dark: 0, between: 0, white: 0), 0, "with nothing read, dark content")
+        XCTAssertEqual(InkContrast.ground(dark: 97, between: 3, white: 0), 0, "a line that only touches light content keeps its edge")
+        XCTAssertEqual(InkContrast.ground(dark: 0, between: 0, white: 10), 0.5)
+        XCTAssertEqual(InkContrast.ground(dark: 0, between: 5, white: 5), 1)
     }
 
     func testANewColourFadesAndOneMidFadeTurnsItRoundWithoutAJump() {

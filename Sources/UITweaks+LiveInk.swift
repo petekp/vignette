@@ -43,30 +43,20 @@ extension UITweaks {
         var thinkingWidth = 1.1           // the band's width at its middle, as a share of the line's
         var thinkingGlow = 12.0           // how far the band's glow reaches round the line, in points
         var thinkingRimBrightness = 0.45  // 0 to 1: the light that runs round a popover's rim
-        // The person's live ink as adaptive ice (`InkGel`).
-        var inkGelLight = "#0085ff"      // the ice's hue, over dark content
-        var inkGelDeep = "#051a91"       // the deep blue, over light content
+        // The gel of live ink and of pins: how far each knob turns it from Moonrise (`GelKnob`), -1 to 1.
+        var gelPlump = 0.0
+        var gelSoft = 0.0
+        var gelDeep = 0.0
+        var gelWet = 0.0
+        var gelAlive = 0.0
+        var gelQuiet = 0.0
+        // The person's live ink (`InkGel`).
+        var inkGelLight = "#0085ff"      // its colour
+        var inkGelDeep = "#051a91"       // the deep blue it turns toward over light content
         var inkGelColourFade = 0.5       // seconds a stroke or a pin's edge takes to fade to a new colour when what is behind it changes
         var inkGelWidth = 8.0            // the line's width, in points of the screen
-        var inkGelCore = 0.0             // 0 to 1: how white the ice is along its middle
-        var inkGelSheen = 2.0            // 0 to 2: the highlight
-        var inkGelGlow = 0.0             // 0 to 2: the glow round the line
-        var inkGelBloom = 0.2            // 0 to 2: more glow where the line faces the light
-        var inkGelGlowRadius = 13.0      // how far the glow reaches, in points
-        var inkGelShadow = 0.0           // 0 to 1: the shadow under the line, which shows on light windows
-        var inkGelMotion = 2.05          // 0 to 3: how fast the light and the shimmer drift; 0 holds them still
-        var inkGelShimmer = 3.0          // 0 to 3: a slow ripple of light along the line
-        var inkGelWander = 1.5           // how far the light wanders, in radians
-        var inkGelHighlightSharpness = 79.0  // the highlight's specular power: higher is a smaller, harder spot
-        var inkGelGlowFalloff = 5.1      // how fast the glow fades past the line's core
-        var inkGelDeepEdge = 1.0         // the deep blue at the line's edge, as a share of it at the middle
-        var inkGelEdgeOpacity = 0.28     // the ice's opacity at the line's edge; its middle is opaque
-        var inkGelSheathDepth = 2.25     // how far the deep blue sheath reaches in over light content
-        var inkGelShimmerLength = 400.0  // the shimmer's wavelength along the line, in points
-        var inkGelShimmerSpeed = 0.9     // how fast the shimmer runs along the line
-        var inkGelLightAngle = 33.0      // where the light comes from, in degrees, 0 to the right
-        var inkGelLightHeight = 1.05     // how high the light is over the line: lower lights it from the side
-        var inkGelPointerLight = 1.0     // 0 to 1: how much of the light comes from the pointer rather than the light angle
+        var inkGelMotion = 1.0           // 0 to 3: how fast the light and the currents drift; 0 holds them still
+        var inkGelPointerLight = 1.0     // 0 to 1: how much of the light comes from the pointer rather than from one side
         var inkGelPointerHeight = 120.0  // how high over the screen the pointer's light hangs, in points
         // The person's live ink as the hand draws it (`InkHand.Feel`). Widths are multiples of `inkGelWidth`.
         var inkHandWidth = 0.9           // the width where the hand moves at its average speed

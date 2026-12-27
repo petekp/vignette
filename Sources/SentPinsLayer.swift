@@ -28,8 +28,8 @@ final class SentPinsLayer {
     init(scale: CGFloat, host: NSView?) {
         self.scale = scale
         self.host = host
-        outlines = PinGel(scale: scale, name: "sent areas", bordered: true, mostLayers: Self.mostPieces)
-        melted = PinGel(scale: scale, name: "sent pins", bordered: true)
+        outlines = PinGel(scale: scale, name: "sent areas", mostLayers: Self.mostPieces)
+        melted = PinGel(scale: scale, name: "sent pins")
         for layer in [root, counts, air] { layer.anchorPoint = .zero }
         for gel in [outlines, melted] { gel.host = host }
         for layer in [outlines, melted, counts, air] { root.addSublayer(layer) }
@@ -91,7 +91,7 @@ final class SentPinsLayer {
     private func flyer(_ place: Int, _ number: Int, markStyle: MarkStyle) -> Flyer {
         if let flyer = flyers[place], flyer.number.name == "\(number)" { return flyer }
         flyers[place]?.root.removeFromSuperlayer()
-        let gel = PinGel(scale: scale, name: "flying pin", bordered: true)
+        let gel = PinGel(scale: scale, name: "flying pin")
         gel.host = host
         let flyer = Flyer(gel: gel, number: letters(number, markStyle: markStyle))
         flyer.root.anchorPoint = .zero

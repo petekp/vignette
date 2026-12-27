@@ -59,8 +59,8 @@ enum CommentFinish: String, CaseIterable, Identifiable {
     private static let closing: Double = 0.45
     private static let brightHold: Double = 0.65
     private static let lightFade: Double = 0.2
-    /// The share of its size under which a folding pin fades. Its white border keeps its width at every size, so
-    /// without a fade a white frame round the whole area would go in one step.
+    /// The share of its size under which a folding pin fades. Its edge and its shadow keep their width at every
+    /// size, so without a fade they would go in one step.
     private static let fadesUnder: CGFloat = 0.5
     /// With Reduce Motion: the change fades in, holds, and the pin fades out.
     private static let stillFadesIn: Double = 0.2

@@ -1,12 +1,12 @@
 import AppKit
 
 /// A pin's teardrop body in gel, as the editor draws it, over the whole of this view: a box with every corner
-/// `radius` round but the one `sharp` names, domed `dome` pt and tinted `tint`. A hover card draws its pin's
+/// `radius` round but the one `sharp` names, tinted `tint`. A hover card draws its pin's
 /// teardrop with it while the editor leaves its own out.
 @MainActor
 final class PinGelBody: NSView {
-    private let gel = PinGel(scale: 2, name: "hover card body", bordered: false)
-    private var wearing: (tint: PinGel.Tint, dome: CGFloat, radius: CGFloat, sharp: PinGel.Corner?)?
+    private let gel = PinGel(scale: 2, name: "hover card body")
+    private var wearing: (tint: PinGel.Tint, radius: CGFloat, sharp: PinGel.Corner?)?
 
     override var isFlipped: Bool { true }
 
@@ -27,9 +27,9 @@ final class PinGelBody: NSView {
     }
 
     /// Draws the body over `frame`, in the superview's coordinates, once for a change of look and frame together.
-    func wear(_ tint: PinGel.Tint, dome: CGFloat, radius: CGFloat, sharp: PinGel.Corner?, frame: CGRect) {
-        let changed = wearing.map({ $0.tint != tint || $0.dome != dome || $0.radius != radius || $0.sharp != sharp }) ?? true
-        wearing = (tint, dome, radius, sharp)
+    func wear(_ tint: PinGel.Tint, radius: CGFloat, sharp: PinGel.Corner?, frame: CGRect) {
+        let changed = wearing.map({ $0.tint != tint || $0.radius != radius || $0.sharp != sharp }) ?? true
+        wearing = (tint, radius, sharp)
         let resized = frame.size != self.frame.size
         self.frame = frame
         if changed, !resized { place() }
@@ -53,7 +53,8 @@ final class PinGelBody: NSView {
 
     private func place() {
         guard let wearing, !isHidden, bounds.width > 0, bounds.height > 0 else { return }
-        gel.show([PinGel.Shape(rect: bounds, radius: min(wearing.radius, bounds.width / 2, bounds.height / 2), sharp: wearing.sharp, rod: nil,
-                               dome: wearing.dome, tint: wearing.tint)], drifting: false, moving: true)
+        let radius = min(wearing.radius, bounds.width / 2, bounds.height / 2)
+        gel.show([PinGel.Shape(rect: bounds, radius: radius, sharp: wearing.sharp, sharpRadius: PinGel.Shape.tip(of: radius), tint: wearing.tint)],
+                 drifting: false, moving: true)
     }
 }

@@ -23,9 +23,9 @@ final class PinEdgeFades<Shape: Hashable> {
     /// once when it is new or its colours changed.
     func shown(_ tint: PinGel.Tint, on shape: Shape, at now: CFTimeInterval) -> PinGel.Tint {
         let held = edges[shape].flatMap { $0.color == tint.color && $0.deep == tint.deep ? $0.fade : nil }
-        var fade = held ?? InkColourFade(at: tint.deepness, now: now)
+        var fade = held ?? InkColourFade(at: tint.ground, now: now)
         var shown = tint
-        shown.deepness = fade.step(to: now, toward: tint.deepness, settling: Settings.shared.motionUI.inkGelColourFade)
+        shown.ground = fade.step(to: now, toward: tint.ground, settling: Settings.shared.motionUI.inkGelColourFade)
         drawing[shape] = Edge(color: tint.color, deep: tint.deep, fade: fade)
         return shown
     }

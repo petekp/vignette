@@ -20,7 +20,7 @@ final class LivePinLight {
             return
         }
         let teardrop = teardrop()
-        let band = lay(round: teardrop.body, look: ThinkingBand.Look(Settings.shared.data.ui, lineWidth: style.gelRod), scale: scale)
+        let band = lay(round: teardrop.body, look: ThinkingBand.Look(Settings.shared.data.ui, lineWidth: GelLook.outline), scale: scale)
         root.opacity = Float(light.brightness)
         let tip = teardrop.tip
         root.setAffineTransform(CGAffineTransform(translationX: tip.x, y: tip.y).scaledBy(x: size, y: size).translatedBy(x: -tip.x, y: -tip.y))
@@ -49,7 +49,7 @@ final class LivePinLight {
 
     /// The thinking light on `teardrop`, `time` seconds into thinking, as live ink runs it, or holds it with `still`.
     static func thinking(at time: Double, on teardrop: PinTeardrop, style: PinStyle, still: Bool) -> CommentPinLook.Light {
-        let look = ThinkingBand.Look(Settings.shared.data.ui, lineWidth: style.gelRod)
+        let look = ThinkingBand.Look(Settings.shared.data.ui, lineWidth: GelLook.outline)
         guard !still else { return CommentPinLook.Light(start: 0, length: 1, evenness: 1, brightness: look.brightness * ThinkingBand.still) }
         let lap = max(teardrop.body.length, 1)
         let turns = CGFloat(time / LiveMarksLayer.thinkingPeriod)

@@ -81,32 +81,29 @@ extension SentPinsFlight {
 
     /// How long the areas' outlines take to fade as the first pin leaves.
     private static let outlineGoes: Double = 0.22
-    /// The share of its way in which a pin turns solid, so it hides the pins it passes over.
-    private static let turnsSolid: CGFloat = 0.08
 
     /// The pins `time` after the flight began, or landed with nil.
     func look(at time: Double? = nil) -> SentPinsLook {
         let time = time.flatMap { $0 < length ? $0 : nil }
         let side = style.side, half = side / 2, paths = time == nil ? [] : paths, size = size(at: time), grown = side * size
-        func body(_ place: Int, _ middle: CGPoint, radius: CGFloat, travelled p: CGFloat, tinted: CGFloat) -> PinGel.Shape {
+        func body(_ place: Int, _ middle: CGPoint, radius: CGFloat, tinted: CGFloat) -> PinGel.Shape {
             let pin = pins[place]
             var tint = place == 0 || pin.tint.color != landingTint.color ? landingTint : pin.tint
-            tint.deepness = pin.tint.deepness + (landingTint.deepness - pin.tint.deepness) * tinted
+            tint.ground = pin.tint.ground + (landingTint.ground - pin.tint.ground) * tinted
             return PinGel.Shape(rect: CGRect(x: middle.x - radius, y: middle.y - radius, width: 2 * radius, height: 2 * radius), radius: radius,
-                                sharp: time == nil ? .bottomLeft : pin.tip, sharpRadius: 0, rod: nil, dome: radius * style.gelDome,
-                                tint: tint, solid: Self.smooth(p / Self.turnsSolid))
+                                sharp: time == nil ? .bottomLeft : pin.tip, sharpRadius: PinGel.Shape.tip(of: radius), tint: tint)
         }
         let count = count(at: time)
         guard let time else {
             let centre = CGPoint(x: landing.x + grown / 2, y: landing.y - grown / 2)
-            return SentPinsLook(melted: [body(0, centre, radius: grown / 2, travelled: 1, tinted: 1)],
+            return SentPinsLook(melted: [body(0, centre, radius: grown / 2, tinted: 1)],
                                 count: .init(number: count.number, centre: centre, opacity: count.opacity, size: count.size * size))
         }
         let going = going(at: time, along: paths), left = left(0, at: time, along: paths[0]), p = paths[0].length > 0 ? 1 - left / paths[0].length : 1
         let (by, stretch) = given(at: time, along: paths)
         // The pin on the card grows out of its tip.
         let centre = CGPoint(x: going[0].middle.x + (grown - side) / 2 + by.dx, y: going[0].middle.y - (grown - side) / 2 + by.dy)
-        var host = body(0, centre, radius: grown / 2, travelled: p, tinted: p)
+        var host = body(0, centre, radius: grown / 2, tinted: p)
         if time > times.leaves[0] - times.gathers(0) {
             // Once it is there its tip stays where it is on the card however the rest is moved.
             let isThere = time >= times.lands[0], on = isThere ? end : going[0].middle
@@ -120,7 +117,7 @@ extension SentPinsFlight {
         }
         var look = SentPinsLook(melted: [host], count: .init(number: count.number, centre: centre, opacity: count.opacity, size: count.size * size))
         look.outlined = 1 - Self.smooth(CGFloat(time / Self.outlineGoes))
-        if look.outlined > 0 { look.outlines = pins.compactMap { pin in pin.area.map { .outline($0, width: style.gelRod, tint: pin.tint) } } }
+        if look.outlined > 0 { look.outlines = pins.compactMap { pin in pin.area.map { .outline($0, width: GelLook.outline, tint: pin.tint) } } }
         let unit = side * times.size
         /// The parts of the pin on the card so far, and how much of a part each is yet.
         var parts: [Part] = [Part(middle: centre, radius: grown / 2, stretch: host.drop?.stretch ?? .init(), share: Self.smooth((1.2 * side - left) / (0.6 * side)))]
@@ -135,7 +132,7 @@ extension SentPinsFlight {
             // It gives what is in it to the pin on the card, so it is smaller as it goes in. One that starts near has its own size first.
             let given = (1 - 0.4 * Self.smooth(1 - left / (0.55 * (side + unit)))) * (1 - (1 - times.size) * Self.smooth((near + 3 * side - left) / (3 * side)))
             let radius = half * (1 - (1 - given) * Self.smooth(p / 0.25))
-            var shape = body(place, middle, radius: radius, travelled: p, tinted: min((length - left) / max(length - near * 1.1, 1), 1))
+            var shape = body(place, middle, radius: radius, tinted: min((length - left) / max(length - near * 1.1, 1), 1))
             if time > times.leaves[place] - times.gathers(place) {
                 var (drop, tip) = drop(place, going[place], along: paths[place], at: time, radius: radius)
                 let alone = Self.smooth((left - near) / side), trails = Self.smooth((left - 0.35 * near) / (0.8 * near))
