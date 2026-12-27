@@ -27,10 +27,6 @@ struct SendOverlay: View {
     @State private var lastStep = Date.distantPast
     @State private var badgeMayShow = false
     private static let sendingHold: TimeInterval = 0.45
-    /// The words giving way to the next. With Reduce Motion they fade in place.
-    private static var wordsChange: AnyTransition { Settings.shared.motionScale > 0 ? AnyTransition(.blurReplace) : plainFade }
-    private static var graceEnd: AnyTransition { Settings.shared.motionScale > 0 ? .opacity : plainFade }
-    private static var plainFade: AnyTransition { .opacity.animation(Anim.spring(0.2 * Settings.shared.fadeScale)) }
     /// The logo over the smallest Don't send. A card shorter than this puts the button beside it.
     private static let stackedHeight: CGFloat = 57
     /// The narrowest a cut headline is shown at: a few letters either side of the ellipsis.
@@ -58,6 +54,14 @@ struct SendOverlay: View {
         case .cutShort(.failed): return "Didn't finish"
         case .cutShort(.interrupted): return "Stopped"
         }
+    }
+
+    /// The words giving way to the next. With Reduce Motion they fade in place, but the words after the grace
+    /// are there at once, since the grace's own words stood higher and both would show.
+    private var wordsChange: AnyTransition {
+        guard Settings.shared.motionScale == 0 else { return AnyTransition(.blurReplace) }
+        let fade = AnyTransition.opacity.animation(Anim.spring(0.2 * Settings.shared.fadeScale))
+        return .asymmetric(insertion: state == .sending ? .identity : fade, removal: fade)
     }
 
     /// Where a reason names the session, or nothing does, the headline does not.
@@ -152,7 +156,7 @@ struct SendOverlay: View {
                     unsendMark
                 }
             }
-            .transition(Self.graceEnd)
+            .transition(.opacity)
         } else if state == .queued, notice.withdrawable {
             Group {
                 if stacked {
@@ -188,7 +192,7 @@ struct SendOverlay: View {
                 }
             }
             .id(words)
-            .transition(Self.wordsChange)
+            .transition(wordsChange)
         } else if offersSession {
             Group {
                 if stacked {
@@ -224,7 +228,7 @@ struct SendOverlay: View {
                 }
             }
             .id(words)
-            .transition(Self.wordsChange)
+            .transition(wordsChange)
         } else {
             Group {
                 if stacked {
@@ -243,7 +247,7 @@ struct SendOverlay: View {
                 }
             }
             .id(words)
-            .transition(Self.wordsChange)
+            .transition(wordsChange)
             .allowsHitTesting(false)
         }
     }
