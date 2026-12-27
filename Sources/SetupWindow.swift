@@ -380,8 +380,12 @@ final class SetupModel: ObservableObject {
             return done()
         }
         go(by: 1)
-        whenStill { [weak self] in self?.applyLiveInkChoice() }
+        // A frame after the slide: the guide's first pointer starts drawing on as the slide ends, and in its turn
+        // SwiftUI going over every page for the settings change would hold back the commit that starts it.
+        whenStill { DispatchQueue.main.asyncAfter(deadline: .now() + Self.frame) { [weak self] in self?.applyLiveInkChoice() } }
     }
+
+    private static let frame: TimeInterval = 1.0 / 60
 
     private var liveInkChoice: Bool?
 

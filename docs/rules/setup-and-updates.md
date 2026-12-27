@@ -64,7 +64,9 @@
   goes in `whileShown`. A change to `SetupModel` or `Settings` has SwiftUI go over every page, which
   is also longer than a frame: what a page change alone changes is not published, and what a press on
   Continue changes besides waits in `SetupModel.whenStill` until the slide is over. So do the look at
-  the permissions, the live ink guide's first pointer and hiding the page that went. A page sliding in
+  the permissions, the live ink guide's first pointer and hiding the page that went. Live ink's choice
+  waits a frame more: its settings change has SwiftUI go over every page, and in the guide's turn that
+  would hold back the commit that starts the guide drawing on. A page sliding in
   hears of the pointer once the slide is over, and takes a press just before, since AppKit otherwise
   has SwiftUI go over the page in the turn that starts the slide. The live ink page's demo plays
   while the page is shown and stops once it is put away (`whileShown`).
