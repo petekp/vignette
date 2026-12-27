@@ -124,7 +124,7 @@ final class LiveKeyTap {
     }
 
     /// Marks an event `giveBack` posted.
-    private nonisolated static let givenBack: Int64 = 0x5669_676E
+    nonisolated static let givenBack: Int64 = 0x5669_676E
 
     /// Keys still waiting go back to the app in front.
     func stop() {

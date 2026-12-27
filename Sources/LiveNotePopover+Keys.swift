@@ -61,15 +61,13 @@ extension LiveNotePopover {
 
     /// The key down that the field is answering now. NSApp's current event is another while `take` hands one on.
     var keyUnderWay: NSEvent? {
-        let event = keyHandedOn ?? NSApp.currentEvent
+        let event = NSWindow.keyHandedOn ?? NSApp.currentEvent
         return event?.type == .keyDown ? event : nil
     }
 
     /// Takes `key`, typed before the note had the keys, as NSApplication hands one on.
     func take(_ key: NSEvent) {
         guard let window = content.window, !waitsBehindReturn(key) else { return }
-        keyHandedOn = key
-        defer { keyHandedOn = nil }
         // The list reads its keys from the app's queue while it is up.
         if menuOpen {
             NSApp.postEvent(key, atStart: false)
@@ -77,15 +75,7 @@ extension LiveNotePopover {
         }
         let isRepeatedReturn = key.type == .keyDown && key.isARepeat && [36, 76].contains(key.keyCode)
         if isRepeatedReturn { return }
-        let mayBeShortcut = key.type == .keyDown && key.modifierFlags.contains(.command)
-        guard mayBeShortcut else { return window.sendEvent(key) }
-        if window.performKeyEquivalent(with: key) || NSApp.mainMenu?.performKeyEquivalent(with: key) == true { return }
-        // ⌘← and ⌘⌫ are no key equivalents but the field's key bindings, which AppKit looks up for no event made from a CGEvent.
-        let rebuilt = NSEvent.keyEvent(
-            with: key.type, location: .zero, modifierFlags: key.modifierFlags, timestamp: key.timestamp, windowNumber: window.windowNumber,
-            context: nil, characters: key.characters ?? "", charactersIgnoringModifiers: key.charactersIgnoringModifiers ?? "",
-            isARepeat: key.isARepeat, keyCode: key.keyCode)
-        window.sendEvent(rebuilt ?? key)
+        window.takeKey(key)
     }
 
     /// The keys went to a prompt of macOS's own, which comes up over the person's app. Once the

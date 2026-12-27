@@ -16,9 +16,10 @@ final class EditorPins {
         didSet {
             areaGel.host = host
             gel.host = host
+            light?.setHost(host)
         }
     }
-    /// The picture's brightness, in image px, which decides whether a pin's gel takes its deep edge.
+    /// The picture's brightness, in image px, which a pin's edge follows.
     var backdrop: LivePacket.Luminance? {
         didSet {
             shown = nil
@@ -38,14 +39,16 @@ final class EditorPins {
     /// along a teardrop's edge passes under it rather than joining it.
     private let areaGel: PinGel
     private let gel: PinGel
+    /// The thinking light in the teardrops, over their gel and under what they wear. Only a live pin has one (`LivePinLayer`).
+    private(set) var light: LivePinLight?
     private var drops: [Pin.ID: PinLayer] = [:]
     private var clusters: [[Pin.ID]: PinLayer] = [:]
     /// The white squares in the middle of an area pin's corner handles.
     private let handleCores = CAShapeLayer()
-    private let areas = CALayer()
+    let areas = CALayer()
     /// Hides the areas' outlines and handles under each selected teardrop's ring, its gap included, so the
     /// gap stays clear all round and an outline ends at the ring.
-    private let underRings = CAShapeLayer()
+    let underRings = CAShapeLayer()
     private var scale: CGFloat = 2
     private var shown: Shown?
     /// Each shape's tint when last shown. A shape in the same colours keeps its edge until the other one
@@ -99,8 +102,8 @@ final class EditorPins {
 
     init(clipped: Bool = true) {
         self.clipped = clipped
-        areaGel = PinGel(scale: 2, name: "areas", bordered: true)
-        gel = PinGel(scale: 2, name: "teardrops", bordered: true)
+        areaGel = PinGel(scale: 2, name: "areas")
+        gel = PinGel(scale: 2, name: "teardrops")
         handleCores.shadowColor = CGColor(gray: 0, alpha: 1)
         handleCores.shadowOffset = .zero
         underRings.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
@@ -119,6 +122,16 @@ final class EditorPins {
         for face in Array(drops.values) + Array(clusters.values) { face.setScale(scale) }
         areaGel.setScale(scale)
         gel.setScale(scale)
+        light?.setScale(scale)
+    }
+
+    /// The thinking light, made when it is first asked for.
+    func lit() -> LivePinLight {
+        if let light { return light }
+        let made = LivePinLight(scale: scale, host: host)
+        light = made
+        if let shown { draw(shown, moving: false) }
+        return made
     }
 
     /// A new pin showing for the first time, whether a drag or a press placed it,
@@ -132,7 +145,7 @@ final class EditorPins {
     }
 
     /// Makes one picture of those the pins' next steps draw into, so the first of a run makes none.
-    func makeSpare() { _ = areaGel.makeSpare() || gel.makeSpare() }
+    func makeSpare() { _ = areaGel.makeSpare() || gel.makeSpare() || light?.makeSpare() == true }
 
     /// The offer blooms in as a new pin does, to `PinStyle.offerSize` of a pin's size, grows to a whole
     /// pin under the pointer and back when it leaves, on the bloom's spring.
@@ -189,11 +202,11 @@ final class EditorPins {
         let toImage = transform.inverted()
         var tints: [TintedShape: PinGel.Tint] = [:], drawn: [TintedShape: PinGel.Tint] = [:]
         let now = CACurrentMediaTime()
-        func judged(_ shape: TintedShape, _ make: (Bool?) -> PinGel.Tint) -> PinGel.Tint {
+        func judged(_ shape: TintedShape, _ make: (PinGel.Tint?) -> PinGel.Tint) -> PinGel.Tint {
             if let done = drawn[shape] { return done }
             let held = shownTints[shape]
-            var tint = make(held?.isDeep)
-            if let held, held.color != tint.color || held.deep != tint.deep { tint = make(nil) }
+            var tint = make(held)
+            if let held, held.color != tint.color { tint = make(nil) }
             tints[shape] = tint
             let shown = edges.shown(tint, on: shape, at: now)
             drawn[shape] = shown
@@ -214,30 +227,31 @@ final class EditorPins {
             .merging(what.placement.clusters.flatMap { cluster in cluster.pins.map { ($0, cluster.frame) } }) { drop, _ in drop }
         func pinTint(_ id: Pin.ID, maker: PinMaker, resolved: Bool, area: CGRect?) -> PinGel.Tint {
             judged(.pin(id)) {
-                .pin(maker, resolved: resolved, over: squares[id] ?? area ?? .null, along: area.map { PinGel.Tint.strips(along: $0, width: style.gelRod / zoom) } ?? [],
-                     backdrop: backdrop, markStyle: what.markStyle, wasDeep: $0)
+                .pin(maker, resolved: resolved, over: squares[id] ?? area ?? .null, along: area.map { PinGel.Tint.strips(along: $0, width: GelLook.outline / zoom) } ?? [],
+                     backdrop: backdrop, markStyle: what.markStyle, was: $0?.ground)
             }
         }
 
         var areaShapes: [PinGel.Shape] = [], shapes: [PinGel.Shape] = []
         for pin in what.outlined {
             guard case .area(let frame, _) = pin.place, grown(pin.id) > 0 else { continue }
-            areaShapes.append(.outline(frame.applying(transform), width: style.gelRod * grown(pin.id),
+            areaShapes.append(.outline(frame.applying(transform), width: GelLook.outline * grown(pin.id),
                                        tint: pinTint(pin.id, maker: pin.maker, resolved: pin.isResolved, area: frame)))
         }
         var rings: CGPath?
-        for (drop, teardrop, whole) in teardrops where what.selected.contains(drop.id) && grown(drop.id) > 0 {
+        // A box's corner handles already say it is selected, so its pin has no ring.
+        for (drop, teardrop, whole) in teardrops where what.selected.contains(drop.id) && what.handles?.pin.id != drop.id && grown(drop.id) > 0 {
             let ringOut = (style.gelRingGap + style.gelRing / 2) * grown(drop.id)
-            let body = PinGel.Shape.body(of: teardrop, dome: 0, tint: PinGel.Tint(color: style.gelRingColor, deepness: 0))
-            // The ring's outer edge: a rod's edge is its half width out from its box, round even past the square tip.
-            let half = style.gelRing * grown(drop.id) / 2, outer = body.rect.insetBy(dx: -ringOut - half, dy: -ringOut - half)
-            let ring = body.sharp.map { PinHoverCard.outline(of: outer, radius: body.radius + ringOut + half, corner: $0, cornerRadius: half) }
-                ?? CGPath(roundedRect: outer, cornerWidth: body.radius + ringOut + half, cornerHeight: body.radius + ringOut + half, transform: nil)
+            let square = teardrop.square, radius = square.height / 2, tip = PinGel.Shape.tip(of: radius)
+            let corner = PinGel.Corner(right: teardrop.tip.x > square.midX, bottom: teardrop.tip.y > square.midY)
+            // The ring's outer edge: a rod's edge is its half width out from its box, as round as that at the tip too.
+            let half = style.gelRing * grown(drop.id) / 2, outer = square.insetBy(dx: -ringOut - half, dy: -ringOut - half)
+            let ring = PinHoverCard.outline(of: outer, radius: radius + ringOut + half, corner: corner, cornerRadius: tip + ringOut + half)
             rings = rings.map { $0.union(ring) } ?? ring
-            shapes.append(PinGel.Shape(rect: body.rect.insetBy(dx: -ringOut, dy: -ringOut), radius: body.radius + ringOut, sharp: body.sharp,
+            shapes.append(PinGel.Shape(rect: square.insetBy(dx: -ringOut, dy: -ringOut), radius: radius + ringOut, sharp: corner, sharpRadius: tip + ringOut,
                                        rod: style.gelRing * grown(drop.id), tint: judged(.ring(drop.id)) {
-                                           ringTint(of: drop, over: whole, toImage: toImage, markStyle: what.markStyle, wasDeep: $0)
-                                       }, bordered: false))
+                                           ringTint(of: drop, over: whole, toImage: toImage, markStyle: what.markStyle, was: $0)
+                                       }))
         }
 
         // Hollow at rest, and the gel of a whole pin under the pointer.
@@ -245,15 +259,15 @@ final class EditorPins {
             let tip = offer.tip.applying(transform), side = what.placement.side * zoom * share
             let teardrop = PinTeardrop(number: 0, agent: false, tip: tip, orientation: offer.orientation, side: side, style: style)
             let tint = judged(.offer) {
-                .pin(.person, resolved: false, over: offer.whole, backdrop: backdrop, markStyle: what.markStyle, wasDeep: $0)
+                .pin(.person, resolved: false, over: offer.whole, backdrop: backdrop, markStyle: what.markStyle, was: $0?.ground)
             }
-            let body = PinGel.Shape.body(of: teardrop, dome: teardrop.square.height / 2 * style.gelDome, tint: tint)
+            let body = PinGel.Shape.body(of: teardrop, tint: tint)
             if offer.hovered {
                 shapes.append(body)
             } else {
-                let rod = min(style.gelRod, side / 4)
+                let rod = min(GelLook.outline, side / 4)
                 shapes.append(PinGel.Shape(rect: body.rect.insetBy(dx: rod / 2, dy: rod / 2), radius: body.radius - rod / 2, sharp: body.sharp,
-                                           rod: rod, tint: tint))
+                                           sharpRadius: rod / 2, rod: rod, tint: tint))
             }
         }
 
@@ -266,9 +280,7 @@ final class EditorPins {
             shownTeardrops[drop.id] = (teardrop, tint)
             guard !what.covered.contains(drop.id), grown(drop.id) > 0 else { continue }
             let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
-            var body = PinGel.Shape.body(of: teardrop, dome: teardrop.square.height / 2 * style.gelDome, tint: tint)
-            body.bordered = !what.selected.contains(drop.id)
-            shapes.append(body)
+            shapes.append(.body(of: teardrop, tint: tint))
             face.show(teardrop, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
                       pointScale: 1, markStyle: what.markStyle)
             drops[drop.id] = face
@@ -280,10 +292,9 @@ final class EditorPins {
             let face = clusters[cluster.pins] ?? PinLayer(scale: scale, body: false)
             let teardrop = PinTeardrop(label: cluster.label, agent: cluster.agent, orientation: cluster.orientation,
                                        frame: cluster.frame.applying(transform), style: style)
-            shapes.append(.body(of: teardrop, dome: teardrop.square.height / 2 * style.gelDome,
-                                tint: judged(.cluster(cluster.pins)) {
+            shapes.append(.body(of: teardrop, tint: judged(.cluster(cluster.pins)) {
                                     .pin(cluster.maker, resolved: cluster.resolved, over: teardrop.square.applying(toImage), backdrop: backdrop,
-                                         markStyle: what.markStyle, wasDeep: $0)
+                                         markStyle: what.markStyle, was: $0?.ground)
                                 }))
             face.show(teardrop, maker: cluster.maker, resolved: cluster.resolved, pointScale: 1, markStyle: what.markStyle)
             clusters[cluster.pins] = face
@@ -298,8 +309,7 @@ final class EditorPins {
             for corner in handles.corners where corner != handles.pin.tip {
                 let corner = corner.applying(transform)
                 let square = CGRect(x: corner.x - side / 2, y: corner.y - side / 2, width: side, height: side)
-                areaShapes.append(PinGel.Shape(rect: square, radius: side * rounding, sharp: nil, rod: nil,
-                                               dome: side / 2 * style.gelDome, tint: tint))
+                areaShapes.append(PinGel.Shape(rect: square, radius: side / 2, rounding: side * rounding, tint: tint))
                 guard core > 0 else { continue }
                 let middle = CGRect(x: corner.x - core / 2, y: corner.y - core / 2, width: core, height: core)
                 cores.addRoundedRect(in: middle, cornerWidth: core * rounding, cornerHeight: core * rounding)
@@ -317,24 +327,12 @@ final class EditorPins {
         let toDraw = [(areaGel, areaShapes), (gel, shapes)].filter { gel, shapes in
             gel.place(shapes, drifting: drifting, within: clip, moving: moving)
         }
+        let lit = light?.place(on: shapes, moving: moving)
         // The gel is lit from its place on the screen, which it has only under its parent.
-        let layers = [areas, gel] + faces
+        let layers = [areas, gel] + [light?.root].compactMap { $0 } + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
-        PinGel.draw(toDraw.map(\.0))
+        PinGel.draw(toDraw.map(\.0) + [lit].compactMap { $0 })
         hideUnderRings(rings, of: areaShapes)
-    }
-
-    /// Masks the areas' gel and handles by `rings`, in this layer's coordinates, over the light of `areaShapes`,
-    /// or lifts the mask when no ring is over them, so they draw without one.
-    private func hideUnderRings(_ rings: CGPath?, of areaShapes: [PinGel.Shape]) {
-        guard let rings, let reach = PinGel.reach(of: areaShapes), rings.boundingBoxOfPath.intersects(reach) else {
-            areas.mask = nil
-            return
-        }
-        underRings.frame = reach
-        var toMask = CGAffineTransform(translationX: -reach.minX, y: -reach.minY)
-        underRings.path = rings.copy(using: &toMask).map { CGPath(rect: CGRect(origin: .zero, size: reach.size), transform: nil).subtracting($0) }
-        if areas.mask !== underRings { areas.mask = underRings }
     }
 
     /// Pin `id`'s teardrop as the editor last placed it, in the view's coordinates, and its gel's tint,

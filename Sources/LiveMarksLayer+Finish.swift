@@ -2,18 +2,19 @@ import AppKit
 import QuartzCore
 
 extension LiveMarksLayer {
-    /// What is waiting for its answer carries the thinking light: a short band of light runs along
-    /// each of its strokes, and a sheen crosses its note a third of a beat later, so the marks read as
-    /// being worked on. Every band and sheen keeps time with `thinkingEpoch`, so marks that start at
-    /// different moments move together. With motion off the ink brightens and holds. The light fades
-    /// in and out; one fading out has opacity 0 and counts as gone, so a band of brightness 0 is
-    /// never laid.
+    /// What is waiting for its answer carries the thinking light: a pin is lit from inside
+    /// (`LivePinLight`), a short band of light runs along each stroke of ink, and a sheen crosses a
+    /// note a third of a beat later, so the marks read as being worked on. Each keeps time with
+    /// `thinkingEpoch`, so marks that start at different moments move together. With motion off the
+    /// pin or the ink brightens and holds. The light fades in and out; one fading out has opacity 0
+    /// and counts as gone, so a band of brightness 0 is never laid.
     func think(_ record: Drawn, _ on: Bool, markStyle: MarkStyle) {
+        let fade = Self.thinkingFade * Settings.shared.motionScale
+        if let pin = record.pin { return pin.think(on, fade: fade) }
         let lit = { (layer: CALayer) in (layer is ThinkingBand || layer is NoteSheen) && layer.opacity > 0 }
         let shown = record.previewed.sublayers?.first(where: lit) ?? record.note?.sublayers?.first(where: lit)
-        let fade = Self.thinkingFade * Settings.shared.motionScale
         let ui = Settings.shared.data.ui
-        let lineWidth = record.pin != nil ? markStyle.pin.gelRod : record.ink == nil ? markStyle.strokeWidth : CGFloat(ui.inkGelWidth)
+        let lineWidth = record.ink == nil ? markStyle.strokeWidth : CGFloat(ui.inkGelWidth)
         let look = ThinkingBand.Look(ui, lineWidth: lineWidth)
         let bandIsDark = record.note == nil && look.brightness <= 0
         guard on, !bandIsDark, let mark = record.mark else {
@@ -40,7 +41,7 @@ extension LiveMarksLayer {
         if let note = record.note {
             light = NoteSheen(over: note, still: still)
             note.addSublayer(light)
-        } else if let path = record.ink?.centreLine ?? record.pin?.teardropOutline(markStyle.pin) ?? mark.shape(pointScale: 1, markStyle: markStyle)?.stroked {
+        } else if let path = record.ink?.centreLine ?? mark.shape(pointScale: 1, markStyle: markStyle)?.stroked {
             let loops = switch mark.geometry {
             case .ellipse, .rectangle: true
             case .arrow, .text: false
@@ -61,8 +62,8 @@ extension LiveMarksLayer {
         light.add(fadeIn, forKey: "fade")
     }
 
-    /// When the first thinking light began, which every band and sheen counts from, how long one
-    /// takes to cross its mark, and how long the light takes to come and go at full motion.
+    /// When the first thinking light began, which every one counts from, how long one
+    /// takes to cross its mark or go round its pin, and how long the light takes to come and go at full motion.
     nonisolated static let thinkingEpoch = CACurrentMediaTime()
     nonisolated static let thinkingPeriod: CFTimeInterval = 1.15
     static let thinkingFade: CFTimeInterval = 0.2

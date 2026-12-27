@@ -11,7 +11,7 @@ struct SentPins: Equatable {
         case waiting
         /// The turn failed, was stopped or was lost sight of: no light, and they leave with the card.
         case ended
-        /// The rim closes and they fold back, starting at this `CACurrentMediaTime`.
+        /// The light spreads and they fold back, starting at this `CACurrentMediaTime`.
         case folding(from: TimeInterval)
 
         var isLit: Bool {

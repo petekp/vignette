@@ -46,6 +46,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | WindowRemoval | `WindowRemoval` | [annotation-run-effects](state-machines/annotation-run-effects.md) |
 | OutsideClick | `OutsideClick` | [annotation-run-effects](state-machines/annotation-run-effects.md) |
 | FocusReturn | `FocusReturn` | [annotation-run-effects](state-machines/annotation-run-effects.md) |
+| TypingKeeper | `TypingKeeper`, `TypingHold`, `TypingKeyTap` | [annotation-run-effects](state-machines/annotation-run-effects.md) |
 | TransitionLayer flights | `TransitionLayer` | [flights](state-machines/flights.md) |
 | TransitionLayer panel and press | `TransitionLayer` | [flights](state-machines/flights.md) |
 | FlightPress | `FlightPress` | [flights](state-machines/flights.md) |

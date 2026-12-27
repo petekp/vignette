@@ -69,7 +69,7 @@ extension PinHoverCard {
         Self.cut(glass, to: bounds.size, radius: radius, sharp: corner)
         CATransaction.commit()
         if let fillLook {
-            fill.wear(fillLook.tint, dome: fillLook.dome, radius: shown.start.height / 2, sharp: fillLook.sharp, frame: teardropView.bounds)
+            fill.wear(fillLook.tint, radius: shown.start.height / 2, sharp: fillLook.sharp, frame: teardropView.bounds)
         }
         if let rimColors {
             rim.wear(rimColors.color, deep: rimColors.deep, radius: radius, sharp: corner.map { PinGel.Corner(right: $0.right, bottom: $0.bottom) },

@@ -49,7 +49,7 @@ enum GelDrawable {
 }
 
 /// The clock every gel layer draws from: one display link, running while a layer moves. The light
-/// and the shimmer drift on the material's own time, which runs at `inkGelMotion` times the motion
+/// and the currents drift on the material's own time, which runs at `inkGelMotion` times the motion
 /// scale, so motion 0 holds them still, and slows to still once nothing stirs the ink (`InkRest`).
 /// Drifting ink redraws at about 30 frames a second; ink easing onto its shape, every frame.
 @MainActor

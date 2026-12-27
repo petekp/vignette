@@ -221,7 +221,8 @@ extension AnnotatorToolbar {
                 return
             }
             // The bar has no message field without a target, and the letters typed next would be lost.
-            let keepsForTyping = answer.asksForPick && target?.address == unsentPick && isWritingMessage
+            let unsentPickMayRun = answer.asksForPick && target?.address == unsentPick
+            let keepsForTyping = isWritingMessage && (unsentPickMayRun || list.isEmpty)
             let gone = answer.complete && !keepsForTyping && target.map { current in !list.contains { $0.id == current.id } } == true
             guard target == nil || gone, answer.decided else { return }
             target = answer.pick

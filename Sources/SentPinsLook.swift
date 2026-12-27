@@ -48,7 +48,6 @@ struct SentPinsLook: Equatable {
             look.melted[index].rect = CGRect(origin: placed(rect.origin), size: CGSize(width: rect.width * size, height: rect.height * size))
             look.melted[index].radius *= size
             look.melted[index].sharpRadius *= size
-            look.melted[index].dome *= size
         }
         if let count { look.count = Count(number: count.number, centre: placed(count.centre), opacity: count.opacity, size: count.size * size) }
         return look

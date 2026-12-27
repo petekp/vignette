@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The card a sent comment leaves the small Mac's screen as, in its bottom right corner, at the pins' half size: the
 /// browser window as it was sent, without the pin. It slides in as a new card does (`ThumbnailController.show`), the
-/// pin's copy flies to its top left corner (`SentPinsFlight`), the thinking light laps the pin there while the drawing
+/// pin's copy flies to its top left corner (`SentPinsFlight`), the thinking light goes round inside the pin there while the drawing
 /// changes, the pin folds back (`CommentFinish.foldBack`) as the work ends, and the card slides out. The pins are
 /// drawn by `SentPinsLayer`, as a real card's are, and every part is a function of the demo's time.
 @MainActor
@@ -18,7 +18,6 @@ final class InkDemoCard {
     private let page = CALayer()
     private let picture = CALayer()
     private let pins: SentPinsLayer
-    private let light = LivePinLight()
     private let scale: CGFloat
     /// The comment whose card is up: its number in the story and its loop, and its pins' flight.
     private var shown: (index: Int, loop: Int, flight: SentPinsFlight)?
@@ -30,7 +29,7 @@ final class InkDemoCard {
     init(scale: CGFloat, host: NSView?) {
         self.scale = scale
         pins = SentPinsLayer(scale: scale, host: host)
-        for part in [layer, card, window, titleBar, page, picture, pins.root, light.root] + buttons {
+        for part in [layer, card, window, titleBar, page, picture, pins.root] + buttons {
             part.anchorPoint = .zero
             part.actions = ["position": NSNull(), "bounds": NSNull(), "opacity": NSNull(), "contents": NSNull(), "hidden": NSNull()]
         }
@@ -48,8 +47,6 @@ final class InkDemoCard {
         card.addSublayer(window)
         layer.addSublayer(card)
         layer.addSublayer(pins.root)
-        // Inside the pins' layer, as on a real card, so the light fades with the pin.
-        pins.root.addSublayer(light.root)
         card.isHidden = true
     }
 
@@ -177,36 +174,36 @@ final class InkDemoCard {
         card.position = CGPoint(x: rest.minX + shift, y: rest.minY)
     }
 
-    /// The pin's copy on its way from the window, then the pin on the card with the thinking light round it, then its fold.
+    /// The pin's copy on its way from the window, then the pin on the card with the thinking light inside it, then its fold.
     private func showPins(_ flight: SentPinsFlight, at u: TimeInterval, times: InkDemoScript.Times, style: MarkStyle, reduceMotion: Bool) -> [PinGel] {
-        let own = flight.pins.map(\.number), teardrop = flight.teardrop, length = flight.length
+        let own = flight.pins.map(\.number), length = flight.length
         // Before it leaves, the copy is drawn all but clear, so its gels are made while the pin on the window still shows.
         if u < times.takeOff {
-            light.root.opacity = 0
+            pins.light?.show(nil)
             pins.root.opacity = 0.001
             _ = pins.makeSpare()
             return pins.place(flight.look(at: 0), own: own, markStyle: style, moving: true)
         }
         let flown = reduceMotion ? length : u - times.takeOff
         if flown < length {
-            light.root.opacity = 0
+            pins.light?.show(nil)
             pins.root.opacity = 1
             return pins.place(flight.look(at: flown), own: own, markStyle: style, moving: true)
         }
         let landed = times.takeOff + (reduceMotion ? 0 : length)
         let still = reduceMotion
-        var thinking = LivePinLight.thinking(at: u - landed, on: teardrop, style: style.pin, still: still)
+        var thinking = LivePinLight.thinking(at: u - landed, still: still)
         thinking.brightness *= CommentFinish.faded(u - landed, over: LiveMarksLayer.thinkingFade)
         guard u >= times.done else {
             pins.root.opacity = 1
-            light.show(thinking, on: teardrop, size: 1, style: style.pin, scale: scale)
+            pins.lit().show(thinking)
             _ = pins.makeSpare()
             return pins.place(flight.look(), own: own, markStyle: style, moving: false)
         }
-        var start = LivePinLight.thinking(at: times.done - landed, on: teardrop, style: style.pin, still: still)
+        var start = LivePinLight.thinking(at: times.done - landed, still: still)
         start.brightness *= CommentFinish.faded(times.done - landed, over: LiveMarksLayer.thinkingFade)
         let look = CommentFinish.foldBack.look(at: u - times.done, from: .init(light: start, bloom: InkDemoScript.bloom), still: still)
-        light.show(look.light, on: teardrop, size: look.size, style: style.pin, scale: scale)
+        pins.lit().show(look.light)
         pins.root.opacity = Float(look.opacity)
         guard look.size > 0.01, look.opacity > 0 else {
             pins.root.opacity = 0
@@ -242,7 +239,7 @@ final class InkDemoCard {
         card.isHidden = true
         picture.contents = nil
         pins.root.opacity = 0
-        light.root.opacity = 0
+        pins.light?.show(nil)
         CATransaction.commit()
     }
 }

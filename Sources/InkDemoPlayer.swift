@@ -313,7 +313,6 @@ final class InkDemoPlayer: ObservableObject {
         style.pin.rimWidth *= k
         style.pin.shadowRadius *= k
         style.pin.shadowOffset *= k
-        style.pin.gelRod *= k
         style.pin.gelHandle *= k
         style.pin.gelHandleCore *= k
         style.pin.gelHandleRounding *= k

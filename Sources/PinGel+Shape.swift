@@ -13,20 +13,14 @@ extension PinGel {
     struct Shape: Equatable {
         var rect: CGRect
         var radius: CGFloat
-        /// The corner drawn square, as a teardrop's tip is.
+        /// The corner that comes to a point, as a teardrop's tip does, and how round it is all the same.
         var sharp: Corner?
-        /// How round `sharp` is all the same, as a tip is while it turns from one corner to another.
         var sharpRadius: CGFloat = 0
+        /// How round every corner of a body with no `sharp` one looks, when that is less than `radius`, which its light goes by.
+        var rounding: CGFloat?
         /// The rod's width along the box's edge, or nil for the box itself.
         var rod: CGFloat?
-        /// The radius of the dome on the box's top, in pt; a rod has none.
-        var dome: CGFloat = 0
         var tint: Tint
-        /// Whether a `bordered` layer's border runs round it. A selected pin's ring and teardrop have
-        /// none, since theirs would fill the gap between them.
-        var bordered = true
-        /// How far, 0 to 1, a deep gel hides the little it lets through of what is behind it, such as another pin's number.
-        var solid: CGFloat = 0
         /// How it melts into the shapes before it, in a gel whose shapes are one body, in the first one's colour.
         var melt: Melt?
         /// A pin on its way, which `rect` holds the round head of, and `sharp` says nothing about.
@@ -67,15 +61,18 @@ extension PinGel {
             return rect.insetBy(dx: -past, dy: -past)
         }
 
-        static func body(of teardrop: PinTeardrop, dome: CGFloat, tint: Tint) -> Shape {
-            let square = teardrop.square
+        static func body(of teardrop: PinTeardrop, tint: Tint) -> Shape {
+            let square = teardrop.square, radius = min(square.width, square.height) / 2
             let tip = Corner(right: teardrop.tip.x > square.midX, bottom: teardrop.tip.y > square.midY)
-            return Shape(rect: square, radius: min(square.width, square.height) / 2, sharp: tip, rod: nil, dome: dome, tint: tint)
+            return Shape(rect: square, radius: radius, sharp: tip, sharpRadius: Self.tip(of: radius), tint: tint)
         }
 
-        /// A rod `width` wide centred on `rect`'s edge, square at its inner corners.
+        /// How round the tip of a teardrop `radius` round is: `GelLook.tip`, or less on a smaller one, as on a pin that blooms.
+        static func tip(of radius: CGFloat) -> CGFloat { min(GelLook.tip, radius * 0.12) }
+
+        /// A rod `width` wide centred on `rect`'s edge.
         static func outline(_ rect: CGRect, width: CGFloat, tint: Tint) -> Shape {
-            Shape(rect: rect, radius: 0, sharp: nil, rod: width, tint: tint)
+            Shape(rect: rect, radius: max(GelLook.outlineCorner, width / 2), rod: width, tint: tint)
         }
 
         func offsetBy(dx: CGFloat, dy: CGFloat) -> Shape {

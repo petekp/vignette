@@ -22,21 +22,21 @@ struct PinShading {
         shadowOpacity = Float(min(1, max(0, style.shadowOpacity * markStyle.shadowOpacity)))
     }
 
-    /// The colour of a pin `maker` made: the person's live ink ice, or the agent's brand, and grey once resolved.
+    /// The colour of a pin `maker` made: live ink's blue for the person, or the agent's brand, and grey once resolved.
     static func color(of maker: PinMaker, resolved: Bool = false, markStyle: MarkStyle) -> SRGB {
         if resolved { return markStyle.pin.resolvedColor }
         guard case .agent(let name) = maker else { return markStyle.pin.personColor }
         return Agent.brandColors[name] ?? markStyle.agentColor
     }
 
-    /// The colour a pin's gel wears over light content when it is not `ui.pinGelDeep` of `color(of:)`:
+    /// The colour a pin's gel turns toward over light content when it is not `GelLook.deepShare` of `color(of:)`:
     /// live ink's deep blue on an open pin the person made.
     static func deepColor(of maker: PinMaker, resolved: Bool = false, markStyle: MarkStyle) -> SRGB? {
         resolved || maker.isAgent ? nil : markStyle.pin.personDeepColor
     }
 
-    /// The colour a selected pin's ring wears over light content: live ink's ice (`ui.inkGelLight`) round an open pin
-    /// the person made, whose gel is live ink's deep blue there, and `ui.pinGelRingDeepColor` round any other.
+    /// The colour a selected pin's ring wears where white does not stand out: live ink's blue (`ui.inkGelLight`) round an
+    /// open pin the person made, and `ui.pinGelRingDeepColor` round any other.
     static func ringDeepColor(of maker: PinMaker, resolved: Bool = false, markStyle: MarkStyle) -> SRGB {
         resolved || maker.isAgent ? markStyle.pin.gelRingDeepColor : markStyle.pin.personColor
     }

@@ -1,11 +1,11 @@
 import AppKit
 
-/// A rim of gel round a pin's hover card, in the pin's colour, deep in light mode:
+/// A rim of gel round a pin's hover card, in the pin's colour, its edge dark in light mode:
 /// a rod `ui.pinGelRim` wide along the inside of the card's edge, its corners `radius` round but the
 /// one `sharp` names.
 @MainActor
 final class PinGelRim: NSView {
-    private let gel = PinGel(scale: 2, name: "hover card rim", bordered: false)
+    private let gel = PinGel(scale: 2, name: "hover card rim")
     private var wearing: (color: SRGB, deep: SRGB?, radius: CGFloat, sharp: PinGel.Corner?)?
 
     override var isFlipped: Bool { true }
@@ -56,7 +56,7 @@ final class PinGelRim: NSView {
         guard let wearing, bounds.width > 0, bounds.height > 0 else { return }
         let width = Settings.shared.data.ui.pinGelRim
         let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let tint = PinGel.Tint(color: wearing.color, deepness: dark ? 0 : 1, deep: wearing.deep)
+        let tint = PinGel.Tint(color: wearing.color, ground: dark ? 0 : 0.5, deep: wearing.deep)
         let rect = bounds.insetBy(dx: width / 2, dy: width / 2)
         gel.show([PinGel.Shape(rect: rect, radius: max(wearing.radius - width / 2, 0), sharp: wearing.sharp, rod: width, tint: tint)], drifting: false, moving: true)
     }

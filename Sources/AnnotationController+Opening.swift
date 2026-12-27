@@ -38,6 +38,7 @@ extension AnnotationController {
         editorUntouched = true
         windowUp = false
         win.alphaValue = 0
+        TypingKeeper.shared.start()
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         open(shot, pixels: pixels, opening: opening, started: started)
