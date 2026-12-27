@@ -107,11 +107,15 @@ final class LiveWindows {
     func target(under point: CGPoint) -> Target? { Self.window(under: point) }
 
     /// The window `id`, while it has marks or is on screen.
-    func target(id: CGWindowID) -> Target? {
-        if let window = windows[id] { return Target(id: id, pid: window.pid, app: window.app, frame: window.frame) }
-        guard let info = WindowList.describe([id]).first, info[kCGWindowIsOnscreen as String] as? Bool ?? false,
-              let pid = info[kCGWindowOwnerPID as String] as? pid_t, let frame = WindowList.bounds(info) else { return nil }
-        return Target(id: id, pid: pid, app: info[kCGWindowOwnerName as String] as? String, frame: frame)
+    func target(id: CGWindowID) -> Target? { existing(id: id).flatMap { windows[id] != nil || $0.onScreen ? $0 : nil } }
+
+    /// The window `id` until it closes, out of sight too.
+    func existing(id: CGWindowID) -> Target? {
+        if let window = windows[id] { return Target(id: id, pid: window.pid, app: window.app, frame: window.frame, onScreen: window.onScreen) }
+        guard let info = WindowList.describe([id]).first, let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+              let frame = WindowList.bounds(info) else { return nil }
+        return Target(id: id, pid: pid, app: info[kCGWindowOwnerName as String] as? String, frame: frame,
+                      onScreen: info[kCGWindowIsOnscreen as String] as? Bool ?? false)
     }
 
     /// Puts `mark`, in global top-left points, on `target`, at its offset from the window's top-left.
@@ -332,7 +336,8 @@ final class LiveWindows {
         // Vignette's own window moves its child with it.
         if host == nil { watch(window) }
         window.overlay.place(over: target.frame, extent: target.frame)
-        orderAbove(window)
+        window.onScreen = target.onScreen
+        if window.onScreen { orderAbove(window) }
         return window
     }
 

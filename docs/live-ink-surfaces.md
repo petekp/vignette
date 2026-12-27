@@ -101,6 +101,9 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   surface does. Taken off the surface in the turn that drew it on the overlay, the pin was missing for a
   frame in 27 of 32 releases on a window with no mark, and in 5 of 18 on one with pins (filmed at 60 Hz,
   2026-12-25). So the surface keeps its drawing, and the overlay draws its own at an opacity too low to see.
+  Several pins drawn for the first time in one refresh miss a frame, so `HeldPins` draws one a refresh, in number
+  order, and each pin's hand-off waits for its own. Pins that Don't send puts back come the same way, under their copies.
+  Pins that stay on the screen when their window closes have no copy to wait under, so they are drawn at once.
   Six refreshes later, one commit shows the overlay's and the next takes the surface's away. The order means a
   frame that falls between the two shows the pin twice, with its outline's edges up to a quarter
   stronger, rather than not at all. The surface's drawing goes under the pointer field at the release,

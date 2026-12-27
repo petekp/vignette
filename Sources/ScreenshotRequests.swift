@@ -116,13 +116,6 @@ final class ScreenshotRequests {
         return reply.destination == nil || reply.publishedURL == url.standardizedFileURL
     }
 
-    /// Whether a new file in the watch folder is an ordinary capture. A managed reply never is: it
-    /// is presented once by its own import, and a late watcher event for it must not copy it to
-    /// the clipboard or open the editor.
-    func isCapture(_ url: URL) -> Bool {
-        ReplyProtocol.replyID(fromFileName: url.lastPathComponent) == nil
-    }
-
     /// A file left the watch folder. A send of it in its grace is cancelled, since deleting the
     /// card is a way of not sending it. A deleted published reply stays deleted: publication happened,
     /// and the recovery copy is not used to put the file back.
@@ -730,6 +723,7 @@ final class ScreenshotRequests {
             cancelled.stage = .cancelled
             cancelled.errorCode = "request-cleared"
             replies[reply.id] = cancelled
+            if reply.stage != .cancelled, let request = requests[id] { callbacks.replyCancelled(request) }
             if publicationReady, cancelled.needsOutputCleanup == true, let url = cancelled.outputURL {
                 do {
                     try FileManager.default.removeItem(at: url)

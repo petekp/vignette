@@ -10,7 +10,8 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   Copy to Clipboard and Instant Draw leave it alone, as they leave an `add`, and the card shows the
   send as a send from the editor does. Once the request is stored, the card slides into the corner
   as a new screenshot's card does, with the drawing on it from its first frame
-  (`ThumbnailController.show(_:drawing:)`), and the pins on the window go. It does not fly from
+  (`ThumbnailController.show(_:drawing:)`), and the pins fly from the window to its corner
+  (`docs/live-ink-sent-pins.md`). The card itself does not fly from
   the window: a flight from a whole window moves most of the screen at once, which disorients.
   A send refused before the request is stored
   takes the file back, and the pins stay, with the reason beside them.
@@ -39,6 +40,12 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   pure value, `NoteCardGroups`, holds every wait and groups the notes that end in one reading on one
   window. `NoteCardWait` decides each note, in any order of its reply, its turn's end and its
   delivery.
+- When a turn ends before its work is done, the note card says so instead of Done, offers Show session,
+  and Vignette does not look at the window again. A Claude Code turn an API error ended leaves a
+  `failed` file beside `turn` (the plugin's StopFailure hook, `turn.sh`), and one the person stopped
+  ends its transcript with Claude Code's interrupt marker. A Codex turn that was stopped ends in the
+  rollout with `turn_aborted`, and one an error ended with a `task_complete` that has an `error`. A
+  plugin from before the `failed` file reads as a turn that finished. Antigravity reports neither.
 - A session's answer with `scripts/reply --answer`, words and marks (`LiveAnswer`, in the reply's
   bundle), becomes the note's result card
   (`LiveNoteCards.answer`): the window captured afresh, since the session has usually changed what it

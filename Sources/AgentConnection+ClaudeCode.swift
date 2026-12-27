@@ -45,7 +45,8 @@ struct ClaudeCodeConnection: AgentConnection {
     /// holding it: `waiting` while a request is still in it, since the monitor hands requests over
     /// only between turns; otherwise the `turn` file the plugin's hooks write, `busy` from a prompt to
     /// the end of the turn and `idle` after it. A busy turn is `awaitingPerson` while the `asking`
-    /// file is there. It reads files, so it never runs on the main thread.
+    /// file is there, and an idle one was cut short by an error while the `failed` file is. It reads
+    /// files, so it never runs on the main thread.
     func turn(of destination: AgentDestination) -> SessionTurn? {
         guard case .claudeSession(let session) = destination.address else { return nil }
         return (destination.inbox == nil ? liveInbox(holding: session) : listedInbox(of: destination)).flatMap(Self.turn(of:))
@@ -67,9 +68,10 @@ struct ClaudeCodeConnection: AgentConnection {
         if names.contains(where: { $0.hasSuffix(".line") }) { return .waiting }
         switch turn.trimmingCharacters(in: .whitespacesAndNewlines) {
         case "busy":
-            if Self.interrupted(inbox) { return .idle }
+            if Self.interrupted(inbox) { return .cutShort(.interrupted) }
             return FileManager.default.fileExists(atPath: inbox.folder.appendingPathComponent("asking").path) ? .awaitingPerson : .busy
-        case "idle": return .idle
+        case "idle":
+            return FileManager.default.fileExists(atPath: inbox.folder.appendingPathComponent("failed").path) ? .cutShort(.failed) : .idle
         default: return nil
         }
     }

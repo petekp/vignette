@@ -88,4 +88,17 @@ final class ScreenshotRequestsClearingTests: XCTestCase {
         requests.prune(now: Date().addingTimeInterval(ScreenshotRequests.clearedKept + 60))
         XCTAssertFalse(FileManager.default.fileExists(atPath: ReplyProtocol.requestDirectory(root: root, requestID: record.id).path))
     }
+
+    func testAClearSaysThatAReplyWithNoCardYetGetsNone() throws {
+        var cancelled: [String] = []
+        requests.callbacks.replyCancelled = { cancelled.append($0.id) }
+        requests.callbacks.presentLive = { _, _, _ in }
+        let record = try makeRequest()
+        try requests.receiveReply(envelope: stageAnswer(to: record))
+        XCTAssertTrue(requests.hasReply(to: record.id))
+        requests.run(clear: record.id)
+        XCTAssertFalse(requests.hasReply(to: record.id))
+        requests.run(clear: record.id)
+        XCTAssertEqual(cancelled, [record.id])
+    }
 }

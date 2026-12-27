@@ -151,9 +151,9 @@ Started by `placePin` for an area the drag drew, and by `pinOverMenus`. Only the
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| none | `handOff` | handing off | the surface keeps its level, its drawing goes under the pointer field; the overlay's is `allButClear` |
+| none | `handOff` | handing off | the surface keeps its level, its drawing goes under the pointer field; the overlay's is `allButClear`, and `HeldPins` draws it, one pin a refresh in number order |
 | handing off | a refresh | handing off | the surface's drawing moves with the window |
-| handing off | the sixth refresh, or the pin shows no more (window away, set aside) | none | the overlay's drawing shown and flushed, then the surface's taken off; `closeEmpty` |
+| handing off | the sixth refresh after its overlay's drawing is due, or the pin shows no more (window away, set aside) | none | the overlay's drawing shown and flushed, then the surface's taken off; `closeEmpty` |
 | handing off | the pin is on no window (Esc, clear), or live ink turns off | none | the surface's drawing fades out |
 | handing off | its window closed and the pin stays (`keepOnScreen`) | none | the surface takes its drawing back |
 

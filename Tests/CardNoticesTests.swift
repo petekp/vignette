@@ -126,6 +126,7 @@ final class CardNoticesTests: XCTestCase {
         XCTAssertEqual(post(&notices, .notCopied(reason: "Why."))?.hold, hold * 3)
         XCTAssertEqual(post(&notices, .notSaved(reason: "Why."))?.hold, hold * 3)
         XCTAssertEqual(post(&notices, .replyFailed(request: "r", client: .claude, reason: "Why."))?.hold, hold * 3)
+        XCTAssertEqual(post(&notices, .cutShort(request: "r", client: .claude, sessionTitle: "vignette", .failed))?.hold, hold * 3)
         let expected: [SendNotice.State: TimeInterval] = [.sent: hold, .queued: hold * 3, .uncertain: hold * 3, .failed: hold * 3]
         for (state, time) in expected {
             let start = post(&notices, sending("s"))

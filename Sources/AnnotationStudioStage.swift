@@ -128,7 +128,7 @@ final class AnnotationStudioStage: NSView {
     private func look(of scene: Scene, pin: LivePin, at time: Double, of life: AnnotationStudioLife, ui: UITweaks) -> CommentPinLook {
         let still = Self.isStill(scene), done = life.start(of: .done), thinking = life.start(of: .thinking)
         func light(at time: Double) -> CommentPinLook.Light {
-            LivePinLight.thinking(at: time - thinking, on: pin, style: ui.markStyle.pin, still: still)
+            LivePinLight.thinking(at: time - thinking, on: pin.teardrop(ui.markStyle.pin), style: ui.markStyle.pin, still: still)
         }
         guard time < done else {
             let start = CommentFinish.Start(light: light(at: done), bloom: ui.pinBloomDuration)

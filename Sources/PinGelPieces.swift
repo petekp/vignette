@@ -46,8 +46,9 @@ final class PinGelPieces {
         var near: SIMD2<UInt32>
     }
 
-    /// The most pieces that get a layer each. Every layer adds to the commit that shows a drawing.
-    private static let mostLayers = 12
+    /// The most pieces that get a layer each, unless the gel asks for more. Every layer adds to the commit that shows a drawing.
+    nonisolated static let mostLayers = 12
+    private let mostLayers: Int
     /// The longest a sheet's packed pieces may be, px. A sheet makes at most half as much room again, and the GPU
     /// of every Mac takes a texture of 16,384.
     private static let longestSide: CGFloat = 8192
@@ -55,13 +56,19 @@ final class PinGelPieces {
     /// A rounded box as the shader takes it (`GelBox` in InkGelPieces.metal), in px.
     struct Box {
         var centre: SIMD2<Float>, extent: SIMD2<Float>
-        /// Its corners' radius, its tint's code, and a rod's half width or a dome's radius negated.
+        /// Its corners' radius, its tint's code, and a rod's half width or a dome's radius negated,
+        /// and how round its sharp corner is.
         var look: SIMD4<Float>
         /// The pixels its light reaches: `outer` but not `hole`, each its left, top, right and bottom.
         var outer: SIMD4<Float>, hole: SIMD4<Float>
+        /// How it melts into the boxes before it (`GelBox.melt`).
+        var melt: SIMD4<Float> = .zero
+        /// A drop's stretch, the light on its way over it, and how it leans (`GelBox`).
+        var stretch: SIMD4<Float> = .zero, ripple: SIMD4<Float> = .zero, leans: SIMD4<Float> = .zero
     }
 
-    init() {
+    init(mostLayers: Int) {
+        self.mostLayers = mostLayers
         layer.anchorPoint = .zero
         // The pieces never overlap, so fading each is fading them all, with no picture of the group.
         layer.allowsGroupOpacity = false
@@ -80,7 +87,7 @@ final class PinGelPieces {
             (max(2 * CGFloat($0.look.z), pin.gelRod * scale, pin.gelHandle * scale) + 2 * (PinGel.lightMargin * scale + CGFloat($0.look.x))).rounded(.up) + 2
         }.max()
         let places = Self.places(boxes, within: clip)
-        if let packed = Self.pack(places, band: band) {
+        if let packed = pack(places, band: band) {
             pieces = packed.pieces
             if let band {
                 // Two bands on each sheet, and room for an outline that a bloom still widens. A drag lengthens the
@@ -130,7 +137,7 @@ final class PinGelPieces {
 
     /// Packs `places` into the two sheets, with the room each takes, the stacked ones first. Nil when there are
     /// too many for a layer each or a sheet would be too long. `band` is the width of the widest area's band.
-    private static func pack(_ places: [CGRect], band: CGFloat?) -> (pieces: [Piece], stacked: CGSize, standing: CGSize)? {
+    private func pack(_ places: [CGRect], band: CGFloat?) -> (pieces: [Piece], stacked: CGSize, standing: CGSize)? {
         guard places.count <= mostLayers else { return nil }
         var heights = CGSize.zero, widths = CGSize.zero
         let pieces = places.map { place in
@@ -144,7 +151,7 @@ final class PinGelPieces {
             defer { heights = CGSize(width: max(heights.width, place.width + 2), height: heights.height + place.height + 2) }
             return Piece(place: place, onSheet: CGPoint(x: 1, y: heights.height + 1), stands: false)
         }.sorted { !$0.stands && $1.stands }
-        guard max(heights.height, widths.width) <= longestSide else { return nil }
+        guard max(heights.height, widths.width) <= Self.longestSide else { return nil }
         return (pieces, heights, widths)
     }
 

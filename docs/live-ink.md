@@ -55,6 +55,7 @@ Live ink's rules are one file per topic. Read the ones for the part you change:
 - `docs/live-ink-note.md`: the comment field on a pin: where it hangs, its target, how it is sent, and speaking into it.
 - `docs/live-ink-typing.md`: typing in the field while the chord is held, and the tap on the keys that allows it.
 - `docs/live-ink-sessions.md`: a note sent to an agent session: its card, its turn, the session's answer and the result card.
+- `docs/live-ink-sent-pins.md`: a sent note's pins: their flight to its card, their wait there, how they leave, and Don't send.
 - `docs/live-ink-asks.md`: asks to the responder, what an ask sends, Vignette's own words about an ask, and the debug commands and `[state]` keys for asks.
 - `docs/live-ink-answers.md`: how an answer is read, streamed in and drawn, and how its focus mark pulls the eye.
 

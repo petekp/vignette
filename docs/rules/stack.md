@@ -50,6 +50,10 @@
   placement refuse (`ThumbnailController.stripFrame` and `StackView.stripPlacement`), never
   `showsStrip`, which sizes the panel, because the panel's window is not resized while a card is in
   the annotator.
+- A sent note's pins hang over their card's corner (`docs/live-ink-sent-pins.md`), so the panel has
+  `StackLayout.pinRoom` more room at its top and left. While a card has pins, the column's top fades only as far as
+  older cards run past it (`StackView.topFade`). A press on a pin goes to what is under it, the card or another app
+  (`SentPinsLayer.root`).
 - A deleted card's picture peels off while a gap holds its place, so the drawn column is
   `StackModel.slots`, not `StackModel.cards`. `docs/rules/peel.md` has its rules.
 - The column reaching back past its first `recentCount` to older screenshots, and building only

@@ -206,6 +206,15 @@ struct CardView: View, Equatable {
                 agentBand.transition(.opacity)
             }
         }
+        // Over the notice, whose dark layer would cover them. They stand aside for the controls under them.
+        .overlay {
+            if let pins = state.sentPins, inSlot {
+                SentPinsCorner(pins: pins, markStyle: ui.markStyle)
+                    .opacity(state.hidesPins ? 0 : 1)
+                    .animation(Anim.spring(ui.hoverRevealDuration), value: state.hidesPins)
+                    .transition(.opacity)
+            }
+        }
         // What is drawn over the card comes in as the card lands and goes as it leaves: the flight
         // carries only the image and its border.
         .landing(inSlot, landing, leaving: leaving)

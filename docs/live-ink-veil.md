@@ -19,7 +19,8 @@ live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
 - It lifts at the first letter typed or composed, or the first word heard, since the page must be readable while the person
   writes. It also lifts when the field closes, goes to another pin or is sent, when one of the boxes
   it leaves clear goes, when the window of one moves, resizes, minimises or leaves the screen, and on another Space. An answer's first words, or why an ask
-  failed, lift it, since a reply may be on a window whose overlay is under it. Words that stream in later and the stops of a tour do not
+  failed, lift it, since a reply may be on a window whose overlay is under it. Don't send lifts it as the pins fly home, since it is
+  for a newer box and would dim them. Words that stream in later and the stops of a tour do not
   (`LiveVeil.answerCame`). A letter typed or composed in an answer's Reply lifts it too. Letting go of the chord with the field
   empty leaves it up. It does not come back for the pin it lifted from.
 - It lifts when another app comes to the front with the field still empty, by a click, Command-Tab or the Dock
