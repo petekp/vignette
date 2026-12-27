@@ -58,7 +58,7 @@ final class MarkLayers {
     /// The teardrops of the last `show`, its lone pins' and its clusters', in px, for the gel.
     var pinBodies: [PinBody] = []
     private(set) var markStyle: MarkStyle?
-    /// The picture's brightness, in image px, which decides whether the gel takes its deep edge.
+    /// The picture's brightness, in image px, which the gel's edge follows.
     var backdrop: LivePacket.Luminance?
     /// A flight's, while its pins turn to the edges a new `backdrop` gives them.
     var edgeTurn: EdgeTurn?

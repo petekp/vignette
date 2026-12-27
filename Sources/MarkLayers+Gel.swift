@@ -70,7 +70,7 @@ extension MarkLayers {
     /// one already or wants none.
     func makeGel() -> PinGel? {
         guard drawsPins, pinGrowth != nil, gel == nil, !pinBodies.isEmpty else { return nil }
-        let gel = PinGel(scale: contentsScale, name: "flight", bordered: true)
+        let gel = PinGel(scale: contentsScale, name: "flight")
         gel.host = host
         gel.opacity = 0
         self.gel = gel
@@ -84,7 +84,7 @@ extension MarkLayers {
     static func bodyOpacity(gelShare share: CGFloat) -> CGFloat { min(max((1 - share) * 2, 0), 1) }
 
     /// Draws the pins' bodies in gel, `growth` times their drawn size about their tips, `share` of the
-    /// way to the editor. Each takes the deep edge the editor gives it, judged at the editor's size.
+    /// way to the editor. Each takes the edge the editor gives it, judged at the editor's size.
     func showGel(growth: CGFloat, share: CGFloat) {
         guard let gel, let markStyle, let pinGrowth else { return }
         let editor = pinGrowth.to.editor ? pinGrowth.to : pinGrowth.from
@@ -97,24 +97,23 @@ extension MarkLayers {
         CATransaction.commit()
         guard share > 0 else { return }
         let atEditor = pinGrowth.growth(atZoom: editor.zoom, pointScale: drawing?.pointScale ?? 1)
-        let style = markStyle.pin
         if let zoom { edgeTurn?.advance(to: pinGrowth.progress(atZoom: zoom)) }
         let shapes = pinBodies.map { body in
             let tip = body.teardrop.tip
             let square = body.teardrop.square.applying(Self.scaling(about: tip, by: atEditor))
-            let strips = body.area.map { PinGel.Tint.strips(along: $0, width: style.gelRod / editor.zoom) } ?? []
+            let strips = body.area.map { PinGel.Tint.strips(along: $0, width: GelLook.outline / editor.zoom) } ?? []
             func judged(_ backdrop: LivePacket.Luminance?) -> PinGel.Tint {
                 .pin(body.maker, resolved: body.resolved, over: square, along: strips, backdrop: backdrop, markStyle: markStyle)
             }
             var tint = judged(backdrop)
             if let edgeTurn, edgeTurn.done < 1 {
-                let before = judged(edgeTurn.from).deepness
-                tint.deepness = before + (tint.deepness - before) * edgeTurn.done
+                let before = judged(edgeTurn.from).ground
+                tint.ground = before + (tint.ground - before) * edgeTurn.done
             }
-            var shape = PinGel.Shape.body(of: body.teardrop, dome: 0, tint: tint)
+            var shape = PinGel.Shape.body(of: body.teardrop, tint: tint)
             shape.rect = shape.rect.applying(Self.scaling(about: tip, by: growth).concatenating(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)))
             shape.radius = min(shape.rect.width, shape.rect.height) / 2
-            shape.dome = shape.rect.height / 2 * style.gelDome
+            shape.sharpRadius = PinGel.Shape.tip(of: shape.radius)
             return shape
         }
         gel.show(shapes, drifting: false, within: pixels.bounds.applying(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)), moving: true)

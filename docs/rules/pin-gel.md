@@ -7,15 +7,21 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   each shape carrying its own colour, so many pins cost two drawings a frame, in one command buffer (`PinGel.draw`). The lower holds the areas'
   outlines and handles, the upper every teardrop, cluster, ring and the comment offer. A rod passes
   under a teardrop and ends at the outer edge of any ring (`EditorPins.hideUnderRings`). What it wears is drawn over it (`PinLayer` without its body) and casts
-  `ui.pinGelFaceShadow`. Its top has a `ui.pinGelBevel` bevel, and the pointer's light glints only there, so a
-  glint never crosses the number. The pin's edge is
-  `ui.pinGelEdge` opaque over dark content, where live ink's translucent edge left the pin soft and
-  let the content show through. Over light content its edge turns to its own colour at
-  `ui.pinGelDeep`, chosen from the picture's brightness under it (`EditorPins.backdrop`). A person's
-  pin turns from live ink's ice to live ink's deep blue, `ui.inkGelDeep`, instead, chosen the way live
-  ink chooses (`InkContrast`), and so does its hover card's rim in light mode (`PinShading.deepColor`).
-  A pin's edge changes only when the other one stands out more by `ui.pinGelDeepMargin`
-  (`EditorPins.shownTints`), and it fades (`PinEdgeFades`). Live ink's own choices have no margin: its
+  `ui.pinGelFaceShadow`. The light keeps off the number (`GelLook.calm`).
+- The look is Moonrise: `GelLook.moonrise`, whose values `InkGelLight.h` reads in the same order, so a value
+  added to one goes in the other. Six knobs, `ui.gelPlump` to `ui.gelQuiet`, each move several of its values
+  from -1 to 1, and at 0 it is Moonrise as it ships (`GelKnob`). They turn pins, outlines and live ink's
+  lines together. They are in the tweak panel and over the Comments Lab's stage (`PinCommentsLabKnobs`).
+- The shader lights a body from its swell, 1 in the middle and 0 at the edge. The swell has no step in slope
+  anywhere, which is what keeps a crease or a bevel's line off the gel. So a new shape gives a swell and how
+  it grows, never a distance with a ridge in it.
+- A pin's edge follows what it lies on (`InkContrast.ground`): a pale rim over dark content, a dark band over
+  content between, and less of that band over white, where the body stands out by itself. It is judged from the
+  picture's brightness under the pin (`EditorPins.backdrop`). On content between, an outline or a line takes a
+  narrower band along both its edges, as strong as a pin's, so a blue line on blue can be read. Over light content a person's pin turns
+  `GelLook.deepOnLight` of the way to live ink's deep blue, `ui.inkGelDeep` (`PinShading.deepColor`).
+  What a pin is judged to lie on holds within `ui.pinGelDeepMargin` of contrast ratio
+  (`EditorPins.shownTints`), and a change fades (`PinEdgeFades`). Live ink's own choices have no margin: its
   lamp eases between the two colours, and a line's colour follows the share of it over each. New shapes draw at once, in the
   transaction that moves the picture, so a zoom's step and its outline reach the screen together.
   Between those, the gel draws on live ink's clock (`InkClock`), so it is lit from the pointer, and drifts
@@ -25,16 +31,18 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   of each of its refreshes (`Tween.Ticks.inkClock`), so a step always draws the gel before the clock looks at
   it. A hover card's spring and the pins' blooms
   tick on the clock too: on their own, a leaving card's rim showed its old picture at its new place.
-  A move that no spring steps, such as a pan or a zoom at motion 0, does not get this order: its first step after `PinGel.clockHold` of stillness can still meet a clock draw in the same refresh. An area's outline is a gel rod `ui.pinGelRod` wide in its pin's colour, under its
+  A move that no spring steps, such as a pan or a zoom at motion 0, does not get this order: its first step after `PinGel.clockHold` of stillness can still meet a clock draw in the same refresh. An area's outline is a gel rod `GelLook.outline` wide in its pin's colour, under its
   pin's teardrop, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
   selected, being placed or open (`EditorCore.outlinedPins`), or its card shows.
   A lone selected area pin's corner handles are squares of its gel, `ui.pinGelHandle` wide and
   joined to the rod, with a square of `ui.pinGelHandleCoreColor`, white as it ships, `ui.pinGelHandleCore` wide in the middle, so they still read
   as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The tip's corner has no
   square, and a press there resizes the area (`target(at:)`). A selected pin has a ring of
-  neutral gel `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop, white over dark content.
-  Over light content it is live ink's ice, `ui.inkGelLight`, round an open pin the person made, and graphite round an agent's or a resolved pin (`ui.pinGelRingColor`,
-  `ui.pinGelRingDeepColor`, `PinShading.ringDeepColor`), so it stands apart from every pin's colour on both. Graphite would blend with the person's deep blue (1.18:1), and the ice stands out from it (3.7:1).
+  neutral gel `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop. A pin whose area shows corner
+  handles has none, since the handles already say it is selected. The ring is white where white has 3:1 against
+  the picture under it. Elsewhere it is live ink's ice, `ui.inkGelLight`, round an open pin the person made, or
+  live ink's deep blue where the ice has less than 3:1, and graphite round an agent's or a resolved pin
+  (`PinGel.Tint.ring`, `PinShading.ringDeepColor`).
   The editor's blue selection outline would not stand apart from the person's blue pin. The pin being placed and the open one keep their gel drifting (`EditorCore.activePins`)
   at the motion setting, so Reduce Motion stills it. The hover card has a gel rim `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover
   has none. Cards, Copy, Send and Stitch keep the flat pin.
@@ -53,16 +61,12 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   (`LivePinLayer.readyToFold`). Five pins that folded together made 11 in one step.
   Measured on an M2 at 2x on 2026-12-25, main thread and GPU time in tests with no display, against one
   Metal layer a gel: an area of 1500 x 1000 pt keeps 8 MB where it kept 104, and 50 areas 84 where they
-  kept 166. The GPU works longer, since it computes each pixel's distance to the shapes round it instead
-  of reading it from a picture: 4.0 ms at the 99th percentile for 50 areas where it took 2.5, 1.4 for 99
-  points where it took 1.0. Of the steps of a zoom or a pan, 2 to 5% took over 8.3 ms, where 21 to 33% did.
-  `InkGelLight.h` holds the light pins and live ink's lines share, so a change to that look belongs there.
+  kept 166. The GPU computes each pixel's distance to the shapes round it instead of reading it from a picture.
+  Measured on an M2 at 2x on 2026-12-27, three runs of 300 zoom steps with no display, at the 99th
+  percentile: 4.6 ms of GPU time for 50 areas and 1.6 for 99 points. The main thread took 4.0 and 4.9 ms at
+  the median. GPU and main thread together took over 8.3 ms in 2 to 5% of the steps with 50 areas, and in
+  none with 99 points.
+  A pin that waits is drawn twice, the second time as its thinking light (`LivePinLight`,
+  `docs/live-ink-thinking-light.md`).
 
-- A white border runs outside every pin shape in the editor and in a flight: an area's outline and
-  handles, a teardrop and a cluster. It is `ui.pinGelBorder` wide, 1 pt as it ships, chosen by eye as thinner than the measured 1.25 pt, at
-  `ui.pinGelBorderOpacity`, and 0 turns it off. It is always white. The gel's edge and the white
-  line are two tones, which raises the contrast where the gel alone matched mid-grey text and a
-  blue band. At 1 pt a teardrop over mid-grey text measured
-  2.64:1, under the 3:1 minimum for a graphic; 1.25 pt measured 3.21:1. A selected pin's ring and
-  its teardrop have none (`PinGel.Shape.bordered`): theirs would fill the gap between them and merge
-  the ring into the teardrop. The hover card's rim and body have none (`PinGel(bordered:)`).
+  `InkGelLight.h` holds the light pins and live ink's lines share, so a change to that look belongs there.

@@ -5,13 +5,10 @@ import QuartzCore
 /// Comments' gel in the editor: live ink's material (`InkGelPieces.metal`) on the pins' teardrops, on their
 /// areas' outlines and on the rim of a hover card, each in its pin's colour and lit from the
 /// pointer. Each shape is a rounded box: a teardrop is its square with every corner but the tip's
-/// rounded to half its side, bevelled on top, and domed where `dome` is above 0, and an outline or a
-/// rim is a rod along a box's edge. The shapes of one layer are one surface, as live ink's line and
-/// its head are, kept only where their light reaches (`PinGelPieces`). The editor keeps its areas'
-/// outlines in a layer under its teardrops' (`EditorPins`), so a rod passes under a teardrop rather than joining it. `show` draws new shapes in the transaction that places them, and live
-/// ink's clock (`InkClock`) redraws them as the pointer moves and while the material drifts. A
-/// `bordered` layer, as the editor's pins and a flight's are, draws a white border outside its shapes
-/// (`ui.pinGelBorder`), so a pin stands out from any picture.
+/// rounded to half its side, and an outline or a rim is a rod along a box's edge. Each lies over those before it in its layer,
+/// and is kept only where its light reaches (`PinGelPieces`). The editor keeps its areas'
+/// outlines in a layer under its teardrops' (`EditorPins`). `show` draws new shapes in the transaction that places them, and live
+/// ink's clock (`InkClock`) redraws them as the pointer moves and while the material drifts.
 @MainActor
 final class PinGel: CALayer, GelLayer {
     /// The most colours one layer draws; a shape in a colour past them takes the last one's.
@@ -19,7 +16,6 @@ final class PinGel: CALayer, GelLayer {
 
     /// The view whose window the gel is shown in, for the pointer's place over it.
     weak var host: NSView?
-    let bordered: Bool
     private let pieces: PinGelPieces
     /// The parent of the pieces' layers, sized to the gel's frame.
     private var gel: CALayer { pieces.layer }
@@ -29,12 +25,13 @@ final class PinGel: CALayer, GelLayer {
     /// Whether `pieces` holds `shown`'s shapes, in the settings now in force.
     private var isLaid = false
     private var palette: [SIMD4<Float>] = []
+    /// Whether it draws its shapes as a pin's thinking light (`LivePinLight`), in the look for what the first lies on.
+    var isLight = false
     private(set) var needsGel = false
     private var clocked = false
 
     /// `name` is the layer's name in the log. `mostLayers` is how many pieces of it get a layer each.
-    init(scale: CGFloat, name: String, bordered: Bool, mostLayers: Int = PinGelPieces.mostLayers) {
-        self.bordered = bordered
+    init(scale: CGFloat, name: String, mostLayers: Int = PinGelPieces.mostLayers) {
         pieces = PinGelPieces(mostLayers: mostLayers)
         super.init()
         pieces.shrank = { [weak self] in
@@ -51,7 +48,7 @@ final class PinGel: CALayer, GelLayer {
 
     override init(layer: Any) {
         guard let copied = layer as? PinGel else { fatalError("Core Animation copies a layer from one of its own class") }
-        (bordered, pieces) = (copied.bordered, copied.pieces)
+        pieces = copied.pieces
         super.init(layer: layer)
     }
 
@@ -133,11 +130,8 @@ final class PinGel: CALayer, GelLayer {
             .reduce(nil) { $0?.union($1) ?? $1 }
     }
 
-    /// How far past a shape its glow or its border reaches, pt.
-    static var lightMargin: CGFloat {
-        let ui = Settings.shared.data.ui
-        return max(ui.inkGelGlowRadius, ui.pinGelBorder) + 2
-    }
+    /// How far past a shape its shadow and the light it throws reach, pt.
+    static var lightMargin: CGFloat { CGFloat(GelLook(Settings.shared.data.ui).reach) + 2 }
 
     /// When `show` last drew shapes that changed with something else on screen.
     private var movedAt: CFTimeInterval = -.infinity
@@ -227,19 +221,14 @@ final class PinGel: CALayer, GelLayer {
                        scale: scale, device: metal.device)
             isLaid = true
         }
-        var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, deepness: 0)
-        uniforms.headMore = SIMD4(0, Float(max(ui.pinGelBevel, 0.1) * scale), Float(min(max(ui.pinGelShade, 0), 1)),
-                                  Float(min(max(ui.pinGelEdge, 0), 1)))
-        if bordered, ui.pinGelBorder > 0 {
-            uniforms.border = SIMD4(Float(ui.pinGelBorder * scale), Float(min(max(ui.pinGelBorderOpacity, 0), 1)), 0, 0)
-        }
+        var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, ground: 0)
         if let place = onScreen() {
             let mouse = LiveInkTap.pointer
             uniforms.pointer = SIMD4(Float((mouse.x - place.minX) * scale), Float((StateReport.primaryHeight - mouse.y - place.minY) * scale),
                                      Float(ui.inkGelPointerHeight * scale), Float(ui.inkGelPointerLight))
-            uniforms.offset = SIMD4(0, 0, Float(place.minX * scale), Float(place.minY * scale))
         }
-        guard pieces.encode(uniforms, palette: palette, inStep: !onClock, into: commands) else {
+        let look = isLight ? GelLook(ui).lit(over: shown.shapes.first?.tint.ground ?? 0) : GelLook(ui)
+        guard pieces.encode(uniforms, look: look, palette: palette, inStep: !onClock, into: commands) else {
             logMissedDraw(onClock: onClock)
             // The pieces still show the last shapes, so the clock's next tick draws these.
             pieces.stay()
@@ -259,36 +248,35 @@ final class PinGel: CALayer, GelLayer {
     }
 
     /// `shapes` in px, each with the pixels its light reaches: a box's whole rect, a rod's band along each
-    /// side, each `margin` pt wider. Each colour goes in the palette once, light and then deep, the deep one
-    /// the tint's own or `ui.pinGelDeep` of the light one.
+    /// side, each `margin` pt wider. Each tint's colours go in the palette once, light and then deep, with how far it
+    /// turns to the deep one.
     private func boxes(of shapes: [Shape], margin: CGFloat) -> [PinGelPieces.Box] {
         let scale = contentsScale
-        let share = CGFloat(min(max(Settings.shared.data.ui.pinGelDeep, 0), 1))
-        var colours: [(light: SRGB, deep: SRGB?)] = []
+        var colours: [Tint] = []
         func sides(_ r: CGRect) -> SIMD4<Float> { SIMD4(Float(r.minX * scale), Float(r.minY * scale), Float(r.maxX * scale), Float(r.maxY * scale)) }
         // Shapes that melt together are drawn in one piece.
         let whole = shapes.contains { $0.melt != nil } ? Self.reach(of: shapes) : nil
         let boxes = shapes.map { shape in
-            let colour = colours.firstIndex(where: { $0.light == shape.tint.color && $0.deep == shape.tint.deep }) ?? {
+            let colour = colours.firstIndex(where: { $0.color == shape.tint.color && $0.deep == shape.tint.deep && $0.turns == shape.tint.turns }) ?? {
                 guard colours.count < Self.colours else { return Self.colours - 1 }
-                colours.append((shape.tint.color, shape.tint.deep))
+                colours.append(shape.tint)
                 return colours.count - 1
             }()
-            let depth = Int((min(max(shape.tint.deepness, 0), 1) * 63).rounded())
-            let tint = (shape.sharp.map { $0.rawValue + 1 } ?? 0) + colour * 8 + depth * 64 + (shape.bordered ? 0 : 4096)
-                + Int((min(max(shape.solid, 0), 1) * 63).rounded()) * 8192
+            let ground = Int((min(max(shape.tint.ground, 0), 1) * 63).rounded())
+            let tint = (shape.sharp.map { $0.rawValue + 1 } ?? 0) + colour * 8 + ground * 64
             let rect = shape.rect
             let radius = min(shape.radius, rect.width / 2, rect.height / 2) * scale
-            let rodOrDome = shape.rod.map { $0 / 2 * scale } ?? -max(shape.dome, 0) * scale
+            let sharpRadius = min(shape.sharpRadius * scale, radius)
+            let square = shape.rod == nil ? Self.squareness(round: shape.sharp == nil ? shape.rounding.map { $0 * scale } ?? radius : sharpRadius, radius: radius) : 0
             // A band reaches past the rod by the margin, and in past a rounded corner's curve.
             let band = shape.rod.map { $0 / 2 + margin + shape.radius }
             let outer = whole ?? shape.filled.insetBy(dx: -(band ?? margin), dy: -(band ?? margin))
             let hole = band.map { outer.insetBy(dx: 2 * $0, dy: 2 * $0) } ?? .null
             var box = PinGelPieces.Box(centre: SIMD2(Float(rect.midX * scale), Float(rect.midY * scale)),
                                     extent: SIMD2(Float(rect.width / 2 * scale), Float(rect.height / 2 * scale)),
-                                    look: SIMD4(Float(radius), Float(tint), Float(rodOrDome), Float(min(shape.sharpRadius * scale, radius))),
+                                    look: SIMD4(Float(radius), Float(tint), Float((shape.rod ?? 0) / 2 * scale), Float(sharpRadius)),
                                     outer: sides(outer), hole: hole.isNull ? .zero : sides(hole),
-                                    melt: SIMD4(Float((shape.melt?.neck ?? 0) * scale), Float(shape.melt?.lightRuns ?? 0), whole == nil ? 0 : 1, 0))
+                                    melt: SIMD4(Float((shape.melt?.neck ?? 0) * scale), Float(shape.melt?.lightRuns ?? 0), whole == nil ? 0 : 1, Float(square)))
             if let drop = shape.drop {
                 let tail = drop.stretch.undone(drop.tail), undoing = drop.stretch.undoing
                 box.extent = SIMD2(Float(tail.dx * scale), Float(tail.dy * scale))
@@ -300,10 +288,19 @@ final class PinGel: CALayer, GelLayer {
             }
             return box
         }
-        palette = colours.flatMap { pair -> [SIMD4<Float>] in
-            let c = pair.light, d = pair.deep ?? SRGB(red: c.red * share, green: c.green * share, blue: c.blue * share)
-            return [SIMD4(Float(c.red), Float(c.green), Float(c.blue), 1), SIMD4(Float(d.red), Float(d.green), Float(d.blue), 1)]
+        palette = colours.flatMap { tint -> [SIMD4<Float>] in
+            let c = tint.color, share = GelLook.deepShare, d = tint.deep ?? SRGB(red: c.red * share, green: c.green * share, blue: c.blue * share)
+            return [SIMD4(Float(c.red), Float(c.green), Float(c.blue), 1), SIMD4(Float(d.red), Float(d.green), Float(d.blue), Float(tint.turns))]
         }
         return boxes
+    }
+
+    /// How far a corner of a body `radius` round goes from round, 0, to square, 1, to look `round` round (`swelling` in InkGelPieces.metal).
+    private static func squareness(round: CGFloat, radius: CGFloat) -> CGFloat {
+        guard radius > 0, round < radius else { return 0 }
+        // Where the corner crosses its diagonal, in shares of the radius, and how much of the square corner's swell puts it there.
+        let m = 1 - round / radius * (1 - CGFloat(0.5).squareRoot()), xy = m * m, rest = 1 - xy
+        let whole = xy * xy * xy / (xy + 0.35 * rest * rest)
+        return min(max((2 * xy - 1) / whole, 0), 1)
     }
 }

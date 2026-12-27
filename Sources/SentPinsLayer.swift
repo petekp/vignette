@@ -12,6 +12,10 @@ final class SentPinsLayer {
     private let outlines: PinGel, melted: PinGel
     private let counts = CALayer(), air = CALayer()
     private var flyers: [Int: Flyer] = [:]
+    /// The thinking light in the pin on the card, over its gel and under its number. A flight has none.
+    private(set) var light: LivePinLight?
+    /// The gel of the pin on the card, as last placed.
+    private var onCard: [PinGel.Shape] = []
     /// The numbers the pin on the card has shown.
     private var numbers: [Int: CAShapeLayer] = [:]
     private var scale: CGFloat
@@ -28,8 +32,8 @@ final class SentPinsLayer {
     init(scale: CGFloat, host: NSView?) {
         self.scale = scale
         self.host = host
-        outlines = PinGel(scale: scale, name: "sent areas", bordered: true, mostLayers: Self.mostPieces)
-        melted = PinGel(scale: scale, name: "sent pins", bordered: true)
+        outlines = PinGel(scale: scale, name: "sent areas", mostLayers: Self.mostPieces)
+        melted = PinGel(scale: scale, name: "sent pins")
         for layer in [root, counts, air] { layer.anchorPoint = .zero }
         // A press on a pin is for what is under it, the card or, where a lone card's pin hangs over it, another app. macOS
         // gives a window every press on what it draws, and the window cannot ignore the mouse there alone
@@ -40,8 +44,19 @@ final class SentPinsLayer {
         for layer in [outlines, melted, counts, air] { root.addSublayer(layer) }
     }
 
+    /// The thinking light, made when it is first asked for.
+    func lit() -> LivePinLight {
+        if let light { return light }
+        let made = LivePinLight(scale: scale, host: host)
+        root.insertSublayer(made.root, above: melted)
+        _ = made.place(on: onCard, moving: false)
+        light = made
+        return made
+    }
+
     func setScale(_ scale: CGFloat) {
         self.scale = scale
+        light?.setScale(scale)
         for gel in [outlines, melted] + flyers.values.map(\.gel) { gel.setScale(scale) }
         for letters in Array(numbers.values) + flyers.values.map(\.number) { letters.contentsScale = scale }
     }
@@ -86,17 +101,19 @@ final class SentPinsLayer {
             flyer.number.setAffineTransform(CGAffineTransform(scaleX: size, y: size))
             placed.append((flyer.gel, [pin.body]))
         }
-        return placed.filter { $0.0.place($0.1, drifting: false, within: nil, moving: moving) }.map(\.0)
+        onCard = look.melted
+        let lit = light?.place(on: onCard, moving: moving)
+        return placed.filter { $0.0.place($0.1, drifting: false, within: nil, moving: moving) }.map(\.0) + [lit].compactMap { $0 }
     }
 
     /// Makes one of the pictures the next drawings need. False when they have them all.
-    func makeSpare() -> Bool { ([melted, outlines] + flyers.values.map(\.gel)).contains { $0.makeSpare() } }
+    func makeSpare() -> Bool { ([melted, outlines] + flyers.values.map(\.gel)).contains { $0.makeSpare() } || light?.makeSpare() == true }
 
     /// The layers of the pin at `place`. The way back can give it another number.
     private func flyer(_ place: Int, _ number: Int, markStyle: MarkStyle) -> Flyer {
         if let flyer = flyers[place], flyer.number.name == "\(number)" { return flyer }
         flyers[place]?.root.removeFromSuperlayer()
-        let gel = PinGel(scale: scale, name: "flying pin", bordered: true)
+        let gel = PinGel(scale: scale, name: "flying pin")
         gel.host = host
         let flyer = Flyer(gel: gel, number: letters(number, markStyle: markStyle))
         flyer.root.anchorPoint = .zero

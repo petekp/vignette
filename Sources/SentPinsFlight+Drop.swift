@@ -35,6 +35,13 @@ extension SentPinsFlight {
             tail = CGVector(dx: tail.dx + (corner.dx - rests.dx) * swung, dy: tail.dy + (corner.dy - rests.dy) * swung)
             tip *= 1 - swung
         }
+        // A resting pin's tip is a little round, and so is this one's, along the same sides.
+        let least = PinGel.Shape.tip(of: radius)
+        if tip < least {
+            let shorter = (radius - least) / (radius - tip)
+            tail = CGVector(dx: tail.dx * shorter, dy: tail.dy * shorter)
+            tip = least
+        }
         let gathered = gathered(place, at: time), speed = hypot(going.speed.dx, going.speed.dy)
         let stretch = PinStretch(SentPinsMotion.stretch * speed / 1000, along: going.speed) + PinStretch(-SentPinsMotion.squash * gathered, along: path.leaves)
         let leans = Self.eased(CGVector(dx: going.turns.dx * SentPinsMotion.banks / 12000, dy: going.turns.dy * SentPinsMotion.banks / 12000), from: 0, to: 0.5)

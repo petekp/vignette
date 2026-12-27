@@ -11,8 +11,6 @@ final class LivePinLayer {
     /// Inside the root, whose opacity is the marks' own: what a look fades.
     private let faded = CALayer()
     private let pins = EditorPins(clipped: false)
-    /// Made with the first look that carries a light. Live ink's own thinking light is not in this layer (`LiveMarksLayer.think`).
-    private var light: LivePinLight?
     private var look = CommentPinLook()
     /// The brightness of the page a sample pin is on, which stands in for the screen behind it.
     private let page: (() -> LivePacket.Luminance?)?
@@ -43,26 +41,29 @@ final class LivePinLayer {
     func show(_ pin: LivePin, id: Mark.ID, in look: CommentPinLook? = nil, markStyle: MarkStyle) {
         let new = self.pin == nil
         self.pin = pin
-        if let look { self.look = look }
+        if let look {
+            self.look = look
+            if look.light != nil || pins.light != nil { pins.lit().show(look.light) }
+        }
         if new { pins.backdrop = screenBehind() }
         let outlined = pin.area == nil ? [] : [Pin(id: id, number: pin.number, place: pin.place, comments: [])]
         shown = EditorPins.Shown(placement: pin.placement(id: id, markStyle.pin), outlined: outlined, drifting: [], selected: [], handles: nil,
                                  markStyle: markStyle, transform: .identity, size: size)
         if let shown { pins.show(shown) }
         faded.opacity = Float(self.look.opacity)
-        if self.look.light != nil, light == nil {
-            let made = LivePinLight()
-            faded.addSublayer(made.root)
-            light = made
-        }
-        light?.show(self.look.light, on: pin, size: size, style: markStyle.pin, scale: scale)
+    }
+
+    /// Runs the thinking light in the teardrop, or puts it out, over `fade` seconds.
+    func think(_ on: Bool, fade: CFTimeInterval) {
+        guard on || pins.light != nil else { return }
+        pins.lit().run(on, fade: fade)
     }
 
     /// The tint its teardrop is drawn in.
     var tint: PinGel.Tint? { shown?.placement.drops.first.flatMap { pins.teardrop(of: $0.id)?.tint } }
 
     /// Makes one of the pictures the pin's gel will be drawn into. A finish calls it at each step, so the
-    /// pictures for its fold are made one by one while the rim closes and not all in the fold's first step.
+    /// pictures for its fold are made one by one while the light spreads and not all in the fold's first step.
     func readyToFold() { pins.makeSpare() }
 
     /// A pin too small to see is gone.
@@ -87,14 +88,6 @@ final class LivePinLayer {
         return InkBackdrop.shared.brightness(around: tip, reading: pin.tip)
     }
 
-    /// The whole teardrop's outline, which the thinking light laps: the drawn one's, unless the pin is still growing in.
-    func teardropOutline(_ style: PinStyle) -> CGPath? {
-        guard let pin else { return nil }
-        let drawn = shown?.placement.drops.first.flatMap { pins.teardrop(of: $0.id)?.shape }
-        if let drawn, drawn.square == pin.square(style) { return drawn.body }
-        return pin.teardrop(style).body
-    }
-
     /// The pin drawn flat in `color`, to lay over its gel as its ask is done.
     func twin(in color: SRGB, markStyle: MarkStyle) -> CALayer {
         let twin = CALayer()
@@ -103,7 +96,7 @@ final class LivePinLayer {
         style.personColor = color
         style.pin.personColor = color
         if let area = pin.area {
-            style.strokeWidth = markStyle.pin.gelRod
+            style.strokeWidth = GelLook.outline
             let outline = ShapeMarkLayer(scale: scale)
             outline.show(Mark(geometry: .rectangle(area)), pointScale: 1, markStyle: style)
             twin.addSublayer(outline.root)

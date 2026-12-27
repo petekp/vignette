@@ -56,8 +56,7 @@ final class PinGelPieces {
     /// A rounded box as the shader takes it (`GelBox` in InkGelPieces.metal), in px.
     struct Box {
         var centre: SIMD2<Float>, extent: SIMD2<Float>
-        /// Its corners' radius, its tint's code, and a rod's half width or a dome's radius negated,
-        /// and how round its sharp corner is.
+        /// Its corners' radius, its tint's code, a rod's half width or 0, and how round its sharp corner is.
         var look: SIMD4<Float>
         /// The pixels its light reaches: `outer` but not `hole`, each its left, top, right and bottom.
         var outer: SIMD4<Float>, hole: SIMD4<Float>
@@ -78,13 +77,13 @@ final class PinGelPieces {
     func lay(_ boxes: [Box], within clip: CGRect, longest: CGSize, scale: CGFloat, device: MTLDevice) {
         self.scale = scale
         laidAt = CACurrentMediaTime()
-        let pin = Settings.shared.data.ui.markStyle.pin
+        let pin = Settings.shared.data.ui.markStyle.pin, margin = PinGel.lightMargin
         let rods = boxes.filter { $0.look.z > 0 }, sizes = rods.map { $0.extent * 2 / Float(scale) }
         let dragged = !areas.isEmpty && (areas.count != sizes.count || zip(areas, sizes).contains { simd_distance($0, $1) > 0.5 })
         areas = sizes
         // The width of the band along an area's edge once its pin has bloomed, with the handles it has while selected.
         let band = rods.map {
-            (max(2 * CGFloat($0.look.z), pin.gelRod * scale, pin.gelHandle * scale) + 2 * (PinGel.lightMargin * scale + CGFloat($0.look.x))).rounded(.up) + 2
+            (max(2 * CGFloat($0.look.z), GelLook.outline * scale, pin.gelHandle * scale) + 2 * (margin * scale + CGFloat($0.look.x))).rounded(.up) + 2
         }.max()
         let places = Self.places(boxes, within: clip)
         if let packed = pack(places, band: band) {
@@ -92,12 +91,12 @@ final class PinGelPieces {
             if let band {
                 // Two bands on each sheet, and room for an outline that a bloom still widens. A drag lengthens the
                 // bands, so once one does, there is room for the longest, and the rest of the drag makes no picture.
-                let across = 2 * (band + 2), spare = 2 * pin.gelRod * scale
+                let across = 2 * (band + 2), spare = 2 * GelLook.outline * scale
                 stacked.fit(packed.stacked, atLeast: CGSize(width: dragged ? longest.width : packed.stacked.width + spare, height: across))
                 standing.fit(packed.standing, atLeast: CGSize(width: across, height: dragged ? longest.height : packed.standing.height + spare))
             } else {
                 // A whole teardrop, from the first step of its bloom, and a few that the view's edge cuts narrow.
-                let drop = CGFloat(pin.side + 2 * PinGel.lightMargin) * scale + 4
+                let drop = CGFloat(pin.side + 2 * margin) * scale + 4
                 stacked.fit(packed.stacked, atLeast: CGSize(width: drop, height: drop))
                 standing.fit(packed.standing, atLeast: CGSize(width: 4 * drop, height: drop))
             }
@@ -117,8 +116,8 @@ final class PinGelPieces {
     private func cut(_ drawn: [Piece], from boxes: [Box], device: MTLDevice) {
         var corners: [Corner] = [], near: [Box] = []
         for piece in drawn {
-            // The light reads the field up to 8 px away, from up to a pixel outside the piece.
-            let reach = piece.place.insetBy(dx: -10, dy: -10), first = near.count
+            // Boxes that melt together are read 2 px either side, from up to a pixel outside the piece.
+            let reach = piece.place.insetBy(dx: -4, dy: -4), first = near.count
             near += boxes.filter { Self.rect($0.outer).intersects(reach) && !Self.rect($0.hole).contains(reach) }
             let range = SIMD2(UInt32(first), UInt32(near.count - first))
             // A pixel of the picture round each piece keeps its edge right where the layer is off the pixel grid.
@@ -211,12 +210,12 @@ final class PinGelPieces {
 
     /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.
     /// `inStep` is `GelSheet.prepare`'s.
-    func encode(_ uniforms: InkGel.Uniforms, palette: [SIMD4<Float>], inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
+    func encode(_ uniforms: InkGel.Uniforms, look: GelLook, palette: [SIMD4<Float>], inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
         guard vertexCount > 0 else { return true }
         guard let metal = InkGel.metal, let vertices, let boxes else { return false }
         let draws = [(stacked, 0, stackedVertices), (standing, stackedVertices, vertexCount - stackedVertices)].filter { $0.2 > 0 }
         guard draws.allSatisfy({ $0.0.prepare(metal.device, inStep: inStep) }) else { return false }
-        var uniforms = uniforms
+        var uniforms = uniforms, look = look
         for (sheet, first, number) in draws {
             guard let texture = sheet.next?.texture else { return false }
             let pass = MTLRenderPassDescriptor()
@@ -235,6 +234,7 @@ final class PinGelPieces {
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<InkGel.Uniforms>.stride, index: 1)
             encoder.setFragmentBytes(palette + [.zero], length: (palette.count + 1) * MemoryLayout<SIMD4<Float>>.stride, index: 2)
             encoder.setFragmentBuffer(boxes, offset: 0, index: 3)
+            encoder.setFragmentBytes(&look, length: MemoryLayout<GelLook>.stride, index: 4)
             encoder.drawPrimitives(type: .triangle, vertexStart: first, vertexCount: number)
             encoder.endEncoding()
         }

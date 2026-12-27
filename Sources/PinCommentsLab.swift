@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// A debug window that shows every state of the comments at once, beside the tweak panel, and redraws
 /// as the Comments tweaks change. It draws them with the editor's own views and layers (`EditorPins`,
@@ -20,7 +21,7 @@ final class CommentsLabController: NSObject, NSWindowDelegate {
     private func make() -> NSPanel {
         let stage = CommentsLabStage()
         let bar = CommentsLabBar(stage: stage)
-        let content = NSStackView(views: [bar, stage])
+        let content = NSStackView(views: [bar, NSHostingView(rootView: PinCommentsLabKnobs()), stage])
         content.orientation = .vertical
         content.spacing = 0
         content.edgeInsets = NSEdgeInsets()

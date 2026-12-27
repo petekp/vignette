@@ -33,7 +33,7 @@ final class PinHoverCard: NSView {
     /// whose radius the card's corners take, and `room` the panel's rect. All are in the editor's coordinates.
     private(set) var shown: (words: Words, maker: PinMaker, start: CGRect, body: CGRect, card: CGRect, room: CGRect)?
     private(set) var rimColors: (color: SRGB, deep: SRGB?)?
-    private(set) var fillLook: (tint: PinGel.Tint, dome: CGFloat, sharp: PinGel.Corner)?
+    private(set) var fillLook: (tint: PinGel.Tint, sharp: PinGel.Corner)?
     private(set) var shadowOpacity: Float = 0
     /// Whether the card is opening, or open, rather than closing.
     private var growing = false
@@ -145,7 +145,7 @@ final class PinHoverCard: NSView {
                   pointScale: 1, markStyle: ui.markStyle)
         CATransaction.commit()
         let teardropTip = PinGel.Corner(right: teardrop.tip.x > square.midX, bottom: teardrop.tip.y > square.midY)
-        fillLook = (tint, square.height / 2 * style.gelDome, teardropTip)
+        fillLook = (tint, teardropTip)
         let rim = style.side > 0 ? square.height * style.rimWidth / style.side : 0
         let body = square.insetBy(dx: -(rim + ui.pinHoverPastRim), dy: -(rim + ui.pinHoverPastRim))
         let size = measure(words, maker: pin.maker, width: max(ui.pinHoverWidth, body.width), least: body.height)
@@ -188,8 +188,8 @@ final class PinHoverCard: NSView {
     /// Tints the card's teardrop `tint`, as the edge of the editor's teardrop under it fades.
     func wear(_ tint: PinGel.Tint) {
         guard let look = fillLook, look.tint != tint, let shown else { return }
-        fillLook = (tint, look.dome, look.sharp)
-        fill.wear(tint, dome: look.dome, radius: shown.start.height / 2, sharp: look.sharp, frame: teardropView.bounds)
+        fillLook = (tint, look.sharp)
+        fill.wear(tint, radius: shown.start.height / 2, sharp: look.sharp, frame: teardropView.bounds)
     }
 
     /// A press on the panel, on screen, and whether it began on the card.

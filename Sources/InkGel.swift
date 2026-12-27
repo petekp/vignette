@@ -4,9 +4,8 @@ import Metal
 import QuartzCore
 import ScreenCaptureKit
 
-/// Draws the person's live ink as adaptive ice (`InkGel.metal`): one
-/// soft rod whose width follows the hand, its colour turning from luminous ice to deep blue with what
-/// is behind it (`InkBackdrop`).
+/// Draws the person's live ink as one soft rod of gel (`InkGel.metal`) whose width follows the hand and whose edge follows
+/// what is behind it (`InkBackdrop`).
 @MainActor
 enum InkGel {
     static let metal: (device: MTLDevice, queue: MTLCommandQueue, field: MTLRenderPipelineState, nearest: MTLDepthStencilState,
@@ -39,8 +38,8 @@ enum InkGel {
         return (device, queue, fieldState, depthState, lightState, pieceState)
     }()
 
-    /// The field's distance and half width, then the length along the line, a pixel each.
-    static let fieldFormat = MTLPixelFormat.rgba16Float
+    /// The field's distance and half width.
+    static let fieldFormat = MTLPixelFormat.rg16Float
     /// What the field reads where no part of the mark is near.
     static let far: Double = 10_000
 
@@ -50,27 +49,18 @@ enum InkGel {
         var time: Float
         var light: SIMD4<Float>
         var deep: SIMD4<Float>
-        var glow: SIMD4<Float>
-        var more: SIMD4<Float>
-        var behind: SIMD4<Float>
-        /// xy: px taken off every vertex's place, so a line laid out once can be drawn as its layer moves.
-        /// zw: the layer's corner on the screen in px, which a rounded box's shimmer is measured from, so
-        /// the shimmer stays put on the screen as the layer's frame steps; 0 where that place is not known.
+        /// xy: px taken off every vertex's place, so a line laid out once can be drawn as its layer moves; zw: where its currents
+        /// start, in px of the layer.
         var offset: SIMD4<Float>
-        var material: SIMD4<Float>
-        var lightPlace: SIMD4<Float>
         /// The head's corners in px, two to each, moved in by its rounding.
         var head: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) = (.zero, .zero, .zero, .zero)
-        /// The corner count, the rounding in px, how far the head is shrunk in px, and px along the line at it.
+        /// The corner count, the rounding in px and how far the head is shrunk in px.
         var headShape: SIMD4<Float> = .zero
-        /// x: the line's half width where it meets the head, px; y: a pin's bevel, px; z: its face's shade;
-        /// w: its edge opacity.
+        /// x: the line's half width where it meets the head, px; y: what the line lies on (`InkContrast.ground`).
         var headMore: SIMD4<Float> = .zero
         /// The pointer's place in px of the layer, its light's height over the screen in px, and how
         /// much of the light it gives: 0 where the layer's place on the screen is not known.
         var pointer: SIMD4<Float> = .zero
-        /// x: the white border outside a pin's edge, px; y: its opacity. 0 for live ink.
-        var border: SIMD4<Float> = .zero
     }
 
     /// What a layer draws: its line in points of the layer, and its head's corners.
@@ -127,36 +117,28 @@ enum InkGel {
             SIMD4(lowHalf: i < px.count ? px[i] : .zero, highHalf: i + 1 < px.count ? px[i + 1] : .zero)
         }
         uniforms.head = (pair(0), pair(2), pair(4), pair(6))
-        uniforms.headShape = SIMD4(Float(px.count), Float(rounding * scale), Float((1 - min(max(grown, 0), 1)) * inradius * scale),
-                                   Float((InkHand.lengths(shape.stroke.points).last ?? 0) * scale))
-        uniforms.headMore = SIMD4(Float(lineHalf * scale), 0, 0, 0)
+        uniforms.headShape = SIMD4(Float(px.count), Float(rounding * scale), Float((1 - min(max(grown, 0), 1)) * inradius * scale), 0)
+        uniforms.headMore.x = Float(lineHalf * scale)
     }
 
     /// How round a head's corners are, a share of the line's half width where it meets the head.
     static let headRounding: CGFloat = 0.6
 
-    /// The tweaks' values as the shader takes them. `override` is the done state's colour, which
-    /// takes the ice's place and, darkened, the deep blue's.
-    static func uniforms(_ ui: UITweaks, size: CGSize, scale: CGFloat, time: CFTimeInterval, override: CGColor?,
-                         deepness: CGFloat) -> Uniforms {
+    /// The colours as the shader takes them, over a line on `ground` (`InkContrast.ground`). `override` is the done state's
+    /// colour, which takes the line's place and, darkened, its deep one's.
+    static func uniforms(_ ui: UITweaks, size: CGSize, scale: CGFloat, time: CFTimeInterval, override: CGColor?, ground: CGFloat) -> Uniforms {
         let light = rgb(override ?? SRGB(hex: ui.inkGelLight)?.cgColor ?? defaultIce)
         let deep = override.map { rgb($0) * 0.45 } ?? rgb(SRGB(hex: ui.inkGelDeep)?.cgColor ?? defaultDeep)
         return Uniforms(size: SIMD2(Float(size.width), Float(size.height)), scale: Float(scale), time: Float(time),
-                        light: SIMD4(light, Float(ui.inkGelCore)), deep: SIMD4(deep, 0),
-                        glow: SIMD4(Float(ui.inkGelGlow), Float(ui.inkGelBloom), Float(ui.inkGelGlowRadius * scale), Float(ui.inkGelShadow)),
-                        more: SIMD4(0, Float(ui.inkGelWander), Float(ui.inkGelShimmer), Float(ui.inkGelSheen)),
-                        behind: SIMD4(Float(deepness), 0, 0, Float(ui.inkGelSheathDepth)), offset: .zero,
-                        material: SIMD4(Float(ui.inkGelHighlightSharpness), Float(ui.inkGelGlowFalloff), Float(ui.inkGelDeepEdge), Float(ui.inkGelEdgeOpacity)),
-                        lightPlace: SIMD4(Float(ui.inkGelShimmerLength), Float(ui.inkGelShimmerSpeed), Float(ui.inkGelLightAngle * .pi / 180),
-                                          Float(ui.inkGelLightHeight)))
+                        light: SIMD4(light, 1), deep: SIMD4(deep, GelLook.deepOnLight), offset: .zero, headMore: SIMD4(0, Float(ground), 0, 0))
     }
 
     /// Encodes the field pass and the light pass of `draws`, the vertex buffers of one layer's shapes,
     /// into `commands`, drawing into `drawable`.
-    static func encode(_ draws: [(buffer: MTLBuffer, count: Int)], uniforms: Uniforms,
+    static func encode(_ draws: [(buffer: MTLBuffer, count: Int)], uniforms: Uniforms, look: GelLook,
                        targets: (field: MTLTexture, depth: MTLTexture), into drawable: CAMetalDrawable, commands: MTLCommandBuffer) -> Bool {
         guard let metal else { return false }
-        var uniforms = uniforms
+        var uniforms = uniforms, look = look
         func pass(into texture: MTLTexture, clear: MTLClearColor) -> MTLRenderPassDescriptor {
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = texture
@@ -186,8 +168,7 @@ enum InkGel {
         light.setFragmentTexture(targets.field, index: 0)
         light.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
         light.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-        var untinted = SIMD4<Float>.zero
-        light.setFragmentBytes(&untinted, length: MemoryLayout<SIMD4<Float>>.stride, index: 2)
+        light.setFragmentBytes(&look, length: MemoryLayout<GelLook>.stride, index: 4)
         for draw in draws where draw.count > 0 {
             light.setVertexBuffer(draw.buffer, offset: 0, index: 0)
             light.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: draw.count)
@@ -199,10 +180,6 @@ enum InkGel {
     /// The ice and the deep blue when the settings' colours do not parse.
     static let defaultIce = CGColor(srgbRed: 0.55, green: 0.78, blue: 1, alpha: 1)
     static let defaultDeep = CGColor(srgbRed: 0.14, green: 0.3, blue: 0.62, alpha: 1)
-
-    /// How deep a stroke over content of both kinds goes: far enough that its deep sheath starts a
-    /// little past the middle of the line, leaving a light middle, at `sheathDepth`.
-    static func mixedDeepness(sheathDepth: Double) -> CGFloat { CGFloat(min(0.57 / max(sheathDepth, 0.01), 1)) }
 
     private static func rgb(_ colour: CGColor) -> SIMD3<Float> {
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -217,9 +194,8 @@ enum InkGel {
 @MainActor
 final class SettledLine {
     let builder: InkGel.Builder
-    /// The segments laid out, from the line's start, and the length along the line to their end.
+    /// The segments laid out, from the line's start.
     private(set) var segments = 0
-    private(set) var length: CGFloat = 0
     private(set) var vertices = GrowingBuffer()
 
     init(builder: InkGel.Builder) {
@@ -231,11 +207,7 @@ final class SettledLine {
     func extend(_ stroke: InkHand.Stroke, settled: Int, device: MTLDevice) {
         let fixed = min(settled, stroke.points.count) - 2
         guard fixed > segments else { return }
-        for index in segments..<fixed {
-            let laid = builder.segments(stroke, index..<index + 1, startLength: length)
-            vertices.append(laid.vertices, device: device)
-            length = laid.endLength
-        }
+        for index in segments..<fixed { vertices.append(builder.segments(stroke, index..<index + 1), device: device) }
         segments = fixed
     }
 
@@ -246,7 +218,7 @@ final class SettledLine {
 
         mutating func append(_ floats: [Float], device: MTLDevice) {
             guard !floats.isEmpty else { return }
-            let used = vertexCount * 10 * MemoryLayout<Float>.stride, adding = floats.count * MemoryLayout<Float>.stride
+            let used = vertexCount * InkGel.Builder.floats * MemoryLayout<Float>.stride, adding = floats.count * MemoryLayout<Float>.stride
             if (buffer?.length ?? 0) < used + adding {
                 guard let bigger = device.makeBuffer(length: max(2 * (buffer?.length ?? 0), used + adding, 1 << 16), options: .storageModeShared) else { return }
                 if let buffer, used > 0 { bigger.contents().copyMemory(from: buffer.contents(), byteCount: used) }
@@ -254,7 +226,7 @@ final class SettledLine {
             }
             guard let buffer else { return }
             floats.withUnsafeBytes { buffer.contents().advanced(by: used).copyMemory(from: $0.baseAddress!, byteCount: adding) }
-            vertexCount += floats.count / 10
+            vertexCount += floats.count / InkGel.Builder.floats
         }
     }
 }
