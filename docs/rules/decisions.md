@@ -70,8 +70,9 @@ A decision is a question an agent asks about its card, with the options the pers
   holds this arithmetic. AppKit does not scroll the box to the caret, since the field in it is as tall
   as its words: `followCaret` does.
 - The rail's panel is as tall as that room at all times, and the rail grows inside it on a spring, so
-  no window is resized while it moves. The rest of the panel is clear and passes presses to what is
-  behind it: never set `ignoresMouseEvents` on it, which would end that.
+  no window is resized while it moves. A press, a scroll and a move of the pointer over the clear rest of
+  the panel are for what is under it. The panel ignores the mouse while the pointer is there
+  (`DecisionRailPanel.passMouseBesideRail`), since macOS 15 can give a window what falls on its clear pixels.
   `DecisionRailPanel.shownFrame` is where the rail is, not the panel's frame.
 
 ## The light on the picture

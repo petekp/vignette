@@ -33,9 +33,9 @@ struct DecisionRailView: View {
     /// The message box's second row, which holds Send.
     static let sendRowHeight: CGFloat = 40
     /// One line of the message's words.
-    static let oneLine: CGFloat = 16
+    nonisolated static let oneLine: CGFloat = 16
     private static let wordsTop: CGFloat = 10
-    private static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
     private static let footTop: CGFloat = 10
     private static let footBottom: CGFloat = 14
 

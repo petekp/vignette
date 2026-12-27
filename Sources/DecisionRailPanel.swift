@@ -21,6 +21,11 @@ final class DecisionRailPanel {
     private var selectionWatch: AnyCancellable?
     /// The message's selection when its box last followed it.
     private var selection = NSRange()
+    /// Where the pointer is on the screen.
+    var pointer: () -> CGPoint = { NSEvent.mouseLocation }
+    private var pointerWatch: [Any] = []
+    /// The rail's frame before its height last changed, while the rail is still on its way from it.
+    private var leaving: NSRect?
 
     /// The rail's frame on screen while it is shown, nil while it is hidden or the open card asks nothing.
     var shownFrame: NSRect? { model?.shown == true ? railFrame : nil }
@@ -50,8 +55,14 @@ final class DecisionRailPanel {
         selectionWatch = NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)
             .filter { [weak panel] in ($0.object as? NSTextView)?.window === panel }
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.followCaret() }
+            .sink { [weak self] _ in
+                self?.followCaret()
+                // A drag over the words keeps its mouse-up from the monitors.
+                self?.passMouseBesideRail()
+            }
     }
+
+    isolated deinit { stopWatchingPointer() }
 
     /// The width the rail takes from the editor's room beside the picture, its gap included.
     static func reservedWidth(_ ui: UITweaks) -> CGFloat { DecisionRailView.width + ui.annotationToolbarGap }
@@ -63,7 +74,6 @@ final class DecisionRailPanel {
             model = nil
             heightWatch = nil
             placed = nil
-            railFrame = nil
             return
         }
         let model = DecisionRailModel(rail: DecisionRail(card: card, sent: sent))
@@ -91,7 +101,8 @@ final class DecisionRailPanel {
             let hosting = NSHostingView(rootView: Root(rail: rail))
             hosting.sizingOptions = []
             hosting.autoresizingMask = [.width, .height]
-            let content = NSView()
+            let content = PointerView()
+            content.onPointer = { [weak self] in self?.passMouseBesideRail() }
             content.addSubview(hosting)
             panel.contentView = content
             self.hosting = hosting
@@ -102,8 +113,7 @@ final class DecisionRailPanel {
     /// at the picture's top and as tall as what it holds, past the picture's foot when it holds more.
     /// It rises when the screen's foot would cut it, and scrolls only when the screen is shorter than
     /// it. The panel is as tall as the room, so the rail grows inside it with no window resized at each
-    /// step, and its clear pixels pass presses to what is behind. At once: the frame it follows is
-    /// already on a spring.
+    /// step. At once: the frame it follows is already on a spring.
     func place(beside frame: NSRect, in room: NSRect) {
         guard let model else { return }
         placed = (frame, room)
@@ -118,6 +128,33 @@ final class DecisionRailPanel {
         let framed = column.insetBy(dx: -DecisionRailView.padding, dy: -DecisionRailView.padding)
         if panel.frame != framed { panel.setFrame(framed, display: true) }
         hosting?.frame = panel.contentView?.bounds ?? .zero
+        passMouseBesideRail()
+    }
+
+    /// While the panel is up, a press or a scroll beside the rail goes to what is under it: the panel ignores
+    /// the mouse while the pointer is there. macOS 15 can give a window what falls on its clear pixels.
+    private func watchPointer() {
+        guard pointerWatch.isEmpty else { return }
+        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseUp, .rightMouseUp, .otherMouseUp]
+        let heard: () -> Void = { [weak self] in MainActor.assumeIsolated { self?.passMouseBesideRail() } }
+        // While it ignores the mouse, only the windows under it hear the pointer.
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { _ in heard() }) { pointerWatch.append(global) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: events, handler: { heard(); return $0 }) { pointerWatch.append(local) }
+        passMouseBesideRail()
+    }
+
+    private func stopWatchingPointer() {
+        pointerWatch.forEach(NSEvent.removeMonitor)
+        pointerWatch = []
+    }
+
+    private func passMouseBesideRail() {
+        // A drag goes on where it began.
+        guard !pointerWatch.isEmpty, NSEvent.pressedMouseButtons == 0 else { return }
+        let point = pointer()
+        let isOnRail = [railFrame, leaving].contains { $0.map { DecisionRailView.shape.path(in: $0).contains(point) } ?? false }
+        let isBesideRail = panel.frame.contains(point) && !isOnRail
+        if panel.ignoresMouseEvents != isBesideRail { panel.ignoresMouseEvents = isBesideRail }
     }
 
     /// The message field takes the keys, as from a press on its words (`AnnotatorToolbar.focusMessage`).
@@ -151,7 +188,14 @@ final class DecisionRailPanel {
 
     private func placeAgain() {
         guard let placed else { return }
+        let before = railFrame
+        leaving = before
         place(beside: placed.frame, in: placed.room)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Settings.shared.motionUI.relayoutDuration) { [weak self] in
+            guard let self, leaving == before else { return }
+            leaving = nil
+            passMouseBesideRail()
+        }
     }
 
     /// Orders the panel in and lets the rail slide into place a turn later, so the entrance animates.
@@ -159,6 +203,7 @@ final class DecisionRailPanel {
         guard let model else { return }
         hideGeneration += 1
         panel.orderFront(nil)
+        watchPointer()
         DispatchQueue.main.async { model.shown = true }
     }
 
@@ -169,9 +214,26 @@ final class DecisionRailPanel {
         model?.shown = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2 * Settings.shared.motionScale) { [weak self] in
             guard let self, hideGeneration == generation else { return }
+            stopWatchingPointer()
             panel.orderOut(nil)
         }
     }
+}
+
+/// Says when the pointer moves over it, whichever app is active.
+private final class PointerView: NSView {
+    var onPointer: (() -> Void)?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func mouseEntered(with event: NSEvent) { onPointer?() }
+    override func mouseMoved(with event: NSEvent) { onPointer?() }
 }
 
 private extension NSTextView {
