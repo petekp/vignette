@@ -37,6 +37,19 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         XCTAssertEqual(editor.string, "fix this ", "Esc puts the message back as it was before the @")
     }
 
+    func testASearchHoldsAWordFromItsAtOnSoItKeepsTheKeysAsTheMessageDoes() throws {
+        let toolbar = AnnotatorToolbar(), letters = toolbar.searchField.text
+        let editor = try typing([session("vignette"), session("Inbox")], in: toolbar)
+        XCTAssertFalse(toolbar.panel.holdsWords(in: editor))
+        try type("@", in: toolbar)
+        XCTAssertTrue(toolbar.panel.holdsWords(in: editor))
+        XCTAssertTrue(toolbar.panel.holdsWords(in: letters))
+        try type("in", in: toolbar)
+        XCTAssertTrue(toolbar.panel.holdsWords(in: letters))
+        try type("\u{1B}", in: toolbar)
+        XCTAssertFalse(toolbar.panel.holdsWords(in: try XCTUnwrap(toolbar.messageText)))
+    }
+
     func testTheFieldsOwnSubmitPicksTheHighlightedSessionAndATypoIsCorrectedInTheControl() throws {
         let toolbar = AnnotatorToolbar()
         var sent: [String] = []

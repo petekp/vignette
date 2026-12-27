@@ -8,6 +8,8 @@ final class ToolbarPanel: NSPanel, TypingWindow {
     let fieldName = "message"
     var onTypingEnded: (() -> Void)?
     func typingEnded() { onTypingEnded?() }
+    /// The search's field holds only the letters after its `@`. The `@` is a word too.
+    func holdsWords(in field: NSTextView) -> Bool { firstResponder is SearchText || !field.string.isEmpty }
     func takeKeysBack() { takeKeys() }
     /// The last left press was on the message field, until the panel resigns the keys: after that
     /// only a new press or `takeKeys` makes it key, never AppKit choosing the next key window.

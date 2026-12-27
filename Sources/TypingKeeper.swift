@@ -5,12 +5,15 @@ import AppKit
 protocol TypingWindow: NSWindow {
     /// The field, as the log names it.
     var fieldName: String { get }
+    /// Words in the field keep the keys there however long the person pauses.
+    func holdsWords(in field: NSTextView) -> Bool
     func takeKeysBack()
     /// The field lost the keys and does not get them back.
     func typingEnded()
 }
 
 extension TypingWindow {
+    func holdsWords(in field: NSTextView) -> Bool { !field.string.isEmpty }
     func takeKeysBack() { makeKey() }
     func typingEnded() {}
 }
@@ -155,7 +158,8 @@ final class TypingKeeper {
     private var fieldNow: TypingHold.Field {
         let isMenuOpen = RunLoop.main.currentMode == .eventTracking
         let hasKeys = window?.isKeyWindow == true || awaitsApp || keeping != nil
-        return .init(hasKeys: hasKeys && !isMenuOpen, holdsWords: field?.string.isEmpty == false)
+        let holdsWords = field.flatMap { window?.holdsWords(in: $0) } ?? false
+        return .init(hasKeys: hasKeys && !isMenuOpen, holdsWords: holdsWords)
     }
 
     /// Tells the tap whether a key bound for another app waits, and starts it with the first key typed.
