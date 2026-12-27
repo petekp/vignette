@@ -72,6 +72,11 @@ final class InkDemoPicture {
     /// The step on screen, where it lies in the page, and the page's size, for the card's picture of the window.
     var shownPage: (image: CGImage, frame: CGRect, page: CGSize)? { shown.map { ($0.image, image.frame, layer.bounds.size) } }
 
+    /// The brightness of the step on screen, in the coordinates `layer` is placed in, for the pins drawn over it.
+    var brightness: LivePacket.Luminance? {
+        shown.flatMap { LivePacket.Luminance($0.image, frame: image.frame.offsetBy(dx: layer.frame.minX, dy: layer.frame.minY)) }
+    }
+
     /// Lets go of every drawn step, as the demo stops.
     func clear() {
         ready = [:]

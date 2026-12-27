@@ -29,8 +29,11 @@ final class InkDemoPlayer: ObservableObject {
     /// What placing the first comment's pin would otherwise build for the first time in that one frame,
     /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`). The pin's
     /// letters and gel pictures, and the gel's pipelines (`InkGel.buildAhead`), are made off the main thread.
-    private enum Preparation { case backdropWatch, pinParts, sentPins, sentPinsDrawn }
-    private var preparations: [Preparation] = [.backdropWatch, .pinParts, .sentPins, .sentPinsDrawn]
+    private enum Preparation { case pageBrightness, pinParts, sentPins, sentPinsDrawn }
+    private var preparations: [Preparation] = [.pageBrightness, .pinParts, .sentPins, .sentPinsDrawn]
+    /// The page's brightness, which the pins choose their edge from, as a pin on a page does (`LivePinLayer`).
+    /// The page is the same night sky in either appearance.
+    private var pageBrightness: LivePacket.Luminance?
     /// Preparation waits this long into the page's opening, past the page's own entrance.
     private static let preparingFrom: TimeInterval = 0.5
 
@@ -62,6 +65,7 @@ final class InkDemoPlayer: ObservableObject {
         placeKeys()
         picture.showStill()
         stage.movedToWindow = { [weak self] in self?.refreshPlaying() }
+        stage.marks.page = { [weak self] in self?.pageBrightness }
     }
 
     private var canPlay: Bool {
@@ -145,8 +149,7 @@ final class InkDemoPlayer: ObservableObject {
     private func prepareNext() {
         if field.prepareNext(dark: dark) || preparations.isEmpty { return }
         switch preparations.removeFirst() {
-        // A pin starts it as it first shows: it asks the window server and waits for the answer.
-        case .backdropWatch: InkBackdrop.shared.keepFresh()
+        case .pageBrightness: pageBrightness = picture.brightness
         case .pinParts:
             let pin = Self.markStyle().pin, scale = stage.marks.contentsScale
             DispatchQueue.global(qos: .userInitiated).async { PinTeardrop.readFace(side: pin.side * scale, style: pin) }
