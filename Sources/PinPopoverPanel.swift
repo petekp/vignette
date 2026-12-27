@@ -5,7 +5,8 @@ import SwiftUI
 /// window's shadow follows. It takes the keys without making the app active. Its clear corners, and all
 /// outside its outline, pass presses to what is under them.
 @MainActor
-final class PinPopoverPanel: NSPanel {
+final class PinPopoverPanel: NSPanel, TypingWindow {
+    let fieldName = "comment"
     /// Esc with the focus on a button or a comment, and the menu's Close.
     var onCancel: (() -> Void)?
     /// Takes keys and presses. False while its pin is out of view and once it is closing, so neither reaches what nobody can see.

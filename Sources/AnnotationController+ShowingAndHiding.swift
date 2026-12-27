@@ -125,6 +125,7 @@ extension AnnotationController {
         outsideClick.stop()
         stopProbe()
         toolbar.leaveSearch()
+        TypingKeeper.shared.stop()
         current = nil
         park()
         hideWindows()
@@ -139,6 +140,7 @@ extension AnnotationController {
         outsideClick.stop()
         stopProbe()
         toolbar.leaveSearch()
+        TypingKeeper.shared.stop()
         current = nil
         park()
         fitBeforeHide { [weak self] in

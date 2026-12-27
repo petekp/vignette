@@ -25,20 +25,32 @@ final class FocusReturn {
         observer = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in
-            // Only an app the person works in. macOS's permission alerts run as apps of their own
-            // (universalAccessAuthWarn for Accessibility) and take the focus while they are up, and
-            // Vignette opens System Settings for a permission; closing setup after a grant should go
-            // back to the app the person was in, not to either.
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  app != NSRunningApplication.current, app.activationPolicy == .regular,
-                  app.bundleIdentifier != "com.apple.systempreferences" else { return }
+                  app != NSRunningApplication.current else { return }
             // NSWorkspace delivers notifications registered with queue: .main on the main thread.
             MainActor.assumeIsolated {
-                self?.previousApp = app
-                self?.previousAppSince = Date()
-                self?.ownWindow = nil
+                guard TypingKeeper.shared.cameForward(app) else { return }
+                self?.personWent(to: app)
             }
         }
+    }
+
+    /// Only an app the person works in counts. macOS's permission alerts run as apps of their own
+    /// (universalAccessAuthWarn for Accessibility) and take the focus while they are up, and
+    /// Vignette opens System Settings for a permission; closing setup after a grant should go
+    /// back to the app the person was in, not to either.
+    func personWent(to app: NSRunningApplication) {
+        guard app.activationPolicy == .regular, app.bundleIdentifier != "com.apple.systempreferences" else { return }
+        previousApp = app
+        previousAppSince = Date()
+        ownWindow = nil
+    }
+
+    /// An app that came forward by itself while the annotator was open was not remembered. One still in front
+    /// as the annotator closes, rather than Vignette, is where the person is now.
+    func annotatorCloses() {
+        guard !NSApp.isActive, let app = NSWorkspace.shared.frontmostApplication, app != previousApp else { return }
+        personWent(to: app)
     }
 
     /// Called before a panel can take the keys, while the window the person was in is still key.
