@@ -209,7 +209,7 @@ struct CardView: View, Equatable {
         // Over the notice, whose dark layer would cover them. They stand aside for the controls under them.
         .overlay {
             if let pins = state.sentPins, inSlot {
-                SentPinsCorner(pins: pins, markStyle: ui.markStyle)
+                SentPinsCorner(pins: pins, markStyle: ui.markStyle, still: motion == 0)
                     .opacity(state.hidesPins ? 0 : 1)
                     .animation(Anim.spring(ui.hoverRevealDuration), value: state.hidesPins)
                     .transition(.opacity)

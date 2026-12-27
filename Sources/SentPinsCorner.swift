@@ -7,9 +7,11 @@ import SwiftUI
 struct SentPinsCorner: NSViewRepresentable {
     let pins: SentPins
     let markStyle: MarkStyle
+    /// Whether motion is off. A change redraws the pins, so a light that turns stops, and one that holds turns again.
+    let still: Bool
 
     func makeNSView(context: Context) -> SentPinsCornerView { SentPinsCornerView() }
-    func updateNSView(_ view: SentPinsCornerView, context: Context) { view.show(pins, markStyle: markStyle) }
+    func updateNSView(_ view: SentPinsCornerView, context: Context) { view.show(pins, markStyle: markStyle, still: still) }
 }
 
 final class SentPinsCornerView: NSView {
@@ -26,7 +28,7 @@ final class SentPinsCornerView: NSView {
     }
 
     private var layers: SentPinsLayer?
-    private var shown: (pins: SentPins, markStyle: MarkStyle, landed: SentPinsFlight)?
+    private var shown: (pins: SentPins, markStyle: MarkStyle, still: Bool, landed: SentPinsFlight)?
     /// The fold under way: when it began, and the light it began with.
     private var fold: (from: TimeInterval, start: CommentFinish.Start)?
 
@@ -58,9 +60,9 @@ final class SentPinsCornerView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func show(_ pins: SentPins, markStyle: MarkStyle) {
-        guard shown?.pins != pins || shown?.markStyle != markStyle else { return }
-        shown = (pins, markStyle, SentPinsFlight(landed: pins.numbers, at: Self.tip, tint: pins.tint, style: markStyle.pin))
+    func show(_ pins: SentPins, markStyle: MarkStyle, still: Bool) {
+        guard shown?.pins != pins || shown?.markStyle != markStyle || shown?.still != still else { return }
+        shown = (pins, markStyle, still, SentPinsFlight(landed: pins.numbers, at: Self.tip, tint: pins.tint, style: markStyle.pin))
         if window != nil { draw() }
     }
 

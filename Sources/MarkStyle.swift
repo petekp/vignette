@@ -96,7 +96,7 @@ struct PinStyle: Equatable, Sendable {
     var gelHandleCoreColor: SRGB
     var gelRing: CGFloat
     var gelRingGap: CGFloat
-    /// The ring's colour over dark content, and over light content.
+    /// The ring's colour, and an agent's or resolved pin's where that does not stand out.
     var gelRingColor: SRGB
     var gelRingDeepColor: SRGB
     var gelFaceShadow: CGFloat

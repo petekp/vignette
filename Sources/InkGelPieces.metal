@@ -62,7 +62,8 @@ static bool within(float2 p, float4 box) { return p.x >= box.x && p.y >= box.y &
 
 /// The swell of a body at `p` from its corner's middle, in shares of its radius, and how it grows: a disc's is 1 - r², a square
 /// corner's the product (1 - x²)(1 - y²), `square` of the way to it. The two meet with no step in slope or curvature, so the
-/// body has no crease. `to` is the way its square corner points, or 0 where every corner is one.
+/// body has no crease. `to` is the way its square corner points, or,
+/// where all corners are alike, the way the one nearest `p` does.
 static float3 swelling(float2 p, float2 to, float square) {
     const float ease = 0.35;
     float2 t = max(p * to, 0.0), k = min(t, 1.0), rest = 1 - k * k;

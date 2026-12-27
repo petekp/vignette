@@ -43,8 +43,8 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
   A gel layer's
   resize goes in the same transaction as the drawing for its new size (`InkMarkLayer.changingGel`):
   a resize committed on its own put the old drawing over the new frame for one refresh, a flash of
-  the whole line each time a pen's layer grew a step (measured 2026-10-25). It is adaptive ice
-  (`InkGel`), in the pins' look (`docs/rules/pin-gel.md`): the ice over dark content, and turned part of the way to
+  the whole line each time a pen's layer grew a step (measured 2026-10-25). It is gel
+  (`InkGel`) in the pins' look (`docs/rules/pin-gel.md`): blue (`ui.inkGelLight`) over dark content, and turned part of the way to
   the deep blue over light, with a dark band along its edges on content between. On setup's page and in the masthead the stroke settles onto the shape it became on a
   spring (`InkSettle`), each point keeping its width, so the ellipse or arrow still looks drawn by
   hand. `ui.inkSettle` is the spring's length and `ui.inkSettleBounce` how far it swings past the
