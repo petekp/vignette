@@ -49,7 +49,7 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - A pin's number fades before its surface reaches for the card's. The number on the card changes once: the first
   pin's own fades just before the last comes near, and the count fades in from then, so the pin is blank for 50 ms at most.
 - In the shader the blended distance grows too slowly where surfaces meet, so `straightened` corrects it. Without that
-  the rim and the highlight widen into white patches at the neck. Each place on the surface keeps the dome and the lean of
+  the rim and the highlight widen into white patches at the neck. Each place on the surface keeps the radius and the lean of
   the pin it belongs to, or a pin's whole rim lights up in the frame it begins to join.
 - Three pins that touch each other can close in a gap for a frame, a light speck inside the gel. `SentPinsGaps`
   makes the last one's neck narrower so the gap stays open, and fills it only where the pins themselves close it in:
