@@ -29,7 +29,7 @@ extension ScreenshotRequests {
         /// was sent shows, since there is no card of the reply's own to show it on. The reason is
         /// what the person can do about it.
         var replyFailed: (Record, String) -> Void = { _, _ in }
-        /// A reply to this request was accepted, and the request was cleared before the reply had a card, so it gets none.
+        /// The request was cleared before a reply to it had a card, so the reply gets none.
         var replyCancelled: (Record) -> Void = { _ in }
         /// A send that waited out its grace is going to its client now. Called on the timer's turn,
         /// before the client is asked, so before `delivered`. Never called for a send with no grace.

@@ -124,7 +124,7 @@ enum SentPinsMotion {
 
     // MARK: The way
 
-    /// How far a pin may turn aside from its own curve as it leaves, in radians, to stay clear of those before it.
+    /// How far a pin may turn aside from its own curve as it leaves, in radians, to stay clear of the others.
     static let bows: [CGFloat] = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2]
 
     /// The way from `start` to `end`, in from `side`, of the one that `leads` or of one that follows. `company` is the middle of

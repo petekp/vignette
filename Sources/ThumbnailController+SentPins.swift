@@ -40,7 +40,8 @@ extension ThumbnailController {
     /// card comes up, so it comes up with them. When it answers several sends, the pins of the first whose own card was not
     /// deleted fold, and the others' go.
     func foldSentPins(_ requests: [String], on shot: Screenshot) {
-        let folding = requests.first { sentPinsFile($0).map { $0 == shot.key || FileManager.default.fileExists(atPath: $0.path) } ?? false }
+        func isThere(_ file: ScreenshotKey) -> Bool { !isLeaving(file) && FileManager.default.fileExists(atPath: file.path) }
+        let folding = requests.first { sentPinsFile($0).map { $0 == shot.key || isThere($0) } ?? false }
         for request in requests where request != folding { dropSentPins(request) }
         guard let request = folding, let file = sentPinsFile(request), var pins = model.sentPins[file] else { return }
         if case .folding = pins.phase { return }
