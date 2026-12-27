@@ -3,7 +3,8 @@
 This file covers the toolbar's target and the session menu it opens. The bar is in `annotator-toolbar.md`.
 
 - The target shows the agent's logo and the session's title, cut in the middle past 132 pt, with
-  the title, details and repository in its tooltip (`SessionMenu.row(of:among:)`). Its width is set, so it springs with the bar. Beside a message field it sits in the box's top row, rising with it out of the bar, parted from the words by a hairline where the grown box curves down, leaving a one-line tab (`targetWidth`, `FollowsFieldTop`, `FieldOutline`). There its hover shade, open-menu shade and focus ring are one rounded rectangle inset 2.5 pt, short of the hairline, concentric with the box, one line high (`TargetShade`). A
+  the title, details and repository in its tooltip (`SessionMenu.row(of:among:)`). With no session picked it shows a grey `@` beside
+  "Choose a session", since no agent is chosen (`ToolbarView.targetIcon`). Its width is set, so it springs with the bar. Beside a message field it sits in the box's top row, rising with it out of the bar, parted from the words by a hairline where the grown box curves down, leaving a one-line tab (`targetWidth`, `FollowsFieldTop`, `FieldOutline`). There its hover shade, open-menu shade and focus ring are one rounded rectangle inset 2.5 pt, short of the hairline, concentric with the box, one line high (`TargetShade`). A
   pick from its menu is applied a turn later, after the menu's event loop ends, since a change
   made inside it jumped instead of animating. A pick whose image closed or was replaced while
   the menu was open, or in that turn, is dropped and logs `[send] pick dropped` (`Model.targetMenuImage`). Its menu is `SessionMenu.menu`: the

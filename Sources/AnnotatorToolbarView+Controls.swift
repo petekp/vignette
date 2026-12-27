@@ -199,7 +199,7 @@ extension ToolbarView {
                     if !model.searching {
                         ZStack(alignment: .leading) {
                             HStack(spacing: 6) {
-                                AgentLogo(client: target?.client ?? .claude, template: false).frame(width: 14, height: 14)
+                                targetIcon(target?.client).frame(width: 14, height: 14)
                                 Text(title).font(.system(size: 13, weight: .semibold))
                                     .lineLimit(1).truncationMode(.middle)
                                     .frame(width: nameWidth, alignment: .leading)
@@ -232,6 +232,16 @@ extension ToolbarView {
         .overlay(alignment: .leading) { if joined { searchFace(target: title, nameWidth: nameWidth) } }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onTargetFrame($0) }
         .modifier(TipSpot(control: .target, text: model.searching ? nil : row?.tooltip ?? (model.listing.asksForPick ? Self.unlistedPickTip : Self.chooseSessionTip), hover: tip))
+    }
+
+    /// The logo of the target's agent. With no target, an `@`, which is how a session is picked from the message.
+    @ViewBuilder private func targetIcon(_ client: AgentClient?) -> some View {
+        if let client {
+            AgentLogo(client: client, template: false)
+        } else {
+            Image(systemName: "at").resizable().aspectRatio(contentMode: .fit)
+                .foregroundStyle(.secondary).accessibilityHidden(true)
+        }
     }
 
     /// The search: the `@` in the logo's place and the letters where the name begins. Until the first letter the
