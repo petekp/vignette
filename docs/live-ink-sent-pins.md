@@ -60,7 +60,7 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   panel, from the panel to the card, and back.
 - Every gel that moves in one refresh is drawn in one GPU submission (`SentPinsClock`, `PinGel.draw`). The main
   thread waits for each submission, and five of them missed frames.
-- The flight follows a card that is still sliding in or that moves. Each pin's curve is planned once, and its ends move with the window and the card
+- The flight follows a card that is still sliding in or that moves. Each pin's curve is planned once the card has a place, and its ends move with the window and the card
   (`SentPinsPath.moved`). Planned again on the way, a pin could take another route and jump. When the card has no place on the screen, as when it is
   deleted or opened in the editor, or shows its controls as the pins come near, they fade instead.
 - With Reduce Motion or `ui.motion` 0 nothing flies. The pins fade on the window and are on the card.

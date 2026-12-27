@@ -59,7 +59,9 @@ struct SentPinsFlight: Equatable {
         }
         planned = pins.indices.map { way($0, bow: 0) }
         times = SentPinsTimes(planned, sides: sides, melt: melt, side: style.side)
-        if pins.contains(where: { $0.square != .zero }) { keepClear(sides, way) }
+        // Without a card yet they do not leave, and are planned again when it has a place.
+        let leaves = room.card != nil && pins.contains { $0.square != .zero }
+        if leaves { keepClear(sides, way) }
         swell = swellOfEach()
     }
 
@@ -68,31 +70,37 @@ struct SentPinsFlight: Equatable {
         let step = 1.0 / 90, side = style.side, near = 1.6 * side, melts = 1.5 * side, dear: CGFloat = 0.03, melt = melt
         // Counted from the first pin's landing. Another curve changes when its own pin leaves and nothing else.
         let from = Int(-0.8 / step), to = Int(0.45 / step)
-        func places(_ place: Int, _ path: SentPinsPath, _ times: SentPinsTimes) -> [CGPoint?] {
-            (from...to).map { index in
-                let time = times.lands[0] + Double(index) * step
-                guard time > times.leaves[place] else { return path.point(0) }
+        // Where a pin is once it is near the pin on the card, so that no distance to it counts.
+        let gone = CGPoint(x: CGFloat.nan, y: .nan)
+        func places(_ place: Int, _ path: SentPinsPath, _ times: SentPinsTimes) -> [CGPoint] {
+            let start = path.point(0), leaves = times.leaves[place], lands = times.lands[0], length = path.length
+            return (from...to).map { index in
+                let time = lands + Double(index) * step
+                guard time > leaves else { return start }
                 let left = times.left(place, at: time, along: path, melt: melt, side: side)
-                return left > melts ? path.point(1 - left / path.length) : nil
+                return left > melts ? path.point(1 - left / length) : gone
             }
         }
         var all = pins.indices.map { places($0, planned[$0], times) }
         for place in pins.indices {
-            var best: (cost: CGFloat, path: SentPinsPath, times: SentPinsTimes, places: [CGPoint?])?
+            var best: (cost: CGFloat, path: SentPinsPath, times: SentPinsTimes, places: [CGPoint])?
             for bow in SentPinsMotion.bows {
+                let least = dear * abs(bow), most = best?.cost ?? .infinity
+                if least >= most { break }
                 let path = way(place, bow)
                 planned[place] = path
                 let times = SentPinsTimes(planned, sides: sides, melt: melt, side: side), own = places(place, path, times)
-                var cost = dear * abs(bow)
-                for other in pins.indices where other != place {
+                var cost = least
+                for other in pins.indices where other != place && cost < most {
                     for (one, two) in zip(own, all[other]) {
-                        guard let one, let two else { continue }
-                        let over = max(1 - hypot(one.x - two.x, one.y - two.y) / near, 0)
+                        let dx = one.x - two.x, dy = one.y - two.y
+                        guard abs(dx) < near, abs(dy) < near else { continue }
+                        let over = max(1 - hypot(dx, dy) / near, 0)
                         cost += over * over
                     }
                 }
-                if cost < best?.cost ?? .infinity { best = (cost, path, times, own) }
-                if cost <= dear * abs(bow) { break }
+                if cost < most { best = (cost, path, times, own) }
+                if cost <= least { break }
             }
             guard let best else { continue }
             planned[place] = best.path

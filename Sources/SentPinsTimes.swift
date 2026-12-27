@@ -80,6 +80,7 @@ struct SentPinsTimes: Equatable {
         // One that comes in behind the first waits until that is there, and those after it make up for it.
         let waits = Self.waits * Double(max(1 - abs(sides[1] - sides[0]) / 0.8, 0))
         let even = joining > 1 ? (apart * Double(joining - 1) - waits) / beats.reduce(0, +) : 0
+        let touching = Double(SentPinsPath.least(from: 0, to: 1) { Self.reached($0) >= (melt.near - melt.touches) / (melt.near - melt.held) })
         var leaves = [0.0], lands = [SentPinsMotion.air], stretches: [Int: Stretch] = [:], near = SentPinsMotion.air - Self.early + waits
         for place in 1...joining {
             near += even * beats[place - 1]
@@ -89,7 +90,7 @@ struct SentPinsTimes: Equatable {
             let share = SentPinsPath.least(from: 0, to: 1) { length * (1 - SentPinsMotion.travelled($0)) <= start }, drawn = near + comes
             let speed = Self.speed(share, along: path, in: SentPinsMotion.air) + Self.reaching * room * (reaches - held) / CGFloat(comes)
             let slows = near - Double(2 * (start - end) / max(speed, 1))
-            let touches = near + comes * Double(SentPinsPath.least(from: 0, to: 1) { Self.reached($0) >= (melt.near - melt.touches) / (melt.near - melt.held) })
+            let touches = near + comes * touching
             let isIn = drawn + (place == joining ? Self.lastPulls : max(melt.pulls * quick, Self.leastPull))
             stretches[place] = Stretch(slows: slows, share: share, near: near, touches: touches, drawn: drawn, isIn: isIn, room: room)
             leaves.append(slows - Double(share) * SentPinsMotion.air)
