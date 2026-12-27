@@ -89,9 +89,9 @@ final class DecisionRailPanel {
                                     onType: { [weak self] in self?.onType?() },
                                     onChooseSession: { [weak self] in self?.onChooseSession?() },
                                     onFocusField: { [weak self] in self?.focusField() })
-        heightWatch = model.$naturalHeight.removeDuplicates().dropFirst().sink { [weak self] _ in
+        heightWatch = model.$naturalHeight.removeDuplicates().scan((old: 0, new: 0)) { (old: $0.new, new: $1) }.dropFirst().sink { [weak self] height in
             DispatchQueue.main.async {
-                self?.placeAgain()
+                self?.placeAgain(wasMeasured: height.old > 0)
                 self?.followCaret()
             }
         }
@@ -186,9 +186,10 @@ final class DecisionRailPanel {
         words.scrollToVisible(words.convert(line, from: text))
     }
 
-    private func placeAgain() {
+    /// The rail moves from the height it had, except when that was only the guess before it was measured.
+    private func placeAgain(wasMeasured: Bool) {
         guard let placed else { return }
-        let before = railFrame
+        let before = wasMeasured ? railFrame : nil
         leaving = before
         place(beside: placed.frame, in: placed.room)
         DispatchQueue.main.asyncAfter(deadline: .now() + Settings.shared.motionUI.relayoutDuration) { [weak self] in
