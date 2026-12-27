@@ -31,7 +31,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   of each of its refreshes (`Tween.Ticks.inkClock`), so a step always draws the gel before the clock looks at
   it. A hover card's spring and the pins' blooms
   tick on the clock too: on their own, a leaving card's rim showed its old picture at its new place.
-  A move that no spring steps, such as a pan or a zoom at motion 0, does not get this order: its first step after `PinGel.clockHold` of stillness can still meet a clock draw in the same refresh. An area's outline is a gel rod `GelLook.outline` wide in its pin's colour, under its
+  A move that no spring steps, such as a pan or a zoom at motion 0, does not get this order: its first step after `PinGel.clockHold` of stillness can still meet a clock draw in the same refresh. An area's outline is a gel rod `ui.pinGelOutline` wide (`PinStyle.gelOutline`, Area outline in the panel) in its pin's colour, under its
   pin's teardrop, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
   selected, being placed or open (`EditorCore.outlinedPins`), or its card shows.
   A lone selected area pin's corner handles are squares of its gel, `ui.pinGelHandle` wide and

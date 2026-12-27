@@ -83,7 +83,7 @@ final class PinGelPieces {
         areas = sizes
         // The width of the band along an area's edge once its pin has bloomed, with the handles it has while selected.
         let band = rods.map {
-            (max(2 * CGFloat($0.look.z), GelLook.outline * scale, pin.gelHandle * scale) + 2 * (margin * scale + CGFloat($0.look.x))).rounded(.up) + 2
+            (max(2 * CGFloat($0.look.z), pin.gelOutline * scale, pin.gelHandle * scale) + 2 * (margin * scale + CGFloat($0.look.x))).rounded(.up) + 2
         }.max()
         let places = Self.places(boxes, within: clip)
         if let packed = pack(places, band: band) {
@@ -91,7 +91,7 @@ final class PinGelPieces {
             if let band {
                 // Two bands on each sheet, and room for an outline that a bloom still widens. A drag lengthens the
                 // bands, so once one does, there is room for the longest, and the rest of the drag makes no picture.
-                let across = 2 * (band + 2), spare = 2 * GelLook.outline * scale
+                let across = 2 * (band + 2), spare = 2 * pin.gelOutline * scale
                 stacked.fit(packed.stacked, atLeast: CGSize(width: dragged ? longest.width : packed.stacked.width + spare, height: across))
                 standing.fit(packed.standing, atLeast: CGSize(width: across, height: dragged ? longest.height : packed.standing.height + spare))
             } else {

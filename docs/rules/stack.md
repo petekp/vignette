@@ -41,6 +41,13 @@
   person to an app they had left. The hand-back is the only time Vignette brings
   another app forward on its own; the rest open what the person asked for.
   `scripts/check-app-activation.py` holds that.
+  A press on another app's window that closes the annotator or the stack leaves the person in that app: macOS
+  brings it forward by itself, often only as the button is released, and `restore` waits until `comesWithin` after
+  the release. When no app has come by then, as after a press on a panel that never activates its app, the focus
+  goes back as after any other close. `OutsideClick.leadsAway` says
+  which presses count: a left press without Command on a window at the normal level, so not the desktop, the Dock, the
+  menu bar or a system panel. The level comes from the private `CGSGetWindowLevel`, because reading the window list at
+  the press held the main thread for up to 18 ms. Where the call is missing or fails, the focus goes back at once.
 - Which card a key acts on is one variable, `model.focused`. A shortcut runs on the selection, else
   on the focused card (`targetCards`).
 - The strip's labels are out for as long as a selection exists, whichever hand built it: a selection

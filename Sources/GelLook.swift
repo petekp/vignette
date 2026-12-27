@@ -71,8 +71,7 @@ struct GelLook: Equatable {
     static let deepShare: CGFloat = 0.85
     /// How round a teardrop's tip is, in points.
     static let tip: CGFloat = 2
-    /// The width of an area's outline and how round its corners are, in points.
-    static let outline: CGFloat = 4.5
+    /// How round the corners of an area's outline are, in points.
     static let outlineCorner: CGFloat = 3
     /// How far the light a gel throws goes, as `causticSize` in InkGelLight.h.
     private static let causticSize: Float = 4

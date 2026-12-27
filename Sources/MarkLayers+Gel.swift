@@ -101,7 +101,7 @@ extension MarkLayers {
         let shapes = pinBodies.map { body in
             let tip = body.teardrop.tip
             let square = body.teardrop.square.applying(Self.scaling(about: tip, by: atEditor))
-            let strips = body.area.map { PinGel.Tint.strips(along: $0, width: GelLook.outline / editor.zoom) } ?? []
+            let strips = body.area.map { PinGel.Tint.strips(along: $0, width: markStyle.pin.gelOutline / editor.zoom) } ?? []
             func judged(_ backdrop: LivePacket.Luminance?) -> PinGel.Tint {
                 .pin(body.maker, resolved: body.resolved, over: square, along: strips, backdrop: backdrop, markStyle: markStyle)
             }

@@ -94,6 +94,9 @@ struct PinStyle: Equatable, Sendable {
     var gelHandleCoreShadow: CGFloat
     var gelHandleCoreShadowRadius: CGFloat
     var gelHandleCoreColor: SRGB
+    /// An area's outline, a rod of gel along its edge: its width, and how round its corners are.
+    var gelOutline: CGFloat
+    var gelOutlineCorner: CGFloat
     var gelRing: CGFloat
     var gelRingGap: CGFloat
     /// The ring's colour, and an agent's or resolved pin's where that does not stand out.
