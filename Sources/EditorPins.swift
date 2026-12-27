@@ -317,10 +317,11 @@ final class EditorPins {
         let toDraw = [(areaGel, areaShapes), (gel, shapes)].filter { gel, shapes in
             gel.place(shapes, drifting: drifting, within: clip, moving: moving)
         }
-        PinGel.draw(toDraw.map(\.0))
-        hideUnderRings(rings, of: areaShapes)
+        // The gel is lit from its place on the screen, which it has only under its parent.
         let layers = [areas, gel] + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
+        PinGel.draw(toDraw.map(\.0))
+        hideUnderRings(rings, of: areaShapes)
     }
 
     /// Masks the areas' gel and handles by `rings`, in this layer's coordinates, over the light of `areaShapes`,

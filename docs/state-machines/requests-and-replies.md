@@ -122,7 +122,7 @@ The durable record of one reply, from the app accepting its bytes to its card ex
 | `reserved` | `commit`, only if `stillReserved` | `published` | agent attributes written, card presented |
 | `accepted` | live ink answer drawn (`publish`) | `shown` | — |
 | `accepted`, `reserved` | `fail` | `failed` or `cancelled` | — |
-| any but `published` or `shown` | `cleanup` | `cancelled` | `needsOutputCleanup` set; output at `destination` removed |
+| any but `published` or `shown` | `cleanup` | `cancelled` | `replyCancelled` the first time; `needsOutputCleanup` set; output at `destination` removed |
 | `cancelled` | live answer's capture fails after a clear | `reserved` | stale copy overwrites the record |
 | `cancelled` | `cleanup` | — (skipped once its output is removed and recorded) | — |
 | `published`, `shown` | `cleanup` | — (untouched) | the person has the reply |

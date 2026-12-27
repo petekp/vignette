@@ -361,7 +361,7 @@ struct CommentTurnWatch: Equatable {
             guard !working else { return .wait }
             working = true
             return .started
-        case .idle?:
+        case .idle?, .cutShort?:
             return working || now - since >= Self.startWithin ? .ended : .wait
         case nil:
             return .ended

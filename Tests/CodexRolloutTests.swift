@@ -78,7 +78,7 @@ final class CodexRolloutTests: XCTestCase {
         turns.sent(note)
         XCTAssertEqual(readings(&turns, [[started("b"), user(note)], [question("q1")], [], [answer("q1")],
                                          [question("q2")], [completed("b", as: "turn_aborted")]]),
-                       [.busy, .awaitingPerson, .awaitingPerson, .busy, .awaitingPerson, .idle])
+                       [.busy, .awaitingPerson, .awaitingPerson, .busy, .awaitingPerson, .cutShort(.interrupted)])
     }
 
     func testAQuestionInAnotherTurnBeforeTheLineIsTakenStillReadsAsWaiting() {
@@ -94,7 +94,16 @@ final class CodexRolloutTests: XCTestCase {
         turns.sent(note)
         XCTAssertEqual(readings(&turns, [[completed("before")], [started("b"), user(note)], [completed("other")],
                                          [completed("b", as: "turn_aborted")]]),
-                       [.waiting, .busy, .busy, .idle])
+                       [.waiting, .busy, .busy, .cutShort(.interrupted)])
+    }
+
+    func testATurnAnErrorEndedReadsAsCutShortUntilTheNextOneEnds() {
+        var turns = RolloutTurns()
+        turns.sent(note)
+        let failed = entry("event_msg", ["type": "task_complete", "turn_id": "b", "root_turn_id": "b", "error": ["message": "overloaded"]])
+        let finished = entry("event_msg", ["type": "task_complete", "turn_id": "c", "root_turn_id": "c", "error": NSNull()])
+        XCTAssertEqual(readings(&turns, [[started("b"), user(note)], [failed], [started("c")], [finished]]),
+                       [.busy, .cutShort(.failed), .busy, .idle])
     }
 
     func testTheUserMessageEventOfBuildsBefore0165IsReadToo() {

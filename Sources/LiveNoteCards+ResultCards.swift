@@ -29,7 +29,7 @@ extension LiveNoteCards {
                 guard let self else { return done(nil) }
                 let asking = DecisionCard.asking(answer, id: DecisionCard.actionsID(request: request), targets: drawn.targets,
                                                  note: record.message)
-                addResult(packet.capture, pointScale: packet.scale, marks: drawn.marks, answering: 1, from: destination,
+                addResult(packet.capture, pointScale: packet.scale, marks: drawn.marks, answering: [request], from: destination,
                           asking: asking) { shot in
                     done(shot == nil ? nil : drawn.notDrawn)
                 }
@@ -76,9 +76,9 @@ extension LiveNoteCards {
     /// A live ink note's result, as a card from the session it went to: `window`, the note's window
     /// as it was when the result came, with `marks` from the session's answer. It carries the agent
     /// and the session as a push with `add` does, so it wears the agent's tab and Reply on it goes
-    /// back to that session. `answering`, how many notes the card answers. Answers the card, or nil
+    /// back to that session. `requests` are the notes the card answers, and it takes the pins of one (`foldSentPins`). Answers the card, or nil
     /// when it was not made.
-    func addResult(_ window: CGImage, pointScale: CGFloat, marks: [AgentMark], answering: Int, from destination: AgentDestination,
+    func addResult(_ window: CGImage, pointScale: CGFloat, marks: [AgentMark], answering requests: [String], from destination: AgentDestination,
                    asking: DecisionCard? = nil, done: @escaping (Screenshot?) -> Void) {
         folder.writeCard(named: "Live ink result", png: { LivePacket.screenshotPNG(window, pointScale: pointScale) },
                          from: destination) { [weak self] shot in
@@ -88,7 +88,8 @@ extension LiveNoteCards {
             if let asking { Agent.record(decision: asking, on: shot.url) }
             let show = { [weak self] in
                 guard let self else { return }
-                Log.write("[live-ink] result card \(name) agent=\(agent) marks=\(marks.count) notes=\(answering)")
+                Log.write("[live-ink] result card \(name) agent=\(agent) marks=\(marks.count) notes=\(requests.count)")
+                cards.foldSentPins(requests, on: shot)
                 folder.ready(shot)
                 done(shot)
             }

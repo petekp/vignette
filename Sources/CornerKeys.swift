@@ -32,6 +32,9 @@ final class ThumbnailPanel: NSPanel {
         acceptsMouseMovedEvents = true
     }
 
+    /// AppKit would move a stack as tall as the screen down, whose clear room for the pins passes the screen's top.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
     override var canBecomeKey: Bool { acceptsKeys }
     override var canBecomeMain: Bool { false }
 

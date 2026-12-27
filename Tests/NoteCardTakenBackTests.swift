@@ -1,0 +1,136 @@
+import AppKit
+import XCTest
+
+@MainActor
+final class NoteCardTakenBackTests: XCTestCase {
+    private var base: URL!
+    private var folder: URL!
+    private var trash: URL!
+    private var writes: FolderWrites!
+    private var drawings: Drawings!
+    private var requests: ScreenshotRequests!
+    private var controller: ThumbnailController!
+    private var liveInk: LiveInk!
+    private var trips: SentPinsTrips!
+    private var noteCards: LiveNoteCards!
+
+    private let session = AgentDestination(id: "s", name: "A session", address: .claudeSession("session-1"))
+    private let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 20, y: 20)),
+                          comments: [Pin.Comment(id: UUID(), text: "Make this blue", agent: false)])
+
+    override func setUp() async throws {
+        base = FileManager.default.temporaryDirectory.appendingPathComponent("vignette-taken-back-\(UUID().uuidString)")
+        folder = base.appendingPathComponent("shots")
+        let trash = base.appendingPathComponent("trash")
+        self.trash = trash
+        for directory in [base.appendingPathComponent("shots"), trash] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        drawings = Drawings(store: DrawingStore(directory: base.appendingPathComponent("drawings")))
+        requests = ScreenshotRequests(root: base.appendingPathComponent("requests"), schedule: { _, _ in })
+        writes = FolderWrites(trash: { url in
+            let inTrash = trash.appendingPathComponent(url.lastPathComponent)
+            try FileManager.default.moveItem(at: url, to: inTrash)
+            return inTrash
+        }, moves: FolderWrites.Moves(run: { $0() }))
+        controller = ThumbnailController()
+        controller.isLeaving = { _ in true }
+        liveInk = LiveInk(mayInk: { true })
+        trips = SentPinsTrips(liveInk: liveInk, cards: controller)
+        noteCards = LiveNoteCards(folder: writes, drawings: drawings, requests: requests, cards: controller, connections: [:],
+                                  addMarks: { _, _, _, _ in })
+        writes.callbacks = FolderWrites.Callbacks(
+            folder: { [unowned self] in folder },
+            removeDrawings: { [unowned self] in drawings.remove($0, observedAt: $1) },
+            cancelHeld: { [unowned self] in _ = requests.cancelSendsInGrace(of: $0.key) })
+        requests.callbacks = ScreenshotRequests.Callbacks(
+            watchFolder: { [unowned self] in folder },
+            cancelled: { [unowned self] in noteCards.cancelled($0.id, trips: trips) })
+        controller.timeline.files = UndoTimeline.Files(
+            trash: { [unowned self] in writes.trash($0, peels: $1, done: $2) },
+            putBack: { [unowned self] in writes.putBack($0, done: $1) },
+            saved: { [unowned self] in drawings.saved(of: $0.key, style: Settings.shared.data.ui.textStyle) },
+            restore: { [unowned self] in drawings.restore($0) },
+            settle: { [unowned self] in drawings.settle($0, cameBack: $1) })
+    }
+
+    override func tearDown() async throws {
+        liveInk.chord = nil
+        try? FileManager.default.removeItem(at: base)
+    }
+
+    private func turnLiveInkOn() { liveInk.chord = ModifierChord([.control, .option], tag: "test", name: "the chord") { _ in } }
+
+    private func names(in directory: URL) throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: directory.path) }
+
+    private func sendNote(pins: [Pin]) throws -> (request: String, shot: Screenshot) {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 60, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let capture = try XCTUnwrap(context.makeImage())
+        let picture = try XCTUnwrap(NSBitmapImageRep(cgImage: capture).representation(using: .png, properties: [:]))
+        let note = LiveInk.NoteCard(capture: capture, picture: picture, marks: [Mark(geometry: .rectangle(CGRect(x: 4, y: 4, width: 20, height: 12)))],
+                                    pins: pins, nextPin: pins.count + 1, pointScale: 1, window: nil, ink: .zero, before: nil)
+        let stored = expectation(description: "stored")
+        var request: String?
+        noteCards.send(note, to: session, titled: "A session", message: "Make this blue") { result in
+            request = try? result.get().request
+            stored.fulfill()
+        }
+        wait(for: [stored], timeout: 5)
+        let id = try XCTUnwrap(request)
+        return (id, try XCTUnwrap(noteCards.card(of: id)))
+    }
+
+    private func givePins(to note: (request: String, shot: Screenshot)) {
+        let style = Settings.shared.data.ui.markStyle
+        let mark = Mark(LivePin(number: 1, at: .point(CGPoint(x: 200, y: 200)), on: CGRect(x: 0, y: 0, width: 800, height: 600), markStyle: style),
+                        markStyle: style)
+        let sent = LiveInk.SentPin(mark: mark, window: nil, origin: .zero, entry: LivePins.Entry(id: mark.id, number: 1, words: "Make this blue"), tint: nil)
+        XCTAssertFalse(trips.send(note.request, [sent], to: note.shot, canTakeBack: true))
+    }
+
+    private func drawing(of shot: Screenshot) -> Drawing? { drawings.saved(of: shot.key, style: Settings.shared.data.ui.textStyle)?.drawing }
+
+    private func assertUndoBringsBack(_ note: (request: String, shot: Screenshot), after takeBack: () -> Void,
+                                      file: StaticString = #filePath, line: UInt = #line) throws {
+        let before = try XCTUnwrap(drawing(of: note.shot), file: file, line: line)
+        takeBack()
+        XCTAssertNil(noteCards.card(of: note.request), file: file, line: line)
+        XCTAssertEqual(try names(in: folder), [], file: file, line: line)
+        XCTAssertEqual(try names(in: trash), [note.shot.key.name], file: file, line: line)
+        controller.timeline.undo()
+        XCTAssertEqual(try names(in: folder), [note.shot.key.name], file: file, line: line)
+        XCTAssertEqual(try names(in: trash), [], file: file, line: line)
+        let after = try XCTUnwrap(drawing(of: note.shot), file: file, line: line)
+        XCTAssertEqual(after.marks.map(\.geometry), before.marks.map(\.geometry), file: file, line: line)
+        XCTAssertEqual(after.pins, before.pins, file: file, line: line)
+    }
+
+    func testANoteWithNoPinGoesToTheTrashWhenItsSendIsTakenBack() throws {
+        turnLiveInkOn()
+        let unsent = try sendNote(pins: [])
+        try assertUndoBringsBack(unsent) { _ = requests.unsend(file: unsent.shot.key) }
+        try FileManager.default.removeItem(at: unsent.shot.url)
+        let deleted = try sendNote(pins: [])
+        try assertUndoBringsBack(deleted) { controller.timeline.trash([deleted.shot]) }
+    }
+
+    func testANoteWhosePinsHaveNoWindowWithLiveInkOffGoesToTheTrashWhenItsSendIsTakenBack() throws {
+        let unsent = try sendNote(pins: [pin])
+        givePins(to: unsent)
+        try assertUndoBringsBack(unsent) { _ = requests.unsend(file: unsent.shot.key) }
+        try FileManager.default.removeItem(at: unsent.shot.url)
+        let deleted = try sendNote(pins: [pin])
+        givePins(to: deleted)
+        try assertUndoBringsBack(deleted) { controller.timeline.trash([deleted.shot]) }
+    }
+
+    func testANoteStoppedBeforeItWasStoredLeavesNoFileWithLiveInkOn() throws {
+        turnLiveInkOn()
+        let note = try sendNote(pins: [pin])
+        noteCards.unsend(request: note.request)
+        XCTAssertNil(noteCards.card(of: note.request))
+        XCTAssertEqual(try names(in: folder), [])
+        XCTAssertEqual(try names(in: trash), [])
+    }
+}

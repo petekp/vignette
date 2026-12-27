@@ -52,8 +52,12 @@ static bool unlit(float sd, constant GelUniforms &uni) { return sd > max(max(uni
 /// either side (`side`) and 8 px (`glowSide`): a few pixels wide, so a turn as tight as a rectangle's corner
 /// bends the light smoothly, and the glow's direction blends across the line where two parts are equally
 /// near instead of flipping there.
+/// `runs`, 0 to 1, is how far the highlight runs on along the sides that face away from the light, for a body of several
+/// pins. `grows` is how fast the distance grows there: 1, and less where two edges are nearly as near, as in the middle of
+/// a neck or of a gap. The slope has no direction there, so the highlight fades toward it. `leans` tips the light over, as it
+/// falls on a surface that leans the other way.
 static float4 lit(float4 here, float2 side, float2 glowSide, float2 pixel, constant GelUniforms &uni,
-                  constant float4 *palette) {
+                  constant float4 *palette, float runs = 0, float grows = 1, float2 leans = 0) {
     float sd = here.x;
     float reach = max(uni.glow.z, 1.0);
     side = length(side) > 1e-4 ? normalize(side) : float2(0);
@@ -72,7 +76,7 @@ static float4 lit(float4 here, float2 side, float2 glowSide, float2 pixel, const
     float phi = uni.lightPlace.z + uni.more.y * sin(uni.time * 0.45);
     float3 fixedLight = normalize(float3(cos(phi), sin(phi), uni.lightPlace.w));
     float3 lamp = normalize(float3(uni.pointer.xy - pixel, max(uni.pointer.z, 1.0)));
-    float3 L = normalize(mix(fixedLight, lamp, uni.pointer.w));
+    float3 L = normalize(mix(fixedLight, lamp, uni.pointer.w) + float3(leans, 0));
     // A rod's place across, 0 at its middle and 1 at its edge, from how deep in the shape it is; past
     // its half width, as inside the head, the shape is flat on top.
     float across = clamp(1 + sd / r, 0.0, 1.0);
@@ -80,7 +84,9 @@ static float4 lit(float4 here, float2 side, float2 glowSide, float2 pixel, const
     // A pin's top tilts over its dome, or with no dome only over its bevel and is flat inside it.
     float dome = domed ? here.y : 0;
     float tilt = dome > 0 ? clamp(1 + sd / dome, 0.0, 1.0) : across;
-    float3 n = normalize(float3(side * tilt, sqrt(max(1 - tilt * tilt, 0.0))));
+    float up = sqrt(max(1 - tilt * tilt, 0.0));
+    float2 lightward = side + 0.7 * runs * normalize(L.xy);
+    float3 n = normalize(float3(runs > 0 ? lightward / max(length(lightward), 0.1) * tilt : side * tilt, up));
     float facing = abs(dot(glowSide, normalize(L.xy)));
     float along = tinted ? 0 : alongLine(here);
     float wave = tinted ? here.z / (max(uni.lightPlace.x, 1.0) * uni.scale) : along / max(uni.lightPlace.x, 1.0);
@@ -100,9 +106,10 @@ static float4 lit(float4 here, float2 side, float2 glowSide, float2 pixel, const
     float3 H = normalize(L + float3(0, 0, 1));
     float nh = max(dot(n, H), 0.0);
     // On a pin the glint stays on the bevel, off the number or logo on its face.
-    float onBevel = domed ? smoothstep(-r - 1, -r + 1, sd) : 1.0;
+    float edged = smoothstep(0.35, 0.9, grows);
+    float onBevel = (domed ? smoothstep(-r - 1, -r + 1, sd) : 1.0) * edged;
     float spec = pow(nh, max(uni.material.x, 1.0)) * uni.more.w * onBevel;
-    float soft = pow(nh, 12.0) * shimmer;
+    float soft = pow(mix(H.z, nh, edged), 12.0) * shimmer;
     float core = pow(h, 3.0);
     // The ice: a white middle falling to its hue at the edge, its highlight running with the light.
     float3 ice = mix(hue * 0.8, float3(1.0), uni.light.a * core) + spec + 0.08 * soft * hue;
@@ -123,7 +130,9 @@ static float4 lit(float4 here, float2 side, float2 glowSide, float2 pixel, const
     float edge = clamp(0.5 - sd, 0.0, 1.0);
     // A pin's edge has its own opacity, so it stays crisp over dark content where live ink's fades.
     float edgeOpacity = domed ? uni.headMore.w : uni.material.w;
-    float alpha = mix(edgeOpacity + (1 - edgeOpacity) * core, 0.95, sheath) * edge;
+    // A deep gel lets a little of what is behind it through, unless its shape is solid.
+    float deepOpacity = mix(0.95, 1.0, tinted ? float((tint >> 11) & 63) / 63.0 : 0.0);
+    float alpha = mix(edgeOpacity + (1 - edgeOpacity) * core, deepOpacity, sheath) * edge;
     float4 body = float4(clamp(colour, 0.0, 1.0) * alpha, alpha);
     // A pin's white border starts under its soft edge and lies over its glow and shadow, so a pin
     // stands out from any picture: a white rim where the gel alone would match what is behind it.

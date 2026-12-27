@@ -167,6 +167,8 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | CodexDriver and CodexRun | `CodexDriver`, `CodexRun` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
 | ResponderStatus | `ResponderStatus` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
 | CodexLogin | `CodexLogin` | [live-ink-responders-and-notes](state-machines/live-ink-responders-and-notes.md) |
+| SentPins, a sent note's pins on its card | `SentPins`, `ThumbnailController`, `SentPinsCornerView` | [live-ink-sent-pins](state-machines/live-ink-sent-pins.md) |
+| SentPinsTrip, their flight there and back | `SentPinsTrip`, `SentPinsTrips` | [live-ink-sent-pins](state-machines/live-ink-sent-pins.md) |
 | LiveNoteCards | `LiveNoteCards` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | NoteCardWait | `NoteCardWait` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | TurnWatch | `TurnWatch` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
