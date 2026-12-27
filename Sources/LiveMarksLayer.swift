@@ -272,7 +272,10 @@ final class LiveMarksLayer: CALayer {
     @discardableResult
     func drawHeldBack(_ id: Mark.ID) -> Bool {
         guard undrawn.remove(id) != nil, let record = drawn[id], let pin = record.pin, let livePin = record.mark?.livePin, let markStyle else { return false }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         pin.show(livePin, id: id, markStyle: markStyle)
+        CATransaction.commit()
         return true
     }
 
