@@ -68,7 +68,8 @@ A decision is a question an agent asks about its card, with the options the pers
   margins. Then the box shows as many whole lines as fit and the words scroll in it, and the options and
   Send stay in view. Options taller than the room scroll over a box of one line. `DecisionRailFit`
   holds this arithmetic. AppKit does not scroll the box to the caret, since the field in it is as tall
-  as its words: `followCaret` does.
+  as its words: `followCaret` does. The box's scroll bar is drawn over the words, whatever the Mac's
+  setting, so the field keeps its width when the box fills (`ScrollBarOverWords`).
 - The rail's panel is as tall as that room at all times, and the rail grows inside it on a spring, so
   no window is resized while it moves. A press, a scroll and a move of the pointer over the clear rest of
   the panel are for what is under it. The panel ignores the mouse while the pointer is there

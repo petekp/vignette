@@ -166,6 +166,7 @@ struct DecisionRailView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 10.5)
+                    .background(ScrollBarOverWords())
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { parts.words = max($0, Self.oneLine) }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -257,6 +258,20 @@ private struct WholeLines: ScrollTargetBehavior {
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         target.rect.origin.y = (target.rect.minY / DecisionRailView.oneLine).rounded() * DecisionRailView.oneLine
     }
+}
+
+/// Draws the scroll bar of the scroll view it is in over the words. A bar beside them, as macOS shows with a
+/// mouse connected, makes the field narrower, and macOS 15 then cuts off the end of each line being edited.
+private struct ScrollBarOverWords: NSViewRepresentable {
+    final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            enclosingScrollView?.scrollerStyle = .overlay
+        }
+    }
+
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ view: Finder, context: Context) { view.enclosingScrollView?.scrollerStyle = .overlay }
 }
 
 /// Gives a part of the rail `height`, which SwiftUI animates, and reports the height it takes by
