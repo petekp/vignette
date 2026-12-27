@@ -23,6 +23,8 @@ struct SendOverlay: View {
     @State private var shown: SendNotice.State?
     @State private var shownReason: String?
     @State private var since = Date()
+    /// When the last step of the notice's changes shows.
+    @State private var lastStep = Date.distantPast
     @State private var badgeMayShow = false
     private static let sendingHold: TimeInterval = 0.45
     /// The logo over the smallest Don't send. A card shorter than this puts the button beside it.
@@ -100,9 +102,12 @@ struct SendOverlay: View {
         .onChange(of: notice.state) { previous, next in
             let spring = Anim.spring(0.35 * motion, bounce: 0.35)
             var wait = shown == .sending ? max(0, Self.sendingHold - Date().timeIntervalSince(since)) : 0
+            // A step that still waits shows before this change's own.
+            wait = max(wait, lastStep.timeIntervalSinceNow + 0.001)
             var last = shown ?? previous
             for step in SendNotice.steps(from: previous, to: next) {
                 let leavesGrace = last == .inGrace && step != .inGrace
+                lastStep = Date().addingTimeInterval(wait)
                 DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
                     // The grace is not the sending state: the hold counts from when the logo has
                     // glided to its place.
