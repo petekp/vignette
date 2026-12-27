@@ -117,7 +117,7 @@ extension SentPinsFlight {
         }
         var look = SentPinsLook(melted: [host], count: .init(number: count.number, centre: centre, opacity: count.opacity, size: count.size * size))
         look.outlined = 1 - Self.smooth(CGFloat(time / Self.outlineGoes))
-        if look.outlined > 0 { look.outlines = pins.compactMap { pin in pin.area.map { .outline($0, width: GelLook.outline, tint: pin.tint) } } }
+        if look.outlined > 0 { look.outlines = pins.compactMap { pin in pin.area.map { .outline($0, width: style.gelOutline, corner: style.gelOutlineCorner, tint: pin.tint) } } }
         let unit = side * times.size
         /// The parts of the pin on the card so far, and how much of a part each is yet.
         var parts: [Part] = [Part(middle: centre, radius: grown / 2, stretch: host.drop?.stretch ?? .init(), share: Self.smooth((1.2 * side - left) / (0.6 * side)))]
