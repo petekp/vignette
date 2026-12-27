@@ -3,7 +3,7 @@ import Foundation
 extension SessionMenu {
     /// The groups of `menu.everyone` whose rows match `query`. A row matches when every word of the
     /// query is found, ignoring case and accents, in its title, its details, the words at its right or
-    /// its group's header, which finds no agent that answers on the screen. Hyphens and underscores part the query's words as spaces do, so
+    /// its group's header, which finds no agent that answers on the screen. Hyphens, underscores and colons part the query's words as spaces do, so
     /// "lead-assignment" finds "Lead Assignment". A query with no words matches every row.
     ///
     /// The first row is the best match, the one Return picks. Running sessions come before rows that
@@ -39,12 +39,12 @@ extension SessionMenu {
     /// Whether the query is the row's title, with or without the suffix that tells equal titles apart.
     static func isTitled(_ row: Row, _ query: String) -> Bool { titles(of: row).contains(searchWords(in: query)) }
 
-    /// The words search looks for in `query`, folded: hyphens and underscores part them as spaces do.
+    /// The words search looks for in `query`, folded: hyphens, underscores and colons part them as spaces do.
     /// None means the query searches for nothing, and the menu shows its usual rows.
     static func searchWords(in query: String) -> [String] { wordsAsTyped(in: query).map { fold(String($0)) } }
 
     private static func wordsAsTyped(in query: String) -> [Substring] {
-        query.split { $0.isWhitespace || $0 == "-" || $0 == "_" }
+        query.split { $0.isWhitespace || "-_:".contains($0) }
     }
 
     /// A whole session title that a query starts with.
