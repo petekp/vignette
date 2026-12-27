@@ -7,9 +7,9 @@ import SwiftUI
 enum InkDemoWallpaper: Int, CaseIterable, Sendable {
     /// A star chart's grid: dotted circles of declination and lines of right ascension round a pole above the screen.
     case chartGrid = 1
-    /// An ordered dither from night at the top left to a pale sky at the bottom right, as MacPaint shaded.
+    /// An ordered dither from night at the top to a pale sky at the bottom, a little paler to the right, as MacPaint shaded.
     case ditheredDusk
-    /// A planisphere's engraved ring, with its tick marks, on atlas paper.
+    /// A planisphere's engraved rim, with its tick marks, on atlas paper: a ring round the window, which shows at its sides.
     case planisphere
     /// A small four-point star tiled as a desktop pattern.
     case starPattern
@@ -40,26 +40,33 @@ enum InkDemoWallpaper: Int, CaseIterable, Sendable {
         }
     }
 
-    /// Whether the cell at `x`, `y` takes the ink.
+    /// The cells under the menu bar's words, with a cell round them: the app's menus on the left and the clock on the right.
+    private static let menuWords = (rows: 1...6, columns: [3...76, 211...248])
+
+    /// Whether the cell at `x`, `y` takes the ink. A wallpaper's lines keep clear of the menu bar's words.
     func inks(_ x: Int, _ y: Int) -> Bool {
         let fx = Double(x), fy = Double(y)
+        let underWords = Self.menuWords.rows.contains(y) && Self.menuWords.columns.contains { $0.contains(x) }
         switch self {
         case .chartGrid:
+            guard !underWords else { return false }
             let pole = (x: -30.0, y: -70.0), dx = fx - pole.x, dy = fy - pole.y, r = hypot(dx, dy)
             let onCircle = abs(r.truncatingRemainder(dividingBy: 18) - 9) > 8.5
             let angle = atan2(dy, dx) * 180 / .pi, step = 9.0
             let onMeridian = abs((angle + step / 2).truncatingRemainder(dividingBy: step) - step / 2) * .pi / 180 * r < 0.5 && r > 60
             return (onCircle || onMeridian) && (x + y) % 2 == 0
         case .ditheredDusk:
-            let level = (fx / Double(Self.cells.width) * 0.55 + fy / Double(Self.cells.height) * 0.45)
+            let level = (fx / Double(Self.cells.width) * 0.15 + fy / Double(Self.cells.height) * 0.85)
             return Double(Self.bayer[y % 8][x % 8]) / 64 < level * level * 1.1
         case .planisphere:
-            let centre = (x: 196.0, y: 70.0), r = hypot(fx - centre.x, fy - centre.y)
-            if abs(r - 118) < 0.55 || abs(r - 132) < 0.55 { return true }
+            guard !underWords else { return false }
+            // Centred on the window, so its rim runs down the strips of desktop on either side of it.
+            let centre = (x: 125.0, y: 81.0), r = hypot(fx - centre.x, fy - centre.y), inner = 120.0, outer = 124.5
+            if abs(r - inner) < 0.55 || abs(r - outer) < 0.55 { return true }
             let angle = atan2(fy - centre.y, fx - centre.x) * 180 / .pi + 180
-            let near5 = abs((angle + 2.5).truncatingRemainder(dividingBy: 5) - 2.5) * .pi / 180 * r < 0.5
-            let near30 = abs((angle + 15).truncatingRemainder(dividingBy: 30) - 15) * .pi / 180 * r < 0.6
-            return (near5 && r > 124 && r < 132) || (near30 && r > 118 && r < 132) || (abs(r - 60) < 0.5 && (x + y) % 2 == 0)
+            let near2 = abs((angle + 1).truncatingRemainder(dividingBy: 2) - 1) * .pi / 180 * r < 0.5
+            let near10 = abs((angle + 5).truncatingRemainder(dividingBy: 10) - 5) * .pi / 180 * r < 0.6
+            return (near2 && r > inner && r < inner + 2.5) || (near10 && r > inner && r < outer)
         case .starPattern:
             let tile = [
                 "........",

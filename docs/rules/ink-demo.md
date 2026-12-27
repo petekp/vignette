@@ -46,7 +46,8 @@ The finished drawing then holds, whole and uncovered, for about 2 s after the la
 - `InkDemoLook.swift` holds the wallpapers and the corners. Each wallpaper is one bit a cell in two
   colours at the page's cell size, drawn once into an image (`InkDemoWallpaper.image(dark:)`). The
   chart grid and the dithered dusk have a light and a dark version; the planisphere ring and the
-  star pattern have one. The light round the screen is the shown wallpaper, blurred, so its colours
+  star pattern have one. The chart grid's and the planisphere's lines keep clear of the menu bar's
+  words, and the dusk is darkest at the top, so the words stand on plain ground. The light round the screen is the shown wallpaper, blurred, so its colours
   are the wallpaper's own (`InkDemoGlow`).
 
 ## The corners
