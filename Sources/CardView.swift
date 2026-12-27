@@ -36,7 +36,6 @@ struct CardView: View, Equatable {
     private var showsCircle: Bool { state.offersSelection && inSlot && (hovered || state.inSelectionMode || focused) }
     private var notice: CardNotices.Notice? { state.notice }
     private var showsButtons: Bool { state.showsButtons }
-    private var hidesPins: Bool { showsHover || showsCircle }
     nonisolated static let buttonPad: CGFloat = 6
     /// How far a corner control's hit area reaches past it into the card.
     static let hitReach: CGFloat = 8
@@ -211,8 +210,8 @@ struct CardView: View, Equatable {
         .overlay {
             if let pins = state.sentPins, inSlot {
                 SentPinsCorner(pins: pins, markStyle: ui.markStyle)
-                    .opacity(hidesPins ? 0 : 1)
-                    .animation(Anim.spring(ui.hoverRevealDuration), value: hidesPins)
+                    .opacity(state.hidesPins ? 0 : 1)
+                    .animation(Anim.spring(ui.hoverRevealDuration), value: state.hidesPins)
                     .transition(.opacity)
             }
         }

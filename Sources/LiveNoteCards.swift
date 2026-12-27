@@ -197,6 +197,11 @@ final class LiveNoteCards {
         return alreadyAnswered ? nil : note.shot
     }
 
+    /// `ScreenshotRequests.Callbacks.replyCancelled`. A wait that still runs ends the note's pins itself.
+    func replyCancelled(_ request: String) {
+        if waits[request] == nil { cards.endSentPins(request) }
+    }
+
     /// `ScreenshotRequests.Callbacks.presentLive`: a session's answer to a note, as its result card.
     /// Answers nil, and the reply becomes a card on the picture the session was sent, for a request
     /// that is not a note card's this launch, or whose window cannot be captured afresh.
@@ -286,7 +291,7 @@ final class LiveNoteCards {
         case .sayDone, .sayDoneQuietly:
             let quietly = effect == .sayDoneQuietly
             let isShown = FileManager.default.fileExists(atPath: note.shot.url.path) && (!quietly || cards.isSeen(note.shot))
-            if isShown { cards.foldSentPins(id, on: note.shot) } else { cards.dropSentPins(id) }
+            if isShown { cards.foldSentPins([id], on: note.shot) } else { cards.dropSentPins(id) }
             guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
             Log.write("[live-ink] done with no result card request=\(id)" + (quietly ? " quiet" : ""))
             cards.finished(note.shot, request: id, in: note.destination, titled: note.title, quietly: quietly)

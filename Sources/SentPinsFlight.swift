@@ -63,35 +63,41 @@ struct SentPinsFlight: Equatable {
         swell = swellOfEach()
     }
 
-    /// Each pin after the first takes the curve on which it stays clearest of those before it.
+    /// Each pin takes the curve on which it stays clearest of the others, those that still wait at their own places too.
     private mutating func keepClear(_ sides: [CGFloat], _ way: (_ place: Int, _ bow: CGFloat) -> SentPinsPath) {
-        let step = 1.0 / 90, near = 1.3 * style.side
-        var before: [[CGPoint?]] = []
+        let step = 1.0 / 90, side = style.side, near = 1.6 * side, melts = 1.5 * side, dear: CGFloat = 0.03, melt = melt
+        // Counted from the first pin's landing. Another curve changes when its own pin leaves and nothing else.
+        let from = Int(-0.8 / step), to = Int(0.45 / step)
+        func places(_ place: Int, _ path: SentPinsPath, _ times: SentPinsTimes) -> [CGPoint?] {
+            (from...to).map { index in
+                let time = times.lands[0] + Double(index) * step
+                guard time > times.leaves[place] else { return path.point(0) }
+                let left = times.left(place, at: time, along: path, melt: melt, side: side)
+                return left > melts ? path.point(1 - left / path.length) : nil
+            }
+        }
+        var all = pins.indices.map { places($0, planned[$0], times) }
         for place in pins.indices {
             var best: (cost: CGFloat, path: SentPinsPath, times: SentPinsTimes, places: [CGPoint?])?
-            for bow in place == 0 ? [0] : SentPinsMotion.bows {
+            for bow in SentPinsMotion.bows {
                 let path = way(place, bow)
                 planned[place] = path
-                let times = SentPinsTimes(planned, sides: sides, melt: melt, side: style.side)
-                // Where it is at each step until it is near the pin on the card.
-                let places = (0...Int(times.lands[place] / step)).map { index -> CGPoint? in
-                    let left = times.left(place, at: Double(index) * step, along: path, melt: melt, side: style.side)
-                    return left > 1.5 * style.side ? path.point(1 - left / path.length) : nil
-                }
-                let cost = before.reduce(0.03 * abs(bow)) { cost, other in
-                    zip(places, other).reduce(cost) { cost, both in
-                        guard let one = both.0, let other = both.1 else { return cost }
-                        let over = max(1 - hypot(one.x - other.x, one.y - other.y) / near, 0)
-                        return cost + over * over
+                let times = SentPinsTimes(planned, sides: sides, melt: melt, side: side), own = places(place, path, times)
+                var cost = dear * abs(bow)
+                for other in pins.indices where other != place {
+                    for (one, two) in zip(own, all[other]) {
+                        guard let one, let two else { continue }
+                        let over = max(1 - hypot(one.x - two.x, one.y - two.y) / near, 0)
+                        cost += over * over
                     }
                 }
-                if cost < best?.cost ?? .infinity { best = (cost, path, times, places) }
-                if cost <= 0.03 * abs(bow) { break }
+                if cost < best?.cost ?? .infinity { best = (cost, path, times, own) }
+                if cost <= dear * abs(bow) { break }
             }
             guard let best else { continue }
             planned[place] = best.path
             times = best.times
-            before.append(best.places)
+            all[place] = best.places
         }
     }
 
@@ -126,11 +132,12 @@ struct SentPinsFlight: Equatable {
     /// Where each pin's middle is at `time`. Those in the air give way to each other.
     private func middles(at time: Double, along paths: [SentPinsPath]) -> [CGPoint] {
         let side = style.side
-        var free: [CGFloat] = [], across: [CGVector] = []
+        var free: [CGFloat] = [], across: [CGVector] = [], there: [CGFloat] = []
         var places = paths.indices.map { place -> CGPoint in
             let path = paths[place], left = left(place, at: time, along: path), p = path.length > 0 ? 1 - left / path.length : 1
             // One with a short way to go keeps to it.
             free.append(Self.smooth(p / 0.25) * Self.smooth((left - side) / (1.4 * side)) * Self.smooth((path.length / side - 4) / 8))
+            there.append(Self.smooth((left - side) / (1.4 * side)))
             var at = path.point(p)
             let (before, after) = (path.point(max(p - 0.02, 0)), path.point(min(p + 0.02, 1))), long = max(hypot(after.x - before.x, after.y - before.y), 0.001)
             across.append(CGVector(dx: (before.y - after.y) / long, dy: (after.x - before.x) / long))
@@ -147,11 +154,11 @@ struct SentPinsFlight: Equatable {
         }
         let own = places
         for one in own.indices where free[one] > 0 {
-            for other in own.indices where other != one && free[other] > 0 {
+            for other in own.indices where other != one && there[other] > 0 {
                 let away = CGVector(dx: own[one].x - own[other].x, dy: own[one].y - own[other].y), apart = hypot(away.dx, away.dy)
                 guard apart < Self.keepsApart * side else { continue }
                 // Only aside, so none is slowed or held back.
-                let push = 0.4 * side * (1 - Self.smooth(apart / (Self.keepsApart * side))) * free[one] * free[other] / hypot(apart, side / 2)
+                let push = 0.4 * side * (1 - Self.smooth(apart / (Self.keepsApart * side))) * free[one] * there[other] / hypot(apart, side / 2)
                 let aside = (away.dx * across[one].dx + away.dy * across[one].dy) * push
                 places[one].x += across[one].dx * aside
                 places[one].y += across[one].dy * aside

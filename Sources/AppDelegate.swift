@@ -756,7 +756,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             },
             present: { [weak self] shot in
                 guard let self else { return }
-                if let reply = requests.keptReply(at: shot.url) { thumbnail.foldSentPins(reply.requestID, on: shot) }
+                if let reply = requests.keptReply(at: shot.url) { thumbnail.foldSentPins([reply.requestID], on: shot) }
                 folderWrites.published(shot)
             },
             presentLive: { [weak self] record, answer, done in
@@ -781,6 +781,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
                 guard FileManager.default.fileExists(atPath: shot.url.path) else { return }
                 thumbnail.replyFailed(shot, request: record.id, client: record.address.client, reason: reason)
             },
+            replyCancelled: { [weak self] in self?.noteCards.replyCancelled($0.id) },
             released: { [weak self] record in
                 self?.sentPinsTrips?.release(record.id)
                 guard let self, let shot = noteCards.released(record.id) ?? sentShots[record.id] else { return }

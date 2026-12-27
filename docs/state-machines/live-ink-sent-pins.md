@@ -18,9 +18,10 @@ Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPi
 | any but `folding` | `foldSentPins` | `folding` | they move to the card that reports the result; `endFold` is set |
 | `working`, `waiting` | `endSentPins`, the card in the column or open in the annotator | `ended` | the light fades out |
 | `working`, `waiting`, `ended` | `endSentPins`, the card gone | none | — |
+| `ended` | `dropEndedPins`: the card leaves the corner or flies away from the annotator | none | — |
 | `folding`, `landsAt` set | `sentPinsLanded` after the fold was to begin | `folding` from now | `endFold` is set again |
 | `folding` | `endFold`'s time is up | none | — |
-| any | `dropSentPins`: Don't send, a quiet Done out of sight, or another note's pins fold on the card | none | — |
+| any | `dropSentPins`: Don't send, a quiet Done out of sight, the card that reports is another and this one was deleted, or another note's pins fold on the card | none | — |
 
 **Invariants**
 
@@ -33,6 +34,8 @@ Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPi
 - `endFold`'s timer for a fold that was moved to a later start: the phase it was set for differs, so it does nothing.
 - A turn that ends while the pins are in the air: `folding` waits for `landsAt`.
 - An entry whose card was deleted while the session works stays until the turn ends, then goes. An Undo of the delete finds it.
+- An entry whose card left the corner while the session works folds on the card that reports.
+- A reply held back for a turn that then ended keeps the pins until it is presented. When a clear cancels it first, `replyCancelled` ends them.
 
 ### SentPinsTrip, the flight (explicit)
 

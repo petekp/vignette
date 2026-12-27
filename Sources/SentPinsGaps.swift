@@ -1,15 +1,21 @@
 import CoreGraphics
 
 /// Where three pins that melt together touch each other, the gel closes in on a gap between them for a frame before it covers
-/// it. The gap is filled in that frame, so no light edge flashes inside the gel.
+/// it, and a light edge would flash inside the gel. The last of the three reaches less far, so the gap stays open to one side.
+/// Where the pins themselves close it in, the gap is filled.
 extension SentPinsLook {
     mutating func closeGaps() {
-        let parts = melted
+        var parts = melted
         guard parts.count > 2 else { return }
         for one in parts.indices.dropFirst(2) { for two in 1..<one { for three in 0..<two {
             let around = [parts[one], parts[two], parts[three]]
             guard let gap = Self.gap(between: around), Self.distance(to: parts, from: gap.middle) > -0.05,
                   Self.isClosed(in: parts, round: gap.middle) else { continue }
+            if let neck = parts[one].melt?.neck, let open = Self.openNeck(of: one, in: parts, round: gap.middle) {
+                parts[one].melt?.neck = neck * open
+                melted[one].melt?.neck = neck * open
+                continue
+            }
             var fill = parts[one]
             fill.rect = CGRect(x: gap.middle.x - gap.radius, y: gap.middle.y - gap.radius, width: 2 * gap.radius, height: 2 * gap.radius)
             (fill.radius, fill.sharpRadius) = (gap.radius, gap.radius)
@@ -34,6 +40,23 @@ extension SentPinsLook {
         }
         guard let least = distances.min(), let greatest = distances.max(), least > 0, greatest - least < 1, greatest < most else { return nil }
         return (at, greatest)
+    }
+
+    /// The widest share of the neck of the part at `index` that leaves the gap round `middle` open to one side, or nil when none does.
+    private static func openNeck(of index: Int, in parts: [PinGel.Shape], round middle: CGPoint) -> CGFloat? {
+        guard let neck = parts[index].melt?.neck else { return nil }
+        var tried = parts
+        func isOpen(_ share: CGFloat) -> Bool {
+            tried[index].melt?.neck = neck * share
+            return !isClosed(in: tried, round: middle)
+        }
+        var open: CGFloat = 0.05, shut: CGFloat = 1
+        guard isOpen(open) else { return nil }
+        for _ in 0..<5 {
+            let half = (open + shut) / 2
+            if isOpen(half) { open = half } else { shut = half }
+        }
+        return open
     }
 
     /// Whether the gel is there in each of 16 directions from `middle`.

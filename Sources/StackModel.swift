@@ -216,7 +216,7 @@ final class StackModel: ObservableObject {
     func removeCards(keepsMarks: Bool = false, where leaves: (Card) -> Bool) {
         for card in cards where leaves(card) {
             if !keepsMarks { card.marks?.clear() }
-            if let pins = sentPins[card.shot.key], pins.phase == .ended { sentPins[card.shot.key] = nil }
+            dropEndedPins(on: card.shot.key)
             if shown.removeValue(forKey: card.id) != nil {
                 _ = notices.post(.unshown, on: card.shot.key, seen: false, noticeHold: 0)
                 Log.write("[show] ended \(card.shot.url.lastPathComponent) by=left")
@@ -232,6 +232,11 @@ final class StackModel: ObservableObject {
         cards.removeAll(where: leaves)
         if !gaps.isEmpty { gaps = Self.anchored(gaps, in: column, among: Set(cards.map(\.id))) }
         if let focused, !cards.contains(where: { $0.id == focused }) { self.focused = cards.first?.id }
+    }
+
+    /// Pins whose light is out leave with their card.
+    func dropEndedPins(on file: ScreenshotKey) {
+        if sentPins[file]?.phase == .ended { sentPins[file] = nil }
     }
 
     /// Drops the oldest card when the column holds more than `limit`. True when it did. A card in

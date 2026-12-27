@@ -76,7 +76,7 @@ extension LiveNoteCards {
     /// A live ink note's result, as a card from the session it went to: `window`, the note's window
     /// as it was when the result came, with `marks` from the session's answer. It carries the agent
     /// and the session as a push with `add` does, so it wears the agent's tab and Reply on it goes
-    /// back to that session. `requests` are the notes the card answers, and it takes the pins of the first. Answers the card, or nil
+    /// back to that session. `requests` are the notes the card answers, and it takes the pins of one (`foldSentPins`). Answers the card, or nil
     /// when it was not made.
     func addResult(_ window: CGImage, pointScale: CGFloat, marks: [AgentMark], answering requests: [String], from destination: AgentDestination,
                    asking: DecisionCard? = nil, done: @escaping (Screenshot?) -> Void) {
@@ -89,7 +89,7 @@ extension LiveNoteCards {
             let show = { [weak self] in
                 guard let self else { return }
                 Log.write("[live-ink] result card \(name) agent=\(agent) marks=\(marks.count) notes=\(requests.count)")
-                if let lead = requests.first { cards.foldSentPins(lead, on: shot, answering: requests) }
+                cards.foldSentPins(requests, on: shot)
                 folder.ready(shot)
                 done(shot)
             }

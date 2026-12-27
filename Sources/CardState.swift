@@ -33,6 +33,9 @@ struct CardState: Equatable {
     /// transition layer has no hover state.
     var showsButtons: Bool { hovered && !isOut && !isForming && !pressed && !dragged && !inSelectionMode && notice == nil }
 
+    /// The sent pins are out of the way of the hover state's buttons and of the selection circle.
+    var hidesPins: Bool { hovered || offersSelection && (inSelectionMode || focused) }
+
     @MainActor init(of card: Card, in model: StackModel) {
         hovered = model.hoveredCard == card.id
         pressed = model.pressedCard == card.id

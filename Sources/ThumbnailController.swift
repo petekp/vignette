@@ -939,6 +939,7 @@ final class ThumbnailController {
     private func flyAway(_ card: Card) {
         // Esc during the flight out: the card has not left the panel yet (see `.show`).
         if model.cards.contains(where: { $0.id == card.id }) { takeOutOfPanel(card) }
+        model.dropEndedPins(on: card.shot.key)
         areaReader.read(on: screen, layout: layout)
         let slot = layout.offscreen(layout.loneCardFrame(size: card.size, area: area))
         flights.fly(id: card.id, image: flightImages.image(for: card), marks: homeFlightMarks(for: card), caption: annotatorTitle(card.shot.key),

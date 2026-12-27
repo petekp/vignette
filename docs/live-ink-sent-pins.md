@@ -14,10 +14,13 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   thread nothing. It goes out while the session waits on the person.
 - Only a turn that ended normally folds the pins back: the rim closes and they go into the tip, as Fold back does in
   the Annotation Studio. They fold on the card that reports the result, the result card or the note's own. One card that
-  answers several notes folds the pins of the first, and the others' go.
-- A turn that failed, was stopped or was lost sight of puts the light out. The pins stay, and leave with the card.
-- The pins fade out while the pointer is on the card or cards are being selected, where the card's buttons and the
-  selection circle are. A fade turns round from where it is.
+  answers several notes folds the pins of the first whose own card was not deleted, and the others' go. A card that
+  left the corner without being deleted still owes its pins, and the card that reports brings them.
+- A turn that failed, was stopped or was lost sight of puts the light out. The pins stay, and leave with the card
+  however it goes (`StackModel.dropEndedPins`). A reply that was cleared before it had a card puts the light out too
+  (`ScreenshotRequests.Callbacks.replyCancelled`).
+- The pins fade out while the pointer or the keyboard is on the card or cards are being selected, where the card's
+  buttons and the selection circle are (`CardState.hidesPins`). A fade turns round from where it is.
 - They are kept by the card's file (`StackModel.sentPins`), so a card that leaves and comes back still has them, a
   renamed one too. They are in memory only: after a relaunch no card has any.
 
@@ -26,7 +29,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - Each pin flies its own way from its own place on its window, along one curve with no turn back
   (`SentPinsPath`). In number order, each is given a free side of the card's pin that is near its own direction and
   away from the sides of those just before it (`SentPinsMotion.sides`). Of a few curves to its side, each
-  takes the one that stays clearest of the pins before it (`SentPinsFlight.keepClear`). Nothing is random: the same
+  takes the one that stays clearest of the other pins, those that still wait at their own places too
+  (`SentPinsFlight.keepClear`), since a pin with a higher number is drawn over one with a lower. Nothing is random: the same
   comments fly the same way.
 - A pin that starts under the card goes round its left edge, and one that starts below and to the right of it goes over
   its top right corner. So it stays off the card's words, and it stays on the screen.
@@ -45,7 +49,9 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - In the shader the blended distance grows too slowly where surfaces meet, so `straightened` corrects it. Without that
   the rim and the highlight widen into white patches at the neck. Each place on the surface keeps the dome and the lean of
   the pin it belongs to, or a pin's whole rim lights up in the frame it begins to join.
-- Three pins that touch each other can close in a gap for a frame, a light speck inside the gel. `SentPinsGaps` fills it.
+- Three pins that touch each other can close in a gap for a frame, a light speck inside the gel. `SentPinsGaps`
+  makes the last one's neck narrower so the gap stays open, and fills it only where the pins themselves close it in:
+  a filled gap is a lump for one frame.
 - `SentPinsFlight.look(at:)` is the whole flight as a function of time. Don't send plays it backwards from where it is.
 - The flight is drawn on a clear panel over each screen that passes every press through (`SentPinsPanel`). Vignette's own captures leave it out.
 - The pins on the window wait for their thinking light to fade, and meanwhile the panels draw the flying copies all
@@ -65,5 +71,7 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   used meanwhile, they all take new ones (`LivePins.restore`).
 - They fly to where their windows are now. A window that is out of sight has them when it shows again.
 - The ask holds the pins until the send's grace is over (`SentPinsTrip.release`).
+- Deleting the note's card while its send waits is Don't send too (`FolderWrites.Callbacks.cancelHeld`). The note's file is
+  deleted with it, not moved to the Trash, so Undo of that delete has nothing to put back: the comments are on their windows.
 
 ADR 0023 still holds: the note leaves the window as a card, and the card, not the window, says what happened.

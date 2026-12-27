@@ -37,10 +37,12 @@ extension ThumbnailController {
     }
 
     /// The session did what the comment asked, and `shot`'s card says so: the pins fold back on it. Called before the
-    /// card comes up, so it comes up with them. Each send in `others` was answered by the same card, and its pins go.
-    func foldSentPins(_ request: String, on shot: Screenshot, answering others: [String] = []) {
-        for other in others where other != request { dropSentPins(other) }
-        guard let file = sentPinsFile(request), var pins = model.sentPins[file] else { return }
+    /// card comes up, so it comes up with them. When it answers several sends, the pins of the first whose own card was not
+    /// deleted fold, and the others' go.
+    func foldSentPins(_ requests: [String], on shot: Screenshot) {
+        let folding = requests.first { sentPinsFile($0).map { $0 == shot.key || FileManager.default.fileExists(atPath: $0.path) } ?? false }
+        for request in requests where request != folding { dropSentPins(request) }
+        guard let request = folding, let file = sentPinsFile(request), var pins = model.sentPins[file] else { return }
         if case .folding = pins.phase { return }
         // A card that slides in is there before its pins fold.
         let begins = max(CACurrentMediaTime() + (isSeen(shot) ? 0 : ui.expandDuration), pins.landsAt ?? 0)
@@ -94,7 +96,7 @@ extension ThumbnailController {
 
     /// The card shows its controls, and its pins are out of their way.
     func sentPinsStandAside(_ request: String) -> Bool {
-        sentPinsCard(request).map { model.hoveredCard == $0.id || model.inSelectionMode } ?? true
+        sentPinsCard(request).map { CardState(of: $0, in: model).hidesPins } ?? true
     }
 
     private func sentPinsCard(_ request: String) -> Card? {
