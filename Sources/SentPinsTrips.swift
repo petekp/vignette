@@ -37,9 +37,11 @@ final class SentPinsTrips {
 
     func release(_ request: String) { trips[request]?.release() }
 
-    /// Called before the card of `request` goes.
-    func turnBack(_ request: String) {
+    /// Called before the card of `request` goes. Answers whether live ink is on to have its comments back. An ask
+    /// stopped before its pins left has them back with no trip here.
+    func turnBack(_ request: String) -> Bool {
         trips[request]?.turnBack()
         cards.dropSentPins(request)
+        return liveInk.isOn
     }
 }

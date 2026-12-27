@@ -35,9 +35,9 @@ Owner: `LiveNoteCardWait.swift`, with `Phase`. Tests: `NoteCardWaitTests.testAny
 
 The wait of one sent note. It decides when the note's turn is over and what to draw.
 
-**States**: `Phase`: `unsent` (initial, never stored), `watching(TurnWatch)`, `unwatched(sent)`, `lookingAgain`, `resultCard(made)`, `seenInFront(looked)`, `cutShort(ended)`, `over`. Flags `delivered`, and `awaitingPerson` (the card says the session waits on the person).
+**States**: `Phase`: `unsent` (initial, never stored), `watching(TurnWatch)`, `unwatched(sent)`, `lookingAgain`, `resultCard(made)`, `seenInFront(looked)`, `cutShort(ended)`, `over`. Flags `delivered`, `isQueued` (the session holds the note, and its turn has not been seen to start), and `awaitingPerson` (the card says the session waits on the person).
 
-**Events**: `sent`, `delivered(failed)`, `turn(turn, replied)`, `lookedAgain(outcome)`, `cardFailed`, `answer`.
+**Events**: `sent`, `delivered(failed, queued)`, `turn(turn, replied)`, `lookedAgain(outcome)`, `cardFailed`, `answer`.
 
 **Transitions**
 
@@ -46,6 +46,8 @@ The wait of one sent note. It decides when the note's turn is over and what to d
 | `unsent` | `sent`, route reports turns | `watching` | `watchTurn` |
 | `unsent` | `sent`, route does not | `unwatched` | `stopWaiting` |
 | `watching` | `turn` `.stillWaiting` | — | — |
+| `watching`, no turn seen to start | `delivered(queued: true)` | `delivered`, `isQueued = true` | `sayQueued` |
+| `watching`, `isQueued` | `turn` reading `busy` or `awaitingPerson` | `isQueued = false` | `turnStarted`, before what the reading says of the person |
 | `watching`, not `awaitingPerson` | `turn` reading `awaitingPerson` | `awaitingPerson = true` | `sayAwaitingPerson`, after the phase's own effects |
 | `watching`, `awaitingPerson` | `turn` reading `waiting`, `busy`, `idle` or `cutShort` | `awaitingPerson = false` | `clearAwaitingPerson`, after the phase's own effects |
 | `awaitingPerson` | any event that leaves `watching` | `awaitingPerson = false` | `clearAwaitingPerson`, before the phase's own effects |

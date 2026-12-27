@@ -23,8 +23,9 @@ struct NoteCardWait: Equatable {
 
     enum Event: Equatable {
         case sent
-        /// The client answered; `failed` for an outcome that did not reach the session.
-        case delivered(failed: Bool)
+        /// The client answered; `failed` for an outcome that did not reach the session, and `queued` when the
+        /// session holds the note, as a Codex thread that nothing has open does.
+        case delivered(failed: Bool, queued: Bool = false)
         /// One reading of the session's turn, and whether the session has replied to the note by now.
         case turn(SessionTurn?, replied: Bool)
         /// The look at the window answered, and `NoteCardGroups` decided how it ends for this note.
@@ -50,6 +51,9 @@ struct NoteCardWait: Equatable {
     enum Effect: Hashable {
         /// Read the session's turn twice a second.
         case watchTurn
+        /// The session holds the note, and no turn works on it until `turnStarted`.
+        case sayQueued
+        case turnStarted
         case turnEnded
         case stopWaiting
         /// Look at the window round the ink again, and answer `lookedAgain`. `NoteCardGroups` merges
@@ -84,6 +88,8 @@ struct NoteCardWait: Equatable {
     /// The note card says the session waits on the person: its last reading that could tell was
     /// `awaitingPerson`, and the note is still watched.
     private(set) var awaitingPerson = false
+    /// The session holds the note, and its turn has not been seen to start.
+    private(set) var isQueued = false
     /// The route can tell when the session's turn starts and ends.
     let reportsTurns: Bool
     /// The note was on one window.
@@ -121,6 +127,10 @@ struct NoteCardWait: Equatable {
         var effects = step(event, at: now)
         // A reading that cannot tell leaves the card as it is.
         if case .turn(let turn?, _) = event, isWatching {
+            if isQueued, turn.isBusy {
+                isQueued = false
+                effects.append(.turnStarted)
+            }
             let awaits = turn == .awaitingPerson
             if awaits != awaitingPerson { effects.append(awaits ? .sayAwaitingPerson : .clearAwaitingPerson) }
             awaitingPerson = awaits
@@ -189,7 +199,12 @@ struct NoteCardWait: Equatable {
             phase = .over
             return [.sayDone]
 
-        case (_, .delivered(let failed)):
+        case (.watching(let watch), .delivered(failed: false, queued: true)) where !watch.seenBusy:
+            delivered = true
+            isQueued = true
+            return [.sayQueued]
+
+        case (_, .delivered(let failed, _)):
             delivered = true
             switch phase {
             case .watching, .unwatched, .lookingAgain, .resultCard, .seenInFront, .cutShort: if failed { phase = .over }

@@ -11,7 +11,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   (`SentPinsFlight`).
 - It is drawn over the card and its notice (`SentPinsCorner`), never into its picture, its drawing, Copy or Send.
 - The thinking light laps the pin while the session works. Core Animation runs it, so the light costs the main
-  thread nothing. It goes out while the session waits on the person.
+  thread nothing. It goes out while the session waits on the person,
+  and when Codex answers that nothing has the thread open: it comes back once the comment's turn starts.
 - Only a turn that ended normally folds the pins back: the rim closes and they go into the tip, as Fold back does in
   the Annotation Studio. They fold on the card that reports the result, the result card or the note's own. One card that
   answers several notes folds the pins of the first whose own card was not deleted, and the others' go. A card that
@@ -74,7 +75,10 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   change: put back at once, they were gone for a frame and grew again.
 - They fly to where their windows are now. A window that is out of sight has them when it shows again.
 - The ask holds the pins until the send's grace is over (`SentPinsTrip.release`).
-- Deleting the note's card while its send waits is Don't send too (`FolderWrites.Callbacks.cancelHeld`). The note's file is
-  deleted with it, not moved to the Trash, so Undo of that delete has nothing to put back: the comments are on their windows.
+- Deleting the note's card while its send waits is Don't send too (`FolderWrites.Callbacks.cancelHeld`). While live ink is on,
+  the note's file is deleted with it, not moved to the Trash, so Undo of that delete has nothing to put back: the comments are on their windows.
+- With live ink turned off during the wait there is no window to put them back on. The note's file, with its words, then goes to
+  the Trash as a deleted card's does, by Don't send and by deleting the card, and Undo brings it back
+  (`LiveNoteCards.cancelled`).
 
 ADR 0023 still holds: the note leaves the window as a card, and the card, not the window, says what happened.

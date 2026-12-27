@@ -99,17 +99,6 @@ final class LiveNoteCards {
         }
     }
 
-    /// What `note`'s session is sent, or nil when its pins could not be drawn.
-    private func picture(of drawing: Drawing, _ note: LiveInk.NoteCard, at url: URL, done: @escaping (ScreenshotRequests.Picture?) -> Void) {
-        if let png = note.picture { return done(.drawing(png: png)) }
-        let ui = Settings.shared.data.ui
-        RenderingQueue.shared.render(drawing, imageAt: url, output: .request, style: ui.textStyle, markStyle: ui.markStyle, layout: .picture)
-            .whenDone { output in
-                if let failure = output.failure { Log.write("[live-ink] error \(failure.code.rawValue) note card: \(failure)") }
-                done(output.failure == nil ? output.png.map { .drawing(png: $0, pins: drawing.pins, base: output.base) } : nil)
-            }
-    }
-
     /// Stores the request that sends `picture`, and shows its card.
     private func store(_ picture: ScreenshotRequests.Picture, of drawing: Drawing, _ note: LiveInk.NoteCard, on shot: Screenshot,
                        to destination: AgentDestination, titled title: String, message: String,
@@ -174,26 +163,29 @@ final class LiveNoteCards {
         requests.unsend(request: request)
     }
 
-    /// `ScreenshotRequests.Callbacks.cancelled`: Don't send on a note card. The note card is Vignette's
-    /// own, so it goes with its drawing; its ink left the window when the note was sent. Answers the
-    /// note card, or nil when the request is not a note card's.
+    /// `ScreenshotRequests.Callbacks.cancelled`: Don't send on a note card, or its card was deleted during the
+    /// send's wait. The note card is Vignette's own, so its file goes with it once its comments are back on their
+    /// windows. When they are not, the file is the only copy of the words: it goes to the Trash as a deleted card's
+    /// does, where Undo finds it. Answers the note card, or nil when the request is not a note card's.
     @discardableResult
-    func cancelled(_ request: String) -> Screenshot? {
+    func cancelled(_ request: String, commentsAreBack: Bool) -> Screenshot? {
         guard let note = notes.removeValue(forKey: request) else { return nil }
         Log.write("[live-ink] note card cancelled request=\(request) before it was sent")
         hold.send(.event(.cancelled(request), at: Date())) { handle($0) }
         cards.cancelled(note.shot, request: request)
-        folder.discard(note.shot)
+        let isInFolder = !folder.isLeaving(note.shot.key) && FileManager.default.fileExists(atPath: note.shot.url.path)
+        if commentsAreBack { folder.discard(note.shot) }
+        else if isInFolder { cards.timeline.trash([note.shot]) }
         return note.shot
     }
 
     /// The client answered. Answers the note card the send notice goes on, or nil when the request is
     /// not a note card's or its client has answered already.
-    func delivered(_ request: String, failed: Bool) -> Screenshot? {
+    func delivered(_ request: String, failed: Bool, queued: Bool) -> Screenshot? {
         guard let note = notes[request] else { return nil }
         // A wait not registered yet has a `.sent` ahead of this answer in `hold`, so it is not answered.
         let alreadyAnswered = waits[request]?.delivered ?? false
-        hold.send(.event(.delivered(request, failed: failed), at: Date())) { handle($0) }
+        hold.send(.event(.delivered(request, failed: failed, queued: queued), at: Date())) { handle($0) }
         return alreadyAnswered ? nil : note.shot
     }
 
@@ -271,6 +263,12 @@ final class LiveNoteCards {
         switch effect {
         case .watchTurn, .lookAgain:
             break
+        case .sayQueued:
+            Log.write("[live-ink] the session holds the note, and its turn has not started request=\(id)")
+            cards.sentPins(id, queued: true)
+        case .turnStarted:
+            Log.write("[live-ink] the session's turn started request=\(id)")
+            cards.sentPins(id, queued: false)
         case .turnEnded:
             Log.write("[live-ink] session's turn ended request=\(id)")
         case .stopWaiting:
