@@ -13,6 +13,8 @@ struct LiveInkSetupPage: View {
     let callbacks: SetupWindowController.Callbacks
     @ObservedObject var responders: ResponderStatus
     @State private var askedScreenRecording = SetupModel.returnsToLiveInkSetup
+    @SetupSetting(\.data.liveInkChordChoice) private var chord
+    @SetupSetting(\.data.ui) private var ui
     private let accessibility = SetupInkGuide.Step.accessibility
     private let recording = SetupInkGuide.Step.screenRecording
 
@@ -29,7 +31,7 @@ struct LiveInkSetupPage: View {
             .modifier(LiveInkSetupTop(status: responders))
             Form {
                 Section {
-                    PermissionRow(symbol: "hand.tap", title: "Accessibility", reason: "So you can comment while holding \(Settings.shared.data.liveInkChordChoice.glyphs).",
+                    PermissionRow(symbol: "hand.tap", title: "Accessibility", reason: "So you can comment while holding \(chord.glyphs).",
                                   status: trusted ? .granted : .ask, isDefault: !trusted,
                                   spot: (guide.spots, accessibility.button, accessibility.words)) {
                         callbacks.askAccessibility()
@@ -51,7 +53,7 @@ struct LiveInkSetupPage: View {
                 }
                 CodexSetupSection(status: responders, spots: guide.spots, permissionsDone: trusted && screenRecordingSetUp)
                 LiveInkSetupFooter(status: responders, spots: guide.spots, trusted: trusted, screenRecording: screenRecording,
-                                   pickerQuestion: pickerQuestion)
+                                   pickerQuestion: pickerQuestion, ui: ui)
             }
             .formStyle(.grouped).scrollDisabled(true).fixedSize(horizontal: false, vertical: true)
         }

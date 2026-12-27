@@ -61,11 +61,14 @@
   it into a window takes longer than a frame. Core Animation slides the pages and fades the buttons,
   and a page's view stays where it is, since moving it has SwiftUI go over the page again.
   So `onAppear` says nothing about a page: what one starts as it comes in and stops once it is out
-  goes in `whileShown`. A change to `SetupModel` or `Settings` has SwiftUI go over every page, which
+  goes in `whileShown`. A change to `SetupModel` has SwiftUI go over every page, which
   is also longer than a frame: what a page change alone changes is not published, and what a press on
   Continue changes besides waits in `SetupModel.whenStill` until the slide is over. So do the look at
-  the permissions, the live ink guide's first pointer and hiding the page that went. Live ink's choice
-  waits a frame more: its settings change has SwiftUI go over every page, and in the guide's turn that
+  the permissions, the live ink guide's first pointer and hiding the page that went. A page reads
+  each setting it shows through `SetupSetting`, which draws the page again only when that value
+  changes, so a settings change goes over only the pages that show it. A page that reads
+  `Settings.shared` directly does not follow a change while it is open. Live ink's choice
+  waits a frame more: its settings change turns live ink on, and in the guide's turn that
   would hold back the commit that starts the guide drawing on. A page sliding in
   hears of the pointer once the slide is over, and takes a press just before, since AppKit otherwise
   has SwiftUI go over the page in the turn that starts the slide. The live ink page's demo plays

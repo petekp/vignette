@@ -14,8 +14,8 @@ extension SetupPage {
             }
             .padding(.top, 60).padding(.bottom, 6)
             .accessibilityHidden(true)
-            heading("Your coding agents", SettingsView.agentsLine)
-            form {
+            Self.heading("Your coding agents", SettingsView.agentsLine)
+            Self.form {
                 Section {
                     ForEach(model.agents) { row in
                         // Setup only adds. Removing stays in the Settings window's Agents tab.
