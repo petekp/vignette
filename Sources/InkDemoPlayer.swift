@@ -9,7 +9,7 @@ import Combine
 final class InkDemoPlayer: ObservableObject {
     @Published private(set) var playing = false
 
-    let stage = SetupInkStage()
+    let stage = InkDemoStage()
     let keysView = InkDemoKeysView()
     /// Screen points per desktop point.
     let scale: CGFloat
@@ -104,6 +104,7 @@ final class InkDemoPlayer: ObservableObject {
         stage.onFrame = nil
         clear()
         pointer.opacity = 0
+        stage.pointerOnStage = nil
         picture.showStill()
         Log.write("[ink-demo] stopped")
     }
@@ -171,7 +172,8 @@ final class InkDemoPlayer: ObservableObject {
     /// The browser window's page, in the screen's points.
     private var page: CGRect { picture.layer.frame }
 
-    /// The arrow follows the hand; with Reduce Motion it waits at each comment's place instead of travelling.
+    /// The arrow follows the hand, and the pins' light follows the arrow; with Reduce Motion it waits at each comment's place
+    /// instead of travelling.
     private func movePointer(_ moment: InkDemoScript.Moment, reduceMotion: Bool) {
         var place = InkDemoScript.pointer(moment)
         if reduceMotion {
@@ -183,6 +185,7 @@ final class InkDemoPlayer: ObservableObject {
         let tip = screen(place), pixels = stage.window?.backingScaleFactor ?? 2
         pointer.position = CGPoint(x: ((tip.x - hotSpot.x) * pixels).rounded() / pixels, y: ((tip.y - hotSpot.y) * pixels).rounded() / pixels)
         pointer.opacity = 1
+        stage.pointerOnStage = tip
     }
 
     /// The pin and its field through one comment, by its times: the press, the area as it is drawn, the

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Where live ink's marks are drawn over a page or the demo's screen: a view in its points, y down,
 /// holding the marks layer live ink draws with. It takes no presses.
-final class SetupInkStage: NSView {
+class SetupInkStage: NSView {
     let marks: LiveMarksLayer
     /// Runs each display refresh while `isRunning`, with the time that refresh will show, on the ink's
     /// own clock, so the hand moves just before the ink is drawn.

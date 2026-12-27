@@ -2,6 +2,16 @@ import AppKit
 import Metal
 import QuartzCore
 
+/// A view whose pins are lit from a pointer of its own and drawn at a share of their full size, as live ink's demo
+/// draws them on its small Mac's screen. A pin gel hosted in it takes the light and the lengths of its look from here.
+@MainActor
+protocol GelStage: NSView {
+    /// Where the stage's pointer is, in the view's coordinates, or nil when it shows none.
+    var pointerOnStage: CGPoint? { get }
+    /// The share of their full size the stage's pins are drawn at.
+    var pinScale: CGFloat { get }
+}
+
 /// Comments' gel in the editor: live ink's material (`InkGelPieces.metal`) on the pins' teardrops, on their
 /// areas' outlines and on the rim of a hover card, each in its pin's colour and lit from the
 /// pointer. Each shape is a rounded box: a teardrop is its square with every corner but the tip's
@@ -222,12 +232,14 @@ final class PinGel: CALayer, GelLayer {
             isLaid = true
         }
         var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, ground: 0)
-        if let place = onScreen() {
-            let mouse = LiveInkTap.pointer
-            uniforms.pointer = SIMD4(Float((mouse.x - place.minX) * scale), Float((StateReport.primaryHeight - mouse.y - place.minY) * scale),
-                                     Float(ui.inkGelPointerHeight * scale), Float(ui.inkGelPointerLight))
+        let stage = host as? GelStage, pinScale = stage?.pinScale ?? 1
+        let pointer = if let stage { pointerOnStage(stage) } else {
+            onScreen().map { CGPoint(x: LiveInkTap.pointer.x - $0.minX, y: StateReport.primaryHeight - LiveInkTap.pointer.y - $0.minY) }
         }
-        let look = isLight ? GelLook(ui).lit(over: shown.shapes.first?.tint.ground ?? 0) : GelLook(ui)
+        if let pointer {
+            uniforms.pointer = SIMD4(Float(pointer.x * scale), Float(pointer.y * scale), Float(ui.inkGelPointerHeight * pinScale * scale), Float(ui.inkGelPointerLight))
+        }
+        let look = (isLight ? GelLook(ui).lit(over: shown.shapes.first?.tint.ground ?? 0) : GelLook(ui)).scaled(by: pinScale)
         guard pieces.encode(uniforms, look: look, palette: palette, inStep: !onClock, into: commands) else {
             logMissedDraw(onClock: onClock)
             // The pieces still show the last shapes, so the clock's next tick draws these.
@@ -237,6 +249,13 @@ final class PinGel: CALayer, GelLayer {
             return nil
         }
         return .pieces(pieces)
+    }
+
+    /// The stage's pointer from the corner of the gel's frame, in points.
+    private func pointerOnStage(_ stage: GelStage) -> CGPoint? {
+        guard let pointer = stage.pointerOnStage, let stageLayer = stage.layer else { return nil }
+        let at = gel.convert(pointer, from: stageLayer)
+        return CGPoint(x: at.x - gel.bounds.minX, y: at.y - gel.bounds.minY)
     }
 
     /// The gel's frame on the screen, in global top-left points.
