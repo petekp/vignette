@@ -19,9 +19,13 @@ final class InkDemoScriptTests: XCTestCase {
             XCTAssertLessThan(t.release, t.typing)
             XCTAssertLessThan(t.typing, t.typed)
             XCTAssertLessThan(t.typed, t.send)
-            XCTAssertLessThan(t.send, t.done)
-            XCTAssertLessThan(t.done, t.change)
-            XCTAssertLessThan(t.change + t.changing, t.end)
+            XCTAssertLessThan(t.send, t.card)
+            XCTAssertLessThan(t.card, t.takeOff)
+            XCTAssertLessThan(t.takeOff, t.lands)
+            XCTAssertLessThan(t.lands, t.change)
+            XCTAssertLessThan(t.change + t.changing, t.done)
+            XCTAssertLessThan(t.done, t.cardLeaves)
+            XCTAssertLessThan(t.cardLeaves, t.end)
             end = start + t.end
         }
         XCTAssertLessThan(end, InkDemoScript.length)
@@ -82,6 +86,22 @@ final class InkDemoScriptTests: XCTestCase {
         }
     }
 
+    func testEachPinIsStillOnTheCardBeforeItsDrawingChanges() {
+        let style = InkDemoPlayer.markStyle(), ui = UITweaks()
+        let bounds = CGRect(origin: .zero, size: screen.size)
+        for comment in InkDemoScript.comments {
+            let start = comment.place.start, end = comment.place.end
+            let place: Pin.Place = comment.place.isArea
+                ? .area(CGRect(x: start.x * scale, y: start.y * scale, width: (end.x - start.x) * scale, height: (end.y - start.y) * scale),
+                        tip: Pin.Corner(from: start, to: end))
+                : .point(CGPoint(x: start.x * scale, y: start.y * scale))
+            let pin = LivePin(number: 1, at: place, on: bounds, markStyle: style)
+            let tint = PinGel.Tint.pin(.person, resolved: false, over: pin.frame(style.pin), backdrop: nil, markStyle: style)
+            let flight = InkDemoCard.flight(from: pin, tint: tint, style: style, on: screen.size, ui: ui)
+            XCTAssertLessThanOrEqual(flight.length, InkDemoScript.flying, comment.words)
+        }
+    }
+
     func testTheVeilDimsTheScreenButItsMenuBarAndTheBoxUntilItLifts() throws {
         let style = InkDemoPlayer.markStyle(), bounds = CGRect(origin: .zero, size: screen.size)
         let menuBar = InkDemoDesktop.menuBarHeight * scale
@@ -96,7 +116,7 @@ final class InkDemoScriptTests: XCTestCase {
         veil.show(pin, id: id)
         CATransaction.flush()
         let width = Int(bounds.width), height = Int(bounds.height)
-        func green(_ greens: [UInt8], _ x: CGFloat, _ y: CGFloat) -> UInt8 { greens[(height - 1 - Int(y)) * width + Int(x)] }
+        func green(_ greens: [UInt8], _ x: CGFloat, _ y: CGFloat) -> UInt8 { greens[Int(y) * width + Int(x)] }
         let dimmed = try picture.greens(at: CACurrentMediaTime() + 2)
         let strength = Settings.shared.data.ui.liveInkVeilDark
         XCTAssertEqual(Double(green(dimmed, bounds.maxX - 20, bounds.maxY - 20)), 255 - (255 - 6) * strength, accuracy: 2)

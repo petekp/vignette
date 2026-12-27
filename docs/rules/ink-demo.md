@@ -14,9 +14,11 @@ rough sketch of a whale, a few stars joined by straight lines, and three comment
 3. It clicks the empty sky under the whale and types "add waves down here". Three rows of waves
    roll out from the pin to both sides along the bottom of the page.
 
-Each answer shows live ink's done light on its pin first. The drawing starts to change once the pin
-has left (`LiveMarksLayer.doneHold` and `doneAway` after the done light), so the pin is never over a
-part as it changes.
+Each sent comment leaves the window as a card, as a real one does (`docs/live-ink-sent-pins.md`). The
+card slides into the screen's bottom right corner, the pin flies to its top left corner, and the
+thinking light laps the pin there while the drawing changes. When the change is done, the pin folds
+back (Pete's pick in the Annotation Studio, Fold back) and the card slides out before the next
+comment starts. The demo shows one card at a time, and no notice on it.
 
 Then the page dithers back to the sketch, and the loop starts again.
 
@@ -61,9 +63,16 @@ Then the page dithers back to the sketch, and the loop starts again.
 
 - The pin and the area are live ink's own, drawn by `LiveMarksLayer` at half size:
   `InkDemoPlayer.markStyle()` halves every length in the person's mark style. The Mac on the screen
-  is a miniature, so its comments are too. Live ink's done check keeps its proportion to the pin
-  (`LiveMarksLayer+Finish.swift`), so it is halved with it. The pins are numbered 1, 2 and 3, as
-  live ink numbers a screen's pins.
+  is a miniature, so its comments are too. The pins are numbered 1, 2 and 3, as live ink numbers a
+  screen's pins.
+- The card is `InkDemoCard`, at the same half size: the person's card settings halved, with the
+  window's picture as it was sent. Its pin is drawn by `SentPinsLayer` and flies by `SentPinsFlight`,
+  as a real card's does, and its light and fold are `LivePinLight` and `CommentFinish.foldBack`. Each
+  is a function of the demo's time, so a film shows them as the demo plays them. The card's beats
+  follow a real send in order: Return, the card slides in, the pin's thinking light fades on the
+  window, the copy takes off, lands, the answer changes the page, the turn ends, the pin folds, the
+  card leaves. Some waits are shorter than a real send's (`InkDemoScript.storing`, `reading`,
+  `turnEnds` and `cardStays`), and the card does not draw the pin on its own picture yet.
 - The demo shows only what live ink does.
 - The screen dims round a drawn box as live ink's veil dims a display (`docs/live-ink-veil.md`), at
   both places the demo plays (Pete, 12-19 and 12-23), and only for a box (Pete, 12-26: "Only the

@@ -55,11 +55,19 @@ enum InkDemoScript {
         let typed: TimeInterval
         /// Return.
         let send: TimeInterval
-        /// The answer is done: the pin shows the done light.
-        let done: TimeInterval
-        /// The pin has left, and the answer starts to change the drawing where it was.
+        /// The request is stored and the card starts to slide into the corner.
+        let card: TimeInterval
+        /// The pin's copy leaves the window for the card's corner, once the pin's thinking light has faded.
+        let takeOff: TimeInterval
+        /// The pin is still on the card, and the thinking light starts there.
+        let lands: TimeInterval
+        /// The session's answer starts to change the drawing.
         let change: TimeInterval
         let changing: TimeInterval
+        /// The session's turn ends, and the pin on the card folds back.
+        let done: TimeInterval
+        /// The card slides out of the corner.
+        let cardLeaves: TimeInterval
         /// The next comment starts.
         let end: TimeInterval
 
@@ -71,10 +79,14 @@ enum InkDemoScript {
             typing = open + 0.55
             typed = typing + InkDemoScript.perCharacter * Double(comment.words.count)
             send = typed + 1.1
-            done = send + 1.1
-            change = done + LiveMarksLayer.doneHold + LiveMarksLayer.doneAway
+            card = send + InkDemoScript.storing
+            takeOff = card + LiveMarksLayer.thinkingFade
+            lands = takeOff + InkDemoScript.flying
+            change = lands + InkDemoScript.reading
             changing = comment.changing
-            end = change + comment.changing + InkDemoScript.holdingResult
+            done = change + comment.changing + InkDemoScript.turnEnds
+            cardLeaves = done + CommentFinish.foldBack.length(bloom: InkDemoScript.bloom, still: false) + InkDemoScript.cardStays
+            end = cardLeaves + InkDemoScript.cardGoes
         }
     }
 
@@ -99,7 +111,21 @@ enum InkDemoScript {
     /// The drawing dithers back to the sketch over this, after the last comment.
     static let dissolve: TimeInterval = 1.3
     static let finale: TimeInterval = dissolve + 0.5
-    static let holdingResult: TimeInterval = 1.1
+    /// From Return until the request is stored and the card comes: the card's file and the window's picture are made.
+    static let storing: TimeInterval = 0.1
+    /// How long a pin's flight to the card takes, until it is still there (`SentPinsFlight.length`). A real card's
+    /// thinking light starts then.
+    static let flying: TimeInterval = 0.92
+    /// From the pin landing on the card until the drawing starts to change, where a real send waits out its grace and
+    /// the session reads the comment.
+    static let reading: TimeInterval = 0.4
+    /// From the drawing's last change until the session's turn ends.
+    static let turnEnds: TimeInterval = 0.3
+    /// From the pin's fold until the card leaves, and from then until the next comment.
+    static let cardStays: TimeInterval = 0.3
+    static let cardGoes: TimeInterval = 0.5
+    /// How long a pin takes to bloom, and so to fold back, at the default settings.
+    static let bloom = UITweaks().pinBloomDuration
     static let dragging: TimeInterval = 0.62
     static let perCharacter: TimeInterval = 0.05
     /// The page's picture steps this many times a second, evenly. The pointer and live ink's parts move
@@ -115,7 +141,8 @@ enum InkDemoScript {
         }
     }()
     static let finaleStart = (starts.last ?? intro) + (comments.last?.times.end ?? 0)
-    static let length = finaleStart + finale
+    /// A whole number of the picture's steps, so the loop's last step is as long as the others.
+    static let length = ((finaleStart + finale) * pictureRate).rounded(.up) / pictureRate
 
     /// The story at one time.
     struct Moment: Equatable, Sendable {

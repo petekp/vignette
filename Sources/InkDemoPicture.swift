@@ -69,6 +69,9 @@ final class InkDemoPicture {
         for k in 1...Self.ahead { prepare((step + k) % Self.steps) }
     }
 
+    /// The step on screen, where it lies in the page, and the page's size, for the card's picture of the window.
+    var shownPage: (image: CGImage, frame: CGRect, page: CGSize)? { shown.map { ($0.image, image.frame, layer.bounds.size) } }
+
     /// Lets go of every drawn step, as the demo stops.
     func clear() {
         ready = [:]

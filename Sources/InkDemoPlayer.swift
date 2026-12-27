@@ -2,8 +2,8 @@ import AppKit
 import Combine
 
 /// Plays `InkDemoScript` on a small Mac: the page's picture twelve steps a second (`InkDemoPicture`),
-/// and over it, each display refresh, the pointer, live ink's own pin and area at half size, and the
-/// demo's comment field (`InkDemoField`). Nothing is sent. It runs only while it can be seen: no clock
+/// and over it, each display refresh, the pointer, live ink's own pin and area at half size, the
+/// demo's comment field (`InkDemoField`), and the card each comment leaves as (`InkDemoCard`). Nothing is sent. It runs only while it can be seen: no clock
 /// and no drawing while hidden, covered or with motion off.
 @MainActor
 final class InkDemoPlayer: ObservableObject {
@@ -17,6 +17,7 @@ final class InkDemoPlayer: ObservableObject {
     private let field = InkDemoField()
     private let keys = InkDemoKeys()
     private let veil = InkDemoVeil()
+    private let card: InkDemoCard
     private let pointer = CALayer()
     private let hotSpot: CGPoint
     private var began: CFTimeInterval = 0
@@ -28,8 +29,8 @@ final class InkDemoPlayer: ObservableObject {
     /// What placing the first comment's pin would otherwise build for the first time in that one frame,
     /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`). The pin's
     /// letters and gel pictures are made off the main thread.
-    private enum Preparation { case gel, backdropWatch, pinParts }
-    private var preparations: [Preparation] = [.gel, .backdropWatch, .pinParts]
+    private enum Preparation { case gel, backdropWatch, pinParts, sentPins, sentPinsDrawn }
+    private var preparations: [Preparation] = [.gel, .backdropWatch, .pinParts, .sentPins, .sentPinsDrawn]
     /// Preparation waits this long into the page's opening, past the page's own entrance.
     private static let preparingFrom: TimeInterval = 0.5
 
@@ -39,6 +40,7 @@ final class InkDemoPlayer: ObservableObject {
     init(screenWidth: CGFloat) {
         scale = screenWidth / InkDemoDesktop.size.width
         picture = InkDemoPicture(scale: scale)
+        card = InkDemoCard(scale: stage.marks.contentsScale, host: stage)
         let arrow = NSCursor.arrow
         hotSpot = arrow.hotSpot
         pointer.anchorPoint = .zero
@@ -51,6 +53,8 @@ final class InkDemoPlayer: ObservableObject {
         stage.layer?.insertSublayer(veil.layer, above: picture.layer)
         let screen = CGSize(width: screenWidth, height: (InkDemoDesktop.size.height * scale).rounded())
         veil.place(size: screen, corner: InkDemoMasthead.cornerRadius, menuBar: InkDemoDesktop.menuBarHeight * scale)
+        card.place(size: screen, corner: InkDemoMasthead.cornerRadius)
+        stage.layer?.insertSublayer(card.layer, above: stage.marks)
         stage.layer?.addSublayer(field.layer)
         stage.layer?.addSublayer(pointer)
         keysView.layer?.addSublayer(keys.layer)
@@ -108,6 +112,7 @@ final class InkDemoPlayer: ObservableObject {
         stage.marks.show([], markStyle: Self.markStyle(), textStyle: Settings.shared.data.ui.textStyle, drawingOn: [], pulsing: [])
         field.layer.opacity = 0
         veil.clear()
+        card.clear()
         keys.set(chord: false, enter: false, animated: false)
     }
 
@@ -143,6 +148,12 @@ final class InkDemoPlayer: ObservableObject {
         case .pinParts:
             let pin = Self.markStyle().pin, scale = stage.marks.contentsScale
             DispatchQueue.global(qos: .userInitiated).async { PinTeardrop.readFace(side: pin.side * scale, style: pin) }
+        case .sentPins: card.prepare()
+        case .sentPinsDrawn:
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            PinGel.draw(card.drawPrepared())
+            CATransaction.commit()
         }
     }
 
@@ -174,7 +185,7 @@ final class InkDemoPlayer: ObservableObject {
     }
 
     /// The pin and its field through one comment, by its times: the press, the area as it is drawn, the
-    /// field and its words, the thinking light once it is sent, and the done light, then the pin leaving before the drawing changes.
+    /// field and its words, the thinking light once it is sent, and the card, which the pin leaves the window for.
     private func showComment(_ moment: InkDemoScript.Moment, loop: Int, reduceMotion: Bool) {
         guard let index = moment.comment, let times = moment.times, moment.isLive, moment.time >= times.click else {
             if comment != nil { clear() }
@@ -187,8 +198,10 @@ final class InkDemoPlayer: ObservableObject {
         }
         guard var current = comment else { return }
         let style = Self.markStyle(), ui = Settings.shared.data.ui
-        let finishing = u >= times.done
-        let gone = u >= times.done + LiveMarksLayer.finishDuration(.done)
+        // The copy takes the pin's place in the frame the pin goes. With Reduce Motion nothing flies: the pin fades.
+        let leaving = u >= times.takeOff
+        let gone = leaving && (!reduceMotion || u >= times.takeOff + LiveMarksLayer.finishDuration(.dismissed))
+        let tint = current.mark.flatMap { stage.marks.pinTint($0.id) }
         var appearing = Set<Mark.ID>()
         if var press = current.press {
             // With Reduce Motion the area is whole from the click, as the pointer waits at its far corner.
@@ -202,14 +215,19 @@ final class InkDemoPlayer: ObservableObject {
             current.press = released ? nil : press
         }
         if let mark = current.mark {
-            if gone {
-                stage.marks.show([], markStyle: style, textStyle: ui.textStyle, drawingOn: [], pulsing: [])
-            } else if finishing, !current.finished {
+            if gone, !reduceMotion, !current.finished {
+                // Taken off with no fade, as a sent pin is (`LiveInk.sentPinsTookOff`): its copy shows in this frame.
                 current.finished = true
-                stage.marks.show([mark], markStyle: style, textStyle: ui.textStyle, drawingOn: [], pulsing: [], finishing: [mark.id: .done])
-            } else if !finishing {
+                stage.marks.startHandOff(mark.id)
+                stage.marks.endHandOff(mark.id)
+            } else if gone {
+                stage.marks.show([], markStyle: style, textStyle: ui.textStyle, drawingOn: [], pulsing: [])
+            } else if leaving, !current.finished {
+                current.finished = true
+                stage.marks.show([mark], markStyle: style, textStyle: ui.textStyle, drawingOn: [], pulsing: [], finishing: [mark.id: .dismissed])
+            } else if !leaving {
                 stage.marks.show([mark], markStyle: style, textStyle: ui.textStyle, drawingOn: appearing,
-                                 pulsing: u >= times.send ? [mark.id] : [])
+                                 pulsing: u >= times.send && u < times.card ? [mark.id] : [])
             }
         }
         comment = current
@@ -217,6 +235,8 @@ final class InkDemoPlayer: ObservableObject {
             showVeil(round: pin, id: current.id, written: InkDemoScript.typed(moment) > 0 || u >= times.send)
         }
         showField(moment, times: times, index: index, reduceMotion: reduceMotion)
+        PinGel.draw(card.show(index, loop: loop, at: u, times: times, pin: current.mark?.livePin, tint: tint,
+                              page: { [picture] in picture.shownPage }, dark: dark, reduceMotion: reduceMotion))
     }
 
     /// Dims the screen round the pin's box as live ink does, until something is `written` in the field.
@@ -227,7 +247,9 @@ final class InkDemoPlayer: ObservableObject {
 
     private func showField(_ moment: InkDemoScript.Moment, times: InkDemoScript.Times, index: Int, reduceMotion: Bool) {
         let u = moment.time
-        guard u >= times.open, u < times.send + 0.95, let pin = comment?.mark?.livePin else {
+        // The field leaves as the request is stored, as a sent note does (`LiveMarksLayer.popoverLeave`).
+        let leave = reduceMotion ? LiveMarksLayer.doneFade : LiveMarksLayer.doneAway
+        guard u >= times.open, u < times.card + leave, let pin = comment?.mark?.livePin else {
             field.layer.opacity = 0
             return
         }
@@ -238,7 +260,7 @@ final class InkDemoPlayer: ObservableObject {
         // A pin with no area blooms out of its tip as the field opens: the field waits until it is half grown.
         let opening = times.open + (pin.area == nil ? Settings.shared.motionUI.pinBloomDuration / 2 : 0)
         let state = InkDemoField.State(words: String(words.prefix(typed)), open: InkDemoScript.clamp((u - opening) / 0.18),
-                                       leaving: InkDemoScript.clamp((u - times.send - 0.6) / 0.35),
+                                       leaving: InkDemoScript.clamp((u - times.card) / leave),
                                        settled: InkDemoScript.smooth(times.send, times.send + 0.2, u), thinking: u >= times.send,
                                        time: u, typing: typed > 0 && typed < words.count)
         field.show(state, dark: dark, motion: !reduceMotion)
