@@ -100,7 +100,10 @@ final class InkDemoCard {
         card.shadowRadius = ui.cardShadowRadius * Self.size
         card.shadowOffset = CGSize(width: 0, height: ui.cardShadowY * Self.size)
         card.shadowColor = CGColor(gray: 0, alpha: 1)
-        card.shadowPath = CGPath(roundedRect: card.bounds, cornerWidth: ui.cardCornerRadius * Self.size, cornerHeight: ui.cardCornerRadius * Self.size, transform: nil)
+        let corner = ui.cardCornerRadius * Self.size
+        card.shadowPath = InkDemoCorners.shown == .new
+            ? RoundedRectangle(cornerRadius: corner, style: .continuous).path(in: card.bounds).cgPath
+            : CGPath(roundedRect: card.bounds, cornerWidth: corner, cornerHeight: corner, transform: nil)
         window.frame = card.bounds
         window.cornerRadius = ui.cardCornerRadius * Self.size
         // Halved, the border is thinner than a device pixel, which draws only while the card moves by part of one.

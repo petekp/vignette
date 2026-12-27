@@ -20,7 +20,7 @@ card slides into the screen's bottom right corner, the pin flies to its top left
 thinking light laps the pin there while the drawing changes. When the change is done, the pin folds
 back (Pete's pick in the Annotation Studio, Fold back) and the card slides out before the next
 comment starts. The demo shows one card at a time, and no notice on it. The pointer stays where it
-clicked until the pin is on the card, so it never seems to drag the pin.
+clicked until a moment after the pin is on the card, so it never seems to drag the pin.
 
 The finished drawing then holds, whole and uncovered, for about 2 s after the last card has left
 (`InkDemoScript.held`). Then the page dithers back to the sketch, and the loop starts again.
@@ -40,8 +40,44 @@ The finished drawing then holds, whole and uncovered, for about 2 s after the la
   776 points, and the masthead scales it down to the screen, 376 points wide. It follows the window's
   appearance while it plays. In dark mode its menu bar is black at 32% over the wallpaper, and its
   title bar is grey 0.17, with an address pill of white at 8%, a window edge of white at 20% and
-  light words, as a Mac in dark mode draws them. The wallpaper and the black sky are the same in
-  both modes (Pete, 12-25).
+  light words, as a Mac in dark mode draws them. The black sky is the same in both modes (Pete,
+  12-25). Its menu bar's words are black over a light wallpaper in either mode, since macOS picks
+  them from the wallpaper.
+- `InkDemoLook.swift` holds the wallpapers and the corners. Each wallpaper is one bit a cell in two
+  colours at the page's cell size, drawn once into an image (`InkDemoWallpaper.image(dark:)`). The
+  chart grid and the dithered dusk have a light and a dark version; the planisphere ring and the
+  star pattern have one. The light round the screen is the shown wallpaper, blurred, so its colours
+  are the wallpaper's own (`InkDemoGlow`).
+
+## The corners
+
+- The card is Vignette's card at half size (`InkDemoPlayer.pinScale`), so its corner is half of
+  `ui.cardCornerRadius`.
+- The screen's corner is the card's corner plus the card's margin, so the card in its corner is
+  concentric with the screen (`InkDemoCorners.screen`).
+- The browser window's corner is macOS 26's window corner, 26 points, at the desktop's size.
+- Every corner is continuous, the card's shadow path and the address field included. What follows a
+  shape at a small distance takes that shape's corner: the light round the screen and the dimming
+  take the screen's, and the window's edge line is drawn inside the window.
+
+## The hand
+
+The pointer and the keys move as a hand does. All of it is a pure, seeded function of the story's
+time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop is the same.
+
+- A reach takes as long as Fitts's law gives for its distance and target width. It is two
+  minimum-jerk moves: one that covers most of the way along a slight bow, starts quickly and ends
+  a little short or, sometimes, a little past, and a short one onto the spot. Each comment's seed
+  gives each reach its own bow and miss.
+- The pointer rests before it presses (`restBeforePress`) and stays still while it types.
+- A drag presses, waits a beat (`pressBeat`), moves with a changing speed, and lets go a beat after
+  it stops (`releaseBeat`). It ends exactly on the area's corner.
+- The two keys go down one after the other and come up in turn, never in the same frame.
+- Typing follows the rhythm of Dhakal et al., "Observations on Typing from 136 Million
+  Keystrokes", CHI 2018: faster inside common words and across hands, slower round spaces and on
+  repeated letters, with a pause before some words and before Return. It makes no typos.
+- None of this changes what Vignette draws: the field, the pin, the card and the light are live
+  ink's.
 
 ## The picture
 

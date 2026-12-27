@@ -7,12 +7,12 @@ struct InkDemoDesktop: View, Equatable {
     static let menuBarHeight: CGFloat = 36
     static let titleBarHeight: CGFloat = 52
     static let window = CGRect(x: 30, y: 52, width: 1140, height: 712)
-    static let windowCorner: CGFloat = 20
+    @MainActor static var windowCorner: CGFloat { InkDemoCorners.window }
     static let address = "localhost:3000/whale"
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Wallpaper()
+            InkDemoWallpaperView()
             BrowserWindow()
                 .frame(width: Self.window.width, height: Self.window.height)
                 .offset(x: Self.window.minX, y: Self.window.minY)
@@ -23,16 +23,13 @@ struct InkDemoDesktop: View, Equatable {
     }
 }
 
-private struct Wallpaper: View {
+/// The small Mac's wallpaper, its cells scaled up without smoothing, filling whatever frame it is given.
+struct InkDemoWallpaperView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color(red: 0.2, green: 0.16, blue: 0.48), Color(red: 0.55, green: 0.3, blue: 0.62),
-                                    Color(red: 0.95, green: 0.55, blue: 0.42)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            RadialGradient(colors: [Color(red: 1, green: 0.72, blue: 0.5).opacity(0.55), .clear],
-                           center: UnitPoint(x: 0.85, y: 0.95), startRadius: 0, endRadius: 520)
-            RadialGradient(colors: [Color(red: 0.35, green: 0.4, blue: 1).opacity(0.5), .clear],
-                           center: UnitPoint(x: 0.1, y: 0.05), startRadius: 0, endRadius: 600)
+        if let image = InkDemoWallpaper.shown.image(dark: colorScheme == .dark) {
+            Image(decorative: image, scale: 1).interpolation(.none).resizable()
         }
     }
 }
@@ -51,7 +48,7 @@ private struct MenuBar: View {
             Image(systemName: "battery.75percent").font(.system(size: 17))
             Text("Fri 9:41").font(.system(size: 16, weight: .medium))
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(InkDemoWallpaper.shown.isLight(dark: colorScheme == .dark) ? Color.black.opacity(0.85) : .white)
         .padding(.horizontal, 22)
         .frame(width: InkDemoDesktop.size.width, height: InkDemoDesktop.menuBarHeight)
         .background(colorScheme == .dark ? Color.black.opacity(0.32) : Color.white.opacity(0.18))
@@ -63,6 +60,11 @@ private struct MenuBar: View {
 private struct BrowserWindow: View {
     @Environment(\.colorScheme) private var colorScheme
     private var dark: Bool { colorScheme == .dark }
+
+    /// The address field: a capsule, as Safari's is on macOS 26, or today's rounded rectangle.
+    private var addressShape: AnyShape {
+        InkDemoCorners.shown == .new ? AnyShape(Capsule(style: .continuous)) : AnyShape(RoundedRectangle(cornerRadius: 8))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -79,7 +81,7 @@ private struct BrowserWindow: View {
                     .font(.system(size: 15))
                     .foregroundStyle(.secondary)
                     .frame(width: 330, height: 30)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
+                    .background(addressShape.fill(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
             }
             .frame(height: InkDemoDesktop.titleBarHeight)
             .background(Color(white: dark ? 0.17 : 0.96))

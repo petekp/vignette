@@ -114,7 +114,7 @@ final class InkDemoPlayer: ObservableObject {
         field.layer.opacity = 0
         veil.clear()
         card.clear()
-        keys.set(chord: false, enter: false, animated: false)
+        keys.set(chord: [], enter: false, animated: false)
     }
 
     private func refreshed(showing now: CFTimeInterval) {
@@ -132,7 +132,7 @@ final class InkDemoPlayer: ObservableObject {
         movePointer(moment, reduceMotion: reduceMotion)
         showComment(moment, loop: loop, reduceMotion: reduceMotion)
         CATransaction.commit()
-        keys.set(chord: InkDemoScript.chordDown(moment), enter: InkDemoScript.returnDown(moment))
+        keys.set(chord: InkDemoScript.chordKeys(moment, count: keys.chordCount), enter: InkDemoScript.returnDown(moment))
         if moment.comment == nil, moment.loop >= Self.preparingFrom { prepareNext() }
     }
 

@@ -8,7 +8,7 @@ struct InkDemoMasthead: View {
     /// Round the screen, the room its light spreads into, so nothing cuts the light off.
     static let glowRoom: CGFloat = 32
     static let glowBlur: CGFloat = 16
-    static let cornerRadius: CGFloat = 12
+    @MainActor static var cornerRadius: CGFloat { InkDemoCorners.screen }
     static var screen: CGRect {
         let width: CGFloat = 376
         return CGRect(x: glowRoom, y: glowRoom, width: width, height: (width * InkDemoDesktop.size.height / InkDemoDesktop.size.width).rounded())
@@ -52,15 +52,9 @@ struct InkDemoMasthead: View {
         }
     }
 
-    /// The screen's light on what is round it: the wallpaper's colours, spread and soft.
+    /// The screen's light on what is round it: the wallpaper itself, spread and soft.
     private var glow: some View {
-        RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-            .fill(LinearGradient(colors: [Color(red: 0.35, green: 0.3, blue: 0.95), Color(red: 0.75, green: 0.4, blue: 0.7),
-                                          Color(red: 1, green: 0.6, blue: 0.45)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-            .frame(width: Self.screen.width, height: Self.screen.height)
-            .blur(radius: Self.glowBlur)
-            .opacity(colorScheme == .dark ? 0.7 : 0.45)
+        InkDemoGlow(dark: colorScheme == .dark)
             .offset(x: Self.screen.minX, y: Self.screen.minY)
     }
 
@@ -71,5 +65,18 @@ struct InkDemoMasthead: View {
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: Self.screen.width, height: Self.screen.height, alignment: .topLeading)
             .overlay(alignment: .topLeading) { SetupInkCanvas(stage: player.stage).allowsHitTesting(false) }
+    }
+}
+
+/// The screen's light: its wallpaper, in the screen's shape, blurred, so the light takes the wallpaper's colours.
+struct InkDemoGlow: View {
+    let dark: Bool
+
+    var body: some View {
+        InkDemoWallpaperView()
+            .frame(width: InkDemoMasthead.screen.width, height: InkDemoMasthead.screen.height)
+            .clipShape(RoundedRectangle(cornerRadius: InkDemoMasthead.cornerRadius, style: .continuous))
+            .blur(radius: InkDemoMasthead.glowBlur)
+            .opacity(dark ? 0.7 : 0.45)
     }
 }

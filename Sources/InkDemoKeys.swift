@@ -12,7 +12,7 @@ final class InkDemoKeys {
     private var chord: [Key] = []
     private let enter: Key
     private var glyphs: [String] = []
-    private var chordDown = false
+    private var chordDown: [Bool] = []
     private var returnDown = false
 
     fileprivate static let keySize = CGSize(width: 20, height: 17)
@@ -39,7 +39,8 @@ final class InkDemoKeys {
             chord.forEach { $0.layer.removeFromSuperlayer() }
             chord = glyphs.map { Key(glyph: $0) }
             chord.forEach { plate.addSublayer($0.layer) }
-            chord.forEach { $0.show(down: chordDown, animated: false) }
+            chordDown = chord.map { _ in false }
+            chord.forEach { $0.show(down: false, animated: false) }
         }
         let keys = chord + [enter]
         let plateWidth = 2 * Self.padding + CGFloat(keys.count) * Self.keySize.width + CGFloat(keys.count - 1) * Self.spacing
@@ -52,10 +53,17 @@ final class InkDemoKeys {
         }
     }
 
-    func set(chord down: Bool, enter enterDown: Bool, animated: Bool = true) {
-        if down != chordDown {
-            chordDown = down
-            chord.forEach { $0.show(down: down, animated: animated) }
+    /// How many keys the chord has.
+    var chordCount: Int { chord.count }
+
+    /// Puts each of the chord's keys down or up, by `down`'s order; a key `down` leaves out is up.
+    func set(chord down: [Bool], enter enterDown: Bool, animated: Bool = true) {
+        for (index, key) in chord.enumerated() {
+            let isDown = index < down.count && down[index]
+            if isDown != chordDown[index] {
+                chordDown[index] = isDown
+                key.show(down: isDown, animated: animated)
+            }
         }
         if enterDown != returnDown {
             returnDown = enterDown
