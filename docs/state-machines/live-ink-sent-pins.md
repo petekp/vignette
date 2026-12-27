@@ -16,8 +16,8 @@ Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPi
 | `working` | `sentPins(wait: true)` | `waiting` | the thinking light fades out |
 | `waiting` | `sentPins(wait: false)` | `working` | the light fades in |
 | any but `folding` | `foldSentPins` | `folding` | they move to the card that reports the result; `endFold` is set |
-| `working`, `waiting` | `endSentPins`, the card in the column or open in the annotator | `ended` | the light fades out |
-| `working`, `waiting`, `ended` | `endSentPins`, the card gone | none | — |
+| `working`, `waiting` | `endSentPins`, the card in the column or open in the annotator once it has said so | `ended` | the light fades out; a card that comes back to say so has the pins, unlit |
+| any | `endSentPins`, still no card once it has said so | none | — |
 | `ended` | `dropEndedPins`: the card leaves the corner or flies away from the annotator | none | — |
 | `folding`, `landsAt` set | `sentPinsLanded` after the fold was to begin | `folding` from now | `endFold` is set again |
 | `folding` | `endFold`'s time is up | none | — |

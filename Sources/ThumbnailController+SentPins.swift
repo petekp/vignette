@@ -62,14 +62,19 @@ extension ThumbnailController {
         }
     }
 
-    /// The turn failed, was stopped or was lost sight of: the pins stay, unlit, and leave with the card. With the card
-    /// gone already, and not open in the annotator, so are they.
-    func endSentPins(_ request: String) {
-        guard let file = sentPinsFile(request) else { return }
-        guard run.key == file || model.cards.contains(where: { $0.shot.key == file }) else { return dropSentPins(request) }
+    /// The turn failed, was stopped or was lost sight of: the pins stay, unlit, and leave with the card. `says` puts the
+    /// notice of it on the card, and a card it brings back has its pins, unlit. With no card after that, in the column or
+    /// in the annotator, the pins go.
+    func endSentPins(_ request: String, says: () -> Void = {}) {
         change(request) { pins in
             if pins.phase == .working || pins.phase == .waiting { pins.phase = .ended }
         }
+        let file = sentPinsFile(request), pins = file.flatMap { model.sentPins[$0] }
+        says()
+        guard let file, let pins else { return }
+        let hasCard = run.key == file || model.cards.contains { $0.shot.key == file }
+        // A new column drops the ended pins of the cards it replaces, this one's old card too.
+        model.sentPins[file] = hasCard ? model.sentPins[file] ?? pins : nil
     }
 
     func dropSentPins(_ request: String) {

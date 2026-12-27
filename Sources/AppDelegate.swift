@@ -768,18 +768,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
                 guard let self else { return }
                 sendAnswered(record, outcome)
                 let state = SendNotice.State(outcome)
-                let noteCard = noteCards.delivered(record.id, failed: state == .failed)
-                sentPinsTrips?.release(record.id)
-                if state == .failed { thumbnail.endSentPins(record.id) }
-                guard let shot = sentShots.removeValue(forKey: record.id) ?? noteCard else { return }
-                thumbnail.delivered(shot, request: record.id, state, reason: outcome.reason)
+                @MainActor func says() {
+                    let noteCard = noteCards.delivered(record.id, failed: state == .failed)
+                    sentPinsTrips?.release(record.id)
+                    guard let shot = sentShots.removeValue(forKey: record.id) ?? noteCard else { return }
+                    thumbnail.delivered(shot, request: record.id, state, reason: outcome.reason)
+                }
+                if state == .failed { thumbnail.endSentPins(record.id, says: says) } else { says() }
             },
             replyFailed: { [weak self] record, reason in
                 guard let self else { return }
-                thumbnail.endSentPins(record.id)
-                let shot = Screenshot(key: requests.sourceKey(of: record))
-                guard FileManager.default.fileExists(atPath: shot.url.path) else { return }
-                thumbnail.replyFailed(shot, request: record.id, client: record.address.client, reason: reason)
+                thumbnail.endSentPins(record.id) {
+                    let shot = Screenshot(key: self.requests.sourceKey(of: record))
+                    guard FileManager.default.fileExists(atPath: shot.url.path) else { return }
+                    self.thumbnail.replyFailed(shot, request: record.id, client: record.address.client, reason: reason)
+                }
             },
             replyCancelled: { [weak self] in self?.noteCards.replyCancelled($0.id) },
             released: { [weak self] record in

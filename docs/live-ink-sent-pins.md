@@ -17,7 +17,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   answers several notes folds the pins of the first whose own card was not deleted, and the others' go. A card that
   left the corner without being deleted still owes its pins, and the card that reports brings them.
 - A turn that failed, was stopped or was lost sight of puts the light out. The pins stay, and leave with the card
-  however it goes (`StackModel.dropEndedPins`). A reply that was cleared before it had a card puts the light out too
+  however it goes (`StackModel.dropEndedPins`). A card that had left the corner and comes back to say so has them,
+  unlit from its first frame (`endSentPins`). A reply that was cleared before it had a card puts the light out too
   (`ScreenshotRequests.Callbacks.replyCancelled`).
 - The pins fade out while the pointer or the keyboard is on the card or cards are being selected, where the card's
   buttons and the selection circle are (`CardState.hidesPins`). A fade turns round from where it is.
