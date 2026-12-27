@@ -141,7 +141,7 @@ extension PinPopover {
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        let flags = NSApp.currentEvent?.modifierFlags.intersection(.deviceIndependentFlagsMask) ?? []
+        let flags = (NSWindow.keyHandedOn ?? NSApp.currentEvent)?.modifierFlags.intersection(.deviceIndependentFlagsMask) ?? []
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
             if flags.contains(.command) { sendWords(.finish) } else if !flags.isDisjoint(with: [.shift, .option]) {

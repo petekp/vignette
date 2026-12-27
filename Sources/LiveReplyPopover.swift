@@ -153,6 +153,13 @@ final class ReplyPopover {
     /// with Vignette, and the glass turns light. Nothing in the reply takes keys, so it lets go at
     /// once, and resigning redraws the glass.
     private static func letGoOfKeys(_ window: NSWindow) {
+        let annotator = NSApp.windows.first { $0 is AnnotationWindow }
+        if NSApp.isActive, TypingKeeper.shared.isWatching, let annotator {
+            Log.write("[live-ink] reply let go of the keys to the annotator")
+            let field = TypingKeeper.shared.justLeft
+            DispatchQueue.main.async { if let field { field.takeKeysBack() } else { annotator.makeKey() } }
+            return
+        }
         Log.write("[live-ink] reply let go of the keys")
         FocusReturn.shared.restore(reason: "live ink reply")
         window.resignKey()

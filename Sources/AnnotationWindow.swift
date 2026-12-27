@@ -1,7 +1,8 @@
 import AppKit
 
 /// Borderless windows refuse key status by default; the editor needs it for typing and shortcuts.
-final class AnnotationWindow: NSWindow {
+final class AnnotationWindow: NSWindow, TypingWindow {
+    let fieldName = "text mark"
     /// Above the stack's backdrop blur (19) and the Dock (20), so the blur never paints over the
     /// image, and under the stack and the flight layer (`.statusBar`, 25), so a flight image still
     /// covers this window and the stack draws over its shadow.
