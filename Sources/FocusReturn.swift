@@ -15,6 +15,10 @@ final class FocusReturn {
     /// Vignette's own titled window (Settings, setup, the tweaks) that was key when `sessionStarting` ran.
     /// `restore` goes back to it; going to another app forgets it.
     private weak var ownWindow: NSWindow?
+    /// When the person pressed a window of another app that has not come forward yet, in seconds of system uptime.
+    private var pressedAt: TimeInterval?
+    /// How long after the button is released that app may take to come forward.
+    private static let comesWithin: TimeInterval = 0.25
     private var observer: Any?
     /// Posted just before `restore` hands the keys to the app that is the notification's object.
     static let handingBack = Notification.Name("FocusReturn.handingBack")
@@ -29,6 +33,7 @@ final class FocusReturn {
                   app != NSRunningApplication.current else { return }
             // NSWorkspace delivers notifications registered with queue: .main on the main thread.
             MainActor.assumeIsolated {
+                self?.pressedAt = nil
                 guard TypingKeeper.shared.cameForward(app) else { return }
                 self?.personWent(to: app)
             }
@@ -53,15 +58,36 @@ final class FocusReturn {
         personWent(to: app)
     }
 
+    /// The person pressed a window of another app. macOS brings that app forward by itself, often only as the
+    /// button is released, so `restore` waits for it.
+    func windowPressed() {
+        pressedAt = ProcessInfo.processInfo.systemUptime
+    }
+
     /// Called before a panel can take the keys, while the window the person was in is still key.
     func sessionStarting() {
+        pressedAt = nil
         guard NSApp.isActive, let window = NSApp.keyWindow, window.styleMask.contains(.titled) else { return }
         ownWindow = window
     }
 
     /// Goes back to the Vignette window the session started in, or else gives the keys back to the
-    /// previous app if Vignette is currently the active one.
+    /// previous app if Vignette is currently the active one. After a press on another app's window it does
+    /// so only when that app has not come forward, as when the window is a panel that never activates its app.
     func restore(reason: String) {
+        if let pressedAt {
+            let isDown = CGEventSource.buttonState(.combinedSessionState, button: .left)
+            let sinceUp = isDown ? 0 : CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseUp)
+            let wait = Self.comesWithin - sinceUp
+            guard wait <= 0 else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                    guard let self, self.pressedAt == pressedAt else { return }
+                    restore(reason: reason)
+                }
+                return
+            }
+            self.pressedAt = nil
+        }
         if let window = ownWindow, window.isVisible {
             window.makeKeyAndOrderFront(nil)
             Log.write("[focus] \(reason): returned to \(window.title)")
