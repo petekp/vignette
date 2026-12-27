@@ -247,6 +247,11 @@ struct ToolbarView: View {
                            removal: .opacity.animation(.easeOut(duration: 0.06 * motion)))
     }
 
+    /// The target coming back in the place of a search that ends. Both fade over the same time, so the control
+    /// is never empty.
+    static var searchEnd: AnyTransition { .opacity.animation(searchEndFade) }
+    static var searchEndFade: Animation { Anim.spring(0.15 * Settings.shared.motionScale) }
+
     /// The bar's background: a blur of what is behind it under a neutral gray, since a material alone
     /// takes on the picture's colour, with a faint light along the top edge and a hairline outside it
     /// so the edge holds against a light picture as well as a dark one.

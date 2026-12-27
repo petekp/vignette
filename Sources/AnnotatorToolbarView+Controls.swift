@@ -197,21 +197,24 @@ extension ToolbarView {
             HStack(spacing: 6) {
                 ZStack(alignment: .leading) {
                     if !model.searching {
-                        HStack(spacing: 6) {
-                            AgentLogo(client: target?.client ?? .claude, template: false).frame(width: 14, height: 14)
-                            Text(title).font(.system(size: 13, weight: .semibold))
-                                .lineLimit(1).truncationMode(.middle)
-                                .frame(width: nameWidth, alignment: .leading)
+                        ZStack(alignment: .leading) {
+                            HStack(spacing: 6) {
+                                AgentLogo(client: target?.client ?? .claude, template: false).frame(width: 14, height: 14)
+                                Text(title).font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1).truncationMode(.middle)
+                                    .frame(width: nameWidth, alignment: .leading)
+                            }
+                            .id(target?.id ?? "")
+                            .transition(Self.nameSwap)
                         }
-                        .id(target?.id ?? "")
-                        .transition(Self.nameSwap)
+                        .transition(.asymmetric(insertion: Self.searchEnd, removal: Self.nameSwap))
                     }
                 }
                 .frame(width: 14 + 6 + nameWidth, alignment: .leading)
                 .clipped()
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
                     .frame(width: Self.chevronWidth)
-                    .opacity(model.searching ? 0 : 1)
+                    .animation(endOfSearch) { $0.opacity(model.searching ? 0 : 1) }
             }
             .foregroundStyle(.primary)
             .padding(.leading, 8)
@@ -240,26 +243,33 @@ extension ToolbarView {
         let lettersWidth = Self.targetWidth(nameWidth: nameWidth) - nameStart - trailing
         return ZStack(alignment: .leading) {
             if model.searching {
-                Text("@").frame(width: 14).padding(.leading, 8).transition(Self.nameSwap)
-                if !model.searchHasLetters {
-                    Text(name).foregroundStyle(.tertiary)
-                        .lineLimit(1).truncationMode(.middle)
-                        .frame(width: nameWidth, alignment: .leading)
-                        .padding(.leading, nameStart + SearchField.caretRoom)
-                        // At once, since the first letter is drawn in its place.
-                        .transition(.asymmetric(insertion: Self.nameSwap, removal: .identity))
+                ZStack(alignment: .leading) {
+                    Text("@").frame(width: 14).padding(.leading, 8)
+                    if !model.searchHasLetters {
+                        Text(name).foregroundStyle(.tertiary)
+                            .lineLimit(1).truncationMode(.middle)
+                            .frame(width: nameWidth, alignment: .leading)
+                            .padding(.leading, nameStart + SearchField.caretRoom)
+                            // At once, since the first letter is drawn in its place.
+                            .transition(.asymmetric(insertion: Self.nameSwap, removal: .identity))
+                    }
                 }
+                .transition(.asymmetric(insertion: Self.nameSwap, removal: Self.searchEnd))
             }
             SearchFieldSpot(field: searchField)
                 .frame(width: lettersWidth + 2 * SearchField.caretRoom, height: 30)
                 .padding(.leading, nameStart - SearchField.caretRoom)
-                .opacity(model.searching ? 1 : 0)
+                .animation(endOfSearch) { $0.opacity(model.searching ? 1 : 0) }
                 // Before the first letter a press there is on the target's name, which opens its menu.
                 .allowsHitTesting(model.searching && model.searchHasLetters)
                 .accessibilityHidden(!model.searching)
         }
         .font(.system(size: 13, weight: .semibold))
     }
+
+    /// The `@`, its letters and the target's name change places in one fade as a search ends. The letters are
+    /// there at once as one starts.
+    private var endOfSearch: Animation? { model.searching ? nil : Self.searchEndFade }
 
     func targetNameWidth(_ target: AgentDestination?) -> CGFloat {
         Self.targetNameWidth(target.map { model.targetRow(for: $0).title } ?? Self.chooseSession)
