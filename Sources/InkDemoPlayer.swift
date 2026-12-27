@@ -28,9 +28,9 @@ final class InkDemoPlayer: ObservableObject {
     private var shown = false
     /// What placing the first comment's pin would otherwise build for the first time in that one frame,
     /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`). The pin's
-    /// letters and gel pictures are made off the main thread.
-    private enum Preparation { case gel, backdropWatch, pinParts, sentPins, sentPinsDrawn }
-    private var preparations: [Preparation] = [.gel, .backdropWatch, .pinParts, .sentPins, .sentPinsDrawn]
+    /// letters and gel pictures, and the gel's pipelines (`InkGel.buildAhead`), are made off the main thread.
+    private enum Preparation { case backdropWatch, pinParts, sentPins, sentPinsDrawn }
+    private var preparations: [Preparation] = [.backdropWatch, .pinParts, .sentPins, .sentPinsDrawn]
     /// Preparation waits this long into the page's opening, past the page's own entrance.
     private static let preparingFrom: TimeInterval = 0.5
 
@@ -92,6 +92,7 @@ final class InkDemoPlayer: ObservableObject {
         playing = true
         began = CACurrentMediaTime()
         loops = 0
+        InkGel.buildAhead()
         stage.onFrame = { [weak self] in self?.refreshed(showing: $0) }
         stage.isRunning = true
         Log.write("[ink-demo] began")
@@ -144,7 +145,6 @@ final class InkDemoPlayer: ObservableObject {
     private func prepareNext() {
         if field.prepareNext(dark: dark) || preparations.isEmpty { return }
         switch preparations.removeFirst() {
-        case .gel: _ = InkGel.metal
         // A pin starts it as it first shows: it asks the window server and waits for the answer.
         case .backdropWatch: InkBackdrop.shared.keepFresh()
         case .pinParts:

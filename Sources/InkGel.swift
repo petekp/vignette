@@ -8,8 +8,36 @@ import ScreenCaptureKit
 /// what is behind it (`InkBackdrop`).
 @MainActor
 enum InkGel {
-    static let metal: (device: MTLDevice, queue: MTLCommandQueue, field: MTLRenderPipelineState, nearest: MTLDepthStencilState,
-                       light: MTLRenderPipelineState, pieces: MTLRenderPipelineState)? = {
+    typealias Metal = (device: MTLDevice, queue: MTLCommandQueue, field: MTLRenderPipelineState, nearest: MTLDepthStencilState,
+                       light: MTLRenderPipelineState, pieces: MTLRenderPipelineState)
+
+    /// The device, its queue and the gel's pipelines, built on the first ask (`buildAhead`).
+    static var metal: Metal? { pipelines.get() }
+
+    /// Builds `metal` on a background queue, so the first gel does not spend a frame on it. A gel that asks
+    /// before it is done waits for the rest of the build.
+    static func buildAhead() {
+        DispatchQueue.global(qos: .userInitiated).async { _ = pipelines.get() }
+    }
+
+    private nonisolated static let pipelines = Pipelines()
+
+    /// `metal`, built once by whichever thread asks first; another that asks meanwhile waits for it.
+    private final class Pipelines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var built: Metal??
+
+        func get() -> Metal? {
+            lock.lock()
+            defer { lock.unlock() }
+            if let built { return built }
+            let made = InkGel.build()
+            built = .some(made)
+            return made
+        }
+    }
+
+    private nonisolated static func build() -> Metal? {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
               let library = try? device.makeDefaultLibrary(bundle: Bundle(for: PinGel.self)) else { return nil }
         let field = MTLRenderPipelineDescriptor()
@@ -36,10 +64,10 @@ enum InkGel {
             return nil
         }
         return (device, queue, fieldState, depthState, lightState, pieceState)
-    }()
+    }
 
     /// The field's distance and half width.
-    static let fieldFormat = MTLPixelFormat.rg16Float
+    nonisolated static let fieldFormat = MTLPixelFormat.rg16Float
     /// What the field reads where no part of the mark is near.
     static let far: Double = 10_000
 

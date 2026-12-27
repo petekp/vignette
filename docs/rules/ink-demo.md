@@ -145,9 +145,10 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   rounded clip. They sit on a plate of the page's dark colour, since `KeyboardKey` draws them in its
   dark appearance. The plate ends 5 points above the masthead's bottom edge, so text placed under the
   masthead, as on setup's live ink page, starts below the keys.
-- Nothing in the first comment builds or draws for the first time in the frame it appears. In the
+- Nothing in the first comment builds or draws for the first time in the frame it appears. The gel's
+  pipelines are built on a background queue as the demo starts (`InkGel.buildAhead`). In the
   page's opening, from 0.5 s, `InkDemoPlayer.prepareNext` does one piece a frame: the field's colours and
-  each of its words (`InkDemoField.prepareNext`), the gel's Metal state, and the screen backdrop's
+  each of its words (`InkDemoField.prepareNext`), and the screen backdrop's
   watch for clicks. Then it reads the pin number's face (`PinTeardrop.readFace`) off the main
   thread. Never draw a pin early in a hidden layer: in the VM that frame took 12.7 ms, and the
   next commit waited 68 ms on the window server. In an optimized test build on the M4 Max, the pin's
