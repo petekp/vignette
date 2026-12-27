@@ -16,7 +16,8 @@ final class ToolbarPanel: NSPanel {
     var onCommandKey: ((NSEvent) -> Bool)?
     /// Tab or Shift+Tab (true) while the message field has the keys.
     var onTab: ((_ backward: Bool) -> Void)?
-    var onPress: ((_ onField: Bool) -> Void)?
+    /// A left press, with the text field it was on.
+    var onPress: ((_ field: NSView?) -> Void)?
     /// A key down, before the field sees it. True when it was taken.
     var onKey: ((NSEvent) -> Bool)?
     /// A left press that is not on the message field, before the bar sees it. True when it opened the
@@ -99,7 +100,7 @@ final class ToolbarPanel: NSPanel {
             var view = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
             while let current = view, !(current is NSTextField || current is NSText) { view = current.superview }
             pressOnField = view != nil
-            onPress?(pressOnField)
+            onPress?(view)
             if !pressOnField, onPressMenu?(event) == true { return }
         }
         if event.type == .keyDown, !composing, onSearchKey?(event) == true { return }

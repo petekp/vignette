@@ -5,6 +5,9 @@ import AppKit
 protocol AtSearchHost: AnyObject {
     /// The field's text view, or nil while it has none, as while it submits.
     var messageText: NSTextView? { get }
+    /// Where the letters typed after the `@` begin in the message, while `messageText` is a field of their own that
+    /// holds them alone. Nil while the message's own field holds them.
+    var lettersStart: Int? { get }
     /// The field's words, without a word being composed. Setting it puts the words in the field.
     var storedMessage: String { get set }
     /// Which message the field holds. A search in one message ends once the field holds another.
@@ -19,7 +22,7 @@ protocol AtSearchHost: AnyObject {
     var targetRowID: String? { get }
     /// Where the list goes, and the window it moves with.
     var listPlace: (place: SessionList.Place, window: NSWindow)? { get }
-    /// The list opened or closed.
+    /// The list opened or closed. Letters in a field of their own go into the message, after their `@`, as it closes.
     func searchChanged(isOpen: Bool)
     /// The field or the caret is leaving search words typed while sessions were still coming.
     func searchIsLeft()

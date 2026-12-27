@@ -21,6 +21,9 @@ How every animation moves, and where a display link comes from.
   the card slide-in's eased choices for `ui.slideInCurve` (`Anim.swiftUI`).
   The light in a comment's tag (`TagLight`) arrives and leaves on springs, and between them moves at a steady speed
   that `ui.motion` does not scale. At 0, and with Reduce Motion, it fades to one even level instead of moving.
+  As an `@` search starts and ends, only the caret moves, between the message field and the session control on a 0.3 s spring
+  the window server runs (`CaretTrip`). A key ends the trip at once, and the letters are drawn in place without waiting for it. The
+  control keeps its width until a pick, and with Reduce Motion the caret is in its new place at once.
   A fade that moves nothing may keep its duration under Reduce Motion, as Apple's guidance gives a
   crossfade in place of motion: it scales by `Settings.fadeScale`, which `ui.motion` still sets and
   Reduce Motion leaves alone. A deleted card fades out that way, whose picture otherwise peels off (`docs/rules/peel.md`).

@@ -142,7 +142,7 @@ final class AnnotationController {
         toolbar.onPress = { [weak self] in self?.editor.toolbarPressed() }
         editor.onMessageRestored = { [weak self] words in self?.toolbar.model.message = words }
         for panel in [toolbar.panel, toolbar.railPanel] {
-            panel.onUndo = { [weak self] redo in if redo { self?.editor.redo(nil) } else { self?.editor.undo(nil) } }
+            panel.onUndo = { [weak self] redo in if redo { self?.editor.redo(nil) } else { self?.undoInField() } }
             panel.undoTitle = { [weak self] redo in self?.editor.undoTitle(redo: redo) ?? (redo ? "Redo" : "Undo", false) }
             panel.onCommandKey = { [weak self] event in self?.fieldCommand(event) ?? false }
         }
@@ -259,17 +259,21 @@ final class AnnotationController {
         return new.scale(for: drawing.pixels, on: DrawingScreen(scale: drawing.screenScale, size: screenSize))
     }
 
+    private func undoInField() {
+        if !toolbar.undoSearch() { editor.undo(nil) }
+    }
+
     /// A Command key in the message field that the field has no use for does what it does on the
     /// image. Cmd+W goes through the window's close, as the main menu's Close sends it from the image.
     private func fieldCommand(_ event: NSEvent) -> Bool {
         let key = EditorCore.Key(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers)
         let composing = (toolbar.fieldPanel.firstResponder as? NSTextView)?.hasMarkedText() == true
-        let fieldEmpty = toolbar.model.fieldEmpty && !composing
+        let fieldEmpty = toolbar.model.fieldEmpty && toolbar.atSearch == nil && !composing
         let modifiers = EditorCore.Modifiers(eventFlags: event.modifierFlags.rawValue)
         if modifiers == .command, key == .character("v") || key == .character("x") { noteMessageEdit(key == .character("v") ? .paste : .cut) }
         guard let shot = current, let command = FieldCommand(key, modifiers, fieldEmpty: fieldEmpty, composing: composing) else { return false }
         switch command {
-        case .undo: editor.undo(nil)
+        case .undo: undoInField()
         case .redo: editor.redo(nil)
         case .close: window?.performClose(nil)
         case .zoom(let request): zoomRequested(request)
