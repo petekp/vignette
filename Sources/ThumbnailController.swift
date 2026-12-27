@@ -864,6 +864,8 @@ final class ThumbnailController {
             }
             leavingWithColumn = nil
             parkedMarks = nil
+            // A lone card left the column when it opened, so `removeCards` does not see it go.
+            if let card = sessionCard, !model.cards.contains(where: { $0.id == card.id }) { model.dropEndedPins(on: card.shot.key) }
         case .join:
             break   // `show(_:)` inserts the card; the run only confirms the annotator stays open.
         case .next(let key, let place, let total):

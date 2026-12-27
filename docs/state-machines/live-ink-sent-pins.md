@@ -18,7 +18,7 @@ Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPi
 | any but `folding` | `foldSentPins` | `folding` | they move to the card that reports the result; `endFold` is set |
 | `working`, `waiting` | `endSentPins`, the card in the column or open in the annotator once it has said so | `ended` | the light fades out; a card that comes back to say so has the pins, unlit |
 | any | `endSentPins`, still no card once it has said so | none | — |
-| `ended` | `dropEndedPins`: the card leaves the corner or flies away from the annotator | none | — |
+| `ended` | `dropEndedPins`: the card leaves the corner, flies away from the annotator or closes with it | none | — |
 | `folding`, `landsAt` set | `sentPinsLanded` after the fold was to begin | `folding` from now | `endFold` is set again |
 | `folding` | `endFold`'s time is up | none | — |
 | any | `dropSentPins`: Don't send, a quiet Done out of sight, the card that reports is another and this one was deleted, or another note's pins fold on the card | none | — |
