@@ -31,6 +31,11 @@ final class SentPinsLayer {
         outlines = PinGel(scale: scale, name: "sent areas", bordered: true, mostLayers: Self.mostPieces)
         melted = PinGel(scale: scale, name: "sent pins", bordered: true)
         for layer in [root, counts, air] { layer.anchorPoint = .zero }
+        // A press on a pin is for what is under it, the card or, where a lone card's pin hangs over it, another app. macOS
+        // gives a window every press on what it draws, and the window cannot ignore the mouse there alone
+        // (`TransitionLayer`). This property is not in the public headers. A layer keeps a value for any key, so on a
+        // macOS without the property nothing changes, and a press on the part outside the card goes to Vignette.
+        root.setValue(false, forKey: "allowsHitTesting")
         for gel in [outlines, melted] { gel.host = host }
         for layer in [outlines, melted, counts, air] { root.addSublayer(layer) }
     }
