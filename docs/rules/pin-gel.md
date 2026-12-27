@@ -61,7 +61,9 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   (`LivePinLayer.readyToFold`). Five pins that folded together made 11 in one step.
   Measured on an M2 at 2x on 2026-12-25, main thread and GPU time in tests with no display, against one
   Metal layer a gel: an area of 1500 x 1000 pt keeps 8 MB where it kept 104, and 50 areas 84 where they
-  kept 166. The GPU works longer, since it computes each pixel's distance to the shapes round it instead
-  of reading it from a picture: 4.0 ms at the 99th percentile for 50 areas where it took 2.5, 1.4 for 99
-  points where it took 1.0. Of the steps of a zoom or a pan, 2 to 5% took over 8.3 ms, where 21 to 33% did.
+  kept 166. The GPU computes each pixel's distance to the shapes round it instead of reading it from a picture.
+  Measured on an M2 at 2x on 2026-12-27, three runs of 300 zoom steps with no display, at the 99th
+  percentile: 4.6 ms of GPU time for 50 areas and 1.6 for 99 points. The main thread took 4.0 and 4.9 ms at
+  the median. GPU and main thread together took over 8.3 ms in 2 to 5% of the steps with 50 areas, and in
+  none with 99 points.
   `InkGelLight.h` holds the light pins and live ink's lines share, so a change to that look belongs there.
