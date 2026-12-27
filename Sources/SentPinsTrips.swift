@@ -21,7 +21,7 @@ final class SentPinsTrips {
         trips[request] = trip
         let flies = trip.takeOff()
         if flies {
-            pins.landsAt = CACurrentMediaTime() + (LiveMarksLayer.thinkingFade + SentPinsTimes.alone) * Settings.shared.motionScale
+            pins.landsAt = CACurrentMediaTime() + (LiveMarksLayer.thinkingFade + SentPinsMotion.alone) * Settings.shared.motionScale
             cards.carry(pins, on: shot)
         }
         if !canTakeBack { trip.release() }

@@ -26,7 +26,7 @@ struct SentPinsMelt: Equatable {
 
     /// A quick pull, a clear neck and one small swing back.
     static let springy = SentPinsMelt(near: 0.5, touches: 0.3, held: -0.05, reaches: 0.022, holds: 0.036, pulls: 0.06, neck: 0.62, apart: 0.14, spread: 0.26,
-                                      swell: 0.1, turns: 32, damping: 0.45)
+                                      swell: 0.1, turns: 36, damping: 0.45)
 
     // MARK: The neck
 
@@ -48,7 +48,7 @@ struct SentPinsMelt: Equatable {
     // MARK: The swell
 
     /// How long after the last pin is in the pin on the card is still.
-    var settles: Double { log(400) / (turns * damping) }
+    var settles: Double { log(150) / (turns * damping) }
 
     private var swing: Double { turns * (1 - damping * damping).squareRoot() }
 
@@ -56,6 +56,12 @@ struct SentPinsMelt: Equatable {
     func grown(_ time: Double) -> CGFloat {
         guard time > 0 else { return 0 }
         return CGFloat(1 - exp(-damping * turns * time) * (cos(swing * time) + damping * turns / swing * sin(swing * time)))
+    }
+
+    /// How far, in pt, a push of 1 pt a second has moved the pin on the card `time` after it.
+    func pushed(_ time: Double) -> CGFloat {
+        guard time > 0 else { return 0 }
+        return CGFloat(exp(-damping * turns * time) * sin(swing * time) / swing)
     }
 
     /// The swell `time` after a pin went in, 1 at its height.

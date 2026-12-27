@@ -65,6 +65,15 @@ struct GelBox {
     /// x: how far the surfaces reach for each other where the box melts into the boxes before it, px. y: how far its
     /// highlight runs on along its sides (`lit`). z: above 0 in a gel whose boxes melt together, which all have the first one's look.
     float4 melt;
+    /// A pin on its way is a drop and no box: the hull of a circle `radius` round at `centre` and one `sharpRadius` round,
+    /// `extent` from it, in a space that `stretch` takes a pixel's place into: xx, xy and yy of a symmetric matrix that
+    /// keeps the area. w is above 0 for a drop.
+    float4 stretch;
+    /// A band of light on its way over the shape: its direction by its strength, how far along that way it is from `centre`,
+    /// px, and half its width.
+    float4 ripple;
+    /// xy: how far the shape leans, as the light sees it.
+    float4 leans;
 };
 
 struct PieceVertex {
@@ -87,8 +96,39 @@ vertex PieceVaryings gelPieceVertex(uint id [[vertex_id]], const device PieceVer
 
 static bool within(float2 p, float4 box) { return p.x >= box.x && p.y >= box.y && p.x < box.z && p.y < box.w; }
 
+/// The signed distance from `p` to the edge of a drop. Its stretch bends the distance, which its slope corrects.
+static float dropDistance(float2 p, GelBox box) {
+    float2 at = p - float2(box.centre), q = float2(dot(box.stretch.xy, at), dot(box.stretch.yz, at)), tail = float2(box.extent);
+    float far = length(tail), narrows = box.radius - box.sharpRadius, d;
+    float2 grows;
+    if (far <= narrows + 0.001) {
+        d = length(q) - box.radius;
+        grows = q / max(length(q), 0.001);
+    } else {
+        float2 along = tail / far, across = float2(-along.y, along.x);
+        float2 on = float2(dot(across, q), dot(along, q));
+        float b = narrows / far, a = sqrt(max(1 - b * b, 0.0)), k = a * on.y - b * abs(on.x);
+        float2 round = k > a * far ? on - float2(0, far) : on, flat = float2(on.x < 0 ? -a : a, b);
+        bool isFlat = k >= 0 && k <= a * far;
+        d = isFlat ? dot(on, flat) - box.radius : length(round) - (k < 0 ? box.radius : box.sharpRadius);
+        float2 out = isFlat ? flat : round / max(length(round), 0.001);
+        grows = across * out.x + along * out.y;
+    }
+    return d / max(length(float2(dot(box.stretch.xy, grows), dot(box.stretch.yz, grows))), 0.2);
+}
+
+/// How far `box` leans at `pixel`, with the band of light on its way over it.
+static float2 leaning(float2 pixel, GelBox box) {
+    float strength = length(box.ripple.xy);
+    if (strength <= 0) return box.leans.xy;
+    float2 way = box.ripple.xy / strength;
+    float x = (dot(pixel - float2(box.centre), way) - box.ripple.z) / max(box.ripple.w, 1.0);
+    return box.leans.xy + box.ripple.xy * x * exp(-x * x);
+}
+
 /// The signed distance from `p` to the edge of `box`.
 static float edgeDistance(float2 p, GelBox box) {
+    if (box.stretch.w > 0) return dropDistance(p, box);
     return boxDistance(p, float2(box.centre), float2(box.extent), box.radius, box.sharpRadius, box.tint, box.rod);
 }
 
@@ -101,24 +141,38 @@ static float4 around(float2 pixel, float span, GelBox box) {
 /// How the distance grows at a pixel, from the distances `span` px round it.
 static float2 slope(float4 around, float span) { return float2(around.x - around.y, around.z - around.w) / (2.0 * span); }
 
-/// The distance to the one surface `boxes` melt into, how far its highlight runs on at `p`, and how much of the place
-/// belongs to more than one of them.
-static float3 melted(float2 p, const device GelBox *boxes, uint count) {
-    float d = edgeDistance(p, boxes[0]), runs = boxes[0].melt.y, shared = 0;
+/// A place on the one surface that boxes melt into.
+struct Melted {
+    float d;       // the distance to the surface, px
+    float runs;    // how far its highlight runs on there
+    float shared;  // how much of the place belongs to more than one box
+    float crease;  // how near it is to a tight crease between two
+    float rod;     // the `rod` of the box it belongs to, and how that leans, blended between two
+    float2 leans;
+};
+
+static Melted melted(float2 p, const device GelBox *boxes, uint count) {
+    float d = edgeDistance(p, boxes[0]), runs = boxes[0].melt.y, shared = 0, crease = 0, rod = boxes[0].rod;
+    float2 leans = leaning(p, boxes[0]);
     for (uint i = 1; i < count; i++) {
         GelBox box = boxes[i];
         float next = edgeDistance(p, box), reach = max(box.melt.x, 0.01);
         float near = max(reach - abs(d - next), 0.0) / reach;
-        runs = mix(runs, box.melt.y, clamp(0.5 + 0.5 * (d - next) / reach, 0.0, 1.0));
+        crease = max(crease, (1 - smoothstep(0.0, 16.0, abs(d - next))) * (1 - smoothstep(6.0, 30.0, reach))
+                     * (1 - smoothstep(2.0, 8.0, max(d, next))));
+        float own = clamp(0.5 + 0.5 * (d - next) / reach, 0.0, 1.0);
+        runs = mix(runs, box.melt.y, own);
+        rod = mix(rod, box.rod, own);
+        leans = mix(leans, leaning(p, box), own);
         d = min(d, next) - near * near * reach / 4;
         shared = max(shared, near);
     }
-    return float3(d, runs, shared);
+    return Melted{d, runs, shared, crease, rod, leans};
 }
 
 static float4 meltedAround(float2 pixel, float span, const device GelBox *boxes, uint count) {
-    return float4(melted(pixel + float2(span, 0), boxes, count).x, melted(pixel - float2(span, 0), boxes, count).x,
-                  melted(pixel + float2(0, span), boxes, count).x, melted(pixel - float2(0, span), boxes, count).x);
+    return float4(melted(pixel + float2(span, 0), boxes, count).d, melted(pixel - float2(span, 0), boxes, count).d,
+                  melted(pixel + float2(0, span), boxes, count).d, melted(pixel - float2(0, span), boxes, count).d);
 }
 
 /// How far the edge is from a place where surfaces melt together. `d` grows too slowly there and bends, so it is read
@@ -139,15 +193,16 @@ fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniform
     uint count = in.near.y, nearest = count;
     float2 pixel = in.position.xy + in.shift;
     if (count > 1 && boxes[0].melt.z > 0) {
-        float3 surface = melted(pixel, boxes, count);
-        if (unlit(surface.x, uni)) return float4(0);
+        Melted surface = melted(pixel, boxes, count);
+        if (unlit(surface.d, uni)) return float4(0);
         GelBox box = boxes[0];
-        float4 here = boxField(pixel, float2(box.centre), float2(box.extent), box.radius, box.sharpRadius, box.tint, box.rod, uni);
+        float4 here = boxField(pixel, float2(box.centre), float2(box.extent), box.radius, box.sharpRadius, box.tint, surface.rod, uni);
         float4 near = meltedAround(pixel, 2, boxes, count);
         float2 side = slope(near, 2), wide = slope(meltedAround(pixel, 8, boxes, count), 8);
-        float corners = melted(pixel + 2, boxes, count).x + melted(pixel - 2, boxes, count).x, grows = length(side);
-        here.x = straightened(surface.x, near, corners, grows, surface.z);
-        return lit(here, side, wide, pixel, uni, palette, surface.y, grows);
+        float corners = melted(pixel + 2, boxes, count).d + melted(pixel - 2, boxes, count).d, grows = length(side);
+        here.x = straightened(surface.d, near, corners, grows, surface.shared);
+        // The highlight fades toward a tight crease, where it would turn a corner within a pixel or two.
+        return lit(here, side, wide, pixel, uni, palette, surface.runs, grows * (1 - surface.crease), surface.leans);
     }
     float sd = 10000;
     for (uint i = 0; i < count; i++) {
@@ -167,5 +222,7 @@ fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniform
     }
     GelBox box = boxes[nearest];
     float4 here = boxField(pixel, float2(box.centre), float2(box.extent), box.radius, box.sharpRadius, box.tint, box.rod, uni);
-    return lit(here, slope(near, 2), slope(wide, 8), pixel, uni, palette);
+    if (box.stretch.w <= 0) return lit(here, slope(near, 2), slope(wide, 8), pixel, uni, palette);
+    here.x = sd;
+    return lit(here, slope(near, 2), slope(wide, 8), pixel, uni, palette, 0, 1, leaning(pixel, box));
 }

@@ -81,10 +81,16 @@ extension ThumbnailController {
     func sentPinsTip(on shot: Screenshot) -> CGPoint? { card(for: shot).flatMap { sentPinsTip(on: $0) } }
 
     private func sentPinsTip(on card: Card) -> CGPoint? {
-        guard visible, run.key != card.shot.key else { return nil }
-        let frame = StateReport.flipped(cardFrame(of: card))
-        return CGPoint(x: frame.minX + SentPinsCornerView.tip.x, y: frame.minY + SentPinsCornerView.tip.y)
+        restingFrame(of: card).map { CGPoint(x: $0.minX + SentPinsCornerView.tip.x, y: $0.minY + SentPinsCornerView.tip.y) }
     }
+
+    private func restingFrame(of card: Card) -> CGRect? {
+        guard visible, run.key != card.shot.key else { return nil }
+        return StateReport.flipped(cardFrame(of: card))
+    }
+
+    /// The card a send's pins are on, at rest, in global top-left points, or nil with it off the screen.
+    func sentPinsCardFrame(_ request: String) -> CGRect? { sentPinsCard(request).flatMap { restingFrame(of: $0) } }
 
     /// The card shows its controls, and its pins are out of their way.
     func sentPinsStandAside(_ request: String) -> Bool {

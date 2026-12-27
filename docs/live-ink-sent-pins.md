@@ -24,18 +24,28 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 ## The flight
 
 - Each pin flies its own way from its own place on its window, along one curve with no turn back
-  (`SentPinsPath`). They all come down onto the card from above. They land in number order, and a pin near the card leaves later, so
-  the flight of 12 takes little longer than the flight of one (`SentPinsTimes`).
-- The first pin lands on the card's corner, and each later one joins it as gel does. As it comes close the two
+  (`SentPinsPath`). In number order, each is given a free side of the card's pin that is near its own direction and
+  away from the sides of those just before it (`SentPinsMotion.sides`). Of a few curves to its side, each
+  takes the one that stays clearest of the pins before it (`SentPinsFlight.keepClear`). Nothing is random: the same
+  comments fly the same way.
+- A pin that starts under the card goes round its left edge, and one that starts below and to the right of it goes over
+  its top right corner. So it stays off the card's words, and it stays on the screen.
+- They land in number order, and a pin near the card leaves later, so the flight of 12 takes little longer than the
+  flight of one (`SentPinsTimes`), 1.1 s at most.
+- A pin gathers before it leaves, leans into its curve and stretches with its speed (`PinStretch`, which keeps its
+  area). One that waits longer gathers for longer, so it never sits still and then jumps.
+- The first pin lands on the card's corner, and each later one joins it as gel does, and gives it a push from its side. As it comes close the two
   surfaces reach for each other, a neck forms, it is drawn in, and the pin on the card swells and settles
   (`SentPinsMelt`). They are one lit surface: the shader blends their outlines (`melted` in `InkGelPieces.metal`).
 - Each pin reaches for the pin on the card alone, and two that meet there blend. Farther out they pass in front of each other.
 - With more than three pins, each comes smaller, joins quicker and goes in from another side than the last, so the
   pin on the card keeps its shape. With more than four, only the last sets off the swell.
 - A pin's number fades before its surface reaches for the card's. The number on the card changes once: the first
-  pin's own goes as the second touches it, and the count comes as the last is drawn in.
+  pin's own fades just before the last comes near, and the count fades in from then, so the pin is blank for 50 ms at most.
 - In the shader the blended distance grows too slowly where surfaces meet, so `straightened` corrects it. Without that
-  the rim and the highlight widen into white patches at the neck.
+  the rim and the highlight widen into white patches at the neck. Each place on the surface keeps the dome and the lean of
+  the pin it belongs to, or a pin's whole rim lights up in the frame it begins to join.
+- Three pins that touch each other can close in a gap for a frame, a light speck inside the gel. `SentPinsGaps` fills it.
 - `SentPinsFlight.look(at:)` is the whole flight as a function of time. Don't send plays it backwards from where it is.
 - The flight is drawn on a clear panel over each screen that passes every press through (`SentPinsPanel`). Vignette's own captures leave it out.
 - The pins on the window wait for their thinking light to fade, and meanwhile the panels draw the flying copies all
@@ -44,7 +54,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   panel, from the panel to the card, and back.
 - Every gel that moves in one refresh is drawn in one GPU submission (`SentPinsClock`, `PinGel.draw`). The main
   thread waits for each submission, and five of them missed frames.
-- The flight follows a card that is still sliding in or that moves. When the card has no place on the screen, as when it is
+- The flight follows a card that is still sliding in or that moves. Each pin's curve is planned once, and its ends move with the window and the card
+  (`SentPinsPath.moved`). Planned again on the way, a pin could take another route and jump. When the card has no place on the screen, as when it is
   deleted or opened in the editor, or shows its controls as the pins come near, they fade instead.
 - With Reduce Motion or `ui.motion` 0 nothing flies. The pins fade on the window and are on the card.
 

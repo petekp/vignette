@@ -57,7 +57,12 @@ final class SentPinsTrip {
         self.over = over
         markStyle = Settings.shared.data.ui.markStyle
         landing = Follower(cards.sentPinsTip(request) ?? sent[0].mark.livePin?.tip ?? .zero)
-        flight = SentPinsFlight(Self.pins(sent, tint: landingTint, style: markStyle.pin), landing: landing.place, landingTint: landingTint, style: markStyle.pin)
+        flight = SentPinsFlight(Self.pins(sent, tint: landingTint, style: markStyle.pin), landing: landing.place, landingTint: landingTint, style: markStyle.pin,
+                                in: Self.room(round: landing.place, card: cards.sentPinsCardFrame(request)))
+    }
+
+    private static func room(round point: CGPoint, card: CGRect?) -> SentPinsMotion.Room {
+        .init(bounds: NSScreen.screens.map { StateReport.flipped($0.frame) }.first { $0.contains(point) } ?? .infinite, card: card)
     }
 
     private static func pins(_ sent: [LiveInk.SentPin], tint: PinGel.Tint, style: PinStyle) -> [SentPinsFlight.Pin] {
@@ -129,8 +134,10 @@ final class SentPinsTrip {
         sent = sent.map { liveInk.shown($0) ?? $0 }
         let tip = cards.sentPinsTip(request)
         if let tip { landing = Follower(tip) }
-        flight = SentPinsFlight(Self.pins(sent, tint: flight.landingTint, style: markStyle.pin), landing: landing.place, landingTint: flight.landingTint,
-                                style: markStyle.pin)
+        let pins = Self.pins(sent, tint: flight.landingTint, style: markStyle.pin), room = Self.room(round: landing.place, card: cards.sentPinsCardFrame(request))
+        if pins != flight.pins || landing.place != flight.landing || room != flight.room {
+            flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin, in: room)
+        }
         panels.forEach { _ = $0.makeSpare() }
         // The windows' pins lose their thinking light first, which the copies do not have.
         guard areDrawn, now - began >= LiveMarksLayer.thinkingFade * motion else { return }
@@ -226,15 +233,7 @@ final class SentPinsTrip {
         sent = liveInk.putBack(sent, held: true)
         guard !sent.isEmpty else { return fadeAway() }
         let pins = Self.pins(sent, tint: flight.landingTint, style: markStyle.pin)
-        let numbers = pins.map(\.number)
-        if numbers != flight.pins.map(\.number) {
-            // Their numbers were taken meanwhile. The way back is as long as before.
-            let share = time / flight.length
-            flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin)
-            time = share * flight.length
-        } else {
-            flight.pins = pins
-        }
+        flight.pins = pins
         strays = zip(left, flight.pins).map { Follower(CGPoint(x: $0.x - $1.square.minX, y: $0.y - $1.square.minY)) }
         drawn = 0
         phase = .back

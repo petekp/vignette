@@ -54,9 +54,10 @@ static bool unlit(float sd, constant GelUniforms &uni) { return sd > max(max(uni
 /// near instead of flipping there.
 /// `runs`, 0 to 1, is how far the highlight runs on along the sides that face away from the light, for a body of several
 /// pins. `grows` is how fast the distance grows there: 1, and less where two edges are nearly as near, as in the middle of
-/// a neck or of a gap. The slope has no direction there, so the highlight fades toward it.
+/// a neck or of a gap. The slope has no direction there, so the highlight fades toward it. `leans` tips the light over, as it
+/// falls on a surface that leans the other way.
 static float4 lit(float4 here, float2 side, float2 glowSide, float2 pixel, constant GelUniforms &uni,
-                  constant float4 *palette, float runs = 0, float grows = 1) {
+                  constant float4 *palette, float runs = 0, float grows = 1, float2 leans = 0) {
     float sd = here.x;
     float reach = max(uni.glow.z, 1.0);
     side = length(side) > 1e-4 ? normalize(side) : float2(0);
@@ -75,7 +76,7 @@ static float4 lit(float4 here, float2 side, float2 glowSide, float2 pixel, const
     float phi = uni.lightPlace.z + uni.more.y * sin(uni.time * 0.45);
     float3 fixedLight = normalize(float3(cos(phi), sin(phi), uni.lightPlace.w));
     float3 lamp = normalize(float3(uni.pointer.xy - pixel, max(uni.pointer.z, 1.0)));
-    float3 L = normalize(mix(fixedLight, lamp, uni.pointer.w));
+    float3 L = normalize(mix(fixedLight, lamp, uni.pointer.w) + float3(leans, 0));
     // A rod's place across, 0 at its middle and 1 at its edge, from how deep in the shape it is; past
     // its half width, as inside the head, the shape is flat on top.
     float across = clamp(1 + sd / r, 0.0, 1.0);

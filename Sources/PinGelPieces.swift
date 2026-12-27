@@ -63,6 +63,8 @@ final class PinGelPieces {
         var outer: SIMD4<Float>, hole: SIMD4<Float>
         /// How it melts into the boxes before it (`GelBox.melt`).
         var melt: SIMD4<Float> = .zero
+        /// A drop's stretch, the light on its way over it, and how it leans (`GelBox`).
+        var stretch: SIMD4<Float> = .zero, ripple: SIMD4<Float> = .zero, leans: SIMD4<Float> = .zero
     }
 
     init(mostLayers: Int) {

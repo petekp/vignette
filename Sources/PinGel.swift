@@ -128,7 +128,7 @@ final class PinGel: CALayer, GelLayer {
         return shapes.map { shape in
             // Two shapes that melt together bulge by up to a quarter of the neck.
             let past = (shape.rod ?? 0) + margin + (shape.melt?.neck ?? 0) / 4
-            return shape.rect.insetBy(dx: -past, dy: -past)
+            return shape.filled.insetBy(dx: -past, dy: -past)
         }
             .reduce(nil) { $0?.union($1) ?? $1 }
     }
@@ -282,13 +282,23 @@ final class PinGel: CALayer, GelLayer {
             let rodOrDome = shape.rod.map { $0 / 2 * scale } ?? -max(shape.dome, 0) * scale
             // A band reaches past the rod by the margin, and in past a rounded corner's curve.
             let band = shape.rod.map { $0 / 2 + margin + shape.radius }
-            let outer = whole ?? rect.insetBy(dx: -(band ?? margin), dy: -(band ?? margin))
+            let outer = whole ?? shape.filled.insetBy(dx: -(band ?? margin), dy: -(band ?? margin))
             let hole = band.map { outer.insetBy(dx: 2 * $0, dy: 2 * $0) } ?? .null
-            return PinGelPieces.Box(centre: SIMD2(Float(rect.midX * scale), Float(rect.midY * scale)),
+            var box = PinGelPieces.Box(centre: SIMD2(Float(rect.midX * scale), Float(rect.midY * scale)),
                                     extent: SIMD2(Float(rect.width / 2 * scale), Float(rect.height / 2 * scale)),
                                     look: SIMD4(Float(radius), Float(tint), Float(rodOrDome), Float(min(shape.sharpRadius * scale, radius))),
                                     outer: sides(outer), hole: hole.isNull ? .zero : sides(hole),
                                     melt: SIMD4(Float((shape.melt?.neck ?? 0) * scale), Float(shape.melt?.lightRuns ?? 0), whole == nil ? 0 : 1, 0))
+            if let drop = shape.drop {
+                let tail = drop.stretch.undone(drop.tail), undoing = drop.stretch.undoing
+                box.extent = SIMD2(Float(tail.dx * scale), Float(tail.dy * scale))
+                box.stretch = SIMD4(Float(undoing.xx), Float(undoing.xy), Float(undoing.yy), 1)
+                box.leans = SIMD4(Float(drop.leans.dx), Float(drop.leans.dy), 0, 0)
+                if let ripple = drop.ripple {
+                    box.ripple = SIMD4(Float(ripple.way.dx * ripple.strength), Float(ripple.way.dy * ripple.strength), Float(ripple.place * scale), Float(radius * 0.7))
+                }
+            }
+            return box
         }
         palette = colours.flatMap { pair -> [SIMD4<Float>] in
             let c = pair.light, d = pair.deep ?? SRGB(red: c.red * share, green: c.green * share, blue: c.blue * share)

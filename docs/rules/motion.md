@@ -15,7 +15,7 @@ How every animation moves, and where a display link comes from.
   Animation layers and its popovers' fades (ADR 0027 says why for a closing popover), the fade-in of
   the panel that holds an answer's buttons (`LiveAnswerActions`), the note's target and return key
   moving to their row (`NoteContent.layOut`), the toolbar's words giving way
-  (`ToolbarView.words`, `nameSwap`), a mark's draw-on (`ShapeMarkLayer.drawOn`), a sent note's pins flying to its card, whose places are a function of time so the flight can be played backwards (`SentPinsPath.travelled`), the pin popover's
+  (`ToolbarView.words`, `nameSwap`), a mark's draw-on (`ShapeMarkLayer.drawOn`), a sent note's pins flying to its card, whose places are a function of time so the flight can be played backwards (`SentPinsMotion.travelled`), the pin popover's
   field growing or losing a line, which eases out on whole points (`PinPopoverColumn`,
   `docs/rules/pin-popover.md`), the menu bar intro, the menu bar icon's crossfade (`setIcon`), and
   the card slide-in's eased choices for `ui.slideInCurve` (`Anim.swiftUI`).

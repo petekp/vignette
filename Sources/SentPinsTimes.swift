@@ -2,30 +2,42 @@ import CoreGraphics
 import Foundation
 
 /// When each of a sent comment's pins leaves, comes near the pin on the card and is all the way in, at full motion.
-/// They go in in number order. A pin near the card waits and leaves later, so none has to slow down on its way. The
-/// more there are, the closer they follow each other and the quicker each goes in, so few are on their way in at once.
+/// They go in in number order, at uneven beats: one from the far side of the pin on the card comes a little later, and the last
+/// waits longest. The more there are, the closer they follow each other and the quicker each goes in.
 struct SentPinsTimes: Equatable {
-    /// How long one pin alone flies, and the longest of several.
-    static let alone: Double = 0.6
-    private static let among: Double = 0.42
-    /// The shortest a near pin flies, as a share of the farthest one's time.
-    private static let shortest: Double = 0.5
     /// The least of the melt's times a pin takes to go in.
     private static let quickest: Double = 0.45
-    /// How long before the first pin lands the next may come near it.
+    /// How much longer than the others the last pin waits.
+    private static let beat: Double = 1.9
+    /// How much longer the second waits when it comes in from where the first did, s.
+    private static let waits: Double = 0.06
+    /// The most of the melt's times a pin takes to go in when several do.
+    private static let catches: Double = 0.85
+    /// The least time a pin takes for its last way, s, so it never sinks in within a frame or two.
+    private static let leastPull: Double = 0.045
+    /// How long the last pin takes for it, s. That one slows as it goes in, and the swell takes over.
+    private static let lastPulls: Double = 0.1
+    /// How long before the first is in the next one's surface may begin to reach, s.
     private static let early: Double = 0.02
+    /// How long after a pin is drawn in the pin on the card begins to swell, s.
+    private static let swellsAfter: Double = 0.02
+    /// The share of the first pin's flight in which it slows to the speed it lands at.
+    private static let braking: CGFloat = 0.22
     /// How far before it comes near a pin starts to slow down, in sides of a pin.
     private static let slowing: CGFloat = 1.5
 
+    /// How fast a pin is when the surfaces begin to reach and when it is drawn in, as shares of its even speed between them.
+    private static let reaching: CGFloat = 2
+    private static let sinking: CGFloat = 0.8
+
     /// How a pin's last stretch runs once the pin on the card draws it in.
     struct Stretch: Equatable {
-        /// The pin's flight, as if it flew all the way.
-        var flies: Double
-        /// When it starts to slow down, and the share of its flight behind it then.
+        /// When it starts to slow down, and the share of its flight behind it then, as if it flew all the way.
         var slows: Double
         var share: CGFloat
-        /// When it is near enough that the surfaces reach, when it is drawn in and when it is all the way in.
+        /// When it is near enough that the surfaces reach, when they touch, when it is drawn in and when it is all the way in.
         var near: Double
+        var touches: Double
         var drawn: Double
         var isIn: Double
         /// The share of the melt's distances it has room for, less than 1 only for a pin that starts close to the card.
@@ -48,80 +60,109 @@ struct SentPinsTimes: Equatable {
     /// How far the pin at `place` still has to go when the surfaces begin to reach.
     func near(_ place: Int, melt: SentPinsMelt, side: CGFloat) -> CGFloat { (stretches[place]?.room ?? 1) * Self.away(melt.near, size: size, side: side) }
 
-    /// For ways of these `lengths`, in number order, to a pin `side` wide.
-    init(_ lengths: [CGFloat], melt: SentPinsMelt, side: CGFloat) {
-        let size = 1 - (1 - Self.smallest) * min(CGFloat(max(lengths.count - 3, 0)) / 8, 1)
+    /// For `paths` in number order, which come in from `sides`, to a pin `side` wide.
+    init(_ paths: [SentPinsPath], sides: [CGFloat], melt: SentPinsMelt, side: CGFloat) {
+        let size = 1 - (1 - Self.smallest) * min(CGFloat(max(paths.count - 3, 0)) / 8, 1)
         self.size = size
-        guard lengths.count > 1 else {
-            leaves = lengths.map { _ in 0 }
-            lands = lengths.map { _ in Self.alone }
+        guard paths.count > 1 else {
+            leaves = paths.map { _ in SentPinsMotion.gathers }
+            lands = paths.map { _ in SentPinsMotion.gathers + SentPinsMotion.alone }
             stretches = [:]
             return
         }
-        let joining = lengths.count - 1, apart = min(melt.apart, melt.spread / Double(max(joining - 1, 1)))
-        let quick = max(apart / melt.apart, Self.quickest)
-        let farthest = max(lengths.max() ?? 0, 1)
-        func flies(_ length: CGFloat) -> Double { Self.among * max(Self.shortest, sqrt(Double(length / farthest))) }
-        var leaves = [Self.among - flies(lengths[0])], lands = [Self.among], stretches: [Int: Stretch] = [:]
-        for place in 1...joining {
-            let near = Self.among - Self.early + Double(place - 1) * apart
-            let length = lengths[place], reaches = Self.away(melt.near, size: size, side: side), held = Self.away(melt.held, size: size, side: side)
-            let room = min(1, 0.45 * length / (reaches + Self.slowing * side)), takes = flies(length), comes = (melt.reaches + melt.holds) * quick
-            let start = room * (reaches + Self.slowing * side), end = room * reaches
-            var (before, after): (CGFloat, CGFloat) = (0, 1)
-            for _ in 0..<24 {
-                let middle = (before + after) / 2
-                if Self.left(middle, of: length) > start { before = middle } else { after = middle }
-            }
-            let speed = Self.speed(before, of: length, in: takes) + room * (reaches - held) / CGFloat(comes)
-            let slows = near - Double(2 * (start - end) / max(speed, 1)), drawn = near + comes
-            stretches[place] = Stretch(flies: takes, slows: slows, share: before, near: near, drawn: drawn, isIn: drawn + melt.pulls * quick, room: room)
-            leaves.append(slows - Double(before) * takes)
-            lands.append(drawn + melt.pulls * quick)
+        let joining = paths.count - 1, apart = min(melt.apart, melt.spread / Double(max(joining - 1, 1)))
+        let quick = min(max(apart / melt.apart, Self.quickest), Self.catches)
+        // The beats between the pins that come in, as shares of an even one.
+        let beats = (1...joining).map { place -> Double in
+            guard place > 1 else { return 0 }
+            return 0.6 + Double(abs(sides[place] - sides[place - 1])) / 2.4 + (place == joining && joining > 2 ? Self.beat - 1 : 0)
         }
-        let first = leaves.min() ?? 0
+        // One that comes in behind the first waits until that is there, and those after it make up for it.
+        let waits = Self.waits * Double(max(1 - abs(sides[1] - sides[0]) / 0.8, 0))
+        let even = joining > 1 ? (apart * Double(joining - 1) - waits) / beats.reduce(0, +) : 0
+        var leaves = [0.0], lands = [SentPinsMotion.air], stretches: [Int: Stretch] = [:], near = SentPinsMotion.air - Self.early + waits
+        for place in 1...joining {
+            near += even * beats[place - 1]
+            let path = paths[place], length = path.length, reaches = Self.away(melt.near, size: size, side: side), held = Self.away(melt.held, size: size, side: side)
+            let room = min(1, 0.45 * length / (reaches + Self.slowing * side)), comes = (melt.reaches + melt.holds) * quick
+            let start = room * (reaches + Self.slowing * side), end = room * reaches
+            let share = SentPinsPath.least(from: 0, to: 1) { length * (1 - SentPinsMotion.travelled($0)) <= start }, drawn = near + comes
+            let speed = Self.speed(share, along: path, in: SentPinsMotion.air) + Self.reaching * room * (reaches - held) / CGFloat(comes)
+            let slows = near - Double(2 * (start - end) / max(speed, 1))
+            let touches = near + comes * Double(SentPinsPath.least(from: 0, to: 1) { Self.reached($0) >= (melt.near - melt.touches) / (melt.near - melt.held) })
+            let isIn = drawn + (place == joining ? Self.lastPulls : max(melt.pulls * quick, Self.leastPull))
+            stretches[place] = Stretch(slows: slows, share: share, near: near, touches: touches, drawn: drawn, isIn: isIn, room: room)
+            leaves.append(slows - Double(share) * SentPinsMotion.air)
+            lands.append(isIn)
+        }
+        let first = (leaves.min() ?? 0) - SentPinsMotion.gathers
         self.leaves = leaves.map { $0 - first }
         self.lands = lands.map { $0 - first }
         self.stretches = stretches.mapValues { stretch in
             var stretch = stretch
             stretch.slows -= first
             stretch.near -= first
+            stretch.touches -= first
             stretch.drawn -= first
             stretch.isIn -= first
             return stretch
         }
     }
 
+    /// How long the pin at `place` gathers itself. One that has to wait begins early, so it is not still until it goes.
+    func gathers(_ place: Int) -> Double { min(max(leaves[place], SentPinsMotion.gathers), SentPinsMotion.longestGather) }
+
+    /// When the pin on the card begins to swell with the one at `place`.
+    func swells(_ place: Int) -> Double { stretches[place].map { $0.drawn + Self.swellsAfter } ?? lands[place] }
+
     // MARK: The way left
 
-    /// What is left of a way `length` long after `share` of its flight.
-    private static func left(_ share: CGFloat, of length: CGFloat) -> CGFloat { length * (1 - SentPinsPath.travelled(share, among: true)) }
+    /// The share of the way from where the surfaces begin to reach to where it is drawn in, after a share `t` of the time.
+    private static func reached(_ t: CGFloat) -> CGFloat { 1 - between(1, reaching, 0, sinking, t, takes: 1) }
 
-    /// How fast a pin flies there, in pt a second, when the flight takes `takes`.
-    private static func speed(_ share: CGFloat, of length: CGFloat, in takes: Double) -> CGFloat {
-        let step: CGFloat = 0.002
-        return (left(share - step, of: length) - left(share + step, of: length)) / (2 * step) / CGFloat(takes)
+    /// How fast a pin flies after `share` of a flight that takes `takes`, in pt a second.
+    private static func speed(_ share: CGFloat, along path: SentPinsPath, in takes: Double) -> CGFloat {
+        let step: CGFloat = 0.004
+        return path.length * (SentPinsMotion.travelled(share + step) - SentPinsMotion.travelled(share - step)) / (2 * step) / CGFloat(takes)
     }
 
-    /// How far the pin at `place` still has to go at `time` on its way `length` long. It never grows.
-    func left(_ place: Int, at time: Double, of length: CGFloat, melt: SentPinsMelt, side: CGFloat) -> CGFloat {
+    /// Between two places with a speed at each, `t` of the time `takes` after the first.
+    private static func between(_ start: CGFloat, _ from: CGFloat, _ end: CGFloat, _ to: CGFloat, _ t: CGFloat, takes: CGFloat) -> CGFloat {
+        let u = 1 - t
+        return u * u * (1 + 2 * t) * start - t * u * u * takes * from + t * t * (3 - 2 * t) * end + t * t * u * takes * to
+    }
+
+    /// How fast the first pin lands, in pt a second.
+    func landingSpeed(along path: SentPinsPath) -> CGFloat {
+        guard let leaves = leaves.first, let lands = lands.first else { return 0 }
+        let left = path.length * (1 - SentPinsMotion.travelled(1 - Self.braking))
+        return min(SentPinsMotion.lands, 1.4 * left / (Self.braking * CGFloat(lands - leaves)))
+    }
+
+    /// How far the pin at `place` still has to go at `time` along `path`. It never grows.
+    func left(_ place: Int, at time: Double, along path: SentPinsPath, melt: SentPinsMelt, side: CGFloat) -> CGFloat {
+        let length = path.length
         guard let stretch = stretches[place] else {
-            let share = CGFloat((time - leaves[place]) / (lands[place] - leaves[place]))
-            return length * (1 - SentPinsPath.travelled(share, among: lands.count > 1))
+            let takes = lands[place] - leaves[place], share = CGFloat((time - leaves[place]) / takes), brakes = 1 - Self.braking
+            guard share > brakes else { return length * (1 - SentPinsMotion.travelled(share)) }
+            guard share < 1 else { return 0 }
+            return Self.between(length * (1 - SentPinsMotion.travelled(brakes)), Self.speed(brakes, along: path, in: takes),
+                                0, landingSpeed(along: path), (share - brakes) / Self.braking, takes: Self.braking * CGFloat(takes))
         }
         guard time > leaves[place] else { return length }
         guard time < stretch.isIn else { return 0 }
-        if time < stretch.slows { return Self.left(CGFloat((time - leaves[place]) / stretch.flies), of: length) }
+        if time < stretch.slows { return length * (1 - SentPinsMotion.travelled(CGFloat((time - leaves[place]) / SentPinsMotion.air))) }
         let near = near(place, melt: melt, side: side), drawn = stretch.room * Self.away(melt.held, size: size, side: side)
         let speed = (near - drawn) / CGFloat(stretch.drawn - stretch.near)
         if time < stretch.near {
             // From its place and speed in flight to those it is drawn in from.
-            let start = Self.left(stretch.share, of: length), takes = CGFloat(stretch.near - stretch.slows), t = CGFloat(time - stretch.slows) / takes, u = 1 - t
-            let from = Self.speed(stretch.share, of: length, in: stretch.flies)
-            return u * u * (1 + 2 * t) * start - t * u * u * takes * from + t * t * (3 - 2 * t) * near + t * t * u * takes * speed
+            return Self.between(length * (1 - SentPinsMotion.travelled(stretch.share)), Self.speed(stretch.share, along: path, in: SentPinsMotion.air), near,
+                                Self.reaching * speed, CGFloat((time - stretch.slows) / (stretch.near - stretch.slows)), takes: CGFloat(stretch.near - stretch.slows))
         }
-        if time < stretch.drawn { return near - CGFloat(time - stretch.near) * speed }
-        let since = CGFloat(time - stretch.drawn), takes = CGFloat(stretch.isIn - stretch.drawn), coasts = min(speed * takes, drawn)
+        if time < stretch.drawn { return near - (near - drawn) * Self.reached(CGFloat((time - stretch.near) / (stretch.drawn - stretch.near))) }
+        let since = CGFloat(time - stretch.drawn), takes = CGFloat(stretch.isIn - stretch.drawn)
+        if place == lands.count - 1 { return max(Self.between(drawn, Self.sinking * speed, 0, 0, since / takes, takes: takes), 0) }
+        let coasts = min(Self.sinking * speed * takes, drawn)
         return max(drawn - coasts * since / takes - (drawn - coasts) * since * since / (takes * takes), 0)
     }
 }
