@@ -25,10 +25,8 @@ struct InkDemoDesktop: View, Equatable {
 
 /// The small Mac's wallpaper, its cells scaled up without smoothing, filling whatever frame it is given.
 struct InkDemoWallpaperView: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
-        if let image = InkDemoWallpaper.shown.image(dark: colorScheme == .dark) {
+        if let image = InkDemoWallpaper.image {
             Image(decorative: image, scale: 1).interpolation(.none).resizable()
         }
     }
@@ -48,7 +46,7 @@ private struct MenuBar: View {
             Image(systemName: "battery.75percent").font(.system(size: 17))
             Text("Fri 9:41").font(.system(size: 16, weight: .medium))
         }
-        .foregroundStyle(InkDemoWallpaper.shown.isLight(dark: colorScheme == .dark) ? Color.black.opacity(0.85) : .white)
+        .foregroundStyle(.white)
         .padding(.horizontal, 22)
         .frame(width: InkDemoDesktop.size.width, height: InkDemoDesktop.menuBarHeight)
         .background(colorScheme == .dark ? Color.black.opacity(0.32) : Color.white.opacity(0.18))

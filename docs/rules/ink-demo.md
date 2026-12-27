@@ -41,14 +41,12 @@ The finished drawing then holds, whole and uncovered, for about 2 s after the la
   appearance while it plays. In dark mode its menu bar is black at 32% over the wallpaper, and its
   title bar is grey 0.17, with an address pill of white at 8%, a window edge of white at 20% and
   light words, as a Mac in dark mode draws them. The black sky is the same in both modes (Pete,
-  12-25). Its menu bar's words are black over a light wallpaper in either mode, since macOS picks
-  them from the wallpaper.
-- `InkDemoLook.swift` holds the wallpapers and the corners. Each wallpaper is one bit a cell in two
-  colours at the page's cell size, drawn once into an image (`InkDemoWallpaper.image(dark:)`). The
-  chart grid and the dithered dusk have a light and a dark version; the planisphere ring and the
-  star pattern have one. The chart grid's and the planisphere's lines keep clear of the menu bar's
-  words, and the dusk is darkest at the top, so the words stand on plain ground. The light round the screen is the shown wallpaper, blurred, so its colours
-  are the wallpaper's own (`InkDemoGlow`).
+  12-25). Its menu bar's words are white, as macOS writes them over a dark wallpaper.
+- `InkDemoLook.swift` holds the wallpaper and the corners. The wallpaper is a small four-point star
+  and a dot tiled as a desktop pattern (Pete's pick, 12-27), one bit a cell in two colours at the
+  page's cell size, drawn once into an image (`InkDemoWallpaper.image`). It is the same in light and
+  dark mode. The light round the screen is the wallpaper, blurred, so its colours are the
+  wallpaper's own (`InkDemoGlow`).
 
 ## The corners
 
