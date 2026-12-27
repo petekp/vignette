@@ -32,6 +32,7 @@ extension AnnotatorToolbar {
     /// M or P in the editor: the keys go to the message field, when the bar has one.
     func focusMessage() {
         guard model.controls.contains(.message) else { return }
+        search.leavePickingNamedOrCancel()
         if !model.message.isEmpty { putCaret(at: .max) }
         focus(on: .message)
         if !fieldPanel.isKeyWindow { fieldPanel.caretOnFocus = nil }

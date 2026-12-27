@@ -89,9 +89,12 @@ extension AnnotatorToolbar {
             self.message = message
         }
         /// The person changed the message since the image opened, or put the keys in its field.
-        private var isWritingMessage: Bool { message != messageOnOpen || keyed && !tookKeysOnOpen }
-        /// The words being typed in the message search for a session (`AtSearch`).
+        private var isWritingMessage: Bool { searching || message != messageOnOpen || keyed && !tookKeysOnOpen }
+        /// The session control is the search's field: the letters typed in it find a session (`SearchField`).
         @Published var searching = false
+        @Published var searchHasLetters = false
+        /// The line in the message field where the search's `@` was typed, and where the caret comes back.
+        var searchMark: CGRect?
         /// The bar's or the rail's panel holds the keys, which it does only while the message field is typed in.
         @Published var keyed = false
         /// The message field took the keys on its own as the image opened, or for an `@` typed on the

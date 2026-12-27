@@ -10,6 +10,8 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         try type("fix this @inbox", in: toolbar)
         XCTAssertEqual(toolbar.atSearch?.highlightedRow?.id, "Inbox")
         XCTAssertEqual(model.target?.id, "vignette", "nothing is picked while typing")
+        XCTAssertEqual(toolbar.searchField.text.string, "inbox")
+        XCTAssertEqual(model.message, "fix this ", "the message is untouched during a search")
         try type("\r", in: toolbar)
         XCTAssertEqual(sent, [])
         XCTAssertNil(toolbar.atSearch)
@@ -27,27 +29,43 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         try type("@zzz\r", in: toolbar)
         toolbar.sendFromMessage()
         XCTAssertEqual(sent.count, 2, "no session matches, so nothing is sent")
-        XCTAssertEqual(editor.string, "fix this @zzz")
+        XCTAssertEqual(toolbar.message, "fix this @zzz")
+        XCTAssertEqual(model.message, "fix this ")
 
         try type("\u{1B}", in: toolbar)
         XCTAssertNil(toolbar.atSearch)
         XCTAssertEqual(editor.string, "fix this ", "Esc puts the message back as it was before the @")
     }
 
-    func testTheFieldsOwnSubmitPicksTheHighlightedSessionAndACorrectedNameIsListedAgain() throws {
+    func testASearchHoldsAWordFromItsAtOnSoItKeepsTheKeysAsTheMessageDoes() throws {
+        let toolbar = AnnotatorToolbar(), letters = toolbar.searchField.text
+        let editor = try typing([session("vignette"), session("Inbox")], in: toolbar)
+        XCTAssertFalse(toolbar.panel.holdsWords(in: editor))
+        try type("@", in: toolbar)
+        XCTAssertTrue(toolbar.panel.holdsWords(in: editor))
+        XCTAssertTrue(toolbar.panel.holdsWords(in: letters))
+        try type("in", in: toolbar)
+        XCTAssertTrue(toolbar.panel.holdsWords(in: letters))
+        try type("\u{1B}", in: toolbar)
+        XCTAssertFalse(toolbar.panel.holdsWords(in: try XCTUnwrap(toolbar.messageText)))
+    }
+
+    func testTheFieldsOwnSubmitPicksTheHighlightedSessionAndATypoIsCorrectedInTheControl() throws {
         let toolbar = AnnotatorToolbar()
         var sent: [String] = []
         toolbar.onSend = { sent.append($0.id) }
-        let editor = try typing([session("vignette"), session("Inbox"), session("munari")], in: toolbar)
-        try type("@zzz", in: toolbar)
-        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        _ = try typing([session("vignette"), session("Inbox"), session("munari")], in: toolbar)
+        let letters = toolbar.searchField.text
+        try type("@inbxo", in: toolbar)
+        letters.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         XCTAssertEqual(sent, [])
+        XCTAssertNil(toolbar.atSearch?.highlightedRow)
 
-        editor.insertText("@inbxo ", replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
-        XCTAssertNil(toolbar.atSearch)
-        editor.insertText("ox", replacementRange: NSRange(location: 4, length: 3))
+        letters.deleteBackward(nil)
+        letters.deleteBackward(nil)
+        try type("ox", in: toolbar)
         XCTAssertEqual(toolbar.atSearch?.highlightedRow?.id, "Inbox")
-        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        letters.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         XCTAssertEqual(sent, [])
         XCTAssertEqual(toolbar.model.target?.id, "Inbox")
         try XCTUnwrap(toolbar.messageText).doCommand(by: #selector(NSResponder.insertNewline(_:)))
@@ -99,7 +117,7 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
 
     func testReturnStraightAfterTheLetterThatNamesASessionSendsThere() throws {
         for submit in [{ (toolbar: AnnotatorToolbar, _: NSTextView) in toolbar.sendFromMessage() },
-                       { _, editor in editor.doCommand(by: #selector(NSResponder.insertNewline(_:))) }] {
+                       { toolbar, _ in toolbar.searchField.text.doCommand(by: #selector(NSResponder.insertNewline(_:))) }] {
             let toolbar = AnnotatorToolbar(), model = toolbar.model
             var sent: [String] = []
             toolbar.onSend = { sent.append("\($0.id): \(model.message)") }
@@ -116,10 +134,10 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
                                  ("@inbox\u{1B}please fix", "please fix"), ("look @ inbox review", "look @ inbox review"),
                                  ("@- inbox fix", "@- inbox fix")] {
             let toolbar = AnnotatorToolbar()
-            let editor = try typing([session("vignette"), session("Inbox"), session("Media library")], in: toolbar)
+            _ = try typing([session("vignette"), session("Inbox"), session("Media library")], in: toolbar)
             try type(typed, in: toolbar)
             runTheMainQueue()
-            XCTAssertEqual(editor.string, message)
+            XCTAssertEqual(toolbar.message, message)
             XCTAssertEqual(toolbar.model.target?.id, "vignette", typed)
         }
     }
@@ -127,10 +145,10 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
     func testTheLongestTitleIsNamedAndAnArrowChoosesAmongSessionsWithOneTitle() throws {
         func target(after keys: String, among list: [AgentDestination]) throws -> String? {
             let toolbar = AnnotatorToolbar()
-            let editor = try typing(list, in: toolbar)
+            _ = try typing(list, in: toolbar)
             try type(keys, in: toolbar)
             runTheMainQueue()
-            return "\(toolbar.model.target?.id ?? "none"): \(editor.string)"
+            return "\(toolbar.model.target?.id ?? "none"): \(toolbar.message)"
         }
         let long = [session("vignette"), session("Inbox"), session("Inbox mods")]
         XCTAssertEqual(try target(after: "@inbox mo", among: long), "vignette: @inbox mo")
@@ -155,46 +173,38 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         XCTAssertEqual(toolbar.model.target?.id, "older", "the row that was highlighted, though a newer one was listed")
     }
 
-    func testANameBeingCorrectedIsPickedWhenTheCaretLeavesItOrTheMessageIsSent() throws {
-        for leaves in [true, false] {
-            let toolbar = AnnotatorToolbar(), model = toolbar.model
-            var sent: [String] = []
-            toolbar.onSend = { sent.append("\($0.id): \(model.message)") }
-            let editor = try typing([session("vignette"), session("Inbox"), session("Inbox3")], in: toolbar)
-            try type("@inbox2 please fix", in: toolbar)
-            editor.setSelectedRange(NSRange(location: 7, length: 0))
-            editor.deleteBackward(nil)
-            runTheMainQueue()
-            XCTAssertEqual(editor.string, "@inbox please fix")
-            XCTAssertEqual(model.target?.id, "vignette")
-            try type("3", in: toolbar)
-            runTheMainQueue()
-            XCTAssertEqual(editor.string, "@inbox3 please fix")
-            if leaves {
-                editor.setSelectedRange(NSRange(location: 14, length: 0))
-                runTheMainQueue()
-                XCTAssertEqual(model.target?.id, "Inbox3")
-                XCTAssertEqual(editor.selectedRange(), NSRange(location: 6, length: 0))
-            }
-            toolbar.sendFromMessage()
-            XCTAssertEqual(sent, ["Inbox3: please fix"])
-        }
+    func testWordsASearchLeftInTheMessageNameNobodyHoweverTheyAreEdited() throws {
+        let toolbar = AnnotatorToolbar(), model = toolbar.model
+        let list = [session("vignette"), session("Inbox")]
+        _ = try typing(list, in: toolbar)
+        try type("@inbox2 please fix", in: toolbar)
+        XCTAssertNil(toolbar.atSearch)
+        let message = try XCTUnwrap(toolbar.messageText)
+        XCTAssertEqual(message.string, "@inbox2 please fix")
+        message.setSelectedRange(NSRange(location: 7, length: 0))
+        message.deleteBackward(nil)
+        message.putCaret(at: .max)
+        runTheMainQueue()
+        model.answered(listing(list + [session("munari")]))
+        runTheMainQueue()
+        XCTAssertNil(toolbar.atSearch)
+        XCTAssertEqual(model.message, "@inbox please fix")
+        XCTAssertEqual(model.target?.id, "vignette")
     }
 
-    func testAnInputMethodsOwnSubmitSendsToTheSessionListedWhileItComposed() throws {
+    func testAnInputMethodsOwnSubmitSendsToTheSessionNamedBeforeTheWordItComposed() throws {
         let toolbar = AnnotatorToolbar(), model = toolbar.model
         var sent: [String] = []
         toolbar.onSend = { sent.append("\($0.id): \(model.message)") }
-        let list = [session("vignette"), session("Inbox")]
-        let editor = try typing(list, in: toolbar)
-        try type("@munari ", in: toolbar)
-        editor.setMarkedText("なお", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
-        model.answered(listing(list + [session("munari")]))
+        _ = try typing([session("vignette"), session("Inbox")], in: toolbar)
+        try type("@inbox ", in: toolbar)
+        let letters = toolbar.searchField.text
+        letters.setMarkedText("なお", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
         runTheMainQueue()
         XCTAssertEqual(model.target?.id, "vignette")
-        editor.insertText("直して", replacementRange: NSRange(location: NSNotFound, length: 0))
-        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
-        XCTAssertEqual(sent, ["munari: 直して"])
+        letters.insertText("直して", replacementRange: NSRange(location: NSNotFound, length: 0))
+        letters.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        XCTAssertEqual(sent, ["Inbox: 直して"])
     }
 
     func testASessionListedLaterDoesNotTakeThePlaceOfOnePickedInTheMenu() throws {
@@ -211,27 +221,26 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         XCTAssertEqual(editor.string, "@munari about this")
     }
 
-    func testANameWaitsForTheWordBeingComposedAndForItsSessionToBeListed() throws {
+    func testANameWaitsForTheWordBeingComposedAndASessionListedLaterIsNotPicked() throws {
         let toolbar = AnnotatorToolbar(), model = toolbar.model
         let list = [session("vignette"), session("Inbox")]
-        let editor = try typing(list, in: toolbar)
+        _ = try typing(list, in: toolbar)
         try type("@inbox ", in: toolbar)
-        editor.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        let letters = toolbar.searchField.text
+        letters.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
         runTheMainQueue()
-        XCTAssertEqual(editor.string, "@inbox ´")
-        XCTAssertTrue(editor.hasMarkedText())
-        editor.insertText("é", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertEqual(toolbar.message, "@inbox ´")
+        XCTAssertTrue(letters.hasMarkedText())
+        letters.insertText("é", replacementRange: NSRange(location: NSNotFound, length: 0))
         runTheMainQueue()
-        XCTAssertEqual(editor.string, "é")
+        XCTAssertEqual(model.message, "é")
         XCTAssertEqual(model.target?.id, "Inbox")
 
         try type(" @munari look here", in: toolbar)
-        runTheMainQueue()
-        XCTAssertEqual(model.target?.id, "Inbox")
         model.answered(listing(list + [session("munari")]))
         runTheMainQueue()
-        XCTAssertEqual(model.target?.id, "munari")
-        XCTAssertEqual(editor.string, "é look here")
+        XCTAssertEqual(model.target?.id, "Inbox")
+        XCTAssertEqual(model.message, "é @munari look here")
     }
 
     func testUndoBringsBackTheNameAsPlainWords() throws {
@@ -251,7 +260,8 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         editor.insertText(core.message, replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
         try type("lug", in: toolbar)
         runTheMainQueue()
-        XCTAssertEqual(editor.string, "@inbox plug")
+        XCTAssertEqual(model.message, "@inbox plug")
+        XCTAssertEqual(model.target?.id, "Inbox")
     }
 
     func testReturnInTheMessageFieldSendsToASessionPickedWhileTheFieldKeptTheCaret() throws {
@@ -281,7 +291,8 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
             XCTAssertTrue(toolbar.keyOnImage(try key(letter), inNote: false), "\(letter) must not reach the editor, where a letter picks a tool")
         }
         waitForKeysToLeaveTheImage(toolbar)
-        XCTAssertEqual(model.message, "fix this @in")
+        XCTAssertEqual(toolbar.message, "fix this @in")
+        XCTAssertEqual(model.message, "fix this ")
         XCTAssertEqual(toolbar.atSearch?.highlightedRow?.id, "Inbox")
     }
 

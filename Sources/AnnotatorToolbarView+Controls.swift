@@ -40,8 +40,6 @@ extension ToolbarView {
                 MessageTextField(placeholder: "Add a message", text: $model.message, font: Font(FieldTextMask.font), focused: focused)
                     .lineLimit(typing ? 1...Self.messageLines : 1...1)
                     .focused($focused)
-                    // Nil leaves it to the person's own setting. False would turn it on.
-                    .disableAutocorrection(model.searching ? true : nil)
                     .onSubmit {
                         switch model.fieldReturn {
                         case .done: onDone()
@@ -50,6 +48,7 @@ extension ToolbarView {
                     }
                     .onExitCommand { if model.fieldEscCloses { onClose() } else { onMessageEnd() } }
                     .onChange(of: model.message) { model.cutMessageToLimit() }
+                    .overlay(alignment: .topLeading) { searchMark }
                     .padding(.horizontal, 9)
                     .padding(.vertical, FieldTextMask.inset)
                     .frame(width: Self.messageWidth, alignment: .topLeading)
@@ -97,6 +96,17 @@ extension ToolbarView {
         .modifier(TipSpot(control: .message, text: typing ? nil : "Add a message (M)", hover: tip))
     }
 
+    /// Holds the `@`'s place among the message's words during a search.
+    @ViewBuilder private var searchMark: some View {
+        if model.searching, !model.message.isEmpty, let line = model.searchMark {
+            Capsule().fill(Color.primary.opacity(0.32))
+                .frame(width: 1.5, height: line.height)
+                .offset(x: line.minX - 0.75, y: line.minY)
+                .transition(.opacity.animation(Anim.spring(0.2 * Settings.shared.motionScale)))
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+
     /// The message field's box as it grows. It may reach below its slot down to the bar's bottom edge
     /// and the room under the bar, less a margin that keeps it off the Dock.
     var fieldGrowth: FieldGrowth {
@@ -104,7 +114,7 @@ extension ToolbarView {
     }
 
     private var pressToType: some Gesture {
-        DragGesture(minimumDistance: 0).onChanged { _ in if !typing { onFocusMessage() } }
+        DragGesture(minimumDistance: 0).onChanged { _ in if !typing || model.searching { onFocusMessage() } }
     }
 
     /// Send or Reply: the filled button, with the agent's logo when it goes back to one. From the
@@ -174,7 +184,8 @@ extension ToolbarView {
     /// opens the menu for changing it before the button sees the press (`AnnotatorToolbar.pressTarget`),
     /// so the button's own action is the accessibility press.
     /// With no target, the box asks for one, and its menu lists the sessions.
-    /// `joined`: it sits inside the message field's box, which is its fill.
+    /// `joined`: it sits inside the message field's box, which is its fill. During a search it holds the search
+    /// instead, at the width the target gave it (`searchFace`).
     func targetMenu(_ target: AgentDestination?, joined: Bool) -> some View {
         // The name's width is set rather than left to the text, so it springs with the bar when the
         // target changes and the controls beside it move with it. A long name is cut in the
@@ -185,19 +196,26 @@ extension ToolbarView {
         return Button(action: onTargetMenu) {
             HStack(spacing: 6) {
                 ZStack(alignment: .leading) {
-                    HStack(spacing: 6) {
-                        AgentLogo(client: target?.client ?? .claude, template: false).frame(width: 14, height: 14)
-                        Text(title).font(.system(size: 13, weight: .semibold))
-                            .lineLimit(1).truncationMode(.middle)
-                            .frame(width: nameWidth, alignment: .leading)
+                    if !model.searching {
+                        ZStack(alignment: .leading) {
+                            HStack(spacing: 6) {
+                                targetIcon(target?.client).frame(width: 14, height: 14)
+                                Text(title).font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1).truncationMode(.middle)
+                                    .frame(width: nameWidth, alignment: .leading)
+                            }
+                            .id(target?.id ?? "")
+                            .transition(Self.nameSwap)
+                        }
+                        // It goes at once, so a search that ends right away never brings back a name still leaving.
+                        .transition(.asymmetric(insertion: Self.searchEnd, removal: .identity))
                     }
-                    .id(target?.id ?? "")
-                    .transition(Self.nameSwap)
                 }
                 .frame(width: 14 + 6 + nameWidth, alignment: .leading)
                 .clipped()
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
                     .frame(width: Self.chevronWidth)
+                    .animation(endOfSearch) { $0.opacity(model.searching ? 0 : 1) }
             }
             .foregroundStyle(.primary)
             .padding(.leading, 8)
@@ -210,14 +228,61 @@ extension ToolbarView {
         }
         .buttonStyle(TargetButtonStyle(joined: joined))
         .padding(Self.slop.negated)
+        .accessibilityHidden(model.searching)
         .fixedSize()
+        .overlay(alignment: .leading) { if joined { searchFace(target: title, nameWidth: nameWidth) } }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onTargetFrame($0) }
-        .modifier(TipSpot(control: .target, text: row?.tooltip ?? (model.listing.asksForPick ? Self.unlistedPickTip : Self.chooseSessionTip), hover: tip))
+        .modifier(TipSpot(control: .target, text: model.searching ? nil : row?.tooltip ?? (model.listing.asksForPick ? Self.unlistedPickTip : Self.chooseSessionTip), hover: tip))
     }
 
-    func targetNameWidth(_ target: AgentDestination?) -> CGFloat {
-        min(ButtonLabel.width(target.map { model.targetRow(for: $0).title } ?? Self.chooseSession, size: 13), Self.targetNameMax)
+    /// The logo of the target's agent. With no target, an `@`, which is how a session is picked from the message.
+    @ViewBuilder private func targetIcon(_ client: AgentClient?) -> some View {
+        if let client {
+            AgentLogo(client: client, template: false)
+        } else {
+            Image(systemName: "at").resizable().aspectRatio(contentMode: .fit)
+                .foregroundStyle(.secondary).accessibilityHidden(true)
+        }
     }
+
+    /// The search: the `@` in the logo's place and the letters where the name begins. Until the first letter the
+    /// target's name stands after the caret in grey, since Return keeps that session. The field is there before a
+    /// search too, so it can take the keys in the turn the `@` is typed.
+    private func searchFace(target name: String, nameWidth: CGFloat) -> some View {
+        let nameStart: CGFloat = 8 + 14 + 6
+        let trailing: CGFloat = 9
+        let lettersWidth = Self.targetWidth(nameWidth: nameWidth) - nameStart - trailing
+        return ZStack(alignment: .leading) {
+            Text("@").frame(width: 14).padding(.leading, 8)
+            if !model.searchHasLetters {
+                Text(name).foregroundStyle(.tertiary)
+                    .lineLimit(1).truncationMode(.middle)
+                    .frame(width: nameWidth, alignment: .leading)
+                    .padding(.leading, nameStart + SearchField.caretRoom)
+                    // At once, since the first letter is drawn in its place.
+                    .id(name)
+                    .transition(.identity)
+            }
+            SearchFieldSpot(field: searchField)
+                .frame(width: lettersWidth + 2 * SearchField.caretRoom, height: 30)
+                .padding(.leading, nameStart - SearchField.caretRoom)
+                // Before the first letter a press there is on the target's name, which opens its menu.
+                .allowsHitTesting(model.searching && model.searchHasLetters)
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .animation(endOfSearch) { $0.opacity(model.searching ? 1 : 0) }
+        .accessibilityHidden(!model.searching)
+    }
+
+    /// The `@`, its letters and the target's name change places in one fade as a search ends, and at once as
+    /// one starts.
+    private var endOfSearch: Animation? { model.searching ? nil : Self.searchEndFade }
+
+    func targetNameWidth(_ target: AgentDestination?) -> CGFloat {
+        Self.targetNameWidth(target.map { model.targetRow(for: $0).title } ?? Self.chooseSession)
+    }
+
+    static func targetNameWidth(_ title: String) -> CGFloat { min(ButtonLabel.width(title, size: 13), targetNameMax) }
 
     private static let chevronWidth: CGFloat = 10
 

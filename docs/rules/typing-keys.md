@@ -9,6 +9,7 @@
   after it and `signLasts` has passed. Add a case to `TypingHoldTests` before changing what counts.
 - With no sign, the field keeps the keys while it holds words and got a key since the annotator opened, however long the
   person pauses. An empty field keeps them for `typingLasts` after a key. When neither holds, the app gets them.
+  An `@` search in the session control holds a word from its `@` on (`ToolbarPanel.holdsWords`).
 - Only an ordinary app is refused, one with a Dock icon. Spotlight, launchers, password prompts and macOS's permission
   dialogs always get the keys, and so does any app while a menu is open.
 - Never fight an app. One that comes again after `comingLasts` with nothing typed between gets the keys, since the person may have

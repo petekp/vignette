@@ -56,6 +56,15 @@ struct SendOverlay: View {
         }
     }
 
+    /// The words giving way to the next. With Reduce Motion nothing moves: the old words fade out in place, and
+    /// the new ones fade in after them, since the two can stand at different heights.
+    private static func wordsChange(_ moving: AnyTransition = AnyTransition(.blurReplace)) -> AnyTransition {
+        guard Settings.shared.motionScale == 0 else { return moving }
+        let half = 0.1 * Settings.shared.fadeScale
+        return .asymmetric(insertion: .opacity.animation(Anim.spring(half).delay(half)),
+                           removal: .opacity.animation(Anim.spring(half)))
+    }
+
     /// Where a reason names the session, or nothing does, the headline does not.
     private var namesSession: Bool {
         switch state {
@@ -148,7 +157,7 @@ struct SendOverlay: View {
                     unsendMark
                 }
             }
-            .transition(.opacity)
+            .transition(Self.wordsChange(.opacity))
         } else if state == .queued, notice.withdrawable {
             Group {
                 if stacked {
@@ -184,7 +193,7 @@ struct SendOverlay: View {
                 }
             }
             .id(words)
-            .transition(.blurReplace)
+            .transition(Self.wordsChange())
         } else if offersSession {
             Group {
                 if stacked {
@@ -220,7 +229,7 @@ struct SendOverlay: View {
                 }
             }
             .id(words)
-            .transition(.blurReplace)
+            .transition(Self.wordsChange())
         } else {
             Group {
                 if stacked {
@@ -239,7 +248,7 @@ struct SendOverlay: View {
                 }
             }
             .id(words)
-            .transition(.blurReplace)
+            .transition(Self.wordsChange())
             .allowsHitTesting(false)
         }
     }

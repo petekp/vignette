@@ -67,6 +67,11 @@ final class AnnotatorToolbar {
     /// The key `model.toolLetter` holds, replayed into the field when a character follows it.
     var heldLetter: NSEvent?
     let search = FieldAtSearch(list: SessionList())
+    let searchField = SearchField()
+    let caretTrip = CaretTrip()
+    /// The message field a search took the keys from.
+    weak var messageField: NSView?
+    var leavesSearchQuietly = false
     private var messageReader: AnyCancellable?
     /// An `@` typed on the image that waits for the message field (`keyOnImage`).
     var keysForMessage: KeysForMessage?
@@ -121,7 +126,8 @@ final class AnnotatorToolbar {
                                                       onWidth: { [weak self] in self?.refit() },
                                                       onDrawn: { [weak self] part, frame in self?.drawn[part] = frame },
                                                       onMessageEnd: { [weak self] in self?.onMessageEnd?() },
-                                                      onClose: { [weak self] in self?.onClose?() }))
+                                                      onClose: { [weak self] in self?.onClose?() },
+                                                      searchField: searchField))
         // `position` alone sizes the panel, about the bar's centre (`onWidth`). As the window's
         // content view, the hosting view would resize the window from its left edge.
         hosting.sizingOptions = [.intrinsicContentSize]
@@ -145,19 +151,27 @@ final class AnnotatorToolbar {
         panel.onAt = { [weak self] place in self?.searchSessions(fromAt: place) }
         panel.onSearchKey = { [weak self] event in
             guard let self else { return false }
+            caretTrip.end()
             return keysForMessage != nil ? holdForMessage(event) : searchKeyDown(event)
         }
         search.host = self
+        searchField.onCommand = { [weak self] in self?.searchCommand($0) ?? false }
+        searchField.text.onResign = { [weak self] in self?.searchFieldResigned() }
+        searchField.onEdit = { [weak self] in
+            guard let self else { return }
+            let hasLetters = !searchField.text.string.isEmpty
+            if model.searchHasLetters != hasLetters { model.searchHasLetters = hasLetters }
+        }
         model.onSessionsChanged = { [weak self] in self?.search.sessionsChanged() }
         // Undo sets the words without the text view's own notice.
         messageReader = model.$message.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.search.read() }
-        panel.onPress = { [weak self] onField in
+        panel.onPress = { [weak self] field in
             guard let self else { return }
+            let onField = field != nil
             onPress?()
-            let hasAtAlone = atSearch?.isAlone == true
-            if hasAtAlone, !onField { leaveSearch() }
-            // The press may take the caret off an `@` alone, whose leaving is part of the same typing.
-            if !hasAtAlone || !onField { onMessageTypingEnded?() }
+            if onField, field !== searchField.text { search.leavePickingNamedOrCancel() }
+            if atSearch?.isAlone == true { search.leave() }
+            onMessageTypingEnded?()
             model.pressed()
             keepHeldTool()
             keysForMessage = nil
@@ -167,12 +181,12 @@ final class AnnotatorToolbar {
         panel.onCommandReturn = { [weak self] in self?.sendFromMessage() }
         railPanel.onTab = panel.onTab
         railPanel.onKey = panel.onKey
-        railPanel.onPress = { [weak self] onField in
+        railPanel.onPress = { [weak self] field in
             guard let self else { return }
             onPress?()
             onMessageTypingEnded?()
             keepHeldTool()
-            if !onField, model.focus != .message { model.focus = nil }
+            if field == nil, model.focus != .message { model.focus = nil }
         }
         railPanel.onCommandReturn = { [weak self] in self?.onDecisionReturn?() }
         keyObservers = [panel, railPanel].map(observeKeys)

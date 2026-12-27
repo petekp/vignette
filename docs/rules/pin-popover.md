@@ -21,7 +21,7 @@ the pins' rules are in `pins.md`.
   `ui.pinTagOfferOpacity` of its colour (`CommentTarget.completion`, `ComposerEditor`). The name is the
   session's as the bar shows it, then the agent's, so "@cl" with tw-fade on the bar still offers "Claude". On a
   card that offers Reply only the agent's name is offered. The `@` names one session and opens no list, so it does not use the
-  message field's search (`session-menu.md`). Typing the name matches
+  message field's search (`session-search.md`). Typing the name matches
   along, in any case, and any other character drops the offer. Tab accepts it, with a space after it, and
   Return accepts it and posts. Space accepts it at the start of the comment, unless the name itself goes on with a
   space, as "fix comments" does after "@fix". It drops it after other words, where an `@` may be the person's own, as in "wraps @ 390px". Backspace takes the offer first

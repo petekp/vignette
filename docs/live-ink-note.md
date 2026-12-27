@@ -52,7 +52,7 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   the VM). The handover then stops, and the note itself leaves with the pins, on the conversation's
   timing (`LiveMarksLayer.popoverLeave`).
 - An `@` typed where a word would start lists the sessions and picks the target by name, by the rules of the
-  message field's `@` (`docs/rules/session-menu.md`, `FieldAtSearch`; Pete, 2026-12-24: "the behavior we adde to
+  message field's `@` (`docs/rules/session-search.md`, `FieldAtSearch`; Pete, 2026-12-24: "the behavior we adde to
   the annotator prompt input"). In a comment these differ (`LiveNotePopover+AtSearch.swift`):
   - The agents that can answer on the screen are listed too, first, under "On the screen". Only their names find
     them, so "@screen" does not. "@claude" and Return goes to the Claude on the screen, unless a session called

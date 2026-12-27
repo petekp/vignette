@@ -21,9 +21,16 @@ How every animation moves, and where a display link comes from.
   the card slide-in's eased choices for `ui.slideInCurve` (`Anim.swiftUI`).
   The light in a comment's tag (`TagLight`) arrives and leaves on springs, and between them moves at a steady speed
   that `ui.motion` does not scale. At 0, and with Reduce Motion, it fades to one even level instead of moving.
+  As an `@` search starts and ends, only the caret moves, between the message field and the session control on a 0.3 s spring
+  the window server runs (`CaretTrip`). A key ends the trip at once, and the letters are drawn in place without waiting for it. The
+  control keeps its width until a pick, and with Reduce Motion the caret is in its new place at once. As the search starts, the
+  logo and the name give way to the `@` at once. As it ends, the `@` and its letters fade out while the logo and the name fade in
+  where they stood (`ToolbarView.searchEnd`), so the control is never empty. A target that changes outside a search goes before the next one comes (`nameSwap`).
   A fade that moves nothing may keep its duration under Reduce Motion, as Apple's guidance gives a
   crossfade in place of motion: it scales by `Settings.fadeScale`, which `ui.motion` still sets and
-  Reduce Motion leaves alone. A deleted card fades out that way, whose picture otherwise peels off (`docs/rules/peel.md`).
+  Reduce Motion leaves alone. A deleted card fades out that way, whose picture otherwise peels off (`docs/rules/peel.md`), and so do
+  the words on a sent card, which otherwise blur into the next: the old ones fade out, then the new ones fade in, so two
+  texts at different heights never show together (`SendOverlay.wordsChange`).
   `scripts/check-animations.py`, run by `build.sh --test`, fails any other eased curve
   (`docs/rules/flights-and-presses.md`). `Tween.spring` is the closed form of a critically damped
   spring, so a late tick lands where the spring really is by then. Do not step it forward by hand:

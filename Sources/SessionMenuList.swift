@@ -131,7 +131,7 @@ final class SessionList {
         boxBelow.stop()
         rows.rest()
         panel.ignoresMouseEvents = true
-        fade.animate(to: 0, duration: 0.15 * Settings.shared.motionScale) { [weak self] in
+        fade.animate(to: 0, duration: 0.15 * Settings.shared.motionScale, fromFirstTick: true) { [weak self] in
             guard let self, !isOpen else { return }
             panel.parent?.removeChildWindow(panel)
             panel.orderOut(nil)

@@ -20,7 +20,7 @@ final class Tween: NSObject {
     private var link: ScreenLink?
     private var onInkClock = false
     private var timer: Timer?
-    private var spring: (target: CGFloat, omega: Double, lastTick: CFTimeInterval)?
+    private var spring: (target: CGFloat, omega: Double, lastTick: CFTimeInterval?)?
     private var velocity: CGFloat = 0
     private let apply: (CGFloat) -> Void
     private var completion: (() -> Void)?
@@ -60,13 +60,14 @@ final class Tween: NSObject {
 
     @objc private func linkTick(_ link: CADisplayLink) { tick() }
 
-    func animate(to target: CGFloat, duration: Double, completion: (() -> Void)? = nil) {
+    /// `fromFirstTick`: the time starts at the first tick, so work after this call in its turn skips none of the motion.
+    func animate(to target: CGFloat, duration: Double, fromFirstTick: Bool = false, completion: (() -> Void)? = nil) {
         self.completion = completion
         guard duration > 0, target != value else { set(target); completion?(); return }
         // A spring already ticking keeps its display link and its last tick: a gesture
         // retargets it at every input, and a link made anew each time fires its first tick at
         // an arbitrary part of the refresh, which read as uneven steps.
-        let lastTick = spring?.lastTick ?? CACurrentMediaTime()
+        let lastTick = spring?.lastTick ?? (fromFirstTick ? nil : CACurrentMediaTime())
         spring = (target, Self.omega(settling: duration), lastTick)
         if link == nil && timer == nil && !onInkClock { startTicking() }
     }
@@ -90,10 +91,11 @@ final class Tween: NSObject {
         if let sp = spring { springTick(sp) }
     }
 
-    private func springTick(_ sp: (target: CGFloat, omega: Double, lastTick: CFTimeInterval)) {
+    private func springTick(_ sp: (target: CGFloat, omega: Double, lastTick: CFTimeInterval?)) {
         let now = CACurrentMediaTime()
-        let step = Tween.spring(value: value, velocity: velocity, target: sp.target, omega: sp.omega, dt: now - sp.lastTick)
         spring?.lastTick = now
+        guard let lastTick = sp.lastTick else { return }
+        let step = Tween.spring(value: value, velocity: velocity, target: sp.target, omega: sp.omega, dt: now - lastTick)
         value = step.value
         velocity = step.velocity
         let settled = Self.settled(value: value, velocity: velocity, target: sp.target)

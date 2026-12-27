@@ -20,7 +20,8 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   `[state] annotator.toolbar` is the panel's frame without the message field's room, or null when it is off screen.
   Tab goes from the last mark to the bar's controls and back (`AnnotatorToolbar.enter`, `move`,
   `EditorView.enterCanvas`). While a control has the focus the editor keeps the keys and hands Tab
-  and Space to the bar (`EditorView.takesKey`), except in the message field, where the bar's panel
+  and Space to the bar (`EditorView.takesKey`), except in the message field and, while
+  a session is searched with `@`, in the control's own field (`SearchField`), where the bar's panel
   has them and takes Tab first (`ToolbarPanel.sendEvent`). `[state] annotator.toolbarFocus` names
   the focused control, and `annotator.toolbarKey` says whether the bar's panel has the keys. The
   bar draws its own tooltips (`TipSpot`, `TipLabel`): AppKit shows a window's tooltips only while
