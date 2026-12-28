@@ -4,7 +4,7 @@ extension TweakCatalog {
     static let liveInkSections: [TweakSection] = [
         TweakSection("Live ink gel", lab: .annotationStudio, inkSamples: true, [
             TweakGroup("Moonrise", GelKnob.allCases.map(\.tweak),
-                       caption: { _ in "What live ink, comment pins and areas' outlines are made of. Moonrise is every knob where it ships. " + GelKnob.allCases.map { "\($0.name) runs from \($0.ends.low.lowercased()) to \($0.ends.high.lowercased())." }.joined(separator: " ") }),
+                       caption: { _ in "What a line of live ink is made of. Comment pins and their areas' outlines are glass, under Comments. Moonrise is every knob where it ships. " + GelKnob.allCases.map { "\($0.name) runs from \($0.ends.low.lowercased()) to \($0.ends.high.lowercased())." }.joined(separator: " ") }),
             TweakGroup("Colour and light", [
                 .colour("inkGelLight", "Blue", \.inkGelLight),
                 .colour("inkGelDeep", "Deep blue", \.inkGelDeep),
@@ -15,7 +15,7 @@ extension TweakCatalog {
                 .number("inkGelLightSway", "Light sway", \.inkGelLightSway, 0...0.8, step: 0.05, safe: 0...0.8),
                 .number("inkGelPointerLight", "Light from pointer", \.inkGelPointerLight, 0...1, step: 0.05, safe: 0...1),
                 .number("inkGelPointerHeight", "Pointer light height", \.inkGelPointerHeight, 10...600, step: 5, unit: "pt", safe: 1...5000),
-            ], caption: { _ in "Your live ink and your comment pins are the blue, and turn some of the way to the deep blue over light windows. Their edge is lit over dark windows and dark over light ones. A stroke that crosses both takes one edge for its whole length. Vignette reads what is behind the ink when you start inking and after an answer is drawn. When that changes the edge, it fades over Edge fade, and so does a comment pin's. The light drifts slowly by itself, and drift speed 0 holds it still. The light hangs over the pointer, Pointer light height above the screen, so the highlights follow it; lower lights the gel from its side. It takes Light lag to catch up with the pointer, and swings past it by Light sway. Light from pointer at 0 keeps the light at the gel's upper left." }),
+            ], caption: { _ in "Your live ink and your comment pins are the blue, and turn some of the way to the deep blue over light windows. A line's edge is lit over dark windows and dark over light ones. A stroke that crosses both takes one edge for its whole length. Vignette reads what is behind the ink when you start inking and after an answer is drawn. When that changes the edge, it fades over Edge fade, and so does a comment pin's. The light on a line drifts slowly by itself, and drift speed 0 holds it still. The light hangs over the pointer, Pointer light height above the screen, so the highlights follow it; lower lights the gel from its side. It takes Light lag to catch up with the pointer, and swings past it by Light sway. Light from pointer at 0 keeps the light at the gel's upper left." }),
         ]),
         TweakSection("Live ink hand", inkSamples: true, [
             TweakGroup("Width from speed", [

@@ -61,7 +61,7 @@ tool offers to become an area pin.
 
 - A small hollow teardrop blooms in 4 screen pt past the corner square where the drag ended. It is
   under half a pin's size (`ui.pinOfferSize`, `ui.pinOfferGap`).
-- Under the pointer it grows to a pin's full size and gel, and its tooltip says "Make it a comment".
+- Under the pointer it grows to a pin's full size and light, and its tooltip says "Make it a comment".
   Where it meets the corner square, the square takes the press.
 - A press on it, Shift+Return or Option+Return, or VoiceOver's "Make it a comment" makes the box an
   area pin. The pin keeps the box's frame, and its teardrop sits on the corner where the drag ended.

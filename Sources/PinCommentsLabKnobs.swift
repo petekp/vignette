@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The look of the markers at the top of the Comments Lab: Moonrise by name, the knobs that turn live ink's gel, how the
-/// light follows the pointer, and how the markers' glass is lit and raised.
+/// The look of the markers at the top of the Comments Lab: how the light follows the pointer, and how the markers' glass is
+/// lit, bent and raised.
 struct PinCommentsLabKnobs: View {
     @ObservedObject private var settings = Settings.shared
 
@@ -21,30 +21,25 @@ struct PinCommentsLabKnobs: View {
     ]
     private static let shipped = UITweaks()
 
-    private var isMoonrise: Bool {
-        GelKnob.allCases.allSatisfy { $0.tweak.isDefault(in: settings.data.ui) }
-            && (Self.light + Self.glass).allSatisfy { settings.data.ui[keyPath: $0.setting] == Self.shipped[keyPath: $0.setting] }
+    private var isAsShipped: Bool {
+        (Self.light + Self.glass).allSatisfy { settings.data.ui[keyPath: $0.setting] == Self.shipped[keyPath: $0.setting] }
     }
 
     var body: some View {
         HStack(alignment: .center, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Moonrise").font(.headline)
+                Text("Markers").font(.headline)
                 Button("Reset") {
                     settings.update { data in
-                        GelKnob.allCases.forEach { $0.tweak.reset(&data.ui) }
                         (Self.light + Self.glass).forEach { data.ui[keyPath: $0.setting] = Self.shipped[keyPath: $0.setting] }
                     }
                 }
                 .controlSize(.small)
-                .disabled(isMoonrise)
-                .help(isMoonrise ? "The look as it ships" : "Put every knob back where it ships")
+                .disabled(isAsShipped)
+                .help(isAsShipped ? "The look as it ships" : "Put every slider here back where it ships")
             }
             .frame(width: 90, alignment: .leading)
             VStack(spacing: 8) {
-                HStack(spacing: 20) {
-                    ForEach(GelKnob.allCases, id: \.self) { slider($0.name, $0.ends, $0.setting, -1...1) }
-                }
                 HStack(spacing: 20) {
                     ForEach(Self.light, id: \.name) { slider($0.name, $0.ends, $0.setting, $0.range) }
                 }

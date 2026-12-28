@@ -26,7 +26,7 @@ extension UITweaks {
         var thinkingWidth = 1.1           // the band's width at its middle, as a share of the line's
         var thinkingGlow = 12.0           // how far the band's glow reaches round the line, in points
         var thinkingRimBrightness = 0.45  // 0 to 1: the light that runs round a popover's rim
-        // The gel of live ink and of pins: how far each knob turns it from `GelLook.unturned` (`GelKnob`), -1 to 1.
+        // The gel of live ink's lines: how far each knob turns it from `GelLook.unturned` (`GelKnob`), -1 to 1.
         var gelPlump = 0.3
         var gelSoft = 0.0
         var gelDeep = -0.05
