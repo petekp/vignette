@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Fails when code in `Sources/` that is not on the allowed list brings another app forward.
 
-Vignette brings another app forward in one case of its own: when one of its windows closes, it hands
-the focus back to the app that was in front when it opened (`FocusReturn.restore`). Everything else
-that brings an app forward is something the person asked for, such as opening a file or a System
+Vignette brings another app forward in two cases of its own. When one of its windows closes, it hands
+the focus back to the app that was in front when it opened (`FocusReturn.restore`). When the person
+presses a window of an app Vignette took the keys back from a moment before, that app comes forward
+again (`FocusReturn.letIn`). Everything else that brings an app forward is something the person asked for, such as opening a file or a System
 Settings pane. Send never brings the destination's app forward (`docs/rules/send.md`).
 
 These calls are counted, outside comments and strings unless noted:

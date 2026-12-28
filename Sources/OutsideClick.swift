@@ -23,7 +23,7 @@ final class OutsideClick {
             if Date() < watching { return }
             let number = NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0)
             if NSApp.window(withWindowNumber: number) != nil { return }
-            TypingKeeper.shared.pressedOutside(event)
+            TypingKeeper.shared.pressedOutside(event, onWindow: number)
             if Self.leadsAway(event.type, holding: event.modifierFlags, onLevel: Self.level(of: number)) {
                 FocusReturn.shared.windowPressed()
             }

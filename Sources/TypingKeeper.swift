@@ -147,12 +147,20 @@ final class TypingKeeper {
     }
 
     /// A press outside Vignette's windows, as `OutsideClick` hears it.
-    func pressedOutside(_ press: NSEvent) {
+    func pressedOutside(_ press: NSEvent, onWindow number: Int) {
         guard isWatching else { return }
         lastPress = press.timestamp
         hold.personSigned(at: press.timestamp)
-        if let refused = lastRefused, press.timestamp <= refused.started { return letIn(refused.app) }
+        if let refused = lastRefused, press.timestamp <= refused.started, Self.owner(of: number) == refused.app.processIdentifier {
+            return letIn(refused.app)
+        }
         holdKeys()
+    }
+
+    /// Asks the window list, which can hold the main thread for up to 18 ms, so only for a press that came before a refusal.
+    private static func owner(of window: Int) -> pid_t? {
+        let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(clamping: window)) as? [[CFString: Any]]
+        return list?.first?[kCGWindowOwnerPID] as? pid_t
     }
 
     /// The person pressed a window of `app`, which was refused because it came forward before the press was heard.

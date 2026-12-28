@@ -9,7 +9,7 @@
   after it and `signLasts` has passed. A press outside Vignette comes from `OutsideClick`'s monitor, at once, and from the
   time macOS gives for the last press, which macOS 27.3 updates only twice a second, for one the monitor does not hear.
   After a very short press the app can come forward before the press is heard. It is refused then, and let in as the
-  press arrives (`TypingKeeper.pressedOutside`).
+  press arrives, when the pressed window is its own (`TypingKeeper.pressedOutside`).
   Add a case to `TypingHoldTests` before changing what counts.
 - With no sign, the field keeps the keys while it holds words and got a key since the annotator opened, however long the
   person pauses. An empty field keeps them for `typingLasts` after a key. When neither holds, the app gets them.

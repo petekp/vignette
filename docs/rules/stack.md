@@ -38,8 +38,9 @@
   closing Vignette leaves the screen as Vignette found it. `FocusReturn` follows every activation
   of a regular app other than Vignette and System Settings. It does not judge how that app came
   forward, by the person's hand or on its own: macOS does not say, and a wrong guess sends the
-  person to an app they had left. The hand-back is the only time Vignette brings
-  another app forward on its own; the rest open what the person asked for.
+  person to an app they had left. The hand-back is one of two times Vignette brings
+  another app forward on its own. The other is `letIn`: the person pressed a window of an app that Vignette took the
+  keys back from before it heard the press. The rest open what the person asked for.
   `scripts/check-app-activation.py` holds that.
   A press on another app's window that closes the annotator or the stack leaves the person in that app: macOS
   brings it forward by itself, often only as the button is released, and `restore` waits until `comesWithin` after

@@ -179,7 +179,7 @@ Keeps the keys in the field being typed in. It watches from `AnnotationControlle
 | awaiting the app | 60 ms pass | typing ended, and it counts as the person's sign |
 | taking back (`keeping`) | the window is key and Vignette is in front | typing; the held letters go to the field |
 | taking back | 0.4 s pass | typing ended; the held letters go to the app in front |
-| taking back, or typing again | `OutsideClick` hears a press made before the app was refused (`lastRefused`) | typing ended; that app is activated and the held letters go to it |
+| taking back, or typing again | `OutsideClick` hears a press on that app's window, made before the app was refused (`lastRefused`) | typing ended; the held letters are given back and that app is activated |
 | any | `stop` | not watching |
 
 `turn` counts the waits, so a check that a later event overtook does nothing.
