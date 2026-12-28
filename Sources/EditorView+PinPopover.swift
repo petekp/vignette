@@ -89,6 +89,14 @@ extension EditorView {
         return true
     }
 
+    /// Esc from a field outside the picture. True when the popover took it: it closed, or came back into view with unsent words.
+    func escTakenByPopover() -> Bool {
+        if bringsBackUnsentWords() { return true }
+        guard let popover = pinUI.composer, !popover.window.isAway else { return false }
+        handle(.composer(.close))
+        return true
+    }
+
     /// A key pressed on the picture while the open popover is out of view with its pin. True when it was
     /// for the popover, which comes back into view before any key reaches it.
     func hiddenPopoverTakes(_ event: NSEvent) -> Bool {

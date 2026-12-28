@@ -214,6 +214,11 @@ extension AnnotationController {
         return true
     }
 
+    /// Esc in the bar's message field or the rail's, when the field keeps nothing by it: it does what Esc does on the picture.
+    func escInField() {
+        if !editor.escTakenByPopover() { cancel(via: .bar) }
+    }
+
     func cancel(_ how: RunEnding = .back, via: CloseVia) {
         guard current != nil else { return }
         Log.write("[annotate] cancelled")

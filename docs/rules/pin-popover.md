@@ -49,7 +49,7 @@ the pins' rules are in `pins.md`.
   field takes the keys when the person clicks into it, and when they act on the popover in a way that
   makes the core's `Composer.takesKeys` true: a click on a comment to edit it, a Delete, a Resolve or
   Reopen, or the pin opened again with a click, Return or a list (`PinPopover.update`). Esc closes an open popover before it closes
-  the editor.
+  the editor, on the picture and in a message field with nothing to keep (`AnnotationController.escInField`).
 - In the editor, the pointer resting on a pin with a number for `ui.pinHoverWait` opens its card
   (`PinHoverCard`), while no popover, menu or drag is under way, so a pointer that only crosses a pin
   opens none. The wait is a dwell time, which the motion setting leaves alone. A press on the card is a press on its pin's teardrop, which the card

@@ -26,7 +26,7 @@ final class AnnotatorToolbar {
     var editorHasKeys: (() -> Bool)?
     /// A press anywhere on the bar, its message field included.
     var onPress: (() -> Void)?
-    /// Esc in an untouched message field (`Model.fieldUntouched`): the editor closes.
+    /// Esc in an untouched message field (`Model.fieldUntouched`), which does what it does on the picture.
     var onClose: (() -> Void)?
     /// Left or Right in that same field: the screenshot beside this one, as on the image.
     var onPage: ((EditorCore.Page, _ isRepeat: Bool) -> Void)?
