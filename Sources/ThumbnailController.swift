@@ -60,6 +60,9 @@ final class ThumbnailController {
     private var hosting: NSHostingView<StackView>!
     private var leaveTimer: Timer?
     var hoverHold: Timer?
+    let returnRepeats = ReturnRepeats()
+    /// When the stack last took the keys, on the clock of an event's timestamp.
+    private(set) var keyedAt: TimeInterval = 0
     /// Names the recent screenshots, and the log's detail about them, for the stack the shortcut
     /// opens. Asked only then, after the panel has taken the keys, so a key pressed while a large
     /// folder is listed reaches it.
@@ -108,6 +111,7 @@ final class ThumbnailController {
         hosting = NSHostingView(rootView: StackView(model: model))
         panel.contentView = hosting
         panel.onKey = { [weak self] event in self?.handleKey(event) ?? false }
+        panel.onModifiers = { [weak self] event in self?.modifiersChanged(event) }
         panel.timeline = timeline
         connectTimeline()
         connectPeels()
@@ -328,6 +332,7 @@ final class ThumbnailController {
     /// Becoming the stack, by any hand, takes the screen from live ink.
     private func presentationChanged(from old: CornerPresentation, to new: CornerPresentation) {
         model.follow(new)
+        if new.isKeyed, !old.isKeyed { keyedAt = ProcessInfo.processInfo.systemUptime }
         if !new.leavesOnItsOwn { leaveTimer?.invalidate() }
         guard new.isStack, !old.isStack else { return }
         onTakesScreen?()

@@ -27,13 +27,14 @@ extension StackLayout {
         return (met, lowest)
     }
 
-    func cardIndex(at point: NSPoint, sizes: [NSSize], panelFrame: NSRect, scroll: CGFloat, safeBottom: CGFloat) -> Int? {
+    /// The card under `point`, where `drawn` says a card in its slot is drawn.
+    func cardIndex(at point: NSPoint, sizes: [NSSize], panelFrame: NSRect, scroll: CGFloat, safeBottom: CGFloat,
+                   drawn: (Int, NSRect) -> NSRect = { $1 }) -> Int? {
         let right = panelFrame.maxX - inset
         var y = panelFrame.minY + inset + safeBottom - scroll
         for (index, size) in sizes.enumerated() {
-            if point.y < y { break }
-            let frame = NSRect(x: right - size.width, y: y, width: size.width, height: size.height)
-            if frame.contains(point) { return index }
+            let slot = NSRect(x: right - size.width, y: y, width: size.width, height: size.height)
+            if drawn(index, slot).contains(point) { return index }
             y += size.height + spacing
         }
         return nil

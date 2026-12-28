@@ -50,7 +50,7 @@ final class StackModel: ObservableObject {
     var columnSlots: [(index: Int, id: UUID)] { weave.column }
     /// The view each card on screen takes its presses in, which says where the card is drawn.
     let cardViews = NSMapTable<NSUUID, NSView>(keyOptions: .strongMemory, valueOptions: .weakMemory)
-    /// Not published: a press on Return changes no slot.
+    /// Not published: a press on Shift changes no slot.
     let squeeze = StackSqueeze()
     /// Cards drawn as nothing on the way in or out, where a fade stands in for a sheet.
     @Published var faded: Set<UUID> = []
