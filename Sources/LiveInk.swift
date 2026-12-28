@@ -647,7 +647,7 @@ final class LiveInk {
     /// Hears clicks anywhere while steps wait, since the click on a step goes to the app under it.
     private func watchStepClicks() {
         guard stepClicks == nil else { return }
-        stepClicks = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
+        stepClicks = GlobalEvents.shared.add(matching: .leftMouseUp) { [weak self] event in
             let point = event.cgEvent?.location ?? .zero
             MainActor.assumeIsolated { self?.clicked(at: point) }
         }
@@ -659,7 +659,7 @@ final class LiveInk {
         stepsOnTheirWindows = false
         stepsAsk = nil
         stepTargets = [:]
-        if let stepClicks { NSEvent.removeMonitor(stepClicks) }
+        if let stepClicks { GlobalEvents.shared.remove(stepClicks) }
         stepClicks = nil
     }
 

@@ -131,11 +131,11 @@ final class HeldModifiers: ObservableObject {
         guard monitors.isEmpty else { return }
         let changed: (NSEvent) -> Void = { [weak self] event in MainActor.assumeIsolated { self?.changed(event) } }
         monitors = [NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { changed($0); return $0 },
-                    NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: changed)].compactMap { $0 }
+                    GlobalEvents.shared.add(matching: .flagsChanged, handler: changed)].compactMap { $0 }
     }
 
     func stop() {
-        monitors.forEach(NSEvent.removeMonitor)
+        monitors.forEach(GlobalEvents.shared.remove)
         monitors = []
         codes = []
     }

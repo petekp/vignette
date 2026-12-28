@@ -6,25 +6,54 @@ import AppKit
 /// button the person pressed raises it (`Accessibility.request()`).
 @MainActor
 final class KeyMonitors {
+    private static let all = NSHashTable<KeyMonitors>.weakObjects()
+    private let tag: String
+    private let name: String
+    private let install: () -> [Any?]
     private var monitors: [Any] = []
     private var retry: Timer?
 
     /// `tag` and `name` say what is waiting, in the `[<tag>] <name> needs Accessibility permission` line.
     init(tag: String, name: String, install: @escaping () -> [Any?]) {
+        self.tag = tag
+        self.name = name
+        self.install = install
+        Self.all.add(self)
+        // A monitor for keys may be there from before the app was trusted.
+        GlobalEvents.shared.remake()
+        installOnceTrusted()
+    }
+
+    /// Makes every global monitor again, and what each `install` makes, the chord's event tap too. Without
+    /// Accessibility, each waits for it.
+    static func remakeAll() {
+        GlobalEvents.shared.remake()
+        all.allObjects.forEach { $0.installOnceTrusted() }
+    }
+
+    private func installOnceTrusted() {
+        let wasWaiting = retry != nil
+        stop()
         if ModifierTap.trusted(prompt: false) {
             monitors = install().compactMap { $0 }
+            if wasWaiting { Log.write("[\(tag)] Accessibility granted; \(name) active") }
             return
         }
         Log.write("[\(tag)] \(name) needs Accessibility permission; waiting for it")
         // Timer.scheduledTimer runs its block on the run loop it is scheduled on: the main one, here.
-        retry = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        retry = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
             MainActor.assumeIsolated {
-                guard let self, ModifierTap.trusted(prompt: false) else { return }
-                self.retry?.invalidate()
-                self.monitors = install().compactMap { $0 }
-                Log.write("[\(tag)] Accessibility granted; \(name) active")
+                guard ModifierTap.trusted(prompt: false) else { return }
+                Self.remakeAll()
             }
         }
+    }
+
+    private func stop() {
+        retry?.invalidate()
+        retry = nil
+        monitors.forEach(GlobalEvents.shared.remove)
+        monitors = []
     }
 
     /// The global and the local `flagsChanged` monitor, for `install`. While Vignette is active both
@@ -38,13 +67,12 @@ final class KeyMonitors {
             handler(event)
         }
         return [
-            NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: newer),
+            GlobalEvents.shared.add(matching: .flagsChanged, handler: newer),
             NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { newer($0); return $0 },
         ]
     }
 
     isolated deinit {
-        retry?.invalidate()
-        monitors.forEach { NSEvent.removeMonitor($0) }
+        stop()
     }
 }

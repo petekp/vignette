@@ -5,8 +5,7 @@ import AppKit
 /// somewhere: a mouse press off the ink, in any app, or another app becoming active. The activation
 /// Vignette causes itself, handing the keys back to the app the person was in (`FocusReturn.restore`),
 /// does not count when it comes within `handBackLeeway` of the hand-back. The person switching back
-/// to that app later does. It holds a global monitor of mouse presses, which needs no permission,
-/// from the release until it ends, and lets go of it then.
+/// to that app later does. It hears mouse presses, which needs no permission, from the release until it ends.
 @MainActor
 final class LiveEscapeAfterRelease {
     private var pressWatch: Any?
@@ -20,7 +19,7 @@ final class LiveEscapeAfterRelease {
          ended: @escaping (String) -> Void) {
         self.ended = ended
         self.asksBefore = asksBefore
-        pressWatch = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+        pressWatch = GlobalEvents.shared.add(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard !isOnInk() else { return }
                 self?.end(because: "a press off the ink")
@@ -49,7 +48,7 @@ final class LiveEscapeAfterRelease {
     }
 
     private func stopWatching() {
-        if let pressWatch { NSEvent.removeMonitor(pressWatch) }
+        if let pressWatch { GlobalEvents.shared.remove(pressWatch) }
         pressWatch = nil
         if let activationWatch { NSWorkspace.shared.notificationCenter.removeObserver(activationWatch) }
         activationWatch = nil

@@ -117,9 +117,9 @@
   second click does not meet it, since it lands on the card's slot and not where the editor appears.
 - "Click outside" detection goes through `OutsideClick`. A plain global mouse monitor also
   reports clicks on this app's own floating windows, so the topmost window under the cursor is
-  checked first. The stack and the annotator each own one; the monitor's token never leaves that
-  file. A click outside has one owner, because AppKit does not promise the order in which it calls
-  two global monitors. While the corner is the stack, only the stack's watch runs: the annotator
+  checked first. The stack and the annotator each own one; its token never leaves that
+  file. A click outside has one owner, so nothing rests on the order in which `GlobalEvents` calls
+  two watches. While the corner is the stack, only the stack's watch runs: the annotator
   starts none (`show(watchesClickOutside:)`), and the stack's dismissal takes the editor down with
   the column. The run then ends as `clickedAway` (`DismissReason.runEnding`), so the focus goes back
   as the editor closes, after a zoomed editor's fit-out, as it does for a click outside the editor

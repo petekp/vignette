@@ -100,9 +100,9 @@ final class InkClock: NSObject {
     private func watchPointer() {
         guard pointerWatch.isEmpty else { return }
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { [weak self] _ in
+        pointerWatch.append(GlobalEvents.shared.add(matching: moves) { [weak self] _ in
             MainActor.assumeIsolated { self?.stir() }
-        }) { pointerWatch.append(global) }
+        })
         if let local = NSEvent.addLocalMonitorForEvents(matching: moves, handler: { [weak self] event in
             MainActor.assumeIsolated { self?.stir() }
             return event
@@ -110,7 +110,7 @@ final class InkClock: NSObject {
     }
 
     private func stopWatchingPointer() {
-        pointerWatch.forEach(NSEvent.removeMonitor)
+        pointerWatch.forEach(GlobalEvents.shared.remove)
         pointerWatch = []
     }
 
