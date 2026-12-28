@@ -54,7 +54,7 @@ struct LiveInkSettings: View {
                 }
                 // The General tab's shortcut row asks for the same permission.
                 if settings.data.liveInk, !settings.data.usesDoubleTap, !trusted {
-                    PermissionRow(symbol: "lock.fill", title: "Needs Accessibility permission",
+                    PermissionRow(symbol: "lock.fill", title: AccessibilityPermission.current.needed,
                                   reason: SetupInkCopy.liveInkAccessibilityReason, status: .refused) { Accessibility.request() }
                 }
                 if settings.data.liveInk, !screenRecording {

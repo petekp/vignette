@@ -22,6 +22,8 @@ enum FolderReadFailure: Equatable {
 /// folder and macOS's own screenshot settings. Setup reads them from this Mac, and the Setup Lab
 /// sets them.
 struct SetupConditions: Equatable {
+    /// How this macOS names and gives the permission `trusted` is about.
+    var accessibility = AccessibilityPermission.current
     /// Trusted for Accessibility, which the double tap and live ink need.
     var trusted: Bool
     /// Allowed to record the screen, which live ink's asks need.

@@ -74,7 +74,7 @@ struct SettingsView: View {
             // Here the shortcut is not working yet, so it reads as a warning, where setup's lock
             // reads as a step still to take.
             if settings.data.usesDoubleTap, !trusted {
-                PermissionRow(symbol: "lock.fill", title: "Needs Accessibility permission",
+                PermissionRow(symbol: "lock.fill", title: AccessibilityPermission.current.needed,
                               reason: SettingsView.accessibilityReason, status: .refused) { Accessibility.request() }
             }
         } footer: {

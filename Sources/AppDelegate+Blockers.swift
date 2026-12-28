@@ -35,7 +35,7 @@ extension AppDelegate {
                 case .folderReadFailure(.failed): "See why \(Identity.name) can't read your screenshots yet"
                 case .saveTarget: "Save screenshots to a folder"
                 case let .accessibility(shortcut, liveInk):
-                    "Allow Accessibility for \(shortcut && liveInk ? "the shortcut and live ink" : shortcut ? "the shortcut" : "live ink")"
+                    "Allow \(AccessibilityPermission.current.name) for \(shortcut && liveInk ? "the shortcut and live ink" : shortcut ? "the shortcut" : "live ink")"
                 case .screenRecording: "Allow Screen Recording for live ink"
                 }
             })
@@ -48,9 +48,15 @@ extension AppDelegate {
         case let .saveTarget(target): return .text("macOS sends your screenshots to \(target). Click the icon to save them to a folder.")
         case let .accessibility(shortcut, liveInk):
             let what = shortcut && liveInk ? "The shortcut and live ink need" : shortcut ? "The shortcut needs" : "Live ink needs"
-            return .text("\(what) Accessibility. Click the icon to allow it.")
+            return .text("\(what) \(AccessibilityPermission.current.name). Click the icon to allow it.")
         case .screenRecording: return .text("Live ink needs Screen Recording. Click the icon to allow it.")
         }
+    }
+
+    /// The menu's item for `Blocker.accessibility`.
+    func allowAccessibilityTitle(shortcut: Bool, liveInk: Bool) -> String {
+        let what = shortcut && liveInk ? "the Shortcut and Live Ink" : shortcut ? "the Shortcut" : "Live Ink"
+        return "Allow \(AccessibilityPermission.current.name) for \(what)…"
     }
 
     var folderAccess: FolderAccess {

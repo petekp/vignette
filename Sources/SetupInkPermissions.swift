@@ -6,6 +6,7 @@ import SwiftUI
 /// question, and the row is done once that is answered.
 struct LiveInkSetupPage: View {
     let guide: SetupInkGuide
+    let accessibility: AccessibilityPermission
     let trusted: Bool
     let screenRecording: Bool
     let pickerQuestion: PickerQuestion.Status
@@ -15,7 +16,7 @@ struct LiveInkSetupPage: View {
     @State private var askedScreenRecording = SetupModel.returnsToLiveInkSetup
     @SetupSetting(\.data.liveInkChordChoice) private var chord
     @SetupSetting(\.data.ui) private var ui
-    private let accessibility = SetupInkGuide.Step.accessibility
+    private let accessibilityStep = SetupInkGuide.Step.accessibility
     private let recording = SetupInkGuide.Step.screenRecording
 
     private var screenRecordingSetUp: Bool { screenRecording && pickerQuestion == .answered }
@@ -31,12 +32,12 @@ struct LiveInkSetupPage: View {
             .modifier(LiveInkSetupTop(status: responders))
             Form {
                 Section {
-                    PermissionRow(symbol: "hand.tap", title: "Accessibility", reason: "So you can comment while holding \(chord.glyphs).",
+                    PermissionRow(symbol: "hand.tap", title: accessibility.name, reason: "So you can comment while holding \(chord.glyphs).",
                                   status: trusted ? .granted : .ask, isDefault: !trusted,
-                                  spot: (guide.spots, accessibility.button, accessibility.words)) {
+                                  spot: (guide.spots, accessibilityStep.button, accessibilityStep.words)) {
                         callbacks.askAccessibility()
                     }
-                    .screenSpot(accessibility.row, in: guide.spots)
+                    .screenSpot(accessibilityStep.row, in: guide.spots)
                     PermissionRow(symbol: "rectangle.dashed.badge.record", title: "Screen Recording",
                                   reason: waitsForPickerQuestion ? SetupInkCopy.pickerQuestionReason
                                       : SetupInkCopy.screenRecordingReason(agent: responders.namedAgent),

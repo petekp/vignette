@@ -45,6 +45,7 @@ Accessibility's Allow…, and Then this beside Screen Recording's Allow… and S
 | The live ink page, under the line about holding the keys (`SetupInkCopy.askLine`) | Then ask Claude about it, or send it to a Claude Code, Codex or Antigravity session. On that Mac: Then ask Codex about it, … |
 | Screen Recording's reason on the permissions page (`SetupInkCopy.screenRecordingReason`) | So Claude can see the window under your pin. On that Mac: So Codex can see the window under your pin. |
 | Accessibility's reason on the permissions page | So you can comment while holding *pair*. |
+| A row that asks for Accessibility, in setup and in Settings (`AccessibilityPermission.needed`) | Needs Accessibility permission. On macOS 27 it says the name macOS gives it: Needs Device Control and Data Access |
 | Under the permissions page while Screen Recording is missing (`SetupInkCopy.reopenNote`) | Once you allow Screen Recording, macOS asks to quit and reopen Vignette. Setup opens again on this page. |
 | Screen Recording's reason once it is allowed, until macOS's window picker question is answered (`SetupInkCopy.pickerQuestionReason`) | macOS has one more question about the screen. |
 | Under the permissions page in that state (`SetupInkCopy.pickerQuestionNote`) | macOS asks this question the first time Vignette looks at the screen. Allow lets Claude see the window under your pin. On that Mac: … lets Codex see … |
