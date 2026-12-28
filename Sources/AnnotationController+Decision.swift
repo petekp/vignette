@@ -25,7 +25,7 @@ extension AnnotationController {
         decisionRail.onSend = { [weak self] in self?.sendFromRail(by: .click) }
         decisionRail.onReturn = { [weak self] in self?.sendFromRail(by: .returnKey) }
         decisionRail.onMessageEnd = { [weak self] in self?.window?.makeKey() }
-        decisionRail.onClose = { [weak self] in self?.cancel(via: .bar) }
+        decisionRail.onClose = { [weak self] in self?.escInField() }
         toolbar.onDecisionReturn = { [weak self] in self?.sendFromRail(by: .commandReturn) }
         toolbar.onDecisionKey = { [weak self] key in self?.decisionKey(key) ?? false }
         let barKeys = editor.takesKey
