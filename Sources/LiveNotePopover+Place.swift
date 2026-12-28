@@ -9,14 +9,13 @@ extension LiveNotePopover {
     }
 
     /// Where a note of `size` hangs by the pointer at `pointer`, on `screen`'s visible frame, all in
-    /// global top-left points: from a square round the pointer's ring, `clearance` from its middle to
+    /// global top-left points: from a square round the pointer, `clearance` from it to
     /// each side, to the right first, then the left, below and above, on the first side where it fits.
     /// A side in `kept` comes first, so a note that moves keeps its side while it fits.
     nonisolated static func pointerPlace(_ size: CGSize, at pointer: CGPoint, clearance: CGFloat, screen: CGRect,
                              keeping kept: PopoverPlace.Edge? = nil) -> PopoverPlace {
-        let ring = CGPoint(x: pointer.x + PointerFieldMotion.ringOffset.dx, y: pointer.y + PointerFieldMotion.ringOffset.dy)
         let reach = max(clearance, 1)
-        let at = CGRect(x: ring.x - reach, y: ring.y - reach, width: reach * 2, height: reach * 2)
+        let at = CGRect(x: pointer.x - reach, y: pointer.y - reach, width: reach * 2, height: reach * 2)
         let room = screen.insetBy(dx: PopoverPlace.windowMargin, dy: PopoverPlace.windowMargin)
         let sides = (kept.map { [$0] } ?? []) + [PopoverPlace.Edge.right, .left, .below, .above]
         let places = sides.map { edge in
@@ -28,7 +27,7 @@ extension LiveNotePopover {
 
     /// The pointer a note by the pointer was placed at by `pointerPlace`.
     nonisolated static func pointer(hungFrom place: PopoverPlace) -> CGPoint {
-        CGPoint(x: place.at.midX - PointerFieldMotion.ringOffset.dx, y: place.at.midY - PointerFieldMotion.ringOffset.dy)
+        CGPoint(x: place.at.midX, y: place.at.midY)
     }
 
     /// Whether `pointer` has come within half of `clearance` of a note whose body is `body`, so the

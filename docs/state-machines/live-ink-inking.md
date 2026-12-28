@@ -146,7 +146,7 @@ Derived states:
 | Idle, Settled | `.began` | Inking | `ownMenus.close()` (Vignette's own open menu, `LiveMenus.Own`), `chordInterrupted=false`, `listening?.pressedAgain()`, then `startInking`: `inkings += 1`, `FocusReturn.sessionStarting`, `holdUsesNote=false`, a new `menuLook`, `releaseWatch=nil`, `inking=activeSurfaces()`, overlays `setInking(true)`, `startTap`, hover, `fieldTimer`. A menu wait goes on. |
 | Inking, Pressing | `.began` (script, or a re-begin) | same | `startInking` runs again: new `inkings`, timer restarted, tap, `press` and `holdUsesNote` kept |
 | ReleasePending | `.began` | Pressing | `releaseWatch` invalidated; the press now ends without ending inking |
-| Inking | the first press, or `fieldTimer` fires | Inking, field shown | `showFieldForChord`: `holdField`, `letGoOfFocus("ink")`, `InkBackdrop.refresh`, `listen()` |
+| Inking | the first press, or `fieldTimer` fires | Inking, field shown | `showFieldForChord`: `holdField`, `holdCursor`, `letGoOfFocus("ink")`, `InkBackdrop.refresh`, `listen()` |
 | Pressing | tap `.released` | Inking, or MenuWait over a menu | `released`: a pin placed or opened, and the field on it |
 | Inking | `.ended` or `.interrupted`, no press under way | Settled or MenuWait | `finishInking` |
 | Pressing | `.ended` or `.interrupted` | ReleasePending | `watchRelease` |
@@ -169,6 +169,7 @@ Derived states:
 
 **Invariants**
 
+- `SetsCursorInBackground` is on only while inking with a working tap, and until a screenshot's picker starts. Checked by: `stopInking` and `onTurnedOff` → `letGoOfCursor`, `holdCursor`'s guard, and `LiveInkCursor.hold`'s watch.
 - The tap exists only while inking. Checked by: `stopInking` → `stopTap` (`LiveInk+Inking.swift`, `LiveInk+Tap.swift`).
 - Inking never covers the stack or the annotator. Checked by: the `mayInk()` gate at `.began` and `standAside()` mid-ink.
 - A chord let go during a press keeps the overlays raised until the button is up. Checked by: `watchRelease`.
@@ -201,7 +202,7 @@ A CGEvent tap, created at the start of inking, that swallows mouse down, drag, u
 | off | `start` (from `LiveInk.startTap`) | on | tap installed |
 | on | mouse event | on | returned nil (swallowed); the left button's press makes `LiveKeyTap` keep the keys after it. This holds for all, including a release whose press the tap never saw; handed to main |
 | on | `.tapDisabledByTimeout` | on | re-enabled on the tap thread, logged; a lost mouse-up leaves the press under way |
-| on | `.tapDisabledByUserInput` | on but disabled | logged; on main `stoppedTaking()` and `onTurnedOff`, which sets `tapTakesPresses=false` on the inking overlays (`LiveInk.swift`) so the overlays take presses. `LiveInk.tap` stays non-nil until `stopTap`. |
+| on | `.tapDisabledByUserInput` | on but disabled | logged; on main `stoppedTaking()` and `onTurnedOff`, which sets `tapTakesPresses=false` on the inking overlays (`LiveInk+Tap.swift`) so the overlays take presses, and lets go of the pointer (`LiveInkCursor`). `LiveInk.tap` stays non-nil until `stopTap`. |
 | on | `stop()` (from `LiveInk.stopTap` or `deinit`) | off | port taken first |
 
 **Invariants**

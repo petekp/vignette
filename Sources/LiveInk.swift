@@ -23,6 +23,7 @@ final class LiveInk {
     var fieldTimer: Timer?
     /// The chord shows the pointer field on the surfaces taking ink: its delay passed, or a press came.
     var chordShowsField = false
+    let cursor = LiveInkCursor()
     /// Runs while a press outlives the chord, until the button is up: inking ends then.
     var releaseWatch: Timer?
     /// Takes the pointer's events while inking, so no app hears them (`LiveInkTap`).
@@ -278,6 +279,7 @@ final class LiveInk {
         windows.restyle()
         showMarks()
         holdField()
+        if cursor.isHeld { holdCursor() }
     }
 
     // MARK: Marks

@@ -20,8 +20,13 @@ final class LiveVeilScreenshotWatch {
                 if shortcuts.contains(where: { $0.isPressed(by: event) }) { started() }
             }
         }
-        processes = NSWorkspace.shared.observe(\.runningApplications, options: .new) { _, change in
-            let hasStarted = change.kind == .insertion && change.newValue?.contains { $0.bundleIdentifier == Self.process } == true
+        processes = Self.pickerStarting(started)
+    }
+
+    /// Hears only macOS's process for a screenshot starting, until the answer goes.
+    static func pickerStarting(_ started: @escaping @MainActor () -> Void) -> NSKeyValueObservation {
+        NSWorkspace.shared.observe(\.runningApplications, options: .new) { _, change in
+            let hasStarted = change.kind == .insertion && change.newValue?.contains { $0.bundleIdentifier == process } == true
             guard hasStarted else { return }
             EventTapThread.onMain { started() }
         }

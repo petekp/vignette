@@ -70,6 +70,7 @@ extension LiveInk {
         fieldTimer?.invalidate()
         chordShowsField = false
         holdField()
+        letGoOfCursor()
         stopTap()
         inking.forEach { $0.overlay.setInking(false) }
         veil.letGo()

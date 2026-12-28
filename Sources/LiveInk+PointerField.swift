@@ -9,6 +9,7 @@ extension LiveInk {
         guard !chordShowsField else { return }
         chordShowsField = true
         holdField()
+        holdCursor()
         // Not before the field, so a chord on its way to a shortcut ends no tour, captures nothing and
         // says nothing. Screen Recording is what a note reads the window with, so say so before any ink.
         letGoOfFocus(because: "ink")

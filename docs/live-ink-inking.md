@@ -12,6 +12,18 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
   heard still ends it, as do sleep and a switch to another user. It has no hold threshold; the
   pointer field waits `ui.liveInkFieldDelay` instead, or shows at the first press, and the focus
   and the backdrop's capture wait with it. An overlay never becomes key.
+- While inking, the pointer is the annotator's Comment cursor (`EditorView.cursor(.comment)`), in the colour of
+  a person's pins, over any app (`LiveInkCursor`). It shows after `ui.liveInkFieldDelay` or at the first
+  press, and stays through a drag. Over the comment field's words it is a text cursor, and over the rest of
+  the note, the sessions an `@` lists and a reply it is an arrow (`LiveInk.cursorOverNotes`).
+  macOS takes a cursor only from the app in front, so Vignette turns on the window server's private
+  `SetsCursorInBackground` for as long as it holds the pointer. Left on, the last cursor set stayed over
+  other apps in 3 of 6 tries in the VM. So every way out of inking turns it off (`stopInking`), and so do
+  a tap macOS turned off and a screenshot's picker starting, each for the rest of the hold. macOS drops it with
+  a process that exits. The app under the pointer goes on setting its own cursor, so a display link on a thread of its own
+  sets this one again at each refresh: a set waits for the window server, and opening the comment field
+  keeps the main thread busy. Without the private call the pointer stays an arrow, comments work, and
+  the log says so once.
 - While inking, the pointer field says the screen takes pins (`PointerField`, a Metal layer under
   the marks). It is a ring round the pointer,
   Lamp: a soft pool of light in the ink's

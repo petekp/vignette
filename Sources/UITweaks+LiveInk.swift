@@ -24,7 +24,7 @@ extension UITweaks {
         var liveInkLampDrift = 0.3       // 0 to 1: light drifting slowly round inside the pool
         var liveInkLampVoice = 0.8       // 0 to 1.5: how much brighter and wider it grows with the voice while live ink listens
         // The note that opens on the first word heard, before any ink: how far it keeps from the pointer,
-        // in points from the middle of the pointer's ring to the note's arrow
+        // in points from the pointer to the note's arrow
         var liveInkNoteClearance = 40.0
         // The veil that dims the display round the boxes the person draws
         var liveInkVeilLight = 0.2       // 0 to 1: how dark it is over a light page
