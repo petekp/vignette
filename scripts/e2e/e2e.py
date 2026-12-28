@@ -158,7 +158,7 @@ class App:
         ~/Library/Preferences whatever the home."""
         for domain in (self.copy['bundle'], f"{self.copy['bundle']}.screencapture"):
             subprocess.run(['defaults', 'delete', domain], capture_output=True)
-            if subprocess.run(['defaults', 'read', domain], capture_output=True).returncode == 0:
+            if b'=' in subprocess.run(['defaults', 'read', domain], capture_output=True).stdout:
                 raise Failed(f'{domain} still holds values after defaults delete')
 
     def prepare(self, **settings):
