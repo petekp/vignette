@@ -2,8 +2,8 @@ import AppKit
 
 /// NSEvent monitors that watch keys pressed in other apps. Where the Accessibility permission is
 /// optional (`AccessibilityPermission.isOptional`), macOS reports the modifiers to every app, so they are
-/// installed at once, and again when the permission changes. Elsewhere macOS reports nothing to an app
-/// that isn't trusted, so they are installed once it is. Both are checked every 2 s, and this never prompts: macOS's dialog arriving unasked during a launch is the one people dismiss, so only a
+/// installed at once, and again when the permission changes. Elsewhere they are installed once the app is
+/// trusted, since macOS reports no key presses to it before. Both are checked every 2 s, and this never prompts: macOS's dialog arriving unasked during a launch is the one people dismiss, so only a
 /// button the person pressed raises it (`Accessibility.request()`).
 @MainActor
 final class KeyMonitors {
