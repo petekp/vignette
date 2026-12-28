@@ -76,6 +76,19 @@ extension LiveInk {
         return outcome
     }
 
+    /// Reads `points`, in global top-left points, as a press, its drags and its release on the active Space,
+    /// as the debug command does, whether the stack or the annotator is up or not.
+    @discardableResult
+    func take(_ points: [CGPoint]) -> Outcome {
+        guard let first = points.first else { return .nothing }
+        _ = activeSurfaces()
+        pressed(at: first)
+        points.dropFirst().forEach(dragged(to:))
+        let outcome = released()
+        closeEmpty(fade: LiveMarksLayer.removalFade)
+        return outcome
+    }
+
     /// Drops the press under way, and the area it was drawing.
     func cancelPress() {
         guard let press else { return }
