@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Metal
 
 /// Plays `InkDemoScript` on a small Mac: the page's picture twelve steps a second (`InkDemoPicture`),
 /// and over it, each display refresh, the pointer, live ink's own pin and area at half size, the
@@ -37,6 +38,11 @@ final class InkDemoPlayer: ObservableObject {
     private var pageBrightness: LivePacket.Luminance?
     /// Preparation waits this long into the page's opening, past the page's own entrance.
     private static let preparingFrom: TimeInterval = 0.5
+    /// Once the gels' Metal work has been idle for more than 1.0 to 1.7 s, the next gel commit waits 4 to 6 ms on the main
+    /// thread to be scheduled (`GelDrawable.show`). A one-pixel clear this often while the demo plays keeps it from idling.
+    private static let warmEvery: TimeInterval = 0.5
+    private var warmedAt: CFTimeInterval = -.infinity
+    private var warmTarget: MTLTexture?
 
     /// Live ink's pins and areas at the size the small Mac's screen shows them.
     static let pinScale: CGFloat = 0.5
@@ -93,6 +99,7 @@ final class InkDemoPlayer: ObservableObject {
         playing = true
         began = CACurrentMediaTime()
         loops = 0
+        warmedAt = -.infinity
         InkGel.buildAhead()
         stage.onFrame = { [weak self] in self?.refreshed(showing: $0) }
         stage.isRunning = true
@@ -137,6 +144,27 @@ final class InkDemoPlayer: ObservableObject {
         CATransaction.commit()
         keys.set(chord: InkDemoScript.chordKeys(moment, count: keys.chordCount), enter: InkDemoScript.returnDown(moment))
         if moment.comment == nil, moment.loop >= Self.preparingFrom { prepareNext() }
+        if elapsed >= Self.preparingFrom, now - warmedAt >= Self.warmEvery {
+            warmedAt = now
+            keepGelsWarm()
+        }
+    }
+
+    private func keepGelsWarm() {
+        guard let metal = InkGel.metal else { return }
+        if warmTarget == nil {
+            let described = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false)
+            described.usage = .renderTarget
+            described.storageMode = .private
+            warmTarget = metal.device.makeTexture(descriptor: described)
+        }
+        guard let warmTarget, let commands = metal.queue.makeCommandBuffer() else { return }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = warmTarget
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        commands.makeRenderCommandEncoder(descriptor: pass)?.endEncoding()
+        commands.commit()
     }
 
     private var dark: Bool { stage.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
