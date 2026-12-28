@@ -288,14 +288,14 @@ final class PinHoverCard: NSView {
     private func watchPointer() {
         guard pointerWatch.isEmpty, onPointerMoved != nil else { return }
         let moved: (NSEvent) -> Void = { [weak self] event in MainActor.assumeIsolated { self?.onPointerMoved?(event) } }
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: moved) { pointerWatch.append(global) }
+        pointerWatch.append(GlobalEvents.shared.add(matching: .mouseMoved, handler: moved))
         if let local = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { event in moved(event); return event }) {
             pointerWatch.append(local)
         }
     }
 
     private func stopWatchingPointer() {
-        pointerWatch.forEach(NSEvent.removeMonitor)
+        pointerWatch.forEach(GlobalEvents.shared.remove)
         pointerWatch = []
     }
 

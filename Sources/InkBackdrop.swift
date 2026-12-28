@@ -41,7 +41,7 @@ final class InkBackdrop {
     func keepFresh() {
         guard interactions == nil else { return }
         let events: NSEvent.EventTypeMask = [.leftMouseUp, .rightMouseUp, .otherMouseUp, .scrollWheel, .keyDown]
-        interactions = NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] _ in
+        interactions = GlobalEvents.shared.add(matching: events) { [weak self] _ in
             MainActor.assumeIsolated { self?.interacted(nearInk: self?.isNearInk() == true) }
         }
         appCameForward = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
@@ -52,7 +52,7 @@ final class InkBackdrop {
 
     private func interacted(nearInk: Bool) {
         guard InkClock.shared.showsInk else {
-            interactions.map(NSEvent.removeMonitor)
+            interactions.map(GlobalEvents.shared.remove)
             appCameForward.map(NSWorkspace.shared.notificationCenter.removeObserver)
             interactions = nil
             appCameForward = nil

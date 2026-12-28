@@ -138,13 +138,13 @@ final class DecisionRailPanel {
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseUp, .rightMouseUp, .otherMouseUp]
         let heard: () -> Void = { [weak self] in MainActor.assumeIsolated { self?.passMouseBesideRail() } }
         // While it ignores the mouse, only the windows under it hear the pointer.
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { _ in heard() }) { pointerWatch.append(global) }
+        pointerWatch.append(GlobalEvents.shared.add(matching: events) { _ in heard() })
         if let local = NSEvent.addLocalMonitorForEvents(matching: events, handler: { heard(); return $0 }) { pointerWatch.append(local) }
         passMouseBesideRail()
     }
 
     private func stopWatchingPointer() {
-        pointerWatch.forEach(NSEvent.removeMonitor)
+        pointerWatch.forEach(GlobalEvents.shared.remove)
         pointerWatch = []
     }
 

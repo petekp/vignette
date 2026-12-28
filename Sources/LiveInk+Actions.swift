@@ -30,16 +30,14 @@ extension LiveInk {
             MainActor.assumeIsolated { self?.pointerMoved() }
         }
         let moved: (NSEvent) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.pointerMoved() } }
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: moved) {
-            pointerWatch.append(global)
-        }
+        pointerWatch.append(GlobalEvents.shared.add(matching: [.mouseMoved, .leftMouseDragged], handler: moved))
         if let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved], handler: { event in moved(event); return event }) {
             pointerWatch.append(local)
         }
     }
 
     func stopWatchingPointer() {
-        pointerWatch.forEach(NSEvent.removeMonitor)
+        pointerWatch.forEach(GlobalEvents.shared.remove)
         pointerWatch = []
         replyWatch.map(NotificationCenter.default.removeObserver)
         replyWatch = nil

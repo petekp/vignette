@@ -7,10 +7,10 @@ extension LiveWindows {
         link = ScreenLink(self, #selector(tick))
         activeUntil = CACurrentMediaTime() + 1
         monitors = [
-            NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .keyDown]) { [weak self] event in
+            GlobalEvents.shared.add(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .keyDown]) { [weak self] event in
                 MainActor.assumeIsolated { self?.input(event) }
             },
-        ].compactMap { $0 }
+        ]
         let workspace = NSWorkspace.shared.notificationCenter
         observers = [
             (workspace, workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
@@ -35,7 +35,7 @@ extension LiveWindows {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
         }
         watchers = [:]
-        monitors.forEach(NSEvent.removeMonitor)
+        monitors.forEach(GlobalEvents.shared.remove)
         monitors = []
         for (center, observer) in observers { center.removeObserver(observer) }
         observers = []

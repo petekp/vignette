@@ -4,7 +4,7 @@ import AppKit
 /// monitors also report clicks on this app's own floating windows, so the topmost window under the
 /// cursor is checked before the handler runs.
 ///
-/// One instance holds one monitor, and the token never leaves this file: the stack and the
+/// One instance holds one watch, and the token never leaves this file: the stack and the
 /// annotator each own one and say only when to start and stop.
 @MainActor
 final class OutsideClick {
@@ -19,7 +19,7 @@ final class OutsideClick {
     func start(settling: TimeInterval = 0, _ handler: @escaping () -> Void) {
         stop()
         let watching = Date().addingTimeInterval(settling)
-        monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+        monitor = GlobalEvents.shared.add(matching: [.leftMouseDown, .rightMouseDown]) { event in
             if Date() < watching { return }
             let number = NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0)
             if NSApp.window(withWindowNumber: number) != nil { return }
@@ -56,7 +56,7 @@ final class OutsideClick {
 
     /// Stops watching. A no-op when nothing is installed, so a caller may stop what it never started.
     func stop() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
+        if let monitor { GlobalEvents.shared.remove(monitor) }
         monitor = nil
     }
 }
