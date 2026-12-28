@@ -47,6 +47,32 @@ final class AnnotationControllerPressTests: XCTestCase {
         XCTAssertEqual(missed.count, 0, "presses that missed the editor: \(missed.prefix(5).joined(separator: "; "))")
     }
 
+    func testEscInAnUntouchedMessageFieldClosesAPinsCommentsBeforeThePicture() throws {
+        let room = try XCTUnwrap(NSScreen.main).visibleFrame
+        let controller = AnnotationController()
+        self.controller = controller
+        var closed = 0
+        controller.onClosed = { _, _ in closed += 1 }
+        let url = try image(named: "Screenshot.png")
+        open(url, id: 1, in: NSRect(x: room.midX - 400, y: room.midY - 200, width: 800, height: 400), room: room, with: controller)
+        let picture = try XCTUnwrap(NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+
+        for esc in [controller.toolbar.onClose, controller.decisionRail.onClose] {
+            closed = 0
+            let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 200, y: 100)), comments: [Pin.Comment(text: "First")])
+            controller.editor.open(Drawing(key: url.path, pixels: PixelSize(width: 400, height: 200), pointScale: 1, marks: [], pins: [pin]),
+                                   image: picture, picture: controller.editor.bounds, style: .standard, metrics: .standard, markStyle: .standard)
+            controller.editor.handle(.composer(.openFirst))
+            XCTAssertNotNil(controller.editor.pinUI.composer)
+            let press = try XCTUnwrap(esc)
+            press()
+            XCTAssertNil(controller.editor.pinUI.composer)
+            XCTAssertEqual(closed, 0, "the first Esc closes only the comments")
+            press()
+            XCTAssertEqual(closed, 1)
+        }
+    }
+
     private func open(_ url: URL, id: Int, in frame: NSRect, room: NSRect, with controller: AnnotationController) {
         let key = ScreenshotKey(asGiven: url)
         controller.prepare(Screenshot(key: key), opening: Opening(id: id, key: key), in: frame, room: room)

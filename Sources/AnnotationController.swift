@@ -191,7 +191,7 @@ final class AnnotationController {
             editorUntouched = false
             if let current { onPick?(current.key, destination.address) }
         }
-        toolbar.onClose = { [weak self] in self?.cancel(via: .bar) }
+        toolbar.onClose = { [weak self] in self?.escInField() }
         editor.takesTyping = { [weak self] event, inNote in
             guard let self else { return false }
             return editor.hiddenPopoverTakes(event) || toolbar.keyOnImage(event, inNote: inNote)
