@@ -354,7 +354,7 @@ final class EditorView: NSView {
         overlay.show(settlingOverlay(core.overlay), drawing: core.drawing, geometry: core.geometry, transform: toView)
     }
 
-    var backingScale: CGFloat { window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2 }
+    private var backingScale: CGFloat { window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2 }
 
     /// The zoom's resolution and the part of the image in view, the whole picture while the view has
     /// no size yet.

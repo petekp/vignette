@@ -15,7 +15,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   result to sRGB. The glass is darkest under the number, which keeps the white number readable on a light page.
 - In the editor, and in a flight to or from it, the glass bends the screenshot at its edge, by `ui.pinBend`
   (`PinBackdrop`). Bent glass is opaque, so the shader draws again whatever lies under it: the screenshot from a texture
-  (`PinPicture`), the arrows, boxes and texts under a marker from a second, smaller texture, and the outlines and
+  (`PinPicture`), the arrows, boxes and texts from a second one, drawn off the main thread when a mark changes and never when a marker moves, and the outlines and
   earlier teardrops from their shapes (`PinGel.Shape.isBeneath`). Something new that the editor draws under the
   markers has to go into one of these, or it vanishes under them. The clear glass turns into bent glass over 0.2 s
   once the texture is there. A flight and the editor share it, so a marker that lands already bends.

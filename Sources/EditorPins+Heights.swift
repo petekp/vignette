@@ -21,14 +21,6 @@ extension EditorPins {
                          held: holds.share(of: drop.id) * rises)
     }
 
-    /// The box each teardrop and cluster fills at its largest, in image px.
-    func bodies(of what: Shown) -> [CGRect] {
-        let style = what.markStyle.pin, largest = PinHeight.size(at: PinHeight.marker(style.elevation, raised: 1, held: 1), elevation: style.elevation)
-        return what.placement.drops.map {
-            PinTeardrop(number: $0.number, agent: $0.agent, tip: $0.tip, orientation: $0.orientation, side: what.placement.side * largest, style: style).square
-        } + what.placement.clusters.map(\.frame) + [what.offer?.whole].compactMap { $0 }
-    }
-
     func light(of drop: PinPlacement.Drop, in what: Shown) -> PinGel.Shape.Light {
         var light = light?.beneath ?? PinGel.Shape.Light()
         light.glow += (Self.raisedGlow - 1) * raises.share(of: drop.id)

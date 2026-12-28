@@ -72,16 +72,15 @@ extension MarkLayers {
         bend(image.picture)
     }
 
-    /// Takes the marks the pins lie on at the editor's size.
+    /// Takes the marks the pins fly over.
     func layBehind() {
-        guard let pinGrowth, let drawing, let markStyle, let wholeShow, let layout = shown?.layout else { return }
-        let editor = pinGrowth.editor, growth = pinGrowth.growth(atZoom: editor.zoom, pointScale: drawing.pointScale)
+        guard pinGrowth != nil, let drawing, let markStyle, let wholeShow, let layout = shown?.layout else { return }
         let marks = PinBackdrop.Marks(marks: drawing.marks, pixels: drawing.pixels, pointScale: drawing.pointScale, style: wholeShow.style,
-                                      markStyle: markStyle, zoom: editor.zoom * contentsScale) { mark in
+                                      markStyle: markStyle) { mark in
             guard case .text(let text) = mark.geometry else { return mark.shapeExtent ?? .null }
             return layout(text, mark).box
         }
-        _ = behind.lie(under: pinBodies.map { $0.teardrop.square.applying(Self.scaling(about: $0.teardrop.tip, by: max(growth, 1))) }, over: marks)
+        behind.lie(over: marks, hasPins: !pinBodies.isEmpty)
     }
 
     /// Puts the gel under the pins once the flight has an editor's end.

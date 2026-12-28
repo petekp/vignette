@@ -118,8 +118,8 @@ final class EditorPins {
     /// blooms out of its tip from `ui.pinBloomFrom` of its size over `ui.pinBloomDuration`.
     /// `marks` are those a pin may lie on.
     func show(_ what: Shown, over marks: PinBackdrop.Marks? = nil) {
-        let isOverNew = behind.lie(under: bodies(of: what), over: marks)
-        guard what != shown || isOverNew else { return }
+        behind.lie(over: marks, hasPins: !what.placement.drops.isEmpty || !what.placement.clusters.isEmpty || what.offer != nil)
+        guard what != shown else { return }
         let moving = shown.map(what.moved(since:)) ?? false
         bloomNewPins(in: what.placement)
         growOffer(what.offer, style: what.markStyle.pin)

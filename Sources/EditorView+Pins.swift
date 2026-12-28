@@ -127,7 +127,7 @@ extension EditorView {
     private var marksUnderPins: PinBackdrop.Marks {
         let drawing = core.drawing, geometry = core.geometry, typing = core.typing?.id
         return PinBackdrop.Marks(marks: drawing.marks.filter { $0.id != typing }, pixels: drawing.pixels, pointScale: drawing.pointScale,
-                                 style: core.style, markStyle: core.markStyle, zoom: toView.a * backingScale, extent: geometry.extent(of:))
+                                 style: core.style, markStyle: core.markStyle, extent: geometry.extent(of:))
     }
 
     /// `EditorPinUI.roomBesideStack` in the view.

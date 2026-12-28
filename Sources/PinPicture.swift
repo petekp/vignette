@@ -18,7 +18,7 @@ enum PinPicture {
     private static var latest: Request?
 
     /// What passes a picture between the main thread and the queue that makes its texture.
-    private struct Passed<Value>: @unchecked Sendable { let value: Value }
+    struct Passed<Value>: @unchecked Sendable { let value: Value }
 
     /// The texture of `image`, if one is held.
     static func made(of image: CGImage) -> MTLTexture? { image === self.image ? texture : nil }

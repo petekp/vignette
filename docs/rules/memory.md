@@ -23,7 +23,7 @@
 - The glass of the editor's pins bends the screenshot from a texture of its own (`PinPicture`), 4 bytes a pixel and a third more
   for its smaller copies: about 32 MB for a 3024 by 1964 screenshot. It is made off the main thread, only when the picture has
   a pin, and the flight and the editor share one. `PinBackdrop` lets it go when the last pin goes or the annotator hides. The
-  marks under the pins take a second texture of at most 2,000,000 pixels.
+  marks take a second texture of at most 4,000,000 pixels, about 21 MB, for the part of the picture they cover.
 - Every image decode honours the file's EXIF orientation flag, or the picture shows sideways. Decode with
   `CGImageSourceCreateThumbnailAtIndex` and `kCGImageSourceCreateThumbnailWithTransform: true`.
   `scripts/check-image-decodes.py`, run by `build.sh --test`, enforces it.
