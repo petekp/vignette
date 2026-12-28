@@ -28,6 +28,8 @@ final class EditorPins {
             if oldValue == nil { edges.forget() }
         }
     }
+    /// What the glass of the pins bends, and nothing until it is given a picture, as over a live app.
+    let behind = PinBackdrop()
     /// Called when the screen was read again, for pins on the live screen (`LivePinLayer`).
     var screenRead: (() -> Void)? { didSet { gel.screenRead = screenRead } }
     /// Whether a numbered pin blooms as it first shows, as a new one does.
@@ -57,6 +59,8 @@ final class EditorPins {
     private var shownTints: [TintedShape: PinGel.Tint] = [:]
     /// Each shape's edge as it shows, on its way to the one `shownTints` gives.
     private let edges = PinEdgeFades<TintedShape>()
+    /// The areas' outlines and handles last shown, in the view's coordinates.
+    private(set) var outlines: [PinGel.Shape] = []
     private var shownTeardrops: [Pin.ID: (shape: PinTeardrop, tint: PinGel.Tint)] = [:]
     /// The new pins last shown, and those still blooming out of their tips, each with the
     /// share of its size it has grown to.
@@ -86,6 +90,7 @@ final class EditorPins {
             self?.bloomed()
             self?.edgesStepped?()
         }
+        behind.onStep = { [weak self] in self?.bloomed() }
         for rises in [raises, holds] { rises.onStep = { [weak self] in self?.bloomed() } }
     }
 
@@ -111,8 +116,10 @@ final class EditorPins {
 
     /// A new pin showing for the first time, whether a drag or a press placed it,
     /// blooms out of its tip from `ui.pinBloomFrom` of its size over `ui.pinBloomDuration`.
-    func show(_ what: Shown) {
-        guard what != shown else { return }
+    /// `marks` are those a pin may lie on.
+    func show(_ what: Shown, over marks: PinBackdrop.Marks? = nil) {
+        let isOverNew = behind.lie(under: bodies(of: what), over: marks)
+        guard what != shown || isOverNew else { return }
         let moving = shown.map(what.moved(since:)) ?? false
         bloomNewPins(in: what.placement)
         growOffer(what.offer, style: what.markStyle.pin)
@@ -303,10 +310,15 @@ final class EditorPins {
         handleCores.shadowOpacity = Float(min(max(style.gelHandleCoreShadow, 0), 1))
 
         shownTints = tints
+        outlines = areaShapes
         edges.drawn()
         let clip = clipped ? host?.bounds : nil
-        let toDraw = [(areaGel, areaShapes), (gel, shapes)].filter { gel, shapes in
-            gel.place(shapes, within: clip, moving: moving)
+        let bent = behind.behind(toImage)
+        // Glass that bends what is behind it is opaque, so the outlines under a teardrop are drawn again in it.
+        let beneath = bent == nil ? [] : areaShapes.map(\.beneath)
+        let toDraw = [(areaGel, areaShapes), (gel, beneath + shapes)].filter { gel, shapes in
+            gel.behind = bent
+            return gel.place(shapes, within: clip, moving: moving)
         }
         let lit = light?.place(on: shapes, moving: moving) ?? []
         // The gel is lit from its place on the screen, which it has only under its parent.

@@ -64,8 +64,10 @@ final class PinGelPieces {
         var melt: SIMD4<Float> = .zero
         /// A drop's stretch (`GelBox.stretch`).
         var stretch: SIMD4<Float> = .zero
-        /// What its light says (`GelBox.state`), and how far it is resolved.
-        var state: SIMD4<Float> = SIMD4(1, 0, 0, 0), more: SIMD4<Float> = .zero
+        /// What its light says (`GelBox.state`).
+        var state: SIMD4<Float> = SIMD4(1, 0, 0, 0)
+        /// How far it is resolved, how high it is, and above 0 for one that another layer draws under this one.
+        var more: SIMD4<Float> = .zero
     }
 
     init(mostLayers: Int) {
@@ -80,14 +82,14 @@ final class PinGelPieces {
         self.scale = scale
         laidAt = CACurrentMediaTime()
         let pin = Settings.shared.data.ui.markStyle.pin, margins = PinGel.margins
-        let rods = boxes.filter { $0.look.z > 0 }, sizes = rods.map { $0.extent * 2 / Float(scale) }
+        let own = boxes.filter { $0.more.z <= 0 }, rods = own.filter { $0.look.z > 0 }, sizes = rods.map { $0.extent * 2 / Float(scale) }
         let dragged = !areas.isEmpty && (areas.count != sizes.count || zip(areas, sizes).contains { simd_distance($0, $1) > 0.5 })
         areas = sizes
         // The width of the band along an area's edge once its pin has bloomed, with the handles it has while selected.
         let band = rods.map {
             (max(2 * CGFloat($0.look.z), pin.gelOutline * scale, pin.gelHandle * scale) + 2 * (margins.margin(at: PinHeight.outline(pin.elevation)) * scale + CGFloat($0.look.x))).rounded(.up) + 2
         }.max()
-        let places = Self.places(boxes, within: clip)
+        let places = Self.places(own, within: clip)
         if let packed = pack(places, band: band) {
             pieces = packed.pieces
             if let band {
@@ -214,12 +216,12 @@ final class PinGelPieces {
 
     /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.
     /// `inStep` is `GelSheet.prepare`'s.
-    func encode(_ uniforms: InkGel.Uniforms, look: GlassLook, palette: [SIMD4<Float>], inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
+    func encode(_ uniforms: InkGel.Uniforms, look: GlassLook, behind: PinBackdrop.Placed?, palette: [SIMD4<Float>], inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
         guard vertexCount > 0 else { return true }
         guard let metal = InkGel.metal, let vertices, let boxes else { return false }
         let draws = [(stacked, 0, stackedVertices), (standing, stackedVertices, vertexCount - stackedVertices)].filter { $0.2 > 0 }
         guard draws.allSatisfy({ $0.0.prepare(metal.device, inStep: inStep) }) else { return false }
-        var uniforms = uniforms, look = look
+        var uniforms = uniforms, look = look, backdrop = behind?.glass ?? GlassBackdrop()
         for (sheet, first, number) in draws {
             guard let texture = sheet.next?.texture else { return false }
             let pass = MTLRenderPassDescriptor()
@@ -239,6 +241,9 @@ final class PinGelPieces {
             encoder.setFragmentBytes(palette + [.zero], length: (palette.count + 1) * MemoryLayout<SIMD4<Float>>.stride, index: 2)
             encoder.setFragmentBuffer(boxes, offset: 0, index: 3)
             encoder.setFragmentBytes(&look, length: MemoryLayout<GlassLook>.stride, index: 4)
+            encoder.setFragmentBytes(&backdrop, length: MemoryLayout<GlassBackdrop>.stride, index: 5)
+            encoder.setFragmentTexture(behind?.textures.picture ?? InkGel.blank, index: 0)
+            encoder.setFragmentTexture(behind?.textures.marks ?? InkGel.blank, index: 1)
             encoder.drawPrimitives(type: .triangle, vertexStart: first, vertexCount: number)
             encoder.endEncoding()
         }

@@ -85,10 +85,11 @@ extension TweakCatalog {
         ], caption: { _ in "The menus a cluster and the Comment tool open show each pin at this size, and cut its first comment at the text width." }),
         TweakGroup("Glass", [
             .number("pinLight", "Light", \.pinLight, 0...2, step: 0.05, safe: 0...10),
+            .number("pinBend", "Bend", \.pinBend, 0...2, step: 0.05, safe: 0...10),
             .number("pinElevation", "Elevation", \.pinElevation, 0...20, step: 0.5, unit: "pt", safe: 0...100),
             .number("pinShadowSoftness", "Shadow softness", \.pinShadowSoftness, 0.3...2.5, step: 0.05, safe: 0.05...10),
             .number("pinShadowStrength", "Shadow strength", \.pinShadowStrength, 0...1.5, step: 0.05, safe: 0...1.6),
-        ], caption: { _ in "A marker is clear glass with a line of light round its edge. The light is how much it gives off. The elevation is how high a marker at rest is, in points of its own size. Its shadow falls away from the light, farther and softer the higher the marker is. A marker under the pointer, selected or open is 8 points higher, and one you drag 12 more. An area's outline is a fifth as high as a marker. The softness and strength are the shadow's." }),
+        ], caption: { _ in "A marker is clear glass with a line of light round its edge. The light is how much it gives off. The bend is how much it bends the screenshot at its edge, which it does in the editor and not over a live app. The elevation is how high a marker at rest is, in points of its own size. Its shadow falls away from the light, farther and softer the higher the marker is. A marker under the pointer, selected or open is 8 points higher, and one you drag 12 more. An area's outline is a fifth as high as a marker. The softness and strength are the shadow's." }),
         TweakGroup("Gel in the editor", [
             .number("pinGelDeepMargin", "Edge change margin", \.pinGelDeepMargin, 0...1, step: 0.05, safe: 0...4),
             .number("pinGelOutline", "Area outline", \.pinGelOutline, 1...10, step: 0.1, unit: "pt", safe: 0.1...100),

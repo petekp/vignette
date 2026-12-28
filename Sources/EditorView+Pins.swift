@@ -100,7 +100,8 @@ extension EditorView {
         let ringed = core.selection.subtracting(cardedPins).subtracting(covered)
         pinUI.pins.show(EditorPins.Shown(placement: placement, outlined: core.drawing.pins.filter { outlined.contains($0.id) },
                                          selected: ringed, handles: core.areaPinCorners, markStyle: core.markStyle,
-                                         transform: toView, covered: covered, offer: core.commentOffer, raised: outlined, held: core.heldPins))
+                                         transform: toView, covered: covered, offer: core.commentOffer, raised: outlined, held: core.heldPins),
+                        over: marksUnderPins)
         showOfferToolTip(core.commentOffer)
         followOpenPin(placement)
         let resizing = core.composer != nil && core.gesture != nil
@@ -114,6 +115,19 @@ extension EditorView {
             pinUI.count = count
             pinUI.onCount?(count)
         }
+    }
+
+    /// Gives the pins the screenshot, which their edges follow and their glass bends.
+    func showBehindPins(_ image: CGImage?, of drawing: Drawing) {
+        pinUI.pins.backdrop = Thumbnailer.luminance(under: drawing, in: image)
+        pinUI.pins.behind.show(image, pixels: drawing.pixels.bounds.size)
+    }
+
+    /// The marks but the pins, without a text being typed, which its field shows.
+    private var marksUnderPins: PinBackdrop.Marks {
+        let drawing = core.drawing, geometry = core.geometry, typing = core.typing?.id
+        return PinBackdrop.Marks(marks: drawing.marks.filter { $0.id != typing }, pixels: drawing.pixels, pointScale: drawing.pointScale,
+                                 style: core.style, markStyle: core.markStyle, zoom: toView.a * backingScale, extent: geometry.extent(of:))
     }
 
     /// `EditorPinUI.roomBesideStack` in the view.

@@ -64,7 +64,8 @@ extension EditorView {
             pinUI.hoverCard = card
             pinUI.cards.add(card)
         }
-        pinUI.hoverCard?.show(pin, teardrop: teardrop.shape, glass: teardrop.glass, room: roomBesideStack, in: self)
+        pinUI.hoverCard?.show(pin, teardrop: teardrop.shape, glass: teardrop.glass, behind: pinUI.pins.behindTeardrop(at: teardrop.shape.square.origin),
+                                 room: roomBesideStack, in: self)
     }
 
     func press(_ event: NSEvent) {

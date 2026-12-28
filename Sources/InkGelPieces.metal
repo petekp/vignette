@@ -38,7 +38,7 @@ struct GelBox {
     /// How much light it gives off, how full of it the glass is, how far it has gone out, and how far its rim waits for the
     /// light that goes round it.
     float4 state;
-    /// How far it is resolved, and how high it is, pt (`PinHeight`).
+    /// How far it is resolved, how high it is, pt (`PinHeight`), and above 0 for one that another layer draws under this one.
     float4 more;
 };
 
@@ -291,9 +291,19 @@ static bool hidesShadow(Surface at, GlassState is, constant GlassLook &look) {
     return is.isPlain || look.onlyLight > 0 || (!is.isRod && at.depth > 1);
 }
 
+/// `box` at `pixel`, with `back` bent through it.
+static float4 laid(float2 pixel, GelBox box, float4 back, constant float4 *palette, constant GelUniforms &uni, constant GlassLook &look) {
+    Surface at = surface(pixel, box, palette);
+    GlassState is = stateOf(box);
+    float held = hidesShadow(at, is, look) ? -1e6
+        : insideAt(pixel + shadowWay(at, is, pixel, uni, look), box, 1.6 * shadowWidth(is, look) * look.point);
+    return glass(at, is, held, pixel, back, uni, look);
+}
+
 fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniforms &uni [[buffer(1)]],
                               constant float4 *palette [[buffer(2)]], const device GelBox *all [[buffer(3)]],
-                              constant GlassLook &look [[buffer(4)]]) {
+                              constant GlassLook &look [[buffer(4)]], constant GlassBackdrop &back [[buffer(5)]],
+                              texture2d<float> picture [[texture(0)]], texture2d<float> marks [[texture(1)]]) {
     const device GelBox *boxes = all + in.near.x;
     uint count = in.near.y;
     float2 pixel = in.position.xy + in.shift;
@@ -303,18 +313,33 @@ fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniform
         GlassState is = stateOf(boxes[0]);
         float held = hidesShadow(at, is, look) ? -1e6
             : insideMelted(pixel + shadowWay(at, is, pixel, uni, look), boxes, count, 1.6 * shadowWidth(is, look) * look.point);
-        return glass(at, is, held, pixel, uni, look);
+        float4 bent = float4(0);
+        if (back.share > 0 && at.depth > -1) bent = float4(pictureAt(bentTo(at, is, pixel, back.bend, look), back, look, picture, marks), back.share);
+        return glass(at, is, held, pixel, bent, uni, look);
     }
     // Each box lies over those before it, and so does the light it throws.
     float4 seen = float4(0);
     for (uint i = 0; i < count; i++) {
         GelBox box = boxes[i];
-        if (!within(pixel, box.outer) || within(pixel, box.hole)) continue;
-        Surface at = surface(pixel, box, palette);
-        GlassState is = stateOf(box);
-        float held = hidesShadow(at, is, look) ? -1e6
-            : insideAt(pixel + shadowWay(at, is, pixel, uni, look), box, 1.6 * shadowWidth(is, look) * look.point);
-        float4 over = glass(at, is, held, pixel, uni, look);
+        if (box.more.z > 0 || !within(pixel, box.outer) || within(pixel, box.hole)) continue;
+        float4 bent = float4(0);
+        if (back.share > 0 && box.plain <= 0) {
+            Surface at = surface(pixel, box, palette);
+            GlassState is = stateOf(box);
+            if (depthIn(at, is, look) * look.point > -1) {
+                float3 from = bentTo(at, is, pixel, back.bend, look);
+                float3 page = encoded(pictureAt(from, back, look, picture, marks));
+                // The markers and the outlines under it, as clear glass.
+                for (uint j = 0; j < i; j++) {
+                    GelBox under = boxes[j];
+                    if (!within(from.xy, under.outer) || within(from.xy, under.hole)) continue;
+                    float4 lies = laid(from.xy, under, float4(0), palette, uni, look);
+                    page = lies.rgb + page * (1 - lies.a);
+                }
+                bent = float4(decoded(page), back.share);
+            }
+        }
+        float4 over = laid(pixel, box, bent, palette, uni, look);
         seen = over + seen * (1 - over.a);
     }
     return seen;

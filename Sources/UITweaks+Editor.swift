@@ -97,6 +97,7 @@ extension UITweaks {
         var pinHoverShadowRadius = 8.0
         var pinHoverShadowOffset = 0.0   // down
         var pinLight = 1.0               // how much light the glass of a marker gives off
+        var pinBend = 1.0                // how much that glass bends the screenshot at its edge, in the editor
         var pinElevation = 5.0           // how high a marker at rest is, pt: its shadow falls that much farther from it
         var pinShadowSoftness = 1.0      // how soft that shadow is
         var pinShadowStrength = 1.0      // and how dark

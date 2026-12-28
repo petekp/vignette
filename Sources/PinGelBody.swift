@@ -6,6 +6,9 @@ import AppKit
 final class PinGelBody: NSView {
     private let gel = PinGel(scale: 2, name: "hover card body")
     private var wearing: PinGel.Shape?
+    /// What the glass bends, from this view's corner, and the shapes that lie between.
+    typealias Behind = (picture: PinBackdrop.Behind, shapes: [PinGel.Shape])
+    private var behind: Behind?
 
     override var isFlipped: Bool { true }
 
@@ -26,9 +29,9 @@ final class PinGelBody: NSView {
     }
 
     /// Draws `glass` over `frame`, in the superview's coordinates, once for a change of look and frame together.
-    func wear(_ glass: PinGel.Shape, frame: CGRect) {
-        let changed = wearing != glass
-        wearing = glass
+    func wear(_ glass: PinGel.Shape, frame: CGRect, behind: Behind?) {
+        let changed = wearing != glass || behind != nil || self.behind != nil
+        (wearing, self.behind) = (glass, behind)
         let resized = frame.size != self.frame.size
         self.frame = frame
         if changed, !resized { place() }
@@ -53,6 +56,7 @@ final class PinGelBody: NSView {
     private func place() {
         guard var glass = wearing, !isHidden, bounds.width > 0, bounds.height > 0 else { return }
         glass.rect = bounds
-        gel.show([glass], moving: true)
+        gel.behind = behind?.picture
+        gel.show((behind?.shapes ?? []) + [glass], moving: true)
     }
 }

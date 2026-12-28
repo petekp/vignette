@@ -65,20 +65,26 @@ extension TransitionLayer {
     }
 }
 
+extension NSImage {
+    /// The decode it shows, or nil while it has none.
+    var picture: CGImage? { representations.isEmpty ? nil : cgImage(forProposedRect: nil, context: nil, hints: nil) }
+}
+
 extension MarkLayers {
     /// A flight's pins change size on screen from one end's to the other's, when one end is the
     /// editor. A flight between two cards leaves them as they were.
     func growPins(image: NSImage, from: (frame: NSRect, look: TransitionLayer.Look), to: (frame: NSRect, look: TransitionLayer.Look)) {
         guard from.look.fillsWidth != to.look.fillsWidth else { return }
+        // A flight that starts before its picture is decoded gets it from `TransitionLayer.setImage`.
+        let picture = pinBodies.isEmpty ? nil : image.picture
         if backdrop == nil, !pinBodies.isEmpty {
             // The editor's own, so a pin lands in the edge it flew in.
-            // A flight that starts before its picture is decoded gets it from `TransitionLayer.setImage`.
-            let picture = image.representations.isEmpty ? nil : image.cgImage(forProposedRect: nil, context: nil, hints: nil)
             backdrop = drawing.flatMap { Thumbnailer.luminance(under: $0, in: picture) }
         }
         func end(_ end: (frame: NSRect, look: TransitionLayer.Look)) -> PinGrowth.End {
             PinGrowth.End(zoom: end.look.zoom(of: image, in: end.frame, pixels: pixels), editor: end.look.fillsWidth)
         }
         pinGrowth = PinGrowth(from: end(from), to: end(to))
+        bend(picture)
     }
 }

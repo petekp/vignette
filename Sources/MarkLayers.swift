@@ -41,7 +41,9 @@ final class MarkLayers {
     private(set) var contentsScale: CGFloat = 2
     var shown: Shown?
     /// The scale and the part of the image of the last `show(_:scale:bound:…)`, for `restyle`.
-    private var wholeShow: (scale: CGFloat, bound: CGRect)?
+    private(set) var wholeShow: (scale: CGFloat, bound: CGRect, style: TextStyle)?
+    /// What the glass of a flight's pins bends.
+    let behind = PinBackdrop()
     private(set) var isParked = false
     /// A flight's: how its pins change size between its ends.
     var pinGrowth: PinGrowth? {
@@ -80,6 +82,8 @@ final class MarkLayers {
         }
 
         let from: End, to: End
+        /// The editor's end, or the first when neither is.
+        var editor: End { to.editor ? to : from }
 
         /// How many times its drawn size a pin on a drawing of `pointScale` is shown at `zoom`.
         func growth(atZoom zoom: CGFloat, pointScale: CGFloat) -> CGFloat {
@@ -143,6 +147,7 @@ final class MarkLayers {
         gel = nil
         pinBodies = []
         backdrop = nil
+        behind.show(nil, pixels: .zero)
         edgeTurn = nil
     }
 
@@ -262,6 +267,7 @@ final class MarkLayers {
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) {
             layer.sublayers = layers
         }
+        layBehind()
         growPins()
         for record in inView + outOfView { schedule(record) }
     }
@@ -270,7 +276,7 @@ final class MarkLayers {
     /// `bound` its note may touch: the plan for a picture that does not zoom.
     func show(_ drawing: Drawing, scale: CGFloat, bound: CGRect, style: TextStyle, markStyle: MarkStyle, adopting sources: [MarkLayers] = []) {
         guard !isParked else { return }
-        wholeShow = (scale, bound)
+        wholeShow = (scale, bound, style)
         let imageWidth = CGFloat(drawing.pixels.width), pointScale = drawing.pointScale
         let styles = Styles(text: style, paint: markStyle, pointScale: pointScale)
         show(drawing, markStyle: markStyle, layout: { TextLayout($0, imageWidth: imageWidth, pointScale: pointScale, style: style.forMark($1)) },

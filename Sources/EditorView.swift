@@ -154,7 +154,7 @@ final class EditorView: NSView {
         CATransaction.setDisableActions(true)
         self.picture.open(image, pixels: drawing.pixels)
         CATransaction.commit()
-        pinUI.pins.backdrop = Thumbnailer.luminance(under: drawing, in: image)
+        showBehindPins(image, of: drawing)
         placedPicture = picture
         handle(.open(drawing, style: style, metrics: metrics, markStyle: markStyle, selectsNewest: selectsNewest, message: message, history: history))
         dropLingering()
@@ -192,7 +192,7 @@ final class EditorView: NSView {
         CATransaction.setDisableActions(true)
         picture.setImage(image)
         CATransaction.commit()
-        pinUI.pins.backdrop = Thumbnailer.luminance(under: core.drawing, in: image)
+        showBehindPins(image, of: core.drawing)
         refresh()
     }
 
@@ -208,6 +208,7 @@ final class EditorView: NSView {
         CATransaction.setDisableActions(true)
         picture.park()
         picture.open(nil, pixels: core.drawing.pixels)
+        pinUI.pins.behind.show(nil, pixels: .zero)
         CATransaction.commit()
     }
 
@@ -353,7 +354,7 @@ final class EditorView: NSView {
         overlay.show(settlingOverlay(core.overlay), drawing: core.drawing, geometry: core.geometry, transform: toView)
     }
 
-    private var backingScale: CGFloat { window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2 }
+    var backingScale: CGFloat { window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2 }
 
     /// The zoom's resolution and the part of the image in view, the whole picture while the view has
     /// no size yet.

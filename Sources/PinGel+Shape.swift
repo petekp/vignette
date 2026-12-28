@@ -28,6 +28,8 @@ extension PinGel {
         var height: CGFloat = 0
         /// Whether it is one flat colour that gives off no light, as a selected pin's ring is.
         var isPlain = false
+        /// Whether another layer draws it under this one, whose glass shows it bent and does not draw it.
+        var isBeneath = false
         /// A pin on its way, which `rect` holds the round head of, and `sharp` says nothing about.
         var drop: Drop?
 
@@ -77,6 +79,12 @@ extension PinGel {
         /// A rod `width` wide centred on `rect`'s edge, its corners `corner` round or half its width, whichever is rounder.
         static func outline(_ rect: CGRect, width: CGFloat, corner: CGFloat, tint: Tint, height: CGFloat) -> Shape {
             Shape(rect: rect, radius: max(corner, width / 2), rod: width, tint: tint, height: height)
+        }
+
+        var beneath: Shape {
+            var under = self
+            under.isBeneath = true
+            return under
         }
 
         func offsetBy(dx: CGFloat, dy: CGFloat) -> Shape {

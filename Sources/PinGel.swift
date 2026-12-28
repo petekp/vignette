@@ -34,6 +34,9 @@ final class PinGel: CALayer, GelLayer {
     /// Whether `pieces` holds `shown`'s shapes, in the settings now in force.
     private var isLaid = false
     private var palette: [SIMD4<Float>] = []
+    /// What its glass bends, for the next shapes it is given, or nil for clear glass.
+    var behind: PinBackdrop.Behind?
+    private var shownBehind: PinBackdrop.Placed?
     /// Whether it draws its shapes as a pin's thinking light (`LivePinLight`), in the look for what the first lies on.
     var isLight = false
     private(set) var needsGel = false
@@ -101,7 +104,9 @@ final class PinGel: CALayer, GelLayer {
         let frame = CGRect(x: minX, y: minY, width: ((reach.maxX - minX) / step).rounded(.up) * step,
                            height: ((reach.maxY - minY) / step).rounded(.up) * step)
         let local = shapes.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY) }
-        let same = !redraw && shown == local && gel.frame.size == frame.size
+        let placed = behind?.placed(from: frame, scale: contentsScale)
+        let staysLaid = !redraw && shown == local && gel.frame.size == frame.size
+        let same = staysLaid && placed?.isSame(as: shownBehind) ?? (shownBehind == nil)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         gel.isHidden = false
@@ -117,8 +122,8 @@ final class PinGel: CALayer, GelLayer {
             InkClock.shared.wake()
             return false
         }
-        shown = local
-        isLaid = false
+        if !staysLaid { isLaid = false }
+        (shown, shownBehind) = (local, placed)
         if moving { movedAt = CACurrentMediaTime() }
         return true
     }
@@ -131,7 +136,7 @@ final class PinGel: CALayer, GelLayer {
     /// The box `shapes` and their light fill, in the coordinates they are given in, or nil for no shapes.
     static func reach(of shapes: [Shape]) -> CGRect? {
         let margins = margins
-        return shapes.map { shape in
+        return shapes.filter { !$0.isBeneath }.map { shape in
             // Two shapes that melt together bulge by up to a quarter of the neck.
             let past = (shape.rod ?? 0) + margins.margin(at: shape.height) + (shape.melt?.neck ?? 0) / 4
             return shape.filled.insetBy(dx: -past, dy: -past)
@@ -252,7 +257,9 @@ final class PinGel: CALayer, GelLayer {
         }
         let look = GlassLook(light: Float(ui.pinLight), point: Float(scale * pinScale), onlyLight: isLight ? 1 : 0,
                              softness: Float(ui.pinShadowSoftness), strength: Float(ui.pinShadowStrength))
-        guard pieces.encode(uniforms, look: look, palette: palette, inStep: !onClock, into: commands) else {
+        var behind = shownBehind
+        behind?.glass.bend = Float(ui.pinBend)
+        guard pieces.encode(uniforms, look: look, behind: behind, palette: palette, inStep: !onClock, into: commands) else {
             logMissedDraw(onClock: onClock)
             // The pieces still show the last shapes, so the clock's next tick draws these.
             pieces.stay()
@@ -327,7 +334,7 @@ final class PinGel: CALayer, GelLayer {
                                     melt: SIMD4(Float((shape.melt?.neck ?? 0) * scale), Float(square), whole == nil ? 0 : 1, shape.isPlain ? 1 : 0))
             let light = shape.light, resolved: CGFloat = shape.tint.isResolved ? 1 : 0
             box.state = SIMD4(Float(light.glow * (1 - 0.55 * resolved)), Float(light.full), Float(light.out), Float(light.works))
-            box.more = SIMD4(Float(resolved), Float(shape.height), 0, 0)
+            box.more = SIMD4(Float(resolved), Float(shape.height), shape.isBeneath ? 1 : 0, 0)
             if let drop = shape.drop {
                 let tail = drop.stretch.undone(drop.tail), undoing = drop.stretch.undoing
                 box.extent = SIMD2(Float(tail.dx * scale), Float(tail.dy * scale))

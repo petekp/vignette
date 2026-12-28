@@ -184,7 +184,7 @@ final class CommentsLabStage: NSView {
             guard let drop = placement.drops.first(where: { $0.id == pin.id }) else { continue }
             let tint = PinGel.Tint.pin(pin.maker, resolved: pin.isResolved, over: drop.square, backdrop: nil, markStyle: ui.markStyle)
             let teardrop = EditorPins.raised(drop, tip: drop.tip, side: placement.side, tint: tint, style: ui.markStyle.pin)
-            card.show(pin, teardrop: teardrop.shape, glass: teardrop.glass, in: self)
+            card.show(pin, teardrop: teardrop.shape, glass: teardrop.glass, behind: pins.behindTeardrop(at: teardrop.shape.square.origin), in: self)
         }
     }
 

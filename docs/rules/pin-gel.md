@@ -10,9 +10,15 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   upper every teardrop, cluster, ring and the comment offer. A rod passes under a teardrop and ends at the outer edge
   of any ring (`EditorPins.hideUnderRings`). What a pin wears is drawn over it (`PinLayer` without its body) and casts
   `ui.pinGelFaceShadow`.
-- The layer has the content behind it show through and cannot bend it. So the shader gives back how much of the
-  content each place lets through, and the light it adds. All of its arithmetic is in light, and `encoded` takes the
+- On the live screen the layer has the content behind it show through and cannot bend it. So the shader gives back how
+  much of the content each place lets through, and the light it adds. All of its arithmetic is in light, and `encoded` takes the
   result to sRGB. The glass is darkest under the number, which keeps the white number readable on a light page.
+- In the editor, and in a flight to or from it, the glass bends the screenshot at its edge, by `ui.pinBend`
+  (`PinBackdrop`). Bent glass is opaque, so the shader draws again whatever lies under it: the screenshot from a texture
+  (`PinPicture`), the arrows, boxes and texts under a marker from a second, smaller texture, and the outlines and
+  earlier teardrops from their shapes (`PinGel.Shape.isBeneath`). Something new that the editor draws under the
+  markers has to go into one of these, or it vanishes under them. The clear glass turns into bent glass over 0.2 s
+  once the texture is there. A flight and the editor share it, so a marker that lands already bends.
 - A pin says its state by its light (`PinGel.Shape.Light`) and its height. At rest `glow` is 1. Under the pointer, selected
   or open it is brighter and 8 points higher (`EditorPins.raises`). While an agent works the rim is dark and a light goes round it
   (`docs/live-ink-thinking-light.md`). A failed ask puts the light out and leaves dark glass (`out`). A resolved pin is grey

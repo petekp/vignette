@@ -59,6 +59,31 @@ extension MarkLayers {
         if progress == 1 { growPins() }
     }
 
+    /// Gives the glass the picture its pins fly over, which the editor's bends once they land.
+    func bend(_ picture: CGImage?) {
+        behind.onStep = { [weak self] in self?.growPins() }
+        behind.show(picture, pixels: pixels.bounds.size)
+        layBehind()
+    }
+
+    /// The flight's picture arrived, or a larger decode of it.
+    func takePicture(_ image: NSImage) {
+        guard pinGrowth != nil, !pinBodies.isEmpty else { return }
+        bend(image.picture)
+    }
+
+    /// Takes the marks the pins lie on at the editor's size.
+    func layBehind() {
+        guard let pinGrowth, let drawing, let markStyle, let wholeShow, let layout = shown?.layout else { return }
+        let editor = pinGrowth.editor, growth = pinGrowth.growth(atZoom: editor.zoom, pointScale: drawing.pointScale)
+        let marks = PinBackdrop.Marks(marks: drawing.marks, pixels: drawing.pixels, pointScale: drawing.pointScale, style: wholeShow.style,
+                                      markStyle: markStyle, zoom: editor.zoom * contentsScale) { mark in
+            guard case .text(let text) = mark.geometry else { return mark.shapeExtent ?? .null }
+            return layout(text, mark).box
+        }
+        _ = behind.lie(under: pinBodies.map { $0.teardrop.square.applying(Self.scaling(about: $0.teardrop.tip, by: max(growth, 1))) }, over: marks)
+    }
+
     /// Puts the gel under the pins once the flight has an editor's end.
     func wearGel() {
         guard let gel = makeGel() else { return }
@@ -87,7 +112,7 @@ extension MarkLayers {
     /// way to the editor. Each takes the edge the editor gives it, judged at the editor's size.
     func showGel(growth: CGFloat, share: CGFloat) {
         guard let gel, let markStyle, let pinGrowth else { return }
-        let editor = pinGrowth.to.editor ? pinGrowth.to : pinGrowth.from
+        let editor = pinGrowth.editor
         guard editor.zoom > 0 else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -118,6 +143,7 @@ extension MarkLayers {
             shape.height = PinHeight.marker(pin.elevation, resolved: body.resolved) * min(2 * shape.radius / max(pin.side, 1), 1)
             return shape
         }
+        gel.behind = behind.behind(CGAffineTransform(scaleX: 1 / editor.zoom, y: 1 / editor.zoom))
         gel.show(shapes, within: pixels.bounds.applying(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)), moving: true)
     }
 

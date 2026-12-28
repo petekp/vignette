@@ -33,6 +33,7 @@ final class PinHoverCard: NSView {
     private(set) var shown: (words: Words, start: CGRect, body: CGRect, card: CGRect, room: CGRect)?
     private(set) var rimColors: (color: SRGB, deep: SRGB?)?
     private(set) var teardropGlass: PinGel.Shape?
+    private(set) var behindTeardrop: PinGelBody.Behind?
     private(set) var shadowOpacity: Float = 0
     /// Whether the card is opening, or open, rather than closing.
     private var growing = false
@@ -123,7 +124,7 @@ final class PinHoverCard: NSView {
     /// leave the screen's visible frame, or `stackRoom`, the part of it beside the stack's column, and the
     /// other way would not. Beside the stack an open card keeps the way it faces across while it fits, since the
     /// column's edge moves as the picture zooms.
-    func show(_ pin: Pin, teardrop: PinTeardrop, glass: PinGel.Shape, room stackRoom: CGRect? = nil, in editor: NSView) {
+    func show(_ pin: Pin, teardrop: PinTeardrop, glass: PinGel.Shape, behind: PinGelBody.Behind? = nil, room stackRoom: CGRect? = nil, in editor: NSView) {
         guard let window = editor.window else { return }
         let square = teardrop.square, orientation = teardrop.orientation
         closesAfterPress = false
@@ -144,7 +145,7 @@ final class PinHoverCard: NSView {
         face.show(teardrop, maker: pin.maker, resolved: pin.isResolved, face: PinFace(pin.maker), answeringAgent: pin.answeringAgent,
                   pointScale: 1, markStyle: ui.markStyle)
         CATransaction.commit()
-        teardropGlass = glass
+        (teardropGlass, behindTeardrop) = (glass, behind)
         let rim = style.side > 0 ? square.height * style.rimWidth / style.side : 0
         let body = square.insetBy(dx: -(rim + ui.pinHoverPastRim), dy: -(rim + ui.pinHoverPastRim))
         let size = measure(words, width: max(ui.pinHoverWidth, body.width), least: body.height)
@@ -188,7 +189,7 @@ final class PinHoverCard: NSView {
     func wear(_ tint: PinGel.Tint) {
         guard let glass = teardropGlass, glass.tint != tint, shown != nil else { return }
         teardropGlass?.tint = tint
-        teardropGlass.map { fill.wear($0, frame: teardropView.bounds) }
+        teardropGlass.map { fill.wear($0, frame: teardropView.bounds, behind: behindTeardrop) }
     }
 
     /// A press on the panel, on screen, and whether it began on the card.

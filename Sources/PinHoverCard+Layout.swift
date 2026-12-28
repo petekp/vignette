@@ -52,7 +52,7 @@ extension PinHoverCard {
         layer?.shadowPath = Self.outline(of: CGRect(origin: .zero, size: bounds.size), radius: radius, sharp: corner)
         Self.cut(glass, to: bounds.size, radius: radius, sharp: corner)
         CATransaction.commit()
-        if let teardropGlass { fill.wear(teardropGlass, frame: teardropView.bounds) }
+        if let teardropGlass { fill.wear(teardropGlass, frame: teardropView.bounds, behind: behindTeardrop) }
         if let rimColors {
             rim.wear(rimColors.color, deep: rimColors.deep, radius: radius, sharp: corner.map { PinGel.Corner(right: $0.right, bottom: $0.bottom) },
                      frame: bounds)

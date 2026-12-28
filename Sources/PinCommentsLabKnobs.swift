@@ -14,6 +14,7 @@ struct PinCommentsLabKnobs: View {
     ]
     private static let glass: [Knob] = [
         ("Light", ("Unlit", "Bright"), \.pinLight, 0...2),
+        ("Bend", ("Straight", "Strong"), \.pinBend, 0...2),
         ("Elevation", ("On the page", "High"), \.pinElevation, 0...20),
         ("Shadow softness", ("Sharp", "Soft"), \.pinShadowSoftness, 0.3...2.5),
         ("Shadow strength", ("None", "Dark"), \.pinShadowStrength, 0...1.5),
