@@ -157,6 +157,16 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   thread. Never draw a pin early in a hidden layer: in the VM that frame took 12.7 ms, and the
   next commit waited 68 ms on the window server. In an optimized test build on the M4 Max, the pin's
   letters take 0.4 ms after the face is read and 2.7 to 3.1 ms before.
+- The gels' Metal work never idles for more than 0.5 s while the demo plays. Once there has been no
+  gel commit for longer than a point between 1.0 and 1.7 s, the next one waits 4 to 6 ms on the main thread to be scheduled (`GelDrawable.show`). The
+  second and third comments' first frames come after such a pause, and the first comment's does from the
+  second loop on. So from the preparation on, the player commits a one-pixel clear on the gels' queue every
+  0.5 s (`InkDemoPlayer.keepGelsWarm`). It runs only in the clock's frames, so it stops whenever the demo
+  does. The measurements could not tell the gels' queue from the app's Metal work as a whole. In an
+  optimized test build on the M5, against the main before it, the clears took the comments' first commits
+  after a pause from 14 of 15 waiting over 3 ms to none, with a median of 0.43 ms. They took the first
+  comment's preparation step from 12.4 to 17.7 ms to 4.4 to 8.0 ms. The frame of the first clear, at 0.5 s,
+  went from 0.9 to 1.3 ms to 2.9 to 6.7 ms.
 - Everything that moves while the demo plays is a layer, the keys included: nothing SwiftUI
   watches changes until it stops. Setup's window can be dragged by its background, so each layout
   of its hosting view makes AppKit work out the window's drag region again. The next commit then
