@@ -59,10 +59,6 @@ private struct BrowserWindow: View {
     @Environment(\.colorScheme) private var colorScheme
     private var dark: Bool { colorScheme == .dark }
 
-    /// The address field: a capsule, as Safari's is on macOS 26, or today's rounded rectangle.
-    private var addressShape: AnyShape {
-        InkDemoCorners.shown == .new ? AnyShape(Capsule(style: .continuous)) : AnyShape(RoundedRectangle(cornerRadius: 8))
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -79,7 +75,7 @@ private struct BrowserWindow: View {
                     .font(.system(size: 15))
                     .foregroundStyle(.secondary)
                     .frame(width: 330, height: 30)
-                    .background(addressShape.fill(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
+                    .background(Capsule(style: .continuous).fill(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
             }
             .frame(height: InkDemoDesktop.titleBarHeight)
             .background(Color(white: dark ? 0.17 : 0.96))

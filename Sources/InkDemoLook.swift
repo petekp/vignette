@@ -43,23 +43,16 @@ enum InkDemoWallpaper {
     }()
 }
 
-/// The demo's corners: today's, or the new rule, while the two are compared.
-enum InkDemoCorners: Sendable {
-    case today
-    /// The card keeps Vignette's own corner at half size. The screen is concentric with it in its corner, so its
-    /// radius is the card's plus the card's margin. The browser window has a macOS 26 toolbar window's 26 points,
-    /// at the desktop's scale, where a point is a real Mac's point. Every corner is continuous.
-    case new
-
-    @MainActor static var shown: InkDemoCorners = .new
-
+/// The demo's corners. The card keeps Vignette's own corner at half size. The screen is concentric with it in its
+/// corner, so its radius is the card's plus the card's margin. The browser window has a macOS 26 toolbar window's
+/// 26 points, at the desktop's scale, where a point is a real Mac's point. Every corner is continuous.
+enum InkDemoCorners {
     /// The screen's corner radius, in the screen's points.
     @MainActor static var screen: CGFloat {
-        guard shown == .new else { return 12 }
         let ui = Settings.shared.data.ui
         return (ui.cardCornerRadius + ui.screenMargin) * InkDemoPlayer.pinScale
     }
 
     /// The browser window's corner radius, in desktop points.
-    @MainActor static var window: CGFloat { shown == .new ? 26 : 20 }
+    static let window: CGFloat = 26
 }
