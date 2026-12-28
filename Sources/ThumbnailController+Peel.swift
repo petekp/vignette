@@ -18,6 +18,7 @@ extension ThumbnailController {
         DispatchQueue.global(qos: .utility).async { _ = PeelRenderer.shared }
         peels.covered = { [weak self] ids in self?.atOnce { $0.model.coverGaps(ids) } }
         peels.letGo = { [weak self] in self?.closeGaps() }
+        peels.slots = { [weak self] in self?.slotPlaces() ?? [:] }
         peels.landed = { [weak self] id in
             guard let self else { return }
             atOnce { $0.show([id]) }
@@ -163,6 +164,7 @@ extension ThumbnailController {
     /// The screens changed: the cards take their places with no motion, and no sheet stays up.
     func settlePeels() {
         model.forming.subtract(peels.returning)
+        model.squeeze.coming = []
         model.unbuilt = []
         model.selectionEntrance = nil
         peels.drop()
@@ -182,12 +184,14 @@ extension ThumbnailController {
             }
             return
         }
+        model.squeeze.coming.formUnion(ids)
         let slots = slotPlaces(), shown = cardsInView
         let coming = cards.compactMap { card -> PeelCard? in
             guard !model.outCards.contains(card.id), let slot = slots[card.id]?.place, shown.contains(card.id) || peels.sheets.sheet(of: card.shot.key) != nil else { return nil }
             return PeelCard(card: card, size: layout.drawn(card.size), slot: slot, centre: slot)
         }
         let away = peels.bringBack(coming, ui: ui)
+        model.squeeze.coming.subtract(ids.subtracting(away))
         let empty = model.forming.intersection(ids)
         guard away != empty else { return }
         withoutAnimation {
@@ -199,6 +203,7 @@ extension ThumbnailController {
     /// The slots of `ids` draw their cards again.
     private func show(_ ids: Set<UUID>) {
         if !model.unbuilt.isDisjoint(with: ids) { model.unbuilt.subtract(ids) }
+        model.squeeze.coming.subtract(ids)
         model.forming.subtract(ids)
     }
 
@@ -244,7 +249,7 @@ extension ThumbnailController {
         layout.cardFrame(index: index, cards: slotSizes, panelFrame: panel.frame, scroll: model.scroll, safeBottom: area.safeBottom)
     }
 
-    /// Where `card` is drawn now, while a gap is held open, the column is moving or Return holds it down.
+    /// Where `card` is drawn now, while a gap is held open, the column is moving or Shift holds it down.
     func drawnFrame(of card: Card) -> NSRect {
         guard let index = model.slots.firstIndex(where: { $0.id == card.id }) else { return cardFrame(of: card) }
         let slot = slotFrame(index).offsetBy(dx: 0, dy: -model.drawnLift(card.id).distance)
@@ -257,10 +262,12 @@ extension ThumbnailController {
     }
 
     private func slotPlaces() -> [UUID: PeelSheets.Slot] {
+        model.squeeze.followColumn()
         let sizes = slotSizes, panelFrame = panel.frame, layout = layout
-        let places = zip(sizes, layout.cardSpans(sizes)).map { size, span in
-            let frame = layout.cardFrame(size, bottom: span.bottom, panelFrame: panelFrame, scroll: model.scroll, safeBottom: area.safeBottom)
-            return PeelSheets.Slot(place: place(of: frame), width: size.width)
+        let places = zip(zip(model.slots, sizes), layout.cardSpans(sizes)).map { card, span in
+            let slot = layout.cardFrame(card.1, bottom: span.bottom, panelFrame: panelFrame, scroll: model.scroll, safeBottom: area.safeBottom)
+            let frame = model.squeeze.landing(of: card.0.id, in: slot, ui: ui)
+            return PeelSheets.Slot(place: place(of: frame), width: frame.width)
         }
         return Dictionary(zip(model.slots.map(\.id), places)) { $1 }
     }

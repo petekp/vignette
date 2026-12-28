@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The stack rests on the Return key: a press drops its cards and closes the gaps between them, and they
+/// The stack rests on the Shift keys: a press drops its cards and closes the gaps between them, and they
 /// spring back as the key comes up (`docs/rules/stack.md`). Each card watches this and not `StackModel`,
 /// so a press never lays the column out.
 @MainActor
@@ -9,28 +9,32 @@ final class StackSqueeze: ObservableObject {
     /// What a press asks of the column.
     struct Column {
         /// Each card's number, counted up from the lowest card in view.
-        let numbers: [UUID: Int]
+        let numbers: () -> [UUID: Int]
         /// The cards in view and the next two past either end, since a press can drop those into view.
         let inView: () -> Set<UUID>
-        /// The cards in view change only with this.
+        /// The numbers and the cards in view change only with this.
         let viewPlace: () -> ViewPlace
+        let hasKeys: () -> Bool
         let holdHover: (TimeInterval) -> Void
+        let followPointer: () -> Void
+        /// Sends the sheets of `coming` to where their cards will be drawn.
+        let moveSheets: () -> Void
     }
 
     struct ViewPlace: Equatable {
         let scroll: CGFloat
         let widthScale: CGFloat
-        let slots: Int
+        let slots: [UUID]
     }
 
     /// A tap shorter than this still shows.
     private static let shortestPress: TimeInterval = 0.07
     /// How long after the key comes up the pointer's hover waits for the cards.
     private static let settle: TimeInterval = 0.6
-    private static let returnKeys: [CGKeyCode] = [36, 76]
+    /// Each Shift key's code, and the bit of an event's modifiers that says that key is down.
+    private static let shiftKeys: [CGKeyCode: Int32] = [56: NX_DEVICELSHIFTKEYMASK, 60: NX_DEVICERSHIFTKEYMASK]
 
     @Published private(set) var isDown = false
-    /// The cards the press moved. One that joins the column later stays at rest.
     private var numbers: [UUID: Int] = [:]
     private var column: Column?
     /// The cards that are drawn pressed, and the view they were chosen for. Posing a card costs the press's first
@@ -40,51 +44,75 @@ final class StackSqueeze: ObservableObject {
     private var springing: Set<UUID> = []
     /// How each card was drawn in the last frame, for a flight or a peel that starts there. No entry is at rest.
     private(set) var drawn: [UUID: SqueezePose] = [:]
-    var isReturnDown: () -> Bool = {
-        returnKeys.contains { CGEventSource.keyState(.combinedSessionState, key: $0) || CGEventSource.keyState(.hidSystemState, key: $0) }
+    /// Cards on their way back on a peel sheet. Each is posed before it is drawn, so its sheet lands where it will be.
+    var coming: Set<UUID> = [] {
+        didSet { if isDown, coming != oldValue { objectWillChange.send() } }
+    }
+    var isShiftDown: () -> Bool = {
+        shiftKeys.keys.contains { CGEventSource.keyState(.combinedSessionState, key: $0) || CGEventSource.keyState(.hidSystemState, key: $0) }
     }
     private var pressedAt: TimeInterval = 0
+    private var releasedAt: TimeInterval = 0
+    private var pointer = NSPoint.zero
     private var watch: Timer?
-    private var repeats: Any?
+
+    /// `event`, a change of the modifiers, is one of the Shift keys going down. An event a script posts can lack the
+    /// bits that name the key.
+    static func isShiftPress(_ event: NSEvent) -> Bool {
+        guard let key = shiftKeys[event.keyCode], event.modifierFlags.contains(.shift) else { return false }
+        let bits = Int32(truncatingIfNeeded: event.modifierFlags.rawValue), sides = bits & (NX_DEVICELSHIFTKEYMASK | NX_DEVICERSHIFTKEYMASK)
+        return sides == 0 || sides & key != 0
+    }
 
     func press(_ column: Column) {
-        pressedAt = CACurrentMediaTime()
         guard !isDown else { return }
-        numbers = column.numbers
+        pressedAt = CACurrentMediaTime()
         self.column = column
         posed = nil
         isDown = true
         column.holdHover(Self.settle)
-        takeRepeats()
+        column.moveSheets()
+        guard watch == nil else { return }
+        pointer = NSEvent.mouseLocation
         // The key can come up in another window or app, so its state is read rather than its event awaited.
         let watch = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
                 guard let self else { return timer.invalidate() }
-                column.holdHover(Self.settle)
-                self.poseCardsComingIntoView()
-                guard CACurrentMediaTime() - self.pressedAt >= Self.shortestPress, !self.isReturnDown() else { return }
-                timer.invalidate()
-                self.springing = column.inView()
-                self.isDown = false
-                self.column = nil
-                self.posed = nil
+                self.step()
             }
         }
         RunLoop.main.add(watch, forMode: .common)
         self.watch = watch
     }
 
-    /// The press's repeats go to whichever window has the keys by then, and in the editor a Return is Done.
-    /// They can still be queued when the key is seen to be up, so they are taken until its next event.
-    private func takeRepeats() {
-        guard repeats == nil else { return }
-        repeats = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
-            guard let self, Self.returnKeys.contains(event.keyCode) else { return event }
-            if event.type == .keyDown, event.isARepeat { return nil }
-            if let repeats { NSEvent.removeMonitor(repeats) }
-            repeats = nil
-            return event
+    private func step() {
+        guard let column else { return }
+        let now = CACurrentMediaTime()
+        if isDown {
+            column.holdHover(Self.settle)
+            followColumn()
+            let hasShown = now - pressedAt >= Self.shortestPress
+            if !column.hasKeys() || (hasShown && !isShiftDown()) { release(at: now) }
+        } else if now - releasedAt >= Self.settle {
+            watch?.invalidate()
+            watch = nil
+            self.column = nil
+            return
         }
+        // The hover is held, so a pointer that moves is followed here.
+        let place = NSEvent.mouseLocation
+        guard place != pointer, NSEvent.pressedMouseButtons == 0 else { return }
+        pointer = place
+        column.followPointer()
+    }
+
+    private func release(at now: TimeInterval) {
+        guard let column else { return }
+        springing = column.inView()
+        isDown = false
+        posed = nil
+        releasedAt = now
+        column.moveSheets()
     }
 
     /// Chosen as the first card is drawn, not as the key goes down: opening a card narrows the stack in the same
@@ -94,26 +122,43 @@ final class StackSqueeze: ObservableObject {
         guard let column else { return [] }
         let cards = column.inView()
         posed = (cards, column.viewPlace())
+        numbers = column.numbers()
         springing = cards
         return cards
     }
 
-    private func poseCardsComingIntoView() {
-        guard let column, let posed, posed.viewPlace != column.viewPlace() else { return }
-        let cards = posed.cards.union(column.inView())
-        self.posed = (cards, column.viewPlace())
-        if cards != posed.cards { objectWillChange.send() }
+    /// Numbers the cards again as the column scrolls, narrows, and gains or loses cards, and poses those that come
+    /// into view.
+    func followColumn() {
+        guard isDown, let column, let posed else { return }
+        springing = posed.cards
+        let viewPlace = column.viewPlace()
+        guard posed.viewPlace != viewPlace else { return }
+        let cards = posed.cards.union(column.inView()), numbers = column.numbers()
+        self.posed = (cards, viewPlace)
+        guard cards != posed.cards || numbers != self.numbers else { return }
+        self.numbers = numbers
+        objectWillChange.send()
+    }
+
+    /// Where a card on its way back will be drawn in `slot`.
+    func landing(of card: UUID, in slot: NSRect, ui: UITweaks) -> NSRect {
+        coming.contains(card) ? pose(of: card, inSlot: false, ui: ui).frame(in: slot) : slot
     }
 
     fileprivate func pose(of card: UUID, inSlot: Bool, ui: UITweaks) -> SqueezePose {
-        guard isDown, inSlot, let number = numbers[card], posedCards().contains(card) else { return SqueezePose() }
-        let depth = ui.returnDepth, dark = 0.1 * min(depth, 1)
+        let isComing = coming.contains(card)
+        guard isDown, inSlot || isComing, posedCards().contains(card), let number = numbers[card] else { return SqueezePose() }
+        // A sheet carries no shade, so its card darkens once it has landed.
+        let depth = ui.shiftDepth, dark = isComing ? 0 : 0.1 * min(depth, 1)
         guard Settings.shared.motionScale > 0 else { return SqueezePose(dark: Settings.shared.fadeScale > 0 ? dark : 0) }
         return SqueezePose(drop: depth * SqueezeCurve.drop(number), press: depth, dark: dark)
     }
 
     fileprivate func spring(of card: UUID, ui: UITweaks) -> Animation? {
         guard springing.contains(card), let number = numbers[card] else { return nil }
+        // Its sheet moves on this spring (`followSlots`).
+        if coming.contains(card) { return Anim.spring(ui.relayoutDuration) }
         let motion = Settings.shared.motionScale, speed = SqueezeCurve.speed(number, down: isDown)
         guard motion > 0 else { return Anim.spring(Settings.shared.fadeScale / speed) }
         return Anim.spring(motion / speed, bounce: SqueezeCurve.bounce(down: isDown, ui: ui))
@@ -158,7 +203,7 @@ enum SqueezeCurve {
         let ratio = 0.6, slower = number <= 3 ? Double(number) : 3 + ratio * (1 - pow(ratio, Double(number - 3))) / (1 - ratio)
         return (down ? 8.6 : 5) - 0.55 * slower
     }
-    static func bounce(down: Bool, ui: UITweaks) -> Double { down ? 0.08 : 0.05 + 0.62 * ui.returnBounce }
+    static func bounce(down: Bool, ui: UITweaks) -> Double { down ? 0.08 : 0.05 + 0.62 * ui.shiftBounce }
 }
 
 extension View {
@@ -232,14 +277,25 @@ private struct DrawnPlace: ViewModifier, Animatable {
 }
 
 extension ThumbnailController {
-    /// Return went down in the stack.
-    func squeezeStack() {
+    /// Presses the stack down as a Shift key goes down in it. When one of Vignette's own windows had the keys, the press
+    /// that opened the stack reaches it too.
+    func modifiersChanged(_ event: NSEvent) {
+        guard keys.isKeyed, event.timestamp > keyedAt, StackSqueeze.isShiftPress(event) else { return }
+        model.squeeze.press(StackSqueeze.Column(
+            numbers: { [weak self] in self?.numbersFromLowest ?? [:] }, inView: { [weak self] in self?.cardsAroundView ?? [] },
+            viewPlace: { [model] in StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.map(\.id)) },
+            hasKeys: { [weak self] in self?.keys.isKeyed == true }, holdHover: { [weak self] in self?.holdHover(for: $0, keepsFocus: true) },
+            followPointer: { [weak self] in self?.hoverAtRest() },
+            moveSheets: { [weak self] in
+                guard let self else { return }
+                followSlots(over: ui.relayoutDuration)
+            }))
+    }
+
+    private var numbersFromLowest: [UUID: Int] {
         let shown = cardsInView, slots = model.slots
-        guard let lowest = slots.firstIndex(where: { shown.contains($0.id) }) else { return }
-        let numbers = slots.enumerated().map { ($1.id, max(0, $0 - lowest)) }
-        model.squeeze.press(StackSqueeze.Column(numbers: Dictionary(numbers) { $1 }, inView: { [weak self] in self?.cardsAroundView ?? [] },
-                                                viewPlace: { [model] in StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.count) },
-                                                holdHover: { [weak self] in self?.holdHover(for: $0) }))
+        guard let lowest = slots.firstIndex(where: { shown.contains($0.id) }) else { return [:] }
+        return Dictionary(slots.enumerated().map { ($1.id, max(0, $0 - lowest)) }) { $1 }
     }
 
     private var cardsAroundView: Set<UUID> {

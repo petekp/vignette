@@ -1,5 +1,25 @@
 import AppKit
 
+/// A held Return's repeats go to whichever window has the keys by then, and in the editor a Return is Done, which
+/// would close the card the press had just opened.
+@MainActor
+final class ReturnRepeats {
+    private var monitor: Any?
+
+    /// Keeps the repeats of the Return just pressed from every window. They can still be queued when the key is up, so
+    /// they are taken until its next event.
+    func take() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
+            guard let self, [36, 76].contains(event.keyCode) else { return event }
+            if event.type == .keyDown, event.isARepeat { return nil }
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            return event
+        }
+    }
+}
+
 extension ThumbnailController {
     // MARK: Selection
 
@@ -40,7 +60,7 @@ extension ThumbnailController {
         let isDelete = code == 51 || code == 117
         if isReturn {
             guard !event.isARepeat else { return true }
-            squeezeStack()
+            returnRepeats.take()
         }
 
         if code == 53 {

@@ -10,8 +10,8 @@ extension ThumbnailController {
 
     /// Keeps the hover, and with it the focus, where they are while the wheel moves the column, or
     /// for `seconds`. Otherwise every card passing under the pointer takes the hover and runs its
-    /// springs.
-    func holdHover(for seconds: TimeInterval = wheelSettle) {
+    /// springs. With `keepsFocus`, the focus stays on a card the keys chose while the hover was held.
+    func holdHover(for seconds: TimeInterval = wheelSettle, keepsFocus: Bool = false) {
         let ends = Date(timeIntervalSinceNow: seconds)
         if let hoverHold, hoverHold.isValid, hoverHold.fireDate > ends { return }
         model.holdsHover = true
@@ -19,22 +19,26 @@ extension ThumbnailController {
         hoverHold = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.model.holdsHover = false
-                self?.hoverAtRest()
+                self?.hoverAtRest(keepsFocus: keepsFocus)
             }
         }
     }
 
-    /// The card whose slot is under the pointer takes the hover, tested as `hover(landing:)` tests one card:
+    /// The card under the pointer takes the hover, tested as `hover(landing:)` tests one card, where Shift holds it down:
     /// SwiftUI reported the cards passing under the pointer while the hover was held, and reports
     /// nothing more once the column stops.
-    func hoverAtRest() {
+    func hoverAtRest(keepsFocus: Bool = false) {
         guard visible else { return }
         let point = NSEvent.mouseLocation
         let overThisApp = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)) != nil
         let under = overThisApp ? layout.cardIndex(at: point, sizes: slotSizes, panelFrame: panel.frame,
-                                                    scroll: model.scroll, safeBottom: area.safeBottom) : nil
+                                                    scroll: model.scroll, safeBottom: area.safeBottom,
+                                                    drawn: { [model] in model.squeeze.drawn[model.slots[$0].id]?.frame(in: $1) ?? $1 }) : nil
         let id = under.flatMap { model.slots[$0].index }.map { model.cards[$0].id }
-        if model.hoveredCard != id { model.hoveredCard = id }
+        guard model.hoveredCard != id else { return }
+        let focused = model.focused, isFocusFromKeys = focused != model.hoveredCard
+        model.hoveredCard = id
+        if keepsFocus, isFocusFromKeys { model.focused = focused }
     }
 
     /// Scrolls the column, on a spring, just far enough that card `index` is in view, where it is

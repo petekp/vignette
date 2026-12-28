@@ -75,18 +75,26 @@
   (`ThumbnailController+Show.swift`, `Shown.swift`). A `show` waits while the person's hand is in the corner (`handInCorner`): a press, a
   drag, a drag-select, a swipe, a converging stitch or a slide-out. A card that moves under the hand
   makes the person miss what they reached for.
-- The stack rests on the Return key (`StackSqueeze`). A press of Return or Enter in the stack drops the cards and
-  closes the gaps between them, whatever the key does there, and they spring back as it comes up. The rules it keeps:
+- The stack rests on the Shift keys (`StackSqueeze`). A press of either Shift in the stack drops the cards and
+  closes the gaps between them, whatever else is held, and they spring back once both are up. The rules it keeps:
   - Each card watches `StackModel.squeeze`, which is not published by the model, and moves by an offset and a scale. A
     press must not run `CardColumn`'s body.
-  - The cards are numbered from the lowest one in view as the key goes down. Each drops one
+  - The cards are numbered from the lowest one in view, and again as the column scrolls and gains or loses cards, so a
+    card scrolled into view is never dropped out of it. Each drops one
     even step more than the card below it. Each is also slower, by steps that shrink above the fourth card, or a long
-    column's cards would overlap on their way up. A card that joins the column during the press stays at rest.
+    column's cards would overlap on their way up.
+  - The sheet of a card on its way back flies to where the press will draw the card (`StackSqueeze.coming`), and moves
+    with it if the key comes up first.
   - Only the cards near the view are posed, since posing the rest costs the press's first frame. The cards are chosen
     as the first one is drawn, after an opening has narrowed the stack, and a card the view comes near while the key
     is down is posed before it shows.
-  - The key's state is read on a timer, and no key up is awaited: the key can come up in the editor or in another app.
-  - The press's repeats go to no window. The editor would take one as Done and close the card the press opened.
-  - The hover stands still while the cards move, or a still pointer would hand the focus to another card.
+  - The press is the panel's own `flagsChanged`, which it gets only while it is the key window. Text fields are in other
+    windows, so Shift typed in one moves nothing. The press that opened the stack does not count.
+  - The keys' state is read on a timer, and no key up is awaited: a key can come up in the editor or in another app. The
+    cards come up too when the stack loses the keys.
+  - The hover ignores the cards that move under a still pointer, or one would hand the focus to another card. A pointer
+    that moves takes the hover of the card drawn under it.
   - `drawnFrame(of:)` counts the press in, so a flight or a peel starts where the card is drawn.
   - Under Reduce Motion the cards only darken. With `ui.motion` at 0 they do nothing.
+- A Return pressed in the stack has its repeats taken from every window until its next event (`ReturnRepeats`). The editor
+  would take one as Done and close the card the press opened.

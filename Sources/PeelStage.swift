@@ -8,6 +8,8 @@ import simd
 final class PeelStage: NSObject {
     /// The sheets of these cards are on screen over them, so the stack stops drawing the cards.
     var covered: (Set<UUID>) -> Void = { _ in }
+    /// Where the cards of the column are, for a sheet on its way back.
+    var slots: () -> [UUID: PeelSheets.Slot] = { [:] }
     /// No sheet holds its slot any more.
     var letGo: () -> Void = {}
     /// This card's sheet lies flat on its slot, so the stack draws the card.
@@ -218,7 +220,7 @@ final class PeelStage: NSObject {
             case .uncovered: surface?.chrome.fadeOut([card.card.id])
             case .turned:
                 away.insert(card.card.id)
-                sheets.follow([card.card.id: .init(place: card.slot, width: card.size.width)], over: ui.peelRoomDuration, at: moment)
+                sheets.follow(slots().filter { $0.key == card.card.id }, over: ui.peelRoomDuration, at: moment)
             case .none:
                 away.insert(card.card.id)
                 entering.append(card)
@@ -231,6 +233,9 @@ final class PeelStage: NSObject {
                 sheets.comeIn(card.card.id, card.card.shot.key, path: path, pace: paces, place: PeelPlace(card.slot), rank: rank,
                               at: now, seconds: pace)
             }
+            // The column can have moved while the sheets were being made.
+            let cards = Set(made.map(\.0.card.id))
+            sheets.follow(slots().filter { cards.contains($0.key) }, over: 0, at: now)
             play()
             start()
         }

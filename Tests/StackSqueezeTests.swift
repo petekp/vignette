@@ -34,45 +34,46 @@ final class StackSqueezeTests: XCTestCase {
         run(0.8)
     }
 
-    private func pressReturn(repeated: Bool = false) throws {
-        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                   windowNumber: controller.panel.windowNumber, context: nil, characters: "\r",
-                                                   charactersIgnoringModifiers: "\r", isARepeat: repeated, keyCode: 36))
-        XCTAssertTrue(controller.handleKey(event))
+    private func event(_ type: NSEvent.EventType, _ code: UInt16, _ characters: String = "", _ flags: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                       windowNumber: controller.panel.windowNumber, context: nil, characters: characters,
+                                       charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
     }
 
-    func testTheStackStaysDownWhileReturnIsAndComesUpWithNoKeyUp() throws {
+    private func pressShift() throws { controller.panel.sendEvent(try event(.flagsChanged, 60, "", .shift)) }
+
+    func testTheStackStaysDownWhileShiftIsAndComesUpWithNoKeyUp() throws {
         try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
         try open(4)
-        var isReturnDown = true
-        controller.model.squeeze.isReturnDown = { isReturnDown }
+        var isShiftDown = true
+        controller.model.squeeze.isShiftDown = { isShiftDown }
         func heights() -> [CGFloat] { controller.model.cards.map { controller.drawnFrame(of: $0).midY } }
         let rest = heights()
         XCTAssertEqual(rest.count, 4)
 
-        try pressReturn()
+        XCTAssertTrue(controller.handleKey(try event(.keyDown, 36, "\r")))
+        run(0.1)
+        XCTAssertEqual(heights(), rest)
+
+        try pressShift()
         run(0.6)
         let down = heights()
         for (gap, pressed) in zip(zip(rest, rest.dropFirst()), zip(down, down.dropFirst())) {
             XCTAssertLessThan(pressed.1 - pressed.0, gap.1 - gap.0)
         }
         XCTAssertTrue(zip(down, rest).allSatisfy { $0 < $1 })
-        try pressReturn(repeated: true)
-        run(0.1)
-        XCTAssertEqual(heights(), down)
-
-        isReturnDown = false
+        isShiftDown = false
         run(1.5)
         for (now, before) in zip(heights(), rest) { XCTAssertEqual(now, before, accuracy: 0.1) }
     }
 
-    func testCardsThatComeIntoViewWhileReturnIsDownAreDownToo() throws {
+    func testCardsThatComeIntoViewWhileShiftIsDownAreDownToo() throws {
         try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
         try open(30)
         let squeeze = controller.model.squeeze
-        squeeze.isReturnDown = { true }
-        defer { squeeze.isReturnDown = { false } }
-        try pressReturn()
+        squeeze.isShiftDown = { true }
+        defer { squeeze.isShiftDown = { false } }
+        try pressShift()
         run(0.3)
         let first = Set(squeeze.drawn.keys)
         XCTAssertTrue(controller.cardsInView.isSubset(of: first))
@@ -83,5 +84,23 @@ final class StackSqueezeTests: XCTestCase {
         let shown = controller.cardsInView
         XCTAssertFalse(shown.isSubset(of: first))
         XCTAssertTrue(shown.isSubset(of: Set(squeeze.drawn.keys)))
+    }
+
+    func testTheCardTheArrowsReachWhileShiftIsDownIsDrawnInView() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
+        try open(30)
+        controller.model.squeeze.isShiftDown = { true }
+        defer { controller.model.squeeze.isShiftDown = { false } }
+        try pressShift()
+        for (step, delta) in (Array(repeating: 1, count: 20) + Array(repeating: -1, count: 12)).enumerated() {
+            controller.moveFocus(toward: delta, extend: true)
+            run(0.05)
+            guard step == 19 || step == 31 else { continue }
+            run(0.6)
+            let focused = try XCTUnwrap(controller.model.cards.first { $0.id == controller.model.focused })
+            let bottom = controller.panel.frame.minY + controller.model.safeBottom
+            XCTAssertGreaterThan(controller.drawnFrame(of: focused).minY, bottom)
+            XCTAssertLessThan(controller.drawnFrame(of: focused).maxY, controller.panel.frame.maxY)
+        }
     }
 }

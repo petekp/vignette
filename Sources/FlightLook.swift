@@ -21,7 +21,7 @@ extension TransitionLayer {
         /// How far inside `ui.ring`'s line the ring is stroked. A card strokes it centred on the line;
         /// the annotator's ring is its clip's border, which lies wholly inside the frame.
         var ringInset: CGFloat = 0
-        /// How dark the picture is, 0 to 1, as Return held down leaves a card (`StackSqueeze`).
+        /// How dark the picture is, 0 to 1, as Shift held down leaves a card (`StackSqueeze`).
         var shade = 0.0
         /// The picture spans the frame's width and is never cut at the sides, as the editor draws it,
         /// rather than filling the frame and cutting off the excess, as a card does. The fitted frame
