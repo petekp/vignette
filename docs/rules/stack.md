@@ -43,7 +43,7 @@
   `scripts/check-app-activation.py` holds that.
   A press on another app's window that closes the annotator or the stack leaves the person in that app: macOS
   brings it forward by itself, often only as the button is released, and `restore` waits until `comesWithin` after
-  the release. When no app has come by then, as after a press on a panel that never activates its app, the focus
+  it first sees the button up. When no app has come by then, as after a press on a panel that never activates its app, the focus
   goes back as after any other close. `OutsideClick.leadsAway` says
   which presses count: a left press without Command on a window at the normal level, so not the desktop, the Dock, the
   menu bar or a system panel. The level comes from the private `CGSGetWindowLevel`, because reading the window list at
