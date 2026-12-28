@@ -187,8 +187,9 @@ final class LiveVeil {
 
     // MARK: Parts
 
-    private static var fadeIn: CFTimeInterval { Settings.shared.data.ui.liveInkVeilFade * Settings.shared.fadeScale }
-    private static var lift: CFTimeInterval { Settings.shared.data.ui.liveInkVeilLift * Settings.shared.fadeScale }
+    // Live ink's demo takes these too (`InkDemoVeil`).
+    static var fadeIn: CFTimeInterval { Settings.shared.data.ui.liveInkVeilFade * Settings.shared.fadeScale }
+    static var lift: CFTimeInterval { Settings.shared.data.ui.liveInkVeilLift * Settings.shared.fadeScale }
 
     /// The new veil is in before the old one goes, since a panel with nothing on it closes.
     private func replace(with opening: LiveVeilOpening, for pin: Mark.ID, on display: CGDirectDisplayID, strength: CGFloat) {

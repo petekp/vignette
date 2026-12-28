@@ -21,10 +21,10 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules.
   as the plugin's is, and whenever live ink turns on, by any switch. An install with live ink on
   never sees it, and a showing offer leaves when the switch goes on. A settings file written before the offer existed that already holds `liveInk`
   counts as offered (`Settings.migrate`), since the switch in it was set by the person or by setup.
-- The Live Ink tab opens with a looping demo at its top, above the offer and the switch: a lit
-  screen where the pointer circles part of an app and sends a note about it (`InkDemoMasthead`,
-  `docs/rules/ink-demo.md`). It is a section header, not a boxed row, since a boxed row reads as a
-  setting.
+- The Live Ink tab opens with a looping demo at its top, above the offer and the switch: a small
+  Mac's screen where the pointer pins three comments on a rough sketch of a whale and the drawing answers each
+  (`InkDemoMasthead`, `docs/rules/ink-demo.md`). It is a section header, not a boxed row, since a
+  boxed row reads as a setting. Setup's live ink page opens with the same demo.
 - Setup's permissions page offers Codex's sign-in while Codex is installed and Claude Code can't
   answer (`CodexSetupSection`). `docs/live-ink-responders.md` has the sign-in. The page's height is
   fixed, so while the row shows, the title starts higher (`LiveInkSetupTop`). The switch is on the
@@ -39,8 +39,8 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules.
   permissions allowed, Sign In to Codex… is
   the next step: the guide's Then this points at it and it is the default button, and nothing is
   pointed at while the sign-in waits in the browser (`SetupInkGuide.Pointing`). On that Mac the
-  guide's note, Screen Recording's reason, the cost line, the live ink page's line, the demo's
-  note and the Live Ink tab's one-time offer name Codex. The demo's note starts on Codex.
+  guide's note, Screen Recording's reason, the cost line, the live ink page's line and the Live Ink
+  tab's one-time offer name Codex, and the demo's comments go to a Codex session.
 - What leaves the Mac is said in two places (`SetupInkCopy.costNote`): on
   setup's permissions page and in the note's prompt until the first ask to that agent
   (`liveInkAskedClaude`, `liveInkAskedCodex`). Until then it comes before why speech cannot listen
@@ -63,7 +63,7 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules.
   picker for as long as it lasts. A double tap never collides: `ModifierTap` counts a modifier only when it is pressed alone, and
   another modifier's press resets its count.
 - A new pair replaces the chord and keeps the marks (`LiveInk.takeChord`). The menu's badge and the
-  Live Ink tab's words name the pair, and so do the keys in setup's live ink demo.
+  Live Ink tab's words name the pair, and so do the demo's keys and the keys on setup's live ink page.
 
 ## When a responder starts
 
@@ -84,13 +84,13 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules.
   either can. A note that opens asks again about those that could not
   (`[live-ink] responder ready|notInstalled|signedOut agent=<client>`, `[state] liveInk.responders`).
   A Claude Code answer that cannot be read counts as ready, and the ask then reports what the
-  process says. Without either agent, live ink still draws and notes still go to sessions. A note
+  process says. Without either agent, live ink still places pins and notes still go to sessions. A note
   with no session picked starts on a responder that can answer, else on the first running session.
   A note already open moves the same way when a late check says its responder cannot answer, unless
   the person picked its target. Its prompt says why when such a responder is its target, and that
   responder's row in the target menu says why and cannot be picked.
 - **Screen Recording.** A note's picture needs it. Without it, a notice beside the pointer says so
-  as the pointer field comes up, before any ink is drawn. It wraps at 260 pt and fades after 4 s,
+  as the pointer field comes up, before any pin is placed. It wraps at 260 pt and fades after 4 s,
   or as the chord is let go. It waits for the field, so a chord on its way to a window manager's
   shortcut says nothing. It is part of the pointer, not a toast, as Pete decided on 2026-10-29.
   On macOS 15, the first capture after Screen Recording is allowed also raises macOS's question

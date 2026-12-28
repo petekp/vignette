@@ -26,6 +26,9 @@ final class LiveMarksLayer: CALayer {
     }
 
     private(set) var drawn: [Mark.ID: Drawn] = [:]
+    /// The brightness of the page the pins it makes lie on, in its coordinates, for marks over a page of their own.
+    /// Without it, as on live ink's screens, each pin reads the screen behind it.
+    var page: (() -> LivePacket.Luminance?)?
     /// Pins another layer has taken over, drawn here until that one's copy can be seen (`PinHandOff`).
     private var handedOff: [Mark.ID: Drawn] = [:]
     /// Draws the pins handed off, in the marks' coordinates. A surface puts it under its pointer field, as a window's
@@ -102,7 +105,7 @@ final class LiveMarksLayer: CALayer {
                 }
                 if drawingOn.contains(mark.id) { focus.appear(duration: Focus.fade * Settings.shared.motionScale) }
             } else if let livePin = mark.livePin {
-                let pin = record.pin ?? LivePinLayer(scale: contentsScale, host: host, blooms: drawingOn.contains(mark.id))
+                let pin = record.pin ?? LivePinLayer(scale: contentsScale, host: host, blooms: drawingOn.contains(mark.id), page: page)
                 if record.pin == nil { record.previewed.addSublayer(pin.root); record.pin = pin }
                 let isHeld = heldBack.contains(mark.id)
                 if isHeld, new {

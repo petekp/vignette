@@ -101,6 +101,19 @@ extension GelLook {
         return look
     }
 
+    /// The look of a gel drawn at `share` of its full size, as on a `GelStage`: its edges, its shadow and how far it reaches
+    /// a share as long.
+    func scaled(by share: CGFloat) -> GelLook {
+        var look = self
+        let share = Float(share)
+        look.rimWidth *= share
+        look.deepWidth *= share
+        look.shadowSize *= share
+        look.shadowDrop *= share
+        look.reach *= share
+        return look
+    }
+
     /// Keeps every value a knob moves where the shader can draw it.
     private mutating func hold() {
         func keep(_ value: inout Float, _ range: ClosedRange<Float>) { value = min(max(value, range.lowerBound), range.upperBound) }

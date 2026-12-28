@@ -1,268 +1,336 @@
 import AppKit
 import Combine
 
-/// Plays `InkDemoScript` in the Live Ink tab's masthead: the camera on the simulated desktop, the
-/// pointer, and the ink and the note over the screen, made with live ink's own parts as setup's demo
-/// makes them (`SetupInkPlayer`). The ink and the note are drawn at their true size over the screen,
-/// not through the camera, so they look as they will on the person's own screen. Nothing is sent.
+/// Plays `InkDemoScript` on a small Mac: the page's picture twelve steps a second (`InkDemoPicture`),
+/// and over it, each display refresh, the pointer, live ink's own pin and area at half size, the
+/// demo's comment field (`InkDemoField`), and the card each comment leaves as (`InkDemoCard`). Nothing is sent. It runs only while it can be seen: no clock
+/// and no drawing while hidden, covered or with motion off.
 @MainActor
 final class InkDemoPlayer: ObservableObject {
-    /// What the camera shows now, between the script's framings on a spring.
-    @Published private(set) var camera = InkDemoScript.Framing.wide
-    /// With Reduce Motion, the camera cuts to each framing instead of moving: each cut is a new value,
-    /// which the masthead dissolves to.
-    @Published private(set) var cut = 0
-    /// The pointer's tip, in the screen's points.
-    @Published private(set) var pointer = CGPoint.zero
-    @Published private(set) var chordDown = false
-    @Published private(set) var returnDown = false
-    @Published private(set) var looks = InkDemoScript.Looks()
-    @Published private(set) var front = InkDemoScript.App.browser
     @Published private(set) var playing = false
 
-    let stage = SetupInkStage()
-    /// The screen's width in points, which the script frames and places the ink for.
-    let width: CGFloat
-
+    let stage = InkDemoStage()
+    let keysView = InkDemoKeysView()
+    /// Screen points per desktop point.
+    let scale: CGFloat
+    private let picture: InkDemoPicture
+    private let field = InkDemoField()
+    private let keys = InkDemoKeys()
+    private let veil = InkDemoVeil()
+    private let card: InkDemoCard
+    private let pointer = CALayer()
+    private let hotSpot: CGPoint
     private var began: CFTimeInterval = 0
-    private var lastFrame: CFTimeInterval = 0
-    private var scene = InkDemoScript.scene(0)
-    private var steps: [InkDemoScript.Step] = []
-    private var next = 0
-    private var velocity = (x: CGFloat(0), y: CGFloat(0), zoom: CGFloat(0))
-    private var circling: (writing: StageWriting, began: CFTimeInterval)?
-    private var loop: (mark: Mark, hand: InkHand)?
-    private var note: LiveNotePopover?
-    /// The loop's first and last points, in desktop points, where the pointer lands and lifts.
-    private var landing = CGPoint.zero
-    private var lifted = CGPoint.zero
+    /// The comment on screen: its number in the story, its mark, and its press while the area is drawn.
+    private var comment: (index: Int, loop: Int, id: Mark.ID, mark: Mark?, press: LivePinPress?, finished: Bool)?
+    private var loops = 0
+    /// The view is on screen, between its appearing and its going.
+    private var shown = false
+    /// What placing the first comment's pin would otherwise build for the first time in that one frame,
+    /// done one a frame before it, after the field's own parts (`InkDemoField.prepareNext`). The pin's
+    /// letters and gel pictures, and the gel's pipelines (`InkGel.buildAhead`), are made off the main thread.
+    private enum Preparation { case pageBrightness, pinParts, sentPins, sentPinsLaid, sentPinsPictures, sentPinsDrawn }
+    private var preparations: [Preparation] = [.pageBrightness, .pinParts, .sentPins, .sentPinsLaid, .sentPinsPictures, .sentPinsDrawn]
+    /// The page's brightness, which the pins choose their edge from, as a pin on a page does (`LivePinLayer`).
+    /// The page is the same night sky in either appearance.
+    private var pageBrightness: LivePacket.Luminance?
+    /// Preparation waits this long into the page's opening, past the page's own entrance.
+    private static let preparingFrom: TimeInterval = 0.5
 
-    /// The session the demo's note is aimed at, named for the project in the simulated apps.
-    private static let session = AgentDestination(id: "ink-demo-fieldnote", name: "fieldnote",
-                                                  address: .claudeSession("ink-demo-fieldnote"), lastUsed: Date())
+    /// Live ink's pins and areas at the size the small Mac's screen shows them.
+    static let pinScale: CGFloat = 0.5
 
-    init(width: CGFloat) {
-        self.width = width
-        rewind()
+    init(screenWidth: CGFloat) {
+        scale = screenWidth / InkDemoDesktop.size.width
+        picture = InkDemoPicture(scale: scale)
+        card = InkDemoCard(scale: stage.marks.contentsScale, host: stage)
+        let arrow = NSCursor.arrow
+        hotSpot = arrow.hotSpot
+        pointer.anchorPoint = .zero
+        pointer.bounds.size = arrow.image.size
+        pointer.contentsScale = 2
+        pointer.contents = arrow.image.layerContents(forContentsScale: 2)
+        pointer.actions = ["position": NSNull(), "opacity": NSNull()]
+        pointer.opacity = 0
+        stage.layer?.insertSublayer(picture.layer, at: 0)
+        stage.layer?.insertSublayer(veil.layer, above: picture.layer)
+        let screen = CGSize(width: screenWidth, height: (InkDemoDesktop.size.height * scale).rounded())
+        veil.place(size: screen, corner: InkDemoMasthead.cornerRadius, menuBar: InkDemoDesktop.menuBarHeight * scale)
+        card.place(size: screen, corner: InkDemoMasthead.cornerRadius)
+        // Over the field, as Vignette's cards are over a live note's popover, which hangs from live ink's overlay.
+        stage.layer?.addSublayer(field.layer)
+        stage.layer?.addSublayer(card.layer)
+        stage.layer?.addSublayer(pointer)
+        keysView.layer?.addSublayer(keys.layer)
+        placeKeys()
+        picture.showStill()
+        stage.movedToWindow = { [weak self] in self?.refreshPlaying() }
+        stage.marks.page = { [weak self] in self?.pageBrightness }
     }
 
-    /// Plays from the first scene while the masthead can be seen. With motion off and Reduce Motion off,
-    /// as a script wants, the desktop stays still, as the first scene starts.
-    func play() {
-        guard !playing else { return }
+    private var canPlay: Bool {
         let settings = Settings.shared
-        guard settings.motionScale > 0 || settings.reduceMotion,
-              stage.window?.occlusionState.contains(.visible) ?? true else { return }
+        return (settings.motionScale > 0 || settings.reduceMotion) && stage.window?.occlusionState.contains(.visible) == true
+    }
+
+    /// The view is on screen: plays from the start whenever the demo can be seen.
+    func play() {
+        shown = true
+        refreshPlaying()
+    }
+
+    /// The view has gone: stops, and shows every change made, still.
+    func stop() {
+        shown = false
+        refreshPlaying()
+    }
+
+    /// The stage joined or left a window, the window was covered or uncovered, or the motion settings
+    /// changed: plays or stops to match.
+    func refreshPlaying() {
+        if shown, canPlay { start() } else { halt() }
+    }
+
+    private func start() {
+        guard !playing else { return }
         playing = true
-        InkMarkLayer.warmUp(scale: stage.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2)
         began = CACurrentMediaTime()
-        lastFrame = began
-        start(InkDemoScript.scene(0))
+        loops = 0
+        InkGel.buildAhead()
         stage.onFrame = { [weak self] in self?.refreshed(showing: $0) }
         stage.isRunning = true
-        Log.write("[settings] live ink demo began")
+        Log.write("[ink-demo] began")
     }
 
-    /// The tab went: the demo stops, and its ink and note leave with it.
-    func stop() {
+    private func halt() {
         guard playing else { return }
         playing = false
         stage.isRunning = false
+        stage.onFrame = nil
         clear()
-        rewind()
-        Log.write("[settings] live ink demo stopped")
+        pointer.opacity = 0
+        stage.pointerOnStage = nil
+        picture.showStill()
+        Log.write("[ink-demo] stopped")
     }
 
-    /// The window was covered or uncovered, or the motion settings changed: plays or stops to match.
-    func refreshPlaying() {
-        let settings = Settings.shared
-        let canPlay = (settings.motionScale > 0 || settings.reduceMotion) && stage.window?.occlusionState.contains(.visible) ?? true
-        if canPlay { play() } else { stop() }
-    }
-
-    /// The first scene's start, wide, as the masthead shows before it plays.
-    private func rewind() {
-        camera = .wide
-        velocity = (0, 0, 0)
-        start(InkDemoScript.scene(0))
-        pointer = camera.map(InkDemoScript.rest(in: scene.app), width: width)
-    }
-
-    /// Takes away whatever a scene left, so the next starts clean even after a late refresh skipped
-    /// its end.
     private func clear() {
-        stage.marks.hang(nil, place: nil)
-        note?.fadeAway()
-        note = nil
-        circling?.writing.pen.removeFromSuperlayer()
-        circling = nil
-        loop = nil
-        show([])
-        focusEnds()
-        chordDown = false
-        returnDown = false
-    }
-
-    private func start(_ scene: InkDemoScript.Scene) {
-        if note != nil || loop != nil || circling != nil { clear() }
-        self.scene = scene
-        steps = InkDemoScript.steps(scene)
-        next = 0
-        looks = scene.before
-        front = scene.app
-        let close = InkDemoScript.close(scene, width: width)
-        let round = InkDemoScript.loop(scene, width: width)
-        landing = close.unmap(round.first ?? .zero, width: width)
-        lifted = close.unmap(round.last ?? .zero, width: width)
+        comment = nil
+        stage.marks.show([], markStyle: Self.markStyle(), textStyle: Settings.shared.data.ui.textStyle, drawingOn: [], pulsing: [])
+        field.layer.opacity = 0
+        veil.clear()
+        card.clear()
+        keys.set(chord: [], enter: false, animated: false)
     }
 
     private func refreshed(showing now: CFTimeInterval) {
-        let dt = now - lastFrame
-        lastFrame = now
         let elapsed = now - began
-        let index = Int(elapsed / InkDemoScript.sceneLength)
-        if index != scene.index { start(InkDemoScript.scene(index)) }
-        let time = elapsed - Double(index) * InkDemoScript.sceneLength
-        while next < steps.count, steps[next].at <= time {
-            run(steps[next].beat, at: now)
-            next += 1
+        let loop = Int(elapsed / InkDemoScript.length)
+        if loop != loops {
+            loops = loop
+            Log.write("[ink-demo] loop \(loop)")
         }
-        frame(time, dt: dt)
-        if let circling {
-            var writing = circling.writing
-            let finished = writing.draw(at: now, markStyle: Settings.shared.data.ui.markStyle)
-            self.circling?.writing = writing
-            point(at: writing.hand.position(at: now - circling.began) ?? pointer)
-            if finished { lift(writing.hand.points) }
-        } else {
-            point(at: camera.map(InkDemoScript.pointer(at: time, in: scene, landing: landing, lifted: lifted), width: width))
-        }
-    }
-
-    /// Moves the pointer only when it moved, since each change draws the masthead again.
-    private func point(at place: CGPoint) {
-        if place != pointer { pointer = place }
-    }
-
-    /// The camera, toward the framing the script wants now.
-    private func frame(_ time: TimeInterval, dt: CFTimeInterval) {
-        let target = InkDemoScript.framing(InkDemoScript.shot(at: time, in: scene), in: scene, width: width)
-        guard target != camera else { return }
-        if Settings.shared.reduceMotion {
-            camera = target
-            velocity = (0, 0, 0)
-            cut += 1
-            return
-        }
-        let settling = InkDemoScript.cameraSettling * Settings.shared.motionScale
-        let x = Tween.spring(value: camera.center.x, velocity: velocity.x, target: target.center.x, settling: settling, dt: dt)
-        let y = Tween.spring(value: camera.center.y, velocity: velocity.y, target: target.center.y, settling: settling, dt: dt)
-        let zoom = Tween.spring(value: camera.zoom, velocity: velocity.zoom, target: target.zoom, settling: settling, dt: dt)
-        velocity = (x.velocity, y.velocity, zoom.velocity)
-        let settled = Tween.settled(value: x.value, velocity: x.velocity, target: target.center.x)
-            && Tween.settled(value: y.value, velocity: y.velocity, target: target.center.y)
-            && Tween.settled(value: zoom.value, velocity: zoom.velocity, target: target.zoom)
-        camera = settled ? target : InkDemoScript.Framing(center: CGPoint(x: x.value, y: y.value), zoom: zoom.value)
-    }
-
-    private func run(_ beat: InkDemoScript.Beat, at now: CFTimeInterval) {
-        switch beat {
-        case .chord(let down):
-            chordDown = down
-        case .circle:
-            let pen = stage.pen()
-            let hand = HandStroke(through: InkDemoScript.loop(scene, width: width), duration: InkDemoScript.circling)
-            circling = (StageWriting(pen: pen, hand: hand, began: now, writer: InkHand.Pen(feel: Settings.shared.data.ui.inkHandFeel)), now)
-            focusBegins(round: hand.points)
-        case .lift:
-            if let circling { lift(circling.writing.hand.points) }
-        case .openNote:
-            openNote()
-        case .type(let words):
-            note?.put(words)
-        case .send:
-            returnDown = true
-            note?.send()
-            stage.marks.hang(nil, place: nil)
-            if let loop { show([loop.mark], pulsing: [loop.mark.id]) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in self?.returnDown = false }
-        case .leave:
-            leave()
-        case .moveOn:
-            focusEnds()
-            front = InkDemoScript.part(ofScene: scene.index + 1).app
-            resultArrives(scene)
-        case .change:
-            looks = scene.after
-        }
-    }
-
-    /// The pen lifts with the chord held: the loop becomes the ellipse live ink makes of it, and the
-    /// wait before the note runs.
-    private func lift(_ raw: [CGPoint]) {
-        guard let pen = circling?.writing.pen else { return }
-        circling = nil
-        defer { pen.removeFromSuperlayer() }
-        let ui = Settings.shared.data.ui
-        guard case .ellipse(let frame) = InkStroke(raw, shortestArrow: ui.shortestArrow) else { return }
-        let mark = Mark(geometry: .ellipse(frame))
-        guard let hand = InkHand(raw: raw, mark: mark, feel: ui.inkHandFeel) else { return }
-        loop = (mark, hand)
+        let reduceMotion = Settings.shared.reduceMotion
+        let moment = InkDemoScript.moment(at: elapsed)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        show([mark], drawingOn: [mark.id])
-        pen.isHidden = true
+        picture.show(at: moment.loop, reduceMotion: reduceMotion)
+        movePointer(moment, reduceMotion: reduceMotion)
+        showComment(moment, loop: loop, reduceMotion: reduceMotion)
         CATransaction.commit()
+        keys.set(chord: InkDemoScript.chordKeys(moment, count: keys.chordCount), enter: InkDemoScript.returnDown(moment))
+        if moment.comment == nil, moment.loop >= Self.preparingFrom { prepareNext() }
     }
 
-    /// The note opens from the loop where live ink would hang it, inside the screen when it fits there.
-    private func openNote() {
-        guard let loop, let window = stage.window, let screen = stage.globalFrame else { return }
-        // The screen first, as live ink keeps a note on the screen it is about; the Settings window when it does not fit there.
-        let global = LiveWindows.translated(loop.mark, by: CGVector(dx: screen.minX, dy: screen.minY))
-        let content = StateReport.flipped(window.convertToScreen(window.contentLayoutRect))
-        let rooms = [screen.insetBy(dx: 4, dy: 4), content.insetBy(dx: 8, dy: 8)]
-        guard var place = rooms.lazy.compactMap({
-            LiveAnswerLayout.noteHang(LiveNotePopover.placementSize, for: global, scene: LiveAnswerLayout.Scene(room: $0, ink: [global], text: []))
-        }).first else { return }
-        place.anchor = loop.mark.id
-        let note = LiveNotePopover(at: place, target: .session(Self.session))
-        note.hanging.ignoresPointer = true
-        self.note = note
-        FocusReturn.shared.sessionStarting()
-        stage.marks.hang(note, place: place.offsetBy(dx: -screen.minX, dy: -screen.minY), takingKeys: false)
-        note.reveal()
-    }
+    private var dark: Bool { stage.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
-    /// The ink undraws and the note fades, as they do when the person moves on.
-    private func leave() {
-        let leave = LiveMarksLayer.popoverLeave(.dismissed)
-        note?.fadeAway(after: leave.after, over: leave.fade)
-        note = nil
-        guard let loop else { return }
-        show([loop.mark], finishing: [loop.mark.id: .dismissed])
-        DispatchQueue.main.asyncAfter(deadline: .now() + LiveMarksLayer.finishDuration(.dismissed)) { [weak self] in
-            guard let self, self.loop?.mark.id == loop.mark.id else { return }
-            self.loop = nil
-            self.show([])
+    /// While only the page moves, does one piece a frame of what the first comment would otherwise do
+    /// for the first time in one frame: the field's colours and words, then a pin.
+    private func prepareNext() {
+        if field.prepareNext(dark: dark) || preparations.isEmpty { return }
+        switch preparations.removeFirst() {
+        case .pageBrightness: pageBrightness = picture.brightness
+        case .pinParts:
+            let pin = Self.markStyle().pin, scale = stage.marks.contentsScale
+            DispatchQueue.global(qos: .userInitiated).async { PinTeardrop.readFace(side: pin.side * scale, style: pin) }
+        case .sentPins: card.prepare()
+        case .sentPinsLaid: card.layPrepared()
+        case .sentPinsPictures: card.makePreparedPictures()
+        case .sentPinsDrawn:
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            PinGel.draw(card.drawPrepared())
+            CATransaction.commit()
         }
     }
 
-    private func show(_ marks: [Mark], drawingOn: Set<Mark.ID> = [], pulsing: Set<Mark.ID> = [],
-                      finishing: [Mark.ID: LiveMarksLayer.Finish] = [:]) {
-        let ui = Settings.shared.data.ui
-        stage.marks.show(marks, markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, pulsing: pulsing,
-                         finishing: finishing, hands: loop.map { [$0.mark.id: $0.hand] } ?? [:])
+    /// The keys' gap below the screen.
+    static let keysGap: CGFloat = 4
+
+    /// Puts the person's chord on the keys, centred under the screen.
+    func placeKeys() {
+        keys.place(glyphs: Settings.shared.data.liveInkChordChoice.keys.map(\.glyph), across: InkDemoDesktop.size.width * scale, top: Self.keysGap)
     }
 
-    // MARK: Parts live ink does not have yet
+    private func screen(_ desk: CGPoint) -> CGPoint { CGPoint(x: desk.x * scale, y: desk.y * scale) }
 
-    /// The pen has landed to draw `round`, in the screen's points: what it circles comes into focus.
-    private func focusBegins(round: [CGPoint]) {}
+    /// The browser window's page, in the screen's points.
+    private var page: CGRect { picture.layer.frame }
 
-    /// The pointer moves on, and the focus lifts.
-    private func focusEnds() {}
+    /// The arrow follows the hand, and the pins' light follows the arrow; with Reduce Motion it waits at each comment's place
+    /// instead of travelling.
+    private func movePointer(_ moment: InkDemoScript.Moment, reduceMotion: Bool) {
+        var place = InkDemoScript.pointer(moment)
+        if reduceMotion {
+            place = InkDemoScript.rest
+            if moment.isLive, let index = moment.comment, let times = moment.times, moment.time >= times.keys, moment.time < times.send + 0.3 {
+                place = InkDemoScript.comments[index].place.end
+            }
+        }
+        let tip = screen(place), pixels = stage.window?.backingScaleFactor ?? 2
+        pointer.position = CGPoint(x: ((tip.x - hotSpot.x) * pixels).rounded() / pixels, y: ((tip.y - hotSpot.y) * pixels).rounded() / pixels)
+        pointer.opacity = 1
+        stage.pointerOnStage = tip
+    }
 
-    /// The session's answer to `scene`'s note. The part takes the scene's pick without one meanwhile.
-    private func resultArrives(_ scene: InkDemoScript.Scene) {}
+    /// The pin and its field through one comment, by its times: the press, the area as it is drawn, the
+    /// field and its words, the thinking light once it is sent, and the card, which the pin leaves the window for.
+    private func showComment(_ moment: InkDemoScript.Moment, loop: Int, reduceMotion: Bool) {
+        guard let index = moment.comment, let times = moment.times, moment.isLive, moment.time >= times.click else {
+            if comment != nil { clear() }
+            return
+        }
+        let u = moment.time
+        if comment?.index != index || comment?.loop != loop {
+            clear()
+            comment = (index, loop, UUID(), nil, LivePinPress(at: screen(InkDemoScript.comments[index].place.start)), false)
+        }
+        guard var current = comment else { return }
+        let style = Self.markStyle(), ui = Settings.shared.data.ui
+        // The copy takes the pin's place in the frame the pin goes. With Reduce Motion nothing flies: the pin fades.
+        let leaving = u >= times.takeOff
+        let gone = leaving && (!reduceMotion || u >= times.takeOff + LiveMarksLayer.finishDuration(.dismissed))
+        let tint = current.mark.flatMap { stage.marks.pinTint($0.id) }
+        var appearing = Set<Mark.ID>()
+        if var press = current.press {
+            // With Reduce Motion the area is whole from the click, as the pointer waits at its far corner.
+            let hand = reduceMotion ? InkDemoScript.comments[index].place.end : InkDemoScript.pointer(moment)
+            press.move(to: screen(hand), dragDistance: ui.dragDistance)
+            let released = u >= times.open
+            if let place = released ? press.placed(smallest: ui.smallestRectangle) : press.area {
+                if current.mark == nil { appearing.insert(current.id) }
+                current.mark = Mark(id: current.id, LivePin(number: index + 1, at: place, on: stage.bounds, markStyle: style), markStyle: style)
+            }
+            current.press = released ? nil : press
+        }
+        if let mark = current.mark {
+            if gone, !reduceMotion, !current.finished {
+                // Taken off with no fade, as a sent pin is (`LiveInk.sentPinsTookOff`): its copy shows in this frame.
+                current.finished = true
+                stage.marks.startHandOff(mark.id)
+                stage.marks.endHandOff(mark.id)
+            } else if gone {
+                stage.marks.show([], markStyle: style, textStyle: ui.textStyle, drawingOn: [], pulsing: [])
+            } else if leaving, !current.finished {
+                current.finished = true
+                stage.marks.show([mark], markStyle: style, textStyle: ui.textStyle, drawingOn: [], pulsing: [], finishing: [mark.id: .dismissed])
+            } else if !leaving {
+                stage.marks.show([mark], markStyle: style, textStyle: ui.textStyle, drawingOn: appearing,
+                                 pulsing: u >= times.send && u < times.card ? [mark.id] : [])
+            }
+        }
+        comment = current
+        if let pin = current.mark?.livePin {
+            showVeil(round: pin, id: current.id, written: InkDemoScript.typed(moment) > 0 || u >= times.send)
+        }
+        showField(moment, times: times, index: index, reduceMotion: reduceMotion)
+        PinGel.draw(card.show(index, loop: loop, at: u, times: times, pin: current.mark?.livePin, tint: tint,
+                              page: { [picture] in picture.shownPage }, dark: dark, reduceMotion: reduceMotion))
+    }
+
+    /// Dims the screen round the pin's box as live ink does, until something is `written` in the field.
+    private func showVeil(round pin: LivePin, id: Mark.ID, written: Bool) {
+        if written { return veil.lift(from: id) }
+        veil.show(pin, id: id)
+    }
+
+    private func showField(_ moment: InkDemoScript.Moment, times: InkDemoScript.Times, index: Int, reduceMotion: Bool) {
+        let u = moment.time
+        // The field leaves as the request is stored, as a sent note does (`LiveMarksLayer.popoverLeave`).
+        let leave = reduceMotion ? LiveMarksLayer.doneFade : LiveMarksLayer.doneAway
+        guard u >= times.open, u < times.card + leave, let pin = comment?.mark?.livePin else {
+            field.layer.opacity = 0
+            return
+        }
+        let place = Self.fieldPlace(for: pin, markStyle: Self.markStyle(), page: page)
+        field.place(at: place.frame.origin, edge: place.edge, tip: place.tip)
+        let words = InkDemoScript.comments[index].words
+        let typed = InkDemoScript.typed(moment)
+        // A pin with no area blooms out of its tip as the field opens: the field waits until it is half grown.
+        let opening = times.open + (pin.area == nil ? Settings.shared.motionUI.pinBloomDuration / 2 : 0)
+        let state = InkDemoField.State(words: String(words.prefix(typed)), open: InkDemoScript.clamp((u - opening) / 0.18),
+                                       leaving: InkDemoScript.clamp((u - times.card) / leave),
+                                       settled: InkDemoScript.smooth(times.send, times.send + 0.2, u), thinking: u >= times.send,
+                                       time: u, typing: typed > 0 && typed < words.count)
+        field.show(state, dark: dark, motion: !reduceMotion)
+    }
+
+    /// Where the field hangs from a pin, in the screen's points: its top left, the pin's side it hangs on,
+    /// and how far along its own side its arrow points at the pin.
+    struct FieldPlace {
+        let frame: CGRect
+        let edge: PopoverPlace.Edge
+        let tip: CGFloat
+    }
+
+    /// Where the field hangs from `pin`, as live ink hangs its field (`LiveAnswerLayout.fieldHang`): beside
+    /// the teardrop, right of it first, then left, above and below, on the first side where it stays on
+    /// `page` and off the pin's own area. On each side it is centred on the teardrop, then slid along that
+    /// side onto the page, as AppKit places a popover, on whole points.
+    static func fieldPlace(for pin: LivePin, markStyle: MarkStyle, page: CGRect) -> FieldPlace {
+        let standOff = LiveAnswerLayout.standOff * pinScale
+        let at = pin.square(markStyle.pin).insetBy(dx: -standOff, dy: -standOff)
+        let size = InkDemoField.size, arrow = InkDemoField.arrow, room = page.insetBy(dx: 6, dy: 6)
+        let own = pin.area?.insetBy(dx: -4 * pinScale, dy: -4 * pinScale)
+        let places = [PopoverPlace.Edge.right, .left, .above, .below].map { edge -> FieldPlace in
+            var origin = switch edge {
+            case .right: CGPoint(x: at.maxX + arrow, y: at.midY - size.height / 2)
+            case .left: CGPoint(x: at.minX - arrow - size.width, y: at.midY - size.height / 2)
+            case .above: CGPoint(x: at.midX - size.width / 2, y: at.minY - arrow - size.height)
+            case .below: CGPoint(x: at.midX - size.width / 2, y: at.maxY + arrow)
+            }
+            origin = CGPoint(x: origin.x.rounded(), y: origin.y.rounded())
+            if edge == .right || edge == .left {
+                origin.y = min(max(origin.y, room.minY.rounded(.up)), (room.maxY - size.height).rounded(.down))
+            } else {
+                origin.x = min(max(origin.x, room.minX.rounded(.up)), (room.maxX - size.width).rounded(.down))
+            }
+            return FieldPlace(frame: CGRect(origin: origin, size: size), edge: edge,
+                              tip: edge == .right || edge == .left ? at.midY - origin.y : at.midX - origin.x)
+        }
+        return places.first { room.contains($0.frame) && !(own?.intersects($0.frame) ?? false) } ?? places[0]
+    }
+
+    /// The person's mark style, with every length halved for the small screen.
+    static func markStyle() -> MarkStyle {
+        var style = Settings.shared.data.ui.markStyle
+        let k = pinScale
+        style.strokeWidth *= k
+        style.edgeWidth *= k
+        style.pin.side *= k
+        style.pin.rimWidth *= k
+        style.pin.shadowRadius *= k
+        style.pin.shadowOffset *= k
+        style.pin.gelHandle *= k
+        style.pin.gelHandleCore *= k
+        style.pin.gelHandleRounding *= k
+        style.pin.gelHandleCoreShadowRadius *= k
+        style.pin.gelOutline *= k
+        style.pin.gelOutlineCorner *= k
+        style.pin.gelRing *= k
+        style.pin.gelRingGap *= k
+        style.pin.gelFaceShadowRadius *= k
+        style.pin.offerGap *= k
+        return style
+    }
 }

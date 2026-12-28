@@ -43,6 +43,7 @@ struct LiveInkSetupFooter: View {
     let trusted: Bool
     let screenRecording: Bool
     let pickerQuestion: PickerQuestion.Status
+    let ui: UITweaks
 
     /// The lines' gap under the rows while the label needs no room there.
     private static let gap: CGFloat = 8
@@ -61,7 +62,7 @@ struct LiveInkSetupFooter: View {
     }
 
     var body: some View {
-        let rooms = SetupInkGuide.Rooms(ui: Settings.shared.data.ui, agent: status.namedAgent)
+        let rooms = SetupInkGuide.Rooms(ui: ui, agent: status.namedAgent)
         Section {} footer: {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The Settings window's Live Ink tab: the switch, the one-time offer, Codex's sign-in, the pair to

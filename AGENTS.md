@@ -104,11 +104,12 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   the app may not listen to keys or macOS refuses the tap.
 - Before changing the Annotation Studio (`AnnotationStudio*.swift`), where a live comment is tuned, or a way for a
   comment to finish (`CommentFinish.swift`), read `docs/rules/settings.md`.
-- Before changing the Live Ink tab's masthead (`InkDemo*.swift`), read `docs/rules/ink-demo.md`.
+- Before changing live ink's demo, in the Live Ink tab and on setup's live ink page (`InkDemo*.swift`), read
+  `docs/rules/ink-demo.md`.
 - Before changing live ink's other files (`Ink*`, `SetupInk*.swift`, `Note*.swift`,
   `*Driver.swift`, `Responder*.swift`, `SentPins*.swift`, `JSONLinesProcess.swift`, `CodexIsolation.swift`,
   `CodexRollout.swift`, `CodexSignIn.swift`, `Microphone*.swift`, `*Transcriber.swift`,
-  `HandStroke.swift`, `PointerField*`, `HangingPopover.swift`, `PopoverPlace.swift`,
+  `PointerField*`, `HangingPopover.swift`, `PopoverPlace.swift`,
   `ScreenRecording.swift`, `ScreenSpots.swift`, `ScreenLink.swift`, `ResultCard.swift`,
   `SpokenTurns.swift`, `VoiceCaret.swift`, `AppDelegate+LiveInkOffer.swift`), read `docs/live-ink.md`.
 

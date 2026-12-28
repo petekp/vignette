@@ -171,7 +171,6 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard let model else { return }
-        model.inkPlayer.stop()
         model.applyLiveInkChoice()
         model.callbacks.closed(model)
         self.model = nil
@@ -229,8 +228,6 @@ final class SetupModel: ObservableObject {
     var pickerAnswered: () -> Void = {}
     var done: () -> Void = {}
     let scope: Scope
-    /// The live ink page's demo, kept here so going back to the page shows where it rested.
-    let inkPlayer = SetupInkPlayer()
     let inkGuide = SetupInkGuide()
     /// Where setup is among its pages. Not published: every page is in the window, and SwiftUI would go
     /// over each of them as a slide starts. The window hears it through `turned`.
@@ -275,7 +272,6 @@ final class SetupModel: ObservableObject {
         usesLiveInk = start == .liveInkSetup
         page = pages.contains(start) ? start : pages[0]
         if page == .agents { sawAgents = true }
-        inkPlayer.isUp = page == .liveInk
         changes = callbacks.changes.sink { [weak self] in
             MainActor.assumeIsolated { self?.whenStill { self?.look(includingAgents: true) } }
         }
@@ -352,7 +348,6 @@ final class SetupModel: ObservableObject {
         whenStill { [weak self, callbacks] in
             callbacks.responders.look()
             self?.pointGuide()
-            if self?.page == .liveInk { self?.inkPlayer.letTitleMove() }
         }
     }
 
@@ -385,13 +380,17 @@ final class SetupModel: ObservableObject {
             return done()
         }
         go(by: 1)
-        whenStill { [weak self] in self?.applyLiveInkChoice() }
+        // A frame after the slide: the guide's first pointer starts drawing on as the slide ends, and in its turn
+        // the settings change, which turns live ink on, would hold back the commit that starts it.
+        whenStill { DispatchQueue.main.asyncAfter(deadline: .now() + Self.frame) { [weak self] in self?.applyLiveInkChoice() } }
     }
+
+    private static let frame: TimeInterval = 1.0 / 60
 
     private var liveInkChoice: Bool?
 
     /// Turns live ink on or off as the page's last answer says, if that is still to do. It waits for
-    /// the slide, since every page hears the settings change, and closing setup does it at once.
+    /// the slide, which a turn that long would hold back, and closing setup does it at once.
     func applyLiveInkChoice() {
         guard let use = liveInkChoice else { return }
         liveInkChoice = nil
@@ -454,7 +453,6 @@ final class SetupModel: ObservableObject {
         dropFocus()
         // Back while the page is still sliding out, before that has reset it.
         if target == .shortcut { leftShortcut() }
-        inkPlayer.isUp = target == .liveInk
         DispatchQueue.main.async {
             self.page = target
             if target == .agents { self.sawAgents = true }
@@ -469,7 +467,6 @@ final class SetupModel: ObservableObject {
 struct SetupPage: View {
     let shows: SetupModel.Page
     @ObservedObject var model: SetupModel
-    @ObservedObject private var settings = Settings.shared
 
     init(shows: SetupModel.Page, model: SetupModel) {
         self.shows = shows
@@ -483,8 +480,8 @@ struct SetupPage: View {
     @ViewBuilder private func page(_ page: SetupModel.Page) -> some View {
         switch page {
         case .welcome: welcome
-        case .shortcut: shortcut
-        case .liveInk: LiveInkPage(player: model.inkPlayer, responders: model.callbacks.responders)
+        case .shortcut: SetupShortcutPage(model: model)
+        case .liveInk: LiveInkPage(responders: model.callbacks.responders)
         case .liveInkSetup:
             LiveInkSetupPage(guide: model.inkGuide, trusted: model.seen.trusted, screenRecording: model.seen.screenRecording,
                              pickerQuestion: model.seen.pickerQuestion,
@@ -500,11 +497,11 @@ struct SetupPage: View {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
                 .padding(.top, 44)
                 .accessibilityHidden(true)
-            heading("Welcome to \(Identity.name)",
-                    "Take screenshots with ⌘⇧3, 4 or 5, as before. Vignette keeps the recent ones one shortcut away, ready to draw on.")
-            form {
+            Self.heading("Welcome to \(Identity.name)",
+                         "Take screenshots with ⌘⇧3, 4 or 5, as before. Vignette keeps the recent ones one shortcut away, ready to draw on.")
+            Self.form {
                 if let area = model.seen.protectedArea {
-                    Section { folderRow(area) }
+                    Section { Self.folderRow(area, model: model) }
                 }
                 Section { Toggle("Open at login", isOn: $model.launchAtLogin) }
             }
@@ -513,7 +510,7 @@ struct SetupPage: View {
 
     /// A permission, not a choice of folder: the folder is macOS's, and the row is here only
     /// because macOS protects it. So it says why Vignette needs it.
-    @ViewBuilder private func folderRow(_ area: String) -> some View {
+    @ViewBuilder static func folderRow(_ area: String, model: SetupModel) -> some View {
         let reason = "macOS saves your screenshots there."
         switch model.seen.folder {
         case .ask, .waiting:
@@ -527,59 +524,9 @@ struct SetupPage: View {
         }
     }
 
-    private var shortcut: some View {
-        let spec = HotKeySpec.parse(settings.data.recentHotkey)
-        return VStack(spacing: 14) {
-            KeyPicture(spec: spec, fires: model.fires, motion: settings.motionScale).padding(.top, 60).padding(.bottom, 6)
-            heading(shortcutHeading(spec), ShortcutSetting.caption(doubleTap: settings.data.usesDoubleTap))
-            form {
-                Section {
-                    ShortcutSetting()
-                    status(spec)
-                }
-            }
-        }
-        .whileShown {} stop: { model.leftShortcut() }
-    }
-
-    private func shortcutHeading(_ spec: HotKeySpec?) -> String {
-        spec?.instruction ?? "Press \(settings.data.recentHotkey)"
-    }
-
-    /// One row that changes in place, rather than rows that come and go: the user is watching this
-    /// spot for the answer. Only the symbol takes a colour, so the line never reads as a link.
-    @ViewBuilder private func status(_ spec: HotKeySpec?) -> some View {
-        if settings.data.usesDoubleTap, !model.seen.trusted {
-            // A step to take, not a fault: nothing has gone wrong on a fresh install.
-            PermissionRow(symbol: "lock.fill", title: "Needs Accessibility permission",
-                          reason: SettingsView.accessibilityReason, status: .ask, isDefault: true) { model.callbacks.askAccessibility() }
-        } else if model.seen.folder != .granted {
-            // Nothing can appear until Vignette can read the folder, so that comes before trying the keys.
-            folderRow(model.seen.protectedArea ?? "your screenshots folder")
-        } else if model.seen.saveTarget != "file" {
-            // A capture made now would never reach the folder, so the try below would fail.
-            CaptureTargetRow(target: model.seen.saveTarget, isDefault: true, saveToFolder: model.callbacks.saveToFolder)
-        } else if !model.seen.hasScreenshots {
-            // Ahead of `fired`: with nothing in the folder the shortcut opens nothing, so saying
-            // it worked would be saying so about an empty corner.
-            line("Take a screenshot with ⌘⇧4 first.", symbol: "camera", tint: .accentColor)
-        } else if let said = model.banter.line {
-            SetupBanterLine(line: said, bounce: settings.motionScale > 0 ? model.banter.bounce : 0)
-        } else if model.fires > 0 {
-            // The stack has just come up beside this window, so the line points at it, then asks for
-            // the hold, the half of the shortcut the caption describes and people miss.
-            let hold = spec?.doubleTapKey != nil ? "holding the second tap" : "holding \(spec?.glyphs ?? settings.data.recentHotkey)"
-            line("There they are. Now try \(hold).", symbol: "checkmark.circle.fill", tint: .installed, bounce: model.fires)
-        } else if let key = spec?.doubleTapKey {
-            line("Try it now: tap \(key.label) twice.", symbol: "hand.tap", tint: .accentColor)
-        } else {
-            line("Try it now: press \(spec?.glyphs ?? settings.data.recentHotkey).", symbol: "hand.tap", tint: .accentColor)
-        }
-    }
-
     // MARK: Pieces
 
-    func heading(_ title: String, _ text: String) -> some View {
+    static func heading(_ title: String, _ text: String) -> some View {
         VStack(spacing: 6) {
             Text(title).font(.title).bold()
             Text(text).multilineTextAlignment(.center).foregroundStyle(.secondary)
@@ -587,14 +534,7 @@ struct SetupPage: View {
         }
     }
 
-    func form<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    static func form<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         Form { content() }.formStyle(.grouped).scrollDisabled(true).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func line(_ text: String, symbol: String, tint: Color, bounce: Int = 0) -> some View {
-        Label { Text(text).fixedSize(horizontal: false, vertical: true) } icon: {
-            Image(systemName: symbol).foregroundStyle(tint)
-                .symbolEffect(.bounce, value: settings.motionScale > 0 ? bounce : 0)
-        }
     }
 }

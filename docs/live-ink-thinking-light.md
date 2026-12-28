@@ -14,7 +14,7 @@ Animation turns, so a waiting pin costs the main thread nothing. It fades toward
 number stays as it is. Over light content the sector covers more of the pin and the light is less pale, since a pale
 light on a pin there looks washed out.
 
-Where ink is drawn, as on setup's page, a band of light runs along the ink. It is brightest and
+Where ink is drawn, as in the Live Ink tab's masthead, a band of light runs along the ink. It is brightest and
 widest at its middle and fades towards its ends, in a glow. On gel ink its width is a share of the
 gel's width (`ui.inkGelWidth`). On an arrow it runs from tail to head and rests off the head before the next pass, so it
 points the way the arrow does.

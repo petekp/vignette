@@ -39,7 +39,7 @@ A test launch asks only when the file says `unasked`. Setting the file back to `
 | window up, `introducing` | `windowShouldClose` | unchanged | returns false: a second close during the intro is ignored |
 | window up | `windowShouldClose`, menu bar icon visible | `introducing = true` | returns false; `MenuBarIntro.play` closes the window later |
 | window up | `windowShouldClose`, no icon | closes | `introduceMenuBar` returned false |
-| window up | `windowWillClose` | `model = nil`, `window = nil` next turn | `inkPlayer.stop()`, `applyLiveInkChoice()`, `record` |
+| window up | `windowWillClose` | `model = nil`, `window = nil` next turn | `applyLiveInkChoice()`, `record` |
 | closed | `granted()` or `folderAnswered(_)` from `SetupModel.look` | — | log line only; `comeBack` guards `model != nil` |
 
 `record(_:)`, per close:
@@ -144,35 +144,15 @@ A value type that picks the line the shortcut page's picture says as the person 
 
 - The dwell timer re-checks `saysBye && rowReady()` when it fires, guard at `SetupBanter.swift`. Leaving the page inside 1.2 s moves nothing.
 
-### SetupInkPlayer and SetupInkGuide (implicit)
+### SetupInkGuide (implicit)
 
-Owner: `SetupInk.swift` (demo), `SetupInkGuide.swift` (pointer). Tests: `SetupInkDemoTests.testTheSessionsTurnEndsOnlyAfterTheKeysHaveGrown`, `testTheHandFinishesEachStrokeBeforeTheNextBegins`, `testTheNoteIsSentWithAllItsWords`, `testAHandSlowsWhereTheLineTurns` (the demo's beat order only).
+Owner: `SetupInkGuide.swift`. Tests: none.
 
-The live ink page's scripted demo and the pointer that retires marks. The setup view drives both.
+The pointer on setup's permissions page that points at the next step and retires its old marks.
 
 **States**
 
-- `SetupInkPlayer`: `played`, `next` (index into `SetupInkDemo.steps`), `writing`, `loopPen`, `loop`, `note`, `wait: NoteCardWait`, `stage.isRunning`. It plays once per window; a second `play()` calls `rest()`. `isUp` is true while setup is on the page: the note is a window of its own, so it goes as the page starts to slide out, and none opens after. `stop()` (from `windowWillClose` at `SetupWindow.swift`, and from `leave()`) clears everything and sets `next = steps.count`. `leave()`, once the page has slid out, stops the demo, then writes the title and holds it as drawn, and `letTitleMove()` lets go of it once the page has slid back in.
-- `SetupInkGuide`: `pointing`, `aimedAt`, `agent`, `shown`, `leaving`. `point(at:)` retires old marks with a timer that removes only the ids it captured. `leave()` clears all.
-
-**Transitions**
-
-| State | Event | Next state | Effects |
-|---|---|---|---|
-| not played | `play()` | playing | steps run in order |
-| played | `play()` | — | `rest()` |
-| playing | `isUp = false` | playing | the note goes, and the steps run on without it |
-| playing | `stop()` | `next = steps.count` | all state cleared |
-| playing, played | `leave()` | `next = steps.count`, title held | `stop()`, then `rest()` if the window is still up, so the title is there when the page comes back |
-| title held | `letTitleMove()` | title drifts | the ink clock wakes |
-
-**Invariants**
-
-- Each demo step finishes before the next begins. Checked by: `SetupInkDemoTests.testTheHandFinishesEachStrokeBeforeTheNextBegins`.
-
-**Late and concurrent answers**
-
-- Three deferred closures are each guarded: `openNote`'s `reveal` by `self?.note === note` (`SetupInk.swift`); `done()`'s line-two restore by `self.note == nil`; `done()`'s cleanup by `self.loop?.mark.id == loop.mark.id`, which `stop()` defeats by nil-ing `loop`.
+- `pointing`, `aimedAt`, `agent`, `shown`, `leaving`. `point(at:)` retires old marks with a timer that removes only the ids it captured. `leave()` clears all.
 
 ### MenuBarIntro (implicit)
 

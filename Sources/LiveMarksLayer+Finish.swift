@@ -125,8 +125,9 @@ extension LiveMarksLayer {
         tint.timingFunction = CAMediaTimingFunction(name: .easeOut)
         twin.add(tint, forKey: "tint")
         if check, let top = Self.topCentre(of: mark, textStyle: textStyle, markStyle: markStyle) {
-            let size = Self.checkSize
-            let badge = Self.check(rising: CGPoint(x: top.x, y: top.y + size * 0.8), to: CGPoint(x: top.x, y: top.y - 6 - size / 2),
+            let k = markStyle.pin.side / Self.checkPinSide
+            let size = Self.checkSize * k
+            let badge = Self.check(rising: CGPoint(x: top.x, y: top.y + size * 0.8), to: CGPoint(x: top.x, y: top.y - 6 * k - size / 2),
                                    size: size, markStyle: markStyle, now: now + 0.12 * motion, leaving: now + hold - 0.08 * motion, motion: motion)
             // Under the mark, so it rises from behind it.
             record.previewed.insertSublayer(badge, at: 0)
@@ -272,7 +273,9 @@ extension LiveMarksLayer {
     }
     /// How long an agent's light takes to settle once it has drawn itself on, at full motion.
     static let lightSettle: CFTimeInterval = 0.9
-    /// The done state's green, macOS's system green in light mode, and the check's diameter in pt.
+    /// The done state's green, macOS's system green in light mode, and the check's diameter in pt
+    /// beside a pin of the default size. A pin of another size scales the check with it.
     static let doneColor = SRGB(hex: "#34C759")!
     private static let checkSize: CGFloat = 16
+    private static let checkPinSide = CGFloat(UITweaks().pinSize)
 }

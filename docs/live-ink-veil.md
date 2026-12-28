@@ -83,7 +83,7 @@ live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
 - A box is clear with a margin of 3 pt, for the half of its outline outside its edge, and the dark is whole 11 pt from it.
   Where the edges of two boxes meet, their darkness is multiplied, which rounds the corner between them.
 - `LiveVeilDrawing` draws one veil, in points of the view it is in, and knows nothing of live ink, so the Annotation
-  Studio uses it too.
+  Studio and live ink's demo (`InkDemoVeil`, `docs/rules/ink-demo.md`) use it too.
 - `LiveVeilPicture` cuts the display along each box's edges. Along a band between two edges the darkness does not
   change, so one texel is stretched over it. Where the dark is whole there are flat plates, where the page is clear there
   is nothing, and the rest are tiles that show parts of one small picture. No part is over another.

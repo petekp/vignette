@@ -19,7 +19,9 @@
   Vignette yields its activation to the alert's app and activates it (`bringForward`). It does not
   ask again, which would queue a second alert behind the first. The window learns the grant landed
   by polling (AXIsProcessTrusted announces nothing), comes back to the front then, since System
-  Settings was covering it, and learns the shortcut works from the `.hotKeyFired`
+  Settings was covering it. The poll must stay cheap on the main thread: macOS's Screen Recording
+  answer takes about 9 ms, so `ScreenRecording.granted` returns its last answer and asks again on
+  a background queue. The window learns the shortcut works from the `.hotKeyFired`
   notification, which `registerHotKey`'s `fire` posts: the keys firing is what proves the setup
   worked, since the stack appearing does not on a Mac with no screenshots yet. Each fire turns the
   key picture's ×2 into a check, and the line then asks for the hold, which posts `.hotKeyHeld`.
@@ -59,14 +61,18 @@
   it into a window takes longer than a frame. Core Animation slides the pages and fades the buttons,
   and a page's view stays where it is, since moving it has SwiftUI go over the page again.
   So `onAppear` says nothing about a page: what one starts as it comes in and stops once it is out
-  goes in `whileShown`. A change to `SetupModel` or `Settings` has SwiftUI go over every page, which
+  goes in `whileShown`. A change to `SetupModel` has SwiftUI go over every page, which
   is also longer than a frame: what a page change alone changes is not published, and what a press on
   Continue changes besides waits in `SetupModel.whenStill` until the slide is over. So do the look at
-  the permissions, the live ink guide's first pointer and hiding the page that went. A page sliding in
+  the permissions, the live ink guide's first pointer and hiding the page that went. A page reads
+  each setting it shows through `SetupSetting`, which draws the page again only when that value
+  changes, so a settings change goes over only the pages that show it. A page that reads
+  `Settings.shared` directly does not follow a change while it is open. Live ink's choice
+  waits a frame more: its settings change turns live ink on, and in the guide's turn that
+  would hold back the commit that starts the guide drawing on. A page sliding in
   hears of the pointer once the slide is over, and takes a press just before, since AppKit otherwise
-  has SwiftUI go over the page in the turn that starts the slide. The live ink page's title is
-  written before the page is hidden and held as drawn (`InkMarkLayer.isHeld`) until the page is back
-  in its place, since the ink's first drawings after a rest wait for the GPU.
+  has SwiftUI go over the page in the turn that starts the slide. The live ink page's demo plays
+  while the page is shown and stops once it is put away (`whileShown`).
   The skill page's switches start on, and closing the window installs the ones still on, but
   only for someone who reached that page: closed earlier, `agentSkill` stays `unasked`, and the next
   launch offers the skill in the Settings window instead. The Setup Lab (`SetupLab.swift`,

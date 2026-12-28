@@ -2,112 +2,173 @@ import XCTest
 
 @MainActor
 final class InkDemoScriptTests: XCTestCase {
-    private let width = InkDemoMasthead.screen.width
-    private var scenes: [InkDemoScript.Scene] { (0..<48).map { InkDemoScript.scene($0) } }
-
-    func testEachSceneChangesItsPartAndTheNextStartsFromThatChange() {
-        for (scene, following) in zip(scenes, scenes.dropFirst()) {
-            XCTAssertNotEqual(scene.picked, scene.before[scene.part])
-            XCTAssertEqual(following.before, scene.after)
-        }
+    private let screen = InkDemoMasthead.screen
+    private var scale: CGFloat { screen.width / InkDemoDesktop.size.width }
+    private var page: CGRect {
+        CGRect(x: InkDemoSky.page.minX * scale, y: InkDemoSky.page.minY * scale, width: InkDemoSky.page.width * scale, height: InkDemoSky.page.height * scale)
     }
 
-    func testTheScenesAlternateBetweenTheTwoApps() {
-        for (scene, following) in zip(scenes, scenes.dropFirst()) {
-            XCTAssertNotEqual(scene.app, following.app)
+    func testEachCommentRunsInOrderAndTheNextStartsAfterTheLastEnds() {
+        var end: TimeInterval = 0
+        for (comment, start) in zip(InkDemoScript.comments, InkDemoScript.starts) {
+            let t = comment.times
+            XCTAssertGreaterThanOrEqual(start, end)
+            XCTAssertLessThan(t.keys, t.click)
+            XCTAssertLessThanOrEqual(t.click, t.open)
+            XCTAssertLessThan(t.open, t.release)
+            XCTAssertLessThan(t.release, t.typing)
+            XCTAssertLessThan(t.typing, t.typed)
+            XCTAssertLessThan(t.typed, t.send)
+            XCTAssertLessThan(t.send, t.card)
+            XCTAssertLessThan(t.card, t.takeOff)
+            XCTAssertLessThan(t.takeOff, t.lands)
+            XCTAssertLessThan(t.lands, t.change)
+            XCTAssertLessThan(t.change + t.changing, t.done)
+            XCTAssertLessThan(t.done, t.cardLeaves)
+            XCTAssertLessThan(t.cardLeaves, t.end)
+            end = start + t.end
         }
+        XCTAssertLessThan(end, InkDemoScript.length)
     }
 
-    func testTheNoteOpensAfterTheHoldWithTheChordHeldFromThePenLandingUntilThen() throws {
-        for scene in scenes.prefix(8) {
-            let steps = InkDemoScript.steps(scene)
-            XCTAssertEqual(steps, steps.sorted { $0.at < $1.at })
-            XCTAssertLessThan(try XCTUnwrap(steps.last).at, InkDemoScript.sceneLength)
-            var chordDown = false
-            var lifted: TimeInterval?
-            var typed = ""
-            for step in steps {
-                switch step.beat {
-                case .chord(let down): chordDown = down
-                case .circle: XCTAssertTrue(chordDown)
-                case .lift:
-                    XCTAssertTrue(chordDown)
-                    lifted = step.at
-                case .openNote:
-                    XCTAssertTrue(chordDown)
-                    XCTAssertEqual(step.at - (try XCTUnwrap(lifted)), InkDemoScript.holding, accuracy: 0.001)
-                case .type(let words): typed = words
-                case .send:
-                    XCTAssertFalse(chordDown)
-                    XCTAssertEqual(typed, scene.note)
-                default: break
-                }
+    func testTheKeysAreHeldFromBeforeTheClickUntilAfterTheFieldOpens() {
+        for (comment, start) in zip(InkDemoScript.comments, InkDemoScript.starts) {
+            let t = comment.times
+            XCTAssertFalse(InkDemoScript.chordDown(InkDemoScript.moment(at: start + t.keys - 0.01)))
+            for u in [t.keys + 0.01, t.click, t.open, t.release - 0.01] {
+                XCTAssertTrue(InkDemoScript.chordDown(InkDemoScript.moment(at: start + u)))
             }
+            XCTAssertFalse(InkDemoScript.chordDown(InkDemoScript.moment(at: start + t.release + 0.01)))
+            XCTAssertTrue(InkDemoScript.returnDown(InkDemoScript.moment(at: start + t.send - 0.05)))
         }
     }
 
-    func testTheCameraHasSettledInCloseBeforeThePenLandsAndStaysUntilTheInkHasGone() throws {
-        XCTAssertLessThanOrEqual(InkDemoScript.closeFrom + InkDemoScript.cameraSettling, InkDemoScript.circleAt)
-        for scene in scenes.prefix(4) {
-            let leave = try XCTUnwrap(InkDemoScript.steps(scene).first { $0.beat == .leave }).at
-            XCTAssertEqual(InkDemoScript.shot(at: 0, in: scene), .wide)
-            for time in stride(from: InkDemoScript.closeFrom, through: leave + InkDemoScript.moveOnAfterLeave - 0.01, by: 0.05) {
-                XCTAssertEqual(InkDemoScript.shot(at: time, in: scene), .close)
-            }
-            XCTAssertEqual(InkDemoScript.shot(at: InkDemoScript.sceneLength - 0.01, in: scene), .wide)
+    func testThePointerPressesWhereEachCommentIsAndRestsBetween() {
+        for (comment, start) in zip(InkDemoScript.comments, InkDemoScript.starts) {
+            let t = comment.times
+            assertNear(InkDemoScript.pointer(InkDemoScript.moment(at: start + t.click)), comment.place.start)
+            assertNear(InkDemoScript.pointer(InkDemoScript.moment(at: start + t.open)), comment.place.end)
+            assertNear(InkDemoScript.pointer(InkDemoScript.moment(at: start + t.send)), comment.place.end)
+            assertNear(InkDemoScript.pointer(InkDemoScript.moment(at: start + t.end - 0.01)), InkDemoScript.rest)
+        }
+        assertNear(InkDemoScript.pointer(InkDemoScript.moment(at: 0)), InkDemoScript.rest)
+    }
+
+    func testTheWordsAreTypedInFullBeforeReturn() {
+        for (comment, start) in zip(InkDemoScript.comments, InkDemoScript.starts) {
+            let t = comment.times
+            XCTAssertEqual(InkDemoScript.typed(InkDemoScript.moment(at: start + t.typing - 0.01)), 0)
+            XCTAssertEqual(InkDemoScript.typed(InkDemoScript.moment(at: start + t.send)), comment.words.count)
         }
     }
 
-    func testThePointerNeverJumpsBetweenScenesOrIntoAndOutOfTheLoop() {
-        for (scene, following) in zip(scenes.prefix(8), scenes.dropFirst()) {
-            let (landing, lifted) = ends(scene)
-            let (nextLanding, nextLifted) = ends(following)
-            let leaving = InkDemoScript.pointer(at: InkDemoScript.sceneLength, in: scene, landing: landing, lifted: lifted)
-            let arriving = InkDemoScript.pointer(at: 0, in: following, landing: nextLanding, lifted: nextLifted)
-            XCTAssertEqual(leaving.x, arriving.x, accuracy: 0.5)
-            XCTAssertEqual(leaving.y, arriving.y, accuracy: 0.5)
-            let atLanding = InkDemoScript.pointer(at: InkDemoScript.chordAt, in: scene, landing: landing, lifted: lifted)
-            XCTAssertEqual(atLanding.x, landing.x, accuracy: 0.5)
-            XCTAssertEqual(atLanding.y, landing.y, accuracy: 0.5)
+    func testEachFieldHangsInsideThePageBesideItsPinAndOffTheWhale() {
+        let style = InkDemoPlayer.markStyle()
+        let bounds = CGRect(origin: .zero, size: screen.size)
+        let sky = InkDemoSky.shared
+        let whale = sky.fullTail.solid.indices.filter { sky.fullTail.solid[$0] != 0 || sky.sketch[$0] != 0 }.map { q in
+            let point = sky.desk(q % sky.width, q / sky.width)
+            return CGPoint(x: point.x * scale, y: point.y * scale)
+        }
+        for comment in InkDemoScript.comments {
+            let start = comment.place.start, end = comment.place.end
+            let place: Pin.Place = comment.place.isArea
+                ? .area(CGRect(x: start.x * scale, y: start.y * scale, width: (end.x - start.x) * scale, height: (end.y - start.y) * scale),
+                        tip: Pin.Corner(from: start, to: end))
+                : .point(CGPoint(x: start.x * scale, y: start.y * scale))
+            let pin = LivePin(number: 1, at: place, on: bounds, markStyle: style)
+            let field = InkDemoPlayer.fieldPlace(for: pin, markStyle: style, page: page).frame
+            XCTAssertTrue(page.insetBy(dx: 4, dy: 4).contains(field), "\(comment.words) at \(field)")
+            XCTAssertFalse(field.intersects(pin.frame(style.pin)), comment.words)
+            XCTAssertFalse(whale.contains { field.contains($0) }, "\(comment.words) covers the whale at \(field)")
+            XCTAssertEqual(field.minX, field.minX.rounded())
+            XCTAssertEqual(field.minY, field.minY.rounded())
         }
     }
 
-    func testTheLoopIsOnTheScreenAndLiesRoundItsPart() {
-        let screen = CGRect(x: 0, y: 0, width: width, height: InkDemoMasthead.screen.height)
-        for scene in scenes.prefix(4) {
-            let loop = InkDemoScript.loop(scene, width: width)
-            let bounds = loop.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
-            let part = InkDemoScript.close(scene, width: width).map(InkDemoDesktop.frame(of: scene.part), width: width)
-            XCTAssertTrue(screen.contains(bounds), "\(scene.part)")
-            XCTAssertTrue(bounds.insetBy(dx: -1, dy: -1).contains(part), "\(scene.part)")
+    func testEachPinIsStillOnTheCardBeforeItsDrawingChanges() {
+        let style = InkDemoPlayer.markStyle(), ui = UITweaks()
+        let bounds = CGRect(origin: .zero, size: screen.size)
+        for comment in InkDemoScript.comments {
+            let start = comment.place.start, end = comment.place.end
+            let place: Pin.Place = comment.place.isArea
+                ? .area(CGRect(x: start.x * scale, y: start.y * scale, width: (end.x - start.x) * scale, height: (end.y - start.y) * scale),
+                        tip: Pin.Corner(from: start, to: end))
+                : .point(CGPoint(x: start.x * scale, y: start.y * scale))
+            let pin = LivePin(number: 1, at: place, on: bounds, markStyle: style)
+            let tint = PinGel.Tint.pin(.person, resolved: false, over: pin.frame(style.pin), backdrop: nil, markStyle: style)
+            let flight = InkDemoCard.flight(from: pin, tint: tint, style: style, on: screen.size, ui: ui)
+            XCTAssertLessThanOrEqual(flight.length, InkDemoScript.flying, comment.words)
         }
     }
 
-    func testTheCameraMovesInOnEveryPart() {
-        for scene in scenes.prefix(4) {
-            XCTAssertGreaterThanOrEqual(InkDemoScript.close(scene, width: width).zoom, InkDemoScript.zooms.lowerBound, "\(scene.part)")
+    func testTheVeilDimsTheScreenButItsMenuBarAndTheBoxUntilItLifts() throws {
+        let style = InkDemoPlayer.markStyle(), bounds = CGRect(origin: .zero, size: screen.size)
+        let menuBar = InkDemoDesktop.menuBarHeight * scale
+        let veil = InkDemoVeil()
+        veil.place(size: bounds.size, corner: InkDemoMasthead.cornerRadius, menuBar: menuBar)
+        let picture = try RenderedLayer(size: bounds.size)
+        picture.root.isGeometryFlipped = true
+        picture.root.addSublayer(veil.layer)
+        let id = UUID()
+        let box = CGRect(x: 100, y: 90, width: 80, height: 50)
+        let pin = LivePin(number: 1, at: .area(box, tip: .bottomRight), on: bounds, markStyle: style)
+        veil.show(pin, id: id)
+        CATransaction.flush()
+        let width = Int(bounds.width), height = Int(bounds.height)
+        func green(_ greens: [UInt8], _ x: CGFloat, _ y: CGFloat) -> UInt8 { greens[Int(y) * width + Int(x)] }
+        let dimmed = try picture.greens(at: CACurrentMediaTime() + 2)
+        let strength = Settings.shared.data.ui.liveInkVeilDark
+        XCTAssertEqual(Double(green(dimmed, bounds.maxX - 20, bounds.maxY - 20)), 255 - (255 - 6) * strength, accuracy: 2)
+        XCTAssertEqual(green(dimmed, bounds.maxX - 20, menuBar / 2), 255, "the menu bar")
+        for corner in [CGPoint(x: 0, y: height - 1), CGPoint(x: width - 1, y: height - 1)] {
+            XCTAssertEqual(green(dimmed, corner.x, corner.y), 255, "past the screen's rounded corner at \(corner)")
+        }
+        for point in [CGPoint(x: box.midX, y: box.midY), CGPoint(x: box.minX + 1, y: box.minY + 1), CGPoint(x: box.maxX - 1, y: box.maxY - 1)] {
+            XCTAssertEqual(green(dimmed, point.x, point.y), 255, "\(point)")
+        }
+        veil.lift(from: id)
+        veil.show(pin, id: id)
+        CATransaction.flush()
+        XCTAssertEqual(try picture.greens(at: CACurrentMediaTime() + 2).min(), 255, "the veil stays away from the pin it lifted from")
+    }
+
+    func testAPinOnAPointGetsNoVeil() throws {
+        let style = InkDemoPlayer.markStyle(), bounds = CGRect(origin: .zero, size: screen.size)
+        let veil = InkDemoVeil()
+        veil.place(size: bounds.size, corner: InkDemoMasthead.cornerRadius, menuBar: InkDemoDesktop.menuBarHeight * scale)
+        let picture = try RenderedLayer(size: bounds.size)
+        picture.root.isGeometryFlipped = true
+        picture.root.addSublayer(veil.layer)
+        veil.show(LivePin(number: 1, at: .point(CGPoint(x: 120, y: 140)), on: bounds, markStyle: style), id: UUID())
+        CATransaction.flush()
+        XCTAssertEqual(try picture.greens(at: CACurrentMediaTime() + 2).min(), 255)
+    }
+
+    func testThePictureStepsTwelveTimesASecond() {
+        XCTAssertEqual(InkDemoScript.pictureTime(1.0 / 12 - 0.001), 0)
+        XCTAssertEqual(InkDemoScript.pictureTime(1.0 / 12), 1.0 / 12, accuracy: 1e-9)
+        XCTAssertEqual(InkDemoPicture.step(at: InkDemoScript.length - 0.001), InkDemoPicture.steps - 1)
+    }
+
+    func testTheLoopEndsOnTheSkyItStartsWith() {
+        let sky = InkDemoSky.shared
+        let last = InkDemoScript.length - 1 / InkDemoScript.pictureRate
+        XCTAssertEqual(sky.cells(at: last, reduceMotion: false), sky.cells(at: 0, reduceMotion: false))
+        XCTAssertEqual(sky.cells(at: last, reduceMotion: true), sky.cells(at: 0, reduceMotion: true))
+    }
+
+    func testEachChangeLeavesTheSkyDifferentFromBeforeIt() {
+        let sky = InkDemoSky.shared
+        for (comment, start) in zip(InkDemoScript.comments, InkDemoScript.starts) {
+            let t = comment.times
+            let before = sky.cells(at: start + t.change, reduceMotion: true)
+            let after = sky.cells(at: start + t.change + t.changing, reduceMotion: true)
+            XCTAssertNotEqual(before, after, comment.words)
         }
     }
 
-    func testLiveInkReadsEveryLoopAsACircle() {
-        for scene in scenes.prefix(4) {
-            guard case .ellipse = InkStroke(InkDemoScript.loop(scene, width: width), shortestArrow: UITweaks().shortestArrow) else {
-                return XCTFail("\(scene.part)")
-            }
-        }
-    }
-
-    func testAFramingFindsTheDesktopPointItShows() {
-        let framing = InkDemoScript.Framing(center: CGPoint(x: 410, y: 300), zoom: 1.7)
-        let point = CGPoint(x: 377, y: 512)
-        let back = framing.unmap(framing.map(point, width: width), width: width)
-        XCTAssertEqual(back.x, point.x, accuracy: 0.001)
-        XCTAssertEqual(back.y, point.y, accuracy: 0.001)
-    }
-
-    private func ends(_ scene: InkDemoScript.Scene) -> (CGPoint, CGPoint) {
-        let close = InkDemoScript.close(scene, width: width)
-        let loop = InkDemoScript.loop(scene, width: width)
-        return (close.unmap(loop.first ?? .zero, width: width), close.unmap(loop.last ?? .zero, width: width))
+    private func assertNear(_ a: CGPoint, _ b: CGPoint, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertLessThan(hypot(a.x - b.x, a.y - b.y), 1, "\(a) is not \(b)", file: file, line: line)
     }
 }

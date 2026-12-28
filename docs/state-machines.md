@@ -126,7 +126,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | SetupWindowController | `SetupWindowController` | [setup](state-machines/setup.md) |
 | SetupModel | `SetupModel` | [setup](state-machines/setup.md) |
 | SetupBanter | `SetupBanter` | [setup](state-machines/setup.md) |
-| SetupInkPlayer and SetupInkGuide | `SetupInkPlayer`, `SetupInkGuide` | [setup](state-machines/setup.md) |
+| SetupInkGuide | `SetupInkGuide` | [setup](state-machines/setup.md) |
 | MenuBarIntro | `MenuBarIntro` | [setup](state-machines/setup.md) |
 | Accessibility.request | `Accessibility` | [setup](state-machines/setup.md) |
 | ShortcutRecorderView | `ShortcutRecorderView` | [setup](state-machines/setup.md) |
