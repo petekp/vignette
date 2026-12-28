@@ -128,6 +128,7 @@ final class ModifierChord {
 
     /// Runs once the app is trusted for Accessibility, which the tap needs too.
     private func install() -> [Any?] {
+        tap = nil
         let heard: (NSEvent) -> Void = { [weak self] in self?.heard($0) }
         guard CGPreflightListenEventAccess() else {
             Log.write("[\(tag)] \(name): no access to listen to keys; event monitors hear the chord")

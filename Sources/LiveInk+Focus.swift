@@ -119,7 +119,7 @@ extension LiveInk {
         guard let run = focusRun else { return }
         focusRun = nil
         run.timer?.invalidate()
-        run.watch.forEach(NSEvent.removeMonitor)
+        run.watch.forEach(GlobalEvents.shared.remove)
         if run.stops.indices.contains(run.index) { dropFocus(run.stops[run.index]) }
         let all = Set(windows.marks.filter { $0.window == run.window }.map(\.mark.id))
         windows.light(all, among: all)
@@ -158,7 +158,7 @@ extension LiveInk {
         guard var run = focusRun, run.watch.isEmpty else { return }
         let heard: (NSEvent) -> Void = { [weak self] event in MainActor.assumeIsolated { self?.focusHeard(event) } }
         let kinds: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .mouseMoved]
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: kinds, handler: heard) { run.watch.append(global) }
+        run.watch.append(GlobalEvents.shared.add(matching: kinds, handler: heard))
         if let local = NSEvent.addLocalMonitorForEvents(matching: kinds, handler: { heard($0); return $0 }) { run.watch.append(local) }
         focusRun = run
     }

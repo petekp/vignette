@@ -32,6 +32,8 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before changing `Settings*.swift`, `UITweaks*.swift`, `TweakCatalog*.swift`,
   `AppleScreencapture.swift`, `DebugPanel.swift` or `ThisMac.swift`, or adding a number a person
   might tune, read `docs/rules/settings.md`.
+- Before changing `GlobalEvents.swift` or `KeyMonitors.swift`, or listening to presses, keys or pointer moves in other
+  apps, read `docs/rules/global-events.md`.
 - Before changing the shortcut, the watcher or a screenshot's file (`HotKey*.swift`,
   `ModifierTap.swift`, `KeyMonitors.swift`, `CaptureOrigin.swift`, `ScreenshotWatcher*.swift`,
   `ScreenshotKey.swift`, `Screenshot.swift`, `FolderWrites*.swift`), or how a recording or an

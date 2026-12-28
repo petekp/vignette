@@ -172,9 +172,9 @@ final class CaptureOrigin {
     static let pollSeconds: TimeInterval = 15
 
     init() {
-        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: { [weak self] event in
+        monitors.append(GlobalEvents.shared.add(matching: .flagsChanged) { [weak self] event in
             MainActor.assumeIsolated { self?.flagsChanged(event) }
-        }) { monitors.append(monitor) }
+        })
         if let monitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged, handler: { [weak self] event in
             self?.flagsChanged(event)
             return event

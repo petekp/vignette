@@ -1,0 +1,21 @@
+# Global events
+
+- `GlobalEvents` is the only code that calls `NSEvent.addGlobalMonitorForEvents`. Everything else that listens to
+  other apps asks `GlobalEvents.shared.add`, and ends it with `GlobalEvents.shared.remove`, never with
+  `NSEvent.removeMonitor`. Event taps are not monitors and stay with their owners.
+- After some orders of adding and removing global monitors, macOS gives the app no more global events until it is
+  started again: no press outside, no double tap. New monitors for the same events hear nothing either. It was
+  measured in VMs on macOS 15.7 and 27.3, where Vignette met it after one to three live comments. A program with
+  AppKit alone shows it on 27.3: two monitors, for left press with key and for left press with right press, added, and
+  removed in that order, three times. Removed in the reverse order, they do no harm. With nothing else on, only pairs
+  that share an event did it. One pair that shares none did it beside two other monitors that shared events with the
+  first.
+- So `GlobalEvents` holds two monitors that share no event, and takes the old one away before it adds the new. The one
+  for presses, releases and modifier keys is always on: a lost release would leave a key or a button held. The other
+  hears whatever else is wanted now, and is made again when that changes. Pointer moves are not in the first, since
+  hearing every move in every app took about 5 % of a core with nothing of Vignette on the screen.
+- `KeyMonitors.remakeAll()` makes both monitors and the live ink chord's event tap again. It runs when Accessibility
+  is granted while something waits for it, and each new `KeyMonitors` makes both monitors again. Nothing calls it yet
+  when Accessibility is taken away and given back, and whether it helps then is not measured. The other taps are made
+  for one hold, one veil or one opening of the editor. Whether it brings back an app that macOS has already stopped
+  giving events is not measured.

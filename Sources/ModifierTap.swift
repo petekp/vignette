@@ -51,7 +51,7 @@ final class ModifierTap {
     private func install() -> [Any?] {
         let reset: (NSEvent) -> Void = { [weak self] _ in self?.count = 0; self?.holdTimer?.invalidate() }
         return KeyMonitors.flagsChanged { [weak self] in self?.flagsChanged($0) } + [
-            NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown], handler: reset),
+            GlobalEvents.shared.add(matching: [.keyDown, .leftMouseDown], handler: reset),
             NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { reset($0); return $0 },
         ]
     }
