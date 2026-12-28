@@ -30,7 +30,6 @@ final class LiveInkOverlay: NSPanel {
 
     private let canvas: Canvas
     private var takesInk = false
-    private var holdsField = false
     private var notice: LiveNotice?
     private var keptAboveMenus = false
 
@@ -59,7 +58,6 @@ final class LiveInkOverlay: NSPanel {
     func fit(to screen: NSScreen) {
         setFrame(screen.frame, display: false)
         canvas.fit(origin: CGPoint(x: screen.frame.minX, y: StateReport.primaryHeight - screen.frame.maxY))
-        canvas.field.place(on: screen)
     }
 
     /// The screen it covers, in global top-left points, the marks' coordinates.
@@ -68,16 +66,15 @@ final class LiveInkOverlay: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    /// Closes the overlay once `fade` has passed and the pointer field and the notice have faded out, so
-    /// none is cut short. Ordering it out instead would lose its Space: ordered in again, it comes up on
+    /// Closes the overlay once `fade` has passed and the notice has faded out, so
+    /// neither is cut short. Ordering it out instead would lose its Space: ordered in again, it comes up on
     /// the active one.
     func close(after fade: TimeInterval) {
         let noticeUp = notice?.superview != nil
         notice?.hide()
         let fade = max(fade, noticeUp ? LiveNotice.fade : 0)
-        let closeWhenHidden = { [weak self] in self?.canvas.field.whenHidden { [weak self] in self?.close() } }
-        guard fade > 0 else { closeWhenHidden(); return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + fade) { closeWhenHidden() }
+        guard fade > 0 else { close(); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + fade) { [weak self] in self?.close() }
     }
 
     /// Whether this screen takes presses. Once `ignoresMouseEvents` has been set, the window
@@ -104,17 +101,6 @@ final class LiveInkOverlay: NSPanel {
         notice = view
     }
 
-    func hearVoice(_ levels: [Float]) { canvas.field.hear(levels) }
-
-    /// Holds the pointer field up in `ui`'s settings, or lets it go. Held, it raises the overlay to the
-    /// inking level without taking presses.
-    func holdField(_ on: Bool, ui: UITweaks) {
-        holdsField = on
-        raise()
-        canvas.field.apply(ui)
-        canvas.field.show(on)
-    }
-
     /// Keeps it at the inking level once inking has stopped, passing every press through, so a pin placed
     /// over a menu stays above the menu until it has closed.
     func keepAboveMenus(_ on: Bool) {
@@ -130,16 +116,11 @@ final class LiveInkOverlay: NSPanel {
 
     private func raise() {
         // Lower, a pin still drawn here would be behind Vignette's floating windows, which it can be placed on.
-        let isRaised = takesInk || holdsField || keptAboveMenus || marks.isHandingOff
+        let isRaised = takesInk || keptAboveMenus || marks.isHandingOff
         let drops = !isRaised && level != Self.restingLevel
         level = isRaised ? .screenSaver : Self.restingLevel
         // A window whose level drops lands behind the others there, and so behind the veil (`LiveVeilPanel`).
         if drops, isVisible, isOnActiveSpace { orderFrontRegardless() }
-    }
-
-    override func close() {
-        canvas.field.tearDown()
-        super.close()
     }
 
     func preview(_ picked: Mark.ID?) { canvas.marksLayer.preview(picked) }

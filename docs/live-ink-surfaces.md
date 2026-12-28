@@ -62,7 +62,7 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   presses`. A press that reaches an overlay while the tap is on is one the tap missed, and it logs
   `[live-ink] error a press reached the overlay while the tap is on`.
   The session's button state, which `NSEvent.pressedMouseButtons` reads, never counts a press the
-  tap dropped. So the missed release (`watchRelease`) and the pointer field read the hardware's
+  tap dropped. So the missed release (`watchRelease`) reads the hardware's
   state instead (`LiveInkTap.isButtonDown`).
 - A window over every app's windows is one above the status bar's level that does not cover its
   screen (`LiveMenus.windowsOverApps`, `LivePacket.menuBarLevel`). Menus, context menus and Control Center's
@@ -106,7 +106,7 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   Pins that stay on the screen when their window closes have no copy to wait under, so they are drawn at once.
   Six refreshes later, one commit shows the overlay's and the next takes the surface's away. The order means a
   frame that falls between the two shows the pin twice, with its outline's edges up to a quarter
-  stronger, rather than not at all. The surface's drawing goes under the pointer field at the release,
+  stronger, rather than not at all. The surface's drawing goes under its other marks at the release,
   where the overlay is, so the two look the same when they change places. The surface stays at the inking
   level until then, since a window of Vignette's own can be above its resting level.
   The mark itself is on the window from the release on, so a click, the comment field, VoiceOver and `[state]`

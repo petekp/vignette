@@ -19,10 +19,11 @@ final class LiveInk {
     let ownMenus = LiveMenus.Own()
     /// The look at the windows over every app's made as the hold started, or at its last press.
     var menuLook: LiveMenus.Look?
-    /// Runs out the pointer field's delay after the chord goes down.
-    var fieldTimer: Timer?
-    /// The chord shows the pointer field on the surfaces taking ink: its delay passed, or a press came.
-    var chordShowsField = false
+    /// Runs out the Comment cursor's delay after the chord goes down.
+    var cursorTimer: Timer?
+    /// The chord makes the pointer the Comment cursor: its delay passed, or a press came.
+    var chordShowsCursor = false
+    let cursor = LiveInkCursor()
     /// Runs while a press outlives the chord, until the button is up: inking ends then.
     var releaseWatch: Timer?
     /// Takes the pointer's events while inking, so no app hears them (`LiveInkTap`).
@@ -257,19 +258,6 @@ final class LiveInk {
         }
     }
 
-    /// Reads `points`, in global top-left points, as a press, its drags and its release on the active Space,
-    /// as the debug command does, whether the stack or the annotator is up or not.
-    @discardableResult
-    func take(_ points: [CGPoint]) -> Outcome {
-        guard let first = points.first else { return .nothing }
-        _ = activeSurfaces()
-        pressed(at: first)
-        points.dropFirst().forEach(dragged(to:))
-        let outcome = released()
-        closeEmpty(fade: LiveMarksLayer.removalFade)
-        return outcome
-    }
-
     /// Takes every mark off the screen, and says how many there were.
     @discardableResult
     func clear() -> Int {
@@ -286,11 +274,11 @@ final class LiveInk {
         return count
     }
 
-    /// The marks and the pointer field drawn again in the current settings.
+    /// The marks and the Comment cursor drawn again in the current settings.
     func applyTweaks() {
         windows.restyle()
         showMarks()
-        holdField()
+        if cursor.isHeld { holdCursor() }
     }
 
     // MARK: Marks

@@ -25,9 +25,6 @@ THE_ONE_PLACE = "ScreenLink.swift"
 DISPLAY_LINK = re.compile(r"\bdisplayLink\s*\(\s*target\s*:")
 
 ALLOWED = {
-    "PointerField.swift":
-        "draws over one screen and steps at that screen's refresh; LiveInkOverlay.fit(to:) places it "
-        "again, with a new link, whenever the screens change",
     "WindowRemoval.swift":
         "counts refreshes of the display that shows the window's replacement, so the window goes only "
         "once that display has drawn it; if that display is unplugged within those three refreshes, "

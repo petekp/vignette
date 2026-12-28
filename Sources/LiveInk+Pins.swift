@@ -33,7 +33,7 @@ extension LiveInk {
         // The release of the press before never came.
         if press != nil { released() }
         menuLook = LiveMenus.Look()
-        showFieldForChord()
+        showCursorForChord()
         if note?.pressList(at: point) == true {
             holdUsesNote = true
             return
@@ -73,6 +73,19 @@ extension LiveInk {
             ? placePin(press.id, at: press.press.placed(smallest: Settings.shared.data.ui.smallestRectangle))
             : click(at: press.press.start)
         Log.write("[live-ink] \(outcome.description) marks=\(marks.count)")
+        return outcome
+    }
+
+    /// Reads `points`, in global top-left points, as a press, its drags and its release on the active Space,
+    /// as the debug command does, whether the stack or the annotator is up or not.
+    @discardableResult
+    func take(_ points: [CGPoint]) -> Outcome {
+        guard let first = points.first else { return .nothing }
+        _ = activeSurfaces()
+        pressed(at: first)
+        points.dropFirst().forEach(dragged(to:))
+        let outcome = released()
+        closeEmpty(fade: LiveMarksLayer.removalFade)
         return outcome
     }
 

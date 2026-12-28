@@ -9,7 +9,6 @@ and ends, typing over it, and what the agent gets.
 | Opening the note while the chord is held | `LiveInk+Listening.swift` (`showHeard`, `listen(into:)`) |
 | Which pin each word goes to | `SpokenTurns.swift` |
 | The note by the pointer, before any pin | `LiveInk+Note.swift` (`showNoteOnTheVoice`, `noteMayMove`), `LiveNotePopover+Place.swift` (`pointerPlace`) |
-| The pointer field's light following the voice | `PointerFieldMotion.swift` (`hear`, `voice`), `PointerField.swift` (`ringVoice`) |
 | The note's side: starting, words, levels, the end | `LiveNotePopover+Voice.swift` |
 | The waveform, the letters and the levels, as pure values | `VoiceCaret.swift` (`VoiceCaret`, `HeardLetters`, `VoiceLevels`) |
 | Drawing them in the note | `LiveNoteVoice.swift` (`NoteVoice`, `VoiceCaretView`, `NoteWordsLayout`) |
@@ -18,10 +17,6 @@ and ends, typing over it, and what the agent gets.
 | Tests | `Tests/VoiceCaretTests.swift`, `Tests/LiveInkTests+Voice.swift`, `Tests/SpokenTurnsTests.swift`, `Tests/LiveInkListeningTests.swift`, `Tests/LiveInkQuickHoldsTests.swift`, `Tests/LiveInkReturnForWordsTests.swift` |
 
 ## Opening while the chord is held
-
-From the moment live ink listens, the pointer field's light follows the voice: the lamp grows
-brighter and wider with the input's level, by `ui.liveInkLampVoice` (0.8), and settles over about
-0.45 s once the sound stops.
 
 The first word heard opens the note without the keys, `ui.liveInkNoteClearance` (40 pt) from the
 pointer, to its right where it fits, then its left, below or above. The chord alone opens nothing,

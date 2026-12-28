@@ -6,16 +6,16 @@ This file continues [Live ink: the hand: the chord and inking](live-ink-inking.m
 
 Owner: `LiveInk.swift` (`activeSurfaces`); `LiveInk+Screens.swift` (`closeEmpty`, `screensChanged`); `LiveInkOverlay.swift`. Tests: none.
 
-One overlay window per screen per Space holds the marks and the pointer field. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks, unless they take presses, hold the note or still draw a pin on its way to its window (`isHandingOff`).
+One overlay window per screen per Space holds the marks. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks, unless they take presses, hold the note or still draw a pin on its way to its window (`isHandingOff`).
 
-**States**: `surfaces`, `inking`. Per overlay: `takesInk`, `holdsField`, `keptAboveMenus`, `level` (`raise`, `LiveInkOverlay.swift`: `.screenSaver` while it takes presses, holds the field or is kept above menus, else the resting level), `ignoresMouseEvents = !inking`, `notice`.
+**States**: `surfaces`, `inking`. Per overlay: `takesInk`, `keptAboveMenus`, `level` (`raise`, `LiveInkOverlay.swift`: `.screenSaver` while it takes presses or is kept above menus, else the resting level), `ignoresMouseEvents = !inking`, `notice`.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | none for a screen and Space | `activeSurfaces` | created | overlay made |
-| surface | `closeEmpty` | closed | removed from `surfaces` at once; the window closes after `fade` and the field's fade-out (`close(after:)`, `LiveInkOverlay.swift`) |
+| surface | `closeEmpty` | closed | removed from `surfaces` at once; the window closes after `fade` and the notice's fade-out (`close(after:)`, `LiveInkOverlay.swift`) |
 | surface | `screensChanged` | refitted | `fit(to:)` |
 | surface | its display gone | closed with its marks, except the pins `LivePins.staying(of:asking:)` keeps, which move to the nearest screen | `LiveInk+Screens.swift` |
 
@@ -27,7 +27,6 @@ One overlay window per screen per Space holds the marks and the pointer field. `
 **Late and concurrent answers**
 
 - Inking again while a surface fades out: `activeSurfaces` looks only at `surfaces`, so a new overlay is made.
-- A fading field on a surface that stays is brought back by `holdField(true)` → `comeUp`, which clears `fadeOut` (`PointerField.swift`).
 
 ### Menu hand-off: overMenus and LiveMenus (implicit)
 
@@ -118,7 +117,7 @@ A focus tour dims a window's other marks and shows an answer's stops one at a ti
 | showing(last) | stop timer | none | `letGoOfFocus("read")` |
 | showing | key, click, scroll, or pointer beyond `Focus.pointerReach` (120 pt) (`focusHeard`) | none | `letGoOfFocus` |
 | capturing | key, click, scroll, pointer | capturing | no monitors yet, so nothing |
-| any | Esc `endTour`, `showFieldForChord("ink")`, `removeAnswer`, `setAside`, `endConversation` | none | `letGoOfTour` / `letGoOfFocus` |
+| any | Esc `endTour`, `showCursorForChord("ink")`, `removeAnswer`, `setAside`, `endConversation` | none | `letGoOfTour` / `letGoOfFocus` |
 | showing | the tour came up while the chord already showed the field, and the person presses again | showing | not ended: the ink-time `letGoOfFocus` runs only when the field was not already shown, and the tap hides events from the monitors |
 
 **Invariants**

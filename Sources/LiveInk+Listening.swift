@@ -11,8 +11,8 @@ extension LiveInk {
     /// (`KeptSound.mostBytes` each, but for the first). A hold past it is not heard.
     static let mostListenings = 4
 
-    /// Starts listening, with speech on, as the pointer field shows: the chord on its way to a shortcut
-    /// shows no field, so it never turns the microphone on either.
+    /// Starts listening, with speech on, as the pointer becomes the Comment cursor: the chord on its way to a shortcut
+    /// changes no pointer, so it never turns the microphone on either.
     func listen() {
         guard listening == nil, listenings.filter({ !$0.isDone }).count < Self.mostListenings else { return }
         switch transcriberForHold() {
@@ -74,7 +74,7 @@ extension LiveInk {
     /// A pin placed or opened with the keys held is listened to, though typing ended the listening before.
     func listenForNextPin() {
         emptiedByPick = nil
-        guard isInking, chordShowsField else { return }
+        guard isInking, chordShowsCursor else { return }
         listen()
     }
 
@@ -96,7 +96,7 @@ extension LiveInk {
     private func listenAfterPick() {
         guard let picked = emptiedByPick, picked.isWaiting else { return }
         emptiedByPick = nil
-        let keysAreHeld = isInking && releaseWatch == nil && chordShowsField && picked.hold == inkings
+        let keysAreHeld = isInking && releaseWatch == nil && chordShowsCursor && picked.hold == inkings
         let fieldIsOnIt = notePlace?.anchor == picked.pin && pins.open == picked.pin
         guard keysAreHeld, fieldIsOnIt, note?.waitsForWords == true else { return }
         emptiedByPick = EmptiedByPick(pin: picked.pin, hold: picked.hold, isWaiting: false)
@@ -241,12 +241,10 @@ extension LiveInk {
         showReturn()
     }
 
-    /// The input's level, for the note's waveform and for the pointer field, which shows the voice
-    /// from the moment listening starts.
+    /// The input's level, for the note's waveform.
     func hearLevels(_ levels: [Float]) {
         let returnWaits = returnForWords?.takenBack == false
         if !returnWaits { note?.hearLevels(levels) }
-        surfaces.forEach { $0.overlay.hearVoice(levels) }
     }
 
     /// A listening got its final words, or could not start. The next one's recognition starts, and once none is left the

@@ -109,7 +109,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before changing live ink's other files (`Ink*`, `SetupInk*.swift`, `Note*.swift`,
   `*Driver.swift`, `Responder*.swift`, `SentPins*.swift`, `JSONLinesProcess.swift`, `CodexIsolation.swift`,
   `CodexRollout.swift`, `CodexSignIn.swift`, `Microphone*.swift`, `*Transcriber.swift`,
-  `PointerField*`, `HangingPopover.swift`, `PopoverPlace.swift`,
+  `HangingPopover.swift`, `PopoverPlace.swift`,
   `ScreenRecording.swift`, `ScreenSpots.swift`, `ScreenLink.swift`, `ResultCard.swift`,
   `SpokenTurns.swift`, `VoiceCaret.swift`, `AppDelegate+LiveInkOffer.swift`), read `docs/live-ink.md`.
 

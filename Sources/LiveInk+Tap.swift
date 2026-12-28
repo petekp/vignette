@@ -7,7 +7,10 @@ extension LiveInk {
     func startTap(since began: Date) {
         guard tap == nil else { return }
         tap = LiveInkTap.start { [weak self] input, press in self?.tapped(input, press) }
-        tap?.onTurnedOff = { [weak self] in self?.inking.forEach { $0.overlay.tapTakesPresses = false } }
+        tap?.onTurnedOff = { [weak self] in
+            self?.inking.forEach { $0.overlay.tapTakesPresses = false }
+            self?.letGoOfCursor()
+        }
         inking.forEach { $0.overlay.tapTakesPresses = tap != nil }
         let ms = Int(Date().timeIntervalSince(began) * 1000)
         Log.write(tap == nil ? "[live-ink] error tap refused by macOS; the overlay takes the presses" : "[live-ink] tap on ms=\(ms)")

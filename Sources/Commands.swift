@@ -133,7 +133,7 @@ enum Commands {
         Fixed(name: "live-ink-clear", summary: "take every live ink mark off the screen"),
         Fixed(name: "live-ink-ask", summary: "put &message=<words> on the live ink pin whose comment field is open, or the newest unsent one, and send as Cmd+Return in the field does: every unsent pin with words goes, and the pins without words are removed. Without words, or with no unsent pin, it asks again about the pins asked about last. The answer is drawn on the screen and logged as [live-ink] lines. &session=<id> sends the picture to that agent session instead, as picking it in the note's target does", needsDebug: true),
         Fixed(name: "live-ink-stroke", summary: "press, drag and let go as if by hand, with the live ink chord held: &points=x,y;x,y;… in global top-left points, the [state] convention; one point places a pin or opens the one there, more draw an area from the first to the last", needsDebug: true),
-        Fixed(name: "live-ink-chord-down", summary: "hold the live ink chord down as if by hand: the pointer field comes up and listening starts", needsDebug: true),
+        Fixed(name: "live-ink-chord-down", summary: "hold the live ink chord down as if by hand: the pointer becomes the Comment cursor and listening starts", needsDebug: true),
         Fixed(name: "live-ink-chord-up", summary: "let go of the live ink chord as if by hand: the pins and the comment field stay", needsDebug: true),
         Fixed(name: "tweaks", summary: "toggle the live UI tweaks panel", needsDebug: true),
         Fixed(name: "check-lab", summary: "open the Check Lab, for tuning the check on copied and sent cards: the coin, its light, its spin and its bloom", needsDebug: true),

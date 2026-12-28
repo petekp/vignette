@@ -105,10 +105,12 @@ extension LiveNotePopover: AtSearchHost {
 
     /// Picks the row of the open list at `point`, in global top-left points. False when the list is not there.
     func pressList(at point: CGPoint) -> Bool {
-        guard search.open != nil, search.list.globalFrame.contains(point) else { return false }
+        guard hasList(at: point) else { return false }
         if let row = search.list.row(at: point) { search.pickClicked(row) }
         return true
     }
+
+    func hasList(at point: CGPoint) -> Bool { search.open != nil && search.list.globalFrame.contains(point) }
 }
 
 /// The text view's spelling correction, off while the words typed in it are a search.

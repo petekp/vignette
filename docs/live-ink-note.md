@@ -99,7 +99,7 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   (`LiveInk.learnWindow`). The list of
   targets opens under the target, or beside the note when the screen has no room below, so it never
   covers the words. Beside the note it can cover some of the pins while it is open.
-- With `liveInkSpeech` on, live ink listens while the chord is held. Listening starts when the pointer field shows, so the chord on
+- With `liveInkSpeech` on, live ink listens while the chord is held. Listening starts when the pointer becomes the Comment cursor, so the chord on
   its way to a shortcut never turns the microphone on, and a press of the chord while it listens goes
   on with the same listening. A hold begun while the one before still gets its final words listens at once, on its own
   (`LiveInk.listenings`, `LiveInkQuickHoldsTests`). Only one recognition runs at a time: the later hold's sound is kept from

@@ -90,8 +90,8 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules.
   the person picked its target. Its prompt says why when such a responder is its target, and that
   responder's row in the target menu says why and cannot be picked.
 - **Screen Recording.** A note's picture needs it. Without it, a notice beside the pointer says so
-  as the pointer field comes up, before any pin is placed. It wraps at 260 pt and fades after 4 s,
-  or as the chord is let go. It waits for the field, so a chord on its way to a window manager's
+  as the pointer becomes the Comment cursor, before any pin is placed. It wraps at 260 pt and fades after 4 s,
+  or as the chord is let go. It waits for the cursor, so a chord on its way to a window manager's
   shortcut says nothing. It is part of the pointer, not a toast, as Pete decided on 2026-10-29.
   On macOS 15, the first capture after Screen Recording is allowed also raises macOS's question
   about bypassing its private window picker. It is owned by `UserNotificationCenter`. Setup's

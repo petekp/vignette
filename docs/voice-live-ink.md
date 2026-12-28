@@ -26,7 +26,7 @@ The menu bar menu names the switch as the Live Ink tab does.
 | Added after any of the reasons above, when the other agent can answer (`LiveNotePopover.problem(of:among:)`) | *other* can answer instead. For example: This version of Codex starts with tools, so live ink can't use it. Claude can answer instead. |
 | The note's placeholder, with speech on and its permission missing (`LiveInk.speechNotice`) | Speaking needs the microphone and speech recognition. You can allow them in System Settings. |
 | The note's placeholder, when speech could not start | The reason it gives: This Mac can't turn speech into words on its own yet. / Speech recognition isn't available right now. / Vignette couldn't find a microphone. / Vignette couldn't start the microphone. / Vignette couldn't start listening. |
-| Beside the pointer, as the pointer field comes up without Screen Recording (`LiveInk.screenRecordingNotice`) | Live ink needs Screen Recording to see the window under your pins. You can allow it in System Settings. |
+| Beside the pointer, as the pointer becomes the Comment cursor without Screen Recording (`LiveInk.screenRecordingNotice`) | Live ink needs Screen Recording to see the window under your pins. You can allow it in System Settings. |
 | The note's Return hint | ↩ with one pin or none, "Next ↩" while another unsent pin has no words, "Send *n* ↩" when Return sends several. Its tooltips: Return asks / Return goes to the next pin / Return sends every pin |
 | The last of a reply's buttons (`LiveAnswerActions.replyTitle`) | Reply |
 | The field Reply opens, empty | Reply to *agent* |

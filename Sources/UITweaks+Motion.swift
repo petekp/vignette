@@ -19,12 +19,9 @@ extension UITweaks {
         u.pinBloomDuration *= scale
         u.agentTitleFade *= scale
         u.decisionLightMove *= scale
-        u.liveInkFieldFade *= scale; u.liveInkDrawOn *= scale
-        u.liveInkFieldFollow *= scale
+        u.liveInkDrawOn *= scale
         u.liveInkHideFade *= scale; u.liveInkShowFade *= scale
         u.inkSettle *= scale; u.inkSettleStagger *= scale; u.lightGlintFade *= scale; u.inkGelColourFade *= scale
-        // The lamp's breath and drift are motion, so they go with it.
-        u.liveInkLampBreath *= scale; u.liveInkLampDrift *= scale
         u.backdropFadeIn *= scale; u.backdropFadeOut *= scale; u.dimFade *= scale
         u.backdropSlideIn *= scale; u.backdropSlideOut *= scale
         u.flightArc *= scale; u.flightDepth *= scale

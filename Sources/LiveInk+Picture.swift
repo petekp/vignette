@@ -25,13 +25,12 @@ extension LiveInk {
     }
 
     /// The box an answer is placed against: round the ink asked about, with a square round a point pin's
-    /// tip, or for an ask with no ink, the same square round the pointer's ring, which a note by the
+    /// tip, or for an ask with no ink, the same square round the pointer, which a note by the
     /// pointer hangs from (`pointerPlace`).
     static func askedBox(_ about: [Mark], spot: CGPoint?) -> CGRect {
         let reach = max(Settings.shared.data.ui.liveInkNoteClearance, 1)
         let ink = about.compactMap { $0.askedExtent(reach: reach) }.reduce(CGRect.null) { $0.union($1) }
         guard ink.isNull, let spot else { return ink }
-        let ring = CGPoint(x: spot.x + PointerFieldMotion.ringOffset.dx, y: spot.y + PointerFieldMotion.ringOffset.dy)
-        return CGRect(x: ring.x - reach, y: ring.y - reach, width: reach * 2, height: reach * 2)
+        return CGRect(x: spot.x - reach, y: spot.y - reach, width: reach * 2, height: reach * 2)
     }
 }
