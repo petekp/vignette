@@ -157,7 +157,7 @@ final class SetupLabController: NSObject, NSWindowDelegate {
         test.changes = model.changes
         test.askFolder = { [weak self] in self?.askFolder(else: mac.askFolder) }
         test.openFolderSettings = { [weak self] in self?.allowFolderInSettings(else: mac.openFolderSettings) }
-        test.askAccessibility = { [weak self] in self?.allow(\.trusted, "Accessibility", else: mac.askAccessibility) }
+        test.askAccessibility = { [weak self] in self?.allowAccessibility(else: mac.askAccessibility) }
         test.askScreenRecording = { [weak self] in self?.allow(\.screenRecording, "Screen Recording", else: mac.askScreenRecording) }
         test.openScreenRecordingSettings = { [weak self] in
             self?.allow(\.screenRecording, "Screen Recording", else: mac.openScreenRecordingSettings)
@@ -189,6 +189,12 @@ final class SetupLabController: NSObject, NSWindowDelegate {
         guard let allowed = model.overrides[keyPath: permission] else { return mac() }
         guard !allowed else { return }
         answerLater(permission, from: false, "\(name) asked; allowed in \(Self.beat)s") { true }
+    }
+
+    private func allowAccessibility(else mac: () -> Void) {
+        guard let grant = model.overrides.grant else { return mac() }
+        guard grant != .whole else { return }
+        answerLater(\.grant, from: grant, "Accessibility asked; allowed in \(Self.beat)s") { .whole }
     }
 
     /// macOS's prompt comes up, and a beat later it is answered as the lab says.
@@ -255,8 +261,15 @@ private struct SetupLabView: View {
                 note("Setup opens as it does for someone new and changes nothing on this Mac. The shortcut is your real one, so Try it now works.")
             }
             Section {
-                Picker("Accessibility", selection: $model.overrides.trusted) {
-                    choices(real: model.real.trusted, on: "Allowed", off: "Not allowed")
+                Picker("Named as on", selection: $model.overrides.accessibility) {
+                    Text("Real (\(model.real.accessibility.name))").tag(AccessibilityPermission?.none)
+                    ForEach(SetupLabModel.systems, id: \.name) { Text($0.name).tag(AccessibilityPermission?.some($0)) }
+                }
+                Picker("Accessibility", selection: $model.overrides.grant) {
+                    Text("Real (\(Self.grantName(model.real.grant)))").tag(AccessibilityPermission.Grant?.none)
+                    ForEach([AccessibilityPermission.Grant.none, .someApps, .whole], id: \.self) {
+                        Text(Self.grantName($0)).tag(AccessibilityPermission.Grant?.some($0))
+                    }
                 }
                 Picker("Screen Recording", selection: $model.overrides.screenRecording) {
                     choices(real: model.real.screenRecording, on: "Allowed", off: "Not allowed")
@@ -337,6 +350,7 @@ private struct SetupLabView: View {
         case .shortcut: "Shortcut"
         case .liveInk: "Live Ink"
         case .liveInkSetup: "Live Ink Permissions, after reopening"
+        case .extras: "What the permission adds"
         case .agents: "Agents"
         }
     }
@@ -352,6 +366,14 @@ private struct SetupLabView: View {
         case .waiting: "prompt showing"
         case .granted: "allowed"
         case .refused: "refused"
+        }
+    }
+
+    private static func grantName(_ grant: AccessibilityPermission.Grant) -> String {
+        switch grant {
+        case .none: "Not allowed"
+        case .someApps: "Some apps"
+        case .whole: "Allowed"
         }
     }
 

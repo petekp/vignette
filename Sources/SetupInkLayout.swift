@@ -22,14 +22,19 @@ struct CodexSetupSection: View {
 
 /// Where setup's permissions page for live ink starts its title. The page's height is fixed, so
 /// while Codex's row shows, the title starts higher to keep room under the cost line for the
-/// guide's note. It switches on the row rather than on what fits, so the page stays still across
+/// guide's note, as it does for the optional permission's row. It switches on the row rather than on what fits, so the page stays still across
 /// the sign-in's steps, whose rows differ in height.
 struct LiveInkSetupTop: ViewModifier {
     @ObservedObject var status: ResponderStatus
+    /// Whether the page ends with the row for the optional permission.
+    let hasExtras: Bool
 
-    func body(content: Content) -> some View {
-        content.padding(.top, status.namedAgent == .codex ? 30 : 60)
+    private var top: CGFloat {
+        let hasCodex = status.namedAgent == .codex
+        return hasExtras ? (hasCodex ? 4 : 24) : (hasCodex ? 30 : 60)
     }
+
+    func body(content: Content) -> some View { content.padding(.top, top) }
 }
 
 /// The lines under setup's permissions for live ink: why macOS may reopen Vignette, while Screen
@@ -40,9 +45,7 @@ struct LiveInkSetupTop: ViewModifier {
 struct LiveInkSetupFooter: View {
     @ObservedObject var status: ResponderStatus
     let spots: ScreenSpots
-    let trusted: Bool
-    let screenRecording: Bool
-    let pickerQuestion: PickerQuestion.Status
+    let seen: SetupConditions
     let ui: UITweaks
 
     /// The lines' gap under the rows while the label needs no room there.
@@ -57,8 +60,7 @@ struct LiveInkSetupFooter: View {
     /// The note's room is kept only then, since the page's height is fixed: with the label's room as
     /// well, the page outgrew the window after a failed sign-in.
     private var drawsNote: Bool {
-        SetupInkGuide.Pointing(trusted: trusted, screenRecording: screenRecording && pickerQuestion == .answered,
-                               codexSignIn: status.codexSignInLeft, signingIn: status.signIn == .waiting) == .ready
+        SetupInkGuide.Pointing(seen: seen, codexSignIn: status.codexSignInLeft, signingIn: status.signIn == .waiting) == .ready
     }
 
     var body: some View {
@@ -66,12 +68,12 @@ struct LiveInkSetupFooter: View {
         Section {} footer: {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
-                    if !screenRecording {
+                    if !seen.screenRecording {
                         Text(SetupInkCopy.reopenNote)
-                    } else if pickerQuestion != .answered {
+                    } else if seen.pickerQuestion != .answered {
                         Text(SetupInkCopy.pickerQuestionNote(agent: status.namedAgent))
                     }
-                    Text(status.costNote)
+                    Text(status.costNote(seen))
                 }
                 .font(.caption).foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)

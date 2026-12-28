@@ -10,11 +10,17 @@
   live ink pages, the Settings window's shortcut row (General) and live ink rows (Live Ink), and the
   status menu's Allow Accessibility for the Shortcut, Live Ink or both. Those say the name the
   person's macOS shows (`AccessibilityPermission.on`): Accessibility up to macOS 26, Device Control
-  and Data Access on 27.0 to 27.2, and System & App Protection Override from 27.3. A dialog raised during
+  and Data Access on 27.0 to 27.2, and System & App Protection Override from 27.3. From 27.3 the
+  permission is optional (`AccessibilityPermission.isOptional`), so no shortcut or live ink row and no
+  menu item asks for it. Setup offers it in a row of its own on live ink's permissions page, which
+  leads to a page about what it adds (`SetupExtrasPage`), and Settings at the end of General's System
+  section. macOS 27.3 can also give it for some apps alone, which `AXIsProcessTrusted` reports as
+  trusted: `AccessibilityPermission.grant` tells the two apart by whether the Dock's windows can be
+  read. Ask `grant`, not `trusted`, before saying that Vignette has it. A dialog raised during
   launch, on a question nobody asked, is the one people dismiss. For the same reason, macOS 15's
   window picker question comes from the Screen Recording row's Allow… after the reopen, not from the
   reopen itself (`PickerQuestion`, `docs/live-ink-setup.md`). `request()` raises macOS's
-  own alert and nothing else, and opens the pane itself only when no `universalAccessAuthWarn`
+  own alert and nothing else (macOS 27.3 has none, so the pane opens at once), and opens the pane itself only when no `universalAccessAuthWarn`
   window is up 1.5 s later (measured: the alert came up within half a second). Opening both at
   once put the pane in front of the alert, which then waited behind it and outlived the grant. A
   press while the alert is up brings the alert to the front, since any window can cover it:

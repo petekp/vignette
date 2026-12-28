@@ -215,7 +215,9 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
 @MainActor
 final class SetupModel: ObservableObject {
     /// `liveInkSetup`, live ink's permissions, follows Use Live Ink on the live ink page and shares its dot.
-    enum Page { case welcome, shortcut, liveInk, liveInkSetup, agents }
+    /// `extras`, what the Accessibility permission adds where it is optional, follows What It Adds… on
+    /// `liveInkSetup` and shares the same dot.
+    enum Page { case welcome, shortcut, liveInk, liveInkSetup, extras, agents }
     /// Which pages the window holds: all of setup, or live ink's pages alone, to try them.
     enum Scope { case whole, liveInk }
 
@@ -236,6 +238,8 @@ final class SetupModel: ObservableObject {
     private(set) var forward = true
     /// Use Live Ink was pressed, which brings in the page for its permissions.
     private(set) var usesLiveInk = false
+    /// What It Adds… was pressed, which brings in its page until the person goes back from it.
+    private(set) var readsExtras = false
     var turned: () -> Void = {}
     /// Open at login. Saved with setup's other choices when the window closes (`record`).
     @Published var launchAtLogin: Bool
@@ -269,7 +273,8 @@ final class SetupModel: ObservableObject {
         launchAtLoginAtOpen = callbacks.launchAtLogin()
         launchAtLogin = launchAtLoginAtOpen
         chosen = Set(agents.filter(\.hasTool).map(\.root))
-        usesLiveInk = start == .liveInkSetup
+        readsExtras = start == .extras
+        usesLiveInk = start == .liveInkSetup || readsExtras
         page = pages.contains(start) ? start : pages[0]
         if page == .agents { sawAgents = true }
         changes = callbacks.changes.sink { [weak self] in
@@ -300,7 +305,8 @@ final class SetupModel: ObservableObject {
             }
             if agentsChanged, !pages.contains(page), let last = pages.last { show(last, forward: false) }
         }
-        if seen.trusted, !before.trusted { granted() }
+        if seen.grant != before.grant { Log.write("[setup] Accessibility \(before.grant) -> \(seen.grant)") }
+        if seen.grant == .whole, before.grant != .whole { granted() }
         if before.pickerQuestion == .waiting, seen.pickerQuestion == .answered { pickerAnswered() }
         pointGuide()
         // After an answer to macOS's prompt, or a change made in System Settings after a refusal.
@@ -326,7 +332,7 @@ final class SetupModel: ObservableObject {
     func pointGuide() {
         guard page == .liveInkSetup else { return }
         let responders = callbacks.responders
-        inkGuide.point(at: SetupInkGuide.Pointing(trusted: seen.trusted, screenRecording: seen.screenRecordingSetUp,
+        inkGuide.point(at: SetupInkGuide.Pointing(seen: seen,
                                                   codexSignIn: responders.codexSignInLeft, signingIn: responders.signIn == .waiting),
                        as: responders.namedAgent)
     }
@@ -352,11 +358,11 @@ final class SetupModel: ObservableObject {
     }
 
     var pages: [Page] {
-        Self.pages(scope: scope, usesLiveInk: usesLiveInk, hasAgents: !agents.isEmpty)
+        Self.pages(scope: scope, usesLiveInk: usesLiveInk, readsExtras: readsExtras, hasAgents: !agents.isEmpty)
     }
 
-    static func pages(scope: Scope, usesLiveInk: Bool, hasAgents: Bool) -> [Page] {
-        let liveInk: [Page] = [.liveInk] + (usesLiveInk ? [.liveInkSetup] : [])
+    static func pages(scope: Scope, usesLiveInk: Bool, readsExtras: Bool, hasAgents: Bool) -> [Page] {
+        let liveInk: [Page] = [.liveInk] + (usesLiveInk ? [.liveInkSetup] + (readsExtras ? [.extras] : []) : [])
         switch scope {
         case .liveInk: return liveInk
         case .whole: return [.welcome, .shortcut] + liveInk + (hasAgents ? [.agents] : [])
@@ -365,9 +371,15 @@ final class SetupModel: ObservableObject {
     var index: Int { pages.firstIndex(of: page) ?? 0 }
     var isLast: Bool { index == pages.count - 1 }
 
-    /// The steps the page dots stand for: live ink's two pages are one.
-    var steps: [Page] { pages.filter { $0 != .liveInkSetup } }
-    var stepIndex: Int { steps.firstIndex(of: page == .liveInkSetup ? .liveInk : page) ?? 0 }
+    /// The steps the page dots stand for: live ink's pages are one.
+    var steps: [Page] { pages.filter { !Self.partOfLiveInk.contains($0) } }
+    var stepIndex: Int { steps.firstIndex(of: Self.partOfLiveInk.contains(page) ? .liveInk : page) ?? 0 }
+    private static let partOfLiveInk: Set<Page> = [.liveInkSetup, .extras]
+
+    func readExtras() {
+        readsExtras = true
+        go(by: 1)
+    }
 
     /// The live ink page's answer. Use Live Ink turns it on and goes on to its permissions; Not Now
     /// leaves it off and skips them, and closes the window when no page follows.
@@ -431,9 +443,10 @@ final class SetupModel: ObservableObject {
         let settings = Settings.shared.data
         switch page {
         case .welcome: return seen.protectedArea == nil || seen.folder == .granted
-        case .shortcut: return (!settings.usesDoubleTap || seen.trusted) && seen.folder == .granted && seen.saveTarget == "file"
+        case .shortcut: return (!settings.usesDoubleTap || !seen.needsAccessibility) && seen.folder == .granted && seen.saveTarget == "file"
         case .liveInk: return true
-        case .liveInkSetup: return seen.trusted && seen.screenRecordingSetUp && !callbacks.responders.codexSignInLeft
+        case .liveInkSetup: return !seen.needsAccessibility && seen.screenRecordingSetUp && !callbacks.responders.codexSignInLeft
+        case .extras: return seen.grant != .someApps
         case .agents: return true
         }
     }
@@ -455,6 +468,7 @@ final class SetupModel: ObservableObject {
         if target == .shortcut { leftShortcut() }
         DispatchQueue.main.async {
             self.page = target
+            if target == .liveInkSetup { self.readsExtras = false }
             if target == .agents { self.sawAgents = true }
             self.reached(target)
             self.turned()

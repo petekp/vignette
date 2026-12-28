@@ -9,7 +9,7 @@ extension SetupWindowController {
         /// Asked again on every look rather than read once: a grant, or a folder filled while the
         /// window is open, is what the window is asking for.
         var conditions: () -> SetupConditions = {
-            SetupConditions(trusted: true, screenRecording: true, pickerQuestion: .answered, protectedArea: nil, folder: .granted,
+            SetupConditions(grant: .whole, screenRecording: true, pickerQuestion: .answered, protectedArea: nil, folder: .granted,
                             hasScreenshots: false, saveTarget: "file", menuBarIconVisible: true)
         }
         /// The agents the last page offers the plugin to.

@@ -527,7 +527,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     }
 
     private func setupConditions(protectedArea: String?) -> SetupConditions {
-        SetupConditions(trusted: ModifierTap.trusted(prompt: false), screenRecording: ScreenRecording.granted,
+        SetupConditions(grant: AccessibilityPermission.grant, screenRecording: ScreenRecording.granted,
                         pickerQuestion: PickerQuestion.status, protectedArea: protectedArea, folder: folderAccess,
                         folderReadFailure: folderReadFailure, hasScreenshots: hasScreenshots,
                         saveTarget: settings.appleTarget, menuBarIconVisible: visibleStatusButton != nil)

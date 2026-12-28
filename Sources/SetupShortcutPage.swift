@@ -29,7 +29,7 @@ struct SetupShortcutPage: View {
     /// One row that changes in place, rather than rows that come and go: the user is watching this
     /// spot for the answer. Only the symbol takes a colour, so the line never reads as a link.
     @ViewBuilder private func status(_ spec: HotKeySpec?) -> some View {
-        if usesDoubleTap, !model.seen.trusted {
+        if usesDoubleTap, model.seen.needsAccessibility {
             // A step to take, not a fault: nothing has gone wrong on a fresh install.
             PermissionRow(symbol: "lock.fill", title: model.seen.accessibility.needed,
                           reason: SettingsView.accessibilityReason, status: .ask, isDefault: true) { model.callbacks.askAccessibility() }

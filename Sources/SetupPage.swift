@@ -22,9 +22,11 @@ struct SetupPage: View {
         case .shortcut: SetupShortcutPage(model: model)
         case .liveInk: LiveInkPage(responders: model.callbacks.responders)
         case .liveInkSetup:
-            LiveInkSetupPage(guide: model.inkGuide, accessibility: model.seen.accessibility, trusted: model.seen.trusted, screenRecording: model.seen.screenRecording,
-                             pickerQuestion: model.seen.pickerQuestion,
-                             callbacks: model.callbacks, responders: model.callbacks.responders)
+            LiveInkSetupPage(guide: model.inkGuide, seen: model.seen, callbacks: model.callbacks, readExtras: model.readExtras,
+                             responders: model.callbacks.responders)
+        case .extras:
+            SetupExtrasPage(accessibility: model.seen.accessibility, grant: model.seen.grant, responders: model.callbacks.responders,
+                            ask: model.callbacks.askAccessibility)
         case .agents: agents
         }
     }

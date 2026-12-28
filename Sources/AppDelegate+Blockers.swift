@@ -8,7 +8,7 @@ extension AppDelegate {
         case folderReadFailure(FolderReadFailure)
         /// macOS saves captures somewhere other than a folder, named for a person ("the Clipboard").
         case saveTarget(String)
-        /// Accessibility, for the double tap, live ink, or both.
+        /// Accessibility, for the double tap, live ink, or both, where they need it.
         case accessibility(shortcut: Bool, liveInk: Bool)
         /// Screen Recording, which live ink's asks need to see the window under the ink.
         case screenRecording
@@ -20,7 +20,7 @@ extension AppDelegate {
         if let failure = conditions.folderReadFailure { missing.append(.folderReadFailure(failure)) }
         if conditions.saveTarget != "file" { missing.append(.saveTarget(AppleScreencapture.targetName(conditions.saveTarget))) }
         let shortcut = settings.data.usesDoubleTap
-        if shortcut || liveInk, !conditions.trusted { missing.append(.accessibility(shortcut: shortcut, liveInk: liveInk)) }
+        if shortcut || liveInk, conditions.needsAccessibility { missing.append(.accessibility(shortcut: shortcut, liveInk: liveInk)) }
         if liveInk, !conditions.screenRecording { missing.append(.screenRecording) }
         return missing
     }

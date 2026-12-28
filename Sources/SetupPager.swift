@@ -30,7 +30,7 @@ final class SetupPager: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard window != nil else { return }
-        for page in SetupModel.pages(scope: model.scope, usesLiveInk: true, hasAgents: true) {
+        for page in SetupModel.pages(scope: model.scope, usesLiveInk: true, readsExtras: model.seen.accessibility.isOptional, hasAgents: true) {
             host(for: page).layoutSubtreeIfNeeded()
         }
         if let shown { setShown(shown) }

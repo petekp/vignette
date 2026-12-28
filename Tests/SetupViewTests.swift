@@ -32,7 +32,7 @@ final class SetupViewTests: XCTestCase {
     }
 
     private func conditions(folder: FolderAccess) -> SetupConditions {
-        SetupConditions(trusted: true, screenRecording: true, pickerQuestion: .answered, protectedArea: "your Desktop", folder: folder,
+        SetupConditions(grant: .whole, screenRecording: true, pickerQuestion: .answered, protectedArea: "your Desktop", folder: folder,
                         hasScreenshots: true, saveTarget: "file", menuBarIconVisible: true)
     }
 

@@ -3,14 +3,17 @@ import Foundation
 /// Live ink's words for setup's pages and the Settings window.
 enum SetupInkCopy {
     /// What leaves the Mac when you ask, for the agents that can answer.
-    static func costNote(claude: Bool, codex: Bool) -> String {
-        switch (claude, codex) {
+    static func costNote(claude: Bool, codex: Bool, seen: SetupConditions) -> String {
+        let with = !seen.accessibility.isOptional ? "its title and URL"
+            : seen.grant == .whole ? "its title and the address of its page or file" : "its title"
+        let question = seen.accessibility.isOptional ? "Each question" : "An ask"
+        return switch (claude, codex) {
         case (true, true):
-            "When you ask, Claude or Codex sees a picture of each window you comment on, with its title and URL. An ask to Claude costs about one to four cents. One to Codex counts toward your ChatGPT plan's usage limit."
+            "When you ask, Claude or Codex sees a picture of each window you comment on, with \(with). \(question) to Claude costs about one to four cents. One to Codex counts toward your ChatGPT plan's usage limit."
         case (false, true):
-            "When you ask, Codex sees a picture of each window you comment on, with its title and URL, through your ChatGPT account. An ask counts toward your plan's usage limit."
+            "When you ask, Codex sees a picture of each window you comment on, with \(with), through your ChatGPT account. \(question) counts toward your plan's usage limit."
         default:
-            "When you ask, Claude sees a picture of each window you comment on, with its title and URL, through your own Claude Code. An ask costs about one to four cents."
+            "When you ask, Claude sees a picture of each window you comment on, with \(with), through your own Claude Code. \(question) costs about one to four cents."
         }
     }
 

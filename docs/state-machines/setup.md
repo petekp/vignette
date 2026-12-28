@@ -80,8 +80,9 @@ The pages of setup and the flags that decide what `record` writes. The window's 
 
 **States**
 
-- `page: Page` (`Page`): `welcome | shortcut | liveInk | liveInkSetup | agents`. `pages` is derived from `scope`, `usesLiveInk` and `agents.isEmpty`. `index` is 0 when `page` is not in `pages`.
+- `page: Page` (`Page`): `welcome | shortcut | liveInk | liveInkSetup | extras | agents`. `pages` is derived from `scope`, `usesLiveInk`, `readsExtras` and `agents.isEmpty`. `index` is 0 when `page` is not in `pages`.
 - `usesLiveInk`: Use Live Ink was pressed. It brings in `liveInkSetup`.
+- `readsExtras`: What It Adds… was pressed, where the Accessibility permission is optional. It brings in `extras`, which shares live ink's dot.
 - `seen: SetupConditions`, the last look. `agents`, refreshed only on `callbacks.changes`. `chosen: Set<URL>`, the agent switches.
 - Flags for `record`: `sawLiveInk`, `sawAgents`, `launchAtLogin` against `launchAtLoginAtOpen`.
 - `forward` only sets the slide direction. It, `page` and `usesLiveInk` are not published. `turned` tells `SetupView`, the window's content, that the page changed.
@@ -97,7 +98,9 @@ The pages of setup and the flags that decide what `record` writes. The window's 
 | liveInk | Use Live Ink | liveInkSetup | `usesLiveInk = true`; `choseLiveInk(true)` writes `liveInk = true` once the page has slid in, or as the window closes |
 | liveInk | Not Now, not last page | agents | `usesLiveInk = false`; `liveInk = false` written once the page has slid in, or as the window closes |
 | liveInk | Not Now, last page (no agents, or scope `.liveInk`) | window closes | `liveInk = false` written, `done()` |
-| liveInkSetup | Continue | agents, or close | `sawAgents = true` on reaching agents |
+| liveInkSetup | What It Adds… | extras | `readsExtras = true` |
+| liveInkSetup, extras | Continue | agents, or close | `sawAgents = true` on reaching agents |
+| extras | Back | liveInkSetup | `readsExtras = false` |
 | agents | Done | close | `done()` |
 | any | Back | previous page | — |
 | agents | last agent gone | last remaining page | `show(last, forward: false)` |
@@ -110,11 +113,12 @@ A page change is deferred one turn (`show`). `sawAgents` is set in that deferred
 - `launchAtLoginChoice` is nil unless setup's own switch moved. Checked by: `SetupModelTests.testSetupSavesOpenAtLoginOnlyWhenItsOwnSwitchMoved`.
 - A tool found after open turns its switch on. Checked by: `SetupModelTests.testAToolFoundAfterSetupOpensTurnsItsSwitchOn`.
 - Starting on `.liveInkSetup` keeps that page. Checked by: `SetupModelTests.testStartingOnLiveInkPermissionsHoldsThemAfterUseLiveInk`.
+- `extras` leaves `pages` when the person goes back from it. Checked by: `SetupModelTests.testWhatItAddsBringsInItsPageUntilThePersonGoesBack`.
 - `look` agrees with what `record` writes. Checked by: nothing.
 
 **Late and concurrent answers**
 
-- `granted()` fires only on the edge `seen.trusted && !before.trusted`, guard at `SetupWindow.swift`.
+- `granted()` fires only on the edge to `grant == .whole`, guard at `SetupWindow.swift`.
 - The folder answer fires only from a prior state that was not `.ask`, guard, so an already-allowed folder does not pull the window forward.
 - A double Continue before the deferred page change is idempotent: both target the same page.
 
@@ -205,11 +209,12 @@ Raises macOS's Accessibility alert from a button press and brings the asking win
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | alert up | `request` | unchanged | `bringForward(alert)`, no new Task |
+| the permission is optional (macOS 27.3) | `request` | Task started | `trusted(prompt: true)`, which lists Vignette and shows no alert; opens the pane at once |
 | no alert yet | `request` | Task started | `trusted(prompt: true)`; waits up to 1.5 s for the alert; if it came, waits until it is gone; else opens the pane |
 | alert already up but not yet seen | `request` | second Task | a second prompt and Task start |
 | already trusted | `request` | Task started | no alert appears, the wait times out, and System Settings opens |
-| Task, after alert or pane | System Settings in front | waits | polls every 250 ms for trust or System Settings quitting |
-| Task end | not trusted and `asking` visible | — | `makeKeyAndOrderFront` on the asking window |
+| Task, after alert or pane | System Settings in front | waits | polls every 250 ms for the whole permission or System Settings quitting |
+| Task end | not the whole permission, and `asking` visible | — | `makeKeyAndOrderFront` on the asking window |
 
 A grant is left to each window's own poll: `SetupModel.look` 0.5 s, `SettingsView` 1 s, `KeyMonitors` 2 s.
 
@@ -222,7 +227,7 @@ A grant is left to each window's own poll: `SetupModel.look` 0.5 s, `SettingsVie
 
 - A press during the alert: handled by the early return.
 - The asking window closed during the wait: guard on `asking.isVisible`.
-- A grant landing mid-loop: `ModifierTap.trusted` is re-checked on each pass.
+- A grant landing mid-loop: `AccessibilityPermission.grant` is re-checked on each pass.
 
 ### ShortcutRecorderView (implicit)
 

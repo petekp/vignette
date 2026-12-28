@@ -39,7 +39,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before changing setup, the Settings window or the menu bar icon (`Setup*.swift`,
   `SettingsWindow.swift`, `SettingsView.swift`, `SettingsRows.swift`, `SettingsMasthead.swift`, `MainMenu.swift`, `MenuBarIntro*.swift`, `IntroFunnel.metal`,
   `IntroLab.swift`, `FunnelFlight.swift`, `DropLanding.swift`, `PermissionRow.swift`,
-  `AccessibilityPermission.swift`, `AppLocation.swift`, `LoginItem.swift`, `Updater.swift`, `BuildInfo.swift`,
+  `AccessibilityPermission.swift`, `AccessibilityExtras.swift`, `AppLocation.swift`, `LoginItem.swift`, `Updater.swift`, `BuildInfo.swift`,
   `ProblemReport.swift`, `PickerQuestion.swift`, `SystemPrompts.swift`), read `docs/rules/setup-and-updates.md`. The status item's place is in
   `docs/rules/capture.md`.
 - Before changing the stack or the corner (`Stack*.swift`, `UndoTimeline*.swift`, `OlderShots.swift`, `CardPictures.swift`,
