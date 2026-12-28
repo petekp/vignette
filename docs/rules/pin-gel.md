@@ -13,10 +13,23 @@ The rest of the pins' rules are in `pins.md`, which lists them.
 - The layer has the content behind it show through and cannot bend it. So the shader gives back how much of the
   content each place lets through, and the light it adds. All of its arithmetic is in light, and `encoded` takes the
   result to sRGB. The glass is darkest under the number, which keeps the white number readable on a light page.
-- A pin says its state by its light (`PinGel.Shape.Light`). At rest `glow` is 1. Under the pointer, held or selected it is
-  brighter (`EditorPins.raises`). While an agent works the rim is dark and a light goes round it
+- A pin says its state by its light (`PinGel.Shape.Light`) and its height. At rest `glow` is 1. Under the pointer, selected
+  or open it is brighter and 8 points higher (`EditorPins.raises`). While an agent works the rim is dark and a light goes round it
   (`docs/live-ink-thinking-light.md`). A failed ask puts the light out and leaves dark glass (`out`). A resolved pin is grey
-  (`PinGel.Tint.isResolved`) with less than half the light. A comment that finishes fills with light and folds away.
+  (`PinGel.Tint.isResolved`) with less than half the light, and half as high. A comment that finishes fills with light and folds away.
+- `PinHeight` says how high each marker and outline is over the picture, in points of the marker's own size, from
+  `ui.pinElevation`. The shader makes three things of it: the shadow falls farther from the marker, away from the lamp,
+  the shadow gets softer and fainter, and the light the marker throws spreads. `ui.pinShadowSoftness` and
+  `ui.pinShadowStrength` turn the shadow, and `ui.pinLight` the light. A marker grows a little out of its tip as it rises
+  above its place at rest (`PinHeight.size`), so one at rest is `ui.pinSize` across.
+- A pin that a drag moves (`EditorCore.heldPins`) comes up 12 points more on a spring that passes its height a little, and
+  settles when the hand lets go (`EditorPins.holds`, `PinRises`). A pin being placed, or whose area is resized, does not.
+  With Reduce Motion no pin changes its height: its light alone says that it is raised (`EditorPins.height`). A pin on
+  the live screen has no hover, selection or drag, so it stays at rest.
+- Each shape's piece reaches as far as its light and its shadow go at its height (`PinGel.Margins`). The margin steps through
+  four heights (`PinHeight.rooms`), so a pin on its way up does not lay out a picture of another size at each step.
+- The shadow is a second reading of the marker's shape, at the place that casts it (`shadowWay`). A place the glass hides, a
+  ring and the light drawn alone skip it (`hidesShadow`).
 - An outline's rod is one even band of light. Light that changed across it looked like a bevel.
 - Where two pins melt together the glass takes the light, the state and the colour of the first (`GelBox.melt`).
 - A pin's glass follows what it lies on (`InkContrast.ground`), judged from the picture's brightness under the pin
@@ -43,12 +56,14 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   joined to the rod, with a square of `ui.pinGelHandleCoreColor`, white as it ships, `ui.pinGelHandleCore` wide in the middle, so they still read
   as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The tip's corner has no
   square, and a press there resizes the area (`target(at:)`). A selected pin has a ring of
-  one flat colour, `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop. A pin whose area shows corner
+  one flat colour, `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop. It is drawn over its pin's light,
+  which would colour it. A pin whose area shows corner
   handles has none, since the handles already say it is selected. The ring is white where white has 3:1 against
   the picture under it. Elsewhere it is live ink's ice, `ui.inkGelLight`, round an open pin the person made, or
   live ink's deep blue where the ice has less than 3:1, and graphite round an agent's or a resolved pin
   (`PinGel.Tint.ring`, `PinShading.ringDeepColor`).
-  The editor's blue selection outline would not stand apart from the person's blue pin.  The hover card has a glass rim `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover
+  The editor's blue selection outline would not stand apart from the person's blue pin. A hover card draws its pin's teardrop at the raised
+  height and light (`EditorPins.raised`). The hover card has a glass rim `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover
   has none. Cards, Copy, Send and Stitch keep the flat pin.
 
 - A pin on the live screen wears the same glass on its teardrop and its area's outline (`LivePinLayer`),

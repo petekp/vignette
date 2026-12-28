@@ -38,7 +38,7 @@ extension EditorView {
     }
 
     func showHoverCard(_ carded: Pin.ID?) {
-        guard let id = carded, let pin = core.pin(id), let teardrop = pinUI.pins.teardrop(of: id) else {
+        guard let id = carded, let pin = core.pin(id), let teardrop = pinUI.pins.raisedTeardrop(of: id) else {
             // The card goes back into its teardrop when the pointer leaves the pin. A press, an open popover
             // or a parked editor takes it away at once, so it never lingers over the popover or the flight.
             if core.isOpen, core.composer == nil, core.gesture == nil { pinUI.hoverCard?.leave() } else { pinUI.cards.allObjects.forEach { $0.close() } }
@@ -64,7 +64,7 @@ extension EditorView {
             pinUI.hoverCard = card
             pinUI.cards.add(card)
         }
-        pinUI.hoverCard?.show(pin, teardrop: teardrop.shape, tint: teardrop.tint, room: roomBesideStack, in: self)
+        pinUI.hoverCard?.show(pin, teardrop: teardrop.shape, glass: teardrop.glass, room: roomBesideStack, in: self)
     }
 
     func press(_ event: NSEvent) {

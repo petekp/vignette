@@ -24,6 +24,8 @@ extension PinGel {
         /// How it melts into the shapes before it, in a gel whose shapes are one body, in the first one's colour.
         var melt: Melt?
         var light = Light()
+        /// How high it is over what it lies on (`PinHeight`).
+        var height: CGFloat = 0
         /// Whether it is one flat colour that gives off no light, as a selected pin's ring is.
         var isPlain = false
         /// A pin on its way, which `rect` holds the round head of, and `sharp` says nothing about.
@@ -63,18 +65,18 @@ extension PinGel {
             return rect.insetBy(dx: -past, dy: -past)
         }
 
-        static func body(of teardrop: PinTeardrop, tint: Tint) -> Shape {
+        static func body(of teardrop: PinTeardrop, tint: Tint, height: CGFloat) -> Shape {
             let square = teardrop.square, radius = min(square.width, square.height) / 2
             let tip = Corner(right: teardrop.tip.x > square.midX, bottom: teardrop.tip.y > square.midY)
-            return Shape(rect: square, radius: radius, sharp: tip, sharpRadius: Self.tip(of: radius), tint: tint)
+            return Shape(rect: square, radius: radius, sharp: tip, sharpRadius: Self.tip(of: radius), tint: tint, height: height)
         }
 
         /// How round the tip of a teardrop `radius` round is: `GelLook.tip`, or less on a smaller one, as on a pin that blooms.
         static func tip(of radius: CGFloat) -> CGFloat { min(GelLook.tip, radius * 0.12) }
 
         /// A rod `width` wide centred on `rect`'s edge, its corners `corner` round or half its width, whichever is rounder.
-        static func outline(_ rect: CGRect, width: CGFloat, corner: CGFloat, tint: Tint) -> Shape {
-            Shape(rect: rect, radius: max(corner, width / 2), rod: width, tint: tint)
+        static func outline(_ rect: CGRect, width: CGFloat, corner: CGFloat, tint: Tint, height: CGFloat) -> Shape {
+            Shape(rect: rect, radius: max(corner, width / 2), rod: width, tint: tint, height: height)
         }
 
         func offsetBy(dx: CGFloat, dy: CGFloat) -> Shape {

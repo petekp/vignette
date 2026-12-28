@@ -30,6 +30,12 @@ extension EditorCore {
         return ids
     }
 
+    /// The pins a drag is moving. An Option drag of marks copies them and leaves the pins where they are.
+    var heldPins: Set<Pin.ID> {
+        guard case .moving? = gesture?.phase else { return [] }
+        return selection.intersection(drawing.pins.map(\.id))
+    }
+
     /// What a press at `point` hits among the pins: a teardrop or a cluster within the hit margin, or
     /// the outline of an area while it shows. Never an area's inside.
     func pinTarget(at point: CGPoint) -> Target? {

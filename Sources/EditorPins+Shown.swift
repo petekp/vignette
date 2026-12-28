@@ -17,6 +17,8 @@ extension EditorPins {
         var size: CGFloat = 1
         /// The pins that give off more light: those hovered, selected, being placed or open.
         var raised: Set<Pin.ID> = []
+        /// The pins a hand is moving.
+        var held: Set<Pin.ID> = []
         /// How far the teardrops' light has gone out.
         var out: CGFloat = 0
 

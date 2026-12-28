@@ -9,8 +9,10 @@
 struct GlassLook {
     float light;      // how much light it gives off
     float point;      // px a point of the marker's own size, which is less than a screen's on a stage drawn small
-    float reach;      // how far past an edge its light goes, pt
+    float reach;      // how far past an edge the light of one that lies on the page goes, pt
     float onlyLight;  // above 0 to draw the light alone, to lie over a marker whose own light is out
+    float softness;   // how soft its shadow is, 1 as it ships
+    float strength;   // how dark its shadow is, 1 as it ships
 };
 
 /// What a marker says by its light (`PinGel.Light`).
@@ -20,6 +22,7 @@ struct GlassState {
     float out;    // how far its light has gone out and its rim is dark
     float grey;   // how far it is resolved
     float works;  // how far its rim waits for the light that goes round it
+    float height; // how high it is over what it lies on, pt
     bool isRod;
     bool isPlain;  // one flat colour that gives off no light, as a selected marker's ring
 };
@@ -42,11 +45,24 @@ static float2 lightFrom(float2 place, constant GelUniforms &uni, float point) {
     return mix(float2(-0.24, -0.39), slope * 0.46 / sqrt(dot(slope, slope) + 0.008), clamp(uni.pointer.w, 0.0, 1.0));
 }
 
+/// How far a shadow lies from what casts it, away from the light, for each point of height.
+constant float shadowSlope = 1.9;
+
+/// How wide the edge of its shadow is, pt. A higher marker's is softer.
+static float shadowWidth(GlassState is, constant GlassLook &look) { return look.softness * (0.45 + 0.5 * is.height); }
+
+/// From `pixel` to the place whose shadow falls there, px.
+static float2 shadowWay(Surface at, GlassState is, float2 pixel, constant GelUniforms &uni, constant GlassLook &look) {
+    return lightFrom(is.isRod ? pixel : at.middle, uni, look.point) * shadowSlope * is.height * look.point;
+}
+
 /// The glass at `pixel`, premultiplied: the marker, over the light and the shadow it lays on what is under it.
-static float4 glass(Surface at, GlassState is, float2 pixel, constant GelUniforms &uni, constant GlassLook &look) {
+/// `held` is how far inside the marker the place `shadowWay` off is, px.
+static float4 glass(Surface at, GlassState is, float held, float2 pixel, constant GelUniforms &uni, constant GlassLook &look) {
     float depth = (is.isRod ? at.radius * (1 - sqrt(max(1 - at.swell, 0.0))) : at.depth) / look.point;
-    if (depth < -look.reach) return float4(0);
-    float beyond = max(-depth, 0.0), in = max(depth, 0.0), px = 1 / look.point;
+    float beyond = max(-depth, 0.0), in = max(depth, 0.0), px = 1 / look.point, spread = 1 + 0.05 * is.height;
+    float soft = clamp(0.5 + held / look.point / (3.2 * shadowWidth(is, look)), 0.0, 1.0);
+    if (beyond > look.reach * spread && soft <= 0) return float4(0);
     float cover = clamp(depth / px + 0.5, 0.0, 1.0);
     float lightPage = min(at.ground * 2, 1.0), between = max(at.ground * 2 - 1, 0.0), darkPage = 1 - lightPage;
     if (is.isPlain) return float4(mix(at.hue, at.deepHue, lightPage * at.turns), 1) * cover;
@@ -62,19 +78,19 @@ static float4 glass(Surface at, GlassState is, float2 pixel, constant GelUniform
     float2 way = is.isRod ? -at.grows / max(length(at.grows), 1e-6) : fromMiddle / max(length(fromMiddle), 1e-3);
     float2 slope = lightFrom(is.isRod ? pixel : at.middle, uni, look.point), toward = slope / max(length(slope), 0.2);
 
-    // On what is under it: a soft shadow, a fine dark line where the two touch, and the light it throws.
-    float soft = clamp(0.5 - beyond / 1.44, 0.0, 1.0);
-    float shade = 0.6 * (0.5 + 0.35 * darkPage) * soft * soft * soft * (soft * (6 * soft - 15) + 10);
-    float farSide = is.isRod ? 0.5 : clamp(0.5 - 0.5 * dot(fromMiddle, slope * 1.9) / 0.874, 0.0, 1.0);
-    float touch = 0.372 * (0.4 + 0.6 * farSide) * exp(-beyond / 0.55);
+    // On what is under it: a soft shadow, a fine dark line where the two touch, which goes as it rises, and the light it throws.
+    float shade = 0.6 * look.strength * (0.5 + 0.35 * darkPage) / (1 + 0.075 * is.height * look.softness)
+        * soft * soft * soft * (soft * (6 * soft - 15) + 10);
+    float farSide = is.isRod ? 0.5 : clamp(0.5 - 0.5 * dot(fromMiddle, slope * shadowSlope) / 0.874, 0.0, 1.0);
+    float touch = 0.372 * look.strength * (0.4 + 0.6 * farSide) * exp(-beyond / (0.55 + 0.45 * is.height)) / pow(1 + 0.55 * is.height, 2.0);
     float3 dim = base * pure * 0.12 * lightPage;
     float4 under = float4(encoded(dim) * shade, shade);
     under = float4(encoded(dim * 0.4) * touch, touch) + under * (1 - touch);
-    float spill = 0.30 * exp(-beyond / 2.4) + (is.isRod ? 0.09 : 0.13) * exp(-beyond / 6);
+    float spill = 0.30 * exp(-beyond / (2.4 * spread)) + (is.isRod ? 0.09 : 0.13) * exp(-beyond / (6 * spread));
     // Where the light goes round, the rim is dark but for it, and it is brighter than a rim at rest.
     spill *= mix(1.0, look.onlyLight > 0 ? mix(2.1, 3.2, lightPage) : 0.01, is.works) * (1 + 1.2 * is.full);
     float glow = is.glow * look.light;
-    spill = (1 - exp(-spill * glow * 1.25)) * (1 - smoothstep(0.45, 1.0, beyond / look.reach));
+    spill = (1 - exp(-spill * glow * 1.25 / spread)) * (1 - smoothstep(0.45, 1.0, beyond / (look.reach * spread)));
     float4 thrown = float4(encoded(whiter(emit, 0.12)), mix(0.55, 1.0, lightPage)) * spill;
     float4 around = look.onlyLight > 0 ? thrown : thrown + under * (1 - thrown.a);
     if (cover <= 0) return around;

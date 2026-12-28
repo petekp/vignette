@@ -182,10 +182,9 @@ final class CommentsLabStage: NSView {
         while hoverCards.count < hoverPins.count { hoverCards.append(PinHoverCard(pin: hoverPins[hoverCards.count].id)) }
         for (card, pin) in zip(hoverCards, hoverPins) {
             guard let drop = placement.drops.first(where: { $0.id == pin.id }) else { continue }
-            let teardrop = PinTeardrop(number: drop.number, agent: drop.agent, tip: drop.tip, orientation: drop.orientation, side: placement.side,
-                                       style: ui.markStyle.pin)
             let tint = PinGel.Tint.pin(pin.maker, resolved: pin.isResolved, over: drop.square, backdrop: nil, markStyle: ui.markStyle)
-            card.show(pin, teardrop: teardrop, tint: tint, in: self)
+            let teardrop = EditorPins.raised(drop, tip: drop.tip, side: placement.side, tint: tint, style: ui.markStyle.pin)
+            card.show(pin, teardrop: teardrop.shape, glass: teardrop.glass, in: self)
         }
     }
 

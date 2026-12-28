@@ -38,7 +38,7 @@ struct GelBox {
     /// How much light it gives off, how full of it the glass is, how far it has gone out, and how far its rim waits for the
     /// light that goes round it.
     float4 state;
-    /// How far it is resolved.
+    /// How far it is resolved, and how high it is, pt (`PinHeight`).
     float4 more;
 };
 
@@ -252,7 +252,43 @@ static Surface surface(float2 pixel, GelBox box, constant float4 *palette) {
 }
 
 static GlassState stateOf(GelBox box) {
-    return GlassState{box.state.x, box.state.y, box.state.z, box.more.x, box.state.w, box.rod > 0, box.plain > 0};
+    return GlassState{box.state.x, box.state.y, box.state.z, box.more.x, box.state.w, box.more.y, box.rod > 0, box.plain > 0};
+}
+
+/// How far inside `box` or its rod `p` is, px, for its shadow, whose tip is `rounder` px rounder.
+static float insideAt(float2 p, GelBox box, float rounder) {
+    if (box.rod > 0) return box.rod * (1 - sqrt(max(1 - rodSwell(p, box).x, 0.0)));
+    float2 at = p - float2(box.centre);
+    int sharp = boxTint(box.tint).sharp;
+    bool isSharp = sharp < 0 || all(sign(at) == pointing(sharp));
+    float radius = isSharp ? min(box.sharpRadius + rounder, box.radius) : box.radius;
+    float2 corner = abs(at) - float2(box.extent) + radius;
+    return radius - length(max(corner, 0.0)) - min(max(corner.x, corner.y), 0.0);
+}
+
+/// The same for a drop. Its tail ends sooner, so its sides stay where they are.
+static float insideDrop(float2 p, GelBox box, float rounder) {
+    float end = min(box.sharpRadius + rounder, box.radius);
+    box.extent = float2(box.extent) * (box.radius - end) / max(box.radius - box.sharpRadius, 0.001);
+    box.sharpRadius = end;
+    return -dropAt(p, box);
+}
+
+/// The same for the one body `boxes` melt into.
+static float insideMelted(float2 p, const device GelBox *boxes, uint count, float rounder) {
+    float inside = 0;
+    for (uint i = 0; i < count; i++) {
+        GelBox box = boxes[i];
+        float next = box.stretch.w > 0 ? insideDrop(p, box, rounder) : insideAt(p, box, rounder);
+        float reach = max(box.melt.x, 0.01), near = max(reach - abs(inside - next), 0.0) / reach;
+        inside = i == 0 ? next : max(inside, next) + near * near * reach / 4;
+    }
+    return inside;
+}
+
+/// Whether a place shows none of its marker's shadow: the glass hides it, or it casts none.
+static bool hidesShadow(Surface at, GlassState is, constant GlassLook &look) {
+    return is.isPlain || look.onlyLight > 0 || (!is.isRod && at.depth > 1);
 }
 
 fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniforms &uni [[buffer(1)]],
@@ -263,14 +299,22 @@ fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniform
     float2 pixel = in.position.xy + in.shift;
     if (count == 0) return float4(0);
     if (boxes[0].melt.z > 0 || boxes[0].stretch.w > 0) {
-        return glass(meltedSurface(pixel, boxes, count, palette), stateOf(boxes[0]), pixel, uni, look);
+        Surface at = meltedSurface(pixel, boxes, count, palette);
+        GlassState is = stateOf(boxes[0]);
+        float held = hidesShadow(at, is, look) ? -1e6
+            : insideMelted(pixel + shadowWay(at, is, pixel, uni, look), boxes, count, 1.6 * shadowWidth(is, look) * look.point);
+        return glass(at, is, held, pixel, uni, look);
     }
     // Each box lies over those before it, and so does the light it throws.
     float4 seen = float4(0);
     for (uint i = 0; i < count; i++) {
         GelBox box = boxes[i];
         if (!within(pixel, box.outer) || within(pixel, box.hole)) continue;
-        float4 over = glass(surface(pixel, box, palette), stateOf(box), pixel, uni, look);
+        Surface at = surface(pixel, box, palette);
+        GlassState is = stateOf(box);
+        float held = hidesShadow(at, is, look) ? -1e6
+            : insideAt(pixel + shadowWay(at, is, pixel, uni, look), box, 1.6 * shadowWidth(is, look) * look.point);
+        float4 over = glass(at, is, held, pixel, uni, look);
         seen = over + seen * (1 - over.a);
     }
     return seen;

@@ -79,13 +79,13 @@ final class PinGelPieces {
     func lay(_ boxes: [Box], within clip: CGRect, longest: CGSize, scale: CGFloat, device: MTLDevice) {
         self.scale = scale
         laidAt = CACurrentMediaTime()
-        let pin = Settings.shared.data.ui.markStyle.pin, margin = PinGel.lightMargin
+        let pin = Settings.shared.data.ui.markStyle.pin, margins = PinGel.margins
         let rods = boxes.filter { $0.look.z > 0 }, sizes = rods.map { $0.extent * 2 / Float(scale) }
         let dragged = !areas.isEmpty && (areas.count != sizes.count || zip(areas, sizes).contains { simd_distance($0, $1) > 0.5 })
         areas = sizes
         // The width of the band along an area's edge once its pin has bloomed, with the handles it has while selected.
         let band = rods.map {
-            (max(2 * CGFloat($0.look.z), pin.gelOutline * scale, pin.gelHandle * scale) + 2 * (margin * scale + CGFloat($0.look.x))).rounded(.up) + 2
+            (max(2 * CGFloat($0.look.z), pin.gelOutline * scale, pin.gelHandle * scale) + 2 * (margins.margin(at: PinHeight.outline(pin.elevation)) * scale + CGFloat($0.look.x))).rounded(.up) + 2
         }.max()
         let places = Self.places(boxes, within: clip)
         if let packed = pack(places, band: band) {
@@ -97,8 +97,10 @@ final class PinGelPieces {
                 stacked.fit(packed.stacked, atLeast: CGSize(width: dragged ? longest.width : packed.stacked.width + spare, height: across))
                 standing.fit(packed.standing, atLeast: CGSize(width: across, height: dragged ? longest.height : packed.standing.height + spare))
             } else {
-                // A whole teardrop, from the first step of its bloom, and a few that the view's edge cuts narrow.
-                let drop = CGFloat(pin.side + 2 * margin) * scale + 4
+                // A whole teardrop, from the first step of its bloom to the top of its way up in a hand, and a few that the
+                // view's edge cuts narrow.
+                let highest = PinHeight.marker(pin.elevation, raised: 1, held: 1)
+                let drop = (pin.side * PinHeight.size(at: highest, elevation: pin.elevation) + 2 * margins.margin(at: highest)) * scale + 4
                 stacked.fit(packed.stacked, atLeast: CGSize(width: drop, height: drop))
                 standing.fit(packed.standing, atLeast: CGSize(width: 4 * drop, height: drop))
             }

@@ -110,10 +110,12 @@ extension MarkLayers {
                 let before = judged(edgeTurn.from).ground
                 tint.ground = before + (tint.ground - before) * edgeTurn.done
             }
-            var shape = PinGel.Shape.body(of: body.teardrop, tint: tint)
+            var shape = PinGel.Shape.body(of: body.teardrop, tint: tint, height: 0)
             shape.rect = shape.rect.applying(Self.scaling(about: tip, by: growth).concatenating(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)))
             shape.radius = min(shape.rect.width, shape.rect.height) / 2
             shape.sharpRadius = PinGel.Shape.tip(of: shape.radius)
+            let pin = markStyle.pin
+            shape.height = PinHeight.marker(pin.elevation, resolved: body.resolved) * min(2 * shape.radius / max(pin.side, 1), 1)
             return shape
         }
         gel.show(shapes, within: pixels.bounds.applying(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)), moving: true)

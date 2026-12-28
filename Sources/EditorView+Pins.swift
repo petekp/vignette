@@ -100,7 +100,7 @@ extension EditorView {
         let ringed = core.selection.subtracting(cardedPins).subtracting(covered)
         pinUI.pins.show(EditorPins.Shown(placement: placement, outlined: core.drawing.pins.filter { outlined.contains($0.id) },
                                          selected: ringed, handles: core.areaPinCorners, markStyle: core.markStyle,
-                                         transform: toView, covered: covered, offer: core.commentOffer, raised: outlined))
+                                         transform: toView, covered: covered, offer: core.commentOffer, raised: outlined, held: core.heldPins))
         showOfferToolTip(core.commentOffer)
         followOpenPin(placement)
         let resizing = core.composer != nil && core.gesture != nil

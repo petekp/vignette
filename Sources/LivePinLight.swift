@@ -134,7 +134,7 @@ final class LivePinLight {
         defer { CATransaction.commit() }
         return beams.filter { beam in
             if let body = shapes.first?.rect {
-                let side = body.width * 1.5 + 2 * GlassLook.reach
+                let side = body.width * 1.5 + 2 * PinGel.margins.margin(at: shapes[0].height)
                 beam.sector.bounds = CGRect(x: 0, y: 0, width: side, height: side)
                 beam.sector.position = CGPoint(x: body.midX, y: body.midY)
             }

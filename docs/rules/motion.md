@@ -32,8 +32,8 @@ How every animation moves, and where a display link comes from.
   the words on a sent card, which otherwise blur into the next: the old ones fade out, then the new ones fade in, so two
   texts at different heights never show together (`SendOverlay.wordsChange`).
   `scripts/check-animations.py`, run by `build.sh --test`, fails any other eased curve
-  (`docs/rules/flights-and-presses.md`). `Tween.spring` is the closed form of a critically damped
-  spring, so a late tick lands where the spring really is by then. Do not step it forward by hand:
+  (`docs/rules/flights-and-presses.md`). `Tween.spring` is the closed form of a spring, critically
+  damped unless it is given a bounce, so a late tick lands where the spring really is by then. Do not step it forward by hand:
   integrating it overshoots by hundreds of points after one late tick.
 - A display link comes from `ScreenLink`, which moves it to the main screen, or to the one it was
   given, when the screens change.
