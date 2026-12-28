@@ -178,14 +178,19 @@ extension AnnotatorToolbar {
         private func tagSession(in offer: ToolbarOffer) -> TagSession? {
             switch offer {
             case .copy, .choose: return nil
-            case .reply(let own): return TagSession(address: own.address)
+            case .reply(let own): return named(own, isListed: listing.list.contains { $0.id == own.id })
             case .send(let target):
                 let isRunning = CommentTarget.first(of: [target.address], running: listing.list) != nil
                 guard isRunning, target.start == nil, !carried else { return nil }
-                let earlier = tagSession.flatMap { $0.address == target.address ? $0.names : nil } ?? []
-                let name = TagSession.name(from: targetRow(for: target).title)
-                return TagSession(address: target.address, names: name.map { [$0] } ?? []).keeping(earlier)
+                return named(target, isListed: true)
             }
+        }
+
+        /// `session` with its name as the bar words it, then those it had before. One not listed gets no new name.
+        private func named(_ session: AgentDestination, isListed: Bool) -> TagSession {
+            let earlier = tagSession.flatMap { $0.address == session.address ? $0.names : nil } ?? []
+            let name = isListed ? TagSession.name(from: targetRow(for: session).title) : nil
+            return TagSession(address: session.address, names: name.map { [$0] } ?? []).keeping(earlier)
         }
 
         /// A new image: nothing listed yet, and nothing picked. `carryingTarget`, when the bar is

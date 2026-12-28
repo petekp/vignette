@@ -19,8 +19,8 @@ the pins' rules are in `pins.md`.
   A posted comment is highlighted by the session it went to, so a change of the bar leaves it alone.
 - After an `@` that tags the session, the field offers the rest of its name, in the tag's look at
   `ui.pinTagOfferOpacity` of its colour (`CommentTarget.completion`, `ComposerEditor`). The name is the
-  session's as the bar shows it, then the agent's, so "@cl" with tw-fade on the bar still offers "Claude". On a
-  card that offers Reply only the agent's name is offered. The `@` names one session and opens no list, so it does not use the
+  session's as the bar shows it, then the agent's, so "@cl" with tw-fade on the bar still offers "Claude". A
+  card that offers Reply does the same with the session it came from. The `@` names one session and opens no list, so it does not use the
   message field's search (`session-search.md`). Typing the name matches
   along, in any case, and any other character drops the offer. Tab accepts it, with a space after it, and
   Return accepts it and posts. Space accepts it at the start of the comment, unless the name itself goes on with a

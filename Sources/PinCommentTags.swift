@@ -7,8 +7,8 @@ struct TagSession: Equatable {
 
     let address: AgentAddress
     /// What the bar calls the session, newest first. A session renamed since the image opened keeps its
-    /// earlier names, so one already typed still tags it. Empty for the session a card came from, which
-    /// its agent's name tags.
+    /// earlier names, so one already typed still tags it. Empty for a session not listed, which its
+    /// agent's name tags.
     var names: [String] = []
 
     /// The name an `@` completes to.
