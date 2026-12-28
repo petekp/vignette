@@ -54,6 +54,12 @@ final class FocusReturn {
         ownWindow = nil
     }
 
+    /// The person went to `app` and Vignette took the keys back from it: it comes forward again.
+    func letIn(_ app: NSRunningApplication) {
+        personWent(to: app)
+        app.activate()
+    }
+
     /// An app that came forward by itself while the annotator was open was not remembered. One still in front
     /// as the annotator closes, rather than Vignette, is where the person is now.
     func annotatorCloses() {

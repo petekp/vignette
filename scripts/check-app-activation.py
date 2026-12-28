@@ -37,9 +37,10 @@ WORKSPACE_OPEN = re.compile(r"\bNSWorkspace\s*\.\s*shared\s*\.\s*open\s*\(")
 OPEN_TOOL = re.compile(r'"/usr/bin/open"')
 
 ALLOWED = {
-    "FocusReturn.swift": (1,
+    "FocusReturn.swift": (2,
         "the hand-back: when a Vignette window closes, `restore` activates the app that was in front "
-        "when Vignette opened, so the screen is left as Vignette found it"),
+        "when Vignette opened, so the screen is left as Vignette found it; `letIn` activates the app whose "
+        "window the person pressed, when Vignette had taken the keys back from it before the press was heard"),
     "AppLocation.swift": (1,
         "relaunches Vignette itself from /Applications after the person agrees to move it there"),
     "SettingsWindow.swift": (2,

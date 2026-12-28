@@ -43,6 +43,8 @@ final class TypingKeeper {
     private weak var window: (any TypingWindow)?
     private weak var field: NSTextView?
     private var keeping: Keeping?
+    /// The last app the keys were taken back from, also once the field has them again.
+    private var lastRefused: Keeping?
     /// The field lost the keys, and the app that took them is not known yet.
     private var awaitsApp = false
     /// An app was let have the keys, so the field's end of typing waits for nothing.
@@ -108,6 +110,7 @@ final class TypingKeeper {
         turn += 1
         let wasWaiting = awaitsApp || keeping != nil
         keeping = nil
+        lastRefused = nil
         awaitsApp = false
         if wasWaiting, let window, !window.isKeyWindow { window.typingEnded() }
         tap?.stop()
@@ -148,7 +151,15 @@ final class TypingKeeper {
         guard isWatching else { return }
         lastPress = press.timestamp
         hold.personSigned(at: press.timestamp)
+        if let refused = lastRefused, press.timestamp <= refused.started { return letIn(refused.app) }
         holdKeys()
+    }
+
+    /// The person pressed a window of `app`, which was refused because it came forward before the press was heard.
+    private func letIn(_ app: NSRunningApplication) {
+        lastRefused = nil
+        obey(.lets(.personsOwn), for: app)
+        FocusReturn.shared.letIn(app)
     }
 
     /// The keys held outside Vignette, and the presses there that `OutsideClick` does not hear, as one of a third
@@ -229,7 +240,9 @@ final class TypingKeeper {
         awaitsApp = false
         turn += 1
         let turn = turn
-        keeping = Keeping(app: app, window: window, started: now)
+        let refused = Keeping(app: app, window: window, started: now)
+        keeping = refused
+        lastRefused = refused
         takeBack(window)
         Task { [weak self] in
             while let self, self.turn == turn, let keeping {
