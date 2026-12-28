@@ -22,6 +22,8 @@ final class FocusReturn {
     private var releaseSeenAt: TimeInterval?
     /// How long after the button is released that app may take to come forward.
     private static let comesWithin: TimeInterval = 0.25
+    /// How often `restore` looks whether the button is up.
+    private static let looksEvery: TimeInterval = 0.05
     private var observer: Any?
     /// Posted just before `restore` hands the keys to the app that is the notification's object.
     static let handingBack = Notification.Name("FocusReturn.handingBack")
@@ -89,7 +91,7 @@ final class FocusReturn {
             let now = ProcessInfo.processInfo.systemUptime
             let isDown = CGEventSource.buttonState(.combinedSessionState, button: .left)
             releaseSeenAt = isDown ? nil : releaseSeenAt ?? now
-            let wait = Self.comesWithin - (now - (releaseSeenAt ?? now))
+            let wait = isDown ? Self.looksEvery : Self.comesWithin - (now - (releaseSeenAt ?? now))
             guard wait <= 0 else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
                     guard let self, self.pressedAt == pressedAt else { return }
