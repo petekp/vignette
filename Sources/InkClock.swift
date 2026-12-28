@@ -59,6 +59,10 @@ final class InkClock: NSObject {
     private var layers: [ObjectIdentifier: Weak] = [:]
     private var link: ScreenLink?
     private var last = CACurrentMediaTime()
+    /// Where the light hangs, in the pointer's own coordinates (`LiveInkTap.pointer`).
+    var lamp: CGPoint { hanging.place }
+    private var hanging = InkLamp(at: LiveInkTap.pointer)
+    private var hadShown = false
     private var lastIdle: CFTimeInterval = 0
     private var rest = InkRest(stirredAt: CACurrentMediaTime())
     /// The material's time, in seconds of drift.
@@ -76,6 +80,7 @@ final class InkClock: NSObject {
     }
 
     func add(_ layer: GelLayer) {
+        if !hadShown { hanging = InkLamp(at: LiveInkTap.pointer) }
         layers[ObjectIdentifier(layer)] = Weak(layer: layer)
         if layer.readsScreen { InkBackdrop.shared.keepFresh() }
         watchPointer()
@@ -87,11 +92,10 @@ final class InkClock: NSObject {
         wake()
     }
 
-    /// The gel is lit from the pointer, so a move draws it again, whatever the motion setting: the
-    /// light follows the hand rather than animating. The link rests while nothing moves, so the
+    /// The gel is lit from the pointer, so a move draws it again, whatever the motion setting: at motion 0 the
+    /// light keeps to the pointer with no lag. The link rests while nothing moves, so the
     /// pointer's moves wake it, in Vignette's windows and over every other app's.
     private var pointerWatch: [Any] = []
-    private var lastPointer = CGPoint(x: -1, y: -1)
 
     private func watchPointer() {
         guard pointerWatch.isEmpty else { return }
@@ -148,19 +152,21 @@ final class InkClock: NSObject {
         let shown = layers.values.compactMap(\.layer).filter(\.isVisible)
         if shown.contains(where: \.keepsDrifting) { rest.stir(at: now) }
         let rate = Settings.shared.motionScale * ui.inkGelMotion * rest.drift(at: now)
-        time += min(now - last, 0.1) * rate
+        let passed = now - last
+        time += min(passed, 0.1) * rate
         last = now
         let idle = rate > 0 && now - lastIdle >= 1.0 / 30
         if idle { lastIdle = now }
-        let pointer = LiveInkTap.pointer
-        let pointerMoved = ui.inkGelPointerLight > 0 && pointer != lastPointer
-        lastPointer = pointer
+        // A light that nothing showed has nowhere to come from.
+        let lag = hadShown && ui.inkGelPointerLight > 0 ? Settings.shared.motionScale * ui.inkGelLightLag : 0
+        let lampMoved = hanging.follow(LiveInkTap.pointer, for: passed, lag: lag, sway: ui.inkGelLightSway) && ui.inkGelPointerLight > 0
+        hadShown = !shown.isEmpty
         var commands: MTLCommandBuffer?, drawn: [GelDrawable] = []
-        var moving = pointerMoved
+        var moving = lampMoved
         for layer in shown {
             let easing = layer.isEasing(at: now)
             moving = moving || easing
-            let needsFrame = pointerMoved || idle || easing || layer.needsGel
+            let needsFrame = lampMoved || idle || easing || layer.needsGel
             guard needsFrame, let shared = commands ?? InkGel.metal?.queue.makeCommandBuffer() else { continue }
             commands = shared
             if let drawable = layer.encode(at: now, time: time, into: shared) { drawn.append(drawable) }

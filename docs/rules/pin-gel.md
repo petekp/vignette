@@ -24,9 +24,10 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   (`EditorPins.shownTints`), and a change fades (`PinEdgeFades`). Live ink's own choices have no margin: its
   lamp eases between the two colours, and a line's colour follows the share of it over each. New shapes draw at once, in the
   transaction that moves the picture, so a zoom's step and its outline reach the screen together.
-  Between those, the gel draws on live ink's clock (`InkClock`), so it is lit from the pointer, and drifts
+  Between those, the gel draws on live ink's clock (`InkClock`), so it is lit from a lamp that trails the pointer on a
+  spring (`InkLamp`, `ui.inkGelLightLag`, `ui.inkGelLightSway`; no lag at motion 0), and drifts
   and comes to rest as live ink does. A gel hosted in a `GelStage`, as live ink's demo is, is lit from the stage's own
-  pointer instead, and drawn at the stage's `pinScale`: `GelLook.scaled(by:)` shortens its edges, shadow and reach, and
+  lamp instead, and drawn at the stage's `pinScale`: `GelLook.scaled(by:)` shortens its edges, shadow and reach, and
   the pointer's light stands that much lower. The clock leaves the gel alone for `PinGel.clockHold` after the
   editor drew it because the picture moved, as in a zoom's step, or a pin moved, as in a drag or a
   nudge with the arrow keys. The zoom's springs (`zoomTween`, `refitTween`) tick on that clock, at the start

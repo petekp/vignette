@@ -664,8 +664,8 @@ final class InkMarkLayer: CALayer, GelLayer {
                                  Float(-gel.frame.minX * contentsScale), Float(-gel.frame.minY * contentsScale))
         InkGel.head(of: shape, origin: built.origin, scale: contentsScale, grown: headGrown, into: &uniforms)
         if let place {
-            let mouse = LiveInkTap.pointer
-            uniforms.pointer = SIMD4(Float((mouse.x - place.minX) * contentsScale), Float((StateReport.primaryHeight - mouse.y - place.minY) * contentsScale),
+            let lamp = InkClock.shared.lamp
+            uniforms.pointer = SIMD4(Float((lamp.x - place.minX) * contentsScale), Float((StateReport.primaryHeight - lamp.y - place.minY) * contentsScale),
                                      Float(ui.inkGelPointerHeight * contentsScale), Float(ui.inkGelPointerLight))
         }
 

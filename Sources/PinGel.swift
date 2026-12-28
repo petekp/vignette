@@ -6,8 +6,8 @@ import QuartzCore
 /// draws them on its small Mac's screen. A pin gel hosted in it takes the light and the lengths of its look from here.
 @MainActor
 protocol GelStage: NSView {
-    /// Where the stage's pointer is, in the view's coordinates, or nil when it shows none.
-    var pointerOnStage: CGPoint? { get }
+    /// Where the light over the stage's pointer hangs, in the view's coordinates, or nil when it shows none.
+    var lampOnStage: CGPoint? { get }
     /// The share of their full size the stage's pins are drawn at.
     var pinScale: CGFloat { get }
 }
@@ -227,11 +227,11 @@ final class PinGel: CALayer, GelLayer {
         lay(shown.shapes, size: size, device: metal.device)
         var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, ground: 0)
         let stage = host as? GelStage, pinScale = stage?.pinScale ?? 1
-        let pointer = if let stage { pointerOnStage(stage) } else {
-            onScreen().map { CGPoint(x: LiveInkTap.pointer.x - $0.minX, y: StateReport.primaryHeight - LiveInkTap.pointer.y - $0.minY) }
+        let lamp = if let stage { lampOnStage(stage) } else {
+            onScreen().map { CGPoint(x: InkClock.shared.lamp.x - $0.minX, y: StateReport.primaryHeight - InkClock.shared.lamp.y - $0.minY) }
         }
-        if let pointer {
-            uniforms.pointer = SIMD4(Float(pointer.x * scale), Float(pointer.y * scale), Float(ui.inkGelPointerHeight * pinScale * scale), Float(ui.inkGelPointerLight))
+        if let lamp {
+            uniforms.pointer = SIMD4(Float(lamp.x * scale), Float(lamp.y * scale), Float(ui.inkGelPointerHeight * pinScale * scale), Float(ui.inkGelPointerLight))
         }
         let look = (isLight ? GelLook(ui).lit(over: shown.shapes.first?.tint.ground ?? 0) : GelLook(ui)).scaled(by: pinScale)
         guard pieces.encode(uniforms, look: look, palette: palette, inStep: !onClock, into: commands) else {
@@ -261,10 +261,10 @@ final class PinGel: CALayer, GelLayer {
         isLaid = true
     }
 
-    /// The stage's pointer from the corner of the gel's frame, in points.
-    private func pointerOnStage(_ stage: GelStage) -> CGPoint? {
-        guard let pointer = stage.pointerOnStage, let stageLayer = stage.layer else { return nil }
-        let at = gel.convert(pointer, from: stageLayer)
+    /// The stage's light from the corner of the gel's frame, in points.
+    private func lampOnStage(_ stage: GelStage) -> CGPoint? {
+        guard let lamp = stage.lampOnStage, let stageLayer = stage.layer else { return nil }
+        let at = gel.convert(lamp, from: stageLayer)
         return CGPoint(x: at.x - gel.bounds.minX, y: at.y - gel.bounds.minY)
     }
 

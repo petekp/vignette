@@ -109,7 +109,7 @@ final class InkDemoPlayer: ObservableObject {
         stage.onFrame = nil
         clear()
         pointer.opacity = 0
-        stage.pointerOnStage = nil
+        stage.light(from: nil)
         picture.showStill()
         Log.write("[ink-demo] stopped")
     }
@@ -190,7 +190,7 @@ final class InkDemoPlayer: ObservableObject {
         let tip = screen(place), pixels = stage.window?.backingScaleFactor ?? 2
         pointer.position = CGPoint(x: ((tip.x - hotSpot.x) * pixels).rounded() / pixels, y: ((tip.y - hotSpot.y) * pixels).rounded() / pixels)
         pointer.opacity = 1
-        stage.pointerOnStage = tip
+        stage.light(from: tip)
     }
 
     /// The pin and its field through one comment, by its times: the press, the area as it is drawn, the
