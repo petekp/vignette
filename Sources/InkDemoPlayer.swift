@@ -19,7 +19,8 @@ final class InkDemoPlayer: ObservableObject {
     private let veil = InkDemoVeil()
     private let card: InkDemoCard
     private let pointer = CALayer()
-    private let hotSpot: CGPoint
+    private let commentCursor = EditorView.cursor(.comment(Settings.shared.data.ui.pinStyle.personColor))
+    private var pointerCursor: NSCursor?
     private var began: CFTimeInterval = 0
     /// The comment on screen: its number in the story, its mark, and its press while the area is drawn.
     private var comment: (index: Int, loop: Int, id: Mark.ID, mark: Mark?, press: LivePinPress?, finished: Bool)?
@@ -44,12 +45,8 @@ final class InkDemoPlayer: ObservableObject {
         scale = screenWidth / InkDemoDesktop.size.width
         picture = InkDemoPicture(scale: scale)
         card = InkDemoCard(scale: stage.marks.contentsScale, host: stage)
-        let arrow = NSCursor.arrow
-        hotSpot = arrow.hotSpot
         pointer.anchorPoint = .zero
-        pointer.bounds.size = arrow.image.size
         pointer.contentsScale = 2
-        pointer.contents = arrow.image.layerContents(forContentsScale: 2)
         pointer.actions = ["position": NSNull(), "opacity": NSNull()]
         pointer.opacity = 0
         stage.layer?.insertSublayer(picture.layer, at: 0)
@@ -177,8 +174,16 @@ final class InkDemoPlayer: ObservableObject {
     /// The browser window's page, in the screen's points.
     private var page: CGRect { picture.layer.frame }
 
-    /// The arrow follows the hand, and the pins' light follows the arrow; with Reduce Motion it waits at each comment's place
-    /// instead of travelling.
+    /// Draws the pointer as `cursor`, at its own size.
+    private func showPointer(as cursor: NSCursor) {
+        guard cursor !== pointerCursor else { return }
+        pointerCursor = cursor
+        pointer.bounds.size = cursor.image.size
+        pointer.contents = cursor.image.layerContents(forContentsScale: 2)
+    }
+
+    /// The pointer follows the hand, as the Comment cursor while the chord is down, and the pins' light follows it; with
+    /// Reduce Motion it waits at each comment's place instead of travelling.
     private func movePointer(_ moment: InkDemoScript.Moment, reduceMotion: Bool) {
         var place = InkDemoScript.pointer(moment)
         if reduceMotion {
@@ -187,7 +192,9 @@ final class InkDemoPlayer: ObservableObject {
                 place = InkDemoScript.comments[index].place.end
             }
         }
-        let tip = screen(place), pixels = stage.window?.backingScaleFactor ?? 2
+        let cursor = InkDemoScript.chordDown(moment) ? commentCursor : .arrow
+        showPointer(as: cursor)
+        let tip = screen(place), hotSpot = cursor.hotSpot, pixels = stage.window?.backingScaleFactor ?? 2
         pointer.position = CGPoint(x: ((tip.x - hotSpot.x) * pixels).rounded() / pixels, y: ((tip.y - hotSpot.y) * pixels).rounded() / pixels)
         pointer.opacity = 1
         stage.light(from: tip)

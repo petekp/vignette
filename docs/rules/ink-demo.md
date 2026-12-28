@@ -137,7 +137,10 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   covers the screen below the menu bar and stays inside the screen's rounded corners. The
   menu bar stays clear, since live ink's veil is under the real one.
 - The gesture is today's: the chord held, then a click or a drag, and the field opens at once with
-  the keys still held. The area grows under a `LivePinPress`, and the pin is placed where the press
+  the keys still held. The demo's pointer is the Comment cursor while its keys are down, as the real one is
+  (`docs/live-ink-inking.md`), and an arrow the rest of the time. Both are drawn at the size macOS draws them.
+  The real one waits `ui.liveInkFieldDelay` or for the press. The demo's changes as the first key goes down, a
+  fifth of a second before its press. The area grows under a `LivePinPress`, and the pin is placed where the press
   places it. A pin with no area blooms out of its tip (`pinBloomDuration`), and its field waits until
   the pin is half grown, so the field never shows beside nothing.
 - The keys sit centred under the screen, 4 points below it (`InkDemoPlayer.keysGap`), in the room
