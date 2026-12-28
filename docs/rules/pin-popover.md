@@ -19,8 +19,8 @@ the pins' rules are in `pins.md`.
   A posted comment is highlighted by the session it went to, so a change of the bar leaves it alone.
 - After an `@` that tags the session, the field offers the rest of its name, in the tag's look at
   `ui.pinTagOfferOpacity` of its colour (`CommentTarget.completion`, `ComposerEditor`). The name is the
-  session's as the bar shows it, then the agent's, so "@cl" with tw-fade on the bar still offers "Claude". On a
-  card that offers Reply only the agent's name is offered. The `@` names one session and opens no list, so it does not use the
+  session's as the bar shows it, then the agent's, so "@cl" with tw-fade on the bar still offers "Claude". A
+  card that offers Reply does the same with the session it came from. The `@` names one session and opens no list, so it does not use the
   message field's search (`session-search.md`). Typing the name matches
   along, in any case, and any other character drops the offer. Tab accepts it, with a space after it, and
   Return accepts it and posts. Space accepts it at the start of the comment, unless the name itself goes on with a
@@ -56,4 +56,5 @@ the pins' rules are in `pins.md`.
   covers: a click opens the popover with any tool and a drag moves the pin. The card stays while the pointer is on the pin or on the card,
   and goes back into its teardrop when it leaves both. A pin that was clicked grows no card again
   until the pointer has left it (`EditorPinUI.pressedPin`), so closing its popover does not bring the
-  card straight back. VoiceOver reads the pin instead of the card.
+  card straight back. The card shows the avatar of the last comment's writer, that comment on two lines at
+  most, and the reply count, and nothing else. VoiceOver reads the pin instead of the card.

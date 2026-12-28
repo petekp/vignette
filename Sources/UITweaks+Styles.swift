@@ -110,9 +110,4 @@ extension UITweaks {
             return color.withAlphaComponent(color.alphaComponent * share)
         }
     }
-
-    var pinHoverNameFont: NSFont {
-        let size = Self.font(textStyle: self.pinHoverNameTextStyle, fallback: .headline).pointSize
-        return .systemFont(ofSize: size, weight: Self.weight(self.pinNameWeight, fallback: UITweaks().pinNameWeight))
-    }
 }

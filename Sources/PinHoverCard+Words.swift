@@ -1,35 +1,23 @@
 import Foundation
 
 extension PinHoverCard {
-    /// What the card says.
+    /// What the card says: the pin's last comment, and how many came after its first.
     struct Words: Equatable {
-        let name: String
-        /// "1 min. ago", or nil for a comment from a file that kept no time.
-        let time: String?
-        let firstLine: String
-        /// "1 reply from Claude", "2 replies from you", or "3 replies" from more than one writer. Nil
-        /// for a pin with one comment.
+        /// Who wrote the last comment, whose avatar the card shows.
+        let writer: PinMaker
+        let message: String
+        /// "1 reply" or "3 replies". Nil for a pin with one comment.
         let replies: String?
-        /// "Resolved by Claude", or nil for an open pin.
-        let resolved: String?
 
-        /// The card's muted last line: the replies, then who resolved the pin.
-        var footnote: String? {
-            let parts = [replies, resolved].compactMap { $0 }
-            return parts.isEmpty ? nil : parts.joined(separator: " · ")
-        }
-
-        init(_ pin: Pin, now: Date) {
-            let first = pin.comments.first
-            name = Self.writer(first, capitalized: true)
-            time = first.flatMap { Self.ago($0, now: now) }
-            firstLine = first?.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-            resolved = pin.resolved.map { "Resolved by \(Self.resolver($0))" }
-            let later = pin.comments.dropFirst()
-            guard !later.isEmpty else { replies = nil; return }
-            let count = later.count == 1 ? "1 reply" : "\(later.count) replies"
-            let writers = Set(later.map { Self.writer($0, capitalized: false) })
-            replies = writers.count == 1 ? "\(count) from \(writers.first ?? "")" : count
+        init(_ pin: Pin) {
+            let last = pin.comments.last
+            writer = last?.writer ?? .person
+            message = last?.text.asOneLine ?? ""
+            switch pin.comments.count - 1 {
+            case ..<1: replies = nil
+            case 1: replies = "1 reply"
+            case let count: replies = "\(count) replies"
+            }
         }
 
         /// Who wrote `comment`: "You", or the agent's name, as "Claude".

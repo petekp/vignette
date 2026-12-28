@@ -106,7 +106,7 @@ struct SettingsData: Codable, Equatable {
             notes.append("ui.\(name) \"\(d.ui[keyPath: path])\" -> \"\(fixed)\": no font family of that name is installed"); d.ui[keyPath: path] = fixed
         }
         for (name, path) in [("pinNameTextStyle", \UITweaks.pinNameTextStyle), ("pinWordsTextStyle", \.pinWordsTextStyle),
-                             ("pinDetailTextStyle", \.pinDetailTextStyle), ("pinHoverNameTextStyle", \.pinHoverNameTextStyle)]
+                             ("pinDetailTextStyle", \.pinDetailTextStyle)]
             where !UITweaks.textStyleNames.contains(d.ui[keyPath: path]) {
             let fixed = UITweaks()[keyPath: path]
             notes.append("ui.\(name) \"\(d.ui[keyPath: path])\" -> \"\(fixed)\": a text style is one of \(UITweaks.textStyleNames.joined(separator: ", "))")

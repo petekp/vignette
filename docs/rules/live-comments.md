@@ -70,8 +70,9 @@ or Reply. `pins.md` has the pins themselves, `send.md` how a line reaches a sess
 - A `TagSession` is the session an `@` tags and the names that tag it (`CommentDeliveries.tagSession`). A
   name is one line, cut at 80 characters (`TagSession.name`). A session renamed while the image is open keeps
   its earlier names as tags, so a name already typed still sends. The line's delivery keeps the names
-  too, so a posted comment keeps its highlight. On a card that offers Reply, and on a shared pin whose session is
-  not on the bar and was never tagged by name, the agent's name is the only one.
+  too, so a posted comment keeps its highlight. A card that offers Reply names its session the same way, once
+  the session is listed. Until then, and on a shared pin whose session is not on the bar and was never tagged by
+  name, the agent's name is the only one.
 - The tag stays in the words, and it chooses no session by itself. "@inbox" while the bar shows tw-fade is
   plain words, and so is another agent's name. `pete@claude.ai`, `@claude.ai`, `@Claudette` and, for a session named "tw",
   `@tw-fade` are no tag either. A change of the bar reaches the open popover (`Model.onTagSessionChanged`).

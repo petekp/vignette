@@ -208,6 +208,8 @@ final class ToolbarOfferTests: XCTestCase {
         XCTAssertNil(model.tagSession)
         model.begin(replyTo: own, carryingTarget: false)
         XCTAssertEqual(model.tagSession, TagSession(address: own.address))
+        model.answered(answer([a, own], complete: true))
+        XCTAssertEqual(tagged.last, TagSession(address: own.address, names: ["own"]), "a reply's session has its own name once listed")
     }
 
     func testAnImagesUnsentPickIsItsHandPickFromTheOpeningAndOnlyForThatImage() {

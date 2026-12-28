@@ -14,8 +14,9 @@ session on the bar was none of these, though it was the one Send would have gone
 
 On a draft pin, an `@` tags the running session the bar shows, however it got there. The field completes
 the `@` to that session's name as the bar shows it, and the name is highlighted as a tag. It tells the
-person where the comment will go before they press Return. On a card that offers Reply it still completes
-to the agent's name. A bare `@` and the agent's name still count everywhere they did.
+person where the comment will go before they press Return. On a card that offers Reply it completes
+to the name of the session the card came from, since 2026-12-27: Pete tagged "@Inbox" on his own screenshot, and the
+card that answered offered "@Claude" for the same session. A bare `@` and the agent's name still count everywhere they did.
 
 On a shared pin nothing changes: a tag means the hand pick, or else the pin's own session. A start Vignette
 chose must not pull a conversation away from the session that is in it.
