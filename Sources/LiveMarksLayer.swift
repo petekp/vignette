@@ -28,10 +28,7 @@ final class LiveMarksLayer: CALayer {
     private(set) var drawn: [Mark.ID: Drawn] = [:]
     /// The brightness of the page the pins it makes lie on, in its coordinates, for marks over a page of their own.
     /// Without it, as on live ink's screens, each pin reads the screen behind it.
-    var page: (() -> LivePacket.Luminance?)? { didSet { spares = [] } }
-    /// How many pin layers it keeps once their pins are gone, for the next pins it shows. Live ink's screens keep none.
-    var sparePins = 0 { didSet { spares = Array(spares.prefix(sparePins)) } }
-    private var spares: [LivePinLayer] = []
+    var page: (() -> LivePacket.Luminance?)?
     /// Pins another layer has taken over, drawn here until that one's copy can be seen (`PinHandOff`).
     private var handedOff: [Mark.ID: Drawn] = [:]
     /// Draws the pins handed off, in the marks' coordinates. A surface puts it under its pointer field, as a window's
@@ -108,7 +105,7 @@ final class LiveMarksLayer: CALayer {
                 }
                 if drawingOn.contains(mark.id) { focus.appear(duration: Focus.fade * Settings.shared.motionScale) }
             } else if let livePin = mark.livePin {
-                let pin = record.pin ?? newPin(blooms: drawingOn.contains(mark.id))
+                let pin = record.pin ?? LivePinLayer(scale: contentsScale, host: host, blooms: drawingOn.contains(mark.id), page: page)
                 if record.pin == nil { record.previewed.addSublayer(pin.root); record.pin = pin }
                 let isHeld = heldBack.contains(mark.id)
                 if isHeld, new {
@@ -320,9 +317,7 @@ final class LiveMarksLayer: CALayer {
     func endHandOff(_ id: Mark.ID) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let record = handedOff.removeValue(forKey: id)
-        record?.holder.removeFromSuperlayer()
-        keep(record?.pin)
+        handedOff.removeValue(forKey: id)?.holder.removeFromSuperlayer()
         CATransaction.commit()
     }
 
@@ -343,32 +338,16 @@ final class LiveMarksLayer: CALayer {
     private func remove(_ id: Mark.ID) {
         if previewing == id { previewing = nil }
         popovers.removeValue(forKey: id)?.close(fade: Self.removalFade)
-        guard let record = drawn.removeValue(forKey: id) else { return }
-        Self.fadeOut(record.holder) { [weak self] in self?.keep(record.pin) }
+        guard let holder = drawn.removeValue(forKey: id)?.holder else { return }
+        Self.fadeOut(holder)
     }
 
-    private func newPin(blooms: Bool) -> LivePinLayer {
-        guard let spare = spares.popLast() else { return LivePinLayer(scale: contentsScale, host: host, blooms: blooms, page: page) }
-        spare.reuse(scale: contentsScale, blooms: blooms)
-        return spare
-    }
-
-    /// Keeps a gone pin's layer as a spare, once it is off the screen.
-    private func keep(_ pin: LivePinLayer?) {
-        guard let pin, spares.count < sparePins else { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        pin.putAway()
-        CATransaction.commit()
-        spares.append(pin)
-    }
-
-    /// Fades `layer` out over `removalFade` and takes it off, then runs `gone`.
-    static func fadeOut(_ layer: CALayer, then gone: @escaping () -> Void = {}) {
+    /// Fades `layer` out over `removalFade` and takes it off.
+    static func fadeOut(_ layer: CALayer) {
         let fade = removalFade
-        guard fade > 0, layer.opacity > 0 else { layer.removeFromSuperlayer(); gone(); return }
+        guard fade > 0, layer.opacity > 0 else { layer.removeFromSuperlayer(); return }
         CATransaction.begin()
-        CATransaction.setCompletionBlock { layer.removeFromSuperlayer(); gone() }
+        CATransaction.setCompletionBlock { layer.removeFromSuperlayer() }
         let out = CABasicAnimation(keyPath: "opacity")
         out.fromValue = layer.presentation()?.opacity ?? layer.opacity
         out.toValue = 0
