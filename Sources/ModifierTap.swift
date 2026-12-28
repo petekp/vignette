@@ -3,7 +3,8 @@ import AppKit
 
 /// Fires when one modifier key (right Shift, say) is tapped twice in quick succession with nothing
 /// else pressed in between. Modifier taps are invisible to Carbon hotkeys, so this watches key
-/// events with NSEvent monitors, which macOS only delivers to apps trusted for Accessibility.
+/// events with NSEvent monitors. Without Accessibility macOS delivers no key presses to them, and before
+/// macOS 27.3 no modifiers either (`KeyMonitors`).
 /// `hold` fires as well when the last tap is kept down for `holdSeconds`.
 @MainActor
 final class ModifierTap {

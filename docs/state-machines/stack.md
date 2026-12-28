@@ -185,7 +185,7 @@ One Carbon global hotkey with a hold timer.
 
 Owner: `ModifierTap.swift`, `KeyMonitors.swift`. Tests: none.
 
-The double-tap-a-modifier shortcut. `KeyMonitors` installs global and local event monitors once Accessibility is granted, the global ones through `GlobalEvents`.
+The double-tap-a-modifier shortcut. `KeyMonitors` installs global and local event monitors once Accessibility is granted, or at once where it is optional (macOS 27.3), the global ones through `GlobalEvents`.
 
 **States**: `ModifierTap.count`, `last`, `holdTimer`, `monitors`; `KeyMonitors.monitors`, `retry` (a 2 s timer).
 
@@ -198,7 +198,8 @@ The double-tap-a-modifier shortcut. `KeyMonitors` installs global and local even
 | any | this key down with `mods == flag` | `count + 1`, or 1 when the last tap was `window` (0.4 s) or more ago | once `count >= taps`: `count = 0`, `action()`, arm the hold timer |
 | any | any `keyDown` or click, global or local | `count = 0`; timer off | — |
 | not trusted | retry timer | — | once trusted: `remakeAll()` |
-| any | `KeyMonitors.remakeAll()` | trusted: installed; else waiting on the retry timer | its monitors go first; `GlobalEvents` makes its own again |
+| installed, the permission optional | the grant changes, read every 2 s (`watchGrant`) | installed | `remakeAll()` |
+| any | `KeyMonitors.remakeAll()` | trusted, or the permission optional: installed; else waiting on the retry timer | its monitors go first; `GlobalEvents` makes its own again |
 
 **Invariants**
 
