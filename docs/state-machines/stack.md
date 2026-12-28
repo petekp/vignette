@@ -23,7 +23,7 @@ Which card keys act on, which card the pointer is over, and which cards are sele
 | any | `present` | `focused`, `hoveredCard` (unless kept), selection, `entranceRanks` cleared | — |
 | any | `StackModel.removeCards`, which `remove(_:)`, `removeOverflow`, the stitch and the slide-out all call | `focused` moves to the newest card if its card left; `remove(_:)` also filters the selection, `removeOverflow` deselects the card it drops; `hoveredCard` untouched, except by `holdGaps` (a Delete's peel), which clears it and `pressedCard` before it calls this | — |
 | any | wheel `scroll`, `closeGaps` → `holdHover` | `holdsHover = true`; only a later end replaces the timer | `closeGaps`: `hoverAtRest` too |
-| `hoverHold` fires | `hoverAtRest` | `holdsHover = false` | if `visible`, hover = the card under the pointer now |
+| `hoverHold` fires | `hoverAtRest` | `holdsHover = false` | if `visible`, hover = the card under the pointer now; after Shift's hold, a `focused` card the keys chose stays focused |
 
 **Invariants**
 
