@@ -898,7 +898,7 @@ final class LiveInk {
     func draw(_ surface: Surface) {
         let ui = Settings.shared.data.ui
         surface.overlay.show(surface.marks, markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, heldBack: flyingBack,
-                             pulsing: asks.pulsing, finishing: finishing, overDark: overDark)
+                             pulsing: asks.pulsing, failed: asks.failed, finishing: finishing, overDark: overDark)
     }
 
     func showMarks() {
@@ -906,7 +906,7 @@ final class LiveInk {
         overDark.formIntersection(asks.answerMarks)
         surfaces.forEach(draw)
         windows.show(markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn,
-                     heldBack: flyingBack.union(handOffs.map(\.pin)), pulsing: asks.pulsing, finishing: finishing, overDark: overDark)
+                     heldBack: flyingBack.union(handOffs.map(\.pin)), pulsing: asks.pulsing, failed: asks.failed, finishing: finishing, overDark: overDark)
         drawingOn = []
         keepNoteWithItsInk()
         // Watched while the reply is out of sight too, as when its window is minimized, so its × and

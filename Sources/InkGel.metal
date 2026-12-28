@@ -1,6 +1,6 @@
 #include "InkGelLight.h"
 
-// The person's live ink: one soft rod, lit as a pin's gel is (`lit` in InkGelLight.h).
+// The person's live ink: one soft rod, lit by `lit` in InkGelLight.h.
 //
 // A mark is drawn in two passes. The field pass writes, for
 // every pixel near the mark, its signed distance to the mark's edge: each segment of the line as a
@@ -116,7 +116,5 @@ fragment float4 gelLight(FieldVaryings in [[stage_in]], texture2d<float, access:
     at.deepHue = uni.deep.rgb;
     at.turns = uni.deep.a;
     at.ground = uni.headMore.y;
-    at.runs = 0;
-    at.leans = float2(0);
     return lit(at, in.position.xy, uni, look);
 }

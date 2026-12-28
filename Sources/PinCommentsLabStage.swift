@@ -145,8 +145,8 @@ final class CommentsLabStage: NSView {
                                                              CGPoint(x: frame.maxX, y: frame.maxY), CGPoint(x: frame.minX, y: frame.maxY)])
         }
         let carded = Set(hoverPins.map(\.id))
-        pins.show(EditorPins.Shown(placement: placement, outlined: areas, drifting: open, selected: selected.subtracting(carded),
-                                   handles: handles, markStyle: ui.markStyle, transform: .identity))
+        pins.show(EditorPins.Shown(placement: placement, outlined: areas, selected: selected.subtracting(carded),
+                                   handles: handles, markStyle: ui.markStyle, transform: .identity, raised: open.union(selected)))
     }
 
     /// The pins as a card draws them, flat, on a stand-in for a card in each band.

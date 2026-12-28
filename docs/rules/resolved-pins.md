@@ -4,7 +4,7 @@ Resolving and reopening a pin, and what a hand-over leaves out. The rest of the 
 
 - A resolved pin's ask is done (`Pin.resolved`, `Pin.Resolution`). It keeps its number, place and
   comments, and is grey, the system grey `#8e8e93` (`ui.pinResolvedColor`, which `PinShading.color` reads): in the editor's
-  gel, on cards and in flights, in its hover card's rim, and in menus. It clusters
+  glass, on cards and in flights, in its hover card's rim, and in menus. It clusters
   only with resolved pins, so a cluster is all grey or all in colour (`PinPlacement`). A ✓ on the
   first comment's top line in the popover resolves the pin (`ResolveAction`).
   It is one "Resolve" undo step, with the field's words posted in it while it holds some

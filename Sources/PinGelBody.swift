@@ -55,6 +55,6 @@ final class PinGelBody: NSView {
         guard let wearing, !isHidden, bounds.width > 0, bounds.height > 0 else { return }
         let radius = min(wearing.radius, bounds.width / 2, bounds.height / 2)
         gel.show([PinGel.Shape(rect: bounds, radius: radius, sharp: wearing.sharp, sharpRadius: PinGel.Shape.tip(of: radius), tint: wearing.tint)],
-                 drifting: false, moving: true)
+                 moving: true)
     }
 }

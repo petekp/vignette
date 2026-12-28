@@ -60,10 +60,12 @@ final class PinGelPieces {
         var look: SIMD4<Float>
         /// The pixels its light reaches: `outer` but not `hole`, each its left, top, right and bottom.
         var outer: SIMD4<Float>, hole: SIMD4<Float>
-        /// How it melts into the boxes before it (`GelBox.melt`).
+        /// How it melts into the boxes before it (`GelBox.melt`), and above 0 for one flat colour.
         var melt: SIMD4<Float> = .zero
-        /// A drop's stretch, the light on its way over it, and how it leans (`GelBox`).
-        var stretch: SIMD4<Float> = .zero, ripple: SIMD4<Float> = .zero, leans: SIMD4<Float> = .zero
+        /// A drop's stretch (`GelBox.stretch`).
+        var stretch: SIMD4<Float> = .zero
+        /// What its light says (`GelBox.state`), and how far it is resolved.
+        var state: SIMD4<Float> = SIMD4(1, 0, 0, 0), more: SIMD4<Float> = .zero
     }
 
     init(mostLayers: Int) {
@@ -210,7 +212,7 @@ final class PinGelPieces {
 
     /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.
     /// `inStep` is `GelSheet.prepare`'s.
-    func encode(_ uniforms: InkGel.Uniforms, look: GelLook, palette: [SIMD4<Float>], inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
+    func encode(_ uniforms: InkGel.Uniforms, look: GlassLook, palette: [SIMD4<Float>], inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
         guard vertexCount > 0 else { return true }
         guard let metal = InkGel.metal, let vertices, let boxes else { return false }
         let draws = [(stacked, 0, stackedVertices), (standing, stackedVertices, vertexCount - stackedVertices)].filter { $0.2 > 0 }
@@ -234,7 +236,7 @@ final class PinGelPieces {
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<InkGel.Uniforms>.stride, index: 1)
             encoder.setFragmentBytes(palette + [.zero], length: (palette.count + 1) * MemoryLayout<SIMD4<Float>>.stride, index: 2)
             encoder.setFragmentBuffer(boxes, offset: 0, index: 3)
-            encoder.setFragmentBytes(&look, length: MemoryLayout<GelLook>.stride, index: 4)
+            encoder.setFragmentBytes(&look, length: MemoryLayout<GlassLook>.stride, index: 4)
             encoder.drawPrimitives(type: .triangle, vertexStart: first, vertexCount: number)
             encoder.endEncoding()
         }

@@ -1,4 +1,4 @@
-#include "InkGelLight.h"
+#include "InkGlass.h"
 
 // A pin's gel in one pass (`PinGelPieces`). The distance to a rounded box's edge is worked out where a pixel is
 // lit, so no texture keeps it. Only the pieces of the layer the light reaches are drawn, packed into a sheet.
@@ -25,19 +25,21 @@ struct GelBox {
     float radius, tint, rod, sharpRadius;
     float4 outer;
     float4 hole;
-    /// x: how far the surfaces reach for each other where the box melts into the boxes before it, px. y: how far its
-    /// light runs on along its sides (`Surface.runs`). z: above 0 in a gel whose boxes melt together, which all have the first
-    /// one's look. w: how square its square corners are (`bodySwell`), 0 to 1.
-    float4 melt;
+    /// x: how far the surfaces reach for each other where the box melts into the boxes before it, px. y: how square its
+    /// square corners are (`bodySwell`), 0 to 1. z: above 0 in a gel whose boxes melt together, which all have the first one's
+    /// look.
+    packed_float3 melt;
+    /// Above 0 for one flat colour with no light (`GlassState`).
+    float plain;
     /// A pin on its way is a drop and no box: the hull of a circle `radius` round at `centre` and one `sharpRadius` round,
     /// `extent` from it, in a space that `stretch` takes a pixel's place into: xx, xy and yy of a symmetric matrix that
     /// keeps the area. w is above 0 for a drop.
     float4 stretch;
-    /// A band of light on its way over the shape: its direction by its strength, how far along that way it is from `centre`,
-    /// px, and half its width.
-    float4 ripple;
-    /// xy: how far the shape leans, as the light sees it.
-    float4 leans;
+    /// How much light it gives off, how full of it the glass is, how far it has gone out, and how far its rim waits for the
+    /// light that goes round it.
+    float4 state;
+    /// How far it is resolved.
+    float4 more;
 };
 
 struct PieceVertex {
@@ -87,7 +89,7 @@ static float3 bodySwell(float2 pixel, GelBox box) {
     float radius = box.radius;
     float2 at = pixel - float2(box.centre), p = max(abs(at) - (float2(box.extent) - radius), 0.0) / radius * sign(at);
     float2 to = sharp < 0 ? sign(at) : pointing(sharp);
-    float3 swell = swelling(p, to, box.melt.w);
+    float3 swell = swelling(p, to, box.melt.y);
     swell.yz /= radius;
     // Past the edge the corner's own rounding gives the distance, so a shadow follows it.
     if (sharp >= 0 && swell.x < 0 && min(p.x * to.x, p.y * to.y) > 0) {
@@ -155,19 +157,10 @@ static float dropAt(float2 p, GelBox box) {
         // Its inside is then a body's, so a pin looks the same as it leaves and as it lands. Where only one of the two reaches,
         // it keeps its own.
         float2 p = float2(dot(q, along + float2(-along.y, along.x)), dot(q, along - float2(-along.y, along.x))) * M_SQRT1_2_F / box.radius;
-        float body = swelling(p, float2(1), box.melt.w * corner).x;
+        float body = swelling(p, float2(1), box.melt.y * corner).x;
         swell = mix(swell, body, asBody * smoothstep(0.0, 0.25, min(body, swell)));
     }
     return distanceAt(swell, box.radius);
-}
-
-/// How far `box` leans at `pixel`, with the band of light on its way over it.
-static float2 leaning(float2 pixel, GelBox box) {
-    float strength = length(box.ripple.xy);
-    if (strength <= 0) return box.leans.xy;
-    float2 way = box.ripple.xy / strength;
-    float x = (dot(pixel - float2(box.centre), way) - box.ripple.z) / max(box.ripple.w, 1.0);
-    return box.leans.xy + box.ripple.xy * x * exp(-x * x);
 }
 
 /// The distance to the edge of `box` at `p`, px, in a gel whose boxes melt together.
@@ -179,28 +172,24 @@ static float meltingAt(float2 p, GelBox box) {
 struct Melted {
     float d;       // the distance to the surface, px
     float radius;  // from its middle to its edge there, px
-    float runs;    // how far its light runs on there
     float shared;  // how much of the place belongs to more than one box
-    float2 leans;  // how far it leans, and the middle of the box it belongs to, blended between two
-    float2 middle;
+    float2 middle; // of the box it belongs to, blended between two
 };
 
 static Melted melted(float2 p, const device GelBox *boxes, uint count) {
-    float d = meltingAt(p, boxes[0]), radius = boxes[0].radius, runs = boxes[0].melt.y, shared = 0;
-    float2 leans = leaning(p, boxes[0]), middle = float2(boxes[0].centre);
+    float d = meltingAt(p, boxes[0]), radius = boxes[0].radius, shared = 0;
+    float2 middle = float2(boxes[0].centre);
     for (uint i = 1; i < count; i++) {
         GelBox box = boxes[i];
         float next = meltingAt(p, box);
         float reach = max(box.melt.x, 0.01), near = max(reach - abs(d - next), 0.0) / reach;
         float own = smoothstep(-reach, reach, d - next);
-        runs = mix(runs, box.melt.y, own);
         radius = mix(radius, box.radius, own);
-        leans = mix(leans, leaning(p, box), own);
         middle = mix(middle, float2(box.centre), own);
         d = min(d, next) - near * near * reach / 4;
         shared = max(shared, near);
     }
-    return Melted{d, radius, runs, shared, leans, middle};
+    return Melted{d, radius, shared, middle};
 }
 
 /// The swell of the surface at `at`.
@@ -230,8 +219,6 @@ static Surface tinted(GelBox box, constant float4 *palette) {
     at.deepHue = deep.rgb;
     at.turns = deep.a;
     at.ground = tint.ground;
-    at.runs = 0;
-    at.leans = 0;
     return at;
 }
 
@@ -249,11 +236,7 @@ static Surface meltedSurface(float2 pixel, const device GelBox *boxes, uint coun
     // Away from a join a drop's depth is a body's, so its edge stays as it is while a pin leaves and lands.
     float joined = -straightened(here.d, float4(right.d, left.d, down.d, up.d), corners, grows, here.shared);
     at.depth = mix(depthOf(float3(at.swell, at.grows), at.radius), joined, smoothstep(0.0, 0.3, here.shared));
-    // The surface dips a little where two bodies join. Its light runs on over the dip, so no shade marks the join.
-    at.grows *= 1 - 0.85 * here.shared * smoothstep(0.3, 0.75, at.swell);
     at.middle = here.middle;
-    at.runs = here.runs;
-    at.leans = here.leans;
     return at;
 }
 
@@ -268,31 +251,27 @@ static Surface surface(float2 pixel, GelBox box, constant float4 *palette) {
     return at;
 }
 
+static GlassState stateOf(GelBox box) {
+    return GlassState{box.state.x, box.state.y, box.state.z, box.more.x, box.state.w, box.rod > 0, box.plain > 0};
+}
+
 fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniforms &uni [[buffer(1)]],
                               constant float4 *palette [[buffer(2)]], const device GelBox *all [[buffer(3)]],
-                              constant GelLook &look [[buffer(4)]]) {
+                              constant GlassLook &look [[buffer(4)]]) {
     const device GelBox *boxes = all + in.near.x;
     uint count = in.near.y;
     float2 pixel = in.position.xy + in.shift;
     if (count == 0) return float4(0);
-    if (boxes[0].melt.z > 0 || boxes[0].stretch.w > 0) return lit(meltedSurface(pixel, boxes, count, palette), pixel, uni, look);
-    // Each box lies over those before it. The two highest that cover the pixel are drawn, or the nearest where none does.
-    Surface top = tinted(boxes[0], palette), under = top;
-    top.swell = under.swell = -1;
-    top.grows = under.grows = 0;
-    top.radius = under.radius = 1;
-    top.depth = under.depth = -10000;
+    if (boxes[0].melt.z > 0 || boxes[0].stretch.w > 0) {
+        return glass(meltedSurface(pixel, boxes, count, palette), stateOf(boxes[0]), pixel, uni, look);
+    }
+    // Each box lies over those before it, and so does the light it throws.
+    float4 seen = float4(0);
     for (uint i = 0; i < count; i++) {
         GelBox box = boxes[i];
         if (!within(pixel, box.outer) || within(pixel, box.hole)) continue;
-        Surface at = surface(pixel, box, palette);
-        if (at.depth > -0.5) {
-            under = top;
-            top = at;
-        } else if (at.depth > top.depth) {
-            top = at;
-        }
+        float4 over = glass(surface(pixel, box, palette), stateOf(box), pixel, uni, look);
+        seen = over + seen * (1 - over.a);
     }
-    float4 over = lit(top, pixel, uni, look), below = lit(under, pixel, uni, look);
-    return under.depth > -0.5 ? over + below * (1 - over.a) : over;
+    return seen;
 }

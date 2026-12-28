@@ -10,7 +10,7 @@ The rest of the pins' rules are one file per topic:
 
 - `pins-in-the-editor.md`: how the editor draws, places, selects and opens a pin, a new box's offer
   to become one, the pin list, and a new pin's number and popover.
-- `pin-gel.md`: a pin in the editor as live ink's gel, its edge, ring, outline and handles, and the
+- `pin-gel.md`: a pin in the editor as clear glass, its light, ring, outline and handles, and the
   clock that draws it.
 - `pin-makers.md`: an agent's pins (`pins=`), and how a pin's maker decides its colour and face.
 - `resolved-pins.md`: resolving and reopening a pin, and what a hand-over leaves out.
@@ -23,11 +23,11 @@ The rest of the pins' rules are one file per topic:
   stored, so every drawer agrees (`PinTeardrop.facing`). A body that would cover a stitch's piece
   number turns away from it (`Drawing.pieceNumbers`). `MarkLayers` shows pins with `PinLayer`
   and `MarkRendering` draws them with `Pin.draw`, from the same paths. On a card a pin has its
-  own look (`PinShading`): a gradient, a white hairline and a soft shadow. In the editor it is gel
+  own look (`PinShading`): a gradient, a white hairline and a soft shadow. In the editor it is glass
   (`pin-gel.md`). A rendering keeps the marks' white edge. `MarkLayers` clusters them as
   `PinPlacement` does at the drawing's own size. A card's teardrops scale with its picture, as a
   rendering's do, and a flight shows the card's clusters. A flight to or from the editor changes
-  each pin's size and turns it to or from gel (`flights-and-presses.md`). A flight between two cards stays flat.
+  each pin's size and turns it to or from glass (`flights-and-presses.md`). A flight between two cards stays flat.
 - A PNG rendering draws pins as `Drawing.renderedTeardrops` places them, since its reader cannot
   hover. It outlines every area in its pin's colour. A body that would overlap an earlier pin's
   body or a piece number tries its other orientations, then moves clear, and a line in the pin's

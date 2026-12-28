@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// What the gel of live ink and of pins is made of, as the shader reads it: `GelLook` in InkGelLight.h has the same values in
+/// What the gel of live ink's lines is made of, as the shader reads it: `GelLook` in InkGelLight.h has the same values in
 /// the same order. Lengths are points.
 struct GelLook: Equatable {
     // The body, from its edge to its middle.
@@ -49,9 +49,6 @@ struct GelLook: Equatable {
     // An outline or a line, too thin to stand up.
     var thinFlat: Float    // it lies flat rather than round like a tube
     var thinLight: Float   // and is brighter, a little lighter on one side
-    /// Where a pin's thinking light is whole, as a share of the way from its middle to its edge. It fades from there toward the
-    /// middle, and 0 is a gel that is not a light.
-    var fades: Float = 0
     /// How far past a body's edge its shadow and the light it throws go.
     var reach: Float = 0
 
@@ -87,31 +84,6 @@ extension GelLook {
         for knob in GelKnob.allCases { knob.turn(&self, by: Float(min(max(ui[keyPath: knob.setting], -1), 1))) }
         hold()
         reach = laid
-    }
-
-    /// The look of a pin's thinking light (`LivePinLight`) over what the pin lies on: paler all through, and with nothing
-    /// under it, since the pin it lies on has that.
-    func lit(over ground: CGFloat) -> GelLook {
-        let light = Float(InkContrast.lightness(of: ground))
-        var look = self
-        (look.pale, look.deepen, look.shade) = (0.1, 0.25, 0.2)
-        look.gather = 0.25 + 0.35 * light
-        look.fades = 0.85 - 0.13 * light
-        (look.contact, look.shadow, look.caustic) = (0, 0, 0)
-        return look
-    }
-
-    /// The look of a gel drawn at `share` of its full size, as on a `GelStage`: its edges, its shadow and how far it reaches
-    /// a share as long.
-    func scaled(by share: CGFloat) -> GelLook {
-        var look = self
-        let share = Float(share)
-        look.rimWidth *= share
-        look.deepWidth *= share
-        look.shadowSize *= share
-        look.shadowDrop *= share
-        look.reach *= share
-        return look
     }
 
     /// Keeps every value a knob moves where the shader can draw it.

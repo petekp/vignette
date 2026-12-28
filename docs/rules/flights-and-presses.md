@@ -67,7 +67,7 @@
   arrived (`AnnotationController.fitBeforeHide`). A flight's pins change size with it, from the
   card's to the editor's, on the flight's own frames (`MarkLayers.PinGrowth`),
   so they meet the editor's at the hand-over and need no animation of their own. Their bodies turn
-  from flat to gel on the same frames (`MarkLayers+Gel.swift`), so they meet the editor's gel too.
+  from flat to glass on the same frames (`MarkLayers+Gel.swift`), so they meet the editor's glass too.
   A flight can start before its picture is decoded. Its pins then fly with the light edge, and when the picture
   arrives they turn to the edge it gives them over the rest of the flight (`MarkLayers.EdgeTurn`).
 

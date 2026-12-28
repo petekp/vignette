@@ -62,6 +62,8 @@ final class EditorPins {
     /// share of its size it has grown to.
     private var newPins: Set<Pin.ID> = []
     private var blooms: [Pin.ID: Tween] = [:]
+    /// The pins that give off more light or are on their way to it or back, each with how far it has got.
+    private var raises: [Pin.ID: (share: Tween, isUp: Bool)] = [:]
     /// The comment offer's teardrop, by the box it is on: the share of a pin's size it has grown to, and
     /// the share it is growing toward.
     private var offerGrowth: (box: Mark.ID, share: Tween, toward: CGFloat)?
@@ -101,6 +103,7 @@ final class EditorPins {
         if let light { return light }
         let made = LivePinLight(scale: scale, host: host)
         light = made
+        made.beneathChanged = { [weak self] in self?.bloomed() }
         if let shown { draw(shown, moving: false) }
         return made
     }
@@ -112,6 +115,7 @@ final class EditorPins {
         let moving = shown.map(what.moved(since:)) ?? false
         bloomNewPins(in: what.placement)
         growOffer(what.offer, style: what.markStyle.pin)
+        raise(what.raised)
         draw(what, moving: moving)
     }
 
@@ -138,6 +142,21 @@ final class EditorPins {
         let share = Tween(initial: toward * CGFloat(min(max(ui.pinBloomFrom, 0), 1)), ticks: .inkClock) { [weak self] _ in self?.bloomed() }
         offerGrowth = (offer.box, share, toward)
         share.animate(to: toward, duration: ui.pinBloomDuration)
+    }
+
+    /// How long a pin takes to give off more light, and how much it then gives.
+    private static let raising: Double = 0.25
+    private static let raisedGlow: CGFloat = 2.4
+
+    private func raise(_ ids: Set<Pin.ID>) {
+        for id in ids.union(raises.keys) where raises[id]?.isUp ?? false != ids.contains(id) {
+            let isUp = ids.contains(id)
+            let share = raises[id]?.share ?? Tween(initial: 0, ticks: .inkClock) { [weak self] _ in self?.bloomed() }
+            raises[id] = (share, isUp)
+            share.animate(to: isUp ? 1 : 0, duration: Self.raising * Settings.shared.fadeScale) { [weak self] in
+                if !isUp { self?.raises[id] = nil }
+            }
+        }
     }
 
     private func bloomNewPins(in placement: PinPlacement) {
@@ -222,7 +241,7 @@ final class EditorPins {
             shapes.append(PinGel.Shape(rect: square.insetBy(dx: -ringOut, dy: -ringOut), radius: radius + ringOut, sharp: corner, sharpRadius: tip + ringOut,
                                        rod: style.gelRing * grown(drop.id), tint: judged(.ring(drop.id)) {
                                            ringTint(of: drop, over: whole, toImage: toImage, markStyle: what.markStyle, was: $0)
-                                       }))
+                                       }, isPlain: true))
         }
 
         // Hollow at rest, and the gel of a whole pin under the pointer.
@@ -251,7 +270,12 @@ final class EditorPins {
             shownTeardrops[drop.id] = (teardrop, tint)
             guard !what.covered.contains(drop.id), grown(drop.id) > 0 else { continue }
             let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
-            shapes.append(.body(of: teardrop, tint: tint))
+            var body = PinGel.Shape.body(of: teardrop, tint: tint)
+            body.light = light?.beneath ?? PinGel.Shape.Light()
+            body.light.glow += (Self.raisedGlow - 1) * (raises[drop.id]?.share.value ?? 0)
+            body.light.glow *= 1 - what.out
+            body.light.out = what.out
+            shapes.append(body)
             face.show(teardrop, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
                       pointScale: 1, markStyle: what.markStyle)
             drops[drop.id] = face
@@ -293,16 +317,15 @@ final class EditorPins {
 
         shownTints = tints
         edges.drawn()
-        let drifting = !what.drifting.isEmpty
         let clip = clipped ? host?.bounds : nil
         let toDraw = [(areaGel, areaShapes), (gel, shapes)].filter { gel, shapes in
-            gel.place(shapes, drifting: drifting, within: clip, moving: moving)
+            gel.place(shapes, within: clip, moving: moving)
         }
-        let lit = light?.place(on: shapes, moving: moving)
+        let lit = light?.place(on: shapes, moving: moving) ?? []
         // The gel is lit from its place on the screen, which it has only under its parent.
         let layers = [areas, gel] + [light?.root].compactMap { $0 } + faces
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
-        PinGel.draw(toDraw.map(\.0) + [lit].compactMap { $0 })
+        PinGel.draw(toDraw.map(\.0) + lit)
         hideUnderRings(rings, of: areaShapes)
     }
 

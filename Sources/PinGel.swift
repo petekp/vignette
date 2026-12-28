@@ -18,7 +18,7 @@ protocol GelStage: NSView {
 /// rounded to half its side, and an outline or a rim is a rod along a box's edge. Each lies over those before it in its layer,
 /// and is kept only where its light reaches (`PinGelPieces`). The editor keeps its areas'
 /// outlines in a layer under its teardrops' (`EditorPins`). `show` draws new shapes in the transaction that places them, and live
-/// ink's clock (`InkClock`) redraws them as the pointer moves and while the material drifts.
+/// ink's clock (`InkClock`) redraws them as the pointer moves.
 @MainActor
 final class PinGel: CALayer, GelLayer {
     /// The most colours one layer draws; a shape in a colour past them takes the last one's.
@@ -29,9 +29,8 @@ final class PinGel: CALayer, GelLayer {
     private let pieces: PinGelPieces
     /// The parent of the pieces' layers, sized to the gel's frame.
     private var gel: CALayer { pieces.layer }
-    /// The shapes, from the corner of the gel's frame, and whether the material keeps drifting, as it
-    /// does on an open pin's outline.
-    private var shown: (shapes: [Shape], drifting: Bool)?
+    /// The shapes, from the corner of the gel's frame.
+    private var shown: [Shape]?
     /// Whether `pieces` holds `shown`'s shapes, in the settings now in force.
     private var isLaid = false
     private var palette: [SIMD4<Float>] = []
@@ -68,7 +67,7 @@ final class PinGel: CALayer, GelLayer {
         guard scale != contentsScale else { return }
         contentsScale = scale
         gel.contentsScale = scale
-        if let shown, place(shown.shapes.map({ $0.offsetBy(dx: gel.frame.minX, dy: gel.frame.minY) }), drifting: shown.drifting, within: clip,
+        if let shown, place(shown.map({ $0.offsetBy(dx: gel.frame.minX, dy: gel.frame.minY) }), within: clip,
                             redraw: true, moving: false) {
             Self.draw([self])
         }
@@ -81,12 +80,12 @@ final class PinGel: CALayer, GelLayer {
     /// it is given. Shapes that only moved together move the drawing, which then waits for the clock to
     /// light it from the pointer's new place. `moving` says the shapes changed with something else on
     /// screen, as an outline does with a zoom's step or a drag, so a draw holds the clock off (`clockHold`).
-    func show(_ shapes: [Shape], drifting: Bool, within: CGRect? = nil, moving: Bool) {
-        if place(shapes, drifting: drifting, within: within, moving: moving) { Self.draw([self]) }
+    func show(_ shapes: [Shape], within: CGRect? = nil, moving: Bool) {
+        if place(shapes, within: within, moving: moving) { Self.draw([self]) }
     }
 
     /// Takes `shapes` as `show` does but leaves the drawing to `draw`. False when there is nothing new to draw.
-    func place(_ shapes: [Shape], drifting: Bool, within: CGRect?, redraw: Bool = false, moving: Bool) -> Bool {
+    func place(_ shapes: [Shape], within: CGRect?, redraw: Bool = false, moving: Bool) -> Bool {
         clip = within
         let reach = Self.reach(of: shapes).map { within.map($0.intersection) ?? $0 }
         guard let reach, !reach.isEmpty else {
@@ -102,7 +101,7 @@ final class PinGel: CALayer, GelLayer {
         let frame = CGRect(x: minX, y: minY, width: ((reach.maxX - minX) / step).rounded(.up) * step,
                            height: ((reach.maxY - minY) / step).rounded(.up) * step)
         let local = shapes.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY) }
-        let same = !redraw && shown?.shapes == local && shown?.drifting == drifting && gel.frame.size == frame.size
+        let same = !redraw && shown == local && gel.frame.size == frame.size
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         gel.isHidden = false
@@ -118,7 +117,7 @@ final class PinGel: CALayer, GelLayer {
             InkClock.shared.wake()
             return false
         }
-        shown = (local, drifting)
+        shown = local
         isLaid = false
         if moving { movedAt = CACurrentMediaTime() }
         return true
@@ -141,7 +140,7 @@ final class PinGel: CALayer, GelLayer {
     }
 
     /// How far past a shape its shadow and the light it throws reach, pt.
-    static var lightMargin: CGFloat { CGFloat(GelLook(Settings.shared.data.ui).reach) + 2 }
+    static var lightMargin: CGFloat { GlassLook.reach + 2 }
 
     /// When `show` last drew shapes that changed with something else on screen.
     private var movedAt: CFTimeInterval = -.infinity
@@ -182,7 +181,7 @@ final class PinGel: CALayer, GelLayer {
     /// Called when the screen was read again, on a pin whose edge is chosen from the screen behind it.
     var screenRead: (() -> Void)?
     var readsScreen: Bool { screenRead != nil }
-    var keepsDrifting: Bool { shown?.drifting == true && isVisible }
+    var drifts: Bool { false }
 
     var isVisible: Bool {
         guard let window = host?.window, window.isVisible, window.occlusionState.contains(.visible), !gel.isHidden else { return false }
@@ -224,7 +223,7 @@ final class PinGel: CALayer, GelLayer {
         let ui = Settings.shared.data.ui
         let scale = contentsScale
         let size = CGSize(width: (gel.bounds.width * scale).rounded(), height: (gel.bounds.height * scale).rounded())
-        lay(shown.shapes, size: size, device: metal.device)
+        lay(shown, size: size, device: metal.device)
         var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, ground: 0)
         let stage = host as? GelStage, pinScale = stage?.pinScale ?? 1
         let lamp = if let stage { lampOnStage(stage) } else {
@@ -233,7 +232,7 @@ final class PinGel: CALayer, GelLayer {
         if let lamp {
             uniforms.pointer = SIMD4(Float(lamp.x * scale), Float(lamp.y * scale), Float(ui.inkGelPointerHeight * pinScale * scale), Float(ui.inkGelPointerLight))
         }
-        let look = (isLight ? GelLook(ui).lit(over: shown.shapes.first?.tint.ground ?? 0) : GelLook(ui)).scaled(by: pinScale)
+        let look = GlassLook(point: Float(scale * pinScale), onlyLight: isLight ? 1 : 0)
         guard pieces.encode(uniforms, look: look, palette: palette, inStep: !onClock, into: commands) else {
             logMissedDraw(onClock: onClock)
             // The pieces still show the last shapes, so the clock's next tick draws these.
@@ -249,7 +248,7 @@ final class PinGel: CALayer, GelLayer {
     func lay() {
         guard let metal = InkGel.metal, let shown, !gel.isHidden, gel.bounds.width > 0, gel.bounds.height > 0 else { return }
         let scale = contentsScale
-        lay(shown.shapes, size: CGSize(width: (gel.bounds.width * scale).rounded(), height: (gel.bounds.height * scale).rounded()), device: metal.device)
+        lay(shown, size: CGSize(width: (gel.bounds.width * scale).rounded(), height: (gel.bounds.height * scale).rounded()), device: metal.device)
     }
 
     private func lay(_ shapes: [Shape], size: CGSize, device: MTLDevice) {
@@ -305,15 +304,14 @@ final class PinGel: CALayer, GelLayer {
                                     extent: SIMD2(Float(rect.width / 2 * scale), Float(rect.height / 2 * scale)),
                                     look: SIMD4(Float(radius), Float(tint), Float((shape.rod ?? 0) / 2 * scale), Float(sharpRadius)),
                                     outer: sides(outer), hole: hole.isNull ? .zero : sides(hole),
-                                    melt: SIMD4(Float((shape.melt?.neck ?? 0) * scale), Float(shape.melt?.lightRuns ?? 0), whole == nil ? 0 : 1, Float(square)))
+                                    melt: SIMD4(Float((shape.melt?.neck ?? 0) * scale), Float(square), whole == nil ? 0 : 1, shape.isPlain ? 1 : 0))
+            let light = shape.light, resolved: CGFloat = shape.tint.isResolved ? 1 : 0
+            box.state = SIMD4(Float(light.glow * (1 - 0.55 * resolved)), Float(light.full), Float(light.out), Float(light.works))
+            box.more = SIMD4(Float(resolved), 0, 0, 0)
             if let drop = shape.drop {
                 let tail = drop.stretch.undone(drop.tail), undoing = drop.stretch.undoing
                 box.extent = SIMD2(Float(tail.dx * scale), Float(tail.dy * scale))
                 box.stretch = SIMD4(Float(undoing.xx), Float(undoing.xy), Float(undoing.yy), 1)
-                box.leans = SIMD4(Float(drop.leans.dx), Float(drop.leans.dy), 0, 0)
-                if let ripple = drop.ripple {
-                    box.ripple = SIMD4(Float(ripple.way.dx * ripple.strength), Float(ripple.way.dy * ripple.strength), Float(ripple.place * scale), Float(radius * 0.7))
-                }
             }
             return box
         }

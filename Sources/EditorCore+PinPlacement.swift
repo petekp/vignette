@@ -22,7 +22,7 @@ extension EditorCore {
         return ids
     }
 
-    /// The pin being placed and the open one, whose area's outline keeps its gel drifting.
+    /// The pin being placed and the open one.
     var activePins: Set<Pin.ID> {
         var ids = Set<Pin.ID>()
         if case .placing(let id)? = gesture?.phase { ids.insert(id) }

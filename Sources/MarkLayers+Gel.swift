@@ -116,7 +116,7 @@ extension MarkLayers {
             shape.sharpRadius = PinGel.Shape.tip(of: shape.radius)
             return shape
         }
-        gel.show(shapes, drifting: false, within: pixels.bounds.applying(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)), moving: true)
+        gel.show(shapes, within: pixels.bounds.applying(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)), moving: true)
     }
 
     private static func scaling(about point: CGPoint, by scale: CGFloat) -> CGAffineTransform {

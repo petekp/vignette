@@ -622,7 +622,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     }
 
     var readsScreen: Bool { true }
-    var keepsDrifting: Bool { false }
+    var drifts: Bool { true }
 
     /// Keeps the picture it last drew and draws no other, for what it lies on to move without waiting
     /// for the gel.

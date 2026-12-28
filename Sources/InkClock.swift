@@ -13,8 +13,8 @@ protocol GelLayer: AnyObject {
     var needsGel: Bool { get }
     /// Whether it takes its colour from the screen behind it (`InkBackdrop`), as live ink does.
     var readsScreen: Bool { get }
-    /// Whether its material keeps drifting rather than coming to rest (`InkRest`).
-    var keepsDrifting: Bool { get }
+    /// Whether its material drifts by itself until it comes to rest (`InkRest`).
+    var drifts: Bool { get }
     /// Whether it eases at `now`, and so must draw every frame.
     func isEasing(at now: CFTimeInterval) -> Bool
     /// Encodes a drawing at `now`, its material at `time`, into `commands`, for the clock to commit and present.
@@ -150,8 +150,7 @@ final class InkClock: NSObject {
         let ui = Settings.shared.data.ui
         layers = layers.filter { $0.value.layer != nil }
         let shown = layers.values.compactMap(\.layer).filter(\.isVisible)
-        if shown.contains(where: \.keepsDrifting) { rest.stir(at: now) }
-        let rate = Settings.shared.motionScale * ui.inkGelMotion * rest.drift(at: now)
+        let rate = !shown.contains(where: \.drifts) ? 0 : Settings.shared.motionScale * ui.inkGelMotion * rest.drift(at: now)
         let passed = now - last
         time += min(passed, 0.1) * rate
         last = now
@@ -166,7 +165,7 @@ final class InkClock: NSObject {
         for layer in shown {
             let easing = layer.isEasing(at: now)
             moving = moving || easing
-            let needsFrame = lampMoved || idle || easing || layer.needsGel
+            let needsFrame = lampMoved || (idle && layer.drifts) || easing || layer.needsGel
             guard needsFrame, let shared = commands ?? InkGel.metal?.queue.makeCommandBuffer() else { continue }
             commands = shared
             if let drawable = layer.encode(at: now, time: time, into: shared) { drawn.append(drawable) }

@@ -23,31 +23,33 @@ extension PinGel {
         var tint: Tint
         /// How it melts into the shapes before it, in a gel whose shapes are one body, in the first one's colour.
         var melt: Melt?
+        var light = Light()
+        /// Whether it is one flat colour that gives off no light, as a selected pin's ring is.
+        var isPlain = false
         /// A pin on its way, which `rect` holds the round head of, and `sharp` says nothing about.
         var drop: Drop?
+
+        /// What a pin says by its light, each 0 to 1 but the first.
+        struct Light: Equatable {
+            /// How much light it gives off, 1 at rest.
+            var glow: CGFloat = 1
+            /// How full of light the glass is.
+            var full: CGFloat = 0
+            /// How far its light has gone out and its rim is dark.
+            var out: CGFloat = 0
+            /// How far its rim waits for the light that goes round it (`LivePinLight`).
+            var works: CGFloat = 0
+        }
 
         struct Drop: Equatable {
             /// From the middle of the head to the middle of its tail's end, which is `sharpRadius` round.
             var tail: CGVector
             var stretch = PinStretch()
-            /// How far it leans, as the light sees it.
-            var leans = CGVector.zero
-            var ripple: Ripple?
-
-            /// A band of light on its way over the pin.
-            struct Ripple: Equatable {
-                var way: CGVector
-                var strength: CGFloat
-                /// How far it is along `way` from the middle of the head, pt.
-                var place: CGFloat
-            }
         }
 
         struct Melt: Equatable {
             /// How far the two surfaces reach for each other, pt.
             var neck: CGFloat = 0
-            /// How far, 0 to 1, its highlight runs on along the sides that face away from the light.
-            var lightRuns: CGFloat = 0
         }
 
         /// How far from the middle of its head a drop may reach, in the head's own radius. Fixed, so a drop that stretches keeps

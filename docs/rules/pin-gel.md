@@ -1,57 +1,58 @@
-# A pin's gel
+# A pin's glass
 
 The rest of the pins' rules are in `pins.md`, which lists them.
 
-- In the editor a pin is live ink's gel in its colour, the person's blue or the agent's brand
-  (`PinGel`, `InkGelPieces.metal`). Two gels hold every pin, outline and cluster of the editor,
-  each shape carrying its own colour, so many pins cost two drawings a frame, in one command buffer (`PinGel.draw`). The lower holds the areas'
-  outlines and handles, the upper every teardrop, cluster, ring and the comment offer. A rod passes
-  under a teardrop and ends at the outer edge of any ring (`EditorPins.hideUnderRings`). What it wears is drawn over it (`PinLayer` without its body) and casts
-  `ui.pinGelFaceShadow`. The light keeps off the number (`GelLook.calm`).
-- The look is Moonrise: `GelLook.unturned`, turned by six knobs, `ui.gelPlump` to `ui.gelQuiet`, which each move
-  several of its values from -1 to 1 (`GelKnob`). Their defaults are the ones Pete tuned (12-27). `InkGelLight.h` reads
-  the values in the same order, so a value added to one goes in the other. They turn pins, outlines and live ink's
-  lines together. They are in the tweak panel and over the Comments Lab's stage (`PinCommentsLabKnobs`).
-- The shader lights a body from its swell, 1 in the middle and 0 at the edge. The swell has no step in slope
-  anywhere, which is what keeps a crease or a bevel's line off the gel. So a new shape gives a swell and how
-  it grows, never a distance with a ridge in it.
-- A pin's edge follows what it lies on (`InkContrast.ground`): a pale rim over dark content, a dark band over
-  content between, and less of that band over white, where the body stands out by itself. It is judged from the
-  picture's brightness under the pin (`EditorPins.backdrop`). On content between, an outline or a line takes a
-  narrower band along both its edges, as strong as a pin's, so a blue line on blue can be read. Over light content a person's pin turns
+- In the editor and on the live screen a pin is clear glass with a line of light round its edge, in its colour: the
+  person's blue or the agent's brand. `InkGlass.h` works out the glass, on the surface `InkGelPieces.metal` finds, and
+  `PinGel` is the layer that shows it. Live ink's lines are still gel (`InkGelLight.h`, `GelLook`).
+- Two layers hold every pin, outline and cluster of the editor, each shape carrying its own colour, so many pins cost
+  two drawings a frame, in one command buffer (`PinGel.draw`). The lower holds the areas' outlines and handles, the
+  upper every teardrop, cluster, ring and the comment offer. A rod passes under a teardrop and ends at the outer edge
+  of any ring (`EditorPins.hideUnderRings`). What a pin wears is drawn over it (`PinLayer` without its body) and casts
+  `ui.pinGelFaceShadow`.
+- The layer has the content behind it show through and cannot bend it. So the shader gives back how much of the
+  content each place lets through, and the light it adds. All of its arithmetic is in light, and `encoded` takes the
+  result to sRGB. The glass is darkest under the number, which keeps the white number readable on a light page.
+- A pin says its state by its light (`PinGel.Shape.Light`). At rest `glow` is 1. Under the pointer, held or selected it is
+  brighter (`EditorPins.raises`). While an agent works the rim is dark and a light goes round it
+  (`docs/live-ink-thinking-light.md`). A failed ask puts the light out and leaves dark glass (`out`). A resolved pin is grey
+  (`PinGel.Tint.isResolved`) with less than half the light. A comment that finishes fills with light and folds away.
+- An outline's rod is one even band of light. Light that changed across it looked like a bevel.
+- Where two pins melt together the glass takes the light, the state and the colour of the first (`GelBox.melt`).
+- A pin's glass follows what it lies on (`InkContrast.ground`), judged from the picture's brightness under the pin
+  (`EditorPins.backdrop`): over light content its light is less pale and its shadow weaker. There a person's pin turns
   `GelLook.deepOnLight` of the way to live ink's deep blue, `ui.inkGelDeep` (`PinShading.deepColor`).
   What a pin is judged to lie on holds within `ui.pinGelDeepMargin` of contrast ratio
   (`EditorPins.shownTints`), and a change fades (`PinEdgeFades`). Live ink's own choices have no margin: its
   lamp eases between the two colours, and a line's colour follows the share of it over each. New shapes draw at once, in the
   transaction that moves the picture, so a zoom's step and its outline reach the screen together.
   Between those, the gel draws on live ink's clock (`InkClock`), so it is lit from a lamp that trails the pointer on a
-  spring (`InkLamp`, `ui.inkGelLightLag`, `ui.inkGelLightSway`; no lag at motion 0), and drifts
-  and comes to rest as live ink does. A gel hosted in a `GelStage`, as live ink's demo is, is lit from the stage's own
-  lamp instead, and drawn at the stage's `pinScale`: `GelLook.scaled(by:)` shortens its edges, shadow and reach, and
+  spring (`InkLamp`, `ui.inkGelLightLag`, `ui.inkGelLightSway`; no lag at motion 0). The light on the rim turns toward the lamp.
+  Glass does not drift, so a pin is drawn again only when the lamp, the picture or the pin changes (`GelLayer.drifts`). A gel hosted in a `GelStage`, as live ink's demo is, is lit from the stage's own
+  lamp instead, and drawn at the stage's `pinScale`: `GlassLook.point` shortens its edges, shadow and reach, and
   the pointer's light stands that much lower. The clock leaves the gel alone for `PinGel.clockHold` after the
   editor drew it because the picture moved, as in a zoom's step, or a pin moved, as in a drag or a
   nudge with the arrow keys. The zoom's springs (`zoomTween`, `refitTween`) tick on that clock, at the start
   of each of its refreshes (`Tween.Ticks.inkClock`), so a step always draws the gel before the clock looks at
   it. A hover card's spring and the pins' blooms
   tick on the clock too: on their own, a leaving card's rim showed its old picture at its new place.
-  A move that no spring steps, such as a pan or a zoom at motion 0, does not get this order: its first step after `PinGel.clockHold` of stillness can still meet a clock draw in the same refresh. An area's outline is a gel rod `ui.pinGelOutline` wide (`PinStyle.gelOutline`, Area outline in the panel) in its pin's colour, under its
+  A move that no spring steps, such as a pan or a zoom at motion 0, does not get this order: its first step after `PinGel.clockHold` of stillness can still meet a clock draw in the same refresh. An area's outline is a glass rod `ui.pinGelOutline` wide (`PinStyle.gelOutline`, Area outline in the panel) in its pin's colour, under its
   pin's teardrop, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
   selected, being placed or open (`EditorCore.outlinedPins`), or its card shows.
-  A lone selected area pin's corner handles are squares of its gel, `ui.pinGelHandle` wide and
+  A lone selected area pin's corner handles are squares of its glass, `ui.pinGelHandle` wide and
   joined to the rod, with a square of `ui.pinGelHandleCoreColor`, white as it ships, `ui.pinGelHandleCore` wide in the middle, so they still read
   as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The tip's corner has no
   square, and a press there resizes the area (`target(at:)`). A selected pin has a ring of
-  neutral gel `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop. A pin whose area shows corner
+  one flat colour, `ui.pinGelRing` wide, `ui.pinGelRingGap` out from its teardrop. A pin whose area shows corner
   handles has none, since the handles already say it is selected. The ring is white where white has 3:1 against
   the picture under it. Elsewhere it is live ink's ice, `ui.inkGelLight`, round an open pin the person made, or
   live ink's deep blue where the ice has less than 3:1, and graphite round an agent's or a resolved pin
   (`PinGel.Tint.ring`, `PinShading.ringDeepColor`).
-  The editor's blue selection outline would not stand apart from the person's blue pin. The pin being placed and the open one keep their gel drifting (`EditorCore.activePins`)
-  at the motion setting, so Reduce Motion stills it. The hover card has a gel rim `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover
+  The editor's blue selection outline would not stand apart from the person's blue pin.  The hover card has a glass rim `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover
   has none. Cards, Copy, Send and Stitch keep the flat pin.
 
-- A pin on the live screen wears the same gel on its teardrop and its area's outline (`LivePinLayer`),
-  its edge chosen from the screen behind it.
+- A pin on the live screen wears the same glass on its teardrop and its area's outline (`LivePinLayer`),
+  chosen from the screen behind it.
 
 - A pin gel, in the editor, a flight, a hover card or live ink, keeps a picture only where its light
   reaches (`PinGelPieces`), so a large area costs its edge and not its inside. Up to
@@ -65,11 +66,10 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   Measured on an M2 at 2x on 2026-12-25, main thread and GPU time in tests with no display, against one
   Metal layer a gel: an area of 1500 x 1000 pt keeps 8 MB where it kept 104, and 50 areas 84 where they
   kept 166. The GPU computes each pixel's distance to the shapes round it instead of reading it from a picture.
-  Measured on an M2 at 2x on 2026-12-27, three runs of 300 zoom steps with no display, at the 99th
+  The next numbers are the gel's, before pins were glass. Measured on an M2 at 2x on 2026-12-27, three runs of 300 zoom steps with no display, at the 99th
   percentile: 4.6 ms of GPU time for 50 areas and 1.6 for 99 points. The main thread took 4.0 and 4.9 ms at
   the median. GPU and main thread together took over 8.3 ms in 2 to 5% of the steps with 50 areas, and in
   none with 99 points.
-  A pin that waits is drawn twice, the second time as its thinking light (`LivePinLight`,
+  A pin that waits is drawn three times, twice as the light that goes round it (`LivePinLight`,
   `docs/live-ink-thinking-light.md`).
 
-  `InkGelLight.h` holds the light pins and live ink's lines share, so a change to that look belongs there.

@@ -39,7 +39,7 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   resize goes in the same transaction as the drawing for its new size (`InkMarkLayer.changingGel`):
   a resize committed on its own put the old drawing over the new frame for one refresh, a flash of
   the whole line each time a pen's layer grew a step (measured 2026-10-25). It is gel
-  (`InkGel`) in the pins' look (`docs/rules/pin-gel.md`): blue (`ui.inkGelLight`) over dark content, and turned part of the way to
+  (`InkGel`, `GelLook`), whose look six knobs turn, `ui.gelPlump` to `ui.gelQuiet` (`GelKnob`): blue (`ui.inkGelLight`) over dark content, and turned part of the way to
   the deep blue over light, with a dark band along its edges on content between. In the masthead the stroke settles onto the shape it became on a
   spring (`InkSettle`), each point keeping its width, so the ellipse or arrow still looks drawn by
   hand. `ui.inkSettle` is the spring's length and `ui.inkSettleBounce` how far it swings past the
@@ -64,7 +64,7 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   average 0.45 or less (`LivePacket.Luminance.dark`) gets a white core, a rim of its colour and a glow;
   over a lighter window its core darkens towards the edge and the bloom tints what is behind. A
   click would make it the person's pin, so while the pointer rests on it the light gives way to the
-  person's ink. The person's pins are gel, so the material says who drew a mark as the colour
+  person's ink. The person's pins are glass, so the material says who drew a mark as the colour
   does.
 - While an ask waits, its pins, its note and its popover carry the thinking light
   (`docs/live-ink-thinking-light.md`).

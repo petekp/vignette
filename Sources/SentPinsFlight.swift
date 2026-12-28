@@ -181,9 +181,8 @@ struct SentPinsFlight: Equatable {
     /// How a pin moves at one moment.
     struct Going {
         var middle: CGPoint
-        /// In pt a second, and that a second.
+        /// In pt a second.
         var speed: CGVector
-        var turns: CGVector
         /// From the middle to where it was a little before.
         var trail: CGVector
     }
@@ -192,13 +191,12 @@ struct SentPinsFlight: Equatable {
         let step = SentPinsMotion.trails / 2, shares: [CGFloat] = [0.35, 0.3, 0.2, 0.15]
         let past = (0...shares.count).map { middles(at: time - Double($0) * step, along: paths) }, second = CGFloat(step)
         return paths.indices.map { place in
-            let now = past[0][place], one = past[1][place], two = past[2][place]
+            let now = past[0][place], one = past[1][place]
             let trail = shares.indices.reduce(into: CGVector.zero) {
                 $0.dx += shares[$1] * (past[$1 + 1][place].x - now.x)
                 $0.dy += shares[$1] * (past[$1 + 1][place].y - now.y)
             }
-            return Going(middle: now, speed: CGVector(dx: (now.x - one.x) / second, dy: (now.y - one.y) / second),
-                         turns: CGVector(dx: (now.x - 2 * one.x + two.x) / (second * second), dy: (now.y - 2 * one.y + two.y) / (second * second)), trail: trail)
+            return Going(middle: now, speed: CGVector(dx: (now.x - one.x) / second, dy: (now.y - one.y) / second), trail: trail)
         }
     }
 

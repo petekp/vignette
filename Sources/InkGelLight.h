@@ -3,7 +3,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// The look of the gel of live ink and of pins, from a body's swell. `InkGel.metal` reads the swell of a line from its field
+// The look of the gel of live ink's lines, from a body's swell. `InkGel.metal` reads the swell of a line from its field
 // pass; `InkGelPieces.metal` works out that of a pin where it lights a pixel.
 
 struct GelUniforms {
@@ -29,7 +29,6 @@ struct GelLook {
     float rim, rimWidth, rimWhite, rimTurn, deepEdge, deepWidth, whiteEdge;
     float contact, shadow, shadowSize, shadowDrop, shadowTint, caustic;
     float thinFlat, thinLight;
-    float fades;
     float reach;       // how far past a body's edge its shadow and the light it throws go, pt
 };
 
@@ -44,8 +43,6 @@ struct Surface {
     float3 deepHue;    // the colour it turns toward over light content, and how far
     float turns;
     float ground;      // what it lies on: 0 dark content, 0.5 white content, 1 content between
-    float runs;        // 0 to 1: how far its light runs on along the sides that face away from the light
-    float2 leans;      // how far it leans, as the light sees it
 };
 
 static float3 encoded(float3 c) { return pow(clamp(c, 0.0, 1.0), float3(1 / 2.2)); }
@@ -97,7 +94,7 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
     float angle = look.angle + look.wander * 0.6 * sin(uni.time * 0.45);
     float2 from = float2(cos(angle), sin(angle)), pane = from * look.tilt;
     float3 lamp = normalize(float3(uni.pointer.xy - pixel, max(uni.pointer.z, 1.0)));
-    float2 shines = mix(pane * 0.8, lamp.xy / (1 + lamp.z), look.follow * uni.pointer.w) + at.leans * 0.5;
+    float2 shines = mix(pane * 0.8, lamp.xy / (1 + lamp.z), look.follow * uni.pointer.w);
     shines += from * 0.42 * look.calm * exp(-dot(shines, shines) * 14);
     float2 lightward = shines / max(length(shines), 1e-3);
     float aside = smoothstep(0.0, 0.3, length(shines));
@@ -132,7 +129,7 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
     body = mix(body, colour * pure * 0.09, dark);
     float lights = dot(outward, lightward);
     float turned = 0.3 + 0.85 * pow(clamp(0.5 + 0.5 * lights, 0.0, 1.0), 2.0) + 0.3 * pow(clamp(-lights, 0.0, 1.0), 3.0);
-    turned = mix(1.0, turned, look.rimTurn * aside * (1 - at.runs));
+    turned = mix(1.0, turned, look.rimTurn * aside);
     float thin = 1 - look.thinQuiet * slim;
     float pale = look.rim * exp(-pow(in / look.rimWidth, 2.0)) * turned * mix(1.0, thin, 0.7) * domed * (1 - overLight);
     body = mix(body, mix(mix(bright, float3(1), 0.12), float3(1), look.rimWhite), clamp(pale, 0.0, 1.0));
@@ -162,7 +159,7 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
                                      + 0.45 * pow(1 - up, 3.0) * sky + 0.12 * (1 - smoothstep(-0.02 - turn, 0.02 + turn, toPane)) * offFace);
     }
     shine *= 1 - overLight * min(dark * 1.15, 1.0) * domed;
-    float cover = clamp(at.depth + 0.5, 0.0, 1.0) * (look.fades > 0 ? smoothstep(0.1, look.fades, out) : 1.0);
+    float cover = clamp(at.depth + 0.5, 0.0, 1.0);
     float4 gel = float4(encoded(body + shine * mix(bright * 1.15, float3(1), 0.6)), 1) * cover;
 
     // What it lays on what is under it.
