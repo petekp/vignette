@@ -4,12 +4,15 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
 
 - The chord is `HeldChord`, a pure value with tests: exactly its pair, ended by any key or another
   modifier (but for what is typed in the note, `docs/live-ink-typing.md`), and not begun again until its modifiers are let go, so a window manager's ⌃⌥-arrow
-  never inks, and neither does letting go of ⌘ out of ⌘⌃⌥. `ModifierChord` hears the modifiers
-  through a listen-only event tap, or through NSEvent monitors when the app may not listen to keys,
-  and the chord closes Vignette's own open menu before inking starts. A key another app takes as a shortcut
-  reaches no event monitor (measured with a Carbon hotkey), so `ModifierChord` reads keys and the
-  pair's modifiers from the HID state every 50 ms while it is held: a release no monitor
-  heard still ends it, as do sleep and a switch to another user. It has no hold threshold; the
+  never inks, and neither does letting go of ⌘ out of ⌘⌃⌥. `ModifierChord` hears the modifiers and the keys
+  through a listen-only event tap, and a key it hears ends the hold at once, a shortcut another app takes too. When the
+  app may not listen to keys, NSEvent monitors hear the modifiers, and no monitor hears such a key.
+  The chord closes Vignette's own open menu before inking starts. The tap misses a key that another program's tap
+  takes before it, and every key while a password field has them (Secure Event Input). So `ModifierChord` also reads the last
+  key and the pair's modifiers from the HID state every 50 ms while it is held, and `keyWentDown` decides from both.
+  macOS 27.3 updates that key only twice a second: a key only the HID state has ends the hold up to
+  half a second late there, and one pressed within half a second of the pair may not end it. A release nothing
+  heard still ends the hold, as do sleep and a switch to another user. It has no hold threshold; the
   pointer waits `ui.liveInkFieldDelay` instead before it changes, or changes at the first press, and the focus
   and the backdrop's capture wait with it. An overlay never becomes key.
 - While inking, the pointer is the annotator's Comment cursor (`EditorView.cursor(.comment)`), in the colour of

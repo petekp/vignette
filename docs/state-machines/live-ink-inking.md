@@ -41,11 +41,11 @@ Letting go of one modifier and pressing it again while the other stays down give
 
 ### ModifierChord (implicit)
 
-Owner: `ModifierChord.swift`. Tests: none.
+Owner: `ModifierChord.swift`. Tests: `ModifierChordTests`.
 
-Owns a `HeldChord`, the modifier tap (`LiveListeningTap`, or the key monitors without it) and a poll that detects a key pressed during the chord. `LiveInk.makeChord` creates it and `LiveInk.takeChord()` replaces it.
+Owns a `HeldChord`, the tap that hears the modifiers and the keys (`LiveListeningTap`, or the key monitors, which hear only the modifiers, without it) and a poll that detects a key the tap did not hear. `LiveInk.makeChord` creates it and `LiveInk.takeChord()` replaces it.
 
-**States**: `chord`, `flagsTap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll), `lastFieldKey` (when a key typed for the note's field last went down, nil with no `LiveKeyTap`). Such a key does not count as one that went down. The states: not held (no `keyWatch`), held (`keyWatch` running).
+**States**: `chord`, `tap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll), `lastFieldKey` (when a key typed for the note's field last went down, nil with no `LiveKeyTap`). Such a key does not count as one that went down. The states: not held (no `keyWatch`), held (`keyWatch` running).
 
 **Transitions**
 
@@ -53,6 +53,7 @@ Owns a `HeldChord`, the modifier tap (`LiveListeningTap`, or the key monitors wi
 |---|---|---|---|
 | not held | tap or monitor `flagsChanged` giving `.began` | held | `keyWatch` created (`apply`), `beganAt` set |
 | held | tap or monitor `flagsChanged` giving `.ended` or `.interrupted` | not held | `keyWatch` invalidated first |
+| held | the tap hears a key other than Esc, after `beganAt` and `lastFieldKey` | waiting | `cutShort()`: `.interrupted` |
 | held | 50 ms `checkKeys` reads a key down, first time | held | `keyRead` set; the chord ends one poll later, so a hotkey on the chord's own modifiers has had its press |
 | held | `checkKeys` reads a key down with `keyRead` set or with other modifiers, or a `flagsChanged` event with `keyRead` set, or with other modifiers after a key went down | not held | `HeldChord.keyDown()` ends the chord as cut short; changes go to `apply` |
 | held | 50 ms `checkKeys` reads only flags | not held or held | `keyRead` cleared; `HeldChord.flagsChanged`; changes go to `apply` |

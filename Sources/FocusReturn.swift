@@ -17,8 +17,13 @@ final class FocusReturn {
     private weak var ownWindow: NSWindow?
     /// When the person pressed a window of another app that has not come forward yet, in seconds of system uptime.
     private var pressedAt: TimeInterval?
+    /// When `restore` first saw the button of that press up. The time macOS gives for the release is no use: 27.3
+    /// updates it only twice a second.
+    private var releaseSeenAt: TimeInterval?
     /// How long after the button is released that app may take to come forward.
     private static let comesWithin: TimeInterval = 0.25
+    /// How often `restore` looks whether the button is up.
+    private static let looksEvery: TimeInterval = 0.05
     private var observer: Any?
     /// Posted just before `restore` hands the keys to the app that is the notification's object.
     static let handingBack = Notification.Name("FocusReturn.handingBack")
@@ -51,6 +56,12 @@ final class FocusReturn {
         ownWindow = nil
     }
 
+    /// The person went to `app` and Vignette took the keys back from it: it comes forward again.
+    func letIn(_ app: NSRunningApplication) {
+        personWent(to: app)
+        app.activate()
+    }
+
     /// An app that came forward by itself while the annotator was open was not remembered. One still in front
     /// as the annotator closes, rather than Vignette, is where the person is now.
     func annotatorCloses() {
@@ -62,6 +73,7 @@ final class FocusReturn {
     /// button is released, so `restore` waits for it.
     func windowPressed() {
         pressedAt = ProcessInfo.processInfo.systemUptime
+        releaseSeenAt = nil
     }
 
     /// Called before a panel can take the keys, while the window the person was in is still key.
@@ -76,9 +88,10 @@ final class FocusReturn {
     /// so only when that app has not come forward, as when the window is a panel that never activates its app.
     func restore(reason: String) {
         if let pressedAt {
+            let now = ProcessInfo.processInfo.systemUptime
             let isDown = CGEventSource.buttonState(.combinedSessionState, button: .left)
-            let sinceUp = isDown ? 0 : CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseUp)
-            let wait = Self.comesWithin - sinceUp
+            releaseSeenAt = isDown ? nil : releaseSeenAt ?? now
+            let wait = isDown ? Self.looksEvery : Self.comesWithin - (now - (releaseSeenAt ?? now))
             guard wait <= 0 else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
                     guard let self, self.pressedAt == pressedAt else { return }

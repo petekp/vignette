@@ -155,13 +155,13 @@ Takes the annotator window down after the flight home covers the frame. The live
 
 Owner: `OutsideClick.swift`. Tests: `OutsideClickTests`, for which presses lead to another app.
 
-Reports a click outside every window of the app. State: `monitor: Any?`. The annotator starts it in `show` (`AnnotationController+ShowingAndHiding.swift`) unless the corner is the stack, whose own watch then decides a click outside (`show(watchesClickOutside:)`, passed `!keys.isStack` by the run's `.show` effect), and stops it in `hide` and `abandon`; `start` replaces an earlier monitor. The handler ignores clicks before `watching` (`settling`, which defaults to 0 in `OutsideClick.start`; the annotator passes 0.15 s as `outsideClickSettling`) and checks the window under the cursor first. A press that leads to another app (`leadsAway`) calls `FocusReturn.windowPressed` before the handler.
+Reports a click outside every window of the app. State: `monitor: Any?`. The annotator starts it in `show` (`AnnotationController+ShowingAndHiding.swift`) unless the corner is the stack, whose own watch then decides a click outside (`show(watchesClickOutside:)`, passed `!keys.isStack` by the run's `.show` effect), and stops it in `hide` and `abandon`; `start` replaces an earlier monitor. The handler ignores clicks before `watching` (`settling`, which defaults to 0 in `OutsideClick.start`; the annotator passes 0.15 s as `outsideClickSettling`) and checks the window under the cursor first. Each press goes to `TypingKeeper.pressedOutside` first, and one that leads to another app (`leadsAway`) to `FocusReturn.windowPressed`, both before the handler.
 
 ### FocusReturn (implicit)
 
 Owner: `FocusReturn.swift`. Tests: none.
 
-Remembers where the focus goes back to. State: `previousApp`, `previousAppSince`, `handedBackAt`, `pressedAt` and a weak `ownWindow`. `sessionStarting` records a titled key window (only if Vignette is active); another app's activation (a regular app other than System Settings) clears `ownWindow` and sets `previousApp`, unless the annotator is open and the app came forward with no sign of the person's (`TypingKeeper.cameForward`); `annotatorCloses` records an app still in front, unless Vignette is active or was taking the keys back; `restore` prefers a visible `ownWindow` and does not clear it, so it persists until another app activates. `windowPressed` sets `pressedAt`, and any other app's activation or `sessionStarting` clears it; while it is set, `restore` waits until `comesWithin` after the button's release, and does nothing if it was cleared meanwhile. `CornerKeys` calls `restore` on `.restoreFocus`; live ink and Vignette's own titled windows, as they close, call it too.
+Remembers where the focus goes back to. State: `previousApp`, `previousAppSince`, `handedBackAt`, `pressedAt`, `releaseSeenAt` and a weak `ownWindow`. `sessionStarting` records a titled key window (only if Vignette is active); another app's activation (a regular app other than System Settings) clears `ownWindow` and sets `previousApp`, unless the annotator is open and the app came forward with no sign of the person's (`TypingKeeper.cameForward`); `annotatorCloses` records an app still in front, unless Vignette is active or was taking the keys back; `restore` prefers a visible `ownWindow` and does not clear it, so it persists until another app activates. `windowPressed` sets `pressedAt`, and any other app's activation or `sessionStarting` clears it; while it is set, `restore` asks every `looksEvery` whether the button is up, waits until `comesWithin` after it first saw it up (`releaseSeenAt`), and does nothing if it was cleared meanwhile. `CornerKeys` calls `restore` on `.restoreFocus`; live ink and Vignette's own titled windows, as they close, call it too.
 
 ### TypingKeeper (implicit)
 
@@ -179,6 +179,7 @@ Keeps the keys in the field being typed in. It watches from `AnnotationControlle
 | awaiting the app | 60 ms pass | typing ended, and it counts as the person's sign |
 | taking back (`keeping`) | the window is key and Vignette is in front | typing; the held letters go to the field |
 | taking back | 0.4 s pass | typing ended; the held letters go to the app in front |
+| taking back, or typing again | `OutsideClick` hears a press on that app's window, made before the app was refused (`lastRefused`) | typing ended; the held letters are given back and that app is activated |
 | any | `stop` | not watching |
 
 `turn` counts the waits, so a check that a later event overtook does nothing.
