@@ -6,7 +6,9 @@
 - macOS does not say who brought an app forward. `TypingHold`, a pure value, reads it from what came just
   before. The person's own signs are a press of the mouse, Command, Control, Option or Globe held or let go, a
   change of Space, and the keys going to a panel such as Spotlight's. A sign stands until the field gets a key
-  after it and `signLasts` has passed. Add a case to `TypingHoldTests` before changing what counts.
+  after it and `signLasts` has passed. A press outside Vignette comes from `OutsideClick`'s monitor, at once, and from the
+  time macOS gives for the last press, which macOS 27.3 updates only twice a second, for one the monitor does not hear.
+  Add a case to `TypingHoldTests` before changing what counts.
 - With no sign, the field keeps the keys while it holds words and got a key since the annotator opened, however long the
   person pauses. An empty field keeps them for `typingLasts` after a key. When neither holds, the app gets them.
   An `@` search in the session control holds a word from its `@` on (`ToolbarPanel.holdsWords`).

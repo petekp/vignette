@@ -143,7 +143,16 @@ final class TypingKeeper {
         }
     }
 
-    /// The keys held and the presses made outside Vignette, which it hears nothing of.
+    /// A press outside Vignette's windows, as `OutsideClick` hears it.
+    func pressedOutside(_ press: NSEvent) {
+        guard isWatching else { return }
+        lastPress = press.timestamp
+        hold.personSigned(at: press.timestamp)
+        holdKeys()
+    }
+
+    /// The keys held outside Vignette, and the presses there that `OutsideClick` does not hear, as one of a third
+    /// button. macOS 27.3 tells of a press up to half a second late.
     private func readSigns() {
         let types: [CGEventType] = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         let since = types.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? .infinity
