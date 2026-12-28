@@ -55,7 +55,7 @@ struct PinCommentsLabKnobs: View {
     private func slider(_ name: String, _ ends: (low: String, high: String), _ setting: WritableKeyPath<UITweaks, Double>,
                         _ range: ClosedRange<Double>) -> some View {
         VStack(spacing: 0) {
-            Text(name).font(.callout)
+            Text(name).font(.callout).fixedSize()
             Slider(value: Binding(get: { settings.data.ui[keyPath: setting] },
                                   set: { turned in settings.update { $0.ui[keyPath: setting] = (turned / 0.05).rounded() * 0.05 } }),
                    in: range)
@@ -63,13 +63,12 @@ struct PinCommentsLabKnobs: View {
                 .labelsHidden()
                 .accessibilityLabel(name)
             HStack {
-                Text(ends.low)
+                Text(ends.low).fixedSize()
                 Spacer(minLength: 4)
-                Text(ends.high)
+                Text(ends.high).fixedSize()
             }
             .font(.caption2)
             .foregroundStyle(.secondary)
-            .lineLimit(1)
         }
     }
 }
