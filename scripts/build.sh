@@ -21,6 +21,11 @@ while (( $# )); do
   shift
 done
 cd "$(dirname "$0")/.."
+if $run_tests; then
+  # Optional: a script on this Mac that can refuse a full test run by exiting with an error.
+  guard=$HOME/.agents/scripts/before-full-tests
+  if [[ -x "$guard" ]]; then "$guard" || exit; fi
+fi
 if $run_tests; then python3 scripts/check-agent-folders.py; python3 scripts/check-app-data-paths.py; python3 scripts/check-display-links.py; python3 scripts/check-metal-libraries.py; python3 scripts/check-gel-presenters.py; python3 scripts/check-gel-clock.py; python3 scripts/check-screen-stores.py; python3 scripts/check-app-activation.py; python3 scripts/check-image-decodes.py; python3 scripts/check-animations.py; python3 scripts/check-agents-map.py; python3 scripts/check-map-line-numbers.py; python3 scripts/check-site-js.py; python3 scripts/check-python-unused.py; fi
 scheme=$(sed -n 's/^name: *//p' project.yml)
 xcodegen generate >/dev/null   # also writes Info.plist
