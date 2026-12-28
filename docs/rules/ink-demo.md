@@ -161,7 +161,7 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   gel commit for longer than a point between 1.0 and 1.7 s, the next one waits 4 to 6 ms on the main thread to be scheduled (`GelDrawable.show`). The
   second and third comments' first frames come after such a pause, and the first comment's does from the
   second loop on. So from the preparation on, the player commits a one-pixel clear on the gels' queue every
-  0.5 s (`InkDemoPlayer.keepGelsWarm`). It runs only in the clock's frames, so it stops whenever the demo
+  0.5 s (`InkGelWarmth`, which live ink's chord keeps too). It runs only in the clock's frames, so it stops whenever the demo
   does. The measurements could not tell the gels' queue from the app's Metal work as a whole. In an
   optimized test build on the M5, against the main before it, the clears took the comments' first commits
   after a pause from 14 of 15 waiting over 3 ms to none, with a median of 0.43 ms. They took the first

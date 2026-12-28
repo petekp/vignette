@@ -15,6 +15,11 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   heard still ends the hold, as do sleep and a switch to another user. It has no hold threshold; the
   pointer waits `ui.liveInkFieldDelay` instead before it changes, or changes at the first press, and the focus
   and the backdrop's capture wait with it. An overlay never becomes key.
+- While the chord is held, `InkGelWarmth` commits a one-pixel clear on the gels' queue as the hold begins and every 0.5 s.
+  Without it, a pin placed after a rest holds the main thread for 3 to 10 ms (`GelDrawable.show`). A clear just before the pin
+  is too late, and one 20 ms before it is enough. `startInking` and `stopInking` are its only callers, so nothing
+  runs once the hold ends. `gelClears` in `[state]` counts them. A pin already on screen that changes after a rest with the
+  chord up still waits, so its first frame can be late.
 - While inking, the pointer is the annotator's Comment cursor (`EditorView.cursor(.comment)`), in the colour of
   a person's pins, over any app (`LiveInkCursor`). It shows after `ui.liveInkFieldDelay` or at the first
   press, and stays through a drag. Over the comment field's words it is a text cursor, and over the rest of
