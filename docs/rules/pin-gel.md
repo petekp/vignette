@@ -8,9 +8,9 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   outlines and handles, the upper every teardrop, cluster, ring and the comment offer. A rod passes
   under a teardrop and ends at the outer edge of any ring (`EditorPins.hideUnderRings`). What it wears is drawn over it (`PinLayer` without its body) and casts
   `ui.pinGelFaceShadow`. The light keeps off the number (`GelLook.calm`).
-- The look is Moonrise: `GelLook.moonrise`, whose values `InkGelLight.h` reads in the same order, so a value
-  added to one goes in the other. Six knobs, `ui.gelPlump` to `ui.gelQuiet`, each move several of its values
-  from -1 to 1, and at 0 it is Moonrise as it ships (`GelKnob`). They turn pins, outlines and live ink's
+- The look is Moonrise: `GelLook.unturned`, turned by six knobs, `ui.gelPlump` to `ui.gelQuiet`, which each move
+  several of its values from -1 to 1 (`GelKnob`). Their defaults are the ones Pete tuned (12-27). `InkGelLight.h` reads
+  the values in the same order, so a value added to one goes in the other. They turn pins, outlines and live ink's
   lines together. They are in the tweak panel and over the Comments Lab's stage (`PinCommentsLabKnobs`).
 - The shader lights a body from its swell, 1 in the middle and 0 at the edge. The swell has no step in slope
   anywhere, which is what keeps a crease or a bevel's line off the gel. So a new shape gives a swell and how

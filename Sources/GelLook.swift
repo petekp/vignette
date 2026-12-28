@@ -56,7 +56,7 @@ struct GelLook: Equatable {
     var reach: Float = 0
 
     /// The look with every knob at 0.
-    static let moonrise = GelLook(
+    static let unturned = GelLook(
         height: 0.8, flat: 1.1, shoulder: 0.6,
         deepen: 0.5, pale: 0, milk: 0, gather: 0.6, blackLight: 0.5, shade: 0.6, currents: 0,
         gloss: 0.2, window: 0, grazing: 0, coat: 0, film: 0,
@@ -81,9 +81,9 @@ struct GelLook: Equatable {
 }
 
 extension GelLook {
-    /// Moonrise, as the person's knobs turn it.
+    /// The look as the knobs turn it. With the knobs as they ship, it is Moonrise.
     init(_ ui: UITweaks) {
-        self = .moonrise
+        self = .unturned
         for knob in GelKnob.allCases { knob.turn(&self, by: Float(min(max(ui[keyPath: knob.setting], -1), 1))) }
         hold()
         reach = laid
@@ -126,7 +126,7 @@ extension GelLook {
     }
 }
 
-/// A knob of the gel's look: one word that moves several of its values at once, from -1 to 1, with Moonrise at 0.
+/// A knob of the gel's look: one word that moves several of its values at once, from -1 to 1.
 enum GelKnob: CaseIterable {
     case plump, soft, deep, wet, alive, quiet
 

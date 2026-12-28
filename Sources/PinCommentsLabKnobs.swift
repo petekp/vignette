@@ -15,7 +15,7 @@ struct PinCommentsLabKnobs: View {
                 }
                 .controlSize(.small)
                 .disabled(isMoonrise)
-                .help(isMoonrise ? "The gel as it ships" : "Put every knob back to 0")
+                .help(isMoonrise ? "The gel as it ships" : "Put every knob back where it ships")
             }
             .frame(width: 90, alignment: .leading)
             ForEach(GelKnob.allCases, id: \.self) { knob in

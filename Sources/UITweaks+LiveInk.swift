@@ -44,13 +44,13 @@ extension UITweaks {
         var thinkingWidth = 1.1           // the band's width at its middle, as a share of the line's
         var thinkingGlow = 12.0           // how far the band's glow reaches round the line, in points
         var thinkingRimBrightness = 0.45  // 0 to 1: the light that runs round a popover's rim
-        // The gel of live ink and of pins: how far each knob turns it from Moonrise (`GelKnob`), -1 to 1.
-        var gelPlump = 0.0
+        // The gel of live ink and of pins: how far each knob turns it from `GelLook.unturned` (`GelKnob`), -1 to 1.
+        var gelPlump = 0.3
         var gelSoft = 0.0
-        var gelDeep = 0.0
-        var gelWet = 0.0
-        var gelAlive = 0.0
-        var gelQuiet = 0.0
+        var gelDeep = -0.05
+        var gelWet = 0.05
+        var gelAlive = -0.4
+        var gelQuiet = 1.0
         // The person's live ink (`InkGel`).
         var inkGelLight = "#0085ff"      // its colour
         var inkGelDeep = "#051a91"       // the deep blue it turns toward over light content

@@ -4,7 +4,7 @@ extension TweakCatalog {
     static let liveInkSections: [TweakSection] = [
         TweakSection("Live ink gel", lab: .annotationStudio, inkSamples: true, [
             TweakGroup("Moonrise", GelKnob.allCases.map(\.tweak),
-                       caption: { _ in "What live ink, comment pins and areas' outlines are made of. Moonrise is every knob at 0. " + GelKnob.allCases.map { "\($0.name) runs from \($0.ends.low.lowercased()) to \($0.ends.high.lowercased())." }.joined(separator: " ") }),
+                       caption: { _ in "What live ink, comment pins and areas' outlines are made of. Moonrise is every knob where it ships. " + GelKnob.allCases.map { "\($0.name) runs from \($0.ends.low.lowercased()) to \($0.ends.high.lowercased())." }.joined(separator: " ") }),
             TweakGroup("Colour and light", [
                 .colour("inkGelLight", "Blue", \.inkGelLight),
                 .colour("inkGelDeep", "Deep blue", \.inkGelDeep),
