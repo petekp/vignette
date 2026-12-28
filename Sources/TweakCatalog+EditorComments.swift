@@ -78,7 +78,7 @@ extension TweakCatalog {
             .number("pinHoverShadowOpacity", "Shadow darkness", \.pinHoverShadowOpacity, 0...1, step: 0.01, safe: 0...1),
             .number("pinHoverShadowRadius", "Shadow radius", \.pinHoverShadowRadius, 0...30, step: 0.5, unit: "pt", safe: 0...100),
             .number("pinHoverShadowOffset", "Shadow offset", \.pinHoverShadowOffset, 0...12, step: 0.5, unit: "pt", safe: -100...100),
-        ], caption: { _ in "In screen points. The card a pin opens under the pointer has its width, opens once the pointer has rested on the pin for the wait, and takes the open time, fading in as it grows from the opens-from share of its size about the teardrop's tip, with the popover's inset, avatar and gaps. Its name has its own text style, at the popover's name weight, and its replies line sits the replies gap under the first line. It reaches past the teardrop's rim so the rim's soft edge stays under it, and casts a shadow down by the offset." }),
+        ], caption: { _ in "In screen points. The card a pin opens under the pointer has its width, opens once the pointer has rested on the pin for the wait, and takes the open time, fading in as it grows from the opens-from share of its size about the teardrop's tip, with the popover's inset, avatar and gaps. Its reply count sits the replies gap under its message. It reaches past the teardrop's rim so the rim's soft edge stays under it, and casts a shadow down by the offset." }),
         TweakGroup("Lists", [
             .number("pinListImageSize", "Pin size", \.pinListImageSize, 10...32, step: 1, unit: "pt", safe: 4...200),
             .number("pinListTitleWidth", "Text width", \.pinListTitleWidth, 120...600, step: 10, unit: "pt", safe: 40...2000),
