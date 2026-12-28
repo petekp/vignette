@@ -21,6 +21,7 @@ struct ToolbarView: View {
     let onDrawn: (AnnotatorToolbar.DrawnPart, CGRect) -> Void
     let onMessageEnd: () -> Void
     let onClose: () -> Void
+    let searchField: SearchField
     @FocusState var focused: Bool
     /// The control the pointer is on, and the one whose tooltip is up (`tip`).
     @State private var tipOver: AnnotatorToolbar.Model.Control?
@@ -30,7 +31,8 @@ struct ToolbarView: View {
     /// The message field's height as its text needs it. The box springs to it (`GrowingField`).
     @State var fieldHeight: CGFloat = 30
     @State var targetHovered = false
-    var typing: Bool { focused && model.keyed }
+    /// The message field or the search's has the keys.
+    var typing: Bool { (focused || model.searching) && model.keyed }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) var displayScale
 
@@ -134,7 +136,8 @@ struct ToolbarView: View {
         .animation(entrance, value: model.shown)
         // Room above and below for the field to grow into, outside the entrance's scale.
         .padding(.vertical, AnnotatorToolbar.messageRoom)
-        .onChange(of: model.messageAsks) { focused = true }
+        // SwiftUI may grant it after the next `@` gave the keys to the search.
+        .onChange(of: model.messageAsks) { if !model.searching { focused = true } }
         // Centred in a panel that may be wider than the bar.
         .frame(maxWidth: .infinity)
         // A change of offer springs the bar to its new width about its centre, which stays under
@@ -243,6 +246,11 @@ struct ToolbarView: View {
         return .asymmetric(insertion: .opacity.animation(.easeIn(duration: 0.12 * motion).delay(0.05 * motion)),
                            removal: .opacity.animation(.easeOut(duration: 0.06 * motion)))
     }
+
+    /// The target coming back in the place of a search that ends. Both fade over the same time, so the control
+    /// is never empty.
+    static var searchEnd: AnyTransition { .opacity.animation(searchEndFade) }
+    static var searchEndFade: Animation { Anim.spring(0.15 * Settings.shared.motionScale) }
 
     /// The bar's background: a blur of what is behind it under a neutral gray, since a material alone
     /// takes on the picture's colour, with a faint light along the top edge and a hairline outside it

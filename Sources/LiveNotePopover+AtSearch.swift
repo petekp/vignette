@@ -13,6 +13,7 @@ extension LiveNotePopover: AtSearchHost {
     }
 
     var messageLimit: Int? { nil }
+    var lettersStart: Int? { nil }
     var canSearchFromMessage: Bool { !sent && !closing && !standsAside && !menuOpen }
 
     /// The agents that can answer on the screen, then the sessions, in the order the target's menu has them.

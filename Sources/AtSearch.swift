@@ -1,7 +1,7 @@
 import AppKit
 
 /// An `@` typed where a word would start in a message, and the words after it, which search for a session
-/// (`docs/rules/session-menu.md`). The words stay in the message until a session is picked.
+/// (`docs/rules/session-search.md`). The words stay in the field they are typed in until a session is picked.
 struct AtSearch {
     /// The message it is in (`AtSearchHost.messageNumber`).
     let messageNumber: Int
@@ -139,8 +139,7 @@ extension NSEvent {
 }
 
 /// The text view's replacements and predictions, off while the words typed in it are a search: a
-/// completion shown ahead of the caret would count as typed. `Model.searching` turns off its spelling
-/// correction, which SwiftUI sets again after each letter.
+/// completion shown ahead of the caret would count as typed.
 @MainActor
 struct TypingAsTyped {
     private weak var text: NSTextView?

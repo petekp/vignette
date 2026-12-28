@@ -48,8 +48,8 @@ Owner: `FieldAtSearch.open`, one for the message field (`AnnotatorToolbar.search
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | closed | an `@` typed in the message field where a word would start, while `model.shown`, the offer offers a target, the bar has a message field, `!model.sending` and `targetFrame != nil` | none highlighted | the list opens and the target darkens |
-| open | the words after the `@` change | a row highlighted, or none when no session matches or no word is typed | the best match is highlighted, or the row an arrow chose while the words start with its title |
-| open, or closed by a change to the words or by the caret | the words change, or the sessions do, and the words name a session (`AtSearch.namedSession`) with the caret in them | `namePending` | the pick is queued for the next turn |
+| open | the letters after the `@` change | a row highlighted, or none when no session matches or no word is typed | the best match is highlighted, or the row an arrow chose while the words start with its title |
+| open | the letters change, or the sessions do, and they name a session (`AtSearch.namedSession`) | `namePending` | the pick is queued for the next turn |
 | `namePending` | the next turn, the next key but Esc, or a way of sending | closed | the `@` and the title leave the message, and `model.pick`. While a word is being composed, or the caret is in the title, only sending or Tab picks; the word's end or the caret's move queues it again |
 | `namePending` | the words no longer name a session | as before | `namePending` is nil at the next try |
 | open | the sessions change (`Model.onSessionsChanged`) | a row highlighted, or none | an `@` alone still has none; the highlighted session keeps the highlight, unless a session whose title is the words is listed and no arrow chose the row; none when it closed |
@@ -57,11 +57,14 @@ Owner: `FieldAtSearch.open`, one for the message field (`AnnotatorToolbar.search
 | a row highlighted | Return, Shift+Return, the field's own submit, Tab, or a click on a row | closed | the words leave the message, `model.pick`; nothing is sent |
 | none highlighted | Return, Shift+Return, Cmd+Return, Send, the field's own submit, Tab | the same | a beep; nothing is picked or sent |
 | open | Up, Down | a row highlighted, when there is one | |
-| open | Esc; `AtSearch.ends`; the `@` or the words around it change; the caret leaves them; another `@`; the panel loses the keys; the target's menu opens; the offer stops offering a target; another image; the bar leaves | closed | the words stay in the message, and nothing is picked |
-| closed by a change to the words, or by the caret | the words match a session again, with the caret in them (`FieldAtSearch.closed`) | a row highlighted, or none after an `@` alone | the list opens again |
+| open | Esc, Undo | closed | the message is as it was before the `@`, and nothing is picked |
+| open | an arrow past the letters; a press on the message, on the control outside the letters or on the picture; the keys go to another part of the bar; the target's menu opens | closed | the session the letters name in full is picked; otherwise as after Esc |
+| open | `AtSearch.ends`; the message changes; another `@`; another app takes the keys; the offer stops offering a target; the bar leaves | closed | the `@` and its letters go into the message, and nothing is picked |
+| open | another image | closed | the letters go, and no message takes them |
 
 **In a live comment**
 
+- The letters are typed among the comment's words. A search that a change to them or the caret closed opens again when they match a session with the caret in them (`FieldAtSearch.closed`), and can still name one.
 - It opens while the comment is neither sent, closing nor standing aside, and its target's menu is not up (`canSearchFromMessage`).
 - A pick is a target picked by hand (`LiveNotePopover.pick`). A row can be an agent that answers on the screen (`SessionMenu.Row.Pick.onScreen`).
 - The field losing the keys, and the field moving to another pin, close the list, pick a session named in full, and keep other words (`leavePickingNamed`). New words put in the field close it too (`put`).
@@ -70,8 +73,8 @@ Owner: `FieldAtSearch.open`, one for the message field (`AnnotatorToolbar.search
 
 **Invariants**
 
-- While a search is open, no message goes to the session set before. Every way of sending from the bar calls `sendFromMessage`, and Return and the field's own submit only pick (`returnInMessage`). Checked by: `ToolbarAtSearchTests`, for Return, `sendFromMessage` and the field's own submit (`testTheFieldsOwnSubmitPicksTheHighlightedSessionAndACorrectedNameIsListedAgain`).
-- A pick by name takes out only the `@`, the title and the space after it, and leaves the caret among the letters it was among. Checked by: `ToolbarAtSearchTests.testAWholeTitleAndAWordAfterItPickTheSessionAndKeepEveryLetterAndTheCaret`, `testANameWaitsForTheWordBeingComposedAndForItsSessionToBeListed`.
+- While a search is open, no message goes to the session set before. Every way of sending from the bar calls `sendFromMessage`, and Return and the field's own submit only pick (`returnInMessage`). Checked by: `ToolbarAtSearchTests`, for Return, `sendFromMessage` and the field's own submit (`testTheFieldsOwnSubmitPicksTheHighlightedSessionAndATypoIsCorrectedInTheControl`).
+- A pick by name takes out only the `@`, the title and the space after it, and leaves the caret among the letters it was among. Checked by: `ToolbarAtSearchTests.testAWholeTitleAndAWordAfterItPickTheSessionAndKeepEveryLetterAndTheCaret`, `testANameWaitsForTheWordBeingComposedAndASessionListedLaterIsNotPicked`.
 - After Esc the words name nobody (`FieldAtSearch.end` clears `closed` and `namePending`). Checked by: `ToolbarAtSearchTests.testAPartOfATitleAndTheWordsAfterEscStayPlainWords`.
 - A search belongs to the image its `@` was typed on (`AtSearch.messageNumber`). Checked by: `ToolbarAtSearchTests`.
 - The list never takes the keyboard. Checked by: `SessionListPanel.canBecomeKey`.

@@ -2,7 +2,7 @@ import AppKit
 
 extension SessionMenu {
     /// The sessions that typed words find, and the highlighted one, which Return picks. The `@` in a
-    /// message and the target's menu both search with it (`docs/rules/session-menu.md`).
+    /// message and the target's menu both search with it (`docs/rules/session-search.md`).
     struct Matches {
         /// The words, as typed.
         private(set) var query = ""

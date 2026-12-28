@@ -1,7 +1,7 @@
 import AppKit
 
 /// The `@` search of one text field: it reads the words after the `@`, lists the sessions they find while the
-/// field keeps the keyboard, and picks one (`docs/rules/session-menu.md`). The annotator's message field and live
+/// field keeps the keyboard, and picks one (`docs/rules/session-search.md`). The annotator's message field and live
 /// ink's comment field each have one. It knows its field only as an `AtSearchHost`.
 @MainActor
 final class FieldAtSearch {
@@ -12,7 +12,7 @@ final class FieldAtSearch {
     /// The `@`s of this message whose list closed, which an edit to their words may open again.
     private var closed: [AtSearch] = []
     /// The `@` after which the message names a session, while its pick waits (`pickNamedSession`).
-    private var namePending: AtSearch?
+    var namePending: AtSearch?
     private var isLeaving = false
     /// The Return, Tab or Esc that closed the list, until another key comes.
     var keyThatClosedList: EditorCore.Key?
@@ -25,8 +25,15 @@ final class FieldAtSearch {
         self.list = list
     }
 
-    /// The message with a word being composed, which `storedMessage` does not have yet.
-    var message: String { host.map { $0.messageText?.string ?? $0.storedMessage } ?? "" }
+    /// The message with a word being composed, which `storedMessage` does not have yet, and with the `@` and its
+    /// letters while they are in a field of their own.
+    var message: String {
+        guard let host else { return "" }
+        guard let text = host.messageText else { return host.storedMessage }
+        guard let start = host.lettersStart else { return text.string }
+        let stored = host.storedMessage as NSString
+        return stored.replacingCharacters(in: NSRange(location: min(start - 1, stored.length), length: 0), with: "@" + text.string)
+    }
 
     private func menu(of host: any AtSearchHost) -> SessionMenu.Menu { menuAtSearch.menu(of: host.searchableSessions) }
 
@@ -38,7 +45,7 @@ final class FieldAtSearch {
         // Built anew, so what the rows say of when a session was last active is as of now.
         menuAtSearch = MenuAtSearch()
         guard let host, host.canSearchFromMessage, let text = host.messageText,
-              let at = AtSearch(typedAt: place, in: text.string, messageNumber: host.messageNumber, menu: menu(of: host),
+              let at = AtSearch(typedAt: place, in: message, messageNumber: host.messageNumber, menu: menu(of: host),
                                 target: host.targetRowID) else { return false }
         if observers.isEmpty {
             observers = [NSText.didChangeNotification, NSTextView.didChangeSelectionNotification].map { name in
@@ -64,7 +71,7 @@ final class FieldAtSearch {
     /// name a session pick it (`pickNamedSession`). `edited`: the words changed, not the caret alone.
     func read(edited: Bool = false) {
         guard open != nil || !closed.isEmpty else { return }
-        guard let host, host.canSearchFromMessage else { return end() }
+        guard let host, host.canSearchFromMessage else { return endUnsearchable() }
         if let limit = host.messageLimit, message.count > limit {
             // The field cuts the message to its limit first.
             return DispatchQueue.main.async { [weak self] in self?.read() }
@@ -105,7 +112,7 @@ final class FieldAtSearch {
     }
 
     /// The field or the caret leaves words typed while sessions were still coming: what is listed counts.
-    private func pickAsLeft() -> Bool {
+    func pickAsLeft() -> Bool {
         guard let host, host.sessionsAreComing || open?.wordsWithEarlyRow != nil else { return false }
         host.searchIsLeft()
         isLeaving = true
@@ -115,12 +122,16 @@ final class FieldAtSearch {
     }
 
     private func caretIsIn(_ at: AtSearch) -> Bool {
-        host?.messageText.map { at.holds($0.selectedRange(), in: $0.string) } ?? false
+        guard let host, let text = host.messageText else { return false }
+        var selection = text.selectedRange()
+        selection.location += host.lettersStart ?? 0
+        return at.holds(selection, in: message)
     }
 
     func sessionsChanged() {
         if var at = open {
-            guard let host, host.canSearchFromMessage, host.messageNumber == at.messageNumber else { return end() }
+            guard let host, host.canSearchFromMessage else { return endUnsearchable() }
+            guard host.messageNumber == at.messageNumber else { return end() }
             at.matches.sessionsChanged(to: menu(of: host))
             open = at
             showMatches()
@@ -129,10 +140,10 @@ final class FieldAtSearch {
     }
 
     /// The list closes, and the `@` and its words stay in the message. An edit there may open it again
-    /// when it is remembered.
+    /// when it is remembered, unless its letters had a field of their own.
     func close(remembering: Bool = true) {
         guard let at = open else { return }
-        if remembering { closed.append(at) }
+        if remembering, host?.lettersStart == nil { closed.append(at) }
         open = nil
         typingAsTyped?.restore()
         typingAsTyped = nil
@@ -147,6 +158,11 @@ final class FieldAtSearch {
         namePending = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+    }
+
+    /// The field can no longer search. A live comment may be on its way to its agent then, so its words stay as they are.
+    private func endUnsearchable() {
+        if host?.lettersStart == nil { end() } else { leave() }
     }
 
     private func showMatches() {
@@ -168,7 +184,7 @@ final class FieldAtSearch {
         guard let at = open else { return false }
         if let picked = pickHighlighted(), host?.targetRowID == picked.id { return true }
         NSSound.beep()
-        DispatchQueue.main.async { [weak self] in self?.returnCaret(to: at) }
+        if host?.lettersStart == nil { DispatchQueue.main.async { [weak self] in self?.returnCaret(to: at) } }
         return false
     }
 
@@ -208,7 +224,7 @@ final class FieldAtSearch {
     }
 
     /// The open `@`, or one whose list closed and whose words hold the caret, when a session is named after it.
-    private var searchNamingASession: AtSearch? {
+    var searchNamingASession: AtSearch? {
         guard let host, host.canSearchFromMessage else { return nil }
         lazy var menu = self.menu(of: host)
         if let at = open { return named(after: at, in: message, menu: menu) == nil ? nil : at }
@@ -236,7 +252,7 @@ final class FieldAtSearch {
     /// waits for a word being composed to end, and for the caret to leave the title, which may still be
     /// under correction. `atOnce`: the message is being sent, or Tab was pressed.
     @discardableResult
-    private func pickNamedSession(atOnce: Bool = false) -> SessionMenu.Row? {
+    func pickNamedSession(atOnce: Bool = false) -> SessionMenu.Row? {
         guard let host, let named = pendingSession else {
             namePending = nil
             return nil
@@ -252,14 +268,15 @@ final class FieldAtSearch {
 
     private func fieldIsPast(_ title: NSRange) -> Bool {
         guard let host, let text = host.messageText else { return true }
-        let caret = text.selectedRange().location
+        let caret = text.selectedRange().location + (host.lettersStart ?? 0)
         let caretIsInTitle = caret > title.location && caret <= NSMaxRange(title)
         // An undo's words reach the text view later than the stored message.
-        return !text.hasMarkedText() && text.string == host.storedMessage && !caretIsInTitle
+        let textIsCurrent = host.lettersStart != nil || text.string == host.storedMessage
+        return !text.hasMarkedText() && textIsCurrent && !caretIsInTitle
     }
 
     /// Takes `range` out of the message. The caret stays among the letters it was among.
-    private func takeOut(_ range: NSRange) -> Bool {
+    func takeOut(_ range: NSRange) -> Bool {
         guard let host else { return false }
         let rest = (message as NSString).replacingCharacters(in: range, with: "")
         if let text = host.messageText {
@@ -375,61 +392,5 @@ final class FieldAtSearch {
         guard at.isAlone else { return pickListed() }
         leave()
         return true
-    }
-
-    // MARK: Closing
-
-    /// The list closes: the message keeps no `@` alone, and any other words stay.
-    func leave() {
-        let at = open
-        end()
-        if let at, at.range(in: message)?.length == 1 { settle(at) }
-    }
-
-    /// The list closes and the message stays where it is, with its target: it keeps no `@` alone, and a session
-    /// it names in full is picked. Any other words stay.
-    func leavePickingNamed() {
-        if pickAsLeft() { return }
-        if pickNamedSession(atOnce: true) != nil { return }
-        let at = open
-        end()
-        if let at { settle(at) }
-    }
-
-    /// Takes the `@` out when it is alone or names a session in full, which is picked. The keys stay
-    /// where they are. False when its words stay.
-    @discardableResult
-    func settle(_ at: AtSearch) -> Bool {
-        guard let host, at.messageNumber == host.messageNumber, let range = at.range(in: message) else { return false }
-        // Words an input method is composing are not in the search's yet.
-        let named = at.words(in: message) == at.matches.query ? at.sessionNamedInFull : nil
-        guard range.length == 1 || named != nil else { return false }
-        close(remembering: false)
-        if named != nil { host.messageTypingEnded() }
-        guard takeOut(range) else { return true }
-        host.messageTypingEnded()
-        if let named { host.choose(named, from: nil, caretAt: nil) }
-        return true
-    }
-
-    /// Esc: the message is as it was before the `@`. Undo brings back the letters typed after it.
-    func cancel() {
-        guard let host, let at = open else { return }
-        end()
-        host.messageText?.unmarkText()
-        guard let range = at.range(in: message) else { return }
-        guard range.length > 1 else { _ = takeOut(range); return }
-        // A step of its own, which Undo takes back without the words typed next.
-        host.messageTypingEnded()
-        _ = takeOut(range)
-        host.messageTypingEnded()
-    }
-
-    /// Return or Tab after an `@` alone: the target now is the one wanted, and the message
-    /// goes on where the `@` was.
-    func keepTarget() {
-        guard let host, let at = open, host.targetRowID != nil, let range = at.range(in: message) else { return }
-        end()
-        if takeOut(range) { host.keepTarget(caretAt: range.location) }
     }
 }
