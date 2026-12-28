@@ -56,4 +56,5 @@ the pins' rules are in `pins.md`.
   covers: a click opens the popover with any tool and a drag moves the pin. The card stays while the pointer is on the pin or on the card,
   and goes back into its teardrop when it leaves both. A pin that was clicked grows no card again
   until the pointer has left it (`EditorPinUI.pressedPin`), so closing its popover does not bring the
-  card straight back. VoiceOver reads the pin instead of the card.
+  card straight back. The card shows the avatar of the last comment's writer, that comment on two lines at
+  most, and the reply count, and nothing else. VoiceOver reads the pin instead of the card.

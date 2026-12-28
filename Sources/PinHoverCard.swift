@@ -27,11 +27,10 @@ final class PinHoverCard: NSView {
     let face = PinLayer(scale: 2, body: false)
     let faceHolder = FlippedView()
     let avatar = NSImageView()
-    let name = NSTextField(labelWithString: ""), time = NSTextField(labelWithString: "")
-    let firstLine = NSTextField(labelWithString: ""), replies = NSTextField(labelWithString: "")
+    let message = NSTextField(wrappingLabelWithString: ""), replies = NSTextField(labelWithString: "")
     /// `start` is the teardrop's square, `body` that square widened by its rim and `ui.pinHoverPastRim`,
     /// whose radius the card's corners take, and `room` the panel's rect. All are in the editor's coordinates.
-    private(set) var shown: (words: Words, maker: PinMaker, start: CGRect, body: CGRect, card: CGRect, room: CGRect)?
+    private(set) var shown: (words: Words, start: CGRect, body: CGRect, card: CGRect, room: CGRect)?
     private(set) var rimColors: (color: SRGB, deep: SRGB?)?
     private(set) var fillLook: (tint: PinGel.Tint, sharp: PinGel.Corner)?
     private(set) var shadowOpacity: Float = 0
@@ -102,11 +101,12 @@ final class PinHoverCard: NSView {
         content.addSubview(avatar)
         avatar.imageScaling = .scaleProportionallyUpOrDown
         avatar.wantsLayer = true
-        for label in [name, time, firstLine, replies] {
-            label.lineBreakMode = .byTruncatingTail
-            label.maximumNumberOfLines = 1
-            content.addSubview(label)
-        }
+        message.isSelectable = false
+        message.maximumNumberOfLines = 2
+        message.cell?.truncatesLastVisibleLine = true
+        replies.lineBreakMode = .byTruncatingTail
+        content.addSubview(message)
+        content.addSubview(replies)
     }
 
     @available(*, unavailable)
@@ -136,7 +136,7 @@ final class PinHoverCard: NSView {
         let onScreen = window.convertToScreen(editor.convert(square, to: nil))
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: onScreen.midX, y: onScreen.midY)) }) ?? window.screen else { return }
         let bounds = stackRoom ?? editor.convert(window.convertFromScreen(screen.visibleFrame), from: nil)
-        let words = Words(pin, now: Date()), ui = Settings.shared.data.ui, style = ui.markStyle.pin
+        let words = Words(pin), ui = Settings.shared.data.ui, style = ui.markStyle.pin
         wearLook(ui)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -148,7 +148,7 @@ final class PinHoverCard: NSView {
         fillLook = (tint, teardropTip)
         let rim = style.side > 0 ? square.height * style.rimWidth / style.side : 0
         let body = square.insetBy(dx: -(rim + ui.pinHoverPastRim), dy: -(rim + ui.pinHoverPastRim))
-        let size = measure(words, maker: pin.maker, width: max(ui.pinHoverWidth, body.width), least: body.height)
+        let size = measure(words, width: max(ui.pinHoverWidth, body.width), least: body.height)
         let facesRight = orientation == .upRight || orientation == .downRight, facesUp = orientation == .upRight || orientation == .upLeft
         let opensAgain = stackRoom != nil && isOnScreen && shown != nil
         var right = opensAgain ? !tipCorner.right : facesRight, up = facesUp
@@ -170,7 +170,7 @@ final class PinHoverCard: NSView {
         }
         rimColors = (PinShading.color(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle),
                      PinShading.deepColor(of: pin.maker, resolved: pin.isResolved, markStyle: ui.markStyle))
-        guard shown.map({ $0.words != words || $0.maker != pin.maker || $0.start != square || $0.body != body || $0.card != card || $0.room != room }) ?? true else {
+        guard shown.map({ $0.words != words || $0.start != square || $0.body != body || $0.card != card || $0.room != room }) ?? true else {
             reveal(growth.value, opacity: fade.value)
             growth.animate(to: 1, duration: Settings.shared.motionUI.pinHoverDuration)
             return
@@ -178,7 +178,7 @@ final class PinHoverCard: NSView {
         tipCorner = (right: !right, bottom: up)
         sharp = right == facesRight && up == facesUp
         tip = CGPoint(x: teardrop.tip.x - card.minX, y: teardrop.tip.y - card.minY)
-        shown = (words, pin.maker, square, body, card, room)
+        shown = (words, square, body, card, room)
         content.frame.size = card.size
         layOut()
         reveal(growth.value, opacity: fade.value)
@@ -300,10 +300,7 @@ final class PinHoverCard: NSView {
     }
 
     private func wearLook(_ ui: UITweaks) {
-        name.font = ui.pinHoverNameFont
-        time.font = ui.pinDetailFont
-        time.textColor = ui.pinDetailColor
-        firstLine.font = ui.pinWordsFont
+        message.font = ui.pinWordsFont
         replies.font = ui.pinDetailFont
         replies.textColor = ui.pinDetailColor
         shadowOpacity = Float(min(max(ui.pinHoverShadowOpacity, 0), 1))

@@ -73,7 +73,6 @@ extension TweakCatalog {
             .number("pinHoverDuration", "Opens", \.pinHoverDuration, 0...1, step: 0.05, unit: "s", safe: 0...60),
             .number("pinHoverFrom", "Opens from", \.pinHoverFrom, 0.5...1, step: 0.01, safe: 0...1),
             .number("pinHoverWait", "Waits", \.pinHoverWait, 0...1, step: 0.05, unit: "s", safe: 0...60),
-            .choice("pinHoverNameTextStyle", "Name text", \.pinHoverNameTextStyle, UITweaks.textStyleNames),
             .number("pinHoverRowGap", "Replies gap", \.pinHoverRowGap, 0...12, step: 0.5, unit: "pt", safe: 0...100),
             .number("pinHoverPastRim", "Past the rim", \.pinHoverPastRim, 0...4, step: 0.25, unit: "pt", safe: 0...20),
             .number("pinHoverShadowOpacity", "Shadow darkness", \.pinHoverShadowOpacity, 0...1, step: 0.01, safe: 0...1),

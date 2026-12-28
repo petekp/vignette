@@ -12,8 +12,7 @@ Resolving and reopening a pin, and what a hand-over leaves out. The rest of the 
   (`PinResolveControls`), its comments in the secondary label colour, its field's placeholder
   "Reply to reopen", and its ✓ filled, which reopens it. Reopen is one "Reopen" step, after any
   draft is posted. A new comment reopens
-  the pin in its own step, since it asks again. The hover card adds "Resolved by …" after the
-  replies. VoiceOver says "resolved" after a resolved pin's name, and offers Resolve or Reopen as an
+  the pin in its own step, since it asks again. VoiceOver says "resolved" after a resolved pin's name, and offers Resolve or Reopen as an
   action on the pin.
 - Copy (Done, Cmd+C), Copy on a card, a drag, a stitch's first copy and Send leave resolved pins out
   (`Drawing.handedOver`). A rendering, the clipboard's words, Send's line and `pins.json` then hold
