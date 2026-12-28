@@ -64,8 +64,8 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
 
   `LiveInk` holds Esc as a Carbon hotkey (`HotKey`, no permission) while `LiveEscape.next` has a step
   and nothing else has Esc (the stack, the annotator, the note's target menu), with the chord's
-  modifiers while it is held. `ModifierChord`'s poll cannot tell which key went down, so it ends the
-  chord one poll later, after the hotkey. An Esc the hotkey misses, as ⌘⌥Esc (Force Quit), takes its step
+  modifiers while it is held. `ModifierChord`'s tap hears Esc before the hotkey does and leaves it to it. Its poll
+  cannot tell which key went down, so it ends the chord one poll later, after the hotkey. An Esc the hotkey misses, as ⌘⌥Esc (Force Quit), takes its step
   only if still down as the chord ends. After any step taken with the chord held, the chord's Esc is held
   until Esc comes up; its repeats do nothing and do not end the hold. While `LiveKeyTap` keeps keys for the
   field, or the field has them, Esc goes on as whichever of the two the hotkey is held with, and the keys

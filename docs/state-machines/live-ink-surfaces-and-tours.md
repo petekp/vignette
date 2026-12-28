@@ -90,7 +90,7 @@ The order in the table is the order of `next`: when two things are open, the ear
 **Invariants**
 
 - Esc backs out one step per press, in the order above. Checked by: `LiveEscapeTests.testEscBacksOutOneStepAtATimeInOrder`.
-- While the chord is held, the chord does not end on the Esc press before the hotkey runs its step: `ModifierChord.checkKeys` ends the chord one poll after it reads a key, and a modifier change after a key goes down ends it as `.interrupted`, not `.ended`. Checked by: nothing; it reads the HID state.
+- While the chord is held, the chord does not end on the Esc press before the hotkey runs its step: `ModifierChord.heard` leaves Esc alone, `checkKeys` ends the chord one poll after it reads a key, and a modifier change after a key goes down ends it as `.interrupted`, not `.ended`. Checked by: nothing; it reads the HID state.
 - The hotkey is held exactly while `next(snapshot)` is non-nil, or an Esc that took a step while inking is still down. Checked by: nothing; `LiveInk` is not constructible in a test.
 
 **Late and concurrent answers**

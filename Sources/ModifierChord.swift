@@ -66,28 +66,28 @@ struct HeldChord {
 
 /// Watches the keyboard for a `HeldChord` and says when it begins and ends.
 ///
-/// It hears the modifiers through a listen-only event tap (`LiveListeningTap`), and through NSEvent monitors
-/// when the tap cannot be had. A monitor hears nothing while one of Vignette's own menus is open: a
-/// global monitor hears only events sent to other apps, and a local monitor is not called for events
-/// that menu tracking consumes (`NSEvent.addLocalMonitorForEvents`'s documentation). Measured
+/// It hears the modifiers and the keys through a listen-only event tap (`LiveListeningTap`), and the
+/// modifiers through NSEvent monitors when the tap cannot be had. A monitor hears nothing while one of
+/// Vignette's own menus is open: a global monitor hears only events sent to other apps, and a local
+/// monitor is not called for events that menu tracking consumes (`NSEvent.addLocalMonitorForEvents`'s documentation). Measured
 /// 2026-11-16: with Vignette's status menu open, ⌃⌥ began no chord, while another process's monitor
 /// and tap both heard it.
 ///
-/// A key another app takes as a shortcut, as a window manager takes Control-Option-arrow, reaches no
-/// event monitor (measured on macOS 15 with a Carbon hotkey). The HID state still counts it, and
-/// counts no modifier, so while the chord is held it is asked every 50 ms whether a key has gone down
-/// since the chord began, and whether the chord's modifiers are still down: a release no monitor
-/// heard, with Accessibility taken away or Secure Event Input on, would leave inking taking every click.
-/// The poll cannot tell which key went down, so a key it reads ends the chord one poll later: by then
-/// a hotkey held on the chord's own modifiers, as live ink holds Esc, has had its press. A key read as
-/// the chord's modifiers change was a shortcut's, so the chord ends then, as cut short.
+/// A key the tap hears ends the chord at once, but for Esc: the tap hears Esc before the hotkey live ink holds it
+/// with has had its press.
+///
+/// While the chord is held, the HID state is asked every 50 ms whether a key has gone down that the tap did not
+/// hear (`keyWentDown`), and whether the chord's modifiers are still down: a release nothing heard, with
+/// Accessibility taken away or Secure Event Input on, would leave inking taking every click. The poll cannot tell
+/// which key went down, so a key it reads ends the chord one poll later, when the hotkey on Esc has had its press.
+/// A key read as the chord's modifiers change was a shortcut's, so the chord ends then, as cut short.
 ///
 /// A key typed into live ink's note with the chord held is not a shortcut's (`lastFieldKey`).
 @MainActor
 final class ModifierChord {
     private var chord: HeldChord
     private var monitors: KeyMonitors?
-    private var flagsTap: LiveListeningTap?
+    private var tap: LiveListeningTap?
     private let tag: String
     private let name: String
     private var keyWatch: Timer?
@@ -128,29 +128,39 @@ final class ModifierChord {
 
     /// Runs once the app is trusted for Accessibility, which the tap needs too.
     private func install() -> [Any?] {
-        let heard: (NSEvent) -> Void = { [weak self] in self?.flagsChanged($0) }
+        let heard: (NSEvent) -> Void = { [weak self] in self?.heard($0) }
         guard CGPreflightListenEventAccess() else {
             Log.write("[\(tag)] \(name): no access to listen to keys; event monitors hear the chord")
             return KeyMonitors.flagsChanged(heard)
         }
-        if let tap = LiveListeningTap.start(tag: tag, for: [.flagsChanged], heard) {
-            flagsTap = tap
+        if let tap = LiveListeningTap.start(tag: tag, for: [.flagsChanged, .keyDown], heard) {
+            self.tap = tap
             return []
         }
-        Log.write("[\(tag)] \(name): macOS refused the modifier tap; event monitors hear the chord")
+        Log.write("[\(tag)] \(name): macOS refused the tap; event monitors hear the chord")
         return KeyMonitors.flagsChanged(heard)
     }
 
-    /// A key went down since the chord began and since the field's last, by the HID state, which counts
-    /// keys no monitor sees.
-    private var keyWentDown: Bool {
+    /// Whether a key went down since the chord began and since the field's last: the key the tap `heard`, which it
+    /// hears at once, or else the last one the HID state counted. The count has the keys the tap never gets: one
+    /// another program's tap takes before it, and any key under Secure Event Input. Without a tap it is all there is.
+    /// macOS 27.3 updates it only twice a second, and dates a key up to half a second early.
+    private func keyWentDown(heard key: NSEvent? = nil) -> Bool {
+        let keysCountFrom = max(beganAt, lastFieldKey?() ?? 0)
+        if let key { return key.timestamp > keysCountFrom }
         // Read before the HID state, so time passing between the two never makes an older key look newer.
         let now = ProcessInfo.processInfo.systemUptime
-        return CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) < now - max(beganAt, lastFieldKey?() ?? 0)
+        return CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) < now - keysCountFrom
+    }
+
+    func heard(_ event: NSEvent) {
+        guard event.type == .keyDown else { return flagsChanged(event) }
+        let isEscape = event.keyCode == LiveEscape.keyCode
+        if !isEscape, keyWentDown(heard: event) { cutShort() }
     }
 
     private func flagsChanged(_ event: NSEvent) {
-        let endsAsShortcut = chord.isHeld && (keyRead || !chord.isKept(by: event.modifierFlags)) && keyWentDown
+        let endsAsShortcut = chord.isHeld && (keyRead || !chord.isKept(by: event.modifierFlags)) && keyWentDown()
         if endsAsShortcut, let change = chord.keyDown() {
             _ = chord.flagsChanged(event.modifierFlags)
             return apply(change)
@@ -188,7 +198,7 @@ final class ModifierChord {
 
     private func checkKeys() {
         let held = NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.hidSystemState).rawValue))
-        if keyWentDown {
+        if keyWentDown() {
             if keyRead || !chord.isKept(by: held), let change = chord.keyDown() { _ = chord.flagsChanged(held); return apply(change) }
             keyRead = true
         } else {
