@@ -69,7 +69,7 @@ class LiveInkListeningCase: XCTestCase {
         standIns = []
         liveInk.transcriberForHold = { [weak self] in (try? self?.standIn()).map { .success($0) } }
         liveInk.isInking = true
-        liveInk.chordShowsField = true
+        liveInk.chordShowsCursor = true
         liveInk.keyTapEnded = true
         let note = LiveNotePopover(at: place(on: pin))
         let window = KeyWindow(contentRect: CGRect(x: 200, y: 400, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: true)

@@ -1,28 +1,10 @@
 import Foundation
 
 extension UITweaks {
-    /// Live ink's tweaks: the pointer field, the answers, the thinking light, the person's ink and an
+    /// Live ink's tweaks: the pointer, the answers, the thinking light, the person's ink and an
     /// agent's marks on the live screen (`TweakCatalog+LiveInk.swift`).
     struct LiveInk: Decodable, Equatable {
-        // The pointer field, which says the screen is taking ink while the chord is held: the ring round
-        // the pointer.
-        var liveInkFieldDelay = 0.25     // how long the chord is held before it shows, unless a press shows it sooner
-        var liveInkFieldFade = 0.5       // how long it fades in and out, and the ring grows in
-        var liveInkFieldOpacity = 1.0
-        // The ring: a soft pool of light in the ink colour round the pointer, clear in the middle so what
-        // the pointer is on still reads.
-        var liveInkFieldSize = 23.0      // the ring's radius in points; 0 turns it off
-        var liveInkFieldGlow = 1.0       // 0 to 1: the ink-coloured light on and round the ring
-        var liveInkFieldFollow = 0.04    // how long the ring takes to catch up with the pointer; 0 holds it on it
-        var liveInkFieldStretch = 0.6    // 0 to 1: how far the ring stretches along the way the pointer moves
-        var liveInkFieldClear = 0.4      // how much of the lamp's middle is left alone
-        var liveInkFieldSpread = 1.7     // Lamp: how far its light reaches, in ring sizes
-        // Lamp's life: how its pool of light moves on its own
-        var liveInkLampBreath = 0.15     // 0 to 0.5: how far its size and light rise and fall
-        var liveInkLampBreathSeconds = 3.5 // how long one breath takes
-        var liveInkLampEnergy = 0.6      // 0 to 1.5: how much brighter and wider it grows while the pointer moves fast
-        var liveInkLampDrift = 0.3       // 0 to 1: light drifting slowly round inside the pool
-        var liveInkLampVoice = 0.8       // 0 to 1.5: how much brighter and wider it grows with the voice while live ink listens
+        var liveInkFieldDelay = 0.25     // how long the chord is held before the pointer is the Comment cursor, unless a press comes sooner
         // The note that opens on the first word heard, before any ink: how far it keeps from the pointer,
         // in points from the pointer to the note's arrow
         var liveInkNoteClearance = 40.0

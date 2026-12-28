@@ -74,26 +74,9 @@ extension TweakCatalog {
             ], caption: { _ in "While an ask waits for its answer, a light goes round inside its pins, a band of light runs along its ink, and a light runs round the rim of its popover. The band is brightest at its middle and fades towards its ends. Band width is a share of the line's width." }),
         ]),
         TweakSection("Pointer", [
-            TweakGroup("Ring", [
-                .number("liveInkFieldSize", "Size", \.liveInkFieldSize, 0...120, unit: "pt", safe: 0...200),
-                .number("liveInkFieldClear", "Clear middle", \.liveInkFieldClear, 0...1, step: 0.05, safe: 0...1),
-                .number("liveInkFieldSpread", "Spread", \.liveInkFieldSpread, 0.8...3, step: 0.05, safe: 0.8...3),
-                .number("liveInkFieldGlow", "Glow", \.liveInkFieldGlow, 0...1, step: 0.05, safe: 0...1),
-                .number("liveInkFieldFollow", "Follow", \.liveInkFieldFollow, 0...0.5, step: 0.01, unit: "s", safe: 0...1),
-                .number("liveInkFieldStretch", "Stretch", \.liveInkFieldStretch, 0...1, step: 0.05, safe: 0...1),
-            ], caption: { _ in "The lamp shows while Control and Option are held, tightens while the button is down, and Size 0 turns it off. Follow 0 holds it on the pointer." }),
-            TweakGroup("Lamp's life", [
-                .number("liveInkLampBreath", "Breath", \.liveInkLampBreath, 0...0.5, step: 0.01, safe: 0...1),
-                .number("liveInkLampBreathSeconds", "Breath length", \.liveInkLampBreathSeconds, 1...8, step: 0.1, unit: "s", safe: 0.5...30),
-                .number("liveInkLampEnergy", "Energy from speed", \.liveInkLampEnergy, 0...1.5, step: 0.05, safe: 0...3),
-                .number("liveInkLampDrift", "Drift", \.liveInkLampDrift, 0...1, step: 0.05, safe: 0...1),
-                .number("liveInkLampVoice", "Energy from voice", \.liveInkLampVoice, 0...1.5, step: 0.05, safe: 0...3),
-            ], caption: { _ in "The lamp takes ink's colours: the ice over dark content and deep blue over light, which darkens what is under it. Breath makes its pool rise and fall over the breath length. Energy brightens and widens it while the pointer moves fast, and while you speak with speech on. Drift moves light slowly round inside it. Breath and drift stop with Reduce Motion." }),
-            TweakGroup("Showing", [
+            TweakGroup("Comment cursor", [
                 .number("liveInkFieldDelay", "Delay", \.liveInkFieldDelay, 0...1, step: 0.05, unit: "s", safe: 0...60),
-                .number("liveInkFieldFade", "Fade", \.liveInkFieldFade, 0...1, step: 0.05, unit: "s", safe: 0...60),
-                .number("liveInkFieldOpacity", "Opacity", \.liveInkFieldOpacity, 0...1, step: 0.05, safe: 0...1),
-            ], caption: { _ in "The field waits for the delay, or for a press, so the chord on its way to a shortcut does not flash it. It fades in and out, and the ring grows in, over the fade." }),
+            ], caption: { _ in "While Control and Option are held, the pointer is the Comment cursor. It waits for the delay, or for a press, so the chord on its way to a shortcut does not change it." }),
             TweakGroup("Note before a pin", [
                 .number("liveInkNoteClearance", "Distance", \.liveInkNoteClearance, 0...160, unit: "pt", safe: 0...1000),
             ], caption: { _ in "With speech on, the note opens on the first word you say, before you place a pin, this far from the pointer. It moves away when the pointer comes near, and moves to your pin once you place one." }),

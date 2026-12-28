@@ -31,7 +31,7 @@ final class LiveMarksLayer: CALayer {
     var page: (() -> LivePacket.Luminance?)?
     /// Pins another layer has taken over, drawn here until that one's copy can be seen (`PinHandOff`).
     private var handedOff: [Mark.ID: Drawn] = [:]
-    /// Draws the pins handed off, in the marks' coordinates. A surface puts it under its pointer field, as a window's
+    /// Draws the pins handed off, in the marks' coordinates. A surface puts it under its marks, as a window's
     /// overlay is, so a pin looks the same when the overlay's copy takes its place.
     let handedOffLayer = CALayer()
     var isHandingOff: Bool { !handedOff.isEmpty }

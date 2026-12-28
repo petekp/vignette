@@ -1,5 +1,27 @@
 import QuartzCore
 
+/// The GPU time of each drawing, added from Metal's completion threads, so the log can say whether
+/// the sheets keep up with the display.
+final class GPUTimes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    private var total: CFTimeInterval = 0
+    private var worst: CFTimeInterval = 0
+
+    func add(_ seconds: CFTimeInterval) {
+        guard seconds > 0 else { return }
+        lock.withLock { count += 1; total += seconds; worst = max(worst, seconds) }
+    }
+
+    func take() -> String {
+        lock.withLock {
+            defer { count = 0; total = 0; worst = 0 }
+            let mean = count > 0 ? total / Double(count) * 1000 : 0
+            return String(format: "drawn=%d gpu-ms mean=%.2f max=%.2f", count, mean, worst * 1000)
+        }
+    }
+}
+
 /// When the display showed each frame of one run of sheets, added from Metal's threads, and when the
 /// column drew each frame of its own movement beside them.
 final class PeelFrames: @unchecked Sendable {

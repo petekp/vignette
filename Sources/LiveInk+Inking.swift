@@ -49,11 +49,11 @@ extension LiveInk {
         holdKeyTap()
         startTap(since: began)
         hover(at: Self.pointer)
-        // The field waits, so holding the chord on the way to a key, as in a window manager's
+        // The cursor waits, so holding the chord on the way to a key, as in a window manager's
         // Control-Option-arrow, does not flash it. A press shows it at once.
-        fieldTimer?.invalidate()
-        fieldTimer = Timer.scheduledTimer(withTimeInterval: Settings.shared.data.ui.liveInkFieldDelay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.showFieldForChord() }
+        cursorTimer?.invalidate()
+        cursorTimer = Timer.scheduledTimer(withTimeInterval: Settings.shared.data.ui.liveInkFieldDelay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.showCursorForChord() }
         }
         Log.write("[live-ink] inking")
     }
@@ -67,9 +67,8 @@ extension LiveInk {
         isInking = false
         releaseWatch?.invalidate()
         releaseWatch = nil
-        fieldTimer?.invalidate()
-        chordShowsField = false
-        holdField()
+        cursorTimer?.invalidate()
+        chordShowsCursor = false
         letGoOfCursor()
         stopTap()
         inking.forEach { $0.overlay.setInking(false) }

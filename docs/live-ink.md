@@ -37,7 +37,6 @@ The names in brackets are `// MARK:` sections.
 | Marks staying on their window: moving with it, covered by windows in front, fading as it minimises | `LiveWindows.swift`, `LiveWindows+Tick.swift` (following the window), `LiveWindows+Marks.swift`, `LiveWindowOverlay.swift`, `LiveInk+HandOff.swift` (a pin going from the screen's overlay to its window's) |
 | macOS's screenshot of one window passing over live ink's windows | `LiveScreenshotPick.swift` |
 | The pointer while inking: the Comment cursor over any app | `LiveInkCursor.swift`, `LiveInk+Cursor.swift`, `EditorView+Cursor.swift` (its drawing) |
-| The pointer field (the lamp round the pointer) while inking | `PointerField.swift`, `PointerField.metal`, `LiveInk+PointerField.swift` |
 | Whether a session's turn changed what the pins were on | `LiveChange.swift`, `LiveNoteCards.swift` (`look(again:)`, which compares the notes on one window), `LiveNoteCards+Before.swift` (`before`) |
 
 ## Checking a change
@@ -49,7 +48,7 @@ The names in brackets are `// MARK:` sections.
 Live ink's rules are one file per topic. Read the ones for the part you change:
 
 - `docs/live-ink-surfaces.md`: the overlays that hold the pins on each screen and Space, the marks on windows, the event tap that takes the pointer while inking, and inking over menus.
-- `docs/live-ink-inking.md`: the chord, the pointer field, and how ink and an agent's shapes are drawn.
+- `docs/live-ink-inking.md`: the chord, the pointer while it is held, and how ink and an agent's shapes are drawn.
 - `docs/live-ink-pins.md`: a person's numbered pins on the live screen: placing them, what a click and Return do, and how they are drawn.
 - `docs/live-ink-veil.md`: the display dimming round the boxes a person draws: when it lifts, its window, and how it is drawn.
 - `docs/live-ink-esc.md`: how Esc backs out of live ink, one step per press.

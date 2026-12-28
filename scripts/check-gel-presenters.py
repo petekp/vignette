@@ -35,10 +35,6 @@ ALLOWED = {
         "resized or a change draws at once, so the new frame and its drawing share one transaction "
         "(docs/live-ink-inking.md). Whether the clock can draw the same layer in the same moment, the "
         "two-presenter problem of the pin gel, is unchecked",
-    "PointerField.swift":
-        "draw presents the pointer field's ring itself, placed in the same transaction, so the ring "
-        "does not lag the pointer; the field is not a clock gel. Whether it can draw while the clock "
-        "does is unchecked",
     "PeelPlayer.swift":
         "draws the sheets of deleted cards off the main thread, which are no gel and the clock never "
         "draws (docs/rules/peel.md)",

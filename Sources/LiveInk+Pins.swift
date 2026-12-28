@@ -33,7 +33,7 @@ extension LiveInk {
         // The release of the press before never came.
         if press != nil { released() }
         menuLook = LiveMenus.Look()
-        showFieldForChord()
+        showCursorForChord()
         if note?.pressList(at: point) == true {
             holdUsesNote = true
             return

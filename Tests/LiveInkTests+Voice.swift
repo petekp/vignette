@@ -5,26 +5,6 @@ final class LiveInkVoiceTests: XCTestCase {
     private let screen = CGRect(x: 0, y: 25, width: 1440, height: 875)
     private let size = CGSize(width: 300, height: 120)
 
-    // MARK: The field and the voice
-
-    func testTheVoiceLightsTheFieldAndSettlesOnceItStops() {
-        let ui = UITweaks()
-        var motion = PointerFieldMotion()
-        motion.reset(at: .zero, now: 0)
-        var now = 0.0
-        for _ in 0..<6 {
-            now += 1.0 / 60
-            motion.hear(0.6, at: now)
-            _ = motion.step(to: now, pointer: .zero, pressed: false, ui: ui)
-        }
-        XCTAssertEqual(motion.voice, 0.6, accuracy: 0.05)
-        for _ in 0..<60 {
-            now += 1.0 / 60
-            _ = motion.step(to: now, pointer: .zero, pressed: false, ui: ui)
-        }
-        XCTAssertEqual(motion.voice, 0)
-    }
-
     // MARK: The note by the pointer
 
     func testTheNoteHangsRightOfThePointerClearOfIt() {

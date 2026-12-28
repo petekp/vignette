@@ -14,8 +14,7 @@ final class MotionTests: XCTestCase {
     func testScaledTweaksTouchOnlyMotion() {
         let base = UITweaks()
         let off = base.scaledForMotion(0)
-        let motion: Set<String> = ["flightArc", "flightDepth", "liveInkDrawOn", "inkSettle", "inkSettleStagger", "liveInkFieldFollow",
-                                   "liveInkLampBreath", "liveInkLampDrift", "decisionLightMove"]
+        let motion: Set<String> = ["flightArc", "flightDepth", "liveInkDrawOn", "inkSettle", "inkSettleStagger", "decisionLightMove"]
         let notMotion: Set<String> = ["textDragDelay", "introFunnelFade", "liveInkFieldDelay", "backdropTopFadeHeight", "decisionLightFade", "liveInkVeilFade"]
         for bound in UITweaks.bounds {
             let named = ["Duration", "Fade", "Slide", "Delay", "stagger"].contains { bound.name.contains($0) }

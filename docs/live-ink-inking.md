@@ -1,6 +1,6 @@
-# Live ink: the chord, the pointer field and marks
+# Live ink: the chord, the pointer and marks
 
-The chord, the pointer field, and how ink and an agent's shapes are drawn. The rest of live ink's rules, and which file owns which part, are in `docs/live-ink.md`. A person's pins are in `docs/live-ink-pins.md`.
+The chord, the pointer while it is held, and how ink and an agent's shapes are drawn. The rest of live ink's rules, and which file owns which part, are in `docs/live-ink.md`. A person's pins are in `docs/live-ink-pins.md`.
 
 - The chord is `HeldChord`, a pure value with tests: exactly its pair, ended by any key or another
   modifier (but for what is typed in the note, `docs/live-ink-typing.md`), and not begun again until its modifiers are let go, so a window manager's ⌃⌥-arrow
@@ -10,7 +10,7 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
   reaches no event monitor (measured with a Carbon hotkey), so `ModifierChord` reads keys and the
   pair's modifiers from the HID state every 50 ms while it is held: a release no monitor
   heard still ends it, as do sleep and a switch to another user. It has no hold threshold; the
-  pointer field waits `ui.liveInkFieldDelay` instead, or shows at the first press, and the focus
+  pointer waits `ui.liveInkFieldDelay` instead before it changes, or changes at the first press, and the focus
   and the backdrop's capture wait with it. An overlay never becomes key.
 - While inking, the pointer is the annotator's Comment cursor (`EditorView.cursor(.comment)`), in the colour of
   a person's pins, over any app (`LiveInkCursor`). It shows after `ui.liveInkFieldDelay` or at the first
@@ -24,26 +24,6 @@ The chord, the pointer field, and how ink and an agent's shapes are drawn. The r
   sets this one again at each refresh: a set waits for the window server, and opening the comment field
   keeps the main thread busy. Without the private call the pointer stays an arrow, comments work, and
   the log says so once.
-- While inking, the pointer field says the screen takes pins (`PointerField`, a Metal layer under
-  the marks). It is a ring round the pointer,
-  Lamp: a soft pool of light in the ink's
-  colours, the ice over dark content and deep blue over light, that breathes, brightens with the
-  pointer's speed and has light drifting inside it. The lamp
-  draws no picture of the screen, so the field never starts Screen Recording.
-  It is centred a little below and right of the arrow's tip, round the arrow's middle, and macOS
-  draws the real arrow above it. It grows in as it shows, tightens and brightens while the button
-  is down, and stretches along the way it moves. Each refresh the field reads the pointer and the
-  button from its display link (`LiveInkTap.pointer`, `LiveInkTap.isButtonDown`), so the
-  ring is sprung towards where the pointer is then, not where the last event put it. Its motion is
-  a pure value, `PointerFieldMotion`.
-- The field fades in from its first frame. It draws only from its display link: drawing on each
-  frame's arrival starved the main thread until the app hung. The ring has a layer only as big as it
-  can reach, moved with it and presented in the same transaction, so a frame draws a few hundred
-  points square rather than the screen. Its numbers are in the Pointer section of Tweak UI
-  (`ui.liveInkField*`, `ui.liveInkLamp*`).
-  `LiveInk.holdField` is the one place that holds the field up: on the surfaces taking presses while
-  the chord shows it. An overlay closes only once its
-  field has faded out (`PointerField.whenHidden`).
 - Marks are `Mark`s in global top-left points at a `pointScale` of 1. The person's are
   pins. Marks leave the screen as a session takes their pins, as their answer closes, with Esc, or with their
   window. A click never erases one.

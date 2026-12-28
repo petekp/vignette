@@ -122,7 +122,7 @@ Decides when the screen takes presses, and what happens to the comment field whe
 - `isInking` (`LiveInk.swift`): the chord is held, and the tap and overlays are up.
 - `inking: [Surface]`: the surfaces taking presses, fixed by `startInking`. A surface is one overlay window on one screen of one Space.
 - `tap: LiveInkTap?`, and `press`, the press under way ([live-ink-pins](live-ink-pins.md)).
-- `fieldTimer`, `chordShowsField`: the pointer field and listening start together at the first press or after `ui.liveInkFieldDelay`.
+- `cursorTimer`, `chordShowsCursor`: the Comment cursor and listening start together at the first press or after `ui.liveInkFieldDelay`.
 - `releaseWatch: Timer?`: non-nil means the chord was let go during a press and the button is awaited.
 - `inkings: Int`: counts inkings. `menusWaiting: MenusWait?`: the field waits for open menus to close, with whether it waits for a pin (`isForPin`), whether a note was up then (`noteWasUp`) and whether the close has begun (`isClosing`).
 - `chordInterrupted`, and `holdUsesNote`: this hold placed or opened a pin, or pressed on the field.
@@ -132,7 +132,7 @@ Decides when the screen takes presses, and what happens to the comment field whe
 Derived states:
 
 - Idle: `!isInking`, `releaseWatch == nil`, `inking` empty.
-- Inking: `isInking`, tap up (or refused), field timer pending or `chordShowsField`.
+- Inking: `isInking`, tap up (or refused), cursor timer pending or `chordShowsCursor`.
 - Pressing: Inking and `press != nil`.
 - ReleasePending: `isInking && releaseWatch != nil` (chord up, button down).
 - MenuWait: `menusWaiting != nil` (an open menu is being closed, its pin kept above it), with the chord held or up.
@@ -143,10 +143,10 @@ Derived states:
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `.began` and `mayInk()` false | unchanged | log only; `HeldChord` stays held |
-| Idle, Settled | `.began` | Inking | `ownMenus.close()` (Vignette's own open menu, `LiveMenus.Own`), `chordInterrupted=false`, `listening?.pressedAgain()`, then `startInking`: `inkings += 1`, `FocusReturn.sessionStarting`, `holdUsesNote=false`, a new `menuLook`, `releaseWatch=nil`, `inking=activeSurfaces()`, overlays `setInking(true)`, `startTap`, hover, `fieldTimer`. A menu wait goes on. |
+| Idle, Settled | `.began` | Inking | `ownMenus.close()` (Vignette's own open menu, `LiveMenus.Own`), `chordInterrupted=false`, `listening?.pressedAgain()`, then `startInking`: `inkings += 1`, `FocusReturn.sessionStarting`, `holdUsesNote=false`, a new `menuLook`, `releaseWatch=nil`, `inking=activeSurfaces()`, overlays `setInking(true)`, `startTap`, hover, `cursorTimer`. A menu wait goes on. |
 | Inking, Pressing | `.began` (script, or a re-begin) | same | `startInking` runs again: new `inkings`, timer restarted, tap, `press` and `holdUsesNote` kept |
 | ReleasePending | `.began` | Pressing | `releaseWatch` invalidated; the press now ends without ending inking |
-| Inking | the first press, or `fieldTimer` fires | Inking, field shown | `showFieldForChord`: `holdField`, `holdCursor`, `letGoOfFocus("ink")`, `InkBackdrop.refresh`, `listen()` |
+| Inking | the first press, or `cursorTimer` fires | Inking, Comment cursor shown | `showCursorForChord`: `holdCursor`, `letGoOfFocus("ink")`, `InkBackdrop.refresh`, `listen()` |
 | Pressing | tap `.released` | Inking, or MenuWait over a menu | `released`: a pin placed or opened, and the field on it |
 | Inking | `.ended` or `.interrupted`, no press under way | Settled or MenuWait | `finishInking` |
 | Pressing | `.ended` or `.interrupted` | ReleasePending | `watchRelease` |
@@ -183,9 +183,9 @@ Derived states:
 - A stale menu closer: dropped by `menusWaiting === wait`, and again in the closure.
 - The two menu-close triggers (the glance `Task` and the 0.8 s `asyncAfter`) run one close: `wait.isClosing` after the first.
 - A press's release after the chord was let go: `chordChanged(.ended)` checks `press`.
-- `stopInking` always invalidates `releaseWatch` and `fieldTimer`, drops the press and resets `chordShowsField`.
+- `stopInking` always invalidates `releaseWatch` and `cursorTimer`, drops the press and resets `chordShowsCursor`.
 - A tap hand-off queued before `stopTap`: dropped by `source != nil` (`LiveInkTap.swift`).
-- `setOn(false)` does not clear `menusWaiting`, `fieldTimer` or `releaseWatch` unless inking was on; a pending `closeMenus` after off cancels the menus before it checks `isOn`.
+- `setOn(false)` does not clear `menusWaiting`, `cursorTimer` or `releaseWatch` unless inking was on; a pending `closeMenus` after off cancels the menus before it checks `isOn`.
 
 ### LiveInkTap (implicit)
 
