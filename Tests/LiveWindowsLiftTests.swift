@@ -53,6 +53,50 @@ final class LiveWindowsLiftTests: XCTestCase {
         XCTAssertTrue(isOver(tracked.overlay, host))
     }
 
+    @MainActor
+    func testAKeyInAnAppPutsItsOverlayUnderTheWindowItOpensNext() {
+        let windows = LiveWindows(), host = titled(.normal), tracked = track(UUID(), on: host, in: windows, asAnotherApps: true)
+        windows.floatIfClear(tracked, now: CACurrentMediaTime())
+        windows.keyPressed(in: tracked.pid + 1)
+        XCTAssertEqual(tracked.lift?.cause, .clear)
+        windows.keyPressed(in: tracked.pid)
+        windows.floatIfClear(tracked, now: CACurrentMediaTime())
+        XCTAssertNil(tracked.lift)
+        let list = titled(.normal)
+        defer { [list, tracked.overlay, host].forEach { $0.close() } }
+        XCTAssertTrue(isOver(list, tracked.overlay))
+        XCTAssertTrue(isOver(tracked.overlay, host))
+    }
+
+    @MainActor
+    func testAnOverlayWhoseWindowIsAwayIsNotOrderedInAsItGoesBack() {
+        let windows = LiveWindows(), host = titled(.normal), tracked = track(UUID(), on: host, in: windows, asAnotherApps: true)
+        defer { [tracked.overlay, host].forEach { $0.close() } }
+        windows.floatIfClear(tracked, now: CACurrentMediaTime())
+        host.animationBehavior = .none
+        [host, tracked.overlay].forEach { $0.orderOut(nil) }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertTrue(tracked.onScreen)
+        windows.sinkClear { _ in true }
+        XCTAssertNil(tracked.lift)
+        XCTAssertEqual(tracked.overlay.level, .normal)
+        XCTAssertFalse(tracked.overlay.isVisible)
+    }
+
+    @MainActor
+    func testOverlaysFloatInTheOrderOfTheirWindows() {
+        let windows = LiveWindows()
+        let back = titled(.normal), front = titled(.normal, x: 600)
+        let behind = track(UUID(), on: back, in: windows, asAnotherApps: true), before = track(UUID(), on: front, in: windows, asAnotherApps: true)
+        defer { [before.overlay, behind.overlay, front, back].forEach { $0.close() } }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        windows.floatIfClear(before, now: CACurrentMediaTime())
+        windows.floatIfClear(behind, now: CACurrentMediaTime())
+        XCTAssertEqual([before, behind].map { $0.lift?.cause }, [.clear, .clear])
+        XCTAssertTrue(isOver(before.overlay, behind.overlay))
+        XCTAssertTrue(isOver(behind.overlay, front))
+    }
+
     func testOnlyAnOrdinaryWindowOverAMarkCoversIt() {
         let mark = CGRect(x: 100, y: 100, width: 80, height: 60), over = CGRect(x: 150, y: 120, width: 300, height: 200)
         func window(_ id: CGWindowID, pid: pid_t = 2, layer: Int = 0, alpha: Double = 1, _ frame: CGRect) -> [String: Any] {
@@ -146,8 +190,8 @@ final class LiveWindowsLiftTests: XCTestCase {
     }
 
     @MainActor
-    private func titled(_ level: NSWindow.Level) -> NSWindow {
-        let window = NSWindow(contentRect: CGRect(x: 200, y: 200, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+    private func titled(_ level: NSWindow.Level, x: CGFloat = 200) -> NSWindow {
+        let window = NSWindow(contentRect: CGRect(x: x, y: 200, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.level = level
         window.orderFrontRegardless()

@@ -22,8 +22,8 @@ Pins marks to the windows they were drawn on, so marks move, fade and leave with
 | any | frame size changed | same | `fitMarks`, `fitOverlay`; pin `outside` toggles |
 | any | frame origin changed | same | overlay `move(over:)` |
 | any | its app activated, or the keys go back to it while it is frontmost (front window only) | lifted | level 1 until `Lift.ends` (`keepInPlace`). One that is clear or over the veil stays as it is |
-| on screen | no ordinary window covers its overlay or the popovers on it, the button is up and `floatsFrom` has passed (`floatIfClear`) | clear | level 1, so that a press that raises its window leaves it in front. A child overlay, on a window of Vignette's own, stays a child |
-| clear | a window covers any of it (`keepInPlace`), or is about to: another app comes forward, or a press lands on another window that overlaps it (`sinkClear`) | on screen | level `.normal`, order above. `sinkClear` sets `floatsFrom` 0.5 s ahead, so that it does not float again before the other window is up |
+| on screen | no ordinary window covers its overlay or the popovers on it, the button is up and `floatsFrom` has passed (`floatIfClear`) | clear | level 1, so that a press that raises its window leaves it in front. It goes behind the lifted overlay of a window in front, whose popover may hang over its marks. A child overlay, on a window of Vignette's own, stays a child |
+| clear | a window covers any of it (`keepInPlace`), or is about to: another app comes forward, a press lands on another window that overlaps it, a key is pressed in its app (`keyPressed`), or its app opens a window or a sheet, as Accessibility says (`sinkClear`) | on screen | level `.normal`, order above, unless the window list now has the window away (`lower`). `sinkClear` sets `floatsFrom` 0.5 s ahead, so that it does not float again before the other window is up |
 | on screen, lifted, clear | live ink's veil shows, it holds an unsent pin, and no window covers another of its marks (`riseOverVeil`) | over the veil | level 1, in front of the veil's panel. A child overlay, on a window of Vignette's own, leaves its parent. On one of Vignette's floating windows nothing changes: its overlay is over the panel |
 | over the veil | the veil is gone (`sinkFromVeil`), or a window that did not cover its marks as it rose does (`keepInPlace`) | on screen | its window's level, order above, a child again on Vignette's own window (`sink`). Away from the screen, the level only |
 | any | id missing from the window list | gone | `onMoved`, which lifts the veil round their boxes, then overlay closed at once, `onGone(marks)` → `LiveInk.windowClosed`, which keeps the unsent pins with words, the open one and those of an ask under way on the screen |
@@ -37,7 +37,7 @@ Pins marks to the windows they were drawn on, so marks move, fade and leave with
 **Late and concurrent answers**
 
 - `lift` is cleared as the window goes away. One over the veil sinks first.
-- A window that opens over a clear overlay with no press and no app coming forward is under its marks until the next tick, up to 0.1 s at rest.
+- A window that opens over a clear overlay with no press, no key and no app coming forward, and that Accessibility does not tell of, is under its marks until the next tick, up to 0.1 s at rest.
 - Asking for a page tree: deduped by pid, retried when it could not tell, `LiveWindows.swift`.
 - The minimise-button Accessibility probe re-looks the window up on main.
 - A re-pin to a retired window id makes a fresh `Tracked` and overlay, `retire`, `tracked`. The retired overlay closes once its marks and a popover on it have faded (`NSWindow.popoverLeave`).

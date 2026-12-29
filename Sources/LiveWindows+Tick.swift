@@ -42,8 +42,9 @@ extension LiveWindows {
         askedForTree = []
     }
 
-    /// Asks the window's app to say when the window moves or changes size. The notifications arrive
-    /// on the main run loop; registering waits on the app, so it runs on the window's queue.
+    /// Asks the window's app to say when the window moves or changes size, and when it opens a window or a sheet, which
+    /// comes up over the marks. The notifications arrive on the main run loop; registering waits on the app, so it runs
+    /// on the window's queue.
     func watch(_ window: Tracked) {
         let pid = window.pid, id = window.id
         let observer: AXObserver
@@ -51,10 +52,16 @@ extension LiveWindows {
             observer = existing
         } else {
             var created: AXObserver?
-            let callback: AXObserverCallback = { _, _, _, refcon in
+            let callback: AXObserverCallback = { _, element, name, refcon in
                 guard let refcon else { return }
                 let owner = Unmanaged<LiveWindows>.fromOpaque(refcon).takeUnretainedValue()
-                MainActor.assumeIsolated { owner.activeUntil = max(owner.activeUntil, CACurrentMediaTime() + 0.6) }
+                var pid: pid_t = 0
+                let opened = [kAXWindowCreatedNotification, kAXSheetCreatedNotification].contains(name as String)
+                    && AXUIElementGetPid(element, &pid) == .success
+                MainActor.assumeIsolated {
+                    if opened { owner.sinkClear { $0.pid == pid } }
+                    owner.activeUntil = max(owner.activeUntil, CACurrentMediaTime() + 0.6)
+                }
             }
             guard AXObserverCreate(pid, callback, &created) == .success, let created else { return }
             CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .defaultMode)
@@ -71,6 +78,9 @@ extension LiveWindows {
             for name in [kAXMovedNotification, kAXResizedNotification] {
                 AXObserverAddNotification(box, element, name as CFString, refcon)
             }
+            for name in [kAXWindowCreatedNotification, kAXSheetCreatedNotification] {
+                AXObserverAddNotification(box, app, name as CFString, refcon)
+            }
         }
     }
 
@@ -83,6 +93,7 @@ extension LiveWindows {
             buttonDown = false
             minimiseButtonReleased()
         case .keyDown:
+            keyPressed(in: NSWorkspace.shared.frontmostApplication?.processIdentifier)
             let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function, .numericPad])
             // A key without ⌘ moves no window; one that moves it through its app is heard by `watch`.
             guard modifiers.contains(.command) else { return }
@@ -114,12 +125,13 @@ extension LiveWindows {
         lift(windows.values.filter { $0.pid == pid && $0.host == nil && $0.onScreen && !$0.isOverVeil && $0.lift?.cause != .clear && only($0) }, cause)
     }
 
-    func lift(_ raised: [Tracked], _ cause: Lift.Cause) {
+    /// Floats the overlays, in front of what is there or just behind the overlay `front`.
+    func lift(_ raised: [Tracked], _ cause: Lift.Cause, behind front: CGWindowID? = nil) {
         let now = CACurrentMediaTime()
-        let backmost = backmostOverVeil
+        // The veil's panel goes between them (`LiveInk.keepVeilOverWindows`).
+        let backmost = backmostOverVeil ?? front
         for window in raised {
             window.overlay.level = Lift.level
-            // The veil's panel goes between them (`LiveInk.keepVeilOverWindows`).
             if let backmost { window.overlay.order(.below, relativeTo: Int(backmost)) }
             window.lift = Lift(cause: cause, since: now)
         }
@@ -275,8 +287,7 @@ extension LiveWindows {
             if window.isOverVeil {
                 sink(window)
             } else {
-                window.lift = nil
-                orderAbove(window)
+                lower(window)
                 floatIfClear(window, now: now)
             }
             return

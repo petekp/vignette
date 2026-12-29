@@ -46,9 +46,11 @@ extension LiveWindows {
     /// frame, so not while the button is down.
     func floatIfClear(_ window: Tracked, now: CFTimeInterval) {
         guard window.host == nil, window.lift == nil, !buttonDown, now >= floatsFrom else { return }
-        let above = WindowList.describe(WindowList.ids(above: window.id))
-        guard Self.windows(above, covering: window.reach).isEmpty else { return }
-        lift([window], .clear)
+        let above = WindowList.ids(above: window.id)
+        guard Self.windows(WindowList.describe(above), covering: window.reach).isEmpty else { return }
+        // Its marks stay behind a popover that hangs over them from a window in front.
+        let inFront = Set(windows.values.filter { $0.lift != nil && above.contains($0.id) }.map { CGWindowID($0.overlay.windowNumber) })
+        lift([window], .clear, behind: above.last(where: inFront.contains))
     }
 
     /// Other windows are about to come forward: the clear overlays they may cover go back above their windows first.
@@ -56,10 +58,15 @@ extension LiveWindows {
         let sinking = windows.values.filter { $0.lift?.cause == .clear && test($0) }
         guard !sinking.isEmpty else { return }
         floatsFrom = CACurrentMediaTime() + Lift.limit
-        for window in sinking {
-            window.lift = nil
-            if window.onScreen { orderAbove(window) }
-        }
+        sinking.forEach(lower)
+    }
+
+    /// A key in an app may open a window of its own, such as a suggestion list or a sheet, which comes up over its
+    /// window and has to be over the marks too.
+    func keyPressed(in pid: pid_t?) {
+        guard windows.values.contains(where: { $0.pid == pid && $0.host == nil }) else { return }
+        sinkClear { $0.pid == pid }
+        floatsFrom = CACurrentMediaTime() + Lift.limit
     }
 
     /// A press brings the window under the pointer forward.
@@ -106,13 +113,19 @@ extension LiveWindows {
         windows.values.filter(\.isOverVeil).forEach(sink)
     }
 
-    /// Ordering an overlay whose window is away would bring it onto the screen, so that one only gets its level back.
-    func sink(_ window: Tracked) {
-        // Read before the level drops: until it is ordered, the overlay may be behind its window.
+    /// Ends the lift. Ordering an overlay whose window is away would bring it onto the Space the person is on, so that
+    /// one only gets its level back.
+    func lower(_ window: Tracked) {
+        // Read now, since `onScreen` is as old as the last tick, and before the level drops: until it is ordered, the
+        // overlay may be behind its window.
         let isOnScreen = WindowList.describe([window.id]).first?[kCGWindowIsOnscreen as String] as? Bool == true
         window.lift = nil
         window.overlay.level = window.host?.level ?? .normal
         if isOnScreen { orderAbove(window) }
+    }
+
+    func sink(_ window: Tracked) {
+        lower(window)
         Log.write("[live-ink] window=\(window.id) back from over the veil")
     }
 
