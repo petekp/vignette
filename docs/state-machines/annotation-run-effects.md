@@ -21,7 +21,7 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `.prepare` | `sessionCard` set, card in `outCards`, dim shown, `parkedMarks` cleared | returns silently when the stack has no card for the key (not reachable, `opens` made the card first) |
-| any | `.show` | — | `onAnnotatorShow`; a lone card alone in the corner leaves the panel |
+| any | `.show` | — | `onAnnotatorShow`; a lone card alone in the corner leaves the panel until another comes up (`comeUp`) |
 | any | `.park` | `parkedMarks = annotatorMarks()` | `onAnnotatorHide` then `send(.parked(opening))` |
 | any | `.abandon` | `parkedMarks` set | `onAnnotatorAbandon` |
 | any | `.returnCard` | card home, or off the screen for a lone thumbnail with no notice to show (`leavesAtOnce`) | needs `sessionCard.key == opening.key`; re-inserts the card when the panel lacks it (`returnCard`), behind the first lone thumbnail (`moveBehindFront`) |

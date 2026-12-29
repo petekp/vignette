@@ -9,6 +9,18 @@ extension ThumbnailController {
         let to: NSRect
     }
 
+    /// Thumbnails come up in the empty corner. One that was alone there and is in the annotator now takes its
+    /// empty slot behind the first of them here. A slot added as it comes home would grow the panel in an
+    /// update SwiftUI animates, and the others would jump by it.
+    func comeUp(_ cards: [Card], entrance: Entrance = .slide, ordersPanel: Bool = true) {
+        guard let open = annotating, !cards.contains(where: { $0.shot.key == open.shot.key }) else {
+            return present(cards: cards, entrance: entrance, ordersPanel: ordersPanel)
+        }
+        present(cards: Array(cards.prefix(1)) + [open] + cards.dropFirst(), entrance: entrance, ordersPanel: ordersPanel)
+        _ = model.outCards.insert(open.id)
+        model.arrivals = cards.map(\.id) + [open.id]
+    }
+
     /// Gives `card`, which is in the annotator or on its way home, the empty slot behind the first thumbnail.
     /// Another card on its way home counts as in the corner; one in the annotator does not.
     func moveBehindFront(_ card: Card) {
@@ -19,9 +31,7 @@ extension ThumbnailController {
         guard next.map(\.id) != model.cards.map(\.id) else { return }
         if !model.isStack {
             let column = model.cards.map(\.id), came = model.arrivals ?? column
-            // A thumbnail that was alone left the column when it opened, so the ones here came after it.
-            let left = column.contains(card.id) || came.contains(card.id) ? [] : [card.id]
-            model.arrivals = column.filter { !came.contains($0) } + came + left
+            model.arrivals = column.filter { !came.contains($0) } + came
         }
         shiftUp(to: next, entering: [], scrollsHome: true)
     }

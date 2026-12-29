@@ -266,7 +266,7 @@ final class ThumbnailController {
         // A new shot never closes an open annotator: the reducer answers `join` and the card joins the panel.
         send(.newShot(shot.key))
         turnBackLeaving()
-        if visible { insert(card) } else { present(cards: [card]) }
+        if visible { insert(card) } else { comeUp([card]) }
         // An agent's card is something to read, not the echo of a capture the person just made.
         leaveCorner(after: ui.thumbnailSeconds * (card.agent == nil ? 1 : 2))
     }
@@ -931,7 +931,7 @@ final class ThumbnailController {
     /// screen once the flight covers the slot. Ordered in during this turn, directly under the flight
     /// layer, it held this turn's change to the layer back, and the image's shadow went missing.
     private func holdPlace(alone card: Card) {
-        present(cards: [card], entrance: .inPlace, ordersPanel: false)
+        comeUp([card], entrance: .inPlace, ordersPanel: false)
         _ = model.outCards.insert(card.id)
     }
 

@@ -59,7 +59,7 @@ extension ThumbnailController {
             else if let card = makeCard(shot) { joined.append(card) }
         }
         for card in joined { send(.newShot(card.shot.key)) }
-        if visible { joined.forEach { insert($0) } } else if !joined.isEmpty { present(cards: joined.reversed()) }
+        if visible { joined.forEach { insert($0) } } else if !joined.isEmpty { comeUp(joined.reversed()) }
         let dwell = ui.thumbnailSeconds * 2
         if let shown = call.shown, !(joined + inColumn).isEmpty {
             for card in joined + inColumn {
