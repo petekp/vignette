@@ -77,7 +77,9 @@
   Flat pins that the editor shows joined move into the joined marker's outline while they still hide it, and their numbers go
   before its label shows (`MarkLayers+Joining.swift`). In their own places its edge would show through them as a hard line, with two sets of numbers.
   The fade is tied to the flight's progress, so a flight that turns round fades back. Laying the glass out takes longer than a
-  frame, so a flight from a card does it hidden, before it moves (`MarkLayers.showGlass`). The glass goes on from the edges and
+  frame, so a flight from a card does it hidden, before it moves (`MarkLayers.showGlass`). Its pins take the outlines the card
+  or the editor worked out while it rested (`PinPaths`), and the first card that shows a pin has the glass's pipelines built in the
+  background: after an update macOS compiles them again, which takes about 0.1 s. The glass goes on from the edges and
   heights the pins last had on screen (`EditorPins.goOn`). A flight can start before its picture is decoded. Its glass then has the
   light edge, and fades to the edge the picture gives it. The editor goes on with that fade when the flight lands
   (`EditorPins.takeEdges`). A parked editor keeps its pins' outlines, their places in front, their size on screen and a new box's comment offer

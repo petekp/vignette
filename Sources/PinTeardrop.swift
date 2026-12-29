@@ -77,6 +77,18 @@ struct PinTeardrop: Equatable {
         return moved
     }
 
+    /// All that the paths of a teardrop at the origin depend on.
+    struct Outline: Hashable {
+        let label: String, agent: Bool, isCluster: Bool, orientation: Orientation
+        let width: CGFloat, height: CGFloat
+        let numberSize: CGFloat, numberWidth: CGFloat, numberWeight: CGFloat
+    }
+
+    var outline: Outline {
+        Outline(label: label, agent: agent, isCluster: isCluster, orientation: orientation, width: square.width, height: square.height,
+                numberSize: style.numberSize, numberWidth: style.numberWidth, numberWeight: style.numberWeight)
+    }
+
     private static func corner(tip: CGPoint, orientation: Orientation, side: CGFloat) -> CGRect {
         let right = orientation == .upRight || orientation == .downRight
         let up = orientation == .upRight || orientation == .upLeft

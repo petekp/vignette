@@ -165,6 +165,9 @@ final class MarkLayers {
         growPins()
     }
 
+    /// Has the glass's pipelines built while the first card with pins rests, or its flight would wait for them.
+    private static let glassIsAsked: Void = InkGel.buildAhead()
+
     /// The flat pins and clusters, each with the pins it stands for.
     var flatMarkers: [(pins: [Pin.ID], flat: PinLayer)] { pins.map { ([$0.key], $0.value) } + clusters.map { ($0.key, $0.value) } }
 
@@ -247,7 +250,10 @@ final class MarkLayers {
             flat.append(record.root)
         }
         if (flatPins.sublayers ?? []).map(ObjectIdentifier.init) != flat.map(ObjectIdentifier.init) { flatPins.sublayers = flat }
-        if !flat.isEmpty { layers.append(flatPins) }
+        if !flat.isEmpty {
+            layers.append(flatPins)
+            Self.glassIsAsked
+        }
         for id in shapes.keys where !seen.contains(id) {
             shapes[id]?.root.removeFromSuperlayer()
             shapes[id] = nil

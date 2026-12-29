@@ -212,13 +212,13 @@ final class PinLayer {
         let teardrop = look.teardrop, markStyle = look.markStyle
         let shading = PinShading(look.maker, resolved: look.resolved, pointScale: look.pointScale, markStyle: markStyle)
         if drawsBody {
-            showBody(teardrop.body, shading)
+            showBody(of: teardrop, shading)
         } else {
             root.shadowOpacity = Float(min(max(markStyle.pin.gelFaceShadow, 0), 1))
             root.shadowRadius = markStyle.pin.gelFaceShadowRadius
         }
         let words = markStyle.wordColor.cgColor, logoImage = look.face.logo.flatMap(AgentLogos.shared.image(for:))
-        number.path = logoImage == nil ? teardrop.lettering(look.face, style: markStyle.pin) : nil
+        number.path = logoImage == nil ? PinPaths.path(.lettering(look.face), of: teardrop) { teardrop.lettering(look.face, style: markStyle.pin) } : nil
         number.fillColor = words
         Self.wear(logoImage, on: logo, shape: logoShape, in: teardrop.logoFrame(style: markStyle.pin), color: words)
         let answer = look.answeringAgent.map { (agent: $0, circle: teardrop.answerDot(style: markStyle.pin)) }
@@ -243,14 +243,17 @@ final class PinLayer {
         }
     }
 
-    private func showBody(_ body: CGPath, _ shading: PinShading) {
+    private func showBody(of teardrop: PinTeardrop, _ shading: PinShading) {
+        let body = PinPaths.path(.body, of: teardrop) { teardrop.body }
         let box = body.boundingBoxOfPath
         var toBox = CGAffineTransform(translationX: -box.minX, y: -box.minY)
         rim.path = body
         rim.lineWidth = 2 * shading.rim
         rim.strokeColor = shading.rimColor
         rim.fillColor = shading.rimColor
-        rim.shadowPath = body.copy(strokingWithWidth: 2 * shading.rim, lineCap: .round, lineJoin: .round, miterLimit: 10).union(body)
+        rim.shadowPath = PinPaths.path(.rimmed(shading.rim), of: teardrop) {
+            body.copy(strokingWithWidth: 2 * shading.rim, lineCap: .round, lineJoin: .round, miterLimit: 10).union(body)
+        }
         rim.shadowOpacity = shading.shadowOpacity
         rim.shadowRadius = shading.shadowRadius
         rim.shadowOffset = CGSize(width: 0, height: shading.shadowOffset)
