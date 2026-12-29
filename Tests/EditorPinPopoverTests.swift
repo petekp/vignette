@@ -59,6 +59,7 @@ final class EditorPinPopoverTests: XCTestCase {
         let parked = try XCTUnwrap(view.pinUI.pins.shown)
         XCTAssertEqual(parked.outlined.map(\.id), [popover.pin])
         XCTAssertEqual(parked.placement.front, [popover.pin])
+        XCTAssertEqual(parked.placement.side * parked.transform.a, MarkStyle.standard.pin.side, accuracy: 0.001)
     }
 
     func testAccessibilityFindsAPinWhereItIsDrawn() throws {

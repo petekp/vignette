@@ -72,7 +72,8 @@
   The fade is tied to the flight's progress, so a flight that turns round fades back. The glass goes on from the edges and
   heights the pins last had on screen (`EditorPins.goOn`). A flight can start before its picture is decoded. Its glass then has the
   light edge, and fades to the edge the picture gives it. The editor goes on with that fade when the flight lands
-  (`EditorPins.takeEdges`). A parked editor keeps its pins' outlines and places in front (`EditorPinUI.atPark`), since parking closes the open pin.
+  (`EditorPins.takeEdges`). A parked editor keeps its pins' outlines, their places in front, their size on screen and a new box's comment offer
+  (`EditorPinUI.atPark`), since parking closes the open pin and the core then no longer hears the zoom.
   A flight turned round into an editor with nothing selected fades out the glass it had over its new one (`MarkLayers.glassLeaving`).
 
   The way home is the same handover the other way round. The flight starts at the editor's frame,

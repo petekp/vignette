@@ -16,8 +16,8 @@ extension EditorCore {
         return pinPlacement(apart: apart)
     }
 
-    func pinPlacement(apart: Set<Pin.ID>) -> PinPlacement {
-        pinPlacements.placement(for: drawing, side: pinSide, edge: geometry.pt(markStyle.edgeWidth), apart: apart, style: markStyle.pin)
+    func pinPlacement(apart: Set<Pin.ID>, side: CGFloat? = nil) -> PinPlacement {
+        pinPlacements.placement(for: drawing, side: side ?? pinSide, edge: geometry.pt(markStyle.edgeWidth), apart: apart, style: markStyle.pin)
     }
 
     var outlinedPins: Set<Pin.ID> {

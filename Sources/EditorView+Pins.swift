@@ -93,7 +93,8 @@ extension EditorView {
         }
         pinUI.atPark = core.isOpen ? nil : pinUI.atPark ?? pinUI.pins.shown
         let atPark = pinUI.atPark
-        let placement = atPark.map { core.pinPlacement(apart: $0.placement.front) } ?? core.pinPlacement
+        // A parked core no longer hears the zoom, which springs back to fit before the window is hidden.
+        let placement = atPark.map { core.pinPlacement(apart: $0.placement.front, side: core.markStyle.pin.side / zoom) } ?? core.pinPlacement
         let carded = hoverCardPin(placement)
         let cardedPins: Set<Pin.ID> = carded.map { [$0] } ?? []
         // The card's panel takes the pointer from the editor, so the core no longer sees its pin hovered.
@@ -104,7 +105,7 @@ extension EditorView {
         let ringed = core.selection.subtracting(cardedPins).subtracting(covered)
         pinUI.pins.show(EditorPins.Shown(placement: placement, outlined: core.drawing.pins.filter { outlined.contains($0.id) },
                                          selected: ringed, handles: core.areaPinCorners.map { [$0] } ?? [], markStyle: core.markStyle,
-                                         transform: toView, covered: covered, offer: core.commentOffer, raised: outlined, held: core.heldPins),
+                                         transform: toView, covered: covered, offer: core.commentOffer ?? atPark?.offer, raised: outlined, held: core.heldPins),
                         over: marksUnderPins)
         showOfferToolTip(core.commentOffer)
         followOpenPin(placement)
