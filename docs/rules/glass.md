@@ -13,11 +13,11 @@
 - The toolbar and the decision rail cover their glass at least 0.72 and 0.8, whatever `ui.glassDark` is, since
   a picture's colour would show through a panel that wide.
 - The session menu keeps `SessionMenuBacking`'s own cover: its names read at 9.6:1 and its times at 5:1 over a white page.
-- Light appearance has no shade, but for a live comment without the keys. Its words are dark, so its weak page is a
-  black one: a reply and the menu bar intro read at about 2:1 there.
+- Light appearance has no shade, but for a live comment without the keys and the menu bar intro. Its words are dark, so
+  its weak page is a black one: a reply reads at about 2:1 there.
 - macOS draws the glass of a window without the keys dark grey over a dark page. In light appearance a near-white covers
   a comment's glass as much as `GlassShade.lightCover` while it lacks them, which keeps the grey it has with them, and
-  its words dim less than in dark appearance. They read at 4.7:1 or better. The cover comes and goes in the turn of
+  its words dim less than in dark appearance. They read at 5.1:1 or better. The cover comes and goes in the turn of
   `fadeGlass`, so the cross-fade carries it. Sent, the comment sheds it, since the reply that takes its place has none.
 - A label on glass blends with it only while `allowsVibrancy` is true. AppKit leaves an editable field and the ↩ out,
   which then draw as one flat grey whatever is behind them (`VibrantField`, `ReturnSign`).

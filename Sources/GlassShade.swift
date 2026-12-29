@@ -5,12 +5,12 @@ import SwiftUI
 /// What darkens Vignette's glass so the words on it are easy to read over any page: a fill of one
 /// near-black over the glass and under the words, as strong as `ui.glassDark`. A bright page comes
 /// down towards that near-black, and a dark page hardly changes. Light appearance has none, since the
-/// words there are dark, but for a live comment without the keys (`lightCover`).
+/// words there are dark, but for a live comment without the keys and the menu bar intro (`lightCover`).
 enum GlassShade {
     static let white: CGFloat = 0.1
-    /// How much of a live comment's glass a near-white covers in light appearance while it lacks the keys,
-    /// since macOS draws the glass of a window without them dark grey over a dark page.
-    static let lightCover: CGFloat = 0.4
+    /// How much of the glass a near-white covers in light appearance, on a live comment while it lacks the keys and on
+    /// the menu bar intro, since macOS draws the glass of a window without them dark grey over a dark page.
+    static let lightCover: CGFloat = 0.45
     static let lightWhite: CGFloat = 0.96
 
     static func opacity(_ strength: Double, dark: Bool) -> CGFloat { dark ? strength : 0 }
