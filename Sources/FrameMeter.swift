@@ -19,6 +19,8 @@ final class FrameMeter: @unchecked Sendable {
         var frames = 0
         /// Frames that came more than one and a half refreshes after the one before.
         var late = 0
+        /// Frames told of after a later one. The gap they fall in was counted whole, so `late` and `longest` can be too high.
+        var outOfOrder = 0
         var gaps = 0
         var seconds: CFTimeInterval = 0
         var longest: CFTimeInterval = 0
@@ -103,6 +105,7 @@ final class FrameMeter: @unchecked Sendable {
         var line = "screen=\(Int(screenRate))\(link ?? "") rate=\(String(format: "%.1f", counts.rate)) by=\(source.rawValue) "
             + "frames=\(counts.frames) late=\(counts.late) longest-ms=\(milliseconds(counts.longest))"
         if counts.late > 0 { line += " longest-at=\(clock(counts.longestAt))" }
+        if counts.outOfOrder > 0 { line += " out-of-order=\(counts.outOfOrder)" }
         if counts.timed > 0 {
             line += " behind-ms min=\(milliseconds(counts.leastBehind)) mean=\(milliseconds(counts.behind / Double(counts.timed))) max=\(milliseconds(counts.mostBehind))"
         }
@@ -126,7 +129,6 @@ final class FrameMeter: @unchecked Sendable {
 
 private extension FrameMeter.Run {
     mutating func add(_ time: CFTimeInterval, behind: CFTimeInterval?, moves: Bool) {
-        defer { last = (time, moves) }
         counts.frames += 1
         if let behind {
             counts.timed += 1
@@ -134,6 +136,13 @@ private extension FrameMeter.Run {
             counts.leastBehind = min(counts.leastBehind, behind)
             counts.mostBehind = max(counts.mostBehind, behind)
         }
+        if let last, time < last.time {
+            counts.outOfOrder += 1
+            let splitsACountedGap = last.time - time < counts.seconds
+            if splitsACountedGap { counts.gaps += 1 }
+            return
+        }
+        defer { last = (time, moves) }
         guard let last, last.moves, time > last.time else { return }
         let gap = time - last.time
         counts.gaps += 1

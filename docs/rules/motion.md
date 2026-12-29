@@ -48,6 +48,7 @@ How every animation moves, and where a display link comes from.
   target's type, a tween's file and property, or the `name` given.
 - `screen` is the most the screen can show, `link` the rate macOS ran the display link at (lowest and highest when it
   changed), and `rate` the animation's own. `late` counts the frames more than one and a half refreshes after the one before.
+  Metal can tell of a frame after a later one. `out-of-order` counts those, and `late` and `longest-ms` can then be too high.
 - `by` says what was counted. `by=display` is the time the display showed each frame, which only Metal tells (the peel).
   `by=refresh` is each refresh the link asked for a step at, and `by=draw` each time SwiftUI drew: a full rate there says the app
   kept up, not that the display showed every frame. `behind-ms` is the time from the refresh a frame was for to the display showing it, and for

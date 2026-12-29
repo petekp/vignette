@@ -46,7 +46,7 @@ final class Tween: NSObject {
         stopTicking()
         if !NSScreen.screens.isEmpty, ticks == .inkClock {
             onInkClock = true
-            meter.use(screenRate: (NSScreen.main ?? NSScreen.screens[0]).maximumFramesPerSecond)
+            meter.use(screenRate: (NSScreen.main ?? NSScreen.screens.first)?.maximumFramesPerSecond ?? 60)
             InkClock.shared.onTick(self) { [weak self] time in
                 self?.meter.add(time)
                 self?.tick()

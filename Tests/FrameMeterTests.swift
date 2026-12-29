@@ -29,6 +29,15 @@ final class FrameMeterTests: XCTestCase {
         XCTAssertEqual(counts.longest, refresh, accuracy: 0.0001)
     }
 
+    func testAFrameToldOfAfterALaterOneMakesNoLongGapAfterIt() {
+        let counts = counts { meter in
+            for frame in [0, 1, 3, 2, 4, 5] { meter.add(10 + Double(frame) * refresh) }
+        }
+        XCTAssertEqual(counts.rate, 120, accuracy: 0.01)
+        XCTAssertEqual(counts.outOfOrder, 1)
+        XCTAssertEqual(counts.longest, 2 * refresh, accuracy: 0.0001)
+    }
+
     func testAFrameTheDisplayNeverShowedIsNotCounted() {
         let counts = counts { meter in
             for time in [10, 10 + refresh, 0, 10 + 3 * refresh] { meter.add(time) }
