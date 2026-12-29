@@ -16,6 +16,12 @@ final class SentPinsLayer {
     private(set) var light: LivePinLight?
     /// The gel of the pin on the card, as last placed.
     private var onCard: [PinGel.Shape] = []
+    /// The same in the light the thinking light leaves it. Melted gel is lit as its first shape is.
+    private var litOnCard: [PinGel.Shape] {
+        var lit = onCard
+        if let light, !lit.isEmpty { lit[0].light = light.beneath }
+        return lit
+    }
     /// The numbers the pin on the card has shown.
     private var numbers: [Int: CAShapeLayer] = [:]
     private var scale: CGFloat
@@ -48,6 +54,10 @@ final class SentPinsLayer {
     func lit() -> LivePinLight {
         if let light { return light }
         let made = LivePinLight(scale: scale, host: host)
+        made.beneathChanged = { [weak self] in
+            guard let self, melted.place(litOnCard, within: nil, moving: false) else { return }
+            PinGel.draw([melted])
+        }
         root.insertSublayer(made.root, above: melted)
         _ = made.place(on: onCard, moving: false)
         light = made
@@ -86,7 +96,8 @@ final class SentPinsLayer {
             layer.setAffineTransform(CGAffineTransform(scaleX: count.size, y: count.size))
         }
         outlines.opacity = Float(look.outlined)
-        var placed = [(outlines, look.outlines), (melted, look.melted)]
+        onCard = look.melted
+        var placed = [(outlines, look.outlines), (melted, litOnCard)]
         for (place, flyer) in flyers where look.flyers[place] == nil && !flyer.root.isHidden {
             flyer.root.isHidden = true
             placed.append((flyer.gel, []))
@@ -101,9 +112,8 @@ final class SentPinsLayer {
             flyer.number.setAffineTransform(CGAffineTransform(scaleX: size, y: size))
             placed.append((flyer.gel, [pin.body]))
         }
-        onCard = look.melted
-        let lit = light?.place(on: onCard, moving: moving)
-        return placed.filter { $0.0.place($0.1, drifting: false, within: nil, moving: moving) }.map(\.0) + [lit].compactMap { $0 }
+        let lit = light?.place(on: onCard, moving: moving) ?? []
+        return placed.filter { $0.0.place($0.1, within: nil, moving: moving) }.map(\.0) + lit
     }
 
     /// Makes one of the pictures the next drawings need. False when they have them all.

@@ -51,6 +51,17 @@ final class EditorPinPopoverTests: XCTestCase {
 
     private var comments: [String] { view.core.drawing.pins.flatMap { $0.comments.map(\.text) } }
 
+    func testAParkedEditorKeepsTheOpenPinAsItWasForTheFlightHome() throws {
+        let popover = try openPin(comments: ["First"])
+        XCTAssertEqual(view.pinUI.pins.shown?.outlined.map(\.id), [popover.pin])
+        _ = view.park()
+        view.pictureRect = panned
+        let parked = try XCTUnwrap(view.pinUI.pins.shown)
+        XCTAssertEqual(parked.outlined.map(\.id), [popover.pin])
+        XCTAssertEqual(parked.placement.front, [popover.pin])
+        XCTAssertEqual(parked.placement.side * parked.transform.a, MarkStyle.standard.pin.side, accuracy: 0.001)
+    }
+
     func testAccessibilityFindsAPinWhereItIsDrawn() throws {
         let popover = try openPin(comments: ["First"], at: CGPoint(x: 200, y: 120))
         let drop = try XCTUnwrap(view.core.pinPlacement.drops.first { $0.id == popover.pin })

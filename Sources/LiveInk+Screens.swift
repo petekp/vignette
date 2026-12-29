@@ -6,6 +6,19 @@ extension LiveInk {
     /// The surfaces on the Space the person sees. A surface on another Space keeps its marks out of sight.
     var surfacesInSight: [Surface] { surfaces.filter(\.overlay.isOnActiveSpace) }
 
+    /// The active Space's surface on every screen, made for the screens that have none there yet.
+    func activeSurfaces() -> [Surface] {
+        NSScreen.screens.compactMap { screen in
+            guard let display = Self.display(of: screen) else { return nil }
+            if let surface = surfaces.first(where: { $0.overlay.display == display && $0.overlay.isOnActiveSpace }) { return surface }
+            let overlay = LiveInkOverlay(screen: screen, display: display)
+            let surface = Surface(overlay)
+            overlay.onInput = { [weak self] input in self?.pointerActed(input) }
+            surfaces.append(surface)
+            return surface
+        }
+    }
+
     /// Inking stops, since its surfaces are on the Space just left.
     func spaceChanged() {
         veil.lift(because: "the Space changed")

@@ -11,8 +11,16 @@ enum InkGel {
     typealias Metal = (device: MTLDevice, queue: MTLCommandQueue, field: MTLRenderPipelineState, nearest: MTLDepthStencilState,
                        light: MTLRenderPipelineState, pieces: MTLRenderPipelineState)
 
+    /// A texture with nothing on it, for a layer with nothing behind it to bend.
+    nonisolated static let blank: MTLTexture? = {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false)
+        let texture = metal?.device.makeTexture(descriptor: descriptor)
+        texture?.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [0, 0, 0, 0] as [UInt8], bytesPerRow: 4)
+        return texture
+    }()
+
     /// The device, its queue and the gel's pipelines, built on the first ask (`buildAhead`).
-    static var metal: Metal? { pipelines.get() }
+    nonisolated static var metal: Metal? { pipelines.get() }
 
     /// Builds `metal` on a background queue, so the first gel does not spend a frame on it. A gel that asks
     /// before it is done waits for the rest of the build.
@@ -86,9 +94,6 @@ enum InkGel {
         var headShape: SIMD4<Float> = .zero
         /// x: the line's half width where it meets the head, px; y: what the line lies on (`InkContrast.ground`).
         var headMore: SIMD4<Float> = .zero
-        /// The pointer's place in px of the layer, its light's height over the screen in px, and how
-        /// much of the light it gives: 0 where the layer's place on the screen is not known.
-        var pointer: SIMD4<Float> = .zero
     }
 
     /// What a layer draws: its line in points of the layer, and its head's corners.

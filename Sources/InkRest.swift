@@ -1,8 +1,7 @@
 import QuartzCore
 
 /// How much of its drift ink left on the screen keeps: all of it for `awake` seconds after the last
-/// thing that stirred it, a pointer move or a new mark, then less, to none over `fade`. Still ink
-/// draws nothing, so the display link rests until the pointer moves again.
+/// mark was drawn, then less, to none over `fade`. Still ink draws nothing, so the display link rests.
 struct InkRest {
     static let awake: CFTimeInterval = 4
     static let fade: CFTimeInterval = 1

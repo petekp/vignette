@@ -50,6 +50,9 @@ private struct FlightPicture: View, Animatable {
         return Image(nsImage: f.image)
             .resizable()
             .interpolation(.high)
+            // Without it SwiftUI on macOS 15 fades from the card's picture to the full one that arrives in
+            // mid-flight, with the small one at its own size in the top left corner.
+            .contentTransition(.identity)
             .aspectRatio(aspect, contentMode: .fill)
             .frame(width: f.frame.width, height: f.frame.height)
             .background(Color(nsColor: Config.matte).opacity(f.look.matte))

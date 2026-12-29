@@ -901,7 +901,7 @@ final class ThumbnailController {
             for event in flightPress.ready(opening.key) { onAnnotatorPress?(event, opening.key) }
         case .liftFlight:
             guard let card = sessionCard else { return }
-            takeFlightTexts(card)
+            takeOverFromFlight(card)
             flights.lift(id: card.id)
             onAnnotatorLifted?()
         }
@@ -1002,10 +1002,11 @@ final class ThumbnailController {
     }
 
     /// The editor takes over from the flight into it: a text whose bitmap the editor has not drawn yet
-    /// shows the flight's until it has, so no text goes missing when the flight lifts.
-    private func takeFlightTexts(_ card: Card) {
+    /// shows the flight's until it has, so no text goes missing when the flight lifts, and a pin's edge that fades goes on fading.
+    private func takeOverFromFlight(_ card: Card) {
         guard let flying = flights.marks(of: card.id), let editor = annotatorMarks(), editor.drawing?.key == card.shot.key.path else { return }
         editor.adopt(from: flying)
+        if let pins = editor.glass, let flown = flying.glass { pins.takeEdges(of: flown) }
     }
 
     func cardFrame(of card: Card) -> NSRect {
