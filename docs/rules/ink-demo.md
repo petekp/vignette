@@ -117,10 +117,9 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   the frames before it slides in. In the page's opening the card's gels are placed, laid out
   (`PinGel.lay`), given the pictures they are drawn into (`PinGel.makeSpare`) and drawn, each in a
   frame of its own.
-- The pins, their areas' outlines, the card's pin and the light inside it are lit from the demo's
-  arrow, as a real pin's are from the pointer, and their gel's edges, shadow and pointer light are as
-  fine for their half size as a real pin's (`GelStage`, which `InkDemoStage` is). The real pointer
-  gives them no light. `InkDemoPlayer.markStyle()` halves every length of a pin's style, its area's
+- The pins, their areas' outlines and the card's pin have the light of every marker, which stands
+  still, and their gel's edges and shadow are as fine for their half size as a real pin's
+  (`GelStage`, which `InkDemoStage` is). `InkDemoPlayer.markStyle()` halves every length of a pin's style, its area's
   outline and the outline's corners included.
 - The demo shows only what live ink does.
 - The screen dims round a drawn box as live ink's veil dims a display (`docs/live-ink-veil.md`), at

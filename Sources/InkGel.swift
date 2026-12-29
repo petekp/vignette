@@ -94,9 +94,6 @@ enum InkGel {
         var headShape: SIMD4<Float> = .zero
         /// x: the line's half width where it meets the head, px; y: what the line lies on (`InkContrast.ground`).
         var headMore: SIMD4<Float> = .zero
-        /// The pointer's place in px of the layer, its light's height over the screen in px, and how
-        /// much of the light it gives: 0 where the layer's place on the screen is not known.
-        var pointer: SIMD4<Float> = .zero
     }
 
     /// What a layer draws: its line in points of the layer, and its head's corners.

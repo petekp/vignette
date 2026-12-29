@@ -67,22 +67,15 @@ static float3 shown(float3 c) {
 
 static float most(float3 c) { return max(c.r, max(c.g, c.b)); }
 
-/// The way toward the light over the pointer from `place`, at most 0.46 long, or toward the upper left with no pointer.
-static float2 lightFrom(float2 place, constant GelUniforms &uni, float point) {
-    float3 lamp = normalize(float3(uni.pointer.xy - place, max(uni.pointer.z, 1.0)));
-    float2 slope = lamp.xy / (1 + lamp.z);
-    return mix(float2(-0.24, -0.39), slope * 0.46 / sqrt(dot(slope, slope) + 0.008), clamp(uni.pointer.w, 0.0, 1.0));
-}
-
 /// How far a shadow lies from what casts it, away from the light, for each point of height.
 constant float shadowSlope = 1.9;
 
 /// How wide the edge of its shadow is, pt. A higher marker's is softer.
 static float shadowWidth(GlassState is, constant GlassLook &look) { return look.softness * (0.45 + 0.5 * is.height); }
 
-/// From `pixel` to the place whose shadow falls there, px.
-static float2 shadowWay(GlassBody at, GlassState is, float2 pixel, constant GelUniforms &uni, constant GlassLook &look) {
-    return lightFrom(is.isRod ? pixel : at.middle, uni, look.point) * shadowSlope * is.height * look.point;
+/// From a pixel to the place whose shadow falls there, px.
+static float2 shadowWay(GlassState is, constant GlassLook &look) {
+    return lightSlope * shadowSlope * is.height * look.point;
 }
 
 /// How far inside its edge a place is, pt.
@@ -136,7 +129,7 @@ static float3 pictureAt(float3 bent, bool isRod, constant GlassBackdrop &back, c
 /// `held` is how far inside the marker the place `shadowWay` off is, px. `back` is what shows bent through it, in light, and how
 /// far the glass has gone from clear, with the page straight behind it, to that.
 static float4 glass(GlassBody at, GlassState is, float held, float2 pixel, float4 back, const device GlassPaint &paint,
-                    constant GelUniforms &uni, constant GlassLook &look) {
+                    constant GlassLook &look) {
     float depth = depthIn(at, look);
     float beyond = max(-depth, 0.0), in = max(depth, 0.0), px = 1 / look.point, spread = 1 + 0.05 * is.height;
     float soft = clamp(0.5 + held / look.point / (3.2 * shadowWidth(is, look)), 0.0, 1.0);
@@ -145,13 +138,10 @@ static float4 glass(GlassBody at, GlassState is, float held, float2 pixel, float
     float lightPage = paint.flat.a, darkPage = 1 - lightPage;
     if (is.isPlain) return float4(paint.flat.rgb, 1) * cover;
 
-    // Outside a rod nothing turns with the light.
-    float2 slope = is.isRod && cover <= 0 ? float2(0) : lightFrom(is.isRod ? pixel : at.middle, uni, look.point);
-
     // On what is under it: a soft shadow, a fine dark line where the two touch, which goes as it rises, and the light it throws.
     float shade = 0.6 * look.strength * (0.5 + 0.35 * darkPage) / (1 + 0.075 * is.height * look.softness)
         * soft * soft * soft * (soft * (6 * soft - 15) + 10);
-    float farSide = is.isRod ? 0.5 : clamp(0.5 - 0.5 * dot((pixel - at.middle) / at.radius, slope * shadowSlope) / 0.874, 0.0, 1.0);
+    float farSide = is.isRod ? 0.5 : clamp(0.5 - 0.5 * dot((pixel - at.middle) / at.radius, lightSlope * shadowSlope) / 0.874, 0.0, 1.0);
     float rises = 1 + 0.55 * is.height;
     float touch = 0.372 * look.strength * (0.4 + 0.6 * farSide) * exp(-beyond / (0.55 + 0.45 * is.height)) / (rises * rises);
     float4 under = float4(paint.contact.rgb, 1) * touch + float4(paint.shadow.rgb, 1) * shade * (1 - touch);
@@ -171,7 +161,7 @@ static float4 glass(GlassBody at, GlassState is, float held, float2 pixel, float
         // One even band. Light that changed across it would look like a bevel.
         give = emit * 0.66 + pale * 0.14;
     } else {
-        float off = (in - 0.75) / max(0.48, px * 0.7), side = dot(wayOut(at, is, pixel), slope / max(length(slope), 0.2));
+        float off = (in - 0.75) / max(0.48, px * 0.7), side = dot(wayOut(at, is, pixel), normalize(lightSlope));
         float line = exp(-off * off) * mix(0.68 + 0.32 * side * side, 1.0, is.works);
         give = (emit * (0.80 * exp(-in / 1.1) + 0.40 * exp(-in / 3.6)) + pale * line)
                 * mix(1.0, look.onlyLight > 0 ? mix(2.8, 1.6, lightPage) : 0.01, is.works)

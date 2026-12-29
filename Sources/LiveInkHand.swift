@@ -622,7 +622,7 @@ final class InkMarkLayer: CALayer, GelLayer {
     }
 
     var readsScreen: Bool { true }
-    var drifts: Bool { true }
+    var drifts: Bool { GelLook(Settings.shared.data.ui).currents > 0 }
 
     /// Keeps the picture it last drew and draws no other, for what it lies on to move without waiting
     /// for the gel.
@@ -663,12 +663,6 @@ final class InkMarkLayer: CALayer, GelLayer {
         uniforms.offset = SIMD4(Float((gel.frame.minX - built.origin.x) * contentsScale), Float((gel.frame.minY - built.origin.y) * contentsScale),
                                  Float(-gel.frame.minX * contentsScale), Float(-gel.frame.minY * contentsScale))
         InkGel.head(of: shape, origin: built.origin, scale: contentsScale, grown: headGrown, into: &uniforms)
-        if let place {
-            let lamp = InkClock.shared.lamp
-            uniforms.pointer = SIMD4(Float((lamp.x - place.minX) * contentsScale), Float((StateReport.primaryHeight - lamp.y - place.minY) * contentsScale),
-                                     Float(ui.inkGelPointerHeight * contentsScale), Float(ui.inkGelPointerLight))
-        }
-
         guard InkGel.encode(built.draws, uniforms: uniforms, look: GelLook(ui), targets: targets,
                             into: drawable, commands: commands) else { return nil }
         return .metal(drawable)

@@ -218,12 +218,12 @@ final class PinGelPieces {
 
     /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.
     /// `inStep` is `GelSheet.prepare`'s.
-    func encode(_ uniforms: InkGel.Uniforms, look: GlassLook, behind: PinBackdrop.Placed?, inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
+    func encode(_ look: GlassLook, behind: PinBackdrop.Placed?, inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
         guard vertexCount > 0 else { return true }
         guard let metal = InkGel.metal, let vertices, let boxes, let paints else { return false }
         let draws = [(stacked, 0, stackedVertices), (standing, stackedVertices, vertexCount - stackedVertices)].filter { $0.2 > 0 }
         guard draws.allSatisfy({ $0.0.prepare(metal.device, inStep: inStep) }) else { return false }
-        var uniforms = uniforms, look = look, backdrop = behind?.glass ?? GlassBackdrop()
+        var look = look, backdrop = behind?.glass ?? GlassBackdrop()
         for (sheet, first, number) in draws {
             guard let texture = sheet.next?.texture else { return false }
             let pass = MTLRenderPassDescriptor()
@@ -239,7 +239,6 @@ final class PinGelPieces {
             encoder.setRenderPipelineState(metal.pieces)
             encoder.setVertexBuffer(vertices, offset: 0, index: 0)
             encoder.setVertexBytes(&size, length: MemoryLayout<SIMD2<Float>>.stride, index: 1)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<InkGel.Uniforms>.stride, index: 1)
             encoder.setFragmentBuffer(paints, offset: 0, index: 2)
             encoder.setFragmentBuffer(boxes, offset: 0, index: 3)
             encoder.setFragmentBytes(&look, length: MemoryLayout<GlassLook>.stride, index: 4)

@@ -11,11 +11,7 @@ extension TweakCatalog {
                 .number("inkGelColourFade", "Edge fade", \.inkGelColourFade, 0...2, step: 0.05, unit: "s", safe: 0...10),
                 .number("inkGelWidth", "Width", \.inkGelWidth, 1...12, step: 0.25, unit: "pt", safe: 0.5...30),
                 .number("inkGelMotion", "Drift speed", \.inkGelMotion, 0...3, step: 0.05, safe: 0...3),
-                .number("inkGelLightLag", "Light lag", \.inkGelLightLag, 0...2, step: 0.05, unit: "s", safe: 0...10),
-                .number("inkGelLightSway", "Light sway", \.inkGelLightSway, 0...0.8, step: 0.05, safe: 0...0.8),
-                .number("inkGelPointerLight", "Light from pointer", \.inkGelPointerLight, 0...1, step: 0.05, safe: 0...1),
-                .number("inkGelPointerHeight", "Pointer light height", \.inkGelPointerHeight, 10...600, step: 5, unit: "pt", safe: 1...5000),
-            ], caption: { _ in "Your live ink and your comment pins are the blue, and turn some of the way to the deep blue over light windows. A line's edge is lit over dark windows and dark over light ones. A stroke that crosses both takes one edge for its whole length. Vignette reads what is behind the ink when you start inking and after an answer is drawn. When that changes the edge, it fades over Edge fade, and so does a comment pin's. The light on a line drifts slowly by itself, and drift speed 0 holds it still. The light hangs over the pointer, Pointer light height above the screen, so the highlights follow it; lower lights the gel from its side. It takes Light lag to catch up with the pointer, and swings past it by Light sway. Light from pointer at 0 keeps the light at the gel's upper left." }),
+            ], caption: { _ in "Your live ink and your comment pins are the blue, and turn some of the way to the deep blue over light windows. A line's edge is lit over dark windows and dark over light ones. A stroke that crosses both takes one edge for its whole length. Vignette reads what is behind the ink when you start inking and after an answer is drawn. When that changes the edge, it fades over Edge fade, and so does a comment pin's. The light stands still, above and a little to the left. Alive turned far up gives a line slow currents, and drift speed is how fast they move. At 0 they stand still too." }),
         ]),
         TweakSection("Live ink hand", inkSamples: true, [
             TweakGroup("Width from speed", [

@@ -22,14 +22,11 @@ struct GelLook: Equatable {
     var grazing: Float     // the surface mirrors more where it turns away
     var coat: Float        // a second, glassy skin
     var film: Float        // a thin film's colours in the reflections
-    // Where the light comes from.
-    var lamp: Float        // the glint of the lamp over the pointer
-    var follow: Float      // how much of the light moves with the pointer
-    var angle: Float       // where the window is, in radians, y down
+    // How it shows the light, which stands still (`lightSlope` in InkGelLight.h).
+    var glint: Float       // the light's own small mirror image
     var tilt: Float        // a low window shows nearer the edge
     var thinQuiet: Float   // outlines and lines glint less than pins do
     var strip: Float       // a thin light from the other side
-    var wander: Float      // how far the light drifts by itself
     var calm: Float        // keeps a glint off the number
     // How it ends.
     var rim: Float         // the light along the edge over dark content
@@ -57,7 +54,7 @@ struct GelLook: Equatable {
         height: 0.8, flat: 1.1, shoulder: 0.6,
         deepen: 0.5, pale: 0, milk: 0, gather: 0.6, blackLight: 0.5, shade: 0.6, currents: 0,
         gloss: 0.2, window: 0, grazing: 0, coat: 0, film: 0,
-        lamp: 0.12, follow: 0.8, angle: -122 * .pi / 180, tilt: 0.55, thinQuiet: 0.6, strip: 0, wander: 0.35, calm: 0.85,
+        glint: 0.12, tilt: 0.55, thinQuiet: 0.6, strip: 0, calm: 0.85,
         rim: 0.4, rimWidth: 0.8, rimWhite: 0.6, rimTurn: 0.45, deepEdge: 1, deepWidth: 1.6, whiteEdge: 0.4,
         contact: 0, shadow: 0.13, shadowSize: 3, shadowDrop: 1, shadowTint: 0.35, caustic: 0,
         thinFlat: 0.9, thinLight: 1, reach: 8.8)
@@ -92,7 +89,7 @@ extension GelLook {
         keep(&height, 0...1.4); keep(&flat, 1...6); keep(&shoulder, 0.35...1.4)
         keep(&deepen, 0...3); keep(&pale, 0...1.5); keep(&milk, 0...1); keep(&gather, 0...2); keep(&shade, 0...1); keep(&currents, 0...1)
         keep(&gloss, 0...1); keep(&window, 0...1.5); keep(&grazing, 0...1.5); keep(&coat, 0...1); keep(&film, 0...1)
-        keep(&lamp, 0...2); keep(&strip, 0...1); keep(&wander, 0...1.5)
+        keep(&glint, 0...2); keep(&strip, 0...1)
         keep(&rim, 0...1.5); keep(&rimWidth, 0.3...4); keep(&rimTurn, 0...1); keep(&deepEdge, 0...1)
         keep(&contact, 0...1); keep(&shadowDrop, 0...6); keep(&caustic, 0...1.5)
     }
@@ -177,7 +174,7 @@ enum GelKnob: CaseIterable {
             move(&look.shade, up: 0.15, down: -0.15)
         case .wet:
             move(&look.coat, up: 0.8, down: -0.5)
-            move(&look.lamp, up: 0.45, down: -0.5)
+            move(&look.glint, up: 0.45, down: -0.5)
             move(&look.window, up: 0.35, down: -0.35)
             move(&look.caustic, up: 0.45, down: -0.2)
             move(&look.contact, up: 0.15, down: -0.1)
@@ -185,10 +182,9 @@ enum GelKnob: CaseIterable {
         case .alive:
             move(&look.currents, up: 0.55, down: -0.6)
             move(&look.gather, up: 0.35, down: -0.2)
-            move(&look.wander, up: 0.6, down: -0.6)
             move(&look.film, up: 0.25, down: -0.4)
         case .quiet:
-            move(&look.lamp, up: -0.4, down: 0.4)
+            move(&look.glint, up: -0.4, down: 0.4)
             move(&look.window, up: -0.25, down: 0.25)
             move(&look.rim, up: -0.25, down: 0.35)
             move(&look.film, up: -0.4, down: 0.15)

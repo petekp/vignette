@@ -17,7 +17,6 @@ struct GelUniforms {
     float4 head[4];    // the head's corners, px, two to a float4, already moved in by its rounding
     float4 headShape;  // the corner count, the rounding, how far it is shrunk, px
     float4 headMore;   // x: the line's half width where it meets the head, px; y: what the line lies on (`Surface.ground`)
-    float4 pointer;    // the pointer's place in px of the layer, its light's height over the screen in px, and how much of the light it gives
 };
 
 /// What the gel is made of. `GelLook` in GelLook.swift has the same values in the same order and says what each does.
@@ -25,7 +24,7 @@ struct GelLook {
     float height, flat, shoulder;
     float deepen, pale, milk, gather, blackLight, shade, currents;
     float gloss, window, grazing, coat, film;
-    float lamp, follow, angle, tilt, thinQuiet, strip, wander, calm;
+    float glint, tilt, thinQuiet, strip, calm;
     float rim, rimWidth, rimWhite, rimTurn, deepEdge, deepWidth, whiteEdge;
     float contact, shadow, shadowSize, shadowDrop, shadowTint, caustic;
     float thinFlat, thinLight;
@@ -44,6 +43,10 @@ struct Surface {
     float turns;
     float ground;      // what it lies on: 0 dark content, 0.5 white content, 1 content between
 };
+
+/// Where the light is, as the slope that mirrors it to the eye: above and a little to the left. It is the one light of
+/// every marker, outline, line and shadow, and nothing moves it.
+constant float2 lightSlope = float2(-0.24, -0.39);
 
 static float3 encoded(float3 c) { return pow(clamp(c, 0.0, 1.0), float3(1 / 2.2)); }
 static float3 decoded(float3 c) { return pow(max(c, 0.0), float3(2.2)); }
@@ -90,14 +93,7 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
     float thick = mix(pow(min(1 - pow(out, look.flat) + 0.015, 1.0), look.shoulder), 0.55, flatly);
     float up = rsqrt(1 + dot(tips, tips));
 
-    // The light comes from its angle, drifting, and from a lamp over the pointer.
-    float angle = look.angle + look.wander * 0.6 * sin(uni.time * 0.45);
-    float2 from = float2(cos(angle), sin(angle)), pane = from * look.tilt;
-    float3 lamp = normalize(float3(uni.pointer.xy - pixel, max(uni.pointer.z, 1.0)));
-    float2 shines = mix(pane * 0.8, lamp.xy / (1 + lamp.z), look.follow * uni.pointer.w);
-    shines += from * 0.42 * look.calm * exp(-dot(shines, shines) * 14);
-    float2 lightward = shines / max(length(shines), 1e-3);
-    float aside = smoothstep(0.0, 0.3, length(shines));
+    float2 lightward = normalize(lightSlope), pane = lightward * look.tilt, shines = lightSlope;
     float offFace = mix(1.0, smoothstep(0.12, 0.62, out), look.calm);  // keeps a glint off the number
 
     // Inside: the colour deepens where the gel is thick, and light goes in on one side and glows on the other.
@@ -114,12 +110,12 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
     body *= mix(1.0, 0.42 + 0.75 * clamp(facing * 0.6 + 0.4, 0.0, 1.0), look.shade * domed);
     float toward = dot(tips * up, -lightward) * 1.6 + 0.45, away = 0.5 * (toward + sqrt(toward * toward + 0.12));
     away = pow(away / pow(1 + away * away * away * away, 0.25), 1.6);
-    float gathers = look.gather * domed * aside * away * (1 - 0.75 * thick * look.calm);
+    float gathers = look.gather * domed * away * (1 - 0.75 * thick * look.calm);
     body += bright * 0.8 * 1.3 * gathers;
     // A black gel has no colour to glow in, so it is lent a little light.
     body += look.blackLight * 0.16 * black * gathers;
     // An outline or a line is too thin for that: it takes one even turn of light from side to side.
-    body *= exp2(look.thinLight * flatly * (0.3 + 0.75 * aside * clamp(dot(at.grows * at.radius * 0.5, lightward), -1.0, 1.0)));
+    body *= exp2(look.thinLight * flatly * (0.3 + 0.75 * clamp(dot(at.grows * at.radius * 0.5, lightward), -1.0, 1.0)));
 
     // Its edge.
     float in = max(at.depth, 0.0) / px;
@@ -129,7 +125,7 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
     body = mix(body, colour * pure * 0.09, dark);
     float lights = dot(outward, lightward);
     float turned = 0.3 + 0.85 * pow(clamp(0.5 + 0.5 * lights, 0.0, 1.0), 2.0) + 0.3 * pow(clamp(-lights, 0.0, 1.0), 3.0);
-    turned = mix(1.0, turned, look.rimTurn * aside);
+    turned = mix(1.0, turned, look.rimTurn);
     float thin = 1 - look.thinQuiet * slim;
     float pale = look.rim * exp(-pow(in / look.rimWidth, 2.0)) * turned * mix(1.0, thin, 0.7) * domed * (1 - overLight);
     body = mix(body, mix(mix(bright, float3(1), 0.12), float3(1), look.rimWhite), clamp(pale, 0.0, 1.0));
@@ -137,16 +133,16 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
     // On top.
     float rough = mix(0.5, 0.05, look.gloss), wide = sqrt(rough * rough + turn * turn * 0.35);
     float2 off = tips - shines;
-    float glint = look.lamp * exp(-dot(off, off) / (2 * wide * wide)) * mix(0.3, 1.0, look.gloss) * rough / wide * offFace;
-    float2 across = float2(-from.y, from.x), place = float2(dot(tips - pane, from), dot(tips - pane, across));
+    float glint = look.glint * exp(-dot(off, off) / (2 * wide * wide)) * mix(0.3, 1.0, look.gloss) * rough / wide * offFace;
+    float2 across = float2(-lightward.y, lightward.x), place = float2(dot(tips - pane, lightward), dot(tips - pane, across));
     float2 past = abs(place) - windowHalf + windowCorner;
     float toPane = length(max(past, 0.0)) + min(max(past.x, past.y), 0.0) - windowCorner;
     float blur = 0.03 + 0.3 * (1 - look.gloss) + turn * 0.6;
     float window = look.window * (1 - smoothstep(-blur, blur, toPane)) * (0.55 + 0.45 * smoothstep(-windowHalf.x, windowHalf.x, place.x))
         * windowHalf.x / (windowHalf.x + blur * 0.5) * offFace;
-    float graze = pow(1 - up, 2.5), sky = 0.35 + 0.65 * clamp(0.5 + 0.6 * dot(tips * up, from), 0.0, 1.0);
-    float2 low = tips + from * 0.95;
-    float strip = look.strip * exp(-pow(dot(low, from) / (0.12 + blur), 2.0) - pow(dot(low, across) / 0.7, 2.0)) * 0.9;
+    float graze = pow(1 - up, 2.5), sky = 0.35 + 0.65 * clamp(0.5 + 0.6 * dot(tips * up, lightward), 0.0, 1.0);
+    float2 low = tips + lightward * 0.95;
+    float strip = look.strip * exp(-pow(dot(low, lightward) / (0.12 + blur), 2.0) - pow(dot(low, across) / 0.7, 2.0)) * 0.9;
     float3 shine = float3(glint + window + look.grazing * graze * sky * 1.3 + strip) * thin;
     if (look.film > 0) {
         float3 bands = 0.5 + 0.5 * cos(2 * M_PI_F * (filmThickness * (0.35 + up) * float3(1, 1.19, 1.43) + float3(0, 0.05, 0.1) + thick * 0.35));
@@ -164,7 +160,7 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
 
     // What it lays on what is under it.
     float beyond = max(-at.depth, 0.0) / px;
-    float2 falls = -lightward * aside;
+    float2 falls = -lightward;
     float below = dot(outward, falls);
     float shadow = look.shadow * mix(1.0, domed, 0.6) * exp(-pow(max(beyond - below * look.shadowDrop, 0.0) / look.shadowSize, 1.3) * 1.4)
         * mix(0.55, 1.0, clamp(0.5 + 0.5 * below, 0.0, 1.0));
@@ -172,7 +168,7 @@ static float4 lit(Surface at, float2 pixel, constant GelUniforms &uni, constant 
     float3 dim = colour * pure * look.shadowTint;
     float4 under = float4(encoded(dim * 0.1) * contact + encoded(dim * 0.35) * shadow * (1 - contact), 1 - (1 - shadow) * (1 - contact));
     if (look.caustic > 0) {
-        float thrown = look.caustic * aside * pow(clamp(below, 0.0, 1.0), 2.2) * exp(-pow(beyond / causticSize, 1.2));
+        float thrown = look.caustic * pow(clamp(below, 0.0, 1.0), 2.2) * exp(-pow(beyond / causticSize, 1.2));
         under = float4(encoded(bright) * thrown * 0.85, thrown * 0.7) + under * (1 - thrown * 0.7);
     }
     return gel + under * (1 - gel.a);

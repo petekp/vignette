@@ -32,7 +32,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   (`docs/live-ink-thinking-light.md`). A failed ask puts the light out and leaves dark glass (`out`). A resolved pin is grey
   (`PinGel.Tint.isResolved`) with less than half the light, and half as high. A comment that finishes fills with light and folds away.
 - `PinHeight` says how high each marker and outline is over the picture, in points of the marker's own size, from
-  `ui.pinElevation`. The shader makes three things of it: the shadow falls farther from the marker, away from the lamp,
+  `ui.pinElevation`. The shader makes three things of it: the shadow falls farther from the marker, down and a little to the right,
   the shadow gets softer and fainter, and the light the marker throws spreads. `ui.pinShadowSoftness` and
   `ui.pinShadowStrength` turn the shadow, and `ui.pinLight` the light. A marker grows a little out of its tip as it rises
   above its place at rest (`PinHeight.size`), so one at rest is `ui.pinSize` across.
@@ -52,14 +52,13 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   `GelLook.deepOnLight` of the way to live ink's deep blue, `ui.inkGelDeep` (`PinShading.deepColor`).
   What a pin is judged to lie on holds within `ui.pinGelDeepMargin` of contrast ratio
   (`EditorPins.shownTints`), and a change fades (`PinEdgeFades`). Live ink's own choices have no margin: its
-  lamp eases between the two colours, and a line's colour follows the share of it over each. New shapes draw at once, in the
+  gel eases between the two colours, and a line's colour follows the share of it over each. New shapes draw at once, in the
   transaction that moves the picture, so a zoom's step and its outline reach the screen together.
-  Between those, the gel draws on live ink's clock (`InkClock`), so it is lit from a lamp that trails the pointer on a
-  spring (`InkLamp`, `ui.inkGelLightLag`, `ui.inkGelLightSway`; no lag at motion 0). The light on the rim turns toward the lamp.
-  Glass does not drift, so a pin is drawn again only when the lamp, the picture or the pin changes (`GelLayer.drifts`). A thinking light
-  is the same wherever the lamp is, so a move of the lamp does not draw it again (`GelLayer.turnsWithLight`). A gel hosted in a `GelStage`, as live ink's demo is, is lit from the stage's own
-  lamp instead, and drawn at the stage's `pinScale`: `GlassLook.point` shortens its edges, shadow and reach, and
-  the pointer's light stands that much lower. The clock leaves the gel alone for `PinGel.clockHold` after the
+  One light stands still over every marker, outline, line and shadow, above and a little to the left (`lightSlope` in
+  `InkGelLight.h`). Neither the pointer nor a marker's place on the screen turns it, so a pin is drawn again only when the
+  picture or the pin changes. Live ink's clock (`InkClock`) draws a pin only after a tweak or a draw that found no picture.
+  A line drifts only while its look has currents (`InkMarkLayer.drifts`), and it has none as it ships. A gel hosted in a `GelStage`,
+  as live ink's demo is, is drawn at the stage's `pinScale`: `GlassLook.point` shortens its edges, shadow and reach. The clock leaves the gel alone for `PinGel.clockHold` after the
   editor drew it because the picture moved, as in a zoom's step, or a pin moved, as in a drag or a
   nudge with the arrow keys. The zoom's springs (`zoomTween`, `refitTween`) tick on that clock, at the start
   of each of its refreshes (`Tween.Ticks.inkClock`), so a step always draws the gel before the clock looks at

@@ -1,18 +1,12 @@
 import SwiftUI
 
-/// The look of the markers at the top of the Comments Lab: how the light follows the pointer, and how the markers' glass is
-/// lit, bent and raised.
+/// The look of the markers at the top of the Comments Lab: how their glass is lit, bent and raised.
 struct PinCommentsLabKnobs: View {
     @ObservedObject private var settings = Settings.shared
 
     private typealias Knob = (name: String, ends: (low: String, high: String), setting: WritableKeyPath<UITweaks, Double>, range: ClosedRange<Double>)
 
-    private static let light: [Knob] = [
-        ("Light lag", ("On the pointer", "Far behind"), \.inkGelLightLag, 0...2),
-        ("Light sway", ("Settles", "Swings past"), \.inkGelLightSway, 0...0.8),
-        ("Light from pointer", ("From one side", "All of it"), \.inkGelPointerLight, 0...1),
-    ]
-    private static let glass: [Knob] = [
+    private static let knobs: [Knob] = [
         ("Light", ("Unlit", "Bright"), \.pinLight, 0...2),
         ("Bend", ("Straight", "Strong"), \.pinBend, 0...2),
         ("Elevation", ("On the page", "High"), \.pinElevation, 0...20),
@@ -22,7 +16,7 @@ struct PinCommentsLabKnobs: View {
     private static let shipped = UITweaks()
 
     private var isAsShipped: Bool {
-        (Self.light + Self.glass).allSatisfy { settings.data.ui[keyPath: $0.setting] == Self.shipped[keyPath: $0.setting] }
+        Self.knobs.allSatisfy { settings.data.ui[keyPath: $0.setting] == Self.shipped[keyPath: $0.setting] }
     }
 
     var body: some View {
@@ -31,7 +25,7 @@ struct PinCommentsLabKnobs: View {
                 Text("Markers").font(.headline)
                 Button("Reset") {
                     settings.update { data in
-                        (Self.light + Self.glass).forEach { data.ui[keyPath: $0.setting] = Self.shipped[keyPath: $0.setting] }
+                        Self.knobs.forEach { data.ui[keyPath: $0.setting] = Self.shipped[keyPath: $0.setting] }
                     }
                 }
                 .controlSize(.small)
@@ -39,13 +33,8 @@ struct PinCommentsLabKnobs: View {
                 .help(isAsShipped ? "The look as it ships" : "Put every slider here back where it ships")
             }
             .frame(width: 90, alignment: .leading)
-            VStack(spacing: 8) {
-                HStack(spacing: 20) {
-                    ForEach(Self.light, id: \.name) { slider($0.name, $0.ends, $0.setting, $0.range) }
-                }
-                HStack(spacing: 20) {
-                    ForEach(Self.glass, id: \.name) { slider($0.name, $0.ends, $0.setting, $0.range) }
-                }
+            HStack(spacing: 20) {
+                ForEach(Self.knobs, id: \.name) { slider($0.name, $0.ends, $0.setting, $0.range) }
             }
         }
         .padding(.horizontal, 12)

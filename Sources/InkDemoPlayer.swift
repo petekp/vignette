@@ -111,7 +111,6 @@ final class InkDemoPlayer: ObservableObject {
         stage.onFrame = nil
         clear()
         pointer.opacity = 0
-        stage.light(from: nil)
         picture.showStill()
         Log.write("[ink-demo] stopped")
     }
@@ -191,7 +190,7 @@ final class InkDemoPlayer: ObservableObject {
         pointer.contents = cursor.image.layerContents(forContentsScale: 2)
     }
 
-    /// The pointer follows the hand, as the Comment cursor while the chord is down, and the pins' light follows it; with
+    /// The pointer follows the hand, as the Comment cursor while the chord is down; with
     /// Reduce Motion it waits at each comment's place instead of travelling.
     private func movePointer(_ moment: InkDemoScript.Moment, reduceMotion: Bool) {
         var place = InkDemoScript.pointer(moment)
@@ -206,7 +205,6 @@ final class InkDemoPlayer: ObservableObject {
         let tip = screen(place), hotSpot = cursor.hotSpot, pixels = stage.window?.backingScaleFactor ?? 2
         pointer.position = CGPoint(x: ((tip.x - hotSpot.x) * pixels).rounded() / pixels, y: ((tip.y - hotSpot.y) * pixels).rounded() / pixels)
         pointer.opacity = 1
-        stage.light(from: tip)
     }
 
     /// The pin and its field through one comment, by its times: the press, the area as it is drawn, the

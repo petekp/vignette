@@ -13,8 +13,6 @@ protocol GelLayer: AnyObject {
     var needsGel: Bool { get }
     /// Whether it takes its colour from the screen behind it (`InkBackdrop`), as live ink does.
     var readsScreen: Bool { get }
-    /// Whether the light over the pointer changes it, so it is drawn again when that moves.
-    var turnsWithLight: Bool { get }
     /// Whether its material drifts by itself until it comes to rest (`InkRest`).
     var drifts: Bool { get }
     /// Whether it eases at `now`, and so must draw every frame.
@@ -23,10 +21,6 @@ protocol GelLayer: AnyObject {
     func encode(at now: CFTimeInterval, time: CFTimeInterval, into commands: MTLCommandBuffer) -> GelDrawable?
     func settingsChanged()
     func backdropChanged()
-}
-
-extension GelLayer {
-    var turnsWithLight: Bool { true }
 }
 
 /// What a gel layer draws into: its Metal layer's next picture, or a pin gel's pieces.
@@ -54,8 +48,8 @@ enum GelDrawable {
     }
 }
 
-/// The clock every gel layer draws from: one display link, running while a layer moves. The light
-/// and the currents drift on the material's own time, which runs at `inkGelMotion` times the motion
+/// The clock every gel layer draws from: one display link, running while a layer moves. A line's
+/// currents drift on the material's own time, which runs at `inkGelMotion` times the motion
 /// scale, so motion 0 holds them still, and slows to still once nothing stirs the ink (`InkRest`).
 /// Drifting ink redraws at about 30 frames a second; ink easing onto its shape, every frame.
 @MainActor
@@ -65,10 +59,6 @@ final class InkClock: NSObject {
     private var layers: [ObjectIdentifier: Weak] = [:]
     private var link: ScreenLink?
     private var last = CACurrentMediaTime()
-    /// Where the light hangs, in the pointer's own coordinates (`LiveInkTap.pointer`).
-    var lamp: CGPoint { hanging.place }
-    private var hanging = InkLamp(at: LiveInkTap.pointer)
-    private var hadShown = false
     private var lastIdle: CFTimeInterval = 0
     private var rest = InkRest(stirredAt: CACurrentMediaTime())
     /// The material's time, in seconds of drift.
@@ -86,38 +76,10 @@ final class InkClock: NSObject {
     }
 
     func add(_ layer: GelLayer) {
-        if !hadShown { hanging = InkLamp(at: LiveInkTap.pointer) }
         layers[ObjectIdentifier(layer)] = Weak(layer: layer)
         if layer.readsScreen { InkBackdrop.shared.keepFresh() }
-        watchPointer()
-        stir()
-    }
-
-    private func stir() {
         rest.stir(at: CACurrentMediaTime())
         wake()
-    }
-
-    /// The gel is lit from the pointer, so a move draws it again, whatever the motion setting: at motion 0 the
-    /// light keeps to the pointer with no lag. The link rests while nothing moves, so the
-    /// pointer's moves wake it, in Vignette's windows and over every other app's.
-    private var pointerWatch: [Any] = []
-
-    private func watchPointer() {
-        guard pointerWatch.isEmpty else { return }
-        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
-        pointerWatch.append(GlobalEvents.shared.add(matching: moves) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stir() }
-        })
-        if let local = NSEvent.addLocalMonitorForEvents(matching: moves, handler: { [weak self] event in
-            MainActor.assumeIsolated { self?.stir() }
-            return event
-        }) { pointerWatch.append(local) }
-    }
-
-    private func stopWatchingPointer() {
-        pointerWatch.forEach(GlobalEvents.shared.remove)
-        pointerWatch = []
     }
 
     var showsInk: Bool { layers.values.contains { $0.layer.map { $0.readsScreen && $0.isVisible } ?? false } }
@@ -185,16 +147,12 @@ final class InkClock: NSObject {
         last = now
         let idle = rate > 0 && now - lastIdle >= 1.0 / 30
         if idle { lastIdle = now }
-        // A light that nothing showed has nowhere to come from.
-        let lag = hadShown && ui.inkGelPointerLight > 0 ? Settings.shared.motionScale * ui.inkGelLightLag : 0
-        let lampMoved = hanging.follow(LiveInkTap.pointer, for: passed, lag: lag, sway: ui.inkGelLightSway) && ui.inkGelPointerLight > 0
-        hadShown = !shown.isEmpty
         var commands: MTLCommandBuffer?, drawn: [GelDrawable] = []
-        var moving = lampMoved
+        var moving = false
         for layer in shown {
             let easing = layer.isEasing(at: now)
             moving = moving || easing
-            let needsFrame = (lampMoved && layer.turnsWithLight) || (idle && layer.drifts) || easing || layer.needsGel
+            let needsFrame = (idle && layer.drifts) || easing || layer.needsGel
             guard needsFrame, let shared = commands ?? InkGel.metal?.queue.makeCommandBuffer() else { continue }
             commands = shared
             if let drawable = layer.encode(at: now, time: time, into: shared) { drawn.append(drawable) }
@@ -202,18 +160,22 @@ final class InkClock: NSObject {
         // A drawing can start an ease, as a new colour does, so the link must not rest after it.
         let easing = shown.contains { $0.isEasing(at: now) }
         if let commands, !drawn.isEmpty { GelDrawable.show(drawn, drawnBy: commands) }
-        // Nothing drifts at motion 0, so the link rests until a layer changes. With no layer showing,
-        // it rests and looks again twice a second, since a holder fading back in says nothing here.
-        if layers.isEmpty { stopWatchingPointer() }
-        if !tickers.isEmpty || !steps.isEmpty {
-            return
-        } else if layers.isEmpty || (!moving && !easing && rate <= 0 && !shown.contains(where: \.needsGel)) {
-            self.link?.isPaused = true
-        } else if shown.isEmpty {
-            self.link?.isPaused = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                if self?.layers.isEmpty == false { self?.wake() }
-            }
+        let rests = tickers.isEmpty && steps.isEmpty && !moving && !easing && rate <= 0 && !shown.contains(where: \.needsGel)
+        guard rests else { return }
+        self.link?.isPaused = true
+        if layers.values.contains(where: { $0.layer?.needsGel == true }) { lookAgain() }
+    }
+
+    private var looksAgain = false
+
+    /// Ticks again in half a second, for a gel out of sight that waits to be drawn: a holder that fades back in says
+    /// nothing here.
+    private func lookAgain() {
+        guard !looksAgain else { return }
+        looksAgain = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.looksAgain = false
+            self?.wake()
         }
     }
 }

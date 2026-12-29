@@ -2,26 +2,24 @@ import AppKit
 import Metal
 import QuartzCore
 
-/// A view whose pins are lit from a pointer of its own and drawn at a share of their full size, as live ink's demo
-/// draws them on its small Mac's screen. A pin gel hosted in it takes the light and the lengths of its look from here.
+/// A view whose pins are drawn at a share of their full size, as live ink's demo draws them on its small Mac's screen.
+/// A pin gel hosted in it takes the lengths of its look from here.
 @MainActor
 protocol GelStage: NSView {
-    /// Where the light over the stage's pointer hangs, in the view's coordinates, or nil when it shows none.
-    var lampOnStage: CGPoint? { get }
     /// The share of their full size the stage's pins are drawn at.
     var pinScale: CGFloat { get }
 }
 
 /// Comments' gel in the editor: live ink's material (`InkGelPieces.metal`) on the pins' teardrops, on their
-/// areas' outlines and on the rim of a hover card, each in its pin's colour and lit from the
-/// pointer. Each shape is a rounded box: a teardrop is its square with every corner but the tip's
+/// areas' outlines and on the rim of a hover card, each in its pin's colour. Each shape is a rounded box: a teardrop is
+/// its square with every corner but the tip's
 /// rounded to half its side, and an outline or a rim is a rod along a box's edge. Each lies over those before it in its layer,
 /// and is kept only where its light reaches (`PinGelPieces`). The editor keeps its areas'
 /// outlines in a layer under its teardrops' (`EditorPins`). `show` draws new shapes in the transaction that places them, and live
-/// ink's clock (`InkClock`) redraws them as the pointer moves.
+/// ink's clock (`InkClock`) draws them again after a tweak or a draw that found no picture.
 @MainActor
 final class PinGel: CALayer, GelLayer {
-    /// The view whose window the gel is shown in, for the pointer's place over it.
+    /// The view whose window the gel is shown in.
     weak var host: NSView?
     private let pieces: PinGelPieces
     /// The parent of the pieces' layers, sized to the gel's frame.
@@ -33,8 +31,7 @@ final class PinGel: CALayer, GelLayer {
     /// What its glass bends, for the next shapes it is given, or nil for clear glass.
     var behind: PinBackdrop.Behind?
     private var shownBehind: PinBackdrop.Placed?
-    /// Whether it draws its shapes as a pin's thinking light (`LivePinLight`), in the look for what the first lies on. That light
-    /// is the same wherever the pointer is.
+    /// Whether it draws its shapes as a pin's thinking light (`LivePinLight`), in the look for what the first lies on.
     var isLight = false
     private(set) var needsGel = false
     private var clocked = false
@@ -77,9 +74,8 @@ final class PinGel: CALayer, GelLayer {
     private var clip: CGRect?
 
     /// Draws `shapes`, in this layer's coordinates, unless they are drawn already, cut to `within` when
-    /// it is given. Shapes that only moved together move the drawing, which then waits for the clock to
-    /// light it from the pointer's new place. `moving` says the shapes changed with something else on
-    /// screen, as an outline does with a zoom's step or a drag, so a draw holds the clock off (`clockHold`).
+    /// it is given. Shapes that only moved together move the drawing. `moving` says the shapes changed with something
+    /// else on screen, as an outline does with a zoom's step or a drag, so a draw holds the clock off (`clockHold`).
     func show(_ shapes: [Shape], within: CGRect? = nil, moving: Bool) {
         if place(shapes, within: within, moving: moving) { Self.draw([self]) }
     }
@@ -89,7 +85,7 @@ final class PinGel: CALayer, GelLayer {
         clip = within
         let reach = Self.reach(of: shapes).map { within.map($0.intersection) ?? $0 }
         guard let reach, !reach.isEmpty else {
-            shown = nil
+            (shown, needsGel) = (nil, false)
             gel.isHidden = true
             pieces.clear()
             return false
@@ -115,10 +111,7 @@ final class PinGel: CALayer, GelLayer {
         }
         guard !same else {
             pieces.moveAlong()
-            if turnsWithLight {
-                needsGel = true
-                InkClock.shared.wake()
-            }
+            if needsGel { InkClock.shared.wake() }
             return false
         }
         if !staysLaid { isLaid = false }
@@ -172,9 +165,7 @@ final class PinGel: CALayer, GelLayer {
     private var movedAt: CFTimeInterval = -.infinity
     /// How long the clock leaves the gel alone after `show` drew shapes that changed with something else
     /// on screen. With both drawing during a zoom, the outline often showed another step than the picture's.
-    /// A redraw the clock asks for meanwhile, such as for a
-    /// pointer move, waits for the hold to end. Other draws leave the clock lighting the gel each frame,
-    /// so the light follows a pointer that moves on as an outline comes or goes.
+    /// A redraw the clock asks for meanwhile, such as for a tweak, waits for the hold to end.
     private static let clockHold: CFTimeInterval = 0.3
     private var shownAt: CFTimeInterval = -.infinity
 
@@ -186,7 +177,7 @@ final class PinGel: CALayer, GelLayer {
             for gel in gels { gel.needsGel = true }
             return InkClock.shared.wake()
         }
-        let drawn = gels.compactMap { $0.draw(time: InkClock.shared.time, onClock: false, into: commands) }
+        let drawn = gels.compactMap { $0.draw(onClock: false, into: commands) }
         guard !drawn.isEmpty else { return }
         GelDrawable.show(drawn, drawnBy: commands)
         for gel in gels { gel.shownAt = CACurrentMediaTime() }
@@ -211,7 +202,6 @@ final class PinGel: CALayer, GelLayer {
     /// Called when the screen was read again, on a pin whose edge is chosen from the screen behind it.
     var screenRead: (() -> Void)?
     var readsScreen: Bool { screenRead != nil }
-    var turnsWithLight: Bool { !isLight }
     var drifts: Bool { false }
 
     var isVisible: Bool {
@@ -229,7 +219,7 @@ final class PinGel: CALayer, GelLayer {
 
     func settingsChanged() {
         isLaid = false
-        needsGel = true
+        needsGel = shown != nil
     }
 
     func backdropChanged() { screenRead?() }
@@ -245,29 +235,22 @@ final class PinGel: CALayer, GelLayer {
             needsGel = true
             return nil
         }
-        return draw(time: time, onClock: true, into: commands)
+        return draw(onClock: true, into: commands)
     }
 
-    private func draw(time: CFTimeInterval, onClock: Bool, into commands: MTLCommandBuffer) -> GelDrawable? {
+    private func draw(onClock: Bool, into commands: MTLCommandBuffer) -> GelDrawable? {
         guard let metal = InkGel.metal, let shown, !gel.isHidden, gel.bounds.width > 0, gel.bounds.height > 0 else { return nil }
         needsGel = false
         let ui = Settings.shared.data.ui
         let scale = contentsScale
         let size = CGSize(width: (gel.bounds.width * scale).rounded(), height: (gel.bounds.height * scale).rounded())
         lay(shown, size: size, device: metal.device)
-        var uniforms = InkGel.uniforms(ui, size: size, scale: scale, time: time, override: nil, ground: 0)
-        let stage = host as? GelStage, pinScale = stage?.pinScale ?? 1
-        let lamp = if let stage { lampOnStage(stage) } else {
-            onScreen().map { CGPoint(x: InkClock.shared.lamp.x - $0.minX, y: StateReport.primaryHeight - InkClock.shared.lamp.y - $0.minY) }
-        }
-        if let lamp {
-            uniforms.pointer = SIMD4(Float(lamp.x * scale), Float(lamp.y * scale), Float(ui.inkGelPointerHeight * pinScale * scale), Float(ui.inkGelPointerLight))
-        }
+        let pinScale = (host as? GelStage)?.pinScale ?? 1
         let look = GlassLook(light: Float(ui.pinLight), point: Float(scale * pinScale), onlyLight: isLight ? 1 : 0,
                              softness: Float(ui.pinShadowSoftness), strength: Float(ui.pinShadowStrength))
         var behind = shownBehind
         behind?.glass.bend = Float(ui.pinBend)
-        guard pieces.encode(uniforms, look: look, behind: behind, inStep: !onClock, into: commands) else {
+        guard pieces.encode(look, behind: behind, inStep: !onClock, into: commands) else {
             logMissedDraw(onClock: onClock)
             // The pieces still show the last shapes, so the clock's next tick draws these.
             pieces.stay()
@@ -293,21 +276,6 @@ final class PinGel: CALayer, GelLayer {
                    longest: CGSize(width: max(size.width, host.width * scale), height: max(size.height, host.height * scale)),
                    scale: scale, device: device)
         isLaid = true
-    }
-
-    /// The stage's light from the corner of the gel's frame, in points.
-    private func lampOnStage(_ stage: GelStage) -> CGPoint? {
-        guard let lamp = stage.lampOnStage, let stageLayer = stage.layer else { return nil }
-        let at = gel.convert(lamp, from: stageLayer)
-        return CGPoint(x: at.x - gel.bounds.minX, y: at.y - gel.bounds.minY)
-    }
-
-    /// The gel's frame on the screen, in global top-left points.
-    private func onScreen() -> CGRect? {
-        guard let view = host, let viewLayer = view.layer, let window = view.window else { return nil }
-        // A view's layer runs as the view does, so the rect is in the view's coordinates.
-        let inView = gel.convert(gel.bounds, to: viewLayer)
-        return StateReport.flipped(window.convertToScreen(view.convert(inView, to: nil)))
     }
 
     /// `shapes` in px, each with the pixels its light reaches: a box's whole rect, a rod's band along each

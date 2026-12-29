@@ -276,14 +276,14 @@ static bool pastShadow(GlassBody at, GlassState is, constant GlassLook &look) {
 }
 
 /// The glass of `box` at `pixel`, with `back` bent through it.
-static float4 laid(float2 pixel, GelBox box, GlassBody at, float4 back, const device GlassPaint *paints, constant GelUniforms &uni, constant GlassLook &look) {
+static float4 laid(float2 pixel, GelBox box, GlassBody at, float4 back, const device GlassPaint *paints, constant GlassLook &look) {
     GlassState is = stateOf(box);
     float held = hidesShadow(at, is, look) || pastShadow(at, is, look) ? unshaded
-        : insideAt(pixel + shadowWay(at, is, pixel, uni, look), box, 1.6 * shadowWidth(is, look) * look.point);
-    return glass(at, is, held, pixel, back, paints[paintOf(box.tint)], uni, look);
+        : insideAt(pixel + shadowWay(is, look), box, 1.6 * shadowWidth(is, look) * look.point);
+    return glass(at, is, held, pixel, back, paints[paintOf(box.tint)], look);
 }
 
-fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniforms &uni [[buffer(1)]],
+fragment float4 gelPieceLight(PieceVaryings in [[stage_in]],
                               const device GlassPaint *paints [[buffer(2)]], const device GelBox *all [[buffer(3)]],
                               constant GlassLook &look [[buffer(4)]], constant GlassBackdrop &back [[buffer(5)]],
                               texture2d<float> picture [[texture(0)]], texture2d<float> marks [[texture(1)]]) {
@@ -295,10 +295,10 @@ fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniform
         GlassBody at = meltedSurface(pixel, boxes, count);
         GlassState is = stateOf(boxes[0]);
         float held = hidesShadow(at, is, look) ? unshaded
-            : insideMelted(pixel + shadowWay(at, is, pixel, uni, look), boxes, count, 1.6 * shadowWidth(is, look) * look.point);
+            : insideMelted(pixel + shadowWay(is, look), boxes, count, 1.6 * shadowWidth(is, look) * look.point);
         float4 bent = float4(0);
         if (back.share > 0 && at.depth > -1) bent = float4(pictureAt(bentTo(at, is, pixel, back.bend, look), is.isRod, back, look, picture, marks), back.share);
-        return glass(at, is, held, pixel, bent, paints[paintOf(boxes[0].tint)], uni, look);
+        return glass(at, is, held, pixel, bent, paints[paintOf(boxes[0].tint)], look);
     }
     // Each box lies over those before it, and so does the light it throws.
     float4 seen = float4(0);
@@ -314,12 +314,12 @@ fragment float4 gelPieceLight(PieceVaryings in [[stage_in]], constant GelUniform
             for (uint j = 0; j < i; j++) {
                 if (!within(from.xy, boxes[j].outer) || within(from.xy, boxes[j].hole)) continue;
                 GelBox under = boxes[j];
-                float4 lies = laid(from.xy, under, surface(from.xy, under), float4(0), paints, uni, look);
+                float4 lies = laid(from.xy, under, surface(from.xy, under), float4(0), paints, look);
                 page = lies.rgb + page * (1 - lies.a);
             }
             bent = float4(decoded(page), back.share);
         }
-        float4 over = laid(pixel, box, at, bent, paints, uni, look);
+        float4 over = laid(pixel, box, at, bent, paints, look);
         seen = over + seen * (1 - over.a);
     }
     return seen;

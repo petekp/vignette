@@ -59,7 +59,7 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   crosses onto other content, fades over `ui.inkGelColourFade` (0.5 s) on a critically damped spring
   (`InkColourFade`). Each
   drawing of the stroke steps it, so a change that comes mid-fade turns it round from where it is. The
-  drawing that starts a fade keeps the clock running, even with the pointer at rest (`InkClock`). The motion scale shortens the fade, and Reduce Motion makes it
+  drawing that starts a fade keeps the clock running (`InkClock`). The motion scale shortens the fade, and Reduce Motion makes it
   instant. A mark laid out again, by a tweak or a new shape, fades to its new colour.
 - An agent's rectangle, ellipse or arrow is drawn as light, not ink (`LightMarkLayer`): a core that
   is lighter along its middle, a bloom cast by two shadows, and while it draws itself on, a glint
