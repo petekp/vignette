@@ -52,7 +52,7 @@ final class EditorPins {
     var markersDrawn: [(face: PinLayer, glass: PinGel.Shape, growth: CGFloat)] = []
     /// The thinking light in the teardrops, over their gel and under what they wear. Only a live pin has one (`LivePinLayer`).
     private(set) var light: LivePinLight?
-    private(set) var drops: [Pin.ID: PinLayer] = [:]
+    var drops: [Pin.ID: PinLayer] = [:]
     private var clusters: [[Pin.ID]: PinLayer] = [:]
     /// The white squares in the middle of an area pin's corner handles.
     private let handleCores = CAShapeLayer()
@@ -60,7 +60,7 @@ final class EditorPins {
     /// Hides the areas' outlines and handles under each selected teardrop's ring, its gap included, so the
     /// gap stays clear all round and an outline ends at the ring.
     let underRings = CAShapeLayer()
-    private var scale: CGFloat = 2
+    private(set) var scale: CGFloat = 2
     var shown: Shown?
     /// Each shape's tint when last shown. A shape in the same colours keeps its edge until the other one
     /// stands out more by `PinStyle.gelDeepMargin`, so a zoom, which changes the picture under a

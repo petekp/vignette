@@ -7,6 +7,11 @@ extension EditorPins {
         backdrop = other.backdrop
         shownTints = other.shownTints
         takeEdges(of: other)
+        drops = other.drops.mapValues { face in
+            let next = PinLayer(scale: scale, body: false)
+            next.takeNumber(of: face)
+            return next
+        }
         raises.goOn(from: other.raises)
         holds.goOn(from: other.holds)
         if let offer = other.offerGrowth {

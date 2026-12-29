@@ -32,10 +32,12 @@ extension PinLayer {
         let covers = shapes.compactMap { $0.cover(toOwn) }
         let covering = covers.isEmpty ? Covering() : Covering(covers: covers, worn: worn)
         guard covering != self.covering else { return }
-        let isNew = self.covering == nil
+        let isNew = self.covering == nil && fade == nil
         self.covering = covering
         let paths = covers.map(\.path)
-        hideNumber(Self.shareLeft(of: numberFrame, under: paths) < 0.5, fades: !isNew)
+        // A pin that rises or sinks over it a little would otherwise make it blink.
+        let shownFrom = fade?.isHidden == true ? 0.6 : 0.5
+        hideNumber(Self.shareLeft(of: numberFrame, under: paths) < shownFrom, fades: !isNew)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -71,6 +73,15 @@ extension PinLayer {
         let share = fade?.share ?? Tween(initial: 1, ticks: .inkClock) { [weak self] in self?.showNumber($0) }
         fade = (share, hidden)
         if fades { share.animate(to: hidden ? 0 : 1, duration: 0.15 * Settings.shared.fadeScale) } else { share.set(hidden ? 0 : 1) }
+    }
+
+    /// Shows its number as much as `other` shows the same pin's, and goes on with its fade.
+    func takeNumber(of other: PinLayer) {
+        let isHidden = other.fade?.isHidden ?? false
+        let share = Tween(initial: other.fade?.share.value ?? 1, ticks: .inkClock) { [weak self] in self?.showNumber($0) }
+        fade = (share, isHidden)
+        showNumber(share.value)
+        share.animate(to: isHidden ? 0 : 1, duration: 0.15 * Settings.shared.fadeScale)
     }
 
     func showNumber(_ share: CGFloat) {
