@@ -77,7 +77,9 @@ extension LiveNotePopover {
         let button = window.convertToScreen(content.session.convert(content.session.bounds, to: nil))
         let point = Self.menuPoint(menu.size, under: button, beside: window.frame, on: window.screen?.visibleFrame ?? .zero)
         menuOpen = true
+        content.session.showMenu(open: true)
         withExtendedLifetime(search) { _ = menu.popUp(positioning: nil, at: point, in: nil) }
+        content.session.showMenu(open: false)
         menuOpen = false
         guard !closing else { return }
         takesKeys(window)

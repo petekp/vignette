@@ -28,7 +28,7 @@ extension AnnotatorToolbar {
     /// The target's menu under it, with the rows `SessionMenu` orders and the target checked, and
     /// the likeliest other session first. AppKit's own menu, so Space on the focused target opens it
     /// as a press does. Opened from the keyboard (`fromKeys`), it opens with the first row
-    /// highlighted, the row Return picks. The target looks pressed until the menu closes, however
+    /// highlighted, the row Return picks. The target keeps its contrast until the menu closes, however
     /// it closes, since `popUp` returns only then. `typing`: keys for its search, typed before it opened.
     func showTargetMenu(fromKeys: Bool = false, typing: [NSEvent] = []) {
         guard model.offer.offersTarget, let frame = targetFrame else { return }
@@ -48,8 +48,8 @@ extension AnnotatorToolbar {
         targetMenuActions.open = (menu, sessions, search)
         model.targetMenuOpened()
         let below = barView.isFlipped ? frame.maxY + 4 : barView.bounds.height - frame.maxY - 4
-        targetShade?.show(open: true)
+        targetFace?.showMenu(open: true)
         menu.popUp(positioning: nil, at: NSPoint(x: frame.minX, y: below), in: barView)
-        targetShade?.show(open: false)
+        targetFace?.showMenu(open: false)
     }
 }
