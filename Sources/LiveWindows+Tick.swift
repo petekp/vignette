@@ -263,7 +263,7 @@ extension LiveWindows {
     /// Orders the overlay back above its window when another app's window, or the window's own app
     /// raising it, came between them. Only the window's own app's windows may sit between the two:
     /// a titled window has a small window of its own over its title bar, and a sheet is a window too.
-    private func keepInPlace(_ window: Tracked, now: CFTimeInterval) {
+    func keepInPlace(_ window: Tracked, now: CFTimeInterval) {
         // AppKit keeps a child above its window. Over the veil the overlay is no child.
         guard window.host == nil || window.isOverVeil else { return }
         let above = WindowList.ids(above: window.id)
@@ -283,7 +283,9 @@ extension LiveWindows {
             case .clear: Self.windows(others, covering: window.reach)
             case .activating, .keysBack: Set<CGWindowID>()
             }
-            guard lift.ends(coveredByAnotherApp: covered, marksCoveredBy: over, at: now) else { return }
+            // Ordered in while one Space slid to another, it may be on the one that left, where only a new order fetches it.
+            let isElsewhere = lift.cause == .clear && !above.contains(mine)
+            guard isElsewhere || lift.ends(coveredByAnotherApp: covered, marksCoveredBy: over, at: now) else { return }
             if window.isOverVeil {
                 sink(window)
             } else {

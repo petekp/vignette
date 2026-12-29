@@ -84,6 +84,18 @@ final class LiveWindowsLiftTests: XCTestCase {
     }
 
     @MainActor
+    func testAFloatingOverlayThatIsNotOnTheScreenWithItsWindowComesBack() {
+        let windows = LiveWindows(), host = titled(.normal), tracked = track(UUID(), on: host, in: windows, asAnotherApps: true)
+        defer { [tracked.overlay, host].forEach { $0.close() } }
+        windows.floatIfClear(tracked, now: CACurrentMediaTime())
+        XCTAssertEqual(tracked.lift?.cause, .clear)
+        tracked.overlay.orderOut(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        windows.keepInPlace(tracked, now: CACurrentMediaTime())
+        XCTAssertTrue(isOver(tracked.overlay, host))
+    }
+
+    @MainActor
     func testOverlaysFloatInTheOrderOfTheirWindows() {
         let windows = LiveWindows()
         let back = titled(.normal), front = titled(.normal, x: 600)
