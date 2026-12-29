@@ -11,6 +11,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   of any ring (`EditorPins.hideUnderRings`). The open and selected pins, and so one a drag moves, are drawn over the other pins and
   the clusters, and a press there takes them (`PinPlacement.front`). What a pin wears is drawn over it (`PinLayer` without its body) and casts
   `ui.pinGelFaceShadow`. It lies over the glass of every pin, so it is cut away where the glass of a later pin covers it, in a flight too (`PinLayer.hideCovered`).
+  A number or logo of which less than half is left fades out whole, since the rest can read as another number.
 - The springs and fades of the pins step on live ink's clock, and each asks to draw them all again. They draw once a refresh, after the last
   of them has stepped (`InkClock.afterTickers`), and not at all while a hand moves a pin, since that draws them in every refresh
   (`EditorPins.stepped`). A marker that rose while it was dragged drew every pin twice a frame.

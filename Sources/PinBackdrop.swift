@@ -43,11 +43,15 @@ final class PinBackdrop {
     /// Counts the times it let go, so a texture that was on its way then is dropped.
     private var turn = 0
 
-    func show(_ image: CGImage?, pixels: CGSize) {
+    /// `sharper` says `image` is a larger decode of the one before, whose texture stays until the new one is made.
+    func show(_ image: CGImage?, pixels: CGSize, sharper: Bool = false) {
         self.pixels = pixels
         guard image !== self.image else { return }
         self.image = image
-        letGo()
+        guard sharper, let image, picture != nil else { return letGo() }
+        turn += 1
+        isDrawing = false
+        load(image)
     }
 
     /// Takes the marks the pins may lie on. Without a pin it holds no texture.

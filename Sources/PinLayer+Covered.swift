@@ -16,14 +16,14 @@ extension PinLayer {
         var worn = CGRect.zero
     }
 
-    /// Each pin's face in the order the pins are drawn, with the outermost shape of its glass, or nil for one drawn flat.
-    typealias Stack = [(face: PinLayer, glass: PinGel.Shape?)]
+    /// Each pin's face in the order the pins are drawn, with the outermost shape of its glass.
+    typealias Stack = [(face: PinLayer, glass: PinGel.Shape)]
 
     static func hideCovered(_ stack: Stack) {
-        let places = stack.map { $0.glass?.outside ?? .null }
+        let places = stack.map(\.glass.outside)
         for (index, pin) in stack.enumerated() {
             let worn = pin.face.worn.applying(pin.face.placed)
-            pin.face.lie(under: places.indices.dropFirst(index + 1).filter { places[$0].intersects(worn) }.compactMap { stack[$0].glass })
+            pin.face.lie(under: places.indices.dropFirst(index + 1).filter { places[$0].intersects(worn) }.map { stack[$0].glass })
         }
     }
 
@@ -32,20 +32,52 @@ extension PinLayer {
         let covers = shapes.compactMap { $0.cover(toOwn) }
         let covering = covers.isEmpty ? Covering() : Covering(covers: covers, worn: worn)
         guard covering != self.covering else { return }
+        let isNew = self.covering == nil
         self.covering = covering
+        let paths = covers.map(\.path)
+        hideNumber(Self.shareLeft(of: numberFrame, under: paths) < 0.5, fades: !isNew)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        guard let first = covers.first else {
+        guard let first = paths.first else {
             root.mask = nil
             return
         }
         let mask = root.mask as? CAShapeLayer ?? CAShapeLayer()
         // Room for the shadows of what it wears.
         let whole = worn.insetBy(dx: -worn.height, dy: -worn.height)
-        mask.path = CGPath(rect: whole, transform: nil).subtracting(covers.dropFirst().reduce(first.path) { $0.union($1.path) })
+        mask.path = CGPath(rect: whole, transform: nil).subtracting(paths.dropFirst().reduce(first) { $0.union($1) })
         mask.contentsScale = scale
         root.mask = mask
+    }
+
+    private var numberFrame: CGRect { number.path?.boundingBoxOfPath ?? logo.frame }
+
+    /// The share of `frame` that none of `covers` lies over, from a grid of points in it.
+    private static func shareLeft(of frame: CGRect, under covers: [CGPath]) -> CGFloat {
+        guard !covers.isEmpty, !frame.isNull, !frame.isEmpty else { return 1 }
+        let columns = 12, rows = 6
+        let left = (0..<columns * rows).count { index in
+            let point = CGPoint(x: frame.minX + frame.width * (CGFloat(index % columns) + 0.5) / CGFloat(columns),
+                                y: frame.minY + frame.height * (CGFloat(index / columns) + 0.5) / CGFloat(rows))
+            return !covers.contains { $0.contains(point) }
+        }
+        return CGFloat(left) / CGFloat(columns * rows)
+    }
+
+    /// What is left of a number under another pin can read as another number, such as the 4 of "4 · 5" beside a 6.
+    private func hideNumber(_ hidden: Bool, fades: Bool) {
+        guard hidden != (fade?.isHidden ?? false) else { return }
+        let share = fade?.share ?? Tween(initial: 1, ticks: .inkClock) { [weak self] in self?.showNumber($0) }
+        fade = (share, hidden)
+        if fades { share.animate(to: hidden ? 0 : 1, duration: 0.15 * Settings.shared.fadeScale) } else { share.set(hidden ? 0 : 1) }
+    }
+
+    private func showNumber(_ share: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for layer in [number, logo] { layer.opacity = Float(min(max(share, 0), 1)) }
+        CATransaction.commit()
     }
 }
 

@@ -6,7 +6,8 @@ extension EditorPins {
         /// The pins whose area's outline shows.
         let outlined: [Pin]
         let selected: Set<Pin.ID>
-        let handles: EditorCore.PinCorners?
+        /// The area pins whose corners have handles.
+        let handles: [EditorCore.PinCorners]
         let markStyle: MarkStyle
         let transform: CGAffineTransform
         /// The pins whose hover card covers their teardrop and draws it itself, which the editor leaves out.
@@ -22,14 +23,23 @@ extension EditorPins {
         /// How far the teardrops' light has gone out.
         var out: CGFloat = 0
 
+        /// A selected pin has a ring, unless its box's corner handles already say it is selected.
+        func showsRing(round id: Pin.ID) -> Bool { selected.contains(id) && !handles.contains { $0.pin.id == id } }
+
+        /// Whether this has the same pins selected, outlined and in front as `other`.
+        func looksSelected(as other: Shown) -> Bool {
+            selected == other.selected && outlined.map(\.id) == other.outlined.map(\.id) && handles.map(\.pin.id) == other.handles.map(\.pin.id)
+                && placement.front == other.placement.front
+        }
+
         /// Whether the picture moved since `earlier`, as in a zoom's step, or a pin both show is in another
         /// place, as in a drag or a nudge.
         func moved(since earlier: Shown) -> Bool {
             guard transform == earlier.transform else { return true }
             let tips = Dictionary(earlier.placement.drops.map { ($0.id, $0.tip) }) { first, _ in first }
             var places = Dictionary(earlier.outlined.map { ($0.id, $0.place) }) { first, _ in first }
-            if let pin = earlier.handles?.pin { places[pin.id] = pin.place }
-            let areas = outlined + (handles.map { [$0.pin] } ?? [])
+            for pin in earlier.handles.map(\.pin) { places[pin.id] = pin.place }
+            let areas = outlined + handles.map(\.pin)
             return placement.drops.contains { drop in tips[drop.id].map { $0 != drop.tip } ?? false }
                 || areas.contains { pin in places[pin.id].map { $0 != pin.place } ?? false }
         }

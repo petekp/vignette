@@ -75,7 +75,7 @@ final class PinDrawingTests: XCTestCase {
         _ = core.reduce(.zoomChanged(1))
         let pins = EditorPins()
         pins.setScale(1)
-        pins.show(EditorPins.Shown(placement: core.pinPlacement, outlined: [], selected: [], handles: nil, markStyle: .standard,
+        pins.show(EditorPins.Shown(placement: core.pinPlacement, outlined: [], selected: [], handles: [], markStyle: .standard,
                                    transform: .identity))
         let context = try XCTUnwrap(CGContext(data: nil, width: 300, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
@@ -112,6 +112,78 @@ final class PinDrawingTests: XCTestCase {
         let home = MarkLayers.PinGrowth(from: growth.to, to: growth.from)
         XCTAssertEqual(home.growth(atZoom: 0.25, pointScale: 2), growth.growth(atZoom: 0.25, pointScale: 2), accuracy: 0.0001)
         XCTAssertEqual(growth.growth(atZoom: 0.41, pointScale: 2) * 2 * 0.41, 1, accuracy: 0.0001)
+    }
+
+    private func overlapping(selecting selected: Int, overlap: CGFloat) -> (drawing: Drawing, editor: MarkLayers) {
+        let side = MarkStyle.standard.pin.side
+        let pins = [4, 6].enumerated().map { index, number in
+            Pin(id: UUID(), number: number, place: .point(CGPoint(x: 100 + CGFloat(index) * side * (1 - overlap), y: 100)), comments: [Pin.Comment(text: "x")])
+        }
+        let drawing = Drawing(key: "overlap", pixels: PixelSize(width: 300, height: 200), pointScale: 1, marks: [], pins: pins)
+        let front = Set(pins.filter { $0.number == selected }.map(\.id))
+        let editor = MarkLayers(pixels: drawing.pixels, queue: MarkLayers.textQueue, drawsPins: false)
+        let glass = EditorPins()
+        glass.show(EditorPins.Shown(placement: PinPlacement(drawing, side: side, edge: 0, apart: front, style: MarkStyle.standard.pin), outlined: [],
+                                    selected: front, handles: [], markStyle: .standard, transform: .identity, raised: front))
+        editor.glass = glass
+        return (drawing, editor)
+    }
+
+    func testAFlightHomeKeepsTheSelectedPinOverTheOthersInItsGlass() throws {
+        let (drawing, editor) = overlapping(selecting: 4, overlap: 0.3)
+        let four = try XCTUnwrap(drawing.pins.first?.id)
+        let flight = MarkLayers(pixels: drawing.pixels, queue: MarkLayers.textQueue)
+        flight.show(drawing, scale: 1, bound: drawing.pixels.bounds, style: .standard, markStyle: .standard)
+        flight.goOn(from: [editor])
+        flight.fly(MarkLayers.PinGrowth(from: .init(zoom: 1, editor: true), to: .init(zoom: 0.2, editor: false)), over: nil)
+        flight.setZoom(0.6)
+        let glass = try XCTUnwrap(flight.glass?.shown)
+        XCTAssertEqual(glass.placement.front, [four])
+        XCTAssertTrue(glass.showsRing(round: four))
+        XCTAssertEqual(flight.flatPins.opacity, 0.625, accuracy: 0.001)
+        flight.setZoom(0.2)
+        XCTAssertEqual(flight.flatPins.opacity, 1)
+    }
+
+    func testAFlightTurnedRoundToAnEditorWithNothingSelectedFadesTheRingOut() throws {
+        let (drawing, editor) = overlapping(selecting: 4, overlap: 0.3), (_, reopened) = overlapping(selecting: 0, overlap: 0.3)
+        let four = try XCTUnwrap(drawing.pins.first?.id), opening = EditorPins()
+        opening.show(EditorPins.Shown(placement: PinPlacement(drawing, side: MarkStyle.standard.pin.side, edge: 0, apart: [], style: MarkStyle.standard.pin),
+                                      outlined: [], selected: [], handles: [], markStyle: .standard, transform: .identity))
+        reopened.glass = opening
+        func flight(from sources: [MarkLayers], home: Bool) -> MarkLayers {
+            let ends = (editor: MarkLayers.PinGrowth.End(zoom: 1, editor: true), card: MarkLayers.PinGrowth.End(zoom: 0.2, editor: false))
+            let flight = MarkLayers(pixels: drawing.pixels, queue: MarkLayers.textQueue)
+            flight.show(drawing, scale: 1, bound: drawing.pixels.bounds, style: .standard, markStyle: .standard)
+            flight.goOn(from: sources)
+            flight.fly(home ? .init(from: ends.editor, to: ends.card) : .init(from: ends.card, to: ends.editor), over: nil)
+            flight.setZoom(0.6)
+            return flight
+        }
+        let home = flight(from: [editor], home: true)
+        XCTAssertNil(home.glassLeaving)
+        let back = flight(from: [home, reopened], home: false)
+        XCTAssertEqual(back.glass?.shown?.showsRing(round: four), false)
+        XCTAssertEqual(back.glassLeaving?.pins.shown?.showsRing(round: four), true)
+        XCTAssertNotNil(back.glassLeaving?.pins.layer.superlayer)
+    }
+
+    func testAPinIsNeverSeeThroughOnItsWayBetweenGlassAndFlat() {
+        for step in 0...100 {
+            let share = CGFloat(step) / 100
+            XCTAssertLessThan((1 - MarkLayers.glassOpacity(share)) * (1 - MarkLayers.flatOpacity(share)), 0.034)
+        }
+    }
+
+    func testANumberMostlyUnderAnotherPinIsHiddenWholeAndOneLessCoveredStays() throws {
+        func opacity(overlap: CGFloat) throws -> Float {
+            let (_, editor) = overlapping(selecting: 6, overlap: overlap)
+            let faces = try XCTUnwrap(editor.glass?.layer.sublayers).filter { $0.shadowRadius == MarkStyle.standard.pin.gelFaceShadowRadius && !($0 is PinGel) }
+            let numbers = faces.compactMap { $0.sublayers?.compactMap { $0 as? CAShapeLayer }.first { $0.path != nil && !$0.isHidden } }
+            return try XCTUnwrap(numbers.map(\.opacity).min())
+        }
+        XCTAssertEqual(try opacity(overlap: 0.7), 0)
+        XCTAssertEqual(try opacity(overlap: 0.3), 1)
     }
 
     func testADrawingHoldingOnlyPinsFollowsARename() throws {

@@ -26,8 +26,8 @@ The rest of the pins' rules are one file per topic:
   own look (`PinShading`): a gradient, a white hairline and a soft shadow. In the editor it is glass
   (`pin-gel.md`). A rendering keeps the marks' white edge. `MarkLayers` clusters them as
   `PinPlacement` does at the drawing's own size. A card's teardrops scale with its picture, as a
-  rendering's do, and a flight shows the card's clusters. A flight to or from the editor changes
-  each pin's size and turns it to or from glass (`flights-and-presses.md`). A flight between two cards stays flat.
+  rendering's do, and a flight between two cards shows the card's clusters. A flight to or from the editor changes
+  each pin's size and fades the editor's glass pins and the card's flat ones into each other (`flights-and-presses.md`). A flight between two cards stays flat.
 - A PNG rendering draws pins as `Drawing.renderedTeardrops` places them, since its reader cannot
   hover. It outlines every area in its pin's colour. A body that would overlap an earlier pin's
   body or a piece number tries its other orientations, then moves clear, and a line in the pin's

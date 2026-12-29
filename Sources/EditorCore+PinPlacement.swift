@@ -13,7 +13,11 @@ extension EditorCore {
     var pinPlacement: PinPlacement {
         var apart = selection
         if let composer { apart.insert(composer.pin) }
-        return pinPlacements.placement(for: drawing, side: pinSide, edge: geometry.pt(markStyle.edgeWidth), apart: apart, style: markStyle.pin)
+        return pinPlacement(apart: apart)
+    }
+
+    func pinPlacement(apart: Set<Pin.ID>) -> PinPlacement {
+        pinPlacements.placement(for: drawing, side: pinSide, edge: geometry.pt(markStyle.edgeWidth), apart: apart, style: markStyle.pin)
     }
 
     var outlinedPins: Set<Pin.ID> {

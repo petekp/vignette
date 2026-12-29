@@ -298,7 +298,7 @@ final class TransitionLayer {
         if let i = model.flights.firstIndex(where: { $0.id == id }) {
             model.flights[i].generation = gen
             model.flights[i].image = image
-            if let old = model.flights[i].marks, old !== marks { marks?.takeTurn(of: old); old.clear() }
+            if let old = model.flights[i].marks, old !== marks { old.giveWay(to: marks) }
             model.flights[i].marks = marks
             if let caption { model.flights[i].caption = caption }
             model.flights[i].previousPath = model.flights[i].path

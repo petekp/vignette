@@ -27,9 +27,22 @@ final class PinRises {
             let isUp = ids.contains(id)
             let share = going[id]?.share ?? Tween(initial: 0, ticks: .inkClock) { [weak self] _ in self?.onStep?() }
             going[id] = (share, isUp)
-            move(share, isUp) { [weak self] in
-                if !isUp { self?.going[id] = nil }
-            }
+            head(share, up: isUp, for: id)
+        }
+    }
+
+    /// Has each marker as high as `other` has it, on its way to where `other` takes it.
+    func goOn(from other: PinRises) {
+        for (id, rise) in other.going {
+            let share = Tween(initial: rise.share.value, ticks: .inkClock) { [weak self] _ in self?.onStep?() }
+            going[id] = (share, rise.isUp)
+            head(share, up: rise.isUp, for: id)
+        }
+    }
+
+    private func head(_ share: Tween, up isUp: Bool, for id: Pin.ID) {
+        move(share, isUp) { [weak self] in
+            if !isUp { self?.going[id] = nil }
         }
     }
 

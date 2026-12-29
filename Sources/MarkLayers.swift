@@ -38,35 +38,29 @@ final class MarkLayers {
     var texts: [Mark.ID: Text] = [:]
     private var pins: [Pin.ID: PinLayer] = [:]
     private var clusters: [[Pin.ID]: PinLayer] = [:]
+    /// The pins as a card draws them, in one layer, so a flight fades them as one picture.
+    let flatPins = CALayer()
     private(set) var contentsScale: CGFloat = 2
     var shown: Shown?
     /// The scale and the part of the image of the last `show(_:scale:bound:…)`, for `restyle`.
     private(set) var wholeShow: (scale: CGFloat, bound: CGRect, style: TextStyle)?
-    /// What the glass of a flight's pins bends.
-    let behind = PinBackdrop()
     private(set) var isParked = false
     /// A flight's: how its pins change size between its ends.
-    var pinGrowth: PinGrowth? {
-        didSet {
-            guard pinGrowth != oldValue else { return }
-            if let pinGrowth, let zoom { edgeTurn?.progress = pinGrowth.progress(atZoom: zoom) }
-            wearGel()
-            growPins()
-        }
-    }
-    var zoom: CGFloat?
-    /// A flight's gel for its pins' bodies, while one of its ends is the editor (`MarkLayers+Gel.swift`).
-    var gel: PinGel?
-    /// The teardrops of the last `show`, its lone pins' and its clusters', in px, for the gel.
-    var pinBodies: [PinBody] = []
+    var pinGrowth: PinGrowth?
+    private(set) var zoom: CGFloat?
+    /// The pins as the editor draws them: the editor's own in its marks, and in a flight to or from it a flight's
+    /// (`MarkLayers+Glass.swift`).
+    var glass: EditorPins?
+    /// The glass of the flight this one turned round, over its own until it has faded out.
+    var glassLeaving: (pins: EditorPins, look: EditorPins.Shown, share: Tween)?
+    /// What a flight's glass shows at the editor's end.
+    var glassAtEditor: EditorPins.Shown?
+    /// What a flight's glass goes on from.
+    var glassBefore = GlassBefore()
     private(set) var markStyle: MarkStyle?
-    /// The picture's brightness, in image px, which the gel's edge follows.
-    var backdrop: LivePacket.Luminance?
-    /// A flight's, while its pins turn to the edges a new `backdrop` gives them.
-    var edgeTurn: EdgeTurn?
-    /// The view the marks are shown in, whose window the gel is lit in.
+    /// The view the marks are shown in, whose window the glass is lit in.
     weak var host: NSView? {
-        didSet { gel?.host = host }
+        didSet { glass?.host = host }
     }
 
     /// The two ends of a flight between a card and the editor. A card draws a pin at the drawing's
@@ -124,6 +118,7 @@ final class MarkLayers {
         layer.anchorPoint = .zero
         layer.position = .zero
         layer.bounds = pixels.bounds
+        flatPins.anchorPoint = .zero
     }
 
     /// Keeps what is on screen as it is: no bitmap on its way is shown, and `show` changes nothing.
@@ -144,11 +139,11 @@ final class MarkLayers {
         texts = [:]
         pins = [:]
         clusters = [:]
-        gel = nil
-        pinBodies = []
-        backdrop = nil
-        behind.show(nil, pixels: .zero)
-        edgeTurn = nil
+        flatPins.sublayers = nil
+        glass = nil
+        glassLeaving = nil
+        glassAtEditor = nil
+        glassBefore = GlassBefore()
     }
 
     /// Marks shown at one scale over a part of the image, a card's or a flight's, shown again in a
@@ -167,13 +162,8 @@ final class MarkLayers {
 
     func growPins() {
         let growth = pinGrowth.flatMap { growth in zoom.map { growth.growth(atZoom: $0, pointScale: drawing?.pointScale ?? 1) } } ?? 1
-        let gelShare = gel == nil ? 0 : pinGrowth.flatMap { growth in zoom.map(growth.towardEditor(atZoom:)) } ?? 0
-        let bodyOpacity = Float(Self.bodyOpacity(gelShare: gelShare))
-        for record in Array(pins.values) + Array(clusters.values) {
-            record.growth = growth
-            record.bodyOpacity = bodyOpacity
-        }
-        showGel(growth: growth, share: gelShare)
+        for record in Array(pins.values) + Array(clusters.values) { record.growth = growth }
+        showGlass(growth: growth)
     }
 
     /// The device pixels per point of the screen the marks are on.
@@ -181,7 +171,7 @@ final class MarkLayers {
         contentsScale = scale
         for record in shapes.values { record.setScale(scale) }
         for record in Array(pins.values) + Array(clusters.values) { record.setScale(scale) }
-        gel?.setScale(scale)
+        if pinGrowth != nil { glass?.setScale(scale) }
     }
 
     /// Shows `drawing`'s marks in order, the newest on top, and its pins above them, clustered by the
@@ -231,16 +221,12 @@ final class MarkLayers {
                                      style: markStyle.pin)
         let alone = Set(placement.drops.map(\.id))
         pins = pins.filter { alone.contains($0.key) }
-        let gelAt = layers.count
-        pinBodies = []
+        var flat: [CALayer] = []
         for pin in shownPins.pins where alone.contains(pin.id) {
             let record = pins[pin.id] ?? PinLayer(scale: contentsScale)
-            pinBodies.append(PinBody(face: record, teardrop: PinTeardrop(pin, in: drawing.pixels, pointScale: pointScale, markStyle: markStyle,
-                                                                         pieceNumbers: drawing.pieceNumbers),
-                                     maker: pin.maker, resolved: pin.isResolved, area: pin.area))
             record.show(pin, on: drawing, markStyle: markStyle)
             pins[pin.id] = record
-            layers.append(record.root)
+            flat.append(record.root)
         }
         let grouped = Set(placement.clusters.map(\.pins))
         clusters = clusters.filter { grouped.contains($0.key) }
@@ -249,11 +235,11 @@ final class MarkLayers {
             let teardrop = PinTeardrop(label: cluster.label, agent: cluster.agent, orientation: cluster.orientation, frame: cluster.frame,
                                        style: markStyle.pin)
             record.show(teardrop, maker: cluster.maker, resolved: cluster.resolved, pointScale: pointScale, markStyle: markStyle)
-            pinBodies.append(PinBody(face: record, teardrop: teardrop, maker: cluster.maker, resolved: cluster.resolved))
             clusters[cluster.pins] = record
-            layers.append(record.root)
+            flat.append(record.root)
         }
-        if let gel = gel ?? makeGel() { layers.insert(gel, at: gelAt) }
+        if (flatPins.sublayers ?? []).map(ObjectIdentifier.init) != flat.map(ObjectIdentifier.init) { flatPins.sublayers = flat }
+        if !flat.isEmpty { layers.append(flatPins) }
         for id in shapes.keys where !seen.contains(id) {
             shapes[id]?.root.removeFromSuperlayer()
             shapes[id] = nil
@@ -267,7 +253,7 @@ final class MarkLayers {
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) {
             layer.sublayers = layers
         }
-        layBehind()
+        layGlass()
         growPins()
         for record in inView + outOfView { schedule(record) }
     }

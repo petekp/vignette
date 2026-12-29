@@ -115,8 +115,9 @@ final class PinLayer {
     private let rim = CAShapeLayer()
     private let fill = CAGradientLayer()
     private let fillShape = CAShapeLayer()
-    private let number = CAShapeLayer()
-    private let logo = CALayer(), logoShape = CALayer()
+    /// What it wears, a number or an agent's logo.
+    let number = CAShapeLayer(), logo = CALayer()
+    private let logoShape = CALayer()
     private let dot = CAShapeLayer(), dotLogo = CALayer(), dotLogoShape = CALayer()
     private var shown: (pin: Pin, pixels: PixelSize, pointScale: CGFloat, markStyle: MarkStyle, pieceNumbers: [CGRect])?
     /// What its layers show, from the corner of the teardrop's square, which `root`'s bounds put in its place, so a pin that
@@ -129,7 +130,9 @@ final class PinLayer {
 
     private var look: Look?
     /// What covers part of it (`PinLayer+Covered.swift`).
-    var covering = Covering()
+    var covering: Covering?
+    /// Hides the number or the logo while little of it shows.
+    var fade: (share: Tween, isHidden: Bool)?
     /// The square and the answering agent's dot, from the square's corner.
     private(set) var worn = CGRect.zero
     private(set) var scale: CGFloat
@@ -139,18 +142,6 @@ final class PinLayer {
     /// a card and the editor (`MarkLayers.PinGrowth`).
     var growth: CGFloat = 1 {
         didSet { if growth != oldValue { placeGrowth() } }
-    }
-
-    /// How much of the body shows: a flight's fades as its gel comes in (`MarkLayers+Gel.swift`).
-    var bodyOpacity: Float = 1 {
-        didSet {
-            guard bodyOpacity != oldValue else { return }
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            rim.opacity = bodyOpacity
-            fill.opacity = bodyOpacity
-            CATransaction.commit()
-        }
     }
 
     private let drawsBody: Bool

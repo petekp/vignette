@@ -12,6 +12,7 @@ extension ThumbnailController {
         let marks = MarkLayers(pixels: drawing.pixels, queue: MarkLayers.textQueue)
         marks.setScale(screen.backingScaleFactor)
         marks.show(drawing, scale: scale, bound: drawing.pixels.bounds, style: ui.textStyle, markStyle: ui.markStyle, adopting: sources.compactMap { $0 })
+        marks.goOn(from: sources.compactMap { $0 })
         return marks
     }
 

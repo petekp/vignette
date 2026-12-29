@@ -32,7 +32,6 @@ extension TransitionLayer {
     func setImage(id: UUID, _ image: NSImage) {
         guard let i = model.flights.firstIndex(where: { $0.id == id }) else { return }
         model.flights[i].image = image
-        model.flights[i].marks?.takeBrightness()
-        model.flights[i].marks?.takePicture(image)
+        model.flights[i].marks?.takePicture(image.picture)
     }
 }

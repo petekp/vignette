@@ -192,7 +192,7 @@ final class EditorView: NSView {
         CATransaction.setDisableActions(true)
         picture.setImage(image)
         CATransaction.commit()
-        showBehindPins(image, of: core.drawing)
+        showBehindPins(sharper: image)
         refresh()
     }
 
