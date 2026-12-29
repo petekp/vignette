@@ -30,8 +30,7 @@ extension ThumbnailController {
     func hoverAtRest(keepsFocus: Bool = false) {
         guard visible else { return }
         let point = NSEvent.mouseLocation
-        let overThisApp = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)) != nil
-        let under = overThisApp ? layout.cardIndex(at: point, sizes: slotSizes, panelFrame: panel.frame,
+        let under = reachesCorner(point) ? layout.cardIndex(at: point, sizes: slotSizes, panelFrame: panel.frame,
                                                     scroll: model.scroll, safeBottom: area.safeBottom,
                                                     drawn: { [model] in model.squeeze.drawn[model.slots[$0].id]?.frame(in: $1) ?? $1 }) : nil
         let id = under.flatMap { model.slots[$0].index }.map { model.cards[$0].id }

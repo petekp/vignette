@@ -38,7 +38,8 @@ extension ThumbnailController {
     /// is in it as the card it was, with its slot empty, so its flight home lands there. One on its way off the
     /// screen turns back to its slot.
     func presentStack(_ shots: [Screenshot]) -> [Card] {
-        let open = comingHome, gone = leaving
+        // A notice can have brought up a card of the same file meanwhile.
+        let open = comingHome, gone = leaving.flatMap { card(for: $0.card.shot) == nil ? $0 : nil }
         let cards = keptShown() + shots.filter { shownCard(of: $0) == nil }.compactMap { shot in
             [open, gone?.card].compactMap { $0 }.first { $0.shot.key == shot.key } ?? makeCard(shot)
         }
@@ -124,7 +125,7 @@ extension ThumbnailController {
 
     /// The picture on its way off the screen opens again: its card is back in the corner, with an empty slot.
     func takeBackLeaving() {
-        guard let card = leaving?.card else { return }
+        guard let card = leaving?.card, self.card(for: card.shot) == nil else { return }
         leaving = nil
         guard visible else { return holdPlace(alone: card) }
         _ = model.outCards.insert(card.id)

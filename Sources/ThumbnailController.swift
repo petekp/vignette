@@ -961,6 +961,7 @@ final class ThumbnailController {
     func takeOutOfPanel(_ card: Card) {
         model.cards.removeAll { $0.id == card.id }
         model.outCards.remove(card.id)
+        if model.hoveredCard == card.id { model.hoveredCard = nil }
         if model.cards.isEmpty { visible = false; panel.orderOut(nil); peels.stackGone() } else { relayout() }
     }
 
@@ -977,9 +978,14 @@ final class ThumbnailController {
     /// wherever the pointer was, so the stack's own hover state says nothing about this card.
     func hover(landing card: Card) {
         let point = NSEvent.mouseLocation
-        let over = drawnFrame(of: card).contains(point)
-            && NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)) != nil
+        let over = drawnFrame(of: card).contains(point) && reachesCorner(point)
         if over { model.hoveredCard = card.id } else if model.hoveredCard == card.id { model.hoveredCard = nil }
+    }
+
+    /// Whether a window of this app other than the annotator, which lies over the lone thumbnails, is topmost at `point`.
+    func reachesCorner(_ point: NSPoint) -> Bool {
+        let top = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0))
+        return top != nil && !(top is AnnotationWindow)
     }
 
     /// The flight from `card` to the annotator at `frame` carries the drawing the editor has just
