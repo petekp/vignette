@@ -9,7 +9,7 @@ extension LiveWindows {
     private nonisolated static let leastSeen: CGFloat = 4
 
     /// Looks at which of the `drafts` have nothing to be seen of them, neither the teardrop nor the box: all of it is under
-    /// other windows, or past the screens' edges.
+    /// other windows, its app's sheets and lists among them, or past the screens' edges.
     func lookForCovered() {
         lastCoverLook = CACurrentMediaTime()
         let ids = drafts?() ?? []
@@ -18,7 +18,7 @@ extension LiveWindows {
         covered = windows.values.reduce(into: []) { covered, window in
             let pins = window.pins.filter { ids.contains($0.mark.id) }
             guard window.onScreen, !pins.isEmpty else { return }
-            let covers = Self.covers(in: windowsOver(window), screens: StateReport.screenFrames)
+            let covers = Self.covers(in: windowsOver(window), screens: StateReport.screenFrames) + window.overlay.cuts
             for pin in pins {
                 guard let live = pin.mark.livePin else { continue }
                 let parts = Self.parts(of: live, style).map { $0.offsetBy(dx: window.frame.minX, dy: window.frame.minY) }

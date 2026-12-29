@@ -266,6 +266,7 @@ extension LiveWindows {
         guard window.host == nil || window.isOverVeil else { return }
         let above = WindowList.ids(above: window.id)
         let mine = CGWindowID(window.overlay.windowNumber)
+        giveWay(window, above: above, now: now)
         if let lift = window.lift {
             // Vignette's own panels at the normal level, such as the answer's dismiss button, are not
             // another app's windows.
@@ -288,6 +289,7 @@ extension LiveWindows {
                 sink(window)
             } else {
                 lower(window)
+                giveWay(window, above: WindowList.ids(above: window.id), now: now)
                 floatIfClear(window, now: now)
             }
             return
@@ -300,6 +302,7 @@ extension LiveWindows {
         if !inPlace {
             window.overlay.order(.above, relativeTo: Int(window.id))
             window.reorders += 1
+            giveWay(window, above: WindowList.ids(above: window.id), now: now)
         }
         floatIfClear(window, now: now)
     }

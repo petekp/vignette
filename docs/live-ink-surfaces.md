@@ -22,6 +22,13 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   the tree until it quits (`[live-ink] accessibility tree requested`). A Chromium browser such as
   Chrome or Dia is not asked, so its page gives the note no URL, unless it runs with
   `--force-renderer-accessibility`, as the demo's Chrome does.
+- Marks go under the sheets, child windows and popovers that an app opens over its own window
+  (`LiveWindows.giveWay`). macOS keeps such a window in one order with the window it belongs to, so an overlay
+  cannot lie between the two. The overlay stays over both and leaves out what lies under the other window
+  (`WindowOverlay.cut`). The cut is that window's plain rectangle, since the window list does not give its rounded
+  corners. A menu is over the overlay by its level and needs no cut. A cut counts as a window over the marks, so an
+  unsent pin wholly under a sheet waits as it does under any window. Vignette's own windows are left as they were:
+  the overlay on one of them is its child.
 - An overlay joins no other Space, so macOS keeps it where it was put up; it is closed, never
   ordered out, since ordered in again it would come up on the active Space. A surface exists while
   it has marks or hands one to its window, and the active Space's while the chord is held, so an idle live ink puts no

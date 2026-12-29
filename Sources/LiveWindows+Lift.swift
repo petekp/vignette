@@ -67,6 +67,7 @@ extension LiveWindows {
         guard windows.values.contains(where: { $0.pid == pid && $0.host == nil }) else { return }
         sinkClear { $0.pid == pid }
         floatsFrom = CACurrentMediaTime() + Lift.limit
+        for window in windows.values where window.pid == pid { window.overlay.marks.keepPopoversHidden(from: CACurrentMediaTime()) }
     }
 
     /// A press brings the window under the pointer forward.

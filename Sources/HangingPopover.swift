@@ -31,6 +31,15 @@ final class HangingPopover {
     private var rect: CGRect = .zero
     /// The alpha its window shows at, once it is up.
     private(set) var alpha: CGFloat
+    /// When a window its mark's app has over its own was last seen to lie over it, while it is out of sight for that (`hide`).
+    private var hiddenAt: CFTimeInterval? {
+        didSet { if (oldValue == nil) != (hiddenAt == nil) { window?.ignoresMouseEvents = passesPointer } }
+    }
+    var isHidden: Bool { hiddenAt != nil }
+    /// Hidden, it still lies over the window it gave way to, whose presses it must not take.
+    private var passesPointer: Bool { ignoresPointer || isHidden }
+    /// The alpha its window shows at now.
+    private var shownAlpha: CGFloat { isHidden ? 0 : alpha }
     private var stopped = false
     /// Where it is sliding to, in the host's coordinates.
     private var target: CGRect?
@@ -50,7 +59,7 @@ final class HangingPopover {
     /// The pointer passes through it to what is under it, with no cursor of its own, as through a
     /// picture.
     var ignoresPointer = false {
-        didSet { window?.ignoresMouseEvents = ignoresPointer }
+        didSet { window?.ignoresMouseEvents = passesPointer }
     }
 
     /// The rect it hangs from now, in global top-left points: it moves with its mark's window.
@@ -99,8 +108,31 @@ final class HangingPopover {
         alpha = target
         let back = target > 0 && !popover.isShown && show(from: 0)
         guard changed || back else { return back }
-        fadeWindow(to: target, over: duration)
+        fadeWindow(to: shownAlpha, over: duration)
         return back
+    }
+
+    /// Fades it out whole while one of `frames`, in global top-left points, lies over it, unless it is `inUse`. It comes
+    /// back `returnWait` after the last of them went, or at once when in use. With `keepingHidden`, that wait starts again.
+    /// Answers whether that changed.
+    @discardableResult
+    func hide(under frames: [CGRect], inUse: Bool, keepingHidden: Bool, now: CFTimeInterval) -> Bool {
+        guard !stopped, popover.isShown else { return false }
+        if !inUse, let body = shownBody, frames.contains(where: body.intersects) {
+            let wasHidden = isHidden
+            hiddenAt = now
+            guard !wasHidden else { return false }
+            fadeWindow(to: 0, over: Self.fadeOut * Settings.shared.fadeScale)
+        } else if let since = hiddenAt {
+            if keepingHidden, !inUse { hiddenAt = now }
+            guard inUse || (!keepingHidden && now - since >= Self.returnWait) else { return false }
+            hiddenAt = nil
+            fadeWindow(to: alpha, over: Self.fadeIn * Settings.shared.fadeScale)
+        } else {
+            return false
+        }
+        Log.write("[live-ink] popover \(isHidden ? "hidden under its app's window" : "back")")
+        return true
     }
 
     /// Fades its window to `target`, and `panels` to `strength`, over `duration`.
@@ -219,7 +251,7 @@ final class HangingPopover {
 
     /// Fades its window to `strength` of its alpha, and the panels over it with it.
     private func fadeTurning(to strength: CGFloat, over duration: CFTimeInterval, then done: (@MainActor () -> Void)? = nil) {
-        fadeWindow(to: alpha * strength, panels: turningPanels.filter { $0.parent === window }, to: strength,
+        fadeWindow(to: shownAlpha * strength, panels: turningPanels.filter { $0.parent === window }, to: strength,
                    over: duration * Settings.shared.fadeScale, then: done)
     }
 
@@ -228,8 +260,8 @@ final class HangingPopover {
         guard let host, let side, host.window?.isVisible == true else { return false }
         popover.show(relativeTo: rect, of: host, preferredEdge: side.rectEdge(flipped: host.isFlipped))
         window?.passOverInWindowScreenshots()
-        window?.alphaValue = start ?? alpha
-        window?.ignoresMouseEvents = ignoresPointer
+        window?.alphaValue = start ?? shownAlpha
+        window?.ignoresMouseEvents = passesPointer
         return true
     }
 
@@ -238,7 +270,7 @@ final class HangingPopover {
         guard let host, let side else { return }
         popover.show(relativeTo: rect, of: host, preferredEdge: side.rectEdge(flipped: host.isFlipped))
         window?.passOverInWindowScreenshots()
-        window?.ignoresMouseEvents = ignoresPointer
+        window?.ignoresMouseEvents = passesPointer
     }
 
     private func slide(to rect: CGRect, duration: CFTimeInterval) {
@@ -272,6 +304,9 @@ final class HangingPopover {
     static let slideDuration: CFTimeInterval = Focus.fade
     static let fadeIn: TimeInterval = 0.18
     static let fadeOut: TimeInterval = 0.16
+    /// How long it stays out of sight after the window that lay over it went, and after a key in that window's app. A list
+    /// of suggestions closes and opens again between two letters.
+    private static let returnWait: TimeInterval = 0.5
     /// How long it takes to go from one side and to come up on another, at full motion.
     private static let turnOut: TimeInterval = 0.08
     private static let turnIn: TimeInterval = 0.14

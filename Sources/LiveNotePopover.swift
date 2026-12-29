@@ -183,7 +183,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var sessionCount: Int { sessions.count }
 
     /// Shows where it hangs, with its ink.
-    var isShown: Bool { !closing && revealed && opacity > 0 && popover.isShown }
+    var isShown: Bool { !closing && revealed && opacity > 0 && !hanging.isHidden && popover.isShown }
 
     /// Takes the keys back, with the caret where it was, as a click on it does.
     func takeKeys() {

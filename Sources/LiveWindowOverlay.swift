@@ -9,6 +9,10 @@ final class WindowOverlay: NSPanel {
     private let content: FlippedView
     /// The window's top-left in the overlay, where the marks' coordinates start.
     private var windowOffset = CGVector.zero
+    /// Where its marks are cut out (`cut`), in global top-left points.
+    private(set) var cuts: [CGRect] = []
+    /// The cuts in the overlay, and its size.
+    private var cut: (frames: [CGRect], size: CGSize) = ([], .zero)
 
     init(target: CGWindowID) {
         let scale = NSScreen.main?.backingScaleFactor ?? 2
@@ -65,6 +69,27 @@ final class WindowOverlay: NSPanel {
         let appKit = StateReport.fromTopLeft(CGRect(origin: origin, size: frame.size), primaryHeight: StateReport.primaryHeight)
         setFrameOrigin(appKit.origin)
         marks.keepPopoversOnScreen()
+    }
+
+    /// Leaves the marks out where `frames` lie, in global top-left points: the windows its app has over its own.
+    func cut(out frames: [CGRect]) {
+        let own = StateReport.flipped(frame)
+        cuts = frames.filter(own.intersects)
+        let local = cuts.map { $0.offsetBy(dx: -own.minX, dy: -own.minY) }
+        guard local != cut.frames || (!local.isEmpty && own.size != cut.size) else { return }
+        cut = (local, own.size)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if local.isEmpty {
+            content.layer?.mask = nil
+        } else {
+            let mask = (content.layer?.mask as? CAShapeLayer) ?? CAShapeLayer()
+            mask.path = local.reduce(CGPath(rect: CGRect(origin: .zero, size: own.size), transform: nil)) { $0.subtracting(CGPath(rect: $1, transform: nil)) }
+            content.layer?.mask = mask
+        }
+        CATransaction.commit()
+        // Drawn before the overlay is ordered over those windows, which takes effect at once.
+        CATransaction.flush()
     }
 
     private final class FlippedView: NSView {
