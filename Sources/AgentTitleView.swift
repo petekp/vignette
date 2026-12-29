@@ -97,6 +97,7 @@ final class AgentTitleView: NSView {
     }
 
     private func applyText() {
+        guard content != nil else { return }
         appearance = NSAppearance(named: ink == .white ? .darkAqua : .aqua)
         let logo = content?.sender.flatMap { Agent.logo(for: $0.agent) }
         logoView.image = logo ?? NSImage(systemSymbolName: Agent.fallbackSymbol, accessibilityDescription: nil)
