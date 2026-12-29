@@ -10,7 +10,7 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   the annotator holds the screen, the note hides and lets go of the keys (`LiveNotePopover.standAside`).
   It comes back as it was, without the keys, once they are gone (`LiveInk.bringNoteBack`). That is
   checked before each wait of the main run loop, as Esc's hotkey is. A click elsewhere takes the keys and leaves the
-  note where it hangs, inactive: its glass draws as macOS draws a window that is not key, the caret
+  note where it hangs, inactive: its glass cross-fades to how macOS draws a window that is not key (`HangingPopover.fadeLook`), the caret
   goes, the words dim to 55% and the ↩ fades, since Return does nothing until the note has the keys
   again. A press on it, with the chord held or not, or the chord let go, gives them back with the caret where it was, and the
   list of targets is read again, so a session started meanwhile is there; a target picked by hand
@@ -47,10 +47,12 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   display refreshes later (`LiveNotePopover.handOver`, `WindowRemoval`). The note's alpha drops to
   0 in the commit that shows the conversation, because two glass popovers over each other darken for
   the frame they share. On the screen the person's words stay in a popover and never turn into a
-  drawn note; a card still draws them as a note tag. For a session the conversation leaves with the
-  pins, as a card (`docs/live-ink-sessions.md`). A session can take the note before the handover is done (about 40 ms in
-  the VM). The handover then stops, and the note itself leaves with the pins, on the conversation's
-  timing (`LiveMarksLayer.popoverLeave`).
+  drawn note; a card still draws them as a note tag.
+- A note sent to a session has no conversation to hand over to (`LiveInk+NoteHandover.swift`). It stays as it was
+  when Return was pressed, and leaves once, with its pins, as they become a card (`docs/live-ink-sessions.md`,
+  `LiveMarksLayer.popoverLeave`). It settles only when the session has not taken it within 0.5 s
+  (`LiveNotePopover.quickSend`), and its glass keeps the look it had with the keys until then, so that a quick send changes nothing before it leaves. When the send is refused, the
+  conversation takes the note's place first, and then says why under the words.
 - An `@` typed where a word would start lists the sessions and picks the target by name, by the rules of the
   message field's `@` (`docs/rules/session-search.md`, `FieldAtSearch`; Pete, 2026-12-24: "the behavior we adde to
   the annotator prompt input"). In a comment these differ (`LiveNotePopover+AtSearch.swift`):

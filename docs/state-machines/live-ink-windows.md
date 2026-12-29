@@ -40,4 +40,4 @@ Pins marks to the windows they were drawn on, so marks move, fade and leave with
 - A window that opens over a clear overlay with no press and no app coming forward is under its marks until the next tick, up to 0.1 s at rest.
 - Asking for a page tree: deduped by pid, retried when it could not tell, `LiveWindows.swift`.
 - The minimise-button Accessibility probe re-looks the window up on main.
-- A re-pin to a retired window id makes a fresh `Tracked` and overlay, `retire`, `tracked`.
+- A re-pin to a retired window id makes a fresh `Tracked` and overlay, `retire`, `tracked`. The retired overlay closes once its marks and a popover on it have faded (`NSWindow.popoverLeave`).

@@ -219,23 +219,12 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
 
     // MARK: Placing
 
-    /// The body, in global top-left points, or nil while it is not up.
-    var globalFrame: CGRect? {
-        guard popover.isShown, let window = content.window else { return nil }
-        return StateReport.flipped(window.convertToScreen(content.convert(content.bounds, to: nil)))
-    }
-
     /// Shows the note where it hangs, fading in.
     func reveal() {
         guard !revealed, !closing, content.window != nil else { return }
         revealed = true
         fade(over: HangingPopover.fadeIn * Settings.shared.motionScale)
         Log.write("[live-ink] note shown edge=\(place.edge)")
-    }
-
-    /// Grows or shrinks to fit the words, on a spring once it shows.
-    func refit() {
-        content.fit(popover, over: revealed ? NoteContent.resize * Settings.shared.motionScale : 0)
     }
 
     func show(_ target: Target) {
@@ -245,13 +234,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     }
 
     // MARK: Keys
-
-    func controlTextDidChange(_ notification: Notification) {
-        voice?.yield()
-        refit()
-        onTyped?()
-        searchFromTypedAt()
-    }
 
     /// Asks with `words`, which it shows from then on, or with the field's own.
     func send(_ words: String? = nil) {
@@ -271,22 +253,31 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         onAsk?(words, target, title)
     }
 
-    /// Sent: the words stay, the target settles into the name the conversation's row shows, the key
-    /// that asks fades, and the thinking light runs round the rim while the ask is handed on. The keys
-    /// go back to the app the person was in. Only `handOver` or `fadeAway` closes it.
+    /// Sent: the words stay, and the keys go back to the person's app. A session most often takes the note in
+    /// a moment, and it leaves as it is; one still up after that settles.
     private func showSent() {
         sent = true
         voice?.yield()
         content.field.isEditable = false
         content.field.isSelectable = false
         letGoOfKeys()
+        settledAt = CACurrentMediaTime() + settleDelay + Self.settleDuration * Settings.shared.motionScale
+        guard settleDelay > 0 else { return settle() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + settleDelay) { [weak self] in
+            if let self, !closing || handingOver { settle() }
+        }
+    }
+
+    private var settleDelay: TimeInterval { sent && target.session != nil ? Self.quickSend : 0 }
+
+    /// Settles into the look of the conversation's row, with the thinking light round the rim.
+    private func settle() {
         content.settle(duration: Self.settleDuration * Settings.shared.motionScale)
         placeLight()
         content.light.think(true)
-        settledAt = CACurrentMediaTime() + Self.settleDuration * Settings.shared.motionScale
     }
 
-    /// When the target has settled, so the note looks as the conversation that takes its place does.
+    /// When it looks as the conversation that takes its place does.
     private var settledAt: CFTimeInterval = 0
 
     /// Where it hangs now, with its body where AppKit put it, in global top-left points.
@@ -315,9 +306,9 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
             guard handingOver else { return }
             handingOver = false
             ready()
-            // In the commit that shows the conversation, since the two glasses over each other darken
-            // the note for the frame they share. The window goes once the display has shown that.
-            content.window?.alphaValue = 0
+            // In the commit that shows the conversation, since the two glasses over each other darken.
+            // The window goes once the display has shown that.
+            hanging.vanish()
             removal.start(on: content.window?.screen) { [self] in
                 popover.close()
             }
@@ -372,8 +363,15 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     private func letGoOfKeys() {
         guard let window = content.window, NSApp.keyWindow === window else { return }
         onKeysLeaving?()
+        fadeGlass()
         if !standsAside { FocusReturn.shared.restore(reason: "live ink note") }
         window.resignKey()
+    }
+
+    /// macOS swaps the glass for a darker one in one frame as the keys go.
+    private func fadeGlass() {
+        guard revealed else { return }
+        hanging.fadeLook(after: settleDelay, over: (sent ? Self.settleDuration : Self.focusFade) * Settings.shared.motionScale)
     }
 
     private func stopWatching() {
@@ -386,6 +384,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     private func resigned() {
         guard !menuOpen else { return }
         onKeysLeaving?()
+        fadeGlass()
         guard !closing, !sent else { return }
         search.leavePickingNamed()
         caret = content.field.currentEditor()?.selectedRange
@@ -416,11 +415,14 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
             return
         }
         content.showsKeys(true, duration: Self.focusFade * Settings.shared.motionScale)
+        fadeGlass()
         Log.write("[live-ink] note has the keys")
         onKeysBack?()
     }
 
     /// How long the target takes to settle into a name once sent, at full motion.
     private static let settleDuration: TimeInterval = 0.18
+    /// How long a session has to take the note before the note shows that it waits.
+    private static let quickSend: TimeInterval = 0.5
     private let removal = WindowRemoval()
 }

@@ -192,10 +192,10 @@ final class LiveWindows {
         stop()
     }
 
-    /// Fades the overlay's marks out, then closes it.
+    /// Fades the overlay's marks out, then closes it, once a popover on it has faded too.
     private func retire(_ overlay: WindowOverlay) {
         overlay.marks.removeAll()
-        let fade = LiveMarksLayer.removalFade
+        let fade = max(LiveMarksLayer.removalFade, overlay.popoverLeave)
         guard fade > 0 else { overlay.close(); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + fade) { overlay.close() }
     }
