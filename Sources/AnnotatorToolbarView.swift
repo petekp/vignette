@@ -15,9 +15,6 @@ struct ToolbarView: View {
     let onFieldHeight: (CGFloat) -> Void
     let onPins: () -> Void
     let onCommentFrame: (CGRect) -> Void
-    /// The bar's width changed. A control coming or going opens or closes in the row, so the
-    /// width moves on every frame of the spring, and the panel grows with it.
-    let onWidth: () -> Void
     let onDrawn: (AnnotatorToolbar.DrawnPart, CGRect) -> Void
     let onMessageEnd: () -> Void
     let onClose: () -> Void
@@ -127,7 +124,6 @@ struct ToolbarView: View {
         .background { glass }
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .fixedSize()
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in onWidth() }
         .modifier(ReportsDrawnFrame { onDrawn(.bar, $0) })
         .padding(AnnotatorToolbar.padding)
         .opacity(model.shown ? 1 : 0)
@@ -138,12 +134,7 @@ struct ToolbarView: View {
         .padding(.vertical, AnnotatorToolbar.messageRoom)
         // SwiftUI may grant it after the next `@` gave the keys to the search.
         .onChange(of: model.messageAsks) { if !model.decides, !model.searching { focused = true } }
-        // Centred in a panel that may be wider than the bar.
-        .frame(maxWidth: .infinity)
-        // A change of offer springs the bar to its new width about its centre, which stays under
-        // the image. The centring is inside the spring: outside it, the bar jumped to its new place
-        // and only its width sprang. The panel already has the room (`AnnotatorToolbar.position`).
-        .animation(Anim.spring(0.35 * Settings.shared.motionScale), value: model.offer)
+        // Before the panel's width, so a tooltip keeps within the bar and its padding.
         .overlayPreferenceValue(TipSpots.self) { spots in
             GeometryReader { geometry in
                 if let shown = tipShown, let spot = spots[shown], let text = spot.text {
@@ -157,6 +148,12 @@ struct ToolbarView: View {
             }
             .allowsHitTesting(false)
         }
+        // Centred in a panel as wide as the screen.
+        .frame(maxWidth: .infinity)
+        // A change of offer springs the bar to its new width about its centre, which stays under
+        // the image. The centring is inside the spring: outside it, the bar jumped to its new place
+        // and only its width sprang. The panel already has the room (`AnnotatorToolbar.position`).
+        .animation(Anim.spring(0.35 * Settings.shared.motionScale), value: model.offer)
         .onChange(of: model.presses) { hideTip() }
         .onChange(of: model.shown) { hideTip() }
     }

@@ -34,18 +34,17 @@ extension AnnotatorToolbar {
         noteRoomBelow(barTop: at.y, x: at.x)
     }
 
+    /// The panel is as wide as the screen, so a bar changing width never resizes it, which would lay
+    /// out the whole bar again on every frame of its spring. The bar is centred in it and the rest is
+    /// clear, which passes presses through.
     func position(slide: Bool) {
         guard let (frame, gap) = placedBelow else { return }
-        let fit = fittingSize
-        // While the bar is up the panel never narrows, so a bar springing narrower keeps the room it
-        // is animating in. The bar is centred in the panel and the rest is clear, which passes
-        // presses through. A new session starts at the bar's own width.
-        let up = model.shown && panel.isVisible
-        let size = NSSize(width: up ? max(fit.width, panel.frame.width) : fit.width, height: fit.height)
         let barTop = carried?.y ?? frame.minY - gap
         let center = carried?.x ?? frame.midX, top = barTop + Self.padding + Self.messageRoom
         noteRoomBelow(barTop: barTop, x: center)
-        guard slide, up else {
+        let screen = Self.screen(barTop: barTop, x: center)
+        let size = NSSize(width: screen?.frame.width ?? panel.frame.width, height: Self.height + 2 * (Self.padding + Self.messageRoom))
+        guard slide, model.shown, panel.isVisible else {
             sliding = false
             slideX.stop(); slideY.stop()
             panel.setFrame(Self.rect(center: center, top: top, size: size), display: true)
@@ -71,10 +70,13 @@ extension AnnotatorToolbar {
     /// The room under a bar whose top edge is at `barTop`, down to the bottom of the visible screen
     /// it is on, which the message field grows into.
     private func noteRoomBelow(barTop: CGFloat, x: CGFloat) {
-        let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: x, y: barTop)) } ?? NSScreen.main
-        guard let visible = screen?.visibleFrame else { return }
+        guard let visible = Self.screen(barTop: barTop, x: x)?.visibleFrame else { return }
         let room = barTop - Self.height - visible.minY
         if model.roomBelow != room { model.roomBelow = room }
+    }
+
+    private static func screen(barTop: CGFloat, x: CGFloat) -> NSScreen? {
+        NSScreen.screens.first { $0.frame.contains(NSPoint(x: x, y: barTop)) } ?? NSScreen.main
     }
 
     /// The panel's frame from its centre and top edge, which is what the springs move, so a change of

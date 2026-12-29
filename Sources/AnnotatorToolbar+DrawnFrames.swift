@@ -16,6 +16,11 @@ extension AnnotatorToolbar {
         return ([bar] + reachesOut).map(onScreen)
     }
 
+    /// The bar with the padding round it, on the screen, for `[state]`.
+    var barFrame: NSRect? {
+        drawn[.bar].map { onScreen($0).insetBy(dx: -Self.padding, dy: -Self.padding) }
+    }
+
     /// `frame` in the hosting view, y down, on the screen.
     private func onScreen(_ frame: CGRect) -> NSRect {
         let local = barView.isFlipped ? frame : CGRect(x: frame.minX, y: barView.bounds.height - frame.maxY, width: frame.width, height: frame.height)

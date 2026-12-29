@@ -21,7 +21,8 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   `Model.decides`. The rail's view outlives its card, and when it answered too, the bar's field lost the focus. Esc that no view
   of a panel took goes to the editor as one on the image does, and `[annotate] esc reached the bar` or `the rail` is
   logged: a panel that has the keys with no field typed in is a fault.
-  `[state] annotator.toolbar` is the panel's frame without the message field's room, or null when it is off screen.
+  The panel is as wide as the screen and clear beside the bar, so a bar changing width never measures or resizes it.
+  `[state] annotator.toolbar` is the bar's frame with its padding, or null when it is off screen.
   Tab goes from the last mark to the bar's controls and back (`AnnotatorToolbar.enter`, `move`,
   `EditorView.enterCanvas`). While a control has the focus the editor keeps the keys and hands Tab
   and Space to the bar (`EditorView.takesKey`), except in the message field and, while

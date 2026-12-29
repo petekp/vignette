@@ -14,7 +14,7 @@ extension AnnotationController {
             "zoomCenter": [zoom.center.x, zoom.center.y],
             "room": StateReport.topLeft(zoom.room, primaryHeight: StateReport.primaryHeight),
             "frame": frameOnScreen.map { StateReport.topLeft($0, primaryHeight: StateReport.primaryHeight) } as Any,
-            "toolbar": (toolbar.panel.isVisible ? StateReport.topLeft(toolbar.barFrame, primaryHeight: StateReport.primaryHeight) : nil) as Any,
+            "toolbar": (toolbar.panel.isVisible ? toolbar.barFrame.map { StateReport.topLeft($0, primaryHeight: StateReport.primaryHeight) } : nil) as Any,
             "title": titleFrameOnScreen.map { StateReport.topLeft($0, primaryHeight: StateReport.primaryHeight) } as Any,
             "sender": titleView.content?.sender?.words as Any,
             "titleInk": (titleFrameOnScreen == nil ? nil : ["ink": titleView.ink.rawValue, "source": inkSource as Any]) as Any,
