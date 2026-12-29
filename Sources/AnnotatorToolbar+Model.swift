@@ -19,7 +19,7 @@ extension AnnotatorToolbar {
         @Published var shown = false     // drives the entrance and exit
         /// The open card asks a question (`DecisionCard`): its message field and Send are on the
         /// decision rail beside the picture, and the bar keeps the tools.
-        @Published var decides = false
+        @Published var decides = false { didSet { onControlsChange?() } }
         /// The answer whose sessions the target's menu lists (`DestinationChoice.replacesList`). Whether
         /// a reply's Claude Code session has closed is read from its `complete`.
         @Published private(set) var listing = DestinationChoice.Answer.nothingListed { didSet { refreshTargetRow(); reportOffer() } }
@@ -57,14 +57,14 @@ extension AnnotatorToolbar {
         func targetMenuOpened() { targetMenuImage = imageNumber }
         /// From Send's press until the bar leaves. The button shows the send and takes no second click.
         /// A new press puts a failure's reason away.
-        @Published var sending = false { didSet { if sending { failure = nil } } }
+        @Published var sending = false { didSet { if sending { failure = nil }; onControlsChange?() } }
         /// Why the last send failed before its request was stored, and what to do about it. While it
         /// is set the button says "Not sent" and the reason stands beside it, until the person moves
         /// on: a click elsewhere, or Send again.
-        @Published var failure: String?
+        @Published var failure: String? { didSet { onControlsChange?() } }
         var notSent: Bool { failure != nil }
         /// The open image's drawing is exactly what its agent sent (`Agent.hasSentDrawing`).
-        @Published var drawingAsSent = false
+        @Published var drawingAsSent = false { didSet { onControlsChange?() } }
         /// Counts the failed sends; each one shakes the button.
         @Published private(set) var failures = 0
 
@@ -94,7 +94,7 @@ extension AnnotatorToolbar {
         /// The person changed the message since the image opened, or put the keys in its field.
         private var isWritingMessage: Bool { searching || message != messageOnOpen || keyed && !tookKeysOnOpen }
         /// The session control is the search's field: the letters typed in it find a session (`SearchField`).
-        @Published var searching = false
+        @Published var searching = false { didSet { onControlsChange?() } }
         @Published var searchHasLetters = false
         /// The line in the message field where the search's `@` was typed, and where the caret comes back.
         var searchMark: CGRect?
@@ -164,7 +164,11 @@ extension AnnotatorToolbar {
         /// The sessions on offer changed, or the target, or the image they are for.
         var onSessionsChanged: (() -> Void)?
 
+        /// Something the bar's width follows changed, before SwiftUI lays the bar out for it.
+        var onControlsChange: (() -> Void)?
+
         private func reportOffer() {
+            onControlsChange?()
             onSessionsChanged?()
             let offer = self.offer
             let tagSession = tagSession(in: offer)

@@ -212,7 +212,7 @@ extension ToolbarView {
         .accessibilityHidden(model.searching)
         .fixedSize()
         .overlay(alignment: .leading) { if joined { searchFace(target: title, nameWidth: nameWidth) } }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onTargetFrame($0) }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { onTargetFrame($0) }
         .modifier(TipSpot(control: .target, text: model.searching ? nil : row?.tooltip ?? (model.listing.asksForPick ? Self.unlistedPickTip : Self.chooseSessionTip), hover: tip))
     }
 
