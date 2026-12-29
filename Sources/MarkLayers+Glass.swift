@@ -111,7 +111,8 @@ extension MarkLayers {
         flatPins.opacity = Float(Self.flatOpacity(share))
         glass.layer.opacity = Float(Self.glassOpacity(share))
         glass.layer.isHidden = share <= 0
-        guard share > 0 else { return }
+        // A flight from a card lays its glass out before it moves, since that takes longer than a frame.
+        guard share > 0 || glass.shown == nil else { return }
         shown.size = growth / max(pinGrowth.growth(atZoom: pinGrowth.editor.zoom, pointScale: drawing?.pointScale ?? 1), 0.0001)
         glass.show(shown, over: marksUnderGlass, moving: true)
         if var leaving = glassLeaving {

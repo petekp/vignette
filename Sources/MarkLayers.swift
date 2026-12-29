@@ -85,7 +85,9 @@ final class MarkLayers {
             func side(_ end: End) -> CGFloat { end.editor ? 1 : pointScale * end.zoom }
             let drawn = pointScale * zoom
             guard drawn > 0 else { return 1 }
-            return max(side(from) + (side(to) - side(from)) * progress(atZoom: zoom), 0) / drawn
+            let growth = max(side(from) + (side(to) - side(from)) * progress(atZoom: zoom), 0) / drawn
+            // The last bits differ from step to step, and each new growth draws every pin again.
+            return (growth * 65536).rounded() / 65536
         }
 
         /// How far the flight has come at `zoom`, 0 at its start and 1 at its end. Clamped, so a spring

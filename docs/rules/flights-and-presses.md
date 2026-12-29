@@ -69,7 +69,8 @@
   so they meet the editor's at the hand-over and need no animation of their own. On the same frames one picture of
   them fades into another (`MarkLayers+Glass.swift`): below, the editor's own (`EditorPins`), with its glass, its rings, outlines
   and handles, and the selected pins in front; above, the card's flat pins in the card's order and clusters, as one layer.
-  The fade is tied to the flight's progress, so a flight that turns round fades back. The glass goes on from the edges and
+  The fade is tied to the flight's progress, so a flight that turns round fades back. Laying the glass out takes longer than a
+  frame, so a flight from a card does it hidden, before it moves (`MarkLayers.showGlass`). The glass goes on from the edges and
   heights the pins last had on screen (`EditorPins.goOn`). A flight can start before its picture is decoded. Its glass then has the
   light edge, and fades to the edge the picture gives it. The editor goes on with that fade when the flight lands
   (`EditorPins.takeEdges`). A parked editor keeps its pins' outlines, their places in front, their size on screen and a new box's comment offer
