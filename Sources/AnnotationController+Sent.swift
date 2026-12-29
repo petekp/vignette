@@ -189,7 +189,7 @@ extension AnnotationController {
 
     var sentStateJSON: [String: Any]? {
         let line = titleView.sentLine
-        guard line.visible, let win = window, let newest = line.sent.first else { return nil }
+        guard current != nil, line.visible, let win = window, let newest = line.sent.first else { return nil }
         func onScreen(_ view: NSView) -> Any {
             StateReport.topLeft(win.convertToScreen(view.convert(view.bounds, to: nil)), primaryHeight: StateReport.primaryHeight)
         }
