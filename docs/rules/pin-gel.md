@@ -58,7 +58,9 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   transaction that moves the picture, so a zoom's step and its outline reach the screen together.
   One light stands still over every marker, outline, line and shadow, above and a little to the left (`lightSlope` in
   `InkGelLight.h`). Neither the pointer nor a marker's place on the screen turns it, so a pin is drawn again only when the
-  picture or the pin changes. Live ink's clock (`InkClock`) draws a pin only after a tweak or a draw that found no picture.
+  picture or the pin changes. Live ink's clock (`InkClock`) draws a pin only after a tweak, which wakes it, or a draw that found no picture.
+  A pin that waits for it in a window out of sight costs nothing: the clock wakes when a window comes back in sight, and looks
+  twice a second only while a layer over the pin is hidden in a window that shows (`GelLayer.waitsInSight`).
   A line drifts only while its look has currents (`InkMarkLayer.drifts`), and it has none as it ships. A gel hosted in a `GelStage`,
   as live ink's demo is, is drawn at the stage's `pinScale`: `GlassLook.point` shortens its edges, shadow and reach. The clock leaves the gel alone for `PinGel.clockHold` after the
   editor drew it because the picture moved, as in a zoom's step, or a pin moved, as in a drag or a

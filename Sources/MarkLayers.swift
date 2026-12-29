@@ -60,7 +60,7 @@ final class MarkLayers {
     /// What a flight's glass goes on from.
     var glassBefore = GlassBefore()
     private(set) var markStyle: MarkStyle?
-    /// The view the marks are shown in, whose window the glass is lit in.
+    /// The view the marks are shown in, whose window the glass is shown in.
     weak var host: NSView? {
         didSet { glass?.host = host }
     }

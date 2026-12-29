@@ -45,6 +45,13 @@ extension EditorPins {
         }
     }
 
+    /// Lets the glass and what it bends go, until the next `show`.
+    func clear() {
+        behind.show(nil, pixels: .zero)
+        for gel in [areaGel, gel] { gel.show([], moving: false) }
+        shown = nil
+    }
+
     /// Fades what pin `id`'s teardrop wears from how it looks now to how this turn leaves it.
     func fadeFace(of id: Pin.ID, over seconds: CFTimeInterval) {
         guard seconds > 0, let face = drops[id] else { return }

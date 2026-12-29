@@ -9,6 +9,9 @@ import QuartzCore
 protocol GelLayer: AnyObject {
     /// In a layer tree on screen, with nothing over it hidden or faded out.
     var isVisible: Bool { get }
+    /// Needs the gel, in a window in sight, but a layer over it may be hidden or faded out. Nothing tells the clock when that
+    /// layer shows again, so it looks.
+    var waitsInSight: Bool { get }
     /// Something changed since the last drawing: draw at the next tick, whatever the clock's rate.
     var needsGel: Bool { get }
     /// Whether it takes its colour from the screen behind it (`InkBackdrop`), as live ink does.
@@ -21,6 +24,10 @@ protocol GelLayer: AnyObject {
     func encode(at now: CFTimeInterval, time: CFTimeInterval, into commands: MTLCommandBuffer) -> GelDrawable?
     func settingsChanged()
     func backdropChanged()
+}
+
+extension GelLayer {
+    var waitsInSight: Bool { false }
 }
 
 /// What a gel layer draws into: its Metal layer's next picture, or a pin gel's pieces.
@@ -63,7 +70,7 @@ final class InkClock: NSObject {
     private var rest = InkRest(stirredAt: CACurrentMediaTime())
     /// The material's time, in seconds of drift.
     private(set) var time: CFTimeInterval = 0
-    private var settingsChanged: AnyCancellable?
+    private var settingsChanged: AnyCancellable?, windowsChanged: AnyCancellable?
 
     private struct Weak { weak var layer: GelLayer? }
 
@@ -71,7 +78,13 @@ final class InkClock: NSObject {
         super.init()
         // A tweak redraws every gel, and at motion 0 nothing else would.
         settingsChanged = Settings.shared.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.layers.values.forEach { $0.layer?.settingsChanged() } }
+            DispatchQueue.main.async {
+                self?.layers.values.forEach { $0.layer?.settingsChanged() }
+                self?.wakeIfNeeded()
+            }
+        }
+        windowsChanged = NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.wakeIfNeeded() }
         }
     }
 
@@ -125,6 +138,10 @@ final class InkClock: NSObject {
         link?.isPaused = false
     }
 
+    private func wakeIfNeeded() {
+        if layers.values.contains(where: { $0.layer?.needsGel == true }) { wake() }
+    }
+
     private func runTickers(at target: CFTimeInterval) {
         refreshes += 1
         isTicking = true
@@ -163,7 +180,7 @@ final class InkClock: NSObject {
         let rests = tickers.isEmpty && steps.isEmpty && !moving && !easing && rate <= 0 && !shown.contains(where: \.needsGel)
         guard rests else { return }
         self.link?.isPaused = true
-        if layers.values.contains(where: { $0.layer?.needsGel == true }) { lookAgain() }
+        if layers.values.contains(where: { $0.layer?.waitsInSight == true }) { lookAgain() }
     }
 
     private var looksAgain = false

@@ -97,7 +97,7 @@ final class PinGel: CALayer, GelLayer {
         clip = within
         let reach = Self.reach(of: shapes).map { within.map($0.intersection) ?? $0 }
         guard let reach, !reach.isEmpty else {
-            (shown, needsGel) = (nil, false)
+            (shown, shownBehind, behind, needsGel) = (nil, nil, nil, false)
             gel.isHidden = true
             pieces.clear()
             return false
@@ -216,8 +216,11 @@ final class PinGel: CALayer, GelLayer {
     var readsScreen: Bool { screenRead != nil }
     var drifts: Bool { false }
 
+    var waitsInSight: Bool { needsGel && isWindowInSight }
+    private var isWindowInSight: Bool { host?.window.map { $0.isVisible && $0.occlusionState.contains(.visible) } ?? false }
+
     var isVisible: Bool {
-        guard let window = host?.window, window.isVisible, window.occlusionState.contains(.visible), !gel.isHidden else { return false }
+        guard isWindowInSight, !gel.isHidden else { return false }
         var layer: CALayer? = self
         while let current = layer {
             if current.isHidden || current.opacity <= 0 { return false }
@@ -230,8 +233,11 @@ final class PinGel: CALayer, GelLayer {
     func isEasing(at now: CFTimeInterval) -> Bool { false }
 
     func settingsChanged() {
-        isLaid = false
-        needsGel = shown != nil
+        guard let shown else { return }
+        // A softer shadow reaches further, so the frame is worked out again.
+        _ = place(shown.map { $0.offsetBy(dx: gel.frame.minX, dy: gel.frame.minY) }, within: clip, redraw: true, moving: false)
+        pieces.stay()
+        needsGel = true
     }
 
     func backdropChanged() { screenRead?() }

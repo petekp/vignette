@@ -11,7 +11,7 @@ import QuartzCore
 final class EditorPins {
     /// The editor puts this between the picture and the overlay.
     let layer = CALayer()
-    /// The view whose window the gel is lit in.
+    /// The view whose window the gel is shown in.
     weak var host: NSView? {
         didSet {
             areaGel.host = host
@@ -43,7 +43,7 @@ final class EditorPins {
     var edgesStepped: (() -> Void)?
     /// The areas' outlines and handles, a surface of their own under the teardrops, so a rod running
     /// along a teardrop's edge passes under it rather than joining it.
-    private let areaGel: PinGel
+    let areaGel: PinGel
     let gel: PinGel
     /// Whether each marker is drawn once at its whole size and scaled about its tip, as in a flight that changes their size.
     var scalesMarkers = false {
@@ -161,7 +161,7 @@ final class EditorPins {
         hasFaded = false
     }
 
-    /// It leaves the clock lighting the gel, since nothing else on screen moves with it, and the clock draws the same shapes.
+    /// Nothing else on screen moves with it, so it does not hold the clock off.
     func drawStep() {
         guard let shown else {
             edges.pause()
@@ -329,7 +329,6 @@ final class EditorPins {
             return gel.place(shapes, within: clip, moving: moving)
         }
         let lit = light?.place(on: shapes, moving: moving) ?? []
-        // The gel is lit from its place on the screen, which it has only under its parent.
         let layers = [areas, gel] + [light?.root].compactMap { $0 } + faces.map(\.face.root)
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
         PinGel.draw(toDraw.map(\.0) + lit)

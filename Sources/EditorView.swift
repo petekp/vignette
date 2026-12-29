@@ -208,7 +208,7 @@ final class EditorView: NSView {
         CATransaction.setDisableActions(true)
         picture.park()
         picture.open(nil, pixels: core.drawing.pixels)
-        pinUI.pins.behind.show(nil, pixels: .zero)
+        pinUI.pins.clear()
         CATransaction.commit()
     }
 
@@ -616,9 +616,8 @@ final class EditorView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         handle(.pointerMoved(pointer(event)))
-        // The core reports a cursor only when it changes, and another of this app's windows puts up
-        // the arrow as the pointer leaves it: the toolbar's panel, whose clear edges reach over the
-        // image. So every move over the picture puts the core's cursor back.
+        // The core reports a cursor only when it changes, and the toolbar's panel, whose clear edges reach
+        // over the image, puts up the arrow as the pointer leaves it. So every move puts the core's cursor back.
         showCursor()
     }
 
