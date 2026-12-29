@@ -22,14 +22,25 @@ final class LivePinsTests: XCTestCase {
         XCTAssertEqual(pins.entry(a)?.words, "wider")
     }
 
-    func testANumberIsUsedAgainOnlyOnceNoPinIsLeft() {
-        var pins = placed([(a, "one"), (b, "")])
+    func testAPinThatGoesUnsentGivesItsNumberBack() {
+        var pins = placed([(a, "a draft"), (b, "")])
+        XCTAssertEqual(pins.closeField()?.id, b)
+        XCTAssertEqual(pins.nextNumber, 2)
+        pins.place(c)
+        XCTAssertEqual(pins.unsent.map(\.number), [1, 2])
         _ = pins.pressReturn()
-        XCTAssertEqual(pins.nextNumber, 3)
+        XCTAssertEqual(pins.nextNumber, 2)
+    }
+
+    func testASentPinsNumberIsUsedAgainOnlyOnceNoPinIsLeft() {
+        var pins = placed([(a, "one"), (b, "two")])
         _ = pins.pressReturn()
-        XCTAssertEqual(pins.nextNumber, 3, "pin 1 is on the screen, sent")
+        _ = pins.left([b])
+        XCTAssertEqual(pins.nextNumber, 3, "an answer may name pin 2 while pin 1 is on the screen")
         _ = pins.left([a])
         XCTAssertEqual(pins.nextNumber, 1)
+        pins.place(c)
+        XCTAssertEqual(pins.nextNumber, 2)
     }
 
     func testThereIsNoPinPastTheMostThereMayBe() {

@@ -5,7 +5,7 @@ import Metal
 /// Plays `InkDemoScript` on a small Mac: the page's picture twelve steps a second (`InkDemoPicture`),
 /// and over it, each display refresh, the pointer, live ink's own pin and area at half size, the
 /// demo's comment field (`InkDemoField`), and the card each comment leaves as (`InkDemoCard`). Nothing is sent. It runs only while it can be seen: no clock
-/// and no drawing while hidden, covered or with motion off.
+/// and no drawing while hidden, covered, scrolled away or with motion off.
 @MainActor
 final class InkDemoPlayer: ObservableObject {
     @Published private(set) var playing = false
@@ -68,12 +68,14 @@ final class InkDemoPlayer: ObservableObject {
         placeKeys()
         picture.showStill()
         stage.movedToWindow = { [weak self] in self?.refreshPlaying() }
+        stage.scrolledAwayChanged = { [weak self] in self?.refreshPlaying() }
         stage.marks.page = { [weak self] in self?.pageBrightness }
     }
 
     private var canPlay: Bool {
         let settings = Settings.shared
         return (settings.motionScale > 0 || settings.reduceMotion) && stage.window?.occlusionState.contains(.visible) == true
+            && !stage.isScrolledAway
     }
 
     /// The view is on screen: plays from the start whenever the demo can be seen.
@@ -88,8 +90,8 @@ final class InkDemoPlayer: ObservableObject {
         refreshPlaying()
     }
 
-    /// The stage joined or left a window, the window was covered or uncovered, or the motion settings
-    /// changed: plays or stops to match.
+    /// The stage joined or left a window, the window was covered or uncovered, the demo was scrolled away or back,
+    /// or the motion settings changed: plays or stops to match.
     func refreshPlaying() {
         if shown, canPlay { start() } else { halt() }
     }
