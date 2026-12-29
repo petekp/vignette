@@ -19,12 +19,14 @@ final class PinGelPieces {
     /// Tall pieces stand side by side in one sheet and the others are stacked in the other, so neither sheet
     /// is much larger than what it holds.
     private let stacked = GelSheet(), standing = GelSheet()
-    private var pieces: [Piece] = []
-    private var pieceLayers: [CALayer] = []
+    private(set) var pieces: [Piece] = []
+    private(set) var pieceLayers: [CALayer] = []
+    /// The markers that get a piece each (`PinGelPieces+Markers.swift`), and how many times its drawn size each is shown.
+    var markers: [Marker] = [], size: CGFloat = 1
     private var vertices: MTLBuffer?, boxes: MTLBuffer?, paints: MTLBuffer?
     /// How many vertices `stacked` takes; the rest are `standing`'s.
     private var stackedVertices = 0, vertexCount = 0
-    private var scale: CGFloat = 2
+    private(set) var scale: CGFloat = 2
     private var laidAt: CFTimeInterval = 0, drawnAt: CFTimeInterval = 0, sparedAt: CFTimeInterval = 0
     /// The areas' sizes as last laid out, in pt: a drag changes them, and a pin's bloom does not.
     private var areas: [SIMD2<Float>] = []
@@ -33,10 +35,11 @@ final class PinGelPieces {
     private var willTrim = false
 
     /// A piece's place on the gel and on its sheet, both in px.
-    private struct Piece {
+    struct Piece {
         let place: CGRect
         let onSheet: CGPoint
         let stands: Bool
+        var marker: Int?
     }
 
     /// A corner of a triangle as the shader takes it (`PieceVertex`), in px, and the first and the number of
@@ -51,7 +54,7 @@ final class PinGelPieces {
     private let mostLayers: Int
     /// The longest a sheet's packed pieces may be, px. A sheet makes at most half as much room again, and the GPU
     /// of every Mac takes a texture of 16,384.
-    private static let longestSide: CGFloat = 8192
+    static let longestSide: CGFloat = 8192
 
     /// A rounded box as the shader takes it (`GelBox` in InkGelPieces.metal), in px.
     struct Box {
@@ -90,8 +93,13 @@ final class PinGelPieces {
         let band = rods.map {
             (max(2 * CGFloat($0.look.z), pin.gelOutline * scale, pin.gelHandle * scale) + 2 * (margins.margin(at: PinHeight.outline(pin.elevation)) * scale + CGFloat($0.look.x))).rounded(.up) + 2
         }.max()
-        let places = Self.places(own, within: clip)
-        if let packed = pack(places, band: band) {
+        let places = markers.isEmpty ? Self.places(own, within: clip) : []
+        if !markers.isEmpty {
+            let rows = markerPieces(boxes)
+            pieces = rows.pieces
+            stacked.fit(rows.size, atLeast: .zero)
+            standing.empty()
+        } else if let packed = pack(places, band: band) {
             pieces = packed.pieces
             if let band {
                 // Two bands on each sheet, and room for an outline that a bloom still widens. A drag lengthens the
@@ -112,7 +120,7 @@ final class PinGelPieces {
             stacked.fit(CGSize(width: clip.width + 2, height: clip.height + 2), atLeast: .zero, upTo: longest)
             standing.empty()
         }
-        let drawn = pieces.count == places.count ? pieces : places.map { place in
+        let drawn = !markers.isEmpty || pieces.count == places.count ? pieces : places.map { place in
             Piece(place: place, onSheet: CGPoint(x: place.minX - clip.minX + 1, y: place.minY - clip.minY + 1), stands: false)
         }
         cut(drawn, from: boxes, device: device)
@@ -126,7 +134,7 @@ final class PinGelPieces {
         for piece in drawn {
             // Boxes that melt together are read 2 px either side, from up to a pixel outside the piece.
             let reach = piece.place.insetBy(dx: -4, dy: -4), first = near.count
-            near += boxes.filter { Self.rect($0.outer).intersects(reach) && !Self.rect($0.hole).contains(reach) }
+            near += (piece.marker.map { self.boxes(seenBy: $0, among: boxes) } ?? boxes).filter { Self.rect($0.outer).intersects(reach) && !Self.rect($0.hole).contains(reach) }
             let range = SIMD2(UInt32(first), UInt32(near.count - first))
             // A pixel of the picture round each piece keeps its edge right where the layer is off the pixel grid.
             let onSheet = CGRect(origin: piece.onSheet, size: piece.place.size).insetBy(dx: -1, dy: -1)
@@ -162,7 +170,7 @@ final class PinGelPieces {
         return (pieces, heights, widths)
     }
 
-    private static func rect(_ sides: SIMD4<Float>) -> CGRect {
+    static func rect(_ sides: SIMD4<Float>) -> CGRect {
         CGRect(x: CGFloat(sides.x), y: CGFloat(sides.y), width: CGFloat(max(sides.z - sides.x, 0)), height: CGFloat(max(sides.w - sides.y, 0)))
     }
 
@@ -274,7 +282,11 @@ final class PinGelPieces {
             let frame = CGRect(x: place.minX / scale, y: place.minY / scale, width: place.width / scale, height: place.height / scale)
             let part = CGRect(x: piece.onSheet.x / sheet.size.width, y: piece.onSheet.y / sheet.size.height,
                               width: place.width / sheet.size.width, height: place.height / sheet.size.height)
-            if shown.frame != frame { shown.frame = frame }
+            if let marker = piece.marker {
+                show(shown, in: frame, of: markers[marker])
+            } else if shown.frame != frame {
+                shown.frame = frame
+            }
             if shown.contentsRect != part { shown.contentsRect = part }
         }
         CATransaction.commit()

@@ -78,6 +78,7 @@ extension MarkLayers {
             markStyle: markStyle, transform: CGAffineTransform(scaleX: zoom, y: zoom), offer: look?.offer, raised: look?.raised ?? [])
         if let glassAtEditor { findJoining(in: glassAtEditor.placement, before: glassLeaving?.look.placement) }
         let glass = self.glass ?? makeGlass()
+        glass.scalesMarkers = changesPinSize
         glass.within = pixels.bounds.applying(CGAffineTransform(scaleX: zoom, y: zoom))
         glass.layer.setAffineTransform(CGAffineTransform(scaleX: 1 / zoom, y: 1 / zoom))
         if glass.layer.superlayer !== layer { layer.insertSublayer(glass.layer, below: flatPins) }
@@ -114,7 +115,7 @@ extension MarkLayers {
         glass.layer.opacity = Float(Self.glassOpacity(share))
         glass.layer.isHidden = glass.layer.opacity <= 0
         glassLeaving?.pins.layer.opacity = glass.layer.opacity * Float(glassLeaving?.share.value ?? 0)
-        shown.size = growth / max(pinGrowth.growth(atZoom: pinGrowth.editor.zoom, pointScale: drawing?.pointScale ?? 1), 0.0001)
+        shown.size = growth / growthAtEditor
         join(share: share, size: shown.size)
         // A flight from a card lays its glass out before it moves, since that takes longer than a frame.
         guard !glass.layer.isHidden || glass.shown == nil else { return }
@@ -123,6 +124,17 @@ extension MarkLayers {
             leaving.look.size = shown.size
             leaving.pins.show(leaving.look, over: marksUnderGlass, moving: true)
         }
+    }
+
+    private var growthAtEditor: CGFloat {
+        max(pinGrowth.map { $0.growth(atZoom: $0.editor.zoom, pointScale: drawing?.pointScale ?? 1) } ?? 1, 0.0001)
+    }
+
+    /// Whether the pins are another size against the picture at the card's end than at the editor's.
+    private var changesPinSize: Bool {
+        guard let pinGrowth, let drawing else { return false }
+        let card = pinGrowth.to.editor ? pinGrowth.from : pinGrowth.to
+        return abs(pinGrowth.growth(atZoom: card.zoom, pointScale: drawing.pointScale) / growthAtEditor - 1) > 0.001
     }
 
     private var marksUnderGlass: PinBackdrop.Marks? {

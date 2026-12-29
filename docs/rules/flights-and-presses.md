@@ -69,6 +69,11 @@
   so they meet the editor's at the hand-over and need no animation of their own. On the same frames one picture of
   them fades into another (`MarkLayers+Glass.swift`): below, the editor's own (`EditorPins`), with its glass, its rings, outlines
   and handles, and the selected pins in front; above, the card's flat pins in the card's order and clusters, as one layer.
+  Where the pins change size against the picture, as with one fitted to the editor, each marker's glass is drawn once at the
+  editor's size, in a piece of its own, and only scaled about its tip at each step (`EditorPins.scalesMarkers`,
+  `PinGelPieces+Markers.swift`): drawing it again at each step took longer than a frame with 70 markers. Outlines and handles keep the
+  editor's width meanwhile. At the editor's size the pieces must look just as the editor draws them, so each marker's glass bends those
+  before it, though it does not draw them.
   Flat pins that the editor shows joined move into the joined marker's outline while they still hide it, and their numbers go
   before its label shows (`MarkLayers+Joining.swift`). In their own places its edge would show through them as a hard line, with two sets of numbers.
   The fade is tied to the flight's progress, so a flight that turns round fades back. Laying the glass out takes longer than a

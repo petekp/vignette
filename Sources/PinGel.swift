@@ -31,6 +31,18 @@ final class PinGel: CALayer, GelLayer {
     /// What its glass bends, for the next shapes it is given, or nil for clear glass.
     var behind: PinBackdrop.Behind?
     private var shownBehind: PinBackdrop.Placed?
+    /// Its shapes by the marker they belong to, in the order of the last ones, for a gel whose markers are scaled each about its tip.
+    var markers: [Marker] = []
+
+    /// The next `shapes` of a gel, and the point in its coordinates that they are scaled about.
+    struct Marker {
+        let shapes: Int
+        let tip: CGPoint
+    }
+
+    /// Shows each marker at `size` times the size it is drawn at.
+    func scaleMarkers(to size: CGFloat) { pieces.scaleMarkers(to: size) }
+
     /// Whether it draws its shapes as a pin's thinking light (`LivePinLight`), in the look for what the first lies on.
     var isLight = false
     private(set) var needsGel = false
@@ -272,6 +284,7 @@ final class PinGel: CALayer, GelLayer {
         guard !isLaid else { return }
         let host = host?.bounds.size ?? .zero, scale = contentsScale
         let (boxes, paints) = boxes(of: shapes)
+        pieces.markers = markers.map { PinGelPieces.Marker(boxes: $0.shapes, tip: CGPoint(x: $0.tip.x - gel.frame.minX, y: $0.tip.y - gel.frame.minY)) }
         pieces.lay(boxes, painted: paints, within: CGRect(origin: .zero, size: size),
                    longest: CGSize(width: max(size.width, host.width * scale), height: max(size.height, host.height * scale)),
                    scale: scale, device: device)

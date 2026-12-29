@@ -44,7 +44,12 @@ final class EditorPins {
     /// The areas' outlines and handles, a surface of their own under the teardrops, so a rod running
     /// along a teardrop's edge passes under it rather than joining it.
     private let areaGel: PinGel
-    private let gel: PinGel
+    let gel: PinGel
+    /// Whether each marker is drawn once at its whole size and scaled about its tip, as in a flight that changes their size.
+    var scalesMarkers = false {
+        didSet { if scalesMarkers != oldValue { shown = nil } }
+    }
+    var markersDrawn: [(face: PinLayer, glass: PinGel.Shape, growth: CGFloat)] = []
     /// The thinking light in the teardrops, over their gel and under what they wear. Only a live pin has one (`LivePinLayer`).
     private(set) var light: LivePinLight?
     private var drops: [Pin.ID: PinLayer] = [:]
@@ -56,7 +61,7 @@ final class EditorPins {
     /// gap stays clear all round and an outline ends at the ring.
     let underRings = CAShapeLayer()
     private var scale: CGFloat = 2
-    private(set) var shown: Shown?
+    var shown: Shown?
     /// Each shape's tint when last shown. A shape in the same colours keeps its edge until the other one
     /// stands out more by `PinStyle.gelDeepMargin`, so a zoom, which changes the picture under a
     /// teardrop, cannot flip it back and forth. A new picture or new colours judge it afresh.
@@ -120,7 +125,7 @@ final class EditorPins {
     /// `marks` are those a pin may lie on. `moving` says the picture moves with the pins, as in a flight.
     func show(_ what: Shown, over marks: PinBackdrop.Marks? = nil, moving: Bool = false) {
         behind.lie(over: marks, hasPins: !what.placement.drops.isEmpty || !what.placement.clusters.isEmpty || what.offer != nil)
-        guard what != shown else { return }
+        guard what != shown, !scaleOnly(to: what) else { return }
         let moving = moving || shown.map(what.moved(since:)) ?? false
         blooms.show(Set(what.placement.drops.filter { $0.number == 0 || bloomsNumbered }.map(\.id)))
         growOffer(what.offer, style: what.markStyle.pin)
@@ -171,7 +176,8 @@ final class EditorPins {
 
     private func draw(_ what: Shown, moving: Bool) {
         shown = what
-        func grown(_ id: Pin.ID) -> CGFloat { blooms.share(of: id) * what.size }
+        let sizeDrawn = scalesMarkers ? 1 : what.size
+        func grown(_ id: Pin.ID) -> CGFloat { blooms.share(of: id) * sizeDrawn }
         let transform = what.transform, zoom = transform.a, style = what.markStyle.pin
         let toImage = transform.inverted()
         var tints: [TintedShape: PinGel.Tint] = [:], drawn: [TintedShape: PinGel.Tint] = [:]
@@ -273,28 +279,28 @@ final class EditorPins {
             let face = clusters[cluster.pins] ?? PinLayer(scale: scale, body: false)
             let frame = cluster.frame.applying(transform), tip = cluster.tip.applying(transform)
             let whole = PinTeardrop(label: cluster.label, agent: cluster.agent, orientation: cluster.orientation, frame: frame, style: style)
-            let toSize = CGAffineTransform(translationX: tip.x, y: tip.y).scaledBy(x: what.size, y: what.size).translatedBy(x: -tip.x, y: -tip.y)
-            let teardrop = what.size == 1 ? whole
+            let toSize = CGAffineTransform(translationX: tip.x, y: tip.y).scaledBy(x: sizeDrawn, y: sizeDrawn).translatedBy(x: -tip.x, y: -tip.y)
+            let teardrop = sizeDrawn == 1 ? whole
                 : PinTeardrop(label: cluster.label, agent: cluster.agent, orientation: cluster.orientation, frame: frame.applying(toSize), style: style)
             let tint = judged(.cluster(cluster.pins)) {
                 .pin(cluster.maker, resolved: cluster.resolved, over: whole.square.applying(toImage), backdrop: backdrop, markStyle: what.markStyle,
                      was: $0?.ground)
             }
-            let body = PinGel.Shape.body(of: teardrop, tint: tint, height: PinHeight.marker(style.elevation, resolved: cluster.resolved) * min(what.size, 1))
+            let body = PinGel.Shape.body(of: teardrop, tint: tint, height: PinHeight.marker(style.elevation, resolved: cluster.resolved) * min(sizeDrawn, 1))
             shapes.append(body)
             face.show(whole, maker: cluster.maker, resolved: cluster.resolved, pointScale: 1, markStyle: what.markStyle)
-            face.growth = what.size
+            face.growth = sizeDrawn
             clusters[cluster.pins] = face
             faces.append((face, body))
         }
         addTeardrops(inFront: true)
-        PinLayer.hideCovered(faces)
+        if !scalesMarkers { PinLayer.hideCovered(faces) }
 
         let cores = CGMutablePath()
         for handles in what.handles {
             guard case .area(let frame, _) = handles.pin.place else { continue }
             let tint = pinTint(handles.pin.id, maker: handles.pin.maker, resolved: handles.pin.isResolved, area: frame)
-            let side = style.gelHandle * what.size, core = style.gelHandleCore * what.size, rounding = min(max(style.gelHandleRounding, 0), 0.5)
+            let side = style.gelHandle * sizeDrawn, core = style.gelHandleCore * sizeDrawn, rounding = min(max(style.gelHandleRounding, 0), 0.5)
             // The tip marks its own corner, where a press still resizes the area (`areaPinHandles`), so that corner has no square.
             for corner in handles.corners where corner != handles.pin.tip {
                 let corner = corner.applying(transform)
@@ -317,6 +323,7 @@ final class EditorPins {
         let bent = behind.behind(toImage)
         // Glass that bends what is behind it is opaque, so the outlines under a teardrop are drawn again in it.
         let beneath = bent == nil ? [] : areaShapes.map(\.beneath)
+        gel.markers = scalesMarkers ? markers(faces, of: shapes.count, in: what) : []
         let toDraw = [(areaGel, areaShapes), (gel, beneath + shapes)].filter { gel, shapes in
             gel.behind = bent
             return gel.place(shapes, within: clip, moving: moving)
@@ -326,7 +333,7 @@ final class EditorPins {
         let layers = [areas, gel] + [light?.root].compactMap { $0 } + faces.map(\.face.root)
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
         PinGel.draw(toDraw.map(\.0) + lit)
-        hideUnderRings(rings, of: areaShapes)
+        if scalesMarkers { scaleMarkers(faces, to: what.size) } else { hideUnderRings(rings, of: areaShapes) }
     }
 
     /// Pin `id`'s teardrop as the editor last placed it, in the view's coordinates, and its gel's tint,

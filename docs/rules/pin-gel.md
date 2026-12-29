@@ -88,7 +88,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   reaches (`PinGelPieces`), so a large area costs its edge and not its inside. Up to
   `PinGelPieces.mostLayers` pieces are packed into two sheets (`GelSheet`), each piece shown by a layer of its
   own. More pieces, as many pins make, are drawn in their places on one sheet the size of the gel, shown by
-  one layer. So no sheet grows with the number of pins, and none reaches the largest texture a GPU takes.
+  one layer. A flight whose markers change size gives each marker a piece instead, which it scales (`flights-and-presses.md`). So no sheet grows with the number of pins, and none reaches the largest texture a GPU takes.
   The pieces' layers and their sheets' pictures change in one transaction, the one that moves the picture.
   A draw never waits for a picture to be free: it makes another, or shows the last one. Pictures not on show
   are let go after a second at rest, so whatever plays a run of steps after that makes them ahead, one a step
