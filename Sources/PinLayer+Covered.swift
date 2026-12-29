@@ -73,7 +73,7 @@ extension PinLayer {
         if fades { share.animate(to: hidden ? 0 : 1, duration: 0.15 * Settings.shared.fadeScale) } else { share.set(hidden ? 0 : 1) }
     }
 
-    private func showNumber(_ share: CGFloat) {
+    func showNumber(_ share: CGFloat) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for layer in [number, logo] { layer.opacity = Float(min(max(share, 0), 1)) }

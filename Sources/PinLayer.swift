@@ -136,12 +136,16 @@ final class PinLayer {
     /// The square and the answering agent's dot, from the square's corner.
     private(set) var worn = CGRect.zero
     private(set) var scale: CGFloat
-    /// The teardrop's tip, in px, which `growth` scales the pin about.
-    private var tip = CGPoint.zero
+    /// The teardrop's tip, in px, which `growth` scales the pin about, and the square it fits in.
+    private(set) var tip = CGPoint.zero, square = CGRect.zero
     /// How many times its drawn size the pin is shown, about its tip: a flight's, on its way between
     /// a card and the editor (`MarkLayers.PinGrowth`).
     var growth: CGFloat = 1 {
         didSet { if growth != oldValue { placeGrowth() } }
+    }
+    /// How far from its place it is shown, in px, as a flight joins it with others.
+    var shift = CGVector.zero {
+        didSet { if shift != oldValue { placeGrowth() } }
     }
 
     private let drawsBody: Bool
@@ -197,6 +201,7 @@ final class PinLayer {
         if look != self.look { wear(look) }
         self.look = look
         CATransaction.commit()
+        square = teardrop.square
         if teardrop.tip != tip {
             tip = teardrop.tip
             if growth != 1 { placeGrowth() }
@@ -262,7 +267,7 @@ final class PinLayer {
     }
 
     private var grown: CGAffineTransform {
-        CGAffineTransform(translationX: tip.x, y: tip.y).scaledBy(x: growth, y: growth).translatedBy(x: -tip.x, y: -tip.y)
+        CGAffineTransform(translationX: tip.x + shift.dx, y: tip.y + shift.dy).scaledBy(x: growth, y: growth).translatedBy(x: -tip.x, y: -tip.y)
     }
 
     /// What takes a place in its layers, from the square's corner, to one in the layer `root` is in.

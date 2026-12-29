@@ -55,6 +55,8 @@ final class MarkLayers {
     var glassLeaving: (pins: EditorPins, look: EditorPins.Shown, share: Tween)?
     /// What a flight's glass shows at the editor's end.
     var glassAtEditor: EditorPins.Shown?
+    /// The flat pins that the glass shows joined (`MarkLayers+Joining.swift`).
+    var joining: [Joining] = []
     /// What a flight's glass goes on from.
     var glassBefore = GlassBefore()
     private(set) var markStyle: MarkStyle?
@@ -145,6 +147,7 @@ final class MarkLayers {
         glass = nil
         glassLeaving = nil
         glassAtEditor = nil
+        joining = []
         glassBefore = GlassBefore()
     }
 
@@ -161,6 +164,9 @@ final class MarkLayers {
         self.zoom = zoom
         growPins()
     }
+
+    /// The flat pins and clusters, each with the pins it stands for.
+    var flatMarkers: [(pins: [Pin.ID], flat: PinLayer)] { pins.map { ([$0.key], $0.value) } + clusters.map { ($0.key, $0.value) } }
 
     func growPins() {
         let growth = pinGrowth.flatMap { growth in zoom.map { growth.growth(atZoom: $0, pointScale: drawing?.pointScale ?? 1) } } ?? 1

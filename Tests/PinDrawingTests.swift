@@ -140,7 +140,7 @@ final class PinDrawingTests: XCTestCase {
         let glass = try XCTUnwrap(flight.glass?.shown)
         XCTAssertEqual(glass.placement.front, [four])
         XCTAssertTrue(glass.showsRing(round: four))
-        XCTAssertEqual(flight.flatPins.opacity, 0.625, accuracy: 0.001)
+        XCTAssertEqual(flight.flatPins.opacity, 0.769, accuracy: 0.001)
         flight.setZoom(0.2)
         XCTAssertEqual(flight.flatPins.opacity, 1)
     }
@@ -173,6 +173,29 @@ final class PinDrawingTests: XCTestCase {
             let share = CGFloat(step) / 100
             XCTAssertLessThan((1 - MarkLayers.glassOpacity(share)) * (1 - MarkLayers.flatOpacity(share)), 0.034)
         }
+    }
+
+    func testFlatPinsAreInsideTheMarkerTheyJoinWithoutTheirNumbersWhileItShowsThroughThem() throws {
+        let side = MarkStyle.standard.pin.side
+        let pins = (0..<3).map { pin($0 + 1, .point(CGPoint(x: 100 + CGFloat($0) * side * 0.9, y: 100 + CGFloat($0 % 2) * side * 0.6))) }
+        let drawing = Drawing(key: "joins", pixels: PixelSize(width: 1000, height: 600), pointScale: 1, marks: [], pins: pins)
+        let flight = MarkLayers(pixels: drawing.pixels, queue: MarkLayers.textQueue)
+        flight.show(drawing, scale: 1, bound: drawing.pixels.bounds, style: .standard, markStyle: .standard)
+        flight.fly(MarkLayers.PinGrowth(from: .init(zoom: 0.1, editor: false), to: .init(zoom: 0.4, editor: true)), over: nil)
+        for share in [0.36, 0.6, 1] as [CGFloat] {
+            flight.setZoom(0.1 + 0.3 * share)
+            let shown = try XCTUnwrap(flight.glass?.shown), joined = try XCTUnwrap(shown.placement.clusters.first)
+            XCTAssertEqual(joined.pins, pins.map(\.id))
+            let marker = joined.frame.applying(CGAffineTransform(translationX: joined.tip.x, y: joined.tip.y).scaledBy(x: shown.size, y: shown.size)
+                .translatedBy(x: -joined.tip.x, y: -joined.tip.y))
+            for flat in flight.flatMarkers.map(\.flat) {
+                XCTAssertTrue(marker.insetBy(dx: -0.1, dy: -0.1).contains(CGRect(origin: .zero, size: flat.square.size).applying(flat.placed)))
+                XCTAssertEqual(flat.number.opacity, 0)
+            }
+        }
+        flight.setZoom(0.1)
+        XCTAssertEqual(flight.flatMarkers.map(\.flat.shift), [.zero, .zero, .zero])
+        XCTAssertEqual(flight.flatMarkers.map(\.flat.number.opacity), [1, 1, 1])
     }
 
     func testANumberMostlyUnderAnotherPinIsHiddenWholeAndOneLessCoveredStays() throws {

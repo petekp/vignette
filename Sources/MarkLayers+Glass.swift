@@ -76,6 +76,7 @@ extension MarkLayers {
                                     apart: look?.placement.front ?? [], style: markStyle.pin),
             outlined: drawing.pins.filter { outlined.contains($0.id) }, selected: look?.selected ?? [], handles: look?.handles ?? [],
             markStyle: markStyle, transform: CGAffineTransform(scaleX: zoom, y: zoom), offer: look?.offer, raised: look?.raised ?? [])
+        if let glassAtEditor { findJoining(in: glassAtEditor.placement, before: glassLeaving?.look.placement) }
         let glass = self.glass ?? makeGlass()
         glass.within = pixels.bounds.applying(CGAffineTransform(scaleX: zoom, y: zoom))
         glass.layer.setAffineTransform(CGAffineTransform(scaleX: 1 / zoom, y: 1 / zoom))
@@ -94,12 +95,13 @@ extension MarkLayers {
         return glass
     }
 
-    /// How much of the glass shows when the flight is `share` of the way to the editor. It is whole before the flat pins
-    /// over it let much through, so a pin is never see-through by more than a thirtieth.
-    static func glassOpacity(_ share: CGFloat) -> CGFloat { min(max(share * 2.5, 0), 1) }
+    /// How much of the glass shows when the flight is `share` of the way to the editor. It is nearly whole before the flat
+    /// pins over it let anything through, so a pin is hardly ever see-through.
+    static func glassOpacity(_ share: CGFloat) -> CGFloat { min(max((share - 0.15) / 0.3, 0), 1) }
 
-    /// How much of the flat pins shows when the flight is `share` of the way to the editor.
-    static func flatOpacity(_ share: CGFloat) -> CGFloat { min(max((1 - share) * 1.25, 0), 1) }
+    /// How much of the flat pins shows when the flight is `share` of the way to the editor. They hide what is under them
+    /// until those that join have reached their places (`joined`).
+    static func flatOpacity(_ share: CGFloat) -> CGFloat { min(max((1 - share) / 0.65, 0), 1) }
 
     /// Shows the flight's pins as they are at its zoom, `growth` times the size a card draws them.
     func showGlass(growth: CGFloat) {
@@ -110,14 +112,15 @@ extension MarkLayers {
         defer { CATransaction.commit() }
         flatPins.opacity = Float(Self.flatOpacity(share))
         glass.layer.opacity = Float(Self.glassOpacity(share))
-        glass.layer.isHidden = share <= 0
-        // A flight from a card lays its glass out before it moves, since that takes longer than a frame.
-        guard share > 0 || glass.shown == nil else { return }
+        glass.layer.isHidden = glass.layer.opacity <= 0
+        glassLeaving?.pins.layer.opacity = glass.layer.opacity * Float(glassLeaving?.share.value ?? 0)
         shown.size = growth / max(pinGrowth.growth(atZoom: pinGrowth.editor.zoom, pointScale: drawing?.pointScale ?? 1), 0.0001)
+        join(share: share, size: shown.size)
+        // A flight from a card lays its glass out before it moves, since that takes longer than a frame.
+        guard !glass.layer.isHidden || glass.shown == nil else { return }
         glass.show(shown, over: marksUnderGlass, moving: true)
         if var leaving = glassLeaving {
             leaving.look.size = shown.size
-            leaving.pins.layer.opacity = glass.layer.opacity * Float(leaving.share.value)
             leaving.pins.show(leaving.look, over: marksUnderGlass, moving: true)
         }
     }
