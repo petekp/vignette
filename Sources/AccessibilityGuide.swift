@@ -85,7 +85,7 @@ final class AccessibilityGuide {
     }
 
     /// Another app's window can cover the card as it covers System Settings, so the card is kept just above
-    /// that window, and above Vignette's own, instead of over everything.
+    /// that window, and above setup's and Settings', instead of over everything.
     private func place(beside windows: SystemSettingsWindows, in infos: [[String: Any]]) {
         let settings = StateReport.flipped(windows.frame)
         let centre = CGPoint(x: settings.midX, y: settings.midY)
@@ -96,14 +96,14 @@ final class AccessibilityGuide {
         if !panel.isVisible || !front.isUnderCard { panel.order(.above, relativeTo: Int(front.window)) }
     }
 
-    /// The front window among System Settings' and Vignette's own ordinary ones, and whether the card is already over it.
+    /// The front window among System Settings' and Vignette's own titled ones, and whether the card is already over it. A
+    /// comment's windows have no title bar: over one of them, the card would cover the comment.
     private static func front(of infos: [[String: Any]], settings: CGWindowID, card: CGWindowID) -> (window: CGWindowID, isUnderCard: Bool) {
-        let own = ProcessInfo.processInfo.processIdentifier
+        let titled = Set(NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) }.map { CGWindowID(clamping: $0.windowNumber) })
         var isUnderCard = false
         for info in infos {
             guard let id = info[kCGWindowNumber as String] as? CGWindowID else { continue }
-            let isOwn = info[kCGWindowOwnerPID as String] as? pid_t == own && info[kCGWindowLayer as String] as? Int == 0
-            if id == card { isUnderCard = true } else if id == settings || isOwn { return (id, isUnderCard) }
+            if id == card { isUnderCard = true } else if id == settings || titled.contains(id) { return (id, isUnderCard) }
         }
         return (settings, false)
     }
