@@ -14,12 +14,10 @@
   its `ALLOWED` list.
 - A card in the stack and the same card in flight have to cast the same shadow.
   The flight's shadow is cast by the clipped image, before the ring.
-- Lone thumbnails behind the first are drawn at `ui.behindScale` of their size, so the card that came last reads as the
-  one in front. The size comes from how far above the first slot a card is drawn (`StackLayout.scaleBehind`), so it
-  changes on the spring that moves the card, and a card that moves to the first slot grows on its way there. A card
-  under the pointer or in the hand is full size (`CardState.isRaised`). In the stack every card is: `StackModel.loneness`
-  springs between the two. The slots keep their full size, and `cardFrame(of:)` and `drawnFrame(of:)` answer the drawn one.
-- A thumbnail that opens in the annotator gives up the first slot to the next one, and comes home behind it
+- Lone thumbnails lie under the annotator and the stack lies over it (`ThumbnailController.setPanelLevel`). The
+  thumbnails keep that level with no picture open too, so none changes sides as one opens. A press where the picture
+  covers a thumbnail is the annotator's.
+- A thumbnail that opens in the annotator gives up its slot to the next one (`moveToTop`), and comes home to the second
   (`moveBehindFront`). Left and Right in the editor keep to the order the cards came in (`StackModel.arrivals`).
 - A card dragged out of the stack hands over to its drag image, and the drag image to the pour at a
   drop (`DropLanding`), with nothing changing in between. `DragSourceView.lift` draws the drag image

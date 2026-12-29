@@ -21,7 +21,6 @@ extension TweakCatalog {
                 .number("cardShadowY", "Shadow y", \.cardShadowY, -20...30, safe: -1000...1000),
                 .number("hoverScale", "Hover scale", \.hoverScale, 0.9...1.2, step: 0.01, safe: 0.1...10),
                 .number("pressScale", "Press scale", \.pressScale, 0.8...1, step: 0.01, safe: 0.1...10),
-                .number("behindScale", "Scale behind the front thumbnail", \.behindScale, 0.8...1, step: 0.01, safe: 0.1...1),
                 .number("hoverDim", "Hover dim", \.hoverDim, 0...0.8, step: 0.05, safe: 0...1),
             ]),
             TweakGroup("Shown by an agent", [

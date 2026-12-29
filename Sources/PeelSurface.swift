@@ -29,8 +29,6 @@ final class PeelSurface {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        // Above the stack's own level: a click on the stack orders its window to the front of that level.
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
@@ -63,6 +61,9 @@ final class PeelSurface {
         scale = screen.backingScaleFactor
         screenRate = screen.maximumFramesPerSecond
         player.metal.contentsScale = scale
+        // Above the stack's own level: a click on the stack orders its window to the front of that level.
+        let level = NSWindow.Level(rawValue: stack.level.rawValue + 1)
+        if panel.level != level { panel.level = level }
         if panel.frame != screen.frame { panel.setFrame(screen.frame, display: false) }
         if stack.isVisible { panel.order(.above, relativeTo: stack.windowNumber) }
     }

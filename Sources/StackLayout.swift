@@ -184,14 +184,6 @@ struct StackLayout {
         return frame.insetBy(dx: -frame.width * grow / 2, dy: -frame.height * grow / 2)
     }
 
-    /// How large a lone thumbnail is drawn `rise` above the first slot: full size in that slot, `ui.behindScale` from
-    /// the lowest place a second slot can have. Measured from the front card's height instead, the size would step when
-    /// a card of another height takes the first slot. `loneness` is `StackModel.loneness`.
-    func scaleBehind(rise: CGFloat, loneness: CGFloat) -> CGFloat {
-        let away = min(max(rise / (ui.cardMinSide + spacing), 0), 1)
-        return 1 - (1 - ui.behindScale) * away * loneness
-    }
-
     /// How fast a drag-select scrolls the column, in points a second, from how far the drag point
     /// sits below the top of the visible column. Zero away from the ends, ramping to the top speed
     /// at each end and capped past it. Positive brings older cards down into view, negative newer

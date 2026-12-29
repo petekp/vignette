@@ -253,7 +253,7 @@ extension ThumbnailController {
     func drawnFrame(of card: Card) -> NSRect {
         guard let index = model.slots.firstIndex(where: { $0.id == card.id }) else { return cardFrame(of: card) }
         let slot = slotFrame(index).offsetBy(dx: 0, dy: -model.drawnLift(card.id).distance)
-        return (model.squeeze.drawn[card.id]?.frame(in: slot) ?? slot).scaled(by: drawnScale(of: card))
+        return model.squeeze.drawn[card.id]?.frame(in: slot) ?? slot
     }
 
     /// The centre of `frame` from the top left of the stack's screen, y down.

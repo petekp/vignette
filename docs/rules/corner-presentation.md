@@ -20,8 +20,9 @@ keys. The rest of the stack is in `stack.md`.
   neither. `CornerKeys` shows the backdrop and starts the watch for a click outside whenever an
   event makes the stack, and stops both whenever one ends it, so no effect can split them. A card that arrives on its own, from a capture or an agent's push, never takes a key
   from the app the person is typing in. Only a hand makes the stack: the shortcut, a selection in
-  the corner (`.selected`), or Esc out of the editor while other cards are in the corner. That Esc
-  makes them the stack once the card lands (`cardLanded`). Becoming the stack by any of these takes
+  the corner (`.selected`), or Esc out of the editor when the picture comes back to other cards in the corner. That Esc
+  makes them the stack once the card lands (`cardLanded`). After an Esc whose picture leaves the screen
+  (`editorClosed(_:lands:)`) they stay lone thumbnails. Becoming the stack by any of these takes
   the screen from live ink (`onTakesScreen`), and the corner's own cards becoming it logs
   `[stack] corner became the stack`.
 

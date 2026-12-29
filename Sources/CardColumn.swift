@@ -16,11 +16,10 @@ struct CardColumn: View, Animatable {
     var scroll: CGFloat
     var liftLeft: LiftParts
     var widthScale: CGFloat
-    var loneness: CGFloat
 
-    nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, LiftParts>, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(AnimatablePair(scroll, liftLeft), AnimatablePair(widthScale, loneness)) }
-        set { (scroll, liftLeft, widthScale, loneness) = (newValue.first.first, newValue.first.second, newValue.second.first, newValue.second.second) }
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, LiftParts>, CGFloat> {
+        get { AnimatablePair(AnimatablePair(scroll, liftLeft), widthScale) }
+        set { (scroll, liftLeft, widthScale) = (newValue.first.first, newValue.first.second, newValue.second) }
     }
 
     var body: some View {
@@ -29,11 +28,6 @@ struct CardColumn: View, Animatable {
         model.drawnLiftLeft = liftLeft
         model.columnDrawn(liftLeft != .zero)
         let lifts = liftLeft == .zero || model.lift.isEmpty ? [] : column.map { model.lift[$0.id].map(liftLeft.drawn) ?? 0 }
-        // From where the card is drawn, so its size changes on the spring that moves it.
-        let spans = loneness == 0 ? [] : drawnNow.cardSpans(sizes)
-        let scales = spans.enumerated().map { index, span in
-            drawnNow.scaleBehind(rise: span.bottom - (index < lifts.count ? lifts[index] : 0), loneness: loneness)
-        }
         let viewTop = scroll + model.viewport
         let reach = model.viewport * StackLayout.reach
         let slots = drawnNow.slots(meeting: (scroll - reach)...(viewTop + reach), visible: scroll...viewTop,
@@ -47,14 +41,11 @@ struct CardColumn: View, Animatable {
                 ZStack {
                     let isWanted = gap.map { !$0.covered } ?? (slots.built.contains(index) || kept.contains(card.id))
                     if isWanted, !model.unbuilt.contains(card.id) {
-                        let state = gap?.state ?? CardState(of: card, in: model)
-                        CardView(card: card, state: state, ui: layout.ui,
+                        CardView(card: card, state: gap?.state ?? CardState(of: card, in: model), ui: layout.ui,
                                  widthScale: layout.widthScale, motion: motion, model: model)
                             .equatable()
                             .allowsHitTesting(gap == nil)
                             .opacity(model.faded.contains(card.id) ? 0 : 1)
-                            .modifier(BehindScale(scale: index < scales.count ? scales[index] : 1, raised: state.isRaised ? 1 : 0))
-                            .animation(Anim.spring(layout.ui.hoverRevealDuration), value: state.isRaised)
                             .offset(y: index < lifts.count ? lifts[index] : 0)
                             // Built or let go out of view, at once: a fade would still be running
                             // if a fling brought it in.
@@ -68,18 +59,4 @@ struct CardColumn: View, Animatable {
         }
         .coordinateSpace(name: "stack")
     }
-}
-
-/// A thumbnail behind the front one, drawn smaller until it is raised. Only the raise animates here: `scale` is
-/// already the column's for this frame.
-private struct BehindScale: ViewModifier, Animatable {
-    let scale: CGFloat
-    var raised: CGFloat
-
-    nonisolated var animatableData: CGFloat {
-        get { raised }
-        set { raised = newValue }
-    }
-
-    func body(content: Content) -> some View { content.scaleEffect(scale + (1 - scale) * raised) }
 }

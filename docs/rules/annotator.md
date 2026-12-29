@@ -9,16 +9,17 @@
   what happened and runs the effects it
   returns. Each image the run sends to the annotator is an `Opening`. Every answer names its opening, and one that names any other than the current one
   changes nothing. The moves into and out of the annotator
-  are decided by `AnnotatorTransition`, a pure reducer the run holds privately. A lone thumbnail that comes home with nothing to show, no
-  send or failure notice and no other card in the corner, does not land: it flies into the corner and
+  are decided by `AnnotatorTransition`, a pure reducer the run holds privately. A lone thumbnail that closes with nothing to show, no
+  copy and no send or failure notice, does not land, whatever else is in the corner. It flies into the corner and
   off the screen's edge (`ThumbnailController.leavesAtOnce`, `flyAway`). A dismissal of the stack takes the image with the column: `hideAnnotator` flies it
   from the editor to its slot's place off the screen, on the slide-out's spring, so a zoomed editor
   springs back to the fit first. The image
   leaves at once, with the newest card, rather than at its slot's place in the stagger. Add a sequence to `AnnotationRunTests`,
   or to `AnnotatorTransitionTests` for the transition's table, before changing either. A swap runs two flights at once, and the
-  stack keeps the slot, drawn empty, so the card flies back to the same place. Among lone thumbnails the empty slot is the
-  one behind the first (`docs/rules/flights-and-presses.md`), and a thumbnail that was alone when it opened takes one
-  as the next thumbnail comes up (`ThumbnailController.comeUp`), not on its way home: a slot added then made the others jump.
+  stack keeps the slot, drawn empty, so the card flies back to the same place. Among lone thumbnails the empty slot
+  waits above them all until the picture comes home (`docs/rules/flights-and-presses.md`), and a thumbnail that was alone
+  when it opened takes one as the next thumbnail comes up (`ThumbnailController.comeUp`), not on its way home: a slot
+  added then made the others jump.
 - The flight to the annotator can be interrupted. In `flyingOut` the window has not come up, so
   nobody has seen that image: a `close` or an `annotate` of another key answers in the same turn
   with `abandon` and `returnCard`, and the flight turns around from where it is (`fly` on an id

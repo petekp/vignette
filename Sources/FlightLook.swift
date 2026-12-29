@@ -40,14 +40,6 @@ extension TransitionLayer {
             look.shade = pose.shade
             return look
         }
-        /// The same thing drawn at `scale`.
-        func scaled(by scale: CGFloat) -> Look {
-            var look = self
-            look.corner *= scale
-            look.shadowRadius *= scale
-            look.shadowY *= scale
-            return look
-        }
         /// The annotator window's frame view carries exactly this shadow; see `AnnotationController`.
         static func annotator(_ ui: UITweaks) -> Look {
             Look(corner: ui.annotationCornerRadius, shadowOpacity: 0.45, shadowRadius: 24, shadowY: 10,

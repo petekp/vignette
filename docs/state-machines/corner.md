@@ -16,7 +16,7 @@ Events and who sends them:
 - `shortcut(StackRequest)`: `toggleRecent`, from `AppDelegate.pressRecent` (hotkey fire and hold, menu, `vignette://recent`).
 - `listed(found:)`: `openRecent`, always in the same drain as the `listRecent` effect.
 - `selected`: `StackSweep.move`, through a closure.
-- `editorOpened`, `editorClosed(RunEnding?)`: `handle`, when `model.annotating != run.isActive`.
+- `editorOpened`, `editorClosed(RunEnding?, lands:)`: `handle`, when `model.annotating != run.isActive`.
 - `cardLanded(id, others:)`: `returnCard`'s `arrived`, only if `visible`.
 - `dismiss(reason)`: `ThumbnailController.dismiss(by:)` (guarded by `visible`), Esc in `handleKey`, the `OutsideClick` callback (`CornerKeys.swift`, not guarded by `visible`).
 - `slidOut`: end of `slideOut`'s `asyncAfter`, only when its generation still matches.
@@ -36,7 +36,7 @@ Effects: `holdKeys`, `takeKeys(.current | .card(id))`, `releaseKeys`, `restoreFo
 | `.thumbnails`, no editor | `selected` | `.stack(false)` | `takeKeys(.current)` |
 | other | `selected` | — | — (ignored) |
 | any | `editorOpened` | `editorOpen = true`; `stackOnLanding = false` | `releaseKeys` |
-| any | `editorClosed(e)` | `editorOpen = false`; `stackOnLanding = (e == .back && mode == .thumbnails)` | `restoreFocus` when `e` is non-nil and not `.shortcut`; else — |
+| any | `editorClosed(e, lands)` | `editorOpen = false`; `stackOnLanding = (lands && e == .back && mode == .thumbnails)` | `restoreFocus` when `e` is non-nil and not `.shortcut`; else — |
 | `.thumbnails`, `stackOnLanding`, no editor, `others` | `cardLanded` | `.stack(false)` | `takeKeys(.card(id))` |
 | `isKeyed` | `cardLanded` | — | `takeKeys(.card(id))` |
 | other | `cardLanded` | `stackOnLanding = false` | — |

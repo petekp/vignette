@@ -73,10 +73,10 @@
 
   The picture leaving the annotator lands behind the thumbnail that is in the corner already, in the second slot
   (`ThumbnailController+Home.swift`). The first slot is taken, so the flight never comes down on a card that is moving
-  out of its way. It lands at `ui.behindScale` of a card's size and shrinks to it on the way. Its slot can move while it
-  flies, as when a capture takes the first one. `turnFlightsHome` then aims it again from where it is, so whatever moves
-  the slots must go through `layoutPanel`. A picture flying off the screen's edge turns back when a card arrives
-  (`turnBackLeaving`), so the two never pass through one slot.
+  out of its way. A picture that closes with no notice to show leaves the screen instead (`flyAway`), level with the
+  second slot while a thumbnail has the first, and with the first in an empty corner. The thumbnails don't move for it.
+  The slots can move while either flies, as when a capture takes the first one. `turnFlightsHome` then aims the flight
+  again from where it is, so whatever moves the slots must go through `layoutPanel`.
 
   A flight takes two commits to start: one shows it at rest where it begins, and the next, in a turn of its own, starts
   it moving (`AfterCommit`). On the way home the toolbar leaves in the third. `DispatchQueue.main.async` would put all

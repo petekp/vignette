@@ -91,8 +91,8 @@ final class ThumbnailController {
     private var sessionCard: Card?
     var annotating: Card? { run.isActive ? sessionCard : nil }
     var flightsHome: [UUID: FlightHome] = [:]
-    /// A lone thumbnail flying from the annotator off the screen's edge (`flyAway`).
-    var leavingAlone: Card?
+    /// The picture flying from the annotator off the screen's edge (`flyAway`).
+    var leaving: (card: Card, flight: FlightHome)?
     var annotationFrame: NSRect = .zero
     /// The column slid off the screen's edge for an open card that asks, which the rail stands beside.
     var steppedAside = false
@@ -189,7 +189,7 @@ final class ThumbnailController {
         keys.refreshBackdrop(on: screen)
     }
 
-    private lazy var areaReader = StackAreaReader(isVisible: { [unowned self] in self.visible },
+    lazy var areaReader = StackAreaReader(isVisible: { [unowned self] in self.visible },
                                                   relayout: { [unowned self] in self.relayout() })
     var area: StackArea { areaReader.area }
 
@@ -265,7 +265,6 @@ final class ThumbnailController {
         if let drawing { card.marks = marks(drawing, on: card) }
         // A new shot never closes an open annotator: the reducer answers `join` and the card joins the panel.
         send(.newShot(shot.key))
-        turnBackLeaving()
         if visible { insert(card) } else { comeUp([card]) }
         // An agent's card is something to read, not the echo of a capture the person just made.
         leaveCorner(after: ui.thumbnailSeconds * (card.agent == nil ? 1 : 2))
@@ -301,7 +300,6 @@ final class ThumbnailController {
 
     private func openRecent() {
         let asked = CACurrentMediaTime()
-        turnBackLeaving()
         let (shots, detail) = recentListing()
         let started = CACurrentMediaTime()
         let cards = presentStack(shots)
@@ -336,7 +334,7 @@ final class ThumbnailController {
     /// Becoming the stack, by any hand, takes the screen from live ink.
     private func presentationChanged(from old: CornerPresentation, to new: CornerPresentation) {
         model.follow(new)
-        setLoneness()
+        setPanelLevel()
         if new.isKeyed, !old.isKeyed { keyedAt = ProcessInfo.processInfo.systemUptime }
         if !new.leavesOnItsOwn { leaveTimer?.invalidate() }
         guard new.isStack, !old.isStack else { return }
@@ -376,7 +374,7 @@ final class ThumbnailController {
     /// The card `shot` opens from, made now if the panel does not have it. Nil when its header does
     /// not read, which is logged here.
     private func openableCard(for shot: Screenshot) -> Card? {
-        if leavingAlone?.shot.key == shot.key { turnBackLeaving() }
+        if leaving?.card.shot.key == shot.key { takeBackLeaving() }
         if visible {
             // A shot the panel does not have yet joins it; the flight starts from its offscreen slot.
             if card(for: shot) == nil, let card = makeCard(shot) { insert(card) }
@@ -774,7 +772,8 @@ final class ThumbnailController {
             flights.staysUp = run.isActive
             var ending: RunEnding?
             for case .endRun(let how) in effects { ending = how }
-            keys.send(run.isActive ? .editorOpened : .editorClosed(ending))
+            let lands = !effects.contains { if case .returnCard(let opening, _) = $0 { return opening.key == self.leaving?.card.shot.key }; return false }
+            keys.send(run.isActive ? .editorOpened : .editorClosed(ending, lands: lands))
         }
     }
 
@@ -811,7 +810,7 @@ final class ThumbnailController {
             sessionCard = card
             leaveTimer?.invalidate()
             flightsHome[card.id] = nil
-            if leavingAlone?.id == card.id { leavingAlone = nil }
+            if leaving?.card.id == card.id { leaving = nil }
             for page in [EditorCore.Page.older, .newer] { flightImages.prefetch(model.neighbor(of: key, page)?.id) }
             _ = model.outCards.insert(card.id)
             let target = targetFrame(for: card)
@@ -828,7 +827,7 @@ final class ThumbnailController {
             // A capture starts where it was taken, looking like the screen there. The flight is
             // drawn on one screen, so a capture on another one starts at its card. A window's
             // shadow may run past the screen's edge, where the flight is cut off as the shadow was.
-            var lookFrom = TransitionLayer.Look.card(ui, model.squeeze.drawn[card.id] ?? SqueezePose()).scaled(by: drawnScale(of: card))
+            var lookFrom = TransitionLayer.Look.card(ui, model.squeeze.drawn[card.id] ?? SqueezePose())
             if let origin = captureOrigin, origin.key == key {
                 captureOrigin = nil
                 if screen.frame.contains(CGPoint(x: origin.rect.midX, y: origin.rect.midY)) {
@@ -857,8 +856,8 @@ final class ThumbnailController {
             onAnnotatorShow?(!keys.isStack)
             guard let card = sessionCard else { return }
             // A lone thumbnail alone in the corner leaves it. With other cards there it keeps an empty slot,
-            // as in the stack, behind the first of them: the next one moves to the front.
-            if !model.isStack { if model.isAlone(card.id) { takeOutOfPanel(card) } else { moveBehindFront(card) } }
+            // as in the stack, but above them all: they close up.
+            if !model.isStack { if model.isAlone(card.id) { takeOutOfPanel(card) } else { moveToTop(card) } }
         case .park(let opening):
             parkedMarks = annotatorMarks()
             onAnnotatorHide? { [weak self] in self?.send(.parked(opening)) }
@@ -938,11 +937,11 @@ final class ThumbnailController {
 
     /// Flies `card` from the annotator to its slot, or turns the flight it is already on there.
     func flyHome(_ card: Card, from: NSRect, marks: MarkLayers?, caption: TransitionLayer.Caption? = nil) {
-        let slot = cardFrame(of: card), index = model.cards.firstIndex { $0.id == card.id } ?? 0
+        let slot = cardFrame(of: card)
         flightsHome[card.id] = FlightHome(from: from, to: slot)
         flights.fly(id: card.id, image: flightImages.image(for: card), marks: marks, caption: caption,
                     from: from, to: slot, leavingAnnotator: true, lookFrom: .annotator(ui),
-                    lookTo: .card(ui).scaled(by: scaleAtRest(index, among: cardSizes)), on: screen,
+                    lookTo: .card(ui), on: screen,
                     covered: { [weak self] in self?.orderPanelIn() }, arrived: { [weak self] in
             guard let self else { return }
             self.flightsHome[card.id] = nil
@@ -957,36 +956,9 @@ final class ThumbnailController {
         })
     }
 
-    /// A lone thumbnail that comes home with no notice to show, and nothing else in the corner, is
-    /// done: it leaves at once rather than waiting out its time there. `copied` is the notice it is
-    /// about to take.
-    private func leavesAtOnce(_ card: Card, copied: Bool) -> Bool {
-        keys.leavesOnItsOwn && !copied && !showsNotice(card) && model.isAlone(card.id)
-    }
-
-    private func showsNotice(_ card: Card) -> Bool { model.notices.notice(on: card.shot.key) != nil }
-
-    /// The image flies from the editor into the corner and on off the screen's edge: the offscreen
-    /// slot a lone thumbnail slides in from, which is also where `annotate` flies a card from when
-    /// nothing is on screen.
-    private func flyAway(_ card: Card) {
-        // Esc during the flight out: the card has not left the panel yet (see `.show`).
-        if model.cards.contains(where: { $0.id == card.id }) { takeOutOfPanel(card) }
-        model.dropEndedPins(on: card.shot.key)
-        areaReader.read(on: screen, layout: layout)
-        let slot = layout.offscreen(layout.loneCardFrame(size: card.size, area: area))
-        leavingAlone = card
-        flights.fly(id: card.id, image: flightImages.image(for: card), marks: homeFlightMarks(for: card), caption: annotatorTitle(card.shot.key),
-                    from: annotationFrame, to: slot, leavingAnnotator: true, lookFrom: .annotator(ui), lookTo: .card(ui), on: screen, arrived: { [weak self] in
-            self?.flights.end(id: card.id)
-            if self?.leavingAlone?.id == card.id { self?.leavingAlone = nil }
-            card.marks?.clear()   // the card is gone for good, as `removeCards` would have it
-        })
-    }
-
     /// A lone thumbnail alone in the corner has nothing to keep open behind the annotator; cards that
     /// join meanwhile stay. Its marks stay with it, for the flight home.
-    private func takeOutOfPanel(_ card: Card) {
+    func takeOutOfPanel(_ card: Card) {
         model.cards.removeAll { $0.id == card.id }
         model.outCards.remove(card.id)
         if model.cards.isEmpty { visible = false; panel.orderOut(nil); peels.stackGone() } else { relayout() }
@@ -1021,7 +993,7 @@ final class ThumbnailController {
 
     /// The flight from the annotator back to `card` carries the drawing the editor parked, a flight
     /// turned around in mid-air included; the flight's own, or the card's, when the editor had none.
-    private func homeFlightMarks(for card: Card) -> MarkLayers? {
+    func homeFlightMarks(for card: Card) -> MarkLayers? {
         let key = card.shot.key
         let editor = [parkedMarks, annotatorMarks()].compactMap { $0 }.first { $0.drawing?.key == key.path }
         parkedMarks = nil
@@ -1043,15 +1015,9 @@ final class ThumbnailController {
         return cardFrame(index)
     }
 
-    /// How large `card` is drawn now, the hover's own growth left out.
-    func drawnScale(of card: Card) -> CGFloat {
-        guard !CardState(of: card, in: model).isRaised, let index = model.slots.firstIndex(where: { $0.id == card.id }) else { return 1 }
-        return scaleAtRest(index, among: slotSizes)
-    }
-
     private func cardFrame(_ index: Int) -> NSRect {
         layout.cardFrame(index: index, cards: cardSizes, panelFrame: panel.frame,
-                         scroll: model.scroll, safeBottom: area.safeBottom).scaled(by: scaleAtRest(index, among: cardSizes))
+                         scroll: model.scroll, safeBottom: area.safeBottom)
     }
 
     // MARK: Scrolling
@@ -1176,7 +1142,7 @@ final class ThumbnailController {
         peels.drop(keepsLoose: true)
         withTransaction(still) {
             // One in the air to a card that lands in place turns to it, and one off the screen's edge flies on.
-            flights.endAll(except: kept.union(cards.map(\.id)).union(leavingAlone.map { [$0.id] } ?? []))
+            flights.endAll(except: kept.union(cards.map(\.id)).union(leaving.map { [$0.card.id] } ?? []))
             model.dropGaps()
             model.arrivals = nil
             model.entering = nil
