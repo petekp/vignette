@@ -112,7 +112,7 @@ extension PinTeardrop {
 @MainActor
 final class PinLayer {
     let root = CALayer()
-    private let rim = CAShapeLayer()
+    let rim = CAShapeLayer()
     private let fill = CAGradientLayer()
     private let fillShape = CAShapeLayer()
     /// What it wears, a number or an agent's logo.

@@ -1,7 +1,7 @@
 import QuartzCore
 
 /// The flat markers that the editor shows joined with others. In a flight they move into the joined marker's outline while
-/// they still hide it, so no edge of it shows through them. Their numbers go on the way, before the joined label shows.
+/// they still hide it, so no edge of it shows through them. Their numbers and outlines go on the way, before the joined label shows.
 extension MarkLayers {
     /// A flat marker that stands for other pins than the glass over its place does.
     struct Joining {
@@ -32,6 +32,7 @@ extension MarkLayers {
         for marker in joining {
             marker.flat.shift = .zero
             marker.flat.showNumber(1)
+            marker.flat.rim.opacity = 1
         }
         joining = flatMarkers.compactMap { pins, flat in
             let joining = Joining(flat: flat, after: change(of: pins, in: placement), before: change(of: pins, in: before))
@@ -49,14 +50,15 @@ extension MarkLayers {
     func join(share: CGFloat, size: CGFloat) {
         let joined = Self.joined(share), before = glassLeaving?.share.value ?? 0
         for marker in joining {
-            var shift = CGVector.zero, number: CGFloat = 1
+            var shift = CGVector.zero, own: CGFloat = 1
             for (change, part) in [(marker.after, 1 - before), (marker.before, before)] where part > 0 && !change.isNone {
                 let way = marker.flat.way(to: change, size: size)
                 shift = CGVector(dx: shift.dx + way.dx * joined * part, dy: shift.dy + way.dy * joined * part)
-                number -= joined * part
+                own -= joined * part
             }
             marker.flat.shift = shift
-            marker.flat.showNumber(number)
+            marker.flat.showNumber(own)
+            marker.flat.rim.opacity = Float(own)
         }
     }
 }

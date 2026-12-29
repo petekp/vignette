@@ -74,7 +74,7 @@
   `PinGelPieces+Markers.swift`): drawing it again at each step took longer than a frame with 70 markers. Outlines and handles keep the
   editor's width meanwhile. At the editor's size the pieces must look just as the editor draws them, so each marker's glass bends those
   before it, though it does not draw them.
-  Flat pins that the editor shows joined move into the joined marker's outline while they still hide it, and their numbers go
+  Flat pins that the editor shows joined move into the joined marker's outline while they still hide it, and their numbers and outlines go
   before its label shows (`MarkLayers+Joining.swift`). In their own places its edge would show through them as a hard line, with two sets of numbers.
   Then the flat pins fade out quickly (`MarkLayers.flatOpacity`), since their outlines run through that label.
   The fade is tied to the flight's progress, so a flight that turns round fades back. Laying the glass out takes longer than a
