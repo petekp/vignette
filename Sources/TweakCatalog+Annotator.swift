@@ -31,6 +31,9 @@ extension TweakCatalog {
                 .number("agentTitleGap", "Gap to image", \.agentTitleGap, 0...40, unit: "pt", safe: 0...1000),
                 .number("agentTitleMinWidth", "Narrowest wrap", \.agentTitleMinWidth, 0...600, step: 10, unit: "pt", safe: 0...10_000),
                 .number("agentTitleFade", "Fade", \.agentTitleFade, 0...1, step: 0.05, unit: "s", safe: 0...60),
+                .number("sentLineGap", "Sender to sent line", \.sentLineGap, 0...100, unit: "pt", safe: 0...1000),
+                .number("sentLineMinWidth", "Narrowest sent line", \.sentLineMinWidth, 100...600, step: 10, unit: "pt", safe: 1...10_000),
+                .number("sentLineRowGap", "Sent line's own row gap", \.sentLineRowGap, 0...24, step: 0.5, unit: "pt", safe: 0...200),
             ]),
         ]),
     ]

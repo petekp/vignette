@@ -150,7 +150,7 @@ Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `refit()` (from S
 | absent | `place` | absent | frame set; panel not shown |
 | any | `place` | — | generation +1, `position(slide: true)` (cancels a pending `hide` or orderOut) |
 | any | `show` | up (`shown = true` a turn later) | generation +1; panel ordered front |
-| up | `hideSoon` alone | fading, next turn | `hide()` runs if the generation is unchanged |
+| up | `hideSoon` alone | fading, two commits later | `hide()` runs if the generation is unchanged |
 | up | `hideSoon` then `place` in the same turn | up | `place` bumps the generation, so `hide` never runs (a swap) |
 | fading | `place` | fading; `shown` stays false | cancels the orderOut; content stays hidden until `show()` |
 | fading | `show` | up | cancels the orderOut |
@@ -182,6 +182,7 @@ Decides whether the bar's panel or the editor has the keys. Only a press on the 
 | any | `didResignKey` | `keyed = false`, `tookKeysOnOpen = false`, `caretOnFocus = nil`; `focus = nil` if it was `.message` | `makeFirstResponder(nil)` |
 | any | `begin` | `imageNumber += 1`, `focus = nil`, `tookKeysOnOpen = false`, `typedAt = false`, `toolLetter` reset | `keyed` and `panel.isKeyWindow` untouched; `message` stays as `restore` set it when the image opened |
 | any | `restore(message:)` (`AnnotationController.open`) | `message` and `messageOnOpen` set to the words stored for the image, or "" | the controller's `storedWords` set, so they are not written back |
+| any | the words were sent (`AnnotationController.sendArrived`) | `messageLeaves` for the fade, then `restore(message: "")` | words edited during the fade stay |
 | bar shown, a field on it | a pick in the target's menu or after an `@` (`typeInMessage`, `AnnotatorToolbar+Focus.swift`) | `tookKeysOnOpen = false` (`Model.pick`); `focus = .message` | the controller's `editorUntouched = false` first; the panel takes the keys |
 | panel not key | `typeOnOpen` (`AnnotatorToolbar+Focus.swift`, from `offerTyping`) | `focus = .message`, `tookKeysOnOpen = true` if the panel became key, else `focus = nil` | false when it did not: logs, and `editorUntouched` stays, so a later offer tries again |
 | panel already key | `typeOnOpen` | — | refused |

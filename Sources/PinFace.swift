@@ -22,7 +22,7 @@ enum PinMaker: Hashable, Sendable {
 /// What a teardrop wears on screen, in the editor, on a card, in flight and in the pins' menus. Copy,
 /// Send and Stitch draw a number on every pin, so a picture's pins match the "Pin 3:" in the words
 /// beside it.
-enum PinFace: Equatable {
+enum PinFace: Hashable {
     case number
     /// The agent's logo (`Agent.logoURL(for:)`), or `Agent.fallbackSymbol`, in the words' colour.
     case logo(String)

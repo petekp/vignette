@@ -114,11 +114,57 @@ final class SentRecordTests: XCTestCase {
         XCTAssertNil(Agent.sent(of: renamed))
     }
 
-    private func send(_ url: URL, through requests: ScreenshotRequests, to destination: AgentDestination, titled title: String) async throws {
+    func testAPictureSaysWhatItsSessionsHaveAndItsFieldLetsGoOfThoseWordsOnce() async throws {
+        let connection = AnsweringConnection()
+        let requests = ScreenshotRequests(root: root, connections: [.claude: connection])
+        let url = try card(), key = url.screenshotKey
+        XCTAssertFalse(requests.hasSent(key))
+        connection.outcome = .uncertain(detail: "", reason: "uncertain")
+        try await send(url, through: requests, to: destination, titled: "Ledger", message: "the box scrolls", typed: "the box\nscrolls")
+        XCTAssertEqual(requests.sentMessages(of: key), [])
+        XCTAssertFalse(requests.settleField(of: key, holding: "the box\nscrolls"), "it may not have arrived")
+
+        connection.outcome = .accepted(detail: "")
+        var arrived: [String?] = []
+        requests.callbacks.arrived = { arrived.append($0.message) }
+        try await send(url, through: requests, to: destination, titled: "Ledger", message: "the box scrolls", typed: "the box\nscrolls")
+        XCTAssertEqual(arrived, ["the box scrolls"])
+        XCTAssertTrue(requests.hasSent(key))
+        let sent = try XCTUnwrap(requests.sentMessages(of: key).first)
+        XCTAssertEqual([sent.title, sent.words, sent.typed], ["Ledger", "the box scrolls", "the box\nscrolls"])
+        XCTAssertFalse(sent.replied)
+        XCTAssertTrue(requests.settleField(of: key, holding: "the box\nscrolls"))
+        XCTAssertFalse(requests.settleField(of: key, holding: "the box\nscrolls"), "words put back are a new message")
+        requests.keepSettledFields()
+
+        let relaunched = ScreenshotRequests(root: root, connections: [.claude: connection])
+        relaunched.load()
+        XCTAssertFalse(relaunched.settleField(of: key, holding: "the box\nscrolls"))
+        try await send(url, through: relaunched, to: destination, titled: "Ledger", message: "and the footer")
+        XCTAssertEqual(relaunched.sentMessages(of: key).map(\.words), ["and the footer", "the box scrolls"])
+        XCTAssertFalse(relaunched.settleField(of: key, holding: "and the footer too"), "the words were changed since the send")
+
+        _ = try relaunched.send(png: png(), source: key, to: destination, message: "taken back", grace: 60, cardTitle: "Ledger")
+        XCTAssertFalse(relaunched.settleField(of: key, holding: "taken back"))
+        XCTAssertEqual(relaunched.unsend(file: key).count, 1)
+        XCTAssertFalse(relaunched.settleField(of: key, holding: "taken back"))
+        XCTAssertEqual(relaunched.sentMessages(of: key).map(\.words), ["and the footer", "the box scrolls"])
+
+        let emptied = ScreenshotRequests(root: base.appendingPathComponent("other"), connections: [:])
+        let remembered = try XCTUnwrap(emptied.sentMessages(of: key).first)
+        XCTAssertEqual(remembered.title, "Ledger")
+        XCTAssertNil(remembered.words)
+        XCTAssertFalse(emptied.settleField(of: key, holding: "and the footer"))
+        Agent.record(agent: "claude", origin: nil, on: url)
+        XCTAssertEqual(relaunched.sentMessages(of: key), [])
+    }
+
+    private func send(_ url: URL, through requests: ScreenshotRequests, to destination: AgentDestination, titled title: String,
+                      message: String? = nil, typed: String? = nil) async throws {
         let answered = expectation(description: "the client answered")
         var id = ""
         requests.callbacks.delivered = { record, _ in if record.id == id { answered.fulfill() } }
-        id = try requests.send(png: png(), source: url.screenshotKey, to: destination, cardTitle: title).id
+        id = try requests.send(.drawing(png: png()), source: url.screenshotKey, to: destination, message: message, cardTitle: title, typed: typed).id
         await fulfillment(of: [answered], timeout: 3)
     }
 

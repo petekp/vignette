@@ -1,12 +1,14 @@
 import AppKit
 
-/// A pin's teardrop body in gel, as the editor draws it, over the whole of this view: a box with every corner
-/// `radius` round but the one `sharp` names, tinted `tint`. A hover card draws its pin's
+/// A pin's teardrop body in glass, as the editor draws it, over the whole of this view. A hover card draws its pin's
 /// teardrop with it while the editor leaves its own out.
 @MainActor
 final class PinGelBody: NSView {
     private let gel = PinGel(scale: 2, name: "hover card body")
-    private var wearing: (tint: PinGel.Tint, radius: CGFloat, sharp: PinGel.Corner?)?
+    private var wearing: PinGel.Shape?
+    /// What the glass bends, from this view's corner, and the shapes that lie between.
+    typealias Behind = (picture: PinBackdrop.Behind, shapes: [PinGel.Shape])
+    private var behind: Behind?
 
     override var isFlipped: Bool { true }
 
@@ -26,10 +28,10 @@ final class PinGelBody: NSView {
         didSet { if !isHidden, oldValue { place() } }
     }
 
-    /// Draws the body over `frame`, in the superview's coordinates, once for a change of look and frame together.
-    func wear(_ tint: PinGel.Tint, radius: CGFloat, sharp: PinGel.Corner?, frame: CGRect) {
-        let changed = wearing.map({ $0.tint != tint || $0.radius != radius || $0.sharp != sharp }) ?? true
-        wearing = (tint, radius, sharp)
+    /// Draws `glass` over `frame`, in the superview's coordinates, once for a change of look and frame together.
+    func wear(_ glass: PinGel.Shape, frame: CGRect, behind: Behind?) {
+        let changed = wearing != glass || behind != nil || self.behind != nil
+        (wearing, self.behind) = (glass, behind)
         let resized = frame.size != self.frame.size
         self.frame = frame
         if changed, !resized { place() }
@@ -52,9 +54,9 @@ final class PinGelBody: NSView {
     }
 
     private func place() {
-        guard let wearing, !isHidden, bounds.width > 0, bounds.height > 0 else { return }
-        let radius = min(wearing.radius, bounds.width / 2, bounds.height / 2)
-        gel.show([PinGel.Shape(rect: bounds, radius: radius, sharp: wearing.sharp, sharpRadius: PinGel.Shape.tip(of: radius), tint: wearing.tint)],
-                 drifting: false, moving: true)
+        guard var glass = wearing, !isHidden, bounds.width > 0, bounds.height > 0 else { return }
+        glass.rect = bounds
+        gel.behind = behind?.picture
+        gel.show((behind?.shapes ?? []) + [glass], moving: true)
     }
 }

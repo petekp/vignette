@@ -16,6 +16,7 @@ final class PeelSurface {
     private let hosting: NSView
     private var screen = CGRect.zero
     private var scale: CGFloat = 1
+    private var screenRate = 60
     /// The part of the screen the layer covers, from the screen's top left, y down.
     private(set) var area = CGRect.zero
     /// The refresh the last frame was drawn for.
@@ -60,13 +61,14 @@ final class PeelSurface {
     func orderIn(over stack: NSWindow, on screen: NSScreen) {
         self.screen = screen.frame
         scale = screen.backingScaleFactor
+        screenRate = screen.maximumFramesPerSecond
         player.metal.contentsScale = scale
         if panel.frame != screen.frame { panel.setFrame(screen.frame, display: false) }
         if stack.isVisible { panel.order(.above, relativeTo: stack.windowNumber) }
     }
 
     /// Counts the frames from here on their own, unless sheets are still in the air.
-    func newRun() { if frames.isOver { frames = PeelFrames() } }
+    func newRun() { if frames.isOver { frames = PeelFrames(screenRate: screenRate) } }
 
     func orderOut() { panel.orderOut(nil) }
 
@@ -109,13 +111,7 @@ final class PeelSurface {
         if !frame.changes.isEmpty { hosting.layoutSubtreeIfNeeded() }
         CATransaction.commit()
         // The next frame goes to the screen without the main thread, so this one has to have left it.
-        onceSent { [player] in player.handedOver(frame, shown: isShown) }
-    }
-
-    /// Runs `body` once Core Animation has sent what this turn of the main thread changed, as its run loop goes to sleep.
-    private func onceSent(_ body: @escaping () -> Void) {
-        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity([.beforeWaiting, .exit]).rawValue, false, .max) { _, _ in body() }
-        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        AfterCommit.atOnce { [player] in player.handedOver(frame, shown: isShown) }
     }
 
     /// The last sheet is gone: nothing is drawn.

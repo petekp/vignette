@@ -17,6 +17,10 @@ final class LivePinLayer {
     private var scale: CGFloat
     private var pin: LivePin?
     private var shown: EditorPins.Shown?
+    /// How far its light has gone out, as that of a pin whose ask failed does.
+    private var out: Tween?
+    private var isOut = false
+    private static let renumberFade: CFTimeInterval = 0.18
 
     /// `blooms` grows the teardrop out of its tip as it first shows. A pin that moved here from another
     /// surface does not grow again. A pin on a `page` never reads the screen.
@@ -39,7 +43,7 @@ final class LivePinLayer {
 
     /// Shows `pin` in `look`, or as it last looked.
     func show(_ pin: LivePin, id: Mark.ID, in look: CommentPinLook? = nil, markStyle: MarkStyle) {
-        let new = self.pin == nil
+        let new = self.pin == nil, isRenumbered = self.pin.map { $0.number != pin.number } ?? false
         self.pin = pin
         if let look {
             self.look = look
@@ -47,9 +51,10 @@ final class LivePinLayer {
         }
         if new { pins.backdrop = screenBehind() }
         let outlined = pin.area == nil ? [] : [Pin(id: id, number: pin.number, place: pin.place, comments: [])]
-        shown = EditorPins.Shown(placement: pin.placement(id: id, markStyle.pin), outlined: outlined, drifting: [], selected: [], handles: nil,
-                                 markStyle: markStyle, transform: .identity, size: size)
+        shown = EditorPins.Shown(placement: pin.placement(id: id, markStyle.pin), outlined: outlined, selected: [], handles: [],
+                                 markStyle: markStyle, transform: .identity, size: size, out: out?.value ?? 0)
         if let shown { pins.show(shown) }
+        if isRenumbered { pins.fadeFace(of: id, over: Self.renumberFade * Settings.shared.fadeScale) }
         faded.opacity = Float(self.look.opacity)
     }
 
@@ -57,6 +62,20 @@ final class LivePinLayer {
     func think(_ on: Bool, fade: CFTimeInterval) {
         guard on || pins.light != nil else { return }
         pins.lit().run(on, fade: fade)
+    }
+
+    /// Puts the pin's own light out, or back, over `fade` seconds.
+    func goOut(_ isOut: Bool, fade: CFTimeInterval) {
+        guard isOut != self.isOut else { return }
+        self.isOut = isOut
+        let out = out ?? Tween(initial: 0, ticks: .inkClock) { [weak self] in
+            guard let self, var shown else { return }
+            shown.out = $0
+            self.shown = shown
+            pins.show(shown)
+        }
+        self.out = out
+        out.animate(to: isOut ? 1 : 0, duration: fade)
     }
 
     /// The tint its teardrop is drawn in.

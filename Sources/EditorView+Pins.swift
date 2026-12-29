@@ -38,6 +38,8 @@ final class EditorPinUI: NSObject {
     var cardClick: CGRect?
     /// A drag runs with the popover open: a resize of its pin's area, which took the keys from its field.
     var resizingOpenPin = false
+    /// What the pins showed as the editor parked. They keep their outlines and their places in front until its window is hidden.
+    var atPark: EditorPins.Shown?
     /// The menu of pins a cluster or the Comment tool opened, from its asking until it closes.
     var list: NSMenu?
     let listActions = PinListActions()
@@ -89,18 +91,22 @@ extension EditorView {
                 showPins()
             }
         }
-        let placement = core.pinPlacement
+        pinUI.atPark = core.isOpen ? nil : pinUI.atPark ?? pinUI.pins.shown
+        let atPark = pinUI.atPark
+        // A parked core no longer hears the zoom, which springs back to fit before the window is hidden.
+        let placement = atPark.map { core.pinPlacement(apart: $0.placement.front, side: core.markStyle.pin.side / zoom) } ?? core.pinPlacement
         let carded = hoverCardPin(placement)
         let cardedPins: Set<Pin.ID> = carded.map { [$0] } ?? []
         // The card's panel takes the pointer from the editor, so the core no longer sees its pin hovered.
-        let outlined = core.outlinedPins.union(cardedPins)
+        let outlined = core.outlinedPins.union(cardedPins).union(atPark?.outlined.map(\.id) ?? [])
         // A card covers its teardrop until it has shrunk back into it, after the pointer left, so the teardrop's
         // selection ring would show at the card's corner.
         let covered = Set(pinUI.coveringCards.values)
         let ringed = core.selection.subtracting(cardedPins).subtracting(covered)
         pinUI.pins.show(EditorPins.Shown(placement: placement, outlined: core.drawing.pins.filter { outlined.contains($0.id) },
-                                         drifting: core.activePins, selected: ringed, handles: core.areaPinCorners, markStyle: core.markStyle,
-                                         transform: toView, covered: covered, offer: core.commentOffer))
+                                         selected: ringed, handles: core.areaPinCorners.map { [$0] } ?? [], markStyle: core.markStyle,
+                                         transform: toView, covered: covered, offer: core.commentOffer ?? atPark?.offer, raised: outlined, held: core.heldPins),
+                        over: marksUnderPins)
         showOfferToolTip(core.commentOffer)
         followOpenPin(placement)
         let resizing = core.composer != nil && core.gesture != nil
@@ -114,6 +120,26 @@ extension EditorView {
             pinUI.count = count
             pinUI.onCount?(count)
         }
+    }
+
+    /// Gives the pins the screenshot, which their edges follow and their glass bends.
+    func showBehindPins(_ image: CGImage?, of drawing: Drawing) {
+        picture.marks.glass = pinUI.pins
+        pinUI.pins.backdrop = Thumbnailer.luminance(under: drawing, in: image)
+        pinUI.pins.behind.show(image, pixels: drawing.pixels.bounds.size)
+    }
+
+    /// Gives the pins a larger decode of the screenshot they have.
+    func showBehindPins(sharper image: CGImage) {
+        pinUI.pins.backdrop = Thumbnailer.luminance(under: core.drawing, in: image)
+        pinUI.pins.behind.show(image, pixels: core.drawing.pixels.bounds.size, sharper: true)
+    }
+
+    /// The marks but the pins, without a text being typed, which its field shows.
+    private var marksUnderPins: PinBackdrop.Marks {
+        let drawing = core.drawing, geometry = core.geometry, typing = core.typing?.id
+        return PinBackdrop.Marks(marks: drawing.marks.filter { $0.id != typing }, pixels: drawing.pixels, pointScale: drawing.pointScale,
+                                 style: core.style, markStyle: core.markStyle, extent: geometry.extent(of:))
     }
 
     /// `EditorPinUI.roomBesideStack` in the view.

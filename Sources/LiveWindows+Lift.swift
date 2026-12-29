@@ -6,10 +6,12 @@ extension LiveWindows {
         enum Cause: Equatable {
             /// Its app came forward, and raises its windows over every other app's.
             case activating
-            /// Its app, already frontmost, is getting the keys back from Vignette (`FocusReturn`).
-            /// macOS says nothing of it, and Dia brings its window to the front about 20 ms later,
-            /// over the overlay.
+            /// Its app, already frontmost, is getting the keys back from Vignette (`FocusReturn`). macOS says
+            /// nothing of it, and Dia brings its window to the front about 20 ms later, over the overlay.
             case keysBack
+            /// No window covers its marks or the popovers hung from them. macOS brings a window forward at every press
+            /// on it, over an overlay at its own level, which would be missing until the next tick.
+            case clear
             /// Its marks show over live ink's veil. `coveredBy`: the windows over its marks as it rose.
             case overVeil(coveredBy: Set<CGWindowID>)
         }
@@ -26,14 +28,53 @@ extension LiveWindows {
         /// Whether the overlay goes back down, just above its window: once no other app's window
         /// overlaps it from above, after its app came forward; as soon as one does, while its app
         /// takes the keys back; and after `limit` either way. Over the veil it stays until the veil is gone
-        /// (`sinkFromVeil`), or a window that was not over its marks as it rose is (`marksCoveredBy`).
+        /// (`sinkFromVeil`), or a window that was not over its marks as it rose is (`marksCoveredBy`). Clear, it
+        /// stays until a window covers any of it.
         func ends(coveredByAnotherApp covered: Bool, marksCoveredBy windows: Set<CGWindowID>, at now: CFTimeInterval) -> Bool {
             switch cause {
             case .activating: !covered || now - since > Self.limit
             case .keysBack: covered || now - since > Self.limit
+            case .clear: !windows.isEmpty
             case .overVeil(let before): !windows.isSubset(of: before)
             }
         }
+    }
+
+    // MARK: Clear of other windows
+
+    /// Floats the overlay while nothing covers its window. A window dragged over it would pass under its marks for a
+    /// frame, so not while the button is down.
+    func floatIfClear(_ window: Tracked, now: CFTimeInterval) {
+        guard window.host == nil, window.lift == nil, !buttonDown, now >= floatsFrom else { return }
+        let above = WindowList.ids(above: window.id)
+        guard Self.windows(WindowList.describe(above), covering: window.reach).isEmpty else { return }
+        // Its marks stay behind a popover that hangs over them from a window in front.
+        let inFront = Set(windows.values.filter { $0.lift != nil && above.contains($0.id) }.map { CGWindowID($0.overlay.windowNumber) })
+        lift([window], .clear, behind: above.last(where: inFront.contains))
+    }
+
+    /// Other windows are about to come forward: the clear overlays they may cover go back above their windows first.
+    func sinkClear(where test: (Tracked) -> Bool) {
+        let sinking = windows.values.filter { $0.lift?.cause == .clear && test($0) }
+        guard !sinking.isEmpty else { return }
+        floatsFrom = CACurrentMediaTime() + Lift.limit
+        sinking.forEach(lower)
+    }
+
+    /// A key in an app may open a window of its own, such as a suggestion list or a sheet, which comes up over its
+    /// window and has to be over the marks too.
+    func keyPressed(in pid: pid_t?) {
+        guard windows.values.contains(where: { $0.pid == pid && $0.host == nil }) else { return }
+        sinkClear { $0.pid == pid }
+        floatsFrom = CACurrentMediaTime() + Lift.limit
+    }
+
+    /// A press brings the window under the pointer forward.
+    func pressed(at point: NSPoint) {
+        guard windows.values.contains(where: { $0.lift?.cause == .clear }) else { return }
+        let pressed = CGWindowID(NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0))
+        let entry = WindowList.describe([pressed])
+        sinkClear { $0.id != pressed && !Self.windows(entry, covering: $0.reach).isEmpty }
     }
 
     // MARK: Over the veil
@@ -72,13 +113,19 @@ extension LiveWindows {
         windows.values.filter(\.isOverVeil).forEach(sink)
     }
 
-    /// Ordering an overlay whose window is away would bring it onto the screen, so that one only gets its level back.
-    func sink(_ window: Tracked) {
-        // Read before the level drops: until it is ordered, the overlay may be behind its window.
+    /// Ends the lift. Ordering an overlay whose window is away would bring it onto the Space the person is on, so that
+    /// one only gets its level back.
+    func lower(_ window: Tracked) {
+        // Read now, since `onScreen` is as old as the last tick, and before the level drops: until it is ordered, the
+        // overlay may be behind its window.
         let isOnScreen = WindowList.describe([window.id]).first?[kCGWindowIsOnscreen as String] as? Bool == true
         window.lift = nil
         window.overlay.level = window.host?.level ?? .normal
         if isOnScreen { orderAbove(window) }
+    }
+
+    func sink(_ window: Tracked) {
+        lower(window)
         Log.write("[live-ink] window=\(window.id) back from over the veil")
     }
 
@@ -101,7 +148,7 @@ extension LiveWindows {
             guard info[kCGWindowLayer as String] as? Int == 0, let id = info[kCGWindowNumber as String] as? CGWindowID,
                   info[kCGWindowOwnerPID as String] as? pid_t != own || ownTitled.contains(id),
                   (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-                  let frame = WindowList.bounds(info), frame.width > 60, frame.height > 60,
+                  let frame = WindowList.bounds(info), WindowList.canCover(frame),
                   extents.contains(where: frame.intersects) else { return nil }
             return id
         })
@@ -111,6 +158,11 @@ extension LiveWindows {
 extension LiveWindows.Tracked {
     var isOverVeil: Bool {
         if case .overVeil = lift?.cause { true } else { false }
+    }
+
+    /// The overlay and the popovers hung from it, in global top-left points.
+    var reach: [CGRect] {
+        ([overlay] + (overlay.childWindows ?? [])).map { StateReport.flipped($0.frame) }
     }
 
     /// Where its marks that show are drawn, in global top-left points.

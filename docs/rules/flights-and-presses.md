@@ -66,10 +66,38 @@
   whatever the zoom was: `hide` springs the level back to 1 first and comes down once that has
   arrived (`AnnotationController.fitBeforeHide`). A flight's pins change size with it, from the
   card's to the editor's, on the flight's own frames (`MarkLayers.PinGrowth`),
-  so they meet the editor's at the hand-over and need no animation of their own. Their bodies turn
-  from flat to gel on the same frames (`MarkLayers+Gel.swift`), so they meet the editor's gel too.
-  A flight can start before its picture is decoded. Its pins then fly with the light edge, and when the picture
-  arrives they turn to the edge it gives them over the rest of the flight (`MarkLayers.EdgeTurn`).
+  so they meet the editor's at the hand-over and need no animation of their own. On the same frames one picture of
+  them fades into another (`MarkLayers+Glass.swift`): below, the editor's own (`EditorPins`), with its glass, its rings, outlines
+  and handles, and the selected pins in front; above, the card's flat pins in the card's order and clusters, as one layer.
+  Where the pins change size against the picture, as with one fitted to the editor, each marker's glass is drawn once at the
+  editor's size, in a piece of its own, and only scaled about its tip at each step (`EditorPins.scalesMarkers`,
+  `PinGelPieces+Markers.swift`): drawing it again at each step took longer than a frame with 70 markers. Outlines and handles keep the
+  editor's width meanwhile. At the editor's size the pieces must look just as the editor draws them, so each marker's glass bends those
+  before it, though it does not draw them.
+  Flat pins that the editor shows joined move into the joined marker's outline while they still hide it, and their numbers and outlines go
+  before its label shows (`MarkLayers+Joining.swift`). In their own places its edge would show through them as a hard line, with two sets of numbers.
+  Then the flat pins fade out quickly (`MarkLayers.flatOpacity`), so the label is soon clear. On the way
+  back the glass is all but gone before they part (`MarkLayers.glassOpacity`), or the joined marker's edge would stay bare beside them.
+  The fade is tied to the flight's progress, so a flight that turns round fades back. Laying the glass out takes longer than a
+  frame, so a flight from a card does it hidden, before it moves (`MarkLayers.showGlass`). Its pins take the outlines the card
+  or the editor worked out while it rested (`PinPaths`), and the first card that shows a pin has the glass's pipelines built in the
+  background: after an update macOS compiles them again, which takes about 0.1 s. The glass goes on from the edges and
+  heights the pins last had on screen (`EditorPins.goOn`). A flight can start before its picture is decoded. Its glass then has the
+  light edge, and fades to the edge the picture gives it. The editor goes on with that fade when the flight lands
+  (`EditorPins.takeEdges`). A parked editor keeps its pins' outlines, their places in front, their size on screen and a new box's comment offer
+  (`EditorPinUI.atPark`), since parking closes the open pin and the core then no longer hears the zoom.
+  A flight turned round into an editor with nothing selected fades out the glass it had over its new one (`MarkLayers.glassLeaving`).
+  `MarksView` swaps one flight's marks for the next with Core Animation's actions off, and a layer of marks takes its sublayers in
+  and out without one (`MarkLayers.init`). Otherwise the default transition fades the old marks out in their old places while the picture moves on.
+
+  A flight takes two commits to start: one shows it at rest where it begins, and the next, in a turn of its own, starts
+  it moving (`AfterCommit`). On the way home the toolbar leaves in the third. `DispatchQueue.main.async` would put all
+  three in one commit, which took 18 ms on an M2 Mac before anything moved (2026-12-29). Work the first frame does not
+  need goes in a later turn. The keys are an exception: they go back in the first, before anything moves. Letters typed
+  until the other app has them are lost, and handing them over in a later turn, or from a background thread, lost more
+  (macOS 27.3, 2026-12-29). With motion at 0 `AfterCommit.inTurn` does not wait for a commit. The picture still stayed on
+  screen after the backdrop was gone in 14 of 40 closes filmed with Reduce Motion (macOS 27.3, 2026-12-29). The agent's
+  title is drawn for the flight ahead of time, as it finishes fading in (`AgentTitleView.drawAhead`).
 
   The way home is the same handover the other way round. The flight starts at the editor's frame,
   the editor's frame is hidden in the commit that starts the flight moving, and its window is ordered

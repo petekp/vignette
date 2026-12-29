@@ -60,25 +60,24 @@ extension ScreenshotWatcher {
     }
 
     /// The newest `limit` of `files` that `include` takes, newest first, plus the count of `files`.
-    /// Ties fall to the name, which carries the capture time for a screenshot. Only the files it
-    /// reaches are made keys, since making one costs about 3 µs and a folder can hold thousands.
+    /// Ties fall to the name, which carries the capture time for a screenshot. It runs on the main
+    /// thread as the stack opens and a folder can hold thousands, so it never sorts them all, and a
+    /// file is made a key, about 3 µs, only when it is newer than one of the `limit` found so far.
     static func recent(from files: [String: Date], in folder: URL, limit: Int,
                        include: (ScreenshotKey) -> Bool = { _ in true }) -> (recent: [ScreenshotKey], files: Int) {
         guard limit > 0 else { return ([], files.count) }
         func newer(_ a: (key: String, value: Date), _ b: (key: String, value: Date)) -> Bool {
             a.value != b.value ? a.value > b.value : a.key > b.key
         }
-        if limit == 1, let newest = files.max(by: { newer($1, $0) }) {
-            let key = ScreenshotKey(folder: folder, name: newest.key)
-            if include(key) { return ([key], files.count) }
-        }
-        var recent: [ScreenshotKey] = []
-        for file in files.sorted(by: newer) {
+        var recent: [(file: (key: String, value: Date), key: ScreenshotKey)] = []
+        for file in files {
+            if recent.count == limit, let oldest = recent.last, !newer(file, oldest.file) { continue }
             let key = ScreenshotKey(folder: folder, name: file.key)
             guard include(key) else { continue }
-            recent.append(key)
-            if recent.count == limit { break }
+            let place = recent.firstIndex { newer(file, $0.file) } ?? recent.endIndex
+            recent.insert((file, key), at: place)
+            if recent.count > limit { recent.removeLast() }
         }
-        return (recent, files.count)
+        return (recent.map(\.key), files.count)
     }
 }

@@ -104,7 +104,7 @@ final class UndoTimeline {
         // Agents' marks join a closed screenshot's history on top, which leaves the depths below.
         if let depth = open.file.leftAt {
             open.file.leftAt = nil
-            if open.undo < depth { rebase(open.file, by: open.undo - depth) }
+            if open.undo < depth { rebase(open.file) { $0 + open.undo - depth } }
         }
         // An image whose file left the folder as it closed went with the step that took the file.
         let before = leaving.flatMap { isInFolder($0.file) ? $0 : nil }
@@ -344,10 +344,19 @@ final class UndoTimeline {
         return nil
     }
 
-    private func rebase(_ file: TrackedFile, by offset: Int) {
+    /// The open screenshot's message went to its session, and its steps left the editor's history.
+    /// `below` answers how many of the steps under a depth are left. That is no step of the person's, so
+    /// what could be redone stays.
+    func messageStepsLeft(_ below: (Int) -> Int) {
+        guard let open else { return }
+        rebase(open.file, to: below)
+        seen = open
+    }
+
+    private func rebase(_ file: TrackedFile, to depth: (Int) -> Int) {
         func moved(_ shown: Shown?) -> Shown? {
             guard var shown, shown.file === file else { return shown }
-            shown.depth = max(0, shown.depth + offset)
+            shown.depth = max(0, depth(shown.depth))
             return shown
         }
         func moved(_ step: Step) -> Step { Step(name: step.name, action: step.action, editor: moved(step.editor), then: moved(step.then)) }

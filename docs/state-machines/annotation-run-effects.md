@@ -127,6 +127,7 @@ Decides when an image's title fades in: after the flight lands and its ink is kn
 **Late and concurrent answers**
 
 - The wait timer compares the opening id: `AnnotationController+Title.swift` (`revealTitle`).
+- The sent line reads its words 0.05 s after `shown` and compares the opening id then, at each look at its age and as its words leave the field (`AnnotationController+Sent.swift`).
 
 ### WindowRemoval (implicit)
 
@@ -134,18 +135,18 @@ Owner: `WindowRemoval.swift`. Tests: none.
 
 Takes the annotator window down after the flight home covers the frame. The live ink note's popover holds one of its own. State: `generation`, `link`, `left`, `remove`.
 
-**States**: idle, started (waiting for the next main turn), counting (display link running, `left` refreshes to go).
+**States**: idle, started (waiting for the turn after this one's commit, `AfterCommit`), counting (display link running, `left` refreshes to go).
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `start` | started | cancels first; next main turn runs `hide`, installs a display link, runs `remove` after 3 refreshes |
+| any | `start` | started | cancels first; the turn after the commit runs `hide`, installs a display link, runs `remove` after 3 refreshes |
 | started or counting | `cancel` | idle | bumps `generation`, kills the link, drops `remove` |
 
 **Invariants**
 
-- A removal cancelled before its main-queue hop runs neither `hide` nor `remove`. Checked by: the `generation` compare.
+- A removal cancelled before that turn runs neither `hide` nor `remove`. Checked by: the `generation` compare.
 
 **Late and concurrent answers**
 
@@ -161,7 +162,7 @@ Reports a click outside every window of the app. State: `monitor: Any?`. The ann
 
 Owner: `FocusReturn.swift`. Tests: none.
 
-Remembers where the focus goes back to. State: `previousApp`, `previousAppSince`, `handedBackAt`, `pressedAt`, `releaseSeenAt` and a weak `ownWindow`. `sessionStarting` records a titled key window (only if Vignette is active); another app's activation (a regular app other than System Settings) clears `ownWindow` and sets `previousApp`, unless the annotator is open and the app came forward with no sign of the person's (`TypingKeeper.cameForward`); `annotatorCloses` records an app still in front, unless Vignette is active or was taking the keys back; `restore` prefers a visible `ownWindow` and does not clear it, so it persists until another app activates. `windowPressed` sets `pressedAt`, and any other app's activation or `sessionStarting` clears it; while it is set, `restore` asks every `looksEvery` whether the button is up, waits until `comesWithin` after it first saw it up (`releaseSeenAt`), and does nothing if it was cleared meanwhile. `CornerKeys` calls `restore` on `.restoreFocus`; live ink and Vignette's own titled windows, as they close, call it too.
+Remembers where the focus goes back to. State: `previousApp`, `previousAppSince`, `handedBackAt`, `pressedAt`, `releaseSeenAt` and a weak `ownWindow`. `sessionStarting` records a titled key window (only if Vignette is active); another app's activation (a regular app other than System Settings) clears `ownWindow` and sets `previousApp`, unless the annotator is open and the app came forward with no sign of the person's (`TypingKeeper.cameForward`); `annotatorCloses` records an app that did (`cameByItself`) and is still in front, unless Vignette is active or was taking the keys back; `restore` prefers a visible `ownWindow` and does not clear it, so it persists until another app activates. `windowPressed` sets `pressedAt`, and any other app's activation or `sessionStarting` clears it; while it is set, `restore` asks every `looksEvery` whether the button is up, waits until `comesWithin` after it first saw it up (`releaseSeenAt`), and does nothing if it was cleared meanwhile. `CornerKeys` calls `restore` on `.restoreFocus`; live ink and Vignette's own titled windows, as they close, call it too.
 
 ### TypingKeeper (implicit)
 

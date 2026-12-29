@@ -7,8 +7,8 @@ struct CommentPinLook: Equatable {
     struct Light: Equatable {
         /// Where its middle is, in turns round the pin from the top.
         var turned: CGFloat
-        /// How far it has spread round the whole pin, 0 to 1.
-        var evenness: CGFloat = 0
+        /// How far it has filled the whole pin, 0 to 1.
+        var fullness: CGFloat = 0
         var brightness: CGFloat
     }
 
@@ -49,7 +49,7 @@ enum CommentFinish: String, CaseIterable, Identifiable {
     /// What it does with Reduce Motion.
     var stillSummary: String {
         switch self {
-        case .foldBack: "With Reduce Motion, the whole pin brightens and holds, then the pin fades."
+        case .foldBack: "With Reduce Motion, the whole pin fills with light and holds, then the pin fades."
         case .greenCheck: "With Reduce Motion, the pin fades, as it does in setup and the demo today."
         }
     }
@@ -90,9 +90,7 @@ enum CommentFinish: String, CaseIterable, Identifiable {
         running.turned = (running.turned + CGFloat(time / LiveMarksLayer.thinkingPeriod)).truncatingRemainder(dividingBy: 1)
         switch self {
         case .foldBack:
-            let spread = Self.sprung(time, over: Self.spreading)
-            running.evenness += (1 - running.evenness) * spread
-            running.brightness += (1 - running.brightness) * spread
+            running.fullness += (1 - running.fullness) * Self.faded(time, over: Self.spreading)
             look.size = Self.folded(time - Self.brightHold, over: start.bloom)
             look.opacity = min(look.size / Self.fadesUnder, 1)
         case .greenCheck:
@@ -106,15 +104,15 @@ enum CommentFinish: String, CaseIterable, Identifiable {
         var look = CommentPinLook()
         let changed = Self.faded(time, over: Self.stillFadesIn)
         var light = start.light
-        light.brightness *= 1 - changed
-        look.light = light
-        look.opacity = 1 - Self.faded(time - Self.stillStaysUntil, over: Self.stillLeaving)
         switch self {
         case .foldBack:
-            look.light?.brightness = start.light.brightness + (1 - start.light.brightness) * changed
+            light.fullness += (1 - light.fullness) * changed
+            look.opacity = 1 - Self.faded(time - Self.stillStaysUntil, over: Self.stillLeaving)
         case .greenCheck:
+            light.brightness *= 1 - changed
             look.opacity = 1 - Self.faded(time, over: Self.stillLeaving)
         }
+        look.light = light
         return look
     }
 

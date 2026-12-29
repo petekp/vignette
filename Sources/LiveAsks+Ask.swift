@@ -45,4 +45,9 @@ extension LiveAsks {
 
         var isUnderWay: Bool { [.looking, .waiting, .asking].contains(phase) }
     }
+
+    /// The pins of each ask that failed, while it says why, but not those asked about again.
+    var failed: Set<Mark.ID> {
+        asks.filter { $0.phase == .failed }.reduce(into: Set()) { $0.formUnion($1.about.union($1.fresh)) }.subtracting(pulsing)
+    }
 }

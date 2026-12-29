@@ -133,8 +133,8 @@ extension TweakCatalog {
         let specs = Dictionary(sections.flatMap(\.tweaks).map { ($0.key, $0) }) { first, _ in first }
         func group(_ title: String, _ keys: [String]) -> TweakGroup { TweakGroup(title, keys.compactMap { specs[$0] }) }
         return TweakSection("Live comment", [
-            TweakGroup("Moonrise", GelKnob.allCases.map(\.tweak)),
-            group("Colour and light", ["inkGelLight"] + (scene.isDark ? [] : ["inkGelDeep"]) + ["inkGelMotion", "inkGelLightLag", "inkGelLightSway", "inkGelPointerLight", "inkGelPointerHeight"]),
+            group("Glass", ["pinLight", "pinElevation", "pinShadowSoftness", "pinShadowStrength"]),
+            group("Colour and light", ["inkGelLight"] + (scene.isDark ? [] : ["inkGelDeep"])),
             group("Thinking light", ["thinkingPinBrightness", "thinkingRimBrightness"]),
             group("Pin", ["pinSize", "pinBloomDuration", "pinBloomFrom"] + (scene.hasArea ? ["pinGelOutline"] : []) + ["pinNumberSize", "pinNumberWeight", "pinGelFaceShadow", "pinGelFaceShadowRadius"]),
             group("Glass", ["glassDark"]),

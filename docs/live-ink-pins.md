@@ -24,8 +24,12 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   this is how a click picks it. The answer's mark leaves the screen but stays the answer's
   (`LivePins.Taken`). It comes back if the pin goes before it is asked about.
 - A pin that goes unsent gives its number back (`LivePins.nextNumber`). A sent pin's number is used again only
-  once no pin is on the screen, so the numbers in an answer stay true. Past
+  once no other pin is on the screen, so the numbers in an answer stay true. Past
   `Pin.maxCount` a press beeps and places nothing.
+- An unsent pin out of sight uses no number, so the first pin placed where no other shows is 1. When it comes back and
+  another pin has its number by then, it takes the next one, and its digit fades over (`LiveInk.followPinsInSight`). The
+  pins that stayed in sight keep theirs, and a sent pin's number never changes. The number of the pin being drawn is
+  taken as the button goes down.
 - Over an open menu the pin stays above the menu, and the field waits. The menu closes once the picture
   that shows it is taken, or after `revealLimit` (0.8 s), with the chord still held. The pin then moves onto
   the window under it and the field opens (`docs/live-ink-surfaces.md`). A click on a pin, or on the field,
@@ -47,8 +51,11 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - The field's button says which it is: "Next ↩", "Send 3 ↩", or only "↩" for a lone pin.
 - The pins sent together are one ask to Claude or Codex, or one card to a session. Each pin's words go on
   its mark as it is sent (`LivePin.words`). Until then they are in `LivePins` alone.
-- A pin on a minimized window or on another Space waits. Return, ⌘Return and Esc pass over it, and it keeps
-  its words.
+- An unsent pin out of sight waits: on a minimized window, on another Space, or with nothing of it to be seen, neither its teardrop
+  nor its box, under other windows or past the screen's edge (`LiveInk.waitingPins`). Return, ⌘Return and Esc pass over it, it is in
+  no picture, and it keeps its words. One whose box shows is in sight though its teardrop does not, and so is the one the person is typing on. Which pins are covered is read from the window
+  list ten times a second, and again at Return and as a press starts (`LiveWindows.lookForCovered`). A floating panel that fills
+  the screen counts as clear.
 - Stopping an ask, with Esc or its ×, gives its pins back with their words, and the field opens on the newest
   (`LiveInk.takeBackPins`). A field up already, as when the × is clicked while typing, stays where it is
   (`LiveInk.fieldMayOpen`). Until the field opens on a pin that came back without it, the ask that goes as
@@ -86,9 +93,9 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   (`LiveWindows.translated`), and `LiveWindows.point(of:)` puts a point pin on the window under its tip. A
   mark never carries one into a drawing's file.
 - Each pin has its own `LivePinLayer` in its mark's layer, so it fades, thinks and leaves alone. The
-  teardrop and the area's outline are the editor's gel (`docs/rules/pin-gel.md`). Two pins that overlap
+  teardrop and the area's outline are the editor's glass (`docs/rules/pin-gel.md`). Two pins that overlap
   stay two teardrops: live ink makes no clusters.
-- The gel is kept in pieces (`PinGelPieces`, `docs/rules/pin-gel.md`).
+- The glass is kept in pieces (`PinGelPieces`, `docs/rules/pin-gel.md`).
 - Its edge is chosen from the screen behind it (`InkBackdrop.brightness(around:reading:)`). It is chosen as
   the pin first shows, when the screen is read again, and when its window comes to rest
   (`LiveWindows.Tracked.moved`).

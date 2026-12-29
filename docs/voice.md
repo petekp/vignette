@@ -67,7 +67,17 @@ it, and "Not sent" is the headline for a failure, not for a choice.
 
 *sender* is the name of the session that pushed the card: the agent's `from=`, else the session's Herdr tab label or its own name, as its session menu row says it without a suffix. The card says From *Agent* until Vignette has the name.
 
-The editor says the same words, From *sender*, else From *Agent*, in the line above an agent's title, with the logo before them. It never says Replied: the line names who the picture is from.
+The editor says the same words, From *sender*, else From *Agent*, in the line above an agent's title, with the logo before them. That line names who the picture is from. What was sent back is said beside it, below.
+
+### What was sent, above the picture in the editor (`SentLineView`)
+
+| Where | Words |
+| --- | --- |
+| The line | Sent to *session* · 3 min ago · 2 comments, then the message. "just now" in the first minute, and no comments when there were none |
+| The line on an agent's picture sent back to its session | Replied · 3 min ago, then the message |
+| The line, with older sends | 2 earlier |
+| An older send without a message, in the list | Sent without words. |
+| VoiceOver, on the line | Put back: *the message* |
 
 *session* is the title the send's notice showed, as above.
 

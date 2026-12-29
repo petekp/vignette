@@ -58,7 +58,8 @@ One file per screenshot, at `~/Library/Application Support/<bundle id>/drawings/
   file exists, so a deleted pin's number is never given again. A write keeps the file's `nextPin`
   when it is higher than the drawing's.
 - `message` is what was last typed in the editor's message field for the screenshot, as typed,
-  and is left out when the field is empty. The screenshot opens in the editor with it. A file can
+  and is left out when the field is empty. The screenshot opens in the editor with it. It holds only
+  words that were not sent: once a session has them, they leave the field, the file and its `history`. A file can
   hold a message and no marks or pins, and then has no drawing. A file without `message`, as every file
   written before it was kept, opens with an empty field.
 - The host writes the file atomically whenever it receives the drawing: after the 300 ms pause, at

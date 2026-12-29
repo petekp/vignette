@@ -20,7 +20,7 @@ extension SentPinsLook {
             fill.rect = CGRect(x: gap.middle.x - gap.radius, y: gap.middle.y - gap.radius, width: 2 * gap.radius, height: 2 * gap.radius)
             (fill.radius, fill.sharpRadius) = (gap.radius, gap.radius)
             fill.drop = .init(tail: .zero)
-            fill.melt = .init(neck: 2 * gap.radius + 6, lightRuns: fill.melt?.lightRuns ?? 0)
+            fill.melt = .init(neck: 2 * gap.radius + 6)
             melted.append(fill)
         } } }
     }

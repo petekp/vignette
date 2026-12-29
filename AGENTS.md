@@ -21,7 +21,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before writing words a person reads, or naming a URL id, log tag, settings key or identifier,
   read `docs/rules/words.md`: Vignette has no toasts, a label says draw and a name says annotate.
   `docs/glossary.md` is Vignette's vocabulary.
-- Before adding or changing an animation or a display link, read `docs/rules/motion.md`. Before
+- Before adding or changing an animation, a display link or how frames are counted (`FrameMeter.swift`), read `docs/rules/motion.md`. Before
   changing `project.yml`, signing or a `scripts/check-*.py`, or when a check fails, read
   `docs/rules/build-and-checks.md`.
 - Before measuring a flicker or a stutter, running or changing the end-to-end tests
@@ -56,7 +56,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `StackSlots.swift`, `ThumbnailController+Peel.swift`, `ThumbnailController+Lifts.swift`), or how
   `CardView.swift` draws a card at rest, read `docs/rules/peel.md`.
 - Before changing a flight, a press or an animation (`TransitionLayer*.swift`, `Flight*.swift`,
-  `OutsideClick.swift`, `Anim.swift`, `Tween.swift`, `Motion.swift`, `WindowRemoval.swift`,
+  `OutsideClick.swift`, `AfterCommit.swift`, `Anim.swift`, `Tween.swift`, `Motion.swift`, `WindowRemoval.swift`,
   `Config.matte`), read `docs/rules/flights-and-presses.md`, and
   `docs/rules/stack.md` for the card shadow a flight must match.
 - Before changing how a field of the annotator keeps the keys when another app comes forward
@@ -70,9 +70,11 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `docs/live-ink-sessions.md`; `SessionMenu*.swift`, `SessionControlFace.swift`, `*AtSearch*.swift`, `InboxSummaries.swift`, `LinkReport.swift` or
   the target, `docs/rules/session-menu.md`, and `session-search.md` for the `@`. Read `docs/rules/send.md` for what Send does.
 - Before changing `GlassShade.swift`, or putting words on glass, read `docs/rules/glass.md`.
+- Before changing the line above a picture that was sent, or when its words leave the message field (`SentMessage.swift`,
+  `SentLineView.swift`, `SentMenu.swift`, `SentWordsCard.swift`, `PressArea.swift`, `AnnotationController+Sent.swift`), read `docs/rules/sent-line.md`.
 - Before changing `Zoom.swift` or `AnnotatorZoom*.swift`, read `docs/rules/zoom.md`.
 - Before changing the editor, a mark, a pin or a drawing (`Editor*.swift`, `Drawing.swift`, `DrawingFile.swift`,
-  `CopiedItems.swift`, `Drawings*.swift`, `DrawingStore*.swift`, `Mark*.swift`, `Pin*.swift`, `GelLook.swift`, `Card.swift`,
+  `CopiedItems.swift`, `Drawings*.swift`, `DrawingStore*.swift`, `Mark*.swift`, `Pin*.swift`, `GelLook.swift`, `GlassLook.swift`, `Card.swift`,
   `AgentMarks.swift`, `AgentPins.swift`, `RenderingQueue.swift`, `Clipboard.swift`, `DragItems.swift`,
   `CanvasView.swift`, `Leftovers.swift`), read `docs/rules/editor-and-drawings.md`, `pins.md`,
   `pin-popover.md` and `pin-popover-place.md`. `docs/editor.md` is how the editor behaves.
