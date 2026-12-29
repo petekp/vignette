@@ -76,7 +76,8 @@
   before it, though it does not draw them.
   Flat pins that the editor shows joined move into the joined marker's outline while they still hide it, and their numbers and outlines go
   before its label shows (`MarkLayers+Joining.swift`). In their own places its edge would show through them as a hard line, with two sets of numbers.
-  Then the flat pins fade out quickly (`MarkLayers.flatOpacity`), since their outlines run through that label.
+  Then the flat pins fade out quickly (`MarkLayers.flatOpacity`), so the label is soon clear. On the way
+  back the glass is all but gone before they part (`MarkLayers.glassOpacity`), or the joined marker's edge would stay bare beside them.
   The fade is tied to the flight's progress, so a flight that turns round fades back. Laying the glass out takes longer than a
   frame, so a flight from a card does it hidden, before it moves (`MarkLayers.showGlass`). Its pins take the outlines the card
   or the editor worked out while it rested (`PinPaths`), and the first card that shows a pin has the glass's pipelines built in the
