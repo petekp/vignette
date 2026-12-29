@@ -53,7 +53,7 @@ extension MarkLayers {
             for (change, part) in [(marker.after, 1 - before), (marker.before, before)] where part > 0 && !change.isNone {
                 let way = marker.flat.way(to: change, size: size)
                 shift = CGVector(dx: shift.dx + way.dx * joined * part, dy: shift.dy + way.dy * joined * part)
-                number -= min(2 * joined, 1) * part
+                number -= joined * part
             }
             marker.flat.shift = shift
             marker.flat.showNumber(number)
