@@ -16,8 +16,6 @@ enum SentPinsMotion {
     static let stretch: CGFloat = 0.11
     /// How far behind its tip trails, s.
     static let trails: Double = 0.036
-    /// How far the light moves over it as it turns.
-    static let banks: CGFloat = 0.55
     /// How far the pin on the card reaches for one that comes, and how far one pushes it, in sides of a pin.
     static let reach: CGFloat = 0.09
     static let give: CGFloat = 0.07

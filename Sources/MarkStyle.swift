@@ -83,6 +83,8 @@ struct PinStyle: Equatable, Sendable {
     /// the deep blue the gel turns toward over light content.
     var personColor: SRGB
     var personDeepColor: SRGB
+    /// How high a marker at rest is over what it lies on, in points of its own size (`PinHeight`).
+    var elevation: CGFloat
     /// The gel of a pin in the editor (`PinGel`), in screen pt at every zoom: how far past the line between dark and light
     /// content an edge or a ring changes, as a share of contrast ratio; the gel square on each corner of a selected area
     /// pin's area and the white square in its middle, their rounding and the core's shadow, the ring round a selected pin

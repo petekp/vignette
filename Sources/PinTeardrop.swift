@@ -8,7 +8,7 @@ import QuartzCore
 ///
 /// A file stores a pin's place and never how it is drawn, so the orientation is worked out each time,
 /// from the picture's edges at the drawing's own size, which every drawer shares.
-struct PinTeardrop {
+struct PinTeardrop: Equatable {
     /// Where the body sits from the tip.
     enum Orientation: Equatable {
         /// Above the tip and to its right, so the tip is the body's bottom-left corner. The usual one:
@@ -18,12 +18,12 @@ struct PinTeardrop {
     }
 
     let orientation: Orientation
-    /// The square the teardrop fits in, in px.
-    let square: CGRect
-    /// The teardrop's outline, in px.
-    let body: CGPath
-    /// The number's letters, as outlines in px.
-    let number: CGPath
+    /// The square the teardrop fits in, in px. A cluster's is as wide as its capsule.
+    private(set) var square: CGRect
+    /// What it wears in its middle, or nothing.
+    private let label: String
+    private let agent: Bool, isCluster: Bool
+    private let style: PinStyle
 
     init(_ pin: Pin, in pixels: PixelSize, pointScale: CGFloat, markStyle: MarkStyle, pieceNumbers: [CGRect] = []) {
         let side = markStyle.pin.side * pointScale
@@ -35,24 +35,58 @@ struct PinTeardrop {
     /// A teardrop `side` px across whose tip is at `tip`, wearing `number`, or no number for 0.
     init(number: Int, agent: Bool, tip: CGPoint, orientation: Orientation, side: CGFloat, style: PinStyle) {
         self.orientation = orientation
+        self.agent = agent
+        self.style = style
         square = Self.square(tip: tip, orientation: orientation, side: side)
-        body = CGPath(ellipseIn: square, transform: nil).union(CGPath(rect: Self.corner(tip: tip, orientation: orientation, side: side), transform: nil))
-        self.number = number > 0 ? Self.letters("\(number)", centredIn: square, size: side * style.numberSize, widest: side * style.numberWidth, agent: agent,
-                                                 weight: style.numberWeight)
-            : CGMutablePath()
+        label = number > 0 ? "\(number)" : ""
+        isCluster = false
     }
 
     /// A cluster: a teardrop widened into a capsule that fills `frame`, its tip at the corner of
     /// `frame` the orientation points from, wearing `label`.
     init(label: String, agent: Bool, orientation: Orientation, frame: CGRect, style: PinStyle) {
         self.orientation = orientation
+        self.label = label
+        self.agent = agent
+        self.style = style
         square = frame
-        let side = frame.height, tip = CGPoint(x: frame.minX, y: frame.minY)
-        let right = orientation == .upRight || orientation == .downRight, up = orientation == .upRight || orientation == .upLeft
-        let corner = Self.corner(tip: CGPoint(x: right ? tip.x : frame.maxX, y: up ? frame.maxY : tip.y), orientation: orientation, side: side)
-        body = CGPath(roundedRect: frame, cornerWidth: side / 2, cornerHeight: side / 2, transform: nil).union(CGPath(rect: corner, transform: nil))
-        number = Self.letters(label, centredIn: frame, size: side * style.numberSize, widest: frame.width - side * style.numberWidth / 2, agent: agent,
-                              weight: style.numberWeight)
+        isCluster = true
+    }
+
+    /// The teardrop's outline, in px.
+    var body: CGPath {
+        let corner = CGPath(rect: Self.corner(tip: tip, orientation: orientation, side: square.height), transform: nil)
+        guard isCluster else { return CGPath(ellipseIn: square, transform: nil).union(corner) }
+        let round = square.height / 2
+        return CGPath(roundedRect: square, cornerWidth: round, cornerHeight: round, transform: nil).union(corner)
+    }
+
+    /// The number's letters, as outlines in px.
+    var number: CGPath {
+        guard !label.isEmpty else { return CGMutablePath() }
+        let side = square.height, room = side * style.numberWidth
+        return Self.letters(label, centredIn: square, size: side * style.numberSize, widest: isCluster ? square.width - room / 2 : room, agent: agent,
+                            weight: style.numberWeight)
+    }
+
+    /// The same teardrop with its square's corner at zero, its size to a thousandth: a zoom keeps a pin's size but for what
+    /// rounding does to it.
+    var atOrigin: PinTeardrop {
+        var moved = self
+        moved.square = CGRect(x: 0, y: 0, width: (square.width * 1000).rounded() / 1000, height: (square.height * 1000).rounded() / 1000)
+        return moved
+    }
+
+    /// All that the paths of a teardrop at the origin depend on.
+    struct Outline: Hashable {
+        let label: String, agent: Bool, isCluster: Bool, orientation: Orientation
+        let width: CGFloat, height: CGFloat
+        let numberSize: CGFloat, numberWidth: CGFloat, numberWeight: CGFloat
+    }
+
+    var outline: Outline {
+        Outline(label: label, agent: agent, isCluster: isCluster, orientation: orientation, width: square.width, height: square.height,
+                numberSize: style.numberSize, numberWidth: style.numberWidth, numberWeight: style.numberWeight)
     }
 
     private static func corner(tip: CGPoint, orientation: Orientation, side: CGFloat) -> CGRect {

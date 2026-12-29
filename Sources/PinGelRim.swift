@@ -58,6 +58,6 @@ final class PinGelRim: NSView {
         let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let tint = PinGel.Tint(color: wearing.color, ground: dark ? 0 : 0.5, deep: wearing.deep)
         let rect = bounds.insetBy(dx: width / 2, dy: width / 2)
-        gel.show([PinGel.Shape(rect: rect, radius: max(wearing.radius - width / 2, 0), sharp: wearing.sharp, rod: width, tint: tint)], drifting: false, moving: true)
+        gel.show([PinGel.Shape(rect: rect, radius: max(wearing.radius - width / 2, 0), sharp: wearing.sharp, rod: width, tint: tint)], moving: true)
     }
 }

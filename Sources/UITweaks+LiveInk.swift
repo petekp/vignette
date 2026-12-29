@@ -26,7 +26,7 @@ extension UITweaks {
         var thinkingWidth = 1.1           // the band's width at its middle, as a share of the line's
         var thinkingGlow = 12.0           // how far the band's glow reaches round the line, in points
         var thinkingRimBrightness = 0.45  // 0 to 1: the light that runs round a popover's rim
-        // The gel of live ink and of pins: how far each knob turns it from `GelLook.unturned` (`GelKnob`), -1 to 1.
+        // The gel of live ink's lines: how far each knob turns it from `GelLook.unturned` (`GelKnob`), -1 to 1.
         var gelPlump = 0.3
         var gelSoft = 0.0
         var gelDeep = -0.05
@@ -38,11 +38,7 @@ extension UITweaks {
         var inkGelDeep = "#051a91"       // the deep blue it turns toward over light content
         var inkGelColourFade = 0.5       // seconds a stroke or a pin's edge takes to fade to a new colour when what is behind it changes
         var inkGelWidth = 8.0            // the line's width, in points of the screen
-        var inkGelMotion = 1.0           // 0 to 3: how fast the light and the currents drift; 0 holds them still
-        var inkGelLightLag = 0.5         // seconds the light takes to reach the pointer once it stops; 0 keeps it on the pointer
-        var inkGelLightSway = 0.15       // 0 to 0.8: how far the light swings past the pointer
-        var inkGelPointerLight = 1.0     // 0 to 1: how much of the light comes from the pointer rather than from one side
-        var inkGelPointerHeight = 120.0  // how high over the screen the pointer's light hangs, in points
+        var inkGelMotion = 1.0           // 0 to 3: how fast the currents drift; 0 holds them still
         // The person's live ink as the hand draws it (`InkHand.Feel`). Widths are multiples of `inkGelWidth`.
         var inkHandWidth = 0.9           // the width where the hand moves at its average speed
         var inkHandSpeed = 0.42          // how much each multiple of the average speed narrows it

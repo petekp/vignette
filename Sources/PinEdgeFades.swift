@@ -37,6 +37,11 @@ final class PinEdgeFades<Shape: Hashable> {
         tick(edges.values.contains { $0.fade.isFading })
     }
 
+    /// Shows the edges as `other` does, and goes on with their fades from the next drawing.
+    func goOn(from other: PinEdgeFades) {
+        edges = other.edges
+    }
+
     /// Forgets every edge, so each shows its next one at once.
     func forget() {
         edges = [:]

@@ -117,10 +117,9 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   the frames before it slides in. In the page's opening the card's gels are placed, laid out
   (`PinGel.lay`), given the pictures they are drawn into (`PinGel.makeSpare`) and drawn, each in a
   frame of its own.
-- The pins, their areas' outlines, the card's pin and the light inside it are lit from the demo's
-  arrow, as a real pin's are from the pointer, and their gel's edges, shadow and pointer light are as
-  fine for their half size as a real pin's (`GelStage`, which `InkDemoStage` is). The real pointer
-  gives them no light. `InkDemoPlayer.markStyle()` halves every length of a pin's style, its area's
+- The pins, their areas' outlines and the card's pin have the light of every marker, which stands
+  still, and their gel's edges and shadow are as fine for their half size as a real pin's
+  (`GelStage`, which `InkDemoStage` is). `InkDemoPlayer.markStyle()` halves every length of a pin's style, its area's
   outline and the outline's corners included.
 - The demo shows only what live ink does.
 - The screen dims round a drawn box as live ink's veil dims a display (`docs/live-ink-veil.md`), at
@@ -161,7 +160,7 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   gel commit for longer than a point between 1.0 and 1.7 s, the next one waits 4 to 6 ms on the main thread to be scheduled (`GelDrawable.show`). The
   second and third comments' first frames come after such a pause, and the first comment's does from the
   second loop on. So from the preparation on, the player commits a one-pixel clear on the gels' queue every
-  0.5 s (`InkDemoPlayer.keepGelsWarm`). It runs only in the clock's frames, so it stops whenever the demo
+  0.5 s (`InkGelWarmth`, which live ink's chord keeps too). It runs only in the clock's frames, so it stops whenever the demo
   does. The measurements could not tell the gels' queue from the app's Metal work as a whole. In an
   optimized test build on the M5, against the main before it, the clears took the comments' first commits
   after a pause from 14 of 15 waiting over 3 ms to none, with a median of 0.43 ms. They took the first
