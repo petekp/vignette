@@ -18,6 +18,11 @@ extension AppDelegate {
         }
         annotator.onPick = { [weak self] key, pick in self?.requests.repick(key, to: pick) }
         annotator.decisionPicks = { [weak self] key in self?.requests.picks(of: key) ?? [] }
+        annotator.sends = AnnotationController.Sends(
+            has: { [unowned self] in requests.hasSent($0) },
+            messages: { [unowned self] in requests.sentMessages(of: $0) },
+            settle: { [unowned self] in requests.settleField(of: $0, holding: $1) },
+            keepSettled: { [unowned self] in requests.keepSettledFields() })
     }
 
     /// Send, from the annotator's toolbar. The drawing is rendered without closing anything; the
@@ -94,7 +99,7 @@ extension AppDelegate {
             record = try requests.send(picture, source: shot.key, to: destination, message: message,
                                        instructions: settings.data.sendInstructions,
                                        grace: settings.data.ui.sendGraceSeconds, cardTitle: title, picked: picked,
-                                       handPicked: annotator.handPick == destination.address)
+                                       handPicked: annotator.handPick == destination.address, typed: annotator.typedMessage(sentAs: message))
         } catch {
             annotator.sendFailed((error as? ScreenshotRequests.Refusal)?.reason ?? "Vignette couldn't send the drawing. The log has details.")
             return
@@ -180,6 +185,10 @@ extension AppDelegate {
             guard let self else { return }
             sendQueueChanged(record)
             thumbnail.refreshSent(of: Screenshot(key: requests.sourceKey(of: record)))
+        }
+        requests.callbacks.arrived = { [weak self] record in
+            guard let self else { return }
+            annotator.sendArrived(requests.sourceKey(of: record))
         }
         requests.callbacks.laterAnswer = { [weak self] record, state, reason in
             guard let self else { return }

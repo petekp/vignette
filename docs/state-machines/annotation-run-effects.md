@@ -127,6 +127,7 @@ Decides when an image's title fades in: after the flight lands and its ink is kn
 **Late and concurrent answers**
 
 - The wait timer compares the opening id: `AnnotationController+Title.swift` (`revealTitle`).
+- The sent line reads its words 0.05 s after `shown` and compares the opening id then, at each look at its age and as its words leave the field (`AnnotationController+Sent.swift`).
 
 ### WindowRemoval (implicit)
 

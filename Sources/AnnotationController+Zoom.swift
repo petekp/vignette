@@ -50,6 +50,7 @@ extension AnnotationController {
         let cover = sameScreen ? win.frame.union(screen.visibleFrame) : screen.visibleFrame
         if win.frame != cover { win.setFrame(cover, display: false) }
         toolbar.place(below: fitted, gap: bar.margin)
+        fitSentLine()
         onRefit?(fitted)
         // The level the zoom kept, without the spring a zoom step had it on.
         zoomTween.set(zoom.level)

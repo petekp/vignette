@@ -18,6 +18,7 @@ extension AnnotationController {
             "title": titleFrameOnScreen.map { StateReport.topLeft($0, primaryHeight: StateReport.primaryHeight) } as Any,
             "sender": titleView.content?.sender?.words as Any,
             "titleInk": (titleFrameOnScreen == nil ? nil : ["ink": titleView.ink.rawValue, "source": inkSource as Any]) as Any,
+            "sent": sentStateJSON as Any,
             "toolbarFocus": toolbar.model.focus?.name as Any,
             "toolbarKey": toolbar.panel.isKeyWindow,
             "tool": toolbar.model.tool?.rawValue as Any,

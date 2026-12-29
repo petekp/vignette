@@ -50,6 +50,11 @@ extension ScreenshotRequests {
         /// from before this field. The card opens on it until the words arrive
         /// (`ScreenshotRequests.unsentPick(of:)`).
         var handPick: AgentAddress? = nil
+        /// The person's message as they typed it, with its line breaks. Nil when `message` is the same.
+        var typed: String? = nil
+        /// True once the message field no longer waits to hear whether these words went: it was emptied
+        /// of them, or held others (`ScreenshotRequests.settleField`).
+        var fieldSettled: Bool? = nil
 
         /// A pin a send carried: its `id`, and its comments' ids, oldest first.
         struct SentPin: Codable, Equatable {

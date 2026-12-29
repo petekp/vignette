@@ -9,7 +9,9 @@ import AppKit
 /// is where the frame's top edge comes out of its rounded corner, and it wraps at
 /// `StackLayout.titleWrapWidth`. Its text keeps its size at any zoom. It lives in the annotator's
 /// window beside the frame, and `AnnotationController.moveFrame` places it, so it moves with the
-/// frame in the same commit. Only `AnnotationController` makes one, so nothing outside the editor
+/// frame in the same commit. A picture that was sent has a line about it here too (`SentLineView`):
+/// at the right of the sender's row where that leaves it room, else in a row of its own nearest the
+/// picture. Only `AnnotationController` makes one, so nothing outside the editor
 /// draws it: not a card, a rendering, a stitch or a send. The flight home carries a picture of it
 /// (`picture`).
 @MainActor
@@ -24,14 +26,18 @@ final class AgentTitleView: NSView {
         }
     }
 
-    /// What the block says: nil for a file with neither a sender nor a title, which has no block.
+    /// What the block says: nil for a file with no sender, no title and no send, which has no block.
     struct Content: Equatable {
         var sender: Sender?
         var title: AgentTitle?
+        /// Keeps the sent line's room, whose words are read once the picture has landed.
+        var sent = false
 
-        static func of(_ url: URL) -> Content? {
-            let content = Content(sender: .of(url), title: Agent.title(of: url))
-            return content.sender == nil && content.title == nil ? nil : content
+        var isAgents: Bool { sender != nil || title != nil }
+
+        static func of(_ url: URL, sent: Bool) -> Content? {
+            let content = Content(sender: .of(url), title: Agent.title(of: url), sent: sent)
+            return content.isAgents || sent ? content : nil
         }
     }
 
@@ -39,6 +45,10 @@ final class AgentTitleView: NSView {
     private let senderField = AgentTitleView.label(wrapping: false)
     private let titleField = AgentTitleView.label()
     private let descriptionField = AgentTitleView.label()
+    let sentLine = SentLineView()
+    /// The sent line shares the sender's row. Settled at the fitted frame (`fit`) and kept while the
+    /// frame grows, so a zoom never moves the line to another row.
+    private(set) var sentBeside = false
     private(set) var content: Content?
     private var title: AgentTitle? { content?.title }
     private(set) var ink = TitleInk.white
@@ -54,19 +64,28 @@ final class AgentTitleView: NSView {
         addSubview(senderField)
         addSubview(titleField)
         addSubview(descriptionField)
+        addSubview(sentLine)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// The block takes no press. Faded out for an image without one, it keeps its last frame, which
-    /// can sit over this image's frame.
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    /// Only the sent line takes a press. Faded out for an image without one, the block keeps its last
+    /// frame, which can sit over this image's frame.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard visible, content?.sent == true else { return nil }
+        return sentLine.area(at: sentLine.convert(point, from: superview))
+    }
 
     func set(_ content: Content?, ui: UITweaks) {
         self.content = content
         self.ui = ui
         if content == nil { show(false, duration: 0) }
         applyText()
+    }
+
+    /// Settles the sent line's row for a block that wraps at `wrap` at the fitted frame.
+    func fit(wrap: CGFloat, ui: UITweaks) {
+        sentBeside = content.map { Self.sentFitsBeside($0, Self.parts(of: $0, wrap: wrap, ui: ui), wrap: wrap, ui: ui) } ?? false
     }
 
     func set(ink: TitleInk) {
@@ -94,9 +113,10 @@ final class AgentTitleView: NSView {
     func place(above frame: NSRect, wrap: CGFloat, ui: UITweaks) {
         guard let content else { return }
         let parts = Self.parts(of: content, wrap: wrap, ui: ui)
-        let size = Self.size(of: parts, ui: ui)
+        let ownRow = content.sent && !sentBeside
+        let size = Self.size(of: parts, ownRow: ownRow, ui: ui)
         self.frame = NSRect(x: frame.minX + ui.annotationCornerRadius, y: frame.maxY + ui.agentTitleGap,
-                            width: size.width, height: size.height)
+                            width: content.sent ? max(size.width, wrap) : size.width, height: size.height)
         logoView.isHidden = parts.sender == .zero
         senderField.isHidden = parts.sender == .zero
         titleField.isHidden = parts.title == .zero
@@ -120,6 +140,12 @@ final class AgentTitleView: NSView {
             descriptionField.frame = NSRect(x: 0, y: top - parts.description.height,
                                             width: parts.description.width, height: parts.description.height)
         }
+        guard content.sent else { return }
+        // Its right end is as far in from the frame's corner as the block's left edge is.
+        let right = max(1, wrap - ui.annotationCornerRadius), height = SentLineView.height(ui)
+        let left = ownRow ? 0 : Self.senderWidth(parts, ui) + ui.sentLineGap
+        let y = ownRow ? 0 : bounds.height - (max(parts.sender.height, ui.agentSenderLogoSize) + height) / 2
+        sentLine.place(in: NSRect(x: left, y: y, width: max(1, right - left), height: height), trailing: !ownRow)
     }
 
     /// A later call takes over the fade.
@@ -142,7 +168,7 @@ final class AgentTitleView: NSView {
     }
 
     /// The block's frame for `[state]`, in the window's coordinates, or nil while it is not shown.
-    var shownFrame: NSRect? { visible ? frame : nil }
+    var shownFrame: NSRect? { visible && content?.isAgents == true ? frame : nil }
 
     // MARK: Measuring
 
@@ -150,7 +176,20 @@ final class AgentTitleView: NSView {
     /// gap under it. What the editor's room keeps for it (`StackLayout.annotationFrame`,
     /// `AnnotationController.prepare`).
     static func spaceAbove(_ content: Content, wrap: CGFloat, ui: UITweaks) -> CGFloat {
-        size(of: parts(of: content, wrap: wrap, ui: ui), ui: ui).height + ui.agentTitleGap
+        let parts = parts(of: content, wrap: wrap, ui: ui)
+        let ownRow = content.sent && !sentFitsBeside(content, parts, wrap: wrap, ui: ui)
+        return size(of: parts, ownRow: ownRow, ui: ui).height + ui.agentTitleGap
+    }
+
+    /// Whether the sender's row leaves the sent line `ui.sentLineMinWidth`. It takes no height there, and
+    /// never meets a long title or description.
+    private static func sentFitsBeside(_ content: Content, _ parts: Parts, wrap: CGFloat, ui: UITweaks) -> Bool {
+        guard content.sent, parts.sender != .zero else { return false }
+        return wrap - ui.annotationCornerRadius - senderWidth(parts, ui) - ui.sentLineGap >= ui.sentLineMinWidth
+    }
+
+    private static func senderWidth(_ parts: Parts, _ ui: UITweaks) -> CGFloat {
+        ui.agentSenderLogoSize + ui.agentSenderLogoGap + parts.sender.width
     }
 
     /// The least room between the block and the top of the zoom's room: twice the gap under it.
@@ -158,14 +197,14 @@ final class AgentTitleView: NSView {
 
     private typealias Parts = (sender: NSSize, title: NSSize, description: NSSize)
 
-    private static func size(of parts: Parts, ui: UITweaks) -> NSSize {
+    private static func size(of parts: Parts, ownRow: Bool, ui: UITweaks) -> NSSize {
         let senderLine = parts.sender == .zero ? NSSize.zero
-            : NSSize(width: ui.agentSenderLogoSize + ui.agentSenderLogoGap + parts.sender.width,
-                     height: max(parts.sender.height, ui.agentSenderLogoSize))
+            : NSSize(width: senderWidth(parts, ui), height: max(parts.sender.height, ui.agentSenderLogoSize))
         let titled = parts.title != .zero || parts.description != .zero
         let both = parts.title != .zero && parts.description != .zero
+        let sentRow = ownRow ? SentLineView.height(ui) + (senderLine != .zero || titled ? ui.sentLineRowGap : 0) : 0
         let height = senderLine.height + (senderLine != .zero && titled ? ui.agentSenderGap : 0)
-            + parts.title.height + parts.description.height + (both ? ui.agentTitleLineGap : 0)
+            + parts.title.height + parts.description.height + (both ? ui.agentTitleLineGap : 0) + sentRow
         return NSSize(width: ceil(max(senderLine.width, parts.title.width, parts.description.width)), height: ceil(height))
     }
 
