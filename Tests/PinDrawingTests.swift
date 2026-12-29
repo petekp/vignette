@@ -140,7 +140,7 @@ final class PinDrawingTests: XCTestCase {
         let glass = try XCTUnwrap(flight.glass?.shown)
         XCTAssertEqual(glass.placement.front, [four])
         XCTAssertTrue(glass.showsRing(round: four))
-        XCTAssertEqual(flight.flatPins.opacity, 0.769, accuracy: 0.001)
+        XCTAssertEqual(flight.flatPins.opacity, 0.5, accuracy: 0.001)
         flight.setZoom(0.2)
         XCTAssertEqual(flight.flatPins.opacity, 1)
     }

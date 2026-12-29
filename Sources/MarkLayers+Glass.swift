@@ -101,8 +101,9 @@ extension MarkLayers {
     static func glassOpacity(_ share: CGFloat) -> CGFloat { min(max((share - 0.15) / 0.3, 0), 1) }
 
     /// How much of the flat pins shows when the flight is `share` of the way to the editor. They hide what is under them
-    /// until those that join have reached their places (`joined`).
-    static func flatOpacity(_ share: CGFloat) -> CGFloat { min(max((1 - share) / 0.65, 0), 1) }
+    /// until those that join have reached their places (`joined`), and then go soon, since the outlines of those run through
+    /// the joined label.
+    static func flatOpacity(_ share: CGFloat) -> CGFloat { min(max((0.65 - share) / 0.3, 0), 1) }
 
     /// Shows the flight's pins as they are at its zoom, `growth` times the size a card draws them.
     func showGlass(growth: CGFloat) {
