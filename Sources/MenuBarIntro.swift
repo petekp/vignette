@@ -191,6 +191,7 @@ final class MenuBarIntro {
         popover.animates = Settings.shared.motionScale > 0
         popover.contentViewController = NSHostingController(rootView: MenuBarIntroNote(title: title, note: note))
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        if let content = popover.contentViewController?.view { GlassShadeView.shade(popoverOf: content) }
         self.popover = popover
         let close: () -> Void = { [weak self] in MainActor.assumeIsolated { self?.dismiss() } }
         // A click on the icon opens its menu, which the popover would cover.
