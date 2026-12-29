@@ -57,9 +57,21 @@ extension LiveInk {
         // Control-Option-arrow, does not flash it. A press shows it at once.
         cursorTimer?.invalidate()
         cursorTimer = Timer.scheduledTimer(withTimeInterval: Settings.shared.data.ui.liveInkFieldDelay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.showCursorForChord() }
+            MainActor.assumeIsolated {
+                self?.showCursorForChord()
+                self?.showNoteAhead()
+            }
         }
         Log.write("[live-ink] inking")
+    }
+
+    /// A turn after the Comment cursor, which goes to the screen first. A press before the cursor's delay is over opens a
+    /// field that was not shown ahead, since showing one then would hold the press up.
+    private func showNoteAhead() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, isInking, note == nil, press == nil, let host = inking.first?.overlay.marks.host else { return }
+            NoteAhead.show(over: host)
+        }
     }
 
     /// The area under way goes. With `keepingInkAboveMenus`, pins placed over a menu stay above it, on
@@ -77,6 +89,7 @@ extension LiveInk {
         letGoOfCursor()
         stopTap()
         inking.forEach { $0.overlay.setInking(false) }
+        NoteAhead.hide()
         veil.letGo()
         let raised = inking
         inking = []
