@@ -17,6 +17,7 @@ final class LivePinLayer {
     private var scale: CGFloat
     private var pin: LivePin?
     private var shown: EditorPins.Shown?
+    private static let renumberFade: CFTimeInterval = 0.18
 
     /// `blooms` grows the teardrop out of its tip as it first shows. A pin that moved here from another
     /// surface does not grow again. A pin on a `page` never reads the screen.
@@ -39,7 +40,7 @@ final class LivePinLayer {
 
     /// Shows `pin` in `look`, or as it last looked.
     func show(_ pin: LivePin, id: Mark.ID, in look: CommentPinLook? = nil, markStyle: MarkStyle) {
-        let new = self.pin == nil
+        let new = self.pin == nil, isRenumbered = self.pin.map { $0.number != pin.number } ?? false
         self.pin = pin
         if let look {
             self.look = look
@@ -50,6 +51,7 @@ final class LivePinLayer {
         shown = EditorPins.Shown(placement: pin.placement(id: id, markStyle.pin), outlined: outlined, drifting: [], selected: [], handles: nil,
                                  markStyle: markStyle, transform: .identity, size: size)
         if let shown { pins.show(shown) }
+        if isRenumbered { pins.fadeFace(of: id, over: Self.renumberFade * Settings.shared.fadeScale) }
         faded.opacity = Float(self.look.opacity)
     }
 

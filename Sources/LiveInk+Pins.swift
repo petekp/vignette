@@ -7,6 +7,8 @@ extension LiveInk {
     struct Press {
         var press: LivePinPress
         let id = UUID()
+        /// Taken as the button goes down, so it stays the same all through a drag.
+        let number: Int?
     }
 
     /// What the pointer did while inking, on any screen. `press` is a press's number when the pointer's tap took it.
@@ -51,7 +53,8 @@ extension LiveInk {
         noteMayMove(from: point)
         prepareResponder()
         turnedAt = Date()
-        press = Press(press: LivePinPress(at: point))
+        windows.lookForCovered()
+        press = Press(press: LivePinPress(at: point), number: pins.nextNumber(waiting: pinsAway))
     }
 
     func dragged(to point: CGPoint) {
@@ -59,7 +62,7 @@ extension LiveInk {
         press.press.move(to: point, dragDistance: Settings.shared.data.ui.dragDistance)
         self.press = press
         noteMayMove(from: point)
-        if let area = press.press.area { showArea(area, of: press.id) }
+        if let area = press.press.area { showArea(area, of: press) }
     }
 
     /// The button came up: a click opens the pin or picks the answer's mark it is on, or drops a pin, and
@@ -70,7 +73,7 @@ extension LiveInk {
         self.press = nil
         hover(at: nil)
         let outcome = press.press.isDrag
-            ? placePin(press.id, at: press.press.placed(smallest: Settings.shared.data.ui.smallestRectangle))
+            ? placePin(press.id, number: press.number, at: press.press.placed(smallest: Settings.shared.data.ui.smallestRectangle))
             : click(at: press.press.start)
         Log.write("[live-ink] \(outcome.description) marks=\(marks.count)")
         return outcome
@@ -113,8 +116,9 @@ extension LiveInk {
 
     /// Draws the area of the drag under way, above every window. It goes onto the window under it once the
     /// button is up. Only the screens it is on are drawn again, since this runs for every move.
-    private func showArea(_ place: Pin.Place, of id: Mark.ID) {
-        guard let number = pins.nextNumber, case .area(let frame, _) = place, frame.width > 0, frame.height > 0 else { return }
+    private func showArea(_ place: Pin.Place, of press: Press) {
+        let id = press.id
+        guard let number = press.number, case .area(let frame, _) = place, frame.width > 0, frame.height > 0 else { return }
         let among = inking.isEmpty ? activeSurfaces() : inking
         let drawing = among.filter { $0.marks.contains { $0.id == id } }
         if drawing.isEmpty {
@@ -144,8 +148,8 @@ extension LiveInk {
     /// it leaves keeps its words. Over an open menu the pin stays on the screen's surface, above the menu,
     /// and the field waits until the menu has closed.
     @discardableResult
-    func placePin(_ id: Mark.ID = UUID(), at place: Pin.Place, taking taken: LivePins.Taken? = nil) -> Outcome {
-        guard let number = pins.nextNumber else {
+    func placePin(_ id: Mark.ID = UUID(), number: Int? = nil, at place: Pin.Place, taking taken: LivePins.Taken? = nil) -> Outcome {
+        guard let number = number ?? pins.nextNumber(waiting: pinsAway) else {
             NSSound.beep()
             return .nothing
         }
@@ -153,7 +157,7 @@ extension LiveInk {
         let mark = pinMark(id, number: number, at: place)
         let among = inking.isEmpty ? activeSurfaces() : inking
         let overApps = LiveMenus.windowsOverApps()
-        pins.place(id, taking: taken)
+        pins.place(id, number: number, taking: taken, waiting: pinsAway)
         _ = asks.reduce(.drew(id))
         let isDrawn = surfaces.contains { $0.marks.contains { $0.id == id } }
         if !isDrawn { drawingOn.insert(id) }
@@ -226,12 +230,6 @@ extension LiveInk {
 
     // MARK: Return, and pins that go
 
-    /// The unsent pins out of sight: on a minimized window, or on another Space.
-    var waitingPins: Set<Mark.ID> {
-        guard !pins.unsent.isEmpty else { return [] }
-        return Set(pins.unsent.map(\.id)).subtracting(marksInSight)
-    }
-
     /// The unsent pins Esc leaves where they are: those out of sight, and while the chord is up, those an ask
     /// gave back with no field opening on them, and the person has not opened since.
     var pinsEscPassesOver: Set<Mark.ID> {
@@ -266,6 +264,7 @@ extension LiveInk {
         // The field has not moved to the newest pin yet: a menu is closing.
         guard notePlace?.anchor == open else { return }
         keepWords()
+        windows.lookForCovered()
         guard !returnWaitsForWords(command: command) else { return }
         turnedAt = Date()
         take(command ? pins.pressCommandReturn(waiting: waitingPins) : pins.pressReturn(waiting: waitingPins))
@@ -302,7 +301,9 @@ extension LiveInk {
     func askAsCommand(_ words: String, to agent: AgentClient,
                       sendingTo session: (destination: AgentDestination, title: String)? = nil) -> Result<Void, LiveResponder.Failure> {
         keepWords()
-        guard let id = pins.open ?? pins.unsent.last?.id, !words.isEmpty else { return ask(words, to: agent, sendingTo: session) }
+        windows.lookForCovered()
+        let waiting = waitingPins
+        guard let id = pins.open ?? pins.unsent.last(where: { !waiting.contains($0.id) })?.id, !words.isEmpty else { return ask(words, to: agent, sendingTo: session) }
         pins.open(id)
         pins.type(words, on: id)
         let turn = pins.pressCommandReturn(waiting: waitingPins)
@@ -355,9 +356,10 @@ extension LiveInk {
 
     /// The pins, for `[state]`.
     var pinsJSON: [[String: Any]] {
-        (pins.unsent + pins.sent).map { entry in
+        let waiting = waitingPins
+        return (pins.unsent + pins.sent).map { entry in
             ["number": entry.number, "words": entry.words.split(whereSeparator: \.isWhitespace).count, "sent": pins.isSent(entry.id),
-             "open": pins.open == entry.id]
+             "open": pins.open == entry.id, "inSight": !waiting.contains(entry.id)]
         }
     }
 

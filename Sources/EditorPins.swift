@@ -338,4 +338,13 @@ final class EditorPins {
     /// Pin `id`'s teardrop as the editor last placed it, in the view's coordinates, and its gel's tint,
     /// drawn or covered by its card.
     func teardrop(of id: Pin.ID) -> (shape: PinTeardrop, tint: PinGel.Tint)? { shownTeardrops[id] }
+
+    /// Fades what pin `id`'s teardrop wears from how it looks now to how this turn leaves it.
+    func fadeFace(of id: Pin.ID, over seconds: CFTimeInterval) {
+        guard seconds > 0, let face = drops[id] else { return }
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = seconds
+        face.root.add(fade, forKey: "face")
+    }
 }

@@ -116,6 +116,8 @@ final class LiveInk {
     var pins = LivePins()
     /// The press under way while inking, which places a pin or opens one.
     var press: Press?
+    /// The unsent pins that were away when last looked at (`followPinsInSight`).
+    var pinsAwayBefore: Set<Mark.ID> = []
     /// When the person turned to the pin the field is on: the press that placed or clicked it, or Return.
     var turnedAt = Date()
     /// This hold placed a pin or opened one, or the person pressed on the field, so its keys are the field's.
@@ -171,13 +173,6 @@ final class LiveInk {
         return inDrawnOrder(windows.marks.filter(\.shown).map(\.mark) + surfacesInSight.flatMap(\.marks).filter { seen.insert($0.id).inserted })
     }
 
-    /// `marks` with the person's pins by number, and the rest after them in the order given. The windows'
-    /// marks come window by window, in no order.
-    private func inDrawnOrder(_ marks: [Mark]) -> [Mark] {
-        let number = { (index: Int) in marks[index].livePin?.number ?? .max }
-        return marks.indices.sorted { (number($0), $0) < (number($1), $1) }.map { marks[$0] }
-    }
-
     /// Set-aside marks that were on no window (`setAside`), which come back from here.
     private var asideOnScreen: [Mark] = []
     var screenMarks: [Mark] {
@@ -190,11 +185,13 @@ final class LiveInk {
         windows.onGone = { [weak self] marks in self?.windowClosed(on: marks) }
         windows.onMoved = { [weak self] ids in self?.veil.lift(for: ids, because: "its window moved or went") }
         windows.onLifted = { [weak self] in self?.keepVeilOverWindows() }
+        windows.drafts = { [weak self] in Set(self?.pins.unsent.map(\.id) ?? []) }
         windows.drawnExtent = { [weak self] mark in self.flatMap { Self.drawnExtent(of: mark, sizes: $0.answerSizes) } }
         InkBackdrop.shared.isNearInk = { [weak self] in self?.pointerIsOnInk(reach: Self.backdropReach) ?? false }
         let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { [weak self] _, _ in
             MainActor.assumeIsolated {
                 self?.bringNoteBack()
+                self?.followPinsInSight()
                 self?.holdEscape()
                 self?.holdKeyTap()
             }

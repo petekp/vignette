@@ -65,7 +65,7 @@ extension LiveWindows {
     }
 
     /// The window and its level, when it is one that covers what is behind it for the person.
-    private nonisolated static func covering(_ info: [String: Any], own: pid_t, ownTitled: Set<CGWindowID>) -> (Target, level: Int)? {
+    nonisolated static func covering(_ info: [String: Any], own: pid_t, ownTitled: Set<CGWindowID>) -> (Target, level: Int)? {
         guard !SystemPrompts.isPrompt(info), let id = info[kCGWindowNumber as String] as? CGWindowID,
               let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own || ownTitled.contains(id),
               let level = info[kCGWindowLayer as String] as? Int, level < Int(CGWindowLevelForKey(.dockWindow)),

@@ -188,6 +188,7 @@ extension LiveWindows {
         }
         // After `onGone`, which may hang the note elsewhere: an overlay that closes takes a note hung from it along.
         closed.forEach { $0.overlay.close() }
+        if now - lastCoverLook >= Self.coverLook { lookForCovered() }
         if windows.isEmpty { stop() }
     }
 
@@ -202,6 +203,7 @@ extension LiveWindows {
                 orderAbove(window)
                 window.minimisingSince = nil
                 window.showFrom = now + Self.landing
+                lastCoverLook = 0
                 fadeOut(window, duration: 0)
                 activeUntil = max(activeUntil, now + 0.6)
             } else {

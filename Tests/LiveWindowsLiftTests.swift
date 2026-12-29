@@ -38,6 +38,32 @@ final class LiveWindowsLiftTests: XCTestCase {
         XCTAssertEqual(LiveWindows.windows(windows, covering: [], own: 1, ownTitled: [6]), [])
     }
 
+    func testATeardropIsSeenWhileAnyPartOfItShowsPastTheWindowsInFront() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), drop = CGRect(x: 100, y: 100, width: 30, height: 30)
+        func isSeen(past covers: [CGRect]) -> Bool { LiveWindows.isSeen(drop, past: covers, on: [screen]) }
+        XCTAssertTrue(isSeen(past: []))
+        XCTAssertFalse(isSeen(past: [CGRect(x: 0, y: 0, width: 400, height: 400)]))
+        XCTAssertTrue(isSeen(past: [CGRect(x: 110, y: 0, width: 400, height: 400)]))
+        XCTAssertFalse(isSeen(past: [CGRect(x: 103, y: 0, width: 400, height: 400)]), "a sliver cannot be made out")
+        XCTAssertFalse(isSeen(past: [CGRect(x: 0, y: 0, width: 115, height: 400), CGRect(x: 115, y: 0, width: 400, height: 400)]))
+        XCTAssertFalse(LiveWindows.isSeen(drop.offsetBy(dx: 0, dy: 1000), past: [], on: [screen]))
+    }
+
+    func testEveryWindowInFrontHidesAPinButAClearPanelOverTheScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), over = CGRect(x: 100, y: 100, width: 300, height: 200)
+        func window(_ id: CGWindowID, pid: pid_t = 2, layer: Int = 0, _ frame: CGRect) -> [String: Any] {
+            [kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
+             kCGWindowBounds as String: frame.dictionaryRepresentation]
+        }
+        func covers(_ window: [String: Any]) -> Bool { !LiveWindows.covers(in: [window], own: 1, ownTitled: [6], screens: [screen]).isEmpty }
+        XCTAssertTrue(covers(window(1, over)))
+        XCTAssertTrue(covers(window(2, screen)), "an app in full screen")
+        XCTAssertTrue(covers(window(3, layer: 3, over)))
+        XCTAssertFalse(covers(window(4, layer: 3, screen)))
+        XCTAssertFalse(covers(window(5, pid: 1, over)))
+        XCTAssertTrue(covers(window(6, pid: 1, over)))
+    }
+
     @MainActor
     func testAnOverlayRaisedOverTheVeilComesOverALaterPanelAndGoesBackAboveItsWindow() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)

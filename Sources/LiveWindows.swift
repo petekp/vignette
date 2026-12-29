@@ -15,6 +15,11 @@ final class LiveWindows {
     var onMoved: ((Set<Mark.ID>) -> Void)?
     /// Overlays were raised to the level `LiveInkOverlay` rests at, in front of what is there.
     var onLifted: (() -> Void)?
+    /// The unsent pins, which `covered` is kept for.
+    var drafts: (() -> Set<Mark.ID>)?
+    /// The unsent pins on windows on the screen that the person cannot see, at the last look (`lookForCovered`).
+    var covered: Set<Mark.ID> = []
+    var lastCoverLook: CFTimeInterval = 0
     /// The rect a mark draws in, its stroke, edge and shadows included, in the mark's own coordinates.
     var drawnExtent: ((Mark) -> CGRect?)?
 
