@@ -140,6 +140,7 @@ Whether the bar's panel is on screen, and when it fades out. `prepare` calls `pl
 - up: `shown == true`.
 - fading: `shown == false`, panel still in, orderOut pending 0.2 s (scaled by the motion setting).
 - sliding: `sliding == true`, springs move the panel.
+- wide or trimmed: the panel shows the bar's whole view (`position`, `widen`), or only the bar once it kept its width for `restsAfter` (`narrowing`).
 
 **Transitions**
 

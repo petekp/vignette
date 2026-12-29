@@ -34,9 +34,9 @@ extension AnnotatorToolbar {
         noteRoomBelow(barTop: at.y, x: at.x)
     }
 
-    /// The panel is as wide as the screen, so a bar changing width never resizes it, which would lay
-    /// out the whole bar again on every frame of its spring. The bar is centred in it and the rest is
-    /// clear, which passes presses through.
+    /// The bar's view is as wide as the screen with the bar centred in it, so a bar changing width is
+    /// never laid out for a new size of its window. The panel starts as wide as the view, and the rest
+    /// of it is clear, which passes presses through.
     func position(slide: Bool) {
         guard let (frame, gap) = placedBelow else { return }
         let barTop = carried?.y ?? frame.minY - gap
@@ -44,10 +44,11 @@ extension AnnotatorToolbar {
         noteRoomBelow(barTop: barTop, x: center)
         let screen = Self.screen(barTop: barTop, x: center)
         let size = NSSize(width: screen?.frame.width ?? panel.frame.width, height: Self.height + 2 * (Self.padding + Self.messageRoom))
+        defer { narrowAtRest() }
         guard slide, model.shown, panel.isVisible else {
             sliding = false
             slideX.stop(); slideY.stop()
-            panel.setFrame(Self.rect(center: center, top: top, size: size), display: true)
+            setPanel(Self.rect(center: center, top: top, size: size))
             return
         }
         if !sliding {
@@ -59,12 +60,45 @@ extension AnnotatorToolbar {
         // The window server may give the panel a frame a fraction off the size asked for, so the
         // size is compared with a point of tolerance. A new size keeps the slide's centre and top.
         if abs(panel.frame.width - size.width) >= 1 || abs(panel.frame.height - size.height) >= 1 {
-            panel.setFrame(Self.rect(center: slideX.value, top: slideY.value, size: size), display: true)
+            setPanel(Self.rect(center: slideX.value, top: slideY.value, size: size))
         }
         // As long as the incoming card's flight takes to cover `frame`, when that window comes up.
         let seconds = FlightTiming.covers(frame)
         slideX.animate(to: center, duration: seconds)
         slideY.animate(to: top, duration: seconds)
+    }
+
+    private func setPanel(_ frame: NSRect) {
+        panel.setFrame(frame, display: false)
+        barView.frame = NSRect(origin: .zero, size: frame.size)
+    }
+
+    /// Opens the panel to the view's whole width for a bar that is about to change width, or has begun to.
+    func widen() {
+        trim(to: 0)
+        narrowAtRest()
+    }
+
+    /// Trims the panel to the bar and its padding once the bar has kept its width for a while. macOS's
+    /// window screenshot stays on the window it marked while the pointer is within its frame, clear or
+    /// not, so a wide panel would be taken in place of the picture above it.
+    private func narrowAtRest() {
+        narrowing?.cancel()
+        let narrow = DispatchWorkItem { [weak self] in
+            guard let self, model.shown, let bar = drawn[.bar] else { return }
+            trim(to: max(0, ((barView.frame.width - bar.width) / 2 - Self.padding).rounded(.down)))
+        }
+        narrowing = narrow
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restsAfter, execute: narrow)
+    }
+
+    /// Leaves `inset` points of the bar's view outside the panel on each side. A whole number of points,
+    /// so the bar keeps its place on the screen.
+    private func trim(to inset: CGFloat) {
+        let change = inset + barView.frame.minX
+        guard change != 0 else { return }
+        panel.setFrame(panel.frame.insetBy(dx: change, dy: 0), display: false)
+        barView.setFrameOrigin(NSPoint(x: -inset, y: 0))
     }
 
     /// The room under a bar whose top edge is at `barTop`, down to the bottom of the visible screen

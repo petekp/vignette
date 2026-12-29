@@ -156,7 +156,12 @@ struct ToolbarView: View {
         .animation(Anim.spring(0.35 * Settings.shared.motionScale), value: model.offer)
         .onChange(of: model.presses) { hideTip() }
         .onChange(of: model.shown) { hideTip() }
+        .coordinateSpace(Self.space)
     }
+
+    /// The whole view, in which the bar's parts say where they are drawn. `.global` moves with the
+    /// window's edge, which the panel's trimming moves.
+    static let space = NamedCoordinateSpace.named("bar")
 
     private func toolButton(_ tool: EditorCore.Tool) -> some View {
         Button { onTool(tool) } label: {
@@ -180,7 +185,7 @@ struct ToolbarView: View {
         .modifier(FocusRing(on: model.focus == .tool(tool), placement: .inside))
         .modifier(PinBadge(open: tool == .comment && model.pinCount > 0 ? model.openPinCount : nil))
         .modifier(TipSpot(control: .tool(tool), text: toolTip(tool), hover: tip))
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { frame in
             if tool == .comment { onCommentFrame(frame) }
         }
     }

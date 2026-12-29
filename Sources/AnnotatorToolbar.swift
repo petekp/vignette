@@ -48,7 +48,7 @@ final class AnnotatorToolbar {
     /// The message field's height as its text needs it.
     private(set) var fieldHeight: CGFloat = 0 { didSet { search.placeList() } }
     /// Where the bar and its message box are drawn, in the hosting view (`drawnFrames`).
-    private(set) var drawn: [DrawnPart: CGRect] = [:] { didSet { if drawn != oldValue { onDrawnFrames?() } } }
+    var drawn: [DrawnPart: CGRect] = [:] { didSet { if drawn != oldValue { onDrawnFrames?() } } }
     /// `drawnFrames` changed, other than as the bar follows the picture's frame (`follow`).
     var onDrawnFrames: (() -> Void)?
     /// The pins are asked for, with the Comment tool's rect in `barView`: the editor lists every pin under it.
@@ -85,6 +85,9 @@ final class AnnotatorToolbar {
     /// panel always has it, and it is clear, so it passes presses through: a panel that grew with the
     /// field would draw a frame at the new height before `position` moved it.
     static let messageRoom: CGFloat = 110
+    /// How long the bar keeps its width before the panel is trimmed to it.
+    static let restsAfter: TimeInterval = 0.5
+    var narrowing: DispatchWorkItem?
     var hideGeneration = 0
 
     /// A clear panel for the bar or the rail, which draw their own shadows: a window shadow cannot
@@ -116,13 +119,14 @@ final class AnnotatorToolbar {
                                                       onFieldHeight: { [weak self] in self?.fieldHeight = $0 },
                                                       onPins: { [weak self] in self?.showPins() },
                                                       onCommentFrame: { [weak self] in self?.commentFrame = $0 },
-                                                      onDrawn: { [weak self] part, frame in self?.drawn[part] = frame },
+                                                      onDrawn: { [weak self] part, frame in self?.drew(part, at: frame) },
                                                       onMessageEnd: { [weak self] in self?.onMessageEnd?() },
                                                       onClose: { [weak self] in self?.onClose?() },
                                                       searchField: searchField))
-        // `position` alone sizes the panel. As the window's content view, the hosting view would resize it.
+        // `AnnotatorToolbar+Placing.swift` alone sizes the panel and the hosting view in it. As the window's
+        // content view, the hosting view would resize the window.
         hosting.sizingOptions = []
-        hosting.autoresizingMask = [.width, .height]
+        hosting.autoresizingMask = []
         let content = NSView()
         content.addSubview(hosting)
         panel.contentView = content
@@ -154,6 +158,7 @@ final class AnnotatorToolbar {
             if model.searchHasLetters != hasLetters { model.searchHasLetters = hasLetters }
         }
         model.onSessionsChanged = { [weak self] in self?.search.sessionsChanged() }
+        model.onControlsChange = { [weak self] in self?.widen() }
         // Undo sets the words without the text view's own notice.
         messageReader = model.$message.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.search.read() }
         panel.onPress = { [weak self] field in
@@ -228,6 +233,7 @@ final class AnnotatorToolbar {
         panel.makeFirstResponder(nil)
         DispatchQueue.main.async { [weak self] in
             self?.model.shown = true
+            self?.widen()
             self?.onDrawnFrames?()
         }
     }
