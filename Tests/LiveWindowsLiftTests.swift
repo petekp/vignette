@@ -24,6 +24,35 @@ final class LiveWindowsLiftTests: XCTestCase {
         XCTAssertTrue(lift.ends(coveredByAnotherApp: false, marksCoveredBy: [7, 8], at: 10.01))
     }
 
+    func testAClearOverlayStaysUpUntilAWindowCoversIt() {
+        let lift = LiveWindows.Lift(cause: .clear, since: 10)
+        XCTAssertFalse(lift.ends(coveredByAnotherApp: false, marksCoveredBy: [], at: 60))
+        XCTAssertTrue(lift.ends(coveredByAnotherApp: false, marksCoveredBy: [7], at: 10.01))
+    }
+
+    @MainActor
+    func testAnOverlayFloatsOnlyWhileNoWindowCoversItAndSinksBeforeOneComesForward() {
+        let windows = LiveWindows(), host = titled(.normal), tracked = track(UUID(), on: host, in: windows, asAnotherApps: true)
+        let other = titled(.normal)
+        defer { [other, tracked.overlay, host].forEach { $0.close() } }
+        windows.floatIfClear(tracked, now: CACurrentMediaTime())
+        XCTAssertNil(tracked.lift)
+
+        other.orderOut(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        windows.floatIfClear(tracked, now: CACurrentMediaTime())
+        XCTAssertEqual(tracked.lift?.cause, .clear)
+        host.orderFrontRegardless()
+        XCTAssertTrue(isOver(tracked.overlay, host))
+
+        windows.sinkClear { _ in true }
+        windows.floatIfClear(tracked, now: CACurrentMediaTime())
+        XCTAssertNil(tracked.lift)
+        other.orderFrontRegardless()
+        XCTAssertTrue(isOver(other, tracked.overlay))
+        XCTAssertTrue(isOver(tracked.overlay, host))
+    }
+
     func testOnlyAnOrdinaryWindowOverAMarkCoversIt() {
         let mark = CGRect(x: 100, y: 100, width: 80, height: 60), over = CGRect(x: 150, y: 120, width: 300, height: 200)
         func window(_ id: CGWindowID, pid: pid_t = 2, layer: Int = 0, alpha: Double = 1, _ frame: CGRect) -> [String: Any] {
@@ -110,9 +139,9 @@ final class LiveWindowsLiftTests: XCTestCase {
     }
 
     @MainActor
-    private func track(_ pin: Mark.ID, on host: NSWindow, in windows: LiveWindows) -> LiveWindows.Tracked {
+    private func track(_ pin: Mark.ID, on host: NSWindow, in windows: LiveWindows, asAnotherApps: Bool = false) -> LiveWindows.Tracked {
         let id = CGWindowID(host.windowNumber), frame = StateReport.flipped(host.frame)
-        let tracked = LiveWindows.Tracked(id: id, pid: ProcessInfo.processInfo.processIdentifier, app: nil, frame: frame, host: host)
+        let tracked = LiveWindows.Tracked(id: id, pid: ProcessInfo.processInfo.processIdentifier, app: nil, frame: frame, host: asAnotherApps ? nil : host)
         tracked.pins = [LiveWindows.Placed(mark: Mark(id: pin, geometry: .ellipse(CGRect(x: 40, y: 60, width: 40, height: 20))))]
         tracked.overlay.place(over: frame, extent: frame)
         windows.windows[id] = tracked

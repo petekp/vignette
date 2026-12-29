@@ -4,7 +4,7 @@ import QuartzCore
 /// The windows that have live ink marks, and the marks on them (docs/live-ink.md). A mark belongs to
 /// the window it was drawn on and keeps its offset from the window's top-left, whatever the window's
 /// content does and whatever size the window takes. Each such window has an overlay window of its
-/// own, ordered just above it, so windows in front cover its marks. The marks move with their window
+/// own, ordered just above it, so windows in front cover its marks. While none does, it floats (`Lift`). The marks move with their window
 /// on every display frame, fade out as it minimises and back once it is on the screen again, and go
 /// when it closes.
 @MainActor
@@ -34,6 +34,8 @@ final class LiveWindows {
     var activeUntil: CFTimeInterval = 0
     var lastIdleTick: CFTimeInterval = 0
     var buttonDown = false
+    /// Until when no overlay floats for being clear: another window is coming forward.
+    var floatsFrom: CFTimeInterval = 0
     /// The apps whose page tree has been asked for, or that need none: an app keeps its tree until it
     /// quits.
     var askedForTree = Set<pid_t>()

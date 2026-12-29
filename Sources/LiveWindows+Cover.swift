@@ -30,7 +30,7 @@ extension LiveWindows {
         Set(windows.values.filter { $0.onScreen && $0.minimisingSince == nil && $0.showFrom != nil }.flatMap(\.pins).map(\.mark.id)).subtracting(covered)
     }
 
-    /// The window list's entries in front of `window`'s marks. A lifted overlay floats for a moment only, so its marks
+    /// The window list's entries in front of `window`'s marks. A lifted overlay's marks
     /// count as they will be once it is back above its window.
     private func windowsOver(_ window: Tracked) -> [[String: Any]] {
         let above = WindowList.ids(above: window.id), overlay = CGWindowID(window.overlay.windowNumber)

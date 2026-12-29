@@ -76,7 +76,9 @@ extension LiveWindows {
 
     private func input(_ event: NSEvent) {
         switch event.type {
-        case .leftMouseDown: buttonDown = true
+        case .leftMouseDown:
+            buttonDown = true
+            pressed(at: NSEvent.mouseLocation)
         case .leftMouseUp:
             buttonDown = false
             minimiseButtonReleased()
@@ -92,7 +94,10 @@ extension LiveWindows {
 
     /// The window's app is about to raise its windows over their overlays: they float until it has,
     /// so the marks are not missing for a frame.
-    private func activated(_ pid: pid_t?) { lift(pid, .activating) }
+    private func activated(_ pid: pid_t?) {
+        sinkClear { $0.pid != pid }
+        lift(pid, .activating)
+    }
 
     /// The keys are going back to `app`. Already frontmost, it is not activated, so the overlay of its
     /// front window floats until the app has had time to bring that window forward. Its windows behind
@@ -105,10 +110,13 @@ extension LiveWindows {
     }
 
     private func lift(_ pid: pid_t?, _ cause: Lift.Cause, only: (Tracked) -> Bool = { _ in true }) {
+        activeUntil = CACurrentMediaTime() + 1
+        lift(windows.values.filter { $0.pid == pid && $0.host == nil && $0.onScreen && !$0.isOverVeil && $0.lift?.cause != .clear && only($0) }, cause)
+    }
+
+    func lift(_ raised: [Tracked], _ cause: Lift.Cause) {
         let now = CACurrentMediaTime()
-        activeUntil = now + 1
         let backmost = backmostOverVeil
-        let raised = windows.values.filter { $0.pid == pid && $0.host == nil && $0.onScreen && !$0.isOverVeil && only($0) }
         for window in raised {
             window.overlay.level = Lift.level
             // The veil's panel goes between them (`LiveInk.keepVeilOverWindows`).
@@ -208,6 +216,7 @@ extension LiveWindows {
                 activeUntil = max(activeUntil, now + 0.6)
             } else {
                 if window.isOverVeil { sink(window) }
+                window.lift = nil
                 // A child is ordered out with its window, and back in with it.
                 if window.overlay.parent == nil { window.overlay.orderOut(nil) }
             }
@@ -257,13 +266,18 @@ extension LiveWindows {
                 return ($0[kCGWindowLayer as String] as? Int) == 0 && owner != window.pid && owner != own
                     && WindowList.bounds($0).map { $0.intersects(window.frame) } == true
             }
-            let over = window.isOverVeil ? Self.windows(others, covering: window.extents()) : []
+            let over = switch lift.cause {
+            case .overVeil: Self.windows(others, covering: window.extents())
+            case .clear: Self.windows(others, covering: window.reach)
+            case .activating, .keysBack: Set<CGWindowID>()
+            }
             guard lift.ends(coveredByAnotherApp: covered, marksCoveredBy: over, at: now) else { return }
             if window.isOverVeil {
                 sink(window)
             } else {
-                orderAbove(window)
                 window.lift = nil
+                orderAbove(window)
+                floatIfClear(window, now: now)
             }
             return
         }
@@ -272,8 +286,10 @@ extension LiveWindows {
             let between = Array(above[(index + 1)...])
             inPlace = between.isEmpty || WindowList.describe(between).allSatisfy { ($0[kCGWindowOwnerPID as String] as? pid_t) == window.pid }
         }
-        guard !inPlace else { return }
-        window.overlay.order(.above, relativeTo: Int(window.id))
-        window.reorders += 1
+        if !inPlace {
+            window.overlay.order(.above, relativeTo: Int(window.id))
+            window.reorders += 1
+        }
+        floatIfClear(window, now: now)
     }
 }

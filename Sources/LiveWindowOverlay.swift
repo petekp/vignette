@@ -1,8 +1,8 @@
 import AppKit
 import QuartzCore
 
-/// The overlay of one window with marks: clear, borderless, at the normal level, ordered just above
-/// its window, never taking a press, and shown in captures as the screen's overlay is.
+/// The overlay of one window with marks: clear, borderless, ordered just above its window or floating
+/// over it (`LiveWindows.Lift`), never taking a press, and shown in captures as the screen's overlay is.
 @MainActor
 final class WindowOverlay: NSPanel {
     let marks: LiveMarksLayer

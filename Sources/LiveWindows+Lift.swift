@@ -6,10 +6,12 @@ extension LiveWindows {
         enum Cause: Equatable {
             /// Its app came forward, and raises its windows over every other app's.
             case activating
-            /// Its app, already frontmost, is getting the keys back from Vignette (`FocusReturn`).
-            /// macOS says nothing of it, and Dia brings its window to the front about 20 ms later,
-            /// over the overlay.
+            /// Its app, already frontmost, is getting the keys back from Vignette (`FocusReturn`). macOS says
+            /// nothing of it, and Dia brings its window to the front about 20 ms later, over the overlay.
             case keysBack
+            /// No window covers its marks or the popovers hung from them. macOS brings a window forward at every press
+            /// on it, over an overlay at its own level, which would be missing until the next tick.
+            case clear
             /// Its marks show over live ink's veil. `coveredBy`: the windows over its marks as it rose.
             case overVeil(coveredBy: Set<CGWindowID>)
         }
@@ -26,14 +28,46 @@ extension LiveWindows {
         /// Whether the overlay goes back down, just above its window: once no other app's window
         /// overlaps it from above, after its app came forward; as soon as one does, while its app
         /// takes the keys back; and after `limit` either way. Over the veil it stays until the veil is gone
-        /// (`sinkFromVeil`), or a window that was not over its marks as it rose is (`marksCoveredBy`).
+        /// (`sinkFromVeil`), or a window that was not over its marks as it rose is (`marksCoveredBy`). Clear, it
+        /// stays until a window covers any of it.
         func ends(coveredByAnotherApp covered: Bool, marksCoveredBy windows: Set<CGWindowID>, at now: CFTimeInterval) -> Bool {
             switch cause {
             case .activating: !covered || now - since > Self.limit
             case .keysBack: covered || now - since > Self.limit
+            case .clear: !windows.isEmpty
             case .overVeil(let before): !windows.isSubset(of: before)
             }
         }
+    }
+
+    // MARK: Clear of other windows
+
+    /// Floats the overlay while nothing covers its window. A window dragged over it would pass under its marks for a
+    /// frame, so not while the button is down.
+    func floatIfClear(_ window: Tracked, now: CFTimeInterval) {
+        guard window.host == nil, window.lift == nil, !buttonDown, now >= floatsFrom else { return }
+        let above = WindowList.describe(WindowList.ids(above: window.id))
+        guard Self.windows(above, covering: window.reach).isEmpty else { return }
+        lift([window], .clear)
+    }
+
+    /// Other windows are about to come forward: the clear overlays they may cover go back above their windows first.
+    func sinkClear(where test: (Tracked) -> Bool) {
+        let sinking = windows.values.filter { $0.lift?.cause == .clear && test($0) }
+        guard !sinking.isEmpty else { return }
+        floatsFrom = CACurrentMediaTime() + Lift.limit
+        for window in sinking {
+            window.lift = nil
+            if window.onScreen { orderAbove(window) }
+        }
+    }
+
+    /// A press brings the window under the pointer forward.
+    func pressed(at point: NSPoint) {
+        guard windows.values.contains(where: { $0.lift?.cause == .clear }) else { return }
+        let pressed = CGWindowID(NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0))
+        let entry = WindowList.describe([pressed])
+        sinkClear { $0.id != pressed && !Self.windows(entry, covering: $0.reach).isEmpty }
     }
 
     // MARK: Over the veil
@@ -111,6 +145,11 @@ extension LiveWindows {
 extension LiveWindows.Tracked {
     var isOverVeil: Bool {
         if case .overVeil = lift?.cause { true } else { false }
+    }
+
+    /// The overlay and the popovers hung from it, in global top-left points.
+    var reach: [CGRect] {
+        ([overlay] + (overlay.childWindows ?? [])).map { StateReport.flipped($0.frame) }
     }
 
     /// Where its marks that show are drawn, in global top-left points.
