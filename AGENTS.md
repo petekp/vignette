@@ -21,7 +21,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before writing words a person reads, or naming a URL id, log tag, settings key or identifier,
   read `docs/rules/words.md`: Vignette has no toasts, a label says draw and a name says annotate.
   `docs/glossary.md` is Vignette's vocabulary.
-- Before adding or changing an animation or a display link, read `docs/rules/motion.md`. Before
+- Before adding or changing an animation, a display link or how frames are counted (`FrameMeter.swift`), read `docs/rules/motion.md`. Before
   changing `project.yml`, signing or a `scripts/check-*.py`, or when a check fails, read
   `docs/rules/build-and-checks.md`.
 - Before measuring a flicker or a stutter, running or changing the end-to-end tests

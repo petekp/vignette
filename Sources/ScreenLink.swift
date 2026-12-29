@@ -29,8 +29,27 @@ final class LinkThread: Thread, @unchecked Sendable {
     }
 }
 
+/// What a display link calls: counts the refresh, then passes it on. Like a link's own target, it is kept until the link is invalidated.
+private final class CountedTarget: NSObject {
+    private let target: AnyObject
+    private let selector: Selector
+    private let meter: FrameMeter
+
+    init(_ target: AnyObject, _ selector: Selector, _ meter: FrameMeter) {
+        self.target = target
+        self.selector = selector
+        self.meter = meter
+    }
+
+    @objc func refreshed(_ link: CADisplayLink) {
+        meter.refreshed(link)
+        _ = target.perform(selector, with: link)
+    }
+}
+
 /// A display link on the main screen, or on the one `screen` names. A display's link stops with the
-/// display, so it moves to that screen of the moment whenever the screens change.
+/// display, so it moves to that screen of the moment whenever the screens change. Its refreshes are counted
+/// (`FrameMeter`) from when it starts until it is paused or invalidated.
 @MainActor
 final class ScreenLink {
     private var link: CADisplayLink?
@@ -40,21 +59,26 @@ final class ScreenLink {
     private let screen: @MainActor () -> NSScreen?
     private let fullRate: Bool
     private let thread: LinkThread?
+    private let meter: FrameMeter
 
     var isPaused = false {
-        didSet { link?.isPaused = isPaused }
+        didSet {
+            link?.isPaused = isPaused
+            if isPaused != oldValue { meter.rest() }
+        }
     }
 
     /// Calls `selector` on `target` with the `CADisplayLink` at each refresh, until `invalidate`.
     /// With `fullRate` a display that varies its rate is asked for its highest. With `thread` it calls
-    /// there, and once more at most after `invalidate`.
-    init(_ target: AnyObject, _ selector: Selector, fullRate: Bool = false, thread: LinkThread? = nil,
+    /// there, and once more at most after `invalidate`. The log names the count `name`, or the target's type.
+    init(_ target: AnyObject, _ selector: Selector, name: String? = nil, fullRate: Bool = false, thread: LinkThread? = nil,
          screen: @escaping @MainActor () -> NSScreen? = { NSScreen.main ?? NSScreen.screens.first }) {
         self.target = target
         self.selector = selector
         self.fullRate = fullRate
         self.thread = thread
         self.screen = screen
+        meter = FrameMeter(name ?? String(describing: type(of: target)), by: .refresh)
         attach()
         screensChanged = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                                 object: nil, queue: .main) { [weak self] _ in
@@ -75,6 +99,7 @@ final class ScreenLink {
     private func detach() {
         guard let link else { return }
         self.link = nil
+        meter.rest()
         guard let thread else { return link.invalidate() }
         link.isPaused = true
         // After the turn that adds it.
@@ -84,7 +109,10 @@ final class ScreenLink {
     private func attach() {
         detach()
         let screen = screen()
-        link = screen.flatMap { screen in target.map { screen.displayLink(target: $0, selector: selector) } }
+        link = screen.flatMap { screen in
+            target.map { screen.displayLink(target: CountedTarget($0, selector, meter), selector: #selector(CountedTarget.refreshed)) }
+        }
+        if let screen { meter.use(screenRate: screen.maximumFramesPerSecond) }
         if fullRate, let screen {
             let most = Float(screen.maximumFramesPerSecond)
             link?.preferredFrameRateRange = CAFrameRateRange(minimum: most, maximum: most, preferred: most)

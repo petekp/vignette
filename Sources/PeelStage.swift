@@ -47,7 +47,6 @@ final class PeelStage: NSObject {
     /// How far the column has been scrolled by hand.
     private var scrolled = 0.0
     private var last: TimeInterval = 0
-    private var period: CFTimeInterval = 1.0 / 60
     private var rest: DispatchWorkItem?
     private var surround: PeelSurround { PeelSurround(ui) }
     /// The moment the last frame was drawn for, which a change of course starts from.
@@ -318,10 +317,7 @@ final class PeelStage: NSObject {
         clock?.isPaused = false
     }
 
-    @objc private func tick(_ link: CADisplayLink) {
-        period = link.duration
-        step(to: link.targetTimestamp)
-    }
+    @objc private func tick(_ link: CADisplayLink) { step(to: link.targetTimestamp) }
 
     /// Moves the stack on to the frame that will be on screen at `time`, and asks for it.
     func step(to time: TimeInterval) {
@@ -434,12 +430,10 @@ final class PeelStage: NSObject {
         last = 0
         told = nil
         surface.clear()
-        let frames = surface.frames, period = period
+        let frames = surface.frames
         frames.end()
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.reportSeconds) {
-            MainActor.assumeIsolated {
-                Log.write("[peel] \(frames.summary(period: period)) rate=\(Int((1 / max(period, 1e-3)).rounded())) \(frames.gpuTimes.take())")
-            }
+            MainActor.assumeIsolated { frames.report() }
         }
         let rest = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {

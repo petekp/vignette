@@ -29,13 +29,6 @@ ALLOWED = {
         "counts refreshes of the display that shows the window's replacement, so the window goes only "
         "once that display has drawn it; if that display is unplugged within those three refreshes, "
         "the window is not removed",
-    "StackSwipeDriver.swift":
-        "steps the swipe's spring at the refresh of the display the stack is drawn on "
-        "(ThumbnailController.screen); a spring under way when that display is unplugged stops with it",
-    "StackSweep.swift":
-        "steps the drag-select's auto-scroll at the refresh of the display the stack is drawn on "
-        "(ThumbnailController.screen); an auto-scroll under way when that display is unplugged stops "
-        "with it",
 }
 
 

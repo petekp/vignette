@@ -10,7 +10,7 @@ final class StackSwipeDriver: NSObject {
     private let screen: () -> NSScreen
     /// Closes the corner by the swipe; the slide-out answers with `leave()`.
     private let close: () -> Void
-    private var link: CADisplayLink?
+    private var link: ScreenLink?
 
     init(model: StackModel, screen: @escaping () -> NSScreen, close: @escaping () -> Void) {
         self.model = model
@@ -67,9 +67,7 @@ final class StackSwipeDriver: NSObject {
 
     private func startTicking() {
         guard link == nil else { return }
-        let link = screen().displayLink(target: self, selector: #selector(tick))
-        link.add(to: .main, forMode: .common)
-        self.link = link
+        link = ScreenLink(self, #selector(tick)) { [weak self] in self?.screen() }
     }
 
     private func stopTicking() {
