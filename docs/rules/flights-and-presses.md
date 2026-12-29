@@ -86,8 +86,8 @@
   (`EditorPins.takeEdges`). A parked editor keeps its pins' outlines, their places in front, their size on screen and a new box's comment offer
   (`EditorPinUI.atPark`), since parking closes the open pin and the core then no longer hears the zoom.
   A flight turned round into an editor with nothing selected fades out the glass it had over its new one (`MarkLayers.glassLeaving`).
-  `MarksView` swaps one flight's marks for the next with Core Animation's actions off. Otherwise its default transition fades
-  the old marks out in their old places while the picture moves on.
+  `MarksView` swaps one flight's marks for the next with Core Animation's actions off, and a layer of marks takes its sublayers in
+  and out without one (`MarkLayers.init`). Otherwise the default transition fades the old marks out in their old places while the picture moves on.
 
   A flight takes two commits to start: one shows it at rest where it begins, and the next, in a turn of its own, starts
   it moving (`AfterCommit`). On the way home the toolbar leaves in the third. `DispatchQueue.main.async` would put all

@@ -123,6 +123,8 @@ final class MarkLayers {
         layer.position = .zero
         layer.bounds = pixels.bounds
         flatPins.anchorPoint = .zero
+        // Core Animation's default transition would fade what is taken out where it was, while the picture moves on.
+        for holder in [layer, flatPins] { holder.actions = ["sublayers": NSNull()] }
     }
 
     /// Keeps what is on screen as it is: no bitmap on its way is shown, and `show` changes nothing.
