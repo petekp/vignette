@@ -82,6 +82,7 @@ struct AnnotationRun: Equatable {
     var key: ScreenshotKey? { transition.opening?.key }
     var isActive: Bool { transition.isActive }
     var heading: ScreenshotKey? { transition.heading?.key }
+    var returnsCard: Bool { transition.returnsCard }
     /// The editor's window takes presses now, so a press on its flight goes straight to it.
     var takesPresses: Bool { opening != nil && lift.takesPresses }
 

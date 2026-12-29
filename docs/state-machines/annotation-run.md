@@ -50,7 +50,7 @@ An `Opening` (`AnnotatorTransition.swift`) is one image sent to the annotator. I
 | not `idle` | `newShot(n)` | unchanged | `join(n)` |
 | not `idle` | `renamed(old, new)` | unchanged, `o` re-keyed (also the `o2` in `annotate(o2)`) | — |
 
-`heading` is the image a page moves on from: `o` in `flyingOut` and `annotating`, `o2` in `parking(_, annotate(o2))`, else nil.
+`heading` is the image a page moves on from: `o` in `flyingOut` and `annotating`, `o2` in `parking(_, annotate(o2))`, else nil. `returnsCard` is false in `idle` and while parking for `dismiss` or `remove`.
 
 **Invariants**
 

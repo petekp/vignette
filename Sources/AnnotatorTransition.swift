@@ -88,6 +88,14 @@ struct AnnotatorTransition: Equatable {
         }
     }
 
+    /// Whether the card comes back once the annotator is done with it, rather than leaving for good.
+    var returnsCard: Bool {
+        switch phase {
+        case .idle, .parking(_, then: .dismiss), .parking(_, then: .remove): return false
+        case .flyingOut, .annotating, .parking: return true
+        }
+    }
+
     mutating func reduce(_ event: Event) -> [Effect] {
         if case .renamed(let old, let new) = event {
             switch phase {

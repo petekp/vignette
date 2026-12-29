@@ -92,7 +92,7 @@ final class ThumbnailController {
     var annotating: Card? { run.isActive ? sessionCard : nil }
     var flightsHome: [UUID: FlightHome] = [:]
     /// A lone thumbnail flying from the annotator off the screen's edge (`flyAway`).
-    private var leavingAlone: Card?
+    var leavingAlone: Card?
     var annotationFrame: NSRect = .zero
     /// The column slid off the screen's edge for an open card that asks, which the rail stands beside.
     var steppedAside = false
@@ -304,9 +304,8 @@ final class ThumbnailController {
         turnBackLeaving()
         let (shots, detail) = recentListing()
         let started = CACurrentMediaTime()
-        let cards = keptShown() + shots.filter { shownCard(of: $0) == nil }.compactMap { makeCard($0) }
+        let cards = presentStack(shots)
         if !cards.isEmpty {
-            present(cards: cards)
             Log.write("[stack] shown cards=\(cards.count) \(detail)listed=\(Int((started - asked) * 1000))ms shown=\(Int((CACurrentMediaTime() - started) * 1000))ms decoding=\(cards.filter { $0.image == nil }.count)")
         }
         keys.send(.listed(found: !cards.isEmpty))
@@ -823,7 +822,9 @@ final class ThumbnailController {
             shownCardOpens(card, opening: opening)
             onAnnotatorPrepare?(card.shot, opening, target, annotatorRoom(for: card))
             var from = slot ?? drawnFrame(of: card)
-            if stopsPeel(of: card) || model.offscreen.contains(card.id) { from = layout.offscreen(from) }
+            // Its slot is empty now, and the flight home lands on it, so the card is not parked off the screen any more.
+            let wasOffscreen = model.offscreen.remove(card.id) != nil
+            if stopsPeel(of: card) || wasOffscreen { from = layout.offscreen(from) }
             // A capture starts where it was taken, looking like the screen there. The flight is
             // drawn on one screen, so a capture on another one starts at its card. A window's
             // shadow may run past the screen's edge, where the flight is cut off as the shadow was.
@@ -930,8 +931,8 @@ final class ThumbnailController {
     /// corner as a slot the flight lands on. No slide-in: the flight is the entrance. The panel goes on
     /// screen once the flight covers the slot. Ordered in during this turn, directly under the flight
     /// layer, it held this turn's change to the layer back, and the image's shadow went missing.
-    private func holdPlace(alone card: Card) {
-        comeUp([card], entrance: .inPlace, ordersPanel: false)
+    func holdPlace(alone card: Card) {
+        present(cards: [card], entrance: .inPlace, ordersPanel: false)
         _ = model.outCards.insert(card.id)
     }
 
@@ -981,16 +982,6 @@ final class ThumbnailController {
             if self?.leavingAlone?.id == card.id { self?.leavingAlone = nil }
             card.marks?.clear()   // the card is gone for good, as `removeCards` would have it
         })
-    }
-
-    /// A thumbnail comes up in the empty corner while a picture is flying through it off the screen: the
-    /// picture turns back and lands behind the new one, as it would have a moment later.
-    func turnBackLeaving() {
-        guard let card = leavingAlone else { return }
-        leavingAlone = nil
-        guard !visible, flights.isFlying(card.id), !model.cards.contains(where: { $0.id == card.id }) else { return }
-        holdPlace(alone: card)
-        flyHome(card, from: annotationFrame, marks: flights.marks(of: card.id))
     }
 
     /// A lone thumbnail alone in the corner has nothing to keep open behind the annotator; cards that
@@ -1331,7 +1322,8 @@ final class ThumbnailController {
                 guard let self else { return }
                 let delivering = self.model.notices.awaitsAnswer(on: self.model.cards.map(\.shot.key)), now = CACurrentMediaTime()
                 let folding = !self.model.sentPins.isEmpty && self.model.cards.contains { self.model.sentPins[$0.shot.key]?.isFolding(at: now) == true }
-                if self.model.hoveredCard != nil || self.run.isActive || delivering || folding { self.leaveCorner(after: 1.5); return }
+                let flying = self.model.outCards.contains { self.flights.isFlying($0) }
+                if self.model.hoveredCard != nil || self.run.isActive || flying || delivering || folding { self.leaveCorner(after: 1.5); return }
                 self.dismiss(by: .timeout)
             }
         }

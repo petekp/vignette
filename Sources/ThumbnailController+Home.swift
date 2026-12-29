@@ -9,29 +9,53 @@ extension ThumbnailController {
         let to: NSRect
     }
 
+    /// The card in the annotator, unless it was deleted or leaves with the panel once the editor has parked.
+    private var comingHome: Card? { run.returnsCard ? annotating : nil }
+
     /// Thumbnails come up in the empty corner. One that was alone there and is in the annotator now takes its
     /// empty slot behind the first of them here. A slot added as it comes home would grow the panel in an
     /// update SwiftUI animates, and the others would jump by it.
-    func comeUp(_ cards: [Card], entrance: Entrance = .slide, ordersPanel: Bool = true) {
-        guard let open = annotating, !cards.contains(where: { $0.shot.key == open.shot.key }) else {
-            return present(cards: cards, entrance: entrance, ordersPanel: ordersPanel)
-        }
-        present(cards: Array(cards.prefix(1)) + [open] + cards.dropFirst(), entrance: entrance, ordersPanel: ordersPanel)
+    func comeUp(_ cards: [Card]) {
+        guard let open = comingHome, !cards.contains(where: { $0.shot.key == open.shot.key }) else { return present(cards: cards) }
+        present(cards: Array(cards.prefix(1)) + [open] + cards.dropFirst())
         _ = model.outCards.insert(open.id)
         model.arrivals = cards.map(\.id) + [open.id]
     }
 
+    /// The stack of `shots` comes up. A picture still in the annotator, which left the corner when it opened,
+    /// is in it as the card it was, with its slot empty, so its flight home lands there.
+    func presentStack(_ shots: [Screenshot]) -> [Card] {
+        let open = comingHome
+        let cards = keptShown() + shots.filter { shownCard(of: $0) == nil }.compactMap { $0.key == open?.shot.key ? open : makeCard($0) }
+        guard !cards.isEmpty else { return [] }
+        present(cards: cards)
+        if let open, cards.contains(where: { $0.id == open.id }) { _ = model.outCards.insert(open.id) }
+        return cards
+    }
+
+    /// A thumbnail comes up in the empty corner while a picture is flying through it off the screen: the
+    /// picture turns back and lands behind the new one, as it would have a moment later.
+    func turnBackLeaving() {
+        guard let card = leavingAlone else { return }
+        leavingAlone = nil
+        guard !visible, flights.isFlying(card.id), !model.cards.contains(where: { $0.id == card.id }) else { return }
+        holdPlace(alone: card)
+        flyHome(card, from: annotationFrame, marks: flights.marks(of: card.id))
+    }
+
     /// Gives `card`, which is in the annotator or on its way home, the empty slot behind the first thumbnail.
-    /// Another card on its way home counts as in the corner; one in the annotator does not.
+    /// Another card on its way home counts as in the corner; one in the annotator, or about to open there, does not.
     func moveBehindFront(_ card: Card) {
         let others = model.cards.filter { $0.id != card.id }
-        let front = model.isStack ? nil : others.firstIndex { $0.id != annotating?.id }
+        let front = model.isStack ? nil : others.firstIndex { $0.shot.key != run.key }
         var next = others
         next.insert(card, at: front.map { $0 + 1 } ?? 0)
         guard next.map(\.id) != model.cards.map(\.id) else { return }
         if !model.isStack {
             let column = model.cards.map(\.id), came = model.arrivals ?? column
-            model.arrivals = column.filter { !came.contains($0) } + came
+            // One that was alone in the corner left the column when it opened, so the ones here came after it.
+            let left = column.contains(card.id) || came.contains(card.id) ? [] : [card.id]
+            model.arrivals = column.filter { !came.contains($0) } + came + left
         }
         shiftUp(to: next, entering: [], scrollsHome: true)
     }
