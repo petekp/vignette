@@ -173,10 +173,16 @@ final class ReplyPopover {
     }
 
     private func placeLight() {
-        guard let window, let edge = hanging.edge, let at = hanging.hungFrom else { return }
+        guard let window, let edge = hanging.side, let at = hanging.hungFrom else { return }
         let body = StateReport.flipped(window.convertToScreen(view.convert(view.bounds, to: nil)))
         let dark = view.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         view.light.place(view.bounds, start: RimLight.start(of: body, hungFrom: at, edge: edge), dark: dark)
+    }
+
+    /// Keeps it on the screen after its mark moved with a window (`HangingPopover.keepOnScreen`).
+    func keepOnScreen(clearOf obstacles: @escaping () -> [CGRect]) {
+        guard !closing else { return }
+        hanging.keepOnScreen(clearOf: obstacles)
     }
 
     func fade(to target: CGFloat, duration: CFTimeInterval) {

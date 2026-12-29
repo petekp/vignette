@@ -56,6 +56,7 @@ final class WindowOverlay: NSPanel {
         marks.position = CGPoint(x: windowOffset.dx, y: windowOffset.dy)
         CATransaction.commit()
         marks.placePopovers()
+        marks.keepPopoversOnScreen()
     }
 
     /// Moves with the window, keeping its size and the marks where they are in it.
@@ -63,6 +64,7 @@ final class WindowOverlay: NSPanel {
         let origin = CGPoint(x: window.minX - windowOffset.dx, y: window.minY - windowOffset.dy)
         let appKit = StateReport.fromTopLeft(CGRect(origin: origin, size: frame.size), primaryHeight: StateReport.primaryHeight)
         setFrameOrigin(appKit.origin)
+        marks.keepPopoversOnScreen()
     }
 
     private final class FlippedView: NSView {

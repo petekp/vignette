@@ -69,7 +69,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var gaveUpOnSessions = false
     /// The words heard and the waveform, while live ink listens into the note.
     var voice: NoteVoice?
-    private var place: PopoverPlace
+    private(set) var place: PopoverPlace
     /// How strongly its ink shows: 0 while the ink is hidden with its window.
     private var inkOpacity: CGFloat = 1
     /// Hidden while the stack or the annotator holds the screen.
@@ -280,15 +280,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     /// When it looks as the conversation that takes its place does.
     private var settledAt: CFTimeInterval = 0
 
-    /// Where it hangs now, with its body where AppKit put it, in global top-left points.
-    var shownPlace: PopoverPlace? {
-        guard let body = globalFrame else { return nil }
-        var shown = place
-        shown.at = hanging.hungFrom ?? place.at
-        shown.body = body
-        return shown
-    }
-
     /// Hands over to the conversation that takes its place: `ready` runs once the note looks as the
     /// conversation will, and shows it there; the note goes a few display refreshes later, once the
     /// conversation is on the screen, with no fade, since the two look the same.
@@ -354,7 +345,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     private func placeLight() {
         guard let body = globalFrame else { return }
         let dark = content.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        content.light.place(content.bounds, start: RimLight.start(of: body, hungFrom: hanging.hungFrom ?? place.at, edge: place.edge), dark: dark)
+        content.light.place(content.bounds, start: RimLight.start(of: body, hungFrom: hanging.hungFrom ?? place.at, edge: hanging.side ?? place.edge), dark: dark)
     }
 
     /// Gives the keys back to where the person was, now rather than when the window goes, when it has

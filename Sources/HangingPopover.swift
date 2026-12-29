@@ -17,7 +17,14 @@ final class HangingPopover {
 
     let popover = NSPopover()
     private(set) weak var host: NSView?
-    private(set) var edge: PopoverPlace.Edge?
+    /// The edge its place names.
+    private var edge: PopoverPlace.Edge?
+    /// The edge it hangs on: `edge`, or another while that one has no room on the screen (`keepOnScreen`).
+    private(set) var side: PopoverPlace.Edge?
+    /// The side it is fading over to.
+    private var turningTo: PopoverPlace.Edge?
+    /// The panels laid over it, which fade out and in with it as it changes sides.
+    private var turningPanels: [NSWindow] = []
     /// The mark it hangs from, and the rect in the marks' coordinates.
     private var from: (anchor: Mark.ID?, at: CGRect)?
     /// Where it hangs, in the host's coordinates.
@@ -63,9 +70,13 @@ final class HangingPopover {
         let shownHost = self.host
         from = (place.anchor, place.at)
         self.rect = rect
-        let reshown = shownHost !== host || place.edge != edge
+        let reshown = shownHost !== host || place.edge != edge || (moved && place.edge != side)
         self.host = host
         edge = place.edge
+        if reshown || !popover.isShown {
+            side = place.edge
+            endTurn()
+        }
         guard popover.isShown, shownHost != nil else { return show() ? .shown : .waiting }
         let motion = animated ? Settings.shared.motionScale : 0
         if reshown {
@@ -87,14 +98,29 @@ final class HangingPopover {
         let changed = target != alpha
         alpha = target
         let back = target > 0 && !popover.isShown && show(from: 0)
-        guard changed || back, let window else { return back }
-        guard duration > 0 else { window.alphaValue = target; return back }
+        guard changed || back else { return back }
+        fadeWindow(to: target, over: duration)
+        return back
+    }
+
+    /// Fades its window to `target`, and `panels` to `strength`, over `duration`.
+    private func fadeWindow(to target: CGFloat, panels: [NSWindow] = [], to strength: CGFloat = 1, over duration: CFTimeInterval,
+                            then done: (@MainActor () -> Void)? = nil) {
+        guard let window else { return }
+        guard duration > 0 else {
+            window.alphaValue = target
+            panels.forEach { $0.alphaValue = strength }
+            done?()
+            return
+        }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = duration
             context.timingFunction = CAMediaTimingFunction(name: target > window.alphaValue ? .easeOut : .easeIn)
             window.animator().alphaValue = target
+            panels.forEach { $0.animator().alphaValue = strength }
+        } completionHandler: {
+            MainActor.assumeIsolated { done?() }
         }
-        return back
     }
 
     /// Carries the popover as it looks now over to how it looks next, glass included: it stays for `delay`, then
@@ -131,12 +157,76 @@ final class HangingPopover {
     func stop() {
         stopped = true
         stopSlide()
+        endTurn(over: Self.turnIn)
+    }
+
+    // MARK: Keeping to the screen
+
+    /// Keeps it on the screen its mark is on, after its mark moved with a window: it slides along its side as far as
+    /// AppKit slides a new one, and fades over to another side when this one has no room. With its mark on
+    /// no screen, it stays where it is beside it. `obstacles` are in global top-left points.
+    func keepOnScreen(clearOf obstacles: @escaping () -> [CGRect]) {
+        guard !stopped, !isSliding, turningTo == nil, popover.isShown, let side, let at = hungFrom, let visible = screenOfMark else { return }
+        let next = sideNow(after: side, clearOf: obstacles)
+        guard next == side else { return turn(to: next, clearOf: obstacles) }
+        let body = PopoverPlace.body(popover.contentSize, hungFrom: at, edge: side, on: visible)
+        // AppKit puts a popover past this room on a side of its own choice.
+        let room = visible.insetBy(dx: PopoverPlace.windowMargin - 0.5, dy: PopoverPlace.windowMargin - 0.5)
+        guard room.contains(body), let shown = shownBody, abs(shown.minX - body.minX) > 0.5 || abs(shown.minY - body.minY) > 0.5 else { return }
+        // Setting the rect, the same one too, has AppKit place it again.
+        popover.positioningRect = rect
+    }
+
+    /// The visible part of the screen its mark is on, in global top-left points.
+    private var screenOfMark: CGRect? {
+        guard let at = hungFrom, let screen = StateReport.screen(at: CGPoint(x: at.midX, y: at.midY)) else { return nil }
+        return StateReport.flipped(screen.visibleFrame)
+    }
+
+    /// The side to hang on where its mark is now, coming from `side`.
+    private func sideNow(after side: PopoverPlace.Edge, clearOf obstacles: () -> [CGRect]) -> PopoverPlace.Edge {
+        guard let at = hungFrom, let visible = screenOfMark else { return side }
+        return PopoverPlace.side(popover.contentSize, hungFrom: at, now: side, wanted: edge ?? side, on: visible, clearOf: obstacles)
+    }
+
+    /// Its body, in global top-left points.
+    private var shownBody: CGRect? {
+        guard let view = popover.contentViewController?.view, let window = view.window else { return nil }
+        return StateReport.flipped(window.convertToScreen(view.convert(view.bounds, to: nil)))
+    }
+
+    /// Fades it out, shows it again on `next` and fades it in there, keeping its window and the keys.
+    private func turn(to next: PopoverPlace.Edge, clearOf obstacles: @escaping () -> [CGRect]) {
+        guard let window else { return }
+        turningTo = next
+        turningPanels = window.childWindows ?? []
+        Log.write("[live-ink] popover changes sides from=\(side.map { "\($0)" } ?? "none") to=\(next)")
+        fadeTurning(to: 0, over: Self.turnOut) { [weak self] in
+            guard let self, turningTo == next, !stopped else { return }
+            // Its window may have moved on meanwhile.
+            side = sideNow(after: next, clearOf: obstacles)
+            showAgain()
+            endTurn(over: Self.turnIn)
+        }
+    }
+
+    private func endTurn(over duration: CFTimeInterval = 0) {
+        guard turningTo != nil else { return }
+        turningTo = nil
+        fadeTurning(to: 1, over: duration)
+        turningPanels = []
+    }
+
+    /// Fades its window to `strength` of its alpha, and the panels over it with it.
+    private func fadeTurning(to strength: CGFloat, over duration: CFTimeInterval, then done: (@MainActor () -> Void)? = nil) {
+        fadeWindow(to: alpha * strength, panels: turningPanels.filter { $0.parent === window }, to: strength,
+                   over: duration * Settings.shared.fadeScale, then: done)
     }
 
     /// Shows it where it hangs, at `start`, or at its alpha, when its host's window is on the screen.
     private func show(from start: CGFloat? = nil) -> Bool {
-        guard let host, let edge, host.window?.isVisible == true else { return false }
-        popover.show(relativeTo: rect, of: host, preferredEdge: edge.rectEdge(flipped: host.isFlipped))
+        guard let host, let side, host.window?.isVisible == true else { return false }
+        popover.show(relativeTo: rect, of: host, preferredEdge: side.rectEdge(flipped: host.isFlipped))
         window?.passOverInWindowScreenshots()
         window?.alphaValue = start ?? alpha
         window?.ignoresMouseEvents = ignoresPointer
@@ -145,8 +235,8 @@ final class HangingPopover {
 
     /// Shows it again where it hangs now, keeping its window's alpha and the keys.
     private func showAgain() {
-        guard let host, let edge else { return }
-        popover.show(relativeTo: rect, of: host, preferredEdge: edge.rectEdge(flipped: host.isFlipped))
+        guard let host, let side else { return }
+        popover.show(relativeTo: rect, of: host, preferredEdge: side.rectEdge(flipped: host.isFlipped))
         window?.passOverInWindowScreenshots()
         window?.ignoresMouseEvents = ignoresPointer
     }
@@ -182,4 +272,7 @@ final class HangingPopover {
     static let slideDuration: CFTimeInterval = Focus.fade
     static let fadeIn: TimeInterval = 0.18
     static let fadeOut: TimeInterval = 0.16
+    /// How long it takes to go from one side and to come up on another, at full motion.
+    private static let turnOut: TimeInterval = 0.08
+    private static let turnIn: TimeInterval = 0.14
 }

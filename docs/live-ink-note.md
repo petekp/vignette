@@ -89,7 +89,11 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   Vignette chooses the side before the popover shows. Below or above its anchor, AppKit also slides the body sideways to
   keep the popover's window inside the visible frame. The window reaches 13 pt past the body
   (measured on macOS 15). `PopoverPlace.body` slides it the same way, so the layout knows where the
-  body lands. A scene with no screen keeps the note inside its room, and there AppKit would not
+  body lands. While the window moves or changes size, the comment and a reply keep to the screen their pin is on
+  (`HangingPopover.keepOnScreen`, `PopoverPlace.side`). Each slides along its side, and fades over to another side
+  when its own has no room, or when its arrow comes within 28 pt of its corner, where macOS draws the arrow bent.
+  It goes back once its first side has 24 pt to spare, so it does not go back and forth. When the pin is off
+  every screen, it goes along with its window. A scene with no screen keeps the note inside its room, and there AppKit would not
   slide it, so the arrow moves along the mark's side to where the body fits (`PopoverPlace.hung`).
   Setup's live ink page uses this, and it plays a real note with no hand, hung from its pin by
   `LiveAnswerLayout.fieldHang`. The page hangs it through
