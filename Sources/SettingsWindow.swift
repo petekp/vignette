@@ -212,6 +212,7 @@ enum Accessibility {
             // the alert is gone, and its Deny leaves the app from before in front.
             if await holds(within: opened ? .seconds(3) : .milliseconds(300), { systemSettingsInFront }),
                let settings = NSWorkspace.shared.frontmostApplication {
+                AccessibilityGuide.shared.start(beside: settings)
                 while !settings.isTerminated, AccessibilityPermission.grant != .whole {
                     try? await Task.sleep(for: .milliseconds(250))
                 }

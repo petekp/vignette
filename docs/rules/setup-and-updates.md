@@ -16,7 +16,11 @@
   leads to a page about what it adds (`SetupExtrasPage`), and Settings at the end of General's System
   section. macOS 27.3 can also give it for some apps alone, which `AXIsProcessTrusted` reports as
   trusted: `AccessibilityPermission.grant` tells the two apart by whether the Dock's windows can be
-  read. Ask `grant`, not `trusted`, before saying that Vignette has it. A dialog raised during
+  read. Ask `grant`, not `trusted`, before saying that Vignette has it. While System Settings is
+  up for it, a card beside its window says the next step (`AccessibilityGuide`). The card never takes
+  the keys or brings Vignette forward, and picks its step from the grant and from the windows System
+  Settings has on the screen, which the window list gives without Screen Recording. Setup closes the
+  card as it comes forward on the grant, since its page shows the same. A dialog raised during
   launch, on a question nobody asked, is the one people dismiss. For the same reason, macOS 15's
   window picker question comes from the Screen Recording row's Allow… after the reopen, not from the
   reopen itself (`PickerQuestion`, `docs/live-ink-setup.md`). `request()` raises macOS's

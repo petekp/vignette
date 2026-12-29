@@ -70,3 +70,14 @@ Where the Accessibility permission is optional, from macOS 27.3, setup and Setti
 | Its row, nothing given | *Name*. You can remove it later in System Settings. Button: Allow… |
 | Under its row until it is given whole, and under Settings' System section while nothing is given | macOS will warn that an app with this permission can read and control everything on your Mac. That is what it allows. |
 | The System section's row in the General tab, nothing given | Optional: *Name*. The list's three titles as one sentence. Button: Allow… |
+
+The card beside System Settings (`AccessibilityGuideStep`) says these. Steps 1 to 3 say Step *n* of 3.
+
+| Step | Title | Line |
+| --- | --- | --- |
+| 1, the list | Press + under the list, then pick Vignette | You can stop at any step. Your shortcut and comments work without it. |
+| 2, the sheet | Press Override System Protections | It's on the left. The blue button, Choose Apps, doesn't give enough. |
+| 3, the warnings | Read each warning and press OK, then Allow | Scroll down for the rest. They say what any app with this permission can do. macOS asks for your password last, and Vignette never sees it. |
+| The list Choose Apps opens | Press Done | This list is for picking some apps, and Vignette needs all of them. After this you can start again. |
+| Given for some apps | Select Vignette in the list and press − | It needs all apps. With only some, macOS can interrupt a comment. After this you can add Vignette again. |
+| Given whole | That's everything | Vignette has the whole permission. |

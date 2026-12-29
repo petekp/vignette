@@ -139,6 +139,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     /// trying the keys, is asked here, so the window comes back.
     private func granted() {
         Log.write("[setup] Accessibility granted")
+        if model != nil { AccessibilityGuide.shared.stop() }   // its page shows the grant
         comeBack()
     }
 

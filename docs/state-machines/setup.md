@@ -229,6 +229,32 @@ A grant is left to each window's own poll: `SetupModel.look` 0.5 s, `SettingsVie
 - The asking window closed during the wait: guard on `asking.isVisible`.
 - A grant landing mid-loop: `AccessibilityPermission.grant` is re-checked on each pass.
 
+### AccessibilityGuide (explicit)
+
+Owner: `AccessibilityGuide.swift`, `AccessibilityGuideStep.swift`. Tests: `AccessibilityGuideTests.swift`.
+
+The card beside System Settings while a person gives the optional permission (macOS 27.3). `Accessibility.request` starts it.
+
+**States**: `step` (nil while no card is up), `watch` (the Task that looks every 100 ms, and reads the grant on every fifth look).
+
+**Transitions**: each look derives `step` from the grant and System Settings' sheet, so any step can follow any other.
+
+| Grant | Sheet | Step |
+|---|---|---|
+| whole | any | `done`, and the card goes after 3 s |
+| none or some apps | the list Choose Apps opens | `leaveList` |
+| some apps | none, the question or the warnings | `remove` |
+| none | none | `add` |
+| none | the question | `override` |
+| none | the warnings | `warnings` |
+
+`stop()` ends it from any step: the close button, System Settings quitting, `done` after its 3 s, or setup coming forward on the grant.
+
+**Late and concurrent answers**
+
+- A second `start` cancels the first watch.
+- A sheet is told by its size alone. A macOS that resizes one would show the wrong step. Checked by: nothing on a real System Settings.
+
 ### ShortcutRecorderView (implicit)
 
 Owner: `SettingsShortcutRecorder.swift`. Tests: none.
