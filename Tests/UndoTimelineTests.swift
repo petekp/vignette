@@ -379,6 +379,30 @@ final class UndoTimelineTests: XCTestCase {
         XCTAssertNil(editorOpen)
     }
 
+    func testAMessageThatLeftWithItsSendTakesItsStepsOutOfTheOpenImagesPlace() {
+        folder = ["b.png"]
+        open("b.png")
+        mark(); mark()
+        close()
+        open("b.png")
+        mark(); mark()
+        timeline.messageStepsLeft { depth in depth - (depth >= 1 ? 1 : 0) - (depth >= 3 ? 1 : 0) }
+        steps["b.png"] = (2, 0)
+
+        timeline.undo()
+        XCTAssertEqual(depth, 1)
+        XCTAssertEqual(editorOpen, "b.png")
+        timeline.undo()
+        XCTAssertNil(editorOpen)
+        timeline.undo()
+        XCTAssertEqual(editorOpen, "b.png")
+        timeline.undo()
+        XCTAssertEqual(depth, 0)
+        timeline.undo()
+        XCTAssertNil(editorOpen)
+        XCTAssertEqual(beeps, 0)
+    }
+
     func testAnImageWhoseFileLeftAsTheQueueMovedOnIsNotWhatUndoingTheNextOpeningGoesBackTo() {
         folder = ["a.png", "b.png"]
         column = ["a.png", "b.png"]

@@ -104,6 +104,19 @@ Three tables that must agree about one send: which card it was sent from, which 
 
 - `delivered` finds its `sentShots` entry because `submit` (`ScreenshotRequests.swift`) calls it through `DispatchQueue.main.async`, after `send` has returned. A line that never went is recorded as failed in `submit` at once: inside `send` with no grace, on the grace timer's turn otherwise. Checked by: `ScreenshotRequestsHandOverTests.testASendThatFailsAtOnceIsReportedAfterSendReturns`.
 
+### Whether the message field still waits for a send (implicit)
+
+Owner: `ScreenshotRequests+Sent.swift` (`settledFields`, `Record.fieldSettled`). Tests: `SentRecordTests.testAPictureSaysWhatItsSessionsHaveAndItsFieldLetsGoOfThoseWordsOnce`.
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| waiting | `settleField`, the newest send of the file has arrived | settled in memory | true when it carried the field's words, which then leave the field |
+| waiting | `settleField`, that send is in its grace, unanswered, queued, failed or taken back | waiting | false |
+| settled in memory | `keepSettledFields`, once the drawing's file is written | settled on disk | — |
+| settled | `settleField` | settled | false: the field's words are a new message |
+
+`callbacks.arrived` says a send can no longer be taken back: its client accepted it, or its queue let it go.
+
 ### Reply.Stage (explicit)
 
 Owner: `ScreenshotRequestRecords.swift`. Tests: `ScreenshotRequestsTests.testAnImportStoppedBeforePublicationLeavesNoVisibleFile`, `testAnUnknownManagedNameIsHiddenRatherThanTreatedAsACapture`, `testAReplyIsNeverACaptureEvenAfterItIsPublished`, `testAReplyTheCommandPreparesIsAcceptedAndItsRetryMakesNoSecondCard`, `testTheSameReplyIdWithOtherBytesIsRefusedAndLeavesTheFirstAlone`, `testAClearWhileMarksAreAddedCancelsTheImportInsteadOfPublishingIt`, `testLoadReplaysClearCleanupAndCannotPublishAnUncancelledReply`, `testDeletingAPublishedReplyIsARemovalAndNotARebuild`.

@@ -131,6 +131,11 @@ enum HistoryStep {
         }
     }
 
+    var isMessage: Bool {
+        if case .message = self { return true }
+        return false
+    }
+
     /// The words after Undo or Redo. Marks and comments from one named agent say whose they are:
     /// "Claude's Marks".
     var title: String {
@@ -163,6 +168,12 @@ struct EditorHistory {
     var redo: [HistoryStep] = []
 
     var isEmpty: Bool { undo.isEmpty && redo.isEmpty }
+
+    /// The drawing's steps alone, for a screenshot whose message was sent: its words are not in the
+    /// field any more, so there is nothing for their steps to change.
+    var withoutMessages: EditorHistory {
+        EditorHistory(undo: undo.filter { !$0.isMessage }, redo: redo.filter { !$0.isMessage })
+    }
 
     func needsName(of session: AgentAddress) -> Bool {
         (undo + redo).contains { step in

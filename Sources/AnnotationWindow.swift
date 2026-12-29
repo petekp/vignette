@@ -10,6 +10,25 @@ final class AnnotationWindow: NSWindow, TypingWindow {
     var onCloseRequest: (() -> Void)?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+    private weak var pressed: PressArea?
+
+    /// A press on a `PressArea` goes to it past `super`, which would make this window key.
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDown: pressed = area(under: event)
+        case .leftMouseDragged, .leftMouseUp: break
+        default: return super.sendEvent(event)
+        }
+        guard let pressed else { return super.sendEvent(event) }
+        pressed.track(event)
+        if event.type == .leftMouseUp { self.pressed = nil }
+    }
+
+    private func area(under event: NSEvent) -> PressArea? {
+        guard let content = contentView else { return nil }
+        return content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) as? PressArea
+    }
+
     override func performClose(_ sender: Any?) { onCloseRequest?() }
     /// Esc reaches the window only when no view took it, which means the editor was not the first
     /// responder. It still closes, as Esc does from the editor, and says what held the keys.

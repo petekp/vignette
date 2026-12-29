@@ -80,9 +80,12 @@ extension AnnotatorToolbar {
         }
         /// What the person typed to go with Send or Reply, as typed. It is stored with the image's
         /// drawing, and the image opens with the words it was last left with (`restore`), after a
-        /// send, a failed send, Copy or a close alike.
+        /// failed send, Copy or a close alike. Words whose session has them leave the field
+        /// (`AnnotationController.sendArrived`).
         @Published var message = "" { didSet { if message != oldValue { onMessageChanged?() } } }
         var onMessageChanged: (() -> Void)?
+        /// The words were sent and are fading out of the field, which empties once they have.
+        @Published var messageLeaves = false
         private(set) var messageOnOpen = ""
         func restore(message: String) {
             messageOnOpen = message
