@@ -74,7 +74,7 @@ Owner: `LivePins.swift`, held as `LiveInk.pins` and driven by `LiveInk+Pins.swif
 
 A pure value: the pins no ask has taken, the ones an ask took that are still on the screen, and the one the field is on.
 
-**States**: `unsent` (each with `number`, `words`, `typed`, `taken`), `sent`, `open` (an unsent pin's id, or nil), `givenBack`, `lastNumber`. Of one pin: unsent without words, unsent with words, sent, gone.
+**States**: `unsent` (each with `number`, `words`, `typed`, `taken`), `sent`, `open` (an unsent pin's id, or nil), `givenBack`, `sentNumbers`. Of one pin: unsent without words, unsent with words, sent, gone.
 
 **Transitions**
 
@@ -82,6 +82,7 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 |---|---|---|---|
 | gone | `place` | unsent without words, open | the next number; `taken` is the answer's mark a click picked |
 | gone, no number left (`nextNumber` nil) | `place` | unchanged | `placePin` beeps before it gets here |
+| unsent, out of sight | `comeBack` | unsent | the next number when another pin has its own by then; the words stay |
 | unsent | `open(id)` | open | the pin it leaves keeps its words, or stays without any |
 | unsent | `write`, `type` | with or without words | `type` also marks the words the person's, which speech no longer replaces |
 | unsent without words, `typed` | `takeSpeech`: listening starts on it, or the field comes to it while listening | the same, not `typed` | what is said fills it; `SpokenTurns.forget` drops what was said on it before |
@@ -96,7 +97,7 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
 | sent | `giveBack`: its ask failed, or its × stopped it while the field could not open | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
 
-Pins out of sight (`waitingPins`: on a minimized window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardUnsent`, `button` and `isAllSaid`. With the chord up, `discardUnsent` passes over those in `givenBack` as well (`LiveInk.pinsEscPassesOver`), and so does the ask that sends itself as the person stops talking (`sendSaidPins`).
+Pins out of sight (`waitingPins`: on a minimized or covered window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardUnsent`, `button`, `isAllSaid` and `nextNumber`. With the chord up, `discardUnsent` passes over those in `givenBack` as well (`LiveInk.pinsEscPassesOver`), and so does the ask that sends itself as the person stops talking (`sendSaidPins`).
 
 **Who owns a pin's words**
 
@@ -120,7 +121,7 @@ unsent pins, so a pin placed after another pin's window closed starts a new one,
 **Invariants**
 
 - `open` is nil or an unsent pin. Checked by: `open(_:)` and `go(to:)`; `LivePinsTests`.
-- A number is used again only once `unsent` and `sent` are both empty. Checked by: `nextNumber`; `LivePinsTests`.
+- No two pins in sight have the same number, and a sent pin's number never changes. It is used again only once no other pin is in sight or sent. Checked by: `nextNumber`, `comeBack`; `LivePinsTests`.
 - An empty pin is never sent. Checked by: `pressReturn`, `pressCommandReturn`; `LivePinsTests`.
 - Every pin in `unsent` or `sent` has its mark on a surface or a window. Checked by: `remove` and `windowClosed` both reach `pinsLeft`; nothing tests it.
 - A pin's words are on its mark only once it is sent. Checked by: `stamp`.

@@ -27,6 +27,10 @@ enum WindowList {
         (info[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
     }
 
+    /// Whether a window with this frame is taken to cover what is behind it. The small one macOS puts over a titled
+    /// window's title bar is not.
+    static func canCover(_ frame: CGRect) -> Bool { frame.width > 40 && frame.height > 40 }
+
     /// The app's frontmost window on the screen, past the small one macOS 15 puts over a titled
     /// window's title bar.
     static func front(of pid: pid_t) -> CGWindowID? {

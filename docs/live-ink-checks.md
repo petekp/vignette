@@ -20,5 +20,5 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
 - A script reaches the note with no hand on the keys: `live-ink-chord-down`, `live-ink-stroke` per
   pin, then `live-ink-chord-up` (all need `debug`). A VM's VNC cannot press ⌃⌥, so a VM check
   opens the note only this way, as `scripts/e2e/live_ink.py` does. The state's `liveInk.pins` lists the
-  pins, with which are sent and which one the field is on.
+  pins, with which are sent, which are in sight and which one the field is on.
 

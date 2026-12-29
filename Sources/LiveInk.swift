@@ -91,10 +91,10 @@ final class LiveInk {
     /// When the chord last went down, which the log counts the first sound from.
     var keysDown = Date()
     /// Each note asked in, by its ask, on screen until the conversation has taken its place, or until
-    /// it fades with nothing to take it.
-    private var handing: [LiveAsks.Ask.ID: LiveNotePopover] = [:]
+    /// it fades with nothing to take it, as one sent to a session does.
+    var handing: [LiveAsks.Ask.ID: LiveNotePopover] = [:]
     /// The conversation that takes a note's place, once the note has settled into its look.
-    private var handingTo: [LiveAsks.Ask.ID: Mark.ID] = [:]
+    var handingTo: [LiveAsks.Ask.ID: Mark.ID] = [:]
     /// Who each ask goes to: the agent, and how the conversation's row names it.
     private(set) var answerers: [LiveAsks.Ask.ID: (agent: AgentClient, name: String?)] = [:]
     /// What each ask to the responder sends, from when its packet came until the asks before it end
@@ -116,6 +116,8 @@ final class LiveInk {
     var pins = LivePins()
     /// The press under way while inking, which places a pin or opens one.
     var press: Press?
+    /// The unsent pins that were away when last looked at (`followPinsInSight`).
+    var pinsAwayBefore: Set<Mark.ID> = []
     /// When the person turned to the pin the field is on: the press that placed or clicked it, or Return.
     var turnedAt = Date()
     /// This hold placed a pin or opened one, or the person pressed on the field, so its keys are the field's.
@@ -171,13 +173,6 @@ final class LiveInk {
         return inDrawnOrder(windows.marks.filter(\.shown).map(\.mark) + surfacesInSight.flatMap(\.marks).filter { seen.insert($0.id).inserted })
     }
 
-    /// `marks` with the person's pins by number, and the rest after them in the order given. The windows'
-    /// marks come window by window, in no order.
-    private func inDrawnOrder(_ marks: [Mark]) -> [Mark] {
-        let number = { (index: Int) in marks[index].livePin?.number ?? .max }
-        return marks.indices.sorted { (number($0), $0) < (number($1), $1) }.map { marks[$0] }
-    }
-
     /// Set-aside marks that were on no window (`setAside`), which come back from here.
     private var asideOnScreen: [Mark] = []
     var screenMarks: [Mark] {
@@ -190,11 +185,13 @@ final class LiveInk {
         windows.onGone = { [weak self] marks in self?.windowClosed(on: marks) }
         windows.onMoved = { [weak self] ids in self?.veil.lift(for: ids, because: "its window moved or went") }
         windows.onLifted = { [weak self] in self?.keepVeilOverWindows() }
+        windows.drafts = { [weak self] in Set(self?.pins.unsent.map(\.id) ?? []) }
         windows.drawnExtent = { [weak self] mark in self.flatMap { Self.drawnExtent(of: mark, sizes: $0.answerSizes) } }
         InkBackdrop.shared.isNearInk = { [weak self] in self?.pointerIsOnInk(reach: Self.backdropReach) ?? false }
         let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { [weak self] _, _ in
             MainActor.assumeIsolated {
                 self?.bringNoteBack()
+                self?.followPinsInSight()
                 self?.holdEscape()
                 self?.holdKeyTap()
             }
@@ -324,30 +321,6 @@ final class LiveInk {
 
     var answerSizes: LiveAnswerLayout.Sizes { LiveAnswerLayout.Sizes(ui: Settings.shared.data.ui) }
 
-    /// Fades the note ask `id` was asked in, where it is, even partway through handing over. With
-    /// `how`, the ask finished before the conversation came up, and the note leaves as the
-    /// conversation would have.
-    private func letGoOfNote(of id: LiveAsks.Ask.ID, as how: LiveMarksLayer.Finish? = nil) {
-        let leave = how.map(LiveMarksLayer.popoverLeave)
-        handing.removeValue(forKey: id)?.fadeAway(after: leave?.after ?? 0, over: leave?.fade)
-        handingTo[id] = nil
-    }
-
-    /// The note ask `id` was sent in hands over to `reply`, the conversation, which comes up in its
-    /// place once the note looks as it does, and the note goes behind it.
-    private func handOver(to reply: Mark, for id: LiveAsks.Ask.ID) {
-        guard let note = handing[id] else { return }
-        handingTo[id] = reply.id
-        note.handOver { [weak self] in
-            guard let self, handingTo[id] == reply.id else { return }
-            handing[id] = nil
-            handingTo[id] = nil
-            // The ask may have drawn it already, or redrawn it saying why it failed.
-            guard let shown = asks.ask(id)?.say, shown.id == reply.id, !marks.contains(where: { $0.id == reply.id }) else { return }
-            put([shown], window: nil, for: id)
-        }
-    }
-
     /// The marks on the screen, and the conversations about to take their notes' places.
     var shownIDs: Set<Mark.ID> { Set(marks.map(\.id)).union(handingTo.values) }
 
@@ -361,7 +334,7 @@ final class LiveInk {
     /// asks to the responder before it (`LiveAsks.Effect.send`). With `session`, sends the picture and
     /// the words to that working session instead, as a card that calls it `title` (`share`), at once.
     /// `note` is the note asked in, where it hangs and where its words are: the conversation takes its
-    /// place, and a card draws the words there. `following` is the reply the person answered with `picked`: it stays, with
+    /// place, or, with `session`, it stays until the send is stored, and a card draws the words there. `following` is the reply the person answered with `picked`: it stays, with
     /// their words as its question, and it and the answer's marks carry the thinking light until the
     /// next answer replaces them. A follow-up is about the ink asked about, and the field and the unsent
     /// pins stay. With `pointer`, the ask has no ink: it is about the window under it.
@@ -396,11 +369,8 @@ final class LiveInk {
         if let note { handing[id] = note.panel }
         if let reply {
             put([reply], window: windows.window(of: reply.id), for: id)
-        } else if let note, !trimmed.isEmpty {
-            let conversation = LiveAnswerLayout.conversation(trimmed, agent: agent, answerer: session?.title, at: note.place,
-                                                             sizes: answerSizes)
-            _ = asks.reduce(.conversed(conversation, for: id))
-            handOver(to: conversation, for: id)
+        } else if let note, session == nil, !trimmed.isEmpty {
+            converse(trimmed, at: note.place, for: id)
         }
         let spot = note?.tag
         showMarks()
@@ -526,7 +496,7 @@ final class LiveInk {
                 }
                 guard !effects.isEmpty else { return }
                 self.sendOff(Set(card.pins.map(\.id)), with: request)
-                // The note leaves as the conversation would have, before the ask's end lets it go.
+                // The note leaves with its pins, before the ask's end lets it go.
                 let leaving = effects.lazy.compactMap { if case .finish(_, let how) = $0 { how } else { nil } }.first
                 self.letGoOfNote(of: id, as: leaving)
                 self.run(effects)
@@ -694,7 +664,8 @@ final class LiveInk {
     private static let stepPause: TimeInterval = 0.35
 
     /// Vignette says why in the conversation's row, or in a reply hung from the ink.
-    private func failed(_ failure: LiveResponder.Failure, for id: LiveAsks.Ask.ID) {
+    func failed(_ failure: LiveResponder.Failure, for id: LiveAsks.Ask.ID) {
+        if converseToSayWhy(failure, for: id) { return }
         let effects = asks.reduce(.arrived(.failed(reason: failure.reason, shown: shownIDs), for: id))
         guard !effects.isEmpty else { return }
         if handingTo[id] == nil { letGoOfNote(of: id) }

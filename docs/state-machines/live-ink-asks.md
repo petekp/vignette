@@ -78,7 +78,7 @@ Runs the effects `LiveAsks` returns and keeps per-ask tables that must agree wit
 **States**: `LiveAsks` plus these tables:
 - `held[id]` (`LiveInk.swift`): what to send the responder. Set in `send`, consumed in `sendHeld`, cleared in `release`.
 - `answerers[id]`: agent and display name. Set at `began`, cleared in `release`. A restored answer takes its follow-up's in `restoreAnswer`.
-- `handing[id]` (note panel waiting to hand over) and `handingTo[id]` (the conversation mark it will become): set in `LiveInk.swift`, cleared by `letGoOfNote` (from `release`, `failed`, `share`) or the handover closure.
+- `handing[id]` (note panel waiting to hand over) and `handingTo[id]` (the conversation mark it will become): set in `LiveInk.swift`, cleared by `letGoOfNote` (from `release`, `failed`, `share`) or the handover closure (`LiveInk+NoteHandover.swift`). An ask to a session keeps its note in `handing` until `share` ends it, and `handingTo` is set only if it fails (`converseToSayWhy`).
 - `dismissButton`, `dismissing`: the × for one ask. Cleared in `release` and `hideDismissButton`.
 - `actionsPanels[id]`: buttons per answered ask. Made in `showActions`, removed by `hideActions` (also from `release`, `removeAnswer`, `setAside`, `restoreAnswer`).
 - Step tour (an answer that points at targets one step at a time): `steps`, `stepsAsk`, `stepsWindow`, `stepsOnTheirWindows`, `stepTargets`, `stepClicks` (`LiveInk.swift`), `stopSteps`, `clicked`, and the delayed advance closure (`stepPause`).

@@ -61,7 +61,7 @@ live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
   - All the marks of that window rise, since they share the overlay. At level 1 they are over other apps' windows too. So an overlay stays under
     the panel when another window covers one of its marks, which would show through it. The new pin does not count, since
     the person has just drawn it over whatever is there. The pin and the field are dimmed with the page then.
-  - It goes back just above its window once nothing of the veil shows (`LiveVeil.onGone`, `LiveWindows.sinkFromVeil`), not
+  - It goes back above its window once nothing of the veil shows (`LiveVeil.onGone`, `LiveWindows.sinkFromVeil`), not
     as the veil starts to lift: the pin would darken for the length of the fade.
   - It goes back sooner when a window that was not over its marks as it rose covers one of them (`Lift.ends`), and when
     its own window leaves the screen.
