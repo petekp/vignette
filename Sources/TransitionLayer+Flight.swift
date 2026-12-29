@@ -12,6 +12,9 @@ extension TransitionLayer {
         /// or no wider than the frame where the look fills its width. Animated with the frame.
         var aspect: CGFloat
         var opacity: Double = 1
+        /// How far to the side of `frame` the picture is drawn, which moves on a spring of its own.
+        var across: CGFloat = 0
+        var acrossSpring: Animation?
         var caption: Caption?
         /// Leaving the annotator, which still draws the title in `caption`: the flight shows it from
         /// `annotatorStoppedDrawing`.
@@ -49,5 +52,26 @@ extension TransitionLayer {
         withTransaction(Transaction(animation: nil)) {
             for i in model.flights.indices where model.flights[i].leavingAnnotator { model.flights[i].leavingAnnotator = false }
         }
+    }
+
+    /// Whether `id` has a flight in the air or resting on its target.
+    func isFlying(_ id: UUID) -> Bool {
+        model.flights.contains { $0.id == id }
+    }
+
+    func marks(of id: UUID) -> MarkLayers? {
+        model.flights.first { $0.id == id }?.marks
+    }
+
+    func restyle(_ style: TextStyle, markStyle: MarkStyle) {
+        for flight in model.flights { flight.marks?.restyle(style, markStyle: markStyle) }
+    }
+
+    /// The thing the flight stands in for is on screen now and draws the shadow itself. Called in
+    /// the same run loop turn as that card or window appearing, so the shadow is never drawn twice
+    /// (which darkens the edge for as long as the flight image stays) and never missing.
+    func dropShadow(id: UUID) {
+        guard let i = model.flights.firstIndex(where: { $0.id == id }) else { return }
+        model.flights[i].look.shadowOpacity = 0
     }
 }

@@ -101,30 +101,28 @@ extension ThumbnailController {
         }
         model.dropEndedPins(on: card.shot.key)
         areaReader.read(on: screen, layout: layout)
-        flyOut(card, from: annotationFrame, marks: homeFlightMarks(for: card), caption: annotatorTitle(card.shot.key))
+        flyOut(card, from: annotationFrame, levelsFirst: visible && !model.cards.isEmpty, marks: homeFlightMarks(for: card),
+               caption: annotatorTitle(card.shot.key))
         if visible { leaveCorner(after: ui.thumbnailSeconds) }
     }
 
-    private func flyOut(_ card: Card, from: NSRect, marks: MarkLayers?, caption: TransitionLayer.Caption? = nil) {
-        let slot = placeOffscreen(for: card, from: from)
-        leaving[card.id] = (card, FlightHome(from: from, to: slot))
+    /// With `levelsFirst`, it crosses the edge level with that slot, above the thumbnail that has the first.
+    private func flyOut(_ card: Card, from: NSRect, levelsFirst: Bool, marks: MarkLayers?, caption: TransitionLayer.Caption? = nil) {
+        let slot = slotOffscreen(for: card)
+        leaving[card.id] = (card, FlightHome(from: from, to: slot), levelsFirst)
         flights.fly(id: card.id, image: flightImages.image(for: card), marks: marks, caption: caption, from: from, to: slot,
-                    leavingAnnotator: true, lookFrom: .annotator(ui), lookTo: .card(ui), on: screen, arrived: { [weak self] in
+                    leavingAnnotator: true, lookFrom: .annotator(ui), lookTo: .card(ui), levelsFirst: levelsFirst, on: screen, arrived: { [weak self] in
             self?.flights.end(id: card.id)
             self?.leaving[card.id] = nil
             card.marks?.clear()   // the card is gone for good, as `removeCards` would have it
         })
     }
 
-    /// Past the screen's edge. The picture crosses it level with the second slot while a thumbnail has the first, and
-    /// otherwise makes for the first.
-    private func placeOffscreen(for card: Card, from: NSRect) -> NSRect {
+    /// Past the screen's edge, level with the second slot while a thumbnail has the first, and with the first otherwise.
+    private func slotOffscreen(for card: Card) -> NSRect {
         guard visible, let front = model.cards.first else { return layout.offscreen(layout.loneCardFrame(size: card.size, area: area)) }
-        let slot = layout.cardFrame(index: 1, cards: [front.size, card.size], panelFrame: panel.frame, scroll: 0, safeBottom: area.safeBottom)
-        // The curve works with y down.
-        let flipped = { (frame: NSRect) in NSRect(x: frame.minX, y: -frame.maxY, width: frame.width, height: frame.height) }
-        return flipped(FlightCurve(ui: Settings.shared.motionUI)
-            .aim(leaving: flipped(from), past: screen.frame.maxX, levelWith: flipped(layout.offscreen(slot))))
+        return layout.offscreen(layout.cardFrame(index: 1, cards: [front.size, card.size], panelFrame: panel.frame, scroll: 0,
+                                                 safeBottom: area.safeBottom))
     }
 
     /// The picture of `shot`, on its way off the screen, opens again: its card is back in the corner, with an empty slot.
@@ -145,8 +143,8 @@ extension ThumbnailController {
             flyHome(card, from: home.from, marks: flights.marks(of: card.id))
         }
         guard visible else { return }
-        for (card, flight) in leaving.values where flight.to != placeOffscreen(for: card, from: flight.from) {
-            flyOut(card, from: flight.from, marks: flights.marks(of: card.id))
+        for (card, flight, levelsFirst) in leaving.values where flight.to != slotOffscreen(for: card) {
+            flyOut(card, from: flight.from, levelsFirst: levelsFirst, marks: flights.marks(of: card.id))
         }
     }
 }

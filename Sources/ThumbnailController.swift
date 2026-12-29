@@ -92,7 +92,7 @@ final class ThumbnailController {
     var annotating: Card? { run.isActive ? sessionCard : nil }
     var flightsHome: [UUID: FlightHome] = [:]
     /// The pictures flying from the annotator off the screen's edge (`flyAway`), by card.
-    var leaving: [UUID: (card: Card, flight: FlightHome)] = [:]
+    var leaving: [UUID: (card: Card, flight: FlightHome, levelsFirst: Bool)] = [:]
     var annotationFrame: NSRect = .zero
     /// The column slid off the screen's edge for an open card that asks, which the rail stands beside.
     var steppedAside = false

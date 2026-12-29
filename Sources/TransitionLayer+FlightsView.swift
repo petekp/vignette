@@ -24,6 +24,7 @@ struct FlightsView: View {
                     .modifier(Bow(center: CGPoint(x: f.frame.midX, y: f.frame.midY), path: f.path, previous: f.previousPath, blend: f.blend))
                     .opacity(f.opacity)
                     .position(x: f.frame.midX, y: f.frame.midY)
+                    .animation(f.acrossSpring) { $0.offset(x: f.across) }
             }
         }
         .ignoresSafeArea()
