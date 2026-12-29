@@ -32,7 +32,7 @@ Events and senders:
 - `endAll(except:)`: `ThumbnailController.swift` (`present`).
 - `dropShadow(id:)`: `ThumbnailController.swift`, and here.
 - `setImage(id:)`: `FlightImages.swift`.
-- `annotatorStoppedDrawing()`: `ThumbnailController.swift` and the first hop of `fly`; clears `leavingAnnotator`.
+- `annotatorStoppedDrawing()`: `ThumbnailController.swift` and the first hop of `fly`; clears `leavingAnnotator`, which only a flight with a caption has.
 - `swallowPresses(in:for:on:)`: `ThumbnailController.swift`.
 - Timers: the three `DispatchQueue.main` hops in `fly` and the swallow rect expiry.
 
@@ -40,7 +40,7 @@ Events and senders:
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| absent | `fly` | flying | `start` appends the flight with a new `generation`; `showPanel`; an async hop commits the start, then animates to the target |
+| absent | `fly` | flying | `start` appends the flight with a new `generation`; `showPanel`; the turn after the start's commit (`AfterCommit`) animates to the target |
 | absent | `converge` | resting result flight (opacity 0, generation 0) plus flying pieces | the result id is removed first; pieces fly with `arrived: land, dropped: land` |
 | flying, arrived | `fly` (same id) | flying (new generation) | new image and marks (old marks cleared if different), `path`/`previousPath`, `blend = 0`, `dropped` replaced (may become nil); `arrivedFlights` and `pendingLift` cleared. The old `covered`, `arrived` and `dropped` are never called |
 | any | second `fly` in the same turn as the first | second generation wins | the first hop sees a `generation` mismatch and returns |

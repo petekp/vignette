@@ -231,6 +231,14 @@ extension SessionMenu {
     }
 }
 
+/// Passes each refresh to the menu's words without keeping them: a display link keeps its target until it is invalidated,
+/// and a menu that never opens never closes.
+@MainActor
+private final class ShimmerRefreshes: NSObject {
+    weak var words: SessionMenuIndicators?
+    @objc func refreshed(_ link: CADisplayLink) { words?.tick(at: link.targetTimestamp) }
+}
+
 /// The words at the right of the session menu's rows: where they end, how they look on the
 /// highlighted row, and the shimmer on "working". It is the delegate of the menu and its submenus,
 /// so it also has `SessionMenuBacking` fill each of their windows as it opens. It must stay alive
@@ -239,13 +247,15 @@ extension SessionMenu {
 final class SessionMenuIndicators: NSObject, NSMenuDelegate {
     private let menu: NSMenu
     private var working: [SessionMenu.IndicatorItem] = []
-    private var timer: Timer?
+    private let refreshes = ShimmerRefreshes()
+    private var link: ScreenLink?
     /// The shimmer rendered its rows again.
     var onTick: (() -> Void)?
 
     init(menu: NSMenu) {
         self.menu = menu
         super.init()
+        refreshes.words = self
     }
 
     /// Lines up the words of every row in the menu and its submenus, and starts the shimmer when a
@@ -310,20 +320,12 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
 
     /// Under Reduce Motion or `ui.motion` 0 the word and its dot stay still, with no glow.
     private func startShimmer() {
-        guard timer == nil, !working.isEmpty, Settings.shared.motionScale > 0 else { return }
-        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
-            MainActor.assumeIsolated {
-                guard let self else { return timer.invalidate() }
-                self.tick()
-            }
-        }
-        // The common modes include the menu's own tracking, which a default-mode timer waits out.
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        guard link == nil, !working.isEmpty, Settings.shared.motionScale > 0 else { return }
+        link = ScreenLink(refreshes, #selector(ShimmerRefreshes.refreshed), name: "SessionMenu.shimmer")
     }
 
-    private func tick() {
-        let time = CACurrentMediaTime() - LiveMarksLayer.thinkingEpoch
+    fileprivate func tick(at refresh: CFTimeInterval) {
+        let time = refresh - LiveMarksLayer.thinkingEpoch
         let band = SessionMenu.shimmer.bandCentre(at: time, wordWidth: SessionMenu.IndicatorItem.wordWidth)
         let steps = SessionMenu.IndicatorItem.glowSteps
         let glow = Int((SessionMenu.shimmer.glow(at: time) * CGFloat(steps)).rounded())
@@ -349,7 +351,7 @@ final class SessionMenuIndicators: NSObject, NSMenuDelegate {
     }
 
     private func stopShimmer() {
-        timer?.invalidate()
-        timer = nil
+        link?.invalidate()
+        link = nil
     }
 }

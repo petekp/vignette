@@ -88,7 +88,7 @@ Brings the zoom back to the fitted size before the annotator's window comes down
 | closing | `.close` gave a spring | waiting | `zoomTween.animate(… completion: once)`, plus a deadline `asyncAfter(motionScaled(seconds) + 0.3)` that calls `once` |
 | waiting | spring arrives or deadline fires, first of the two | closed | `once` runs `done` once: `hideWindows()`, then the caller's completion (the run's `.parked`) |
 | waiting | the other of the two | closed | `answered` stops a second `done` |
-| closed | `hideWindows` | — | `zoomTween.stop()`, `refitTween.stop()`, `toolbar.hideSoon()`, `shadowOpacity = 0`, `removal.start(…)` (hide the frame view on the next main turn, `orderOut` after 3 display refreshes) |
+| closed | `hideWindows` | — | `zoomTween.stop()`, `refitTween.stop()`, `toolbar.hideSoon()`, `shadowOpacity = 0`, `removal.start(…)` (hide the frame view in the turn after this one's commit, `orderOut` after 3 display refreshes) |
 | any | `prepare` | open | `removal.cancel()`, `zoom` gets `.prepare`, `zoomTween.set(1)` |
 
 **Invariants**

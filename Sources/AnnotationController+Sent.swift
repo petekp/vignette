@@ -43,7 +43,7 @@ extension AnnotationController {
         let ui = Settings.shared.data.ui, line = titleView.sentLine
         let changed = line.set(sends.messages(shot.key), now: Date(), ui: ui)
         if changed, let frame = frameOnScreen { placeTitle(frame: frame) }
-        line.show(true, duration: sentFade)
+        line.show(true, duration: sentFade) { [weak self] in self?.titleView.drawAhead() }
         if changed, !line.sent.isEmpty { Log.write("[annotate] sent line shown sends=\(line.sent.count) \(titleView.sentBeside ? "beside the sender" : "on its own row")") }
         waitForNextAge()
     }

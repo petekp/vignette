@@ -24,6 +24,9 @@ final class FocusReturn {
     private static let comesWithin: TimeInterval = 0.25
     /// How often `restore` looks whether the button is up.
     private static let looksEvery: TimeInterval = 0.05
+    /// The last app to come forward, when it came by itself while the annotator was open. Kept from its activation, since
+    /// asking LaunchServices for the app in front takes 2 to 4 ms of the turn a picture's flight home starts in.
+    private var cameByItself: NSRunningApplication?
     private var observer: Any?
     /// Posted just before `restore` hands the keys to the app that is the notification's object.
     static let handingBack = Notification.Name("FocusReturn.handingBack")
@@ -39,7 +42,8 @@ final class FocusReturn {
             // NSWorkspace delivers notifications registered with queue: .main on the main thread.
             MainActor.assumeIsolated {
                 self?.pressedAt = nil
-                guard TypingKeeper.shared.cameForward(app) else { return }
+                self?.cameByItself = nil
+                guard TypingKeeper.shared.cameForward(app) else { self?.cameByItself = app; return }
                 self?.personWent(to: app)
             }
         }
@@ -65,7 +69,7 @@ final class FocusReturn {
     /// An app that came forward by itself while the annotator was open was not remembered. One still in front
     /// as the annotator closes, rather than Vignette, is where the person is now.
     func annotatorCloses() {
-        guard !NSApp.isActive, let app = NSWorkspace.shared.frontmostApplication, app != previousApp else { return }
+        guard !NSApp.isActive, let app = cameByItself, app != previousApp else { return }
         personWent(to: app)
     }
 

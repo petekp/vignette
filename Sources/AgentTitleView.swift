@@ -79,7 +79,10 @@ final class AgentTitleView: NSView {
     func set(_ content: Content?, ui: UITweaks) {
         self.content = content
         self.ui = ui
-        if content == nil { show(false, duration: 0) }
+        if content == nil {
+            show(false, duration: 0)
+            drawn = nil
+        }
         applyText()
     }
 
@@ -94,6 +97,7 @@ final class AgentTitleView: NSView {
     }
 
     private func applyText() {
+        guard content != nil else { return }
         appearance = NSAppearance(named: ink == .white ? .darkAqua : .aqua)
         let logo = content?.sender.flatMap { Agent.logo(for: $0.agent) }
         logoView.image = logo ?? NSImage(systemSymbolName: Agent.fallbackSymbol, accessibilityDescription: nil)
@@ -153,17 +157,39 @@ final class AgentTitleView: NSView {
         let target: CGFloat = shown && content != nil ? 1 : 0
         visible = target == 1
         guard alphaValue != target, duration > 0 else { return fade.set(target) }
-        fade.animate(to: target, duration: duration)
+        fade.animate(to: target, duration: duration) { [weak self] in
+            if let self, content?.sent != true { drawAhead() }
+        }
     }
 
     private lazy var fade = Tween(initial: 0) { [weak self] alpha in self?.alphaValue = alpha }
 
+    /// Everything the block's picture depends on.
+    private struct Drawn: Equatable {
+        let content: Content?, ink: TitleInk, ui: UITweaks, size: NSSize, scale: CGFloat?
+        let sent: [SentMessage], sentHeadings: [String], sentFrame: NSRect, sentOpacity: CGFloat, hovered: Bool
+    }
+
+    private var drawn: (of: Drawn, image: NSImage)?
+
+    /// Draws the picture for a flight home that comes later. It takes 4 to 5 ms, more than half a frame at 120 Hz,
+    /// so it is drawn once the block has faded in and not in the turn the flight starts.
+    func drawAhead() {
+        guard visible, alphaValue == 1 else { return }
+        _ = picture()
+    }
+
     /// The block as drawn, at full opacity, or nil while none of it shows.
     func picture() -> NSImage? {
-        guard content != nil, alphaValue > 0, let rep = bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
+        guard content != nil, alphaValue > 0 else { return nil }
+        let now = Drawn(content: content, ink: ink, ui: ui, size: bounds.size, scale: window?.backingScaleFactor, sent: sentLine.sent,
+                        sentHeadings: sentLine.headings, sentFrame: sentLine.frame, sentOpacity: sentLine.alphaValue, hovered: sentLine.line.hovered || sentLine.earlier.hovered)
+        if let drawn, drawn.of == now { return drawn.image }
+        guard let rep = bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
         cacheDisplay(in: bounds, to: rep)
         let image = NSImage(size: bounds.size)
         image.addRepresentation(rep)
+        drawn = (now, image)
         return image
     }
 
