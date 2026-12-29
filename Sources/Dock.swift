@@ -1,5 +1,7 @@
 import AppKit
 import ApplicationServices
+import Darwin
+import os
 
 /// Where the Dock's tiles are, for the stack's safe area.
 ///
@@ -19,22 +21,46 @@ enum Dock {
     /// so only its left and right edges are worth reading; how far the Dock reaches up is AppKit's
     /// number, which magnification does not move.
     @MainActor
-    static func tiles() -> NSRect? { element().flatMap { tiles(of: $0, primaryHeight: StateReport.primaryHeight) } }
+    static func tiles() -> NSRect? { read(primaryHeight: StateReport.primaryHeight) }
 
     /// The same, read away from the main thread, which the Dock can keep waiting for several milliseconds.
     @MainActor
     static func readTiles(_ then: @escaping @MainActor @Sendable (NSRect?) -> Void) {
         let height = StateReport.primaryHeight
         queue.async {
-            let tiles = process().flatMap { tiles(of: AXUIElementCreateApplication($0), primaryHeight: height) }
+            let tiles = read(primaryHeight: height)
             DispatchQueue.main.async { MainActor.assumeIsolated { then(tiles) } }
         }
     }
 
     private static let queue = DispatchQueue(label: "\(Identity.bundleID).dock", qos: .userInitiated)
 
+    /// The Dock's process, kept because finding it takes over a millisecond. The time it started tells it
+    /// from another program that has its number since.
+    private static let found = OSAllocatedUnfairLock<(pid: pid_t, started: UInt64)?>(initialState: nil)
+
     private static func process() -> pid_t? {
-        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
+        if let dock = found.withLock({ $0 }), startTime(of: dock.pid) == dock.started { return dock.pid }
+        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier,
+              let started = startTime(of: pid) else { return nil }
+        found.withLock { $0 = (pid, started) }
+        return pid
+    }
+
+    /// In microseconds since 1970, or nil when process `pid` has ended.
+    private static func startTime(of pid: pid_t) -> UInt64? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
+    }
+
+    /// A read that fails has the next one find the Dock again: just after the Dock ends, AppKit can still give the old one.
+    private static func read(primaryHeight: CGFloat) -> NSRect? {
+        guard let pid = process() else { return nil }
+        if let tiles = tiles(of: AXUIElementCreateApplication(pid), primaryHeight: primaryHeight) { return tiles }
+        found.withLock { $0 = nil }
+        return nil
     }
 
     private static func tiles(of app: AXUIElement, primaryHeight: CGFloat) -> NSRect? {
@@ -47,24 +73,12 @@ enum Dock {
         return StateReport.fromTopLeft(rect, primaryHeight: primaryHeight)
     }
 
-    @MainActor
-    private static var cached: (pid: pid_t, element: AXUIElement)?
-
     /// How long one read waits, not how long a pass does: a wedged Dock is waited on once for the
     /// application's children, once for each child's role until the list is found, and twice more
     /// for that list's position and size, so a pass can take several times this on the main thread.
     /// Set on every element this file reads, not once on the application: the timeout belongs to the
     /// object it is set on and is not inherited by the children that come back from it.
     private static let readTimeout: Float = 0.25
-
-    @MainActor
-    private static func element() -> AXUIElement? {
-        guard let pid = process() else { return nil }
-        if let cached, cached.pid == pid { return cached.element }
-        let element = AXUIElementCreateApplication(pid)
-        cached = (pid, element)
-        return element
-    }
 
     private static func role(of element: AXUIElement) -> String? {
         AXUIElementSetMessagingTimeout(element, readTimeout)
