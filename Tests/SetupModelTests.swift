@@ -74,6 +74,43 @@ final class SetupModelTests: XCTestCase {
         XCTAssertEqual(model.pages, [.welcome, .shortcut, .liveInk, .liveInkSetup])
     }
 
+    func testWhatItAddsBringsInItsPageUntilThePersonGoesBack() {
+        let model = SetupModel(callbacks: withClaude, scope: .whole, start: .liveInkSetup)
+        func turn() {
+            let moved = expectation(description: "the page moved")
+            DispatchQueue.main.async { moved.fulfill() }
+            wait(for: [moved], timeout: 1)
+        }
+        model.readExtras()
+        turn()
+        XCTAssertEqual(model.page, .extras)
+        XCTAssertEqual(model.steps[model.stepIndex], .liveInk)
+        model.go(by: 1)
+        turn()
+        XCTAssertEqual(model.page, .agents)
+        model.go(by: -1)
+        turn()
+        model.go(by: -1)
+        turn()
+        XCTAssertEqual(model.page, .liveInkSetup)
+        XCTAssertFalse(model.pages.contains(.extras))
+    }
+
+    func testAnOptionalPermissionHoldsNoPageBack() {
+        for (minorVersion, waits) in [(0, true), (3, false)] {
+            var callbacks = withClaude
+            callbacks.conditions = {
+                var seen = SetupWindowController.Callbacks().conditions()
+                seen.accessibility = .on(OperatingSystemVersion(majorVersion: 27, minorVersion: minorVersion, patchVersion: 0))
+                seen.grant = .none
+                return seen
+            }
+            let model = SetupModel(callbacks: callbacks, scope: .whole, start: .liveInkSetup)
+            XCTAssertEqual(model.seen.needsAccessibility, waits)
+            XCTAssertEqual(model.pageIsDone, !waits)
+        }
+    }
+
     func testSetupSavesOpenAtLoginOnlyWhenItsOwnSwitchMoved() {
         var callbacks = SetupWindowController.Callbacks()
         callbacks.launchAtLogin = { true }

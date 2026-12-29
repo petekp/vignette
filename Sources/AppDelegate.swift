@@ -527,7 +527,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     }
 
     private func setupConditions(protectedArea: String?) -> SetupConditions {
-        SetupConditions(trusted: ModifierTap.trusted(prompt: false), screenRecording: ScreenRecording.granted,
+        SetupConditions(grant: AccessibilityPermission.grant, screenRecording: ScreenRecording.granted,
                         pickerQuestion: PickerQuestion.status, protectedArea: protectedArea, folder: folderAccess,
                         folderReadFailure: folderReadFailure, hasScreenshots: hasScreenshots,
                         saveTarget: settings.appleTarget, menuBarIconVisible: visibleStatusButton != nil)
@@ -580,8 +580,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
                 if #available(macOS 14.4, *) { item.subtitle = "macOS sends them to \(target)." }
                 return item
             case let .accessibility(shortcut, liveInk):
-                let what = shortcut && liveInk ? "the Shortcut and Live Ink" : shortcut ? "the Shortcut" : "Live Ink"
-                return NSMenuItem(title: "Allow Accessibility for \(what)…", action: #selector(requestAccessibility), keyEquivalent: "")
+                return NSMenuItem(title: allowAccessibilityTitle(shortcut: shortcut, liveInk: liveInk), action: #selector(requestAccessibility), keyEquivalent: "")
             case .screenRecording:
                 return NSMenuItem(title: "Allow Screen Recording for Live Ink…", action: #selector(openScreenRecording), keyEquivalent: "")
             }

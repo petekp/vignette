@@ -1,10 +1,13 @@
 # Shortcut and capture
 
 - The recent-stack shortcut is either a Carbon hotkey (`HotKey.swift`, no permission needed)
-  or a modifier double tap (`ModifierTap.swift`, `"double-rshift"`), which needs the app trusted
-  for Accessibility because it watches key events with NSEvent monitors. Both fire the stack on
-  the press and `hold` when the key stays down 0.4 s, so a held tap opens the stack and then
-  lifts the newest card out of it. `RegisterEventHotKey` answers success for a combination macOS
+  or a modifier double tap (`ModifierTap.swift`, `"double-rshift"`), which watches key events with
+  NSEvent monitors. Up to macOS 27.2 those need the app trusted for Accessibility. From 27.3 the
+  modifier keys arrive without it and letters don't, so `KeyQuiet` keeps quick capitals from
+  counting as a double tap: no key may have gone down for about a second before the first tap, or
+  between the taps. With the whole permission `ModifierTap` hears the letters and `KeyQuiet` is off.
+  Both fire the stack on the press and `hold` when the key stays down 0.4 s, so a held tap opens the
+  stack and then lifts the newest card out of it. `RegisterEventHotKey` answers success for a combination macOS
   or another app already uses, so only the keys
   firing prove a combination works, which is what setup's try shows.
   When the press closed an open stack, the hold brings it back

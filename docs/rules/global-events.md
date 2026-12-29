@@ -15,7 +15,9 @@
   hears whatever else is wanted now, and is made again when that changes. Pointer moves are not in the first, since
   hearing every move in every app took about 5 % of a core with nothing of Vignette on the screen.
 - `KeyMonitors.remakeAll()` makes both monitors and the live ink chord's event tap again. It runs when Accessibility
-  is granted while something waits for it, and each new `KeyMonitors` makes both monitors again. Nothing calls it yet
-  when Accessibility is taken away and given back, and whether it helps then is not measured. The other taps are made
+  is granted while something waits for it, and each new `KeyMonitors` makes both monitors again. Where the permission
+  is optional, from macOS 27.3, nothing waits for it, and it runs whenever the permission is given, taken away, or
+  given for more or fewer apps (`KeyMonitors.watchGrant`). On earlier versions nothing calls it when Accessibility is
+  taken away and given back, and whether it helps then is not measured. The other taps are made
   for one hold, one veil or one opening of the editor. Whether it brings back an app that macOS has already stopped
   giving events is not measured.

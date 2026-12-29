@@ -35,13 +35,13 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before changing `GlobalEvents.swift` or `KeyMonitors.swift`, or listening to presses, keys or pointer moves in other
   apps, read `docs/rules/global-events.md`.
 - Before changing the shortcut, the watcher or a screenshot's file (`HotKey*.swift`,
-  `ModifierTap.swift`, `KeyMonitors.swift`, `CaptureOrigin.swift`, `ScreenshotWatcher*.swift`,
+  `ModifierTap.swift`, `KeyQuiet.swift`, `KeyMonitors.swift`, `CaptureOrigin.swift`, `ScreenshotWatcher*.swift`,
   `ScreenshotKey.swift`, `Screenshot.swift`, `FolderWrites*.swift`), or how a recording or an
   iCloud file is read, read `docs/rules/capture.md`.
 - Before changing setup, the Settings window or the menu bar icon (`Setup*.swift`,
   `SettingsWindow.swift`, `SettingsView.swift`, `SettingsRows.swift`, `SettingsMasthead.swift`, `MainMenu.swift`, `MenuBarIntro*.swift`, `IntroFunnel.metal`,
   `IntroLab.swift`, `FunnelFlight.swift`, `DropLanding.swift`, `PermissionRow.swift`,
-  `AppLocation.swift`, `LoginItem.swift`, `Updater.swift`, `BuildInfo.swift`,
+  `AccessibilityPermission.swift`, `AccessibilityExtras.swift`, `AccessibilityGuide*.swift`, `AppLocation.swift`, `LoginItem.swift`, `Updater.swift`, `BuildInfo.swift`,
   `ProblemReport.swift`, `PickerQuestion.swift`, `SystemPrompts.swift`), read `docs/rules/setup-and-updates.md`. The status item's place is in
   `docs/rules/capture.md`.
 - Before changing the stack or the corner (`Stack*.swift`, `UndoTimeline*.swift`, `OlderShots.swift`, `CardPictures.swift`,
@@ -101,7 +101,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - `Sources/Live*.swift`, `ModifierChord.swift` and `InkStroke.swift` are live ink, comment pins on the
   live screen. `docs/live-ink.md` says which file owns which part and links its rules, and
   `docs/live-ink-checks.md` how to check a change: read them before changing those files or the `vignette` skill's live ink answers.
-  `KeyMonitors.swift` waits until the app is trusted for Accessibility, then
+  `KeyMonitors.swift` waits until the app is trusted for Accessibility, where Vignette asks for it (before 27.3), then
   installs the double tap's key monitors and live ink's chord tap, or the chord's monitors when
   the app may not listen to keys or macOS refuses the tap.
 - Before changing the Annotation Studio (`AnnotationStudio*.swift`), where a live comment is tuned, or a way for a

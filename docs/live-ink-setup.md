@@ -36,7 +36,7 @@ is missing. `docs/live-ink.md` has the rest of live ink's rules.
   The room is kept only then, since the page's height is fixed. The note keeps off the
   title and the row. The guide's ring
   keeps off the words of its own row (`LiveAnswerLayout.circle(around:keepingOff:)`). With both
-  permissions allowed, Sign In to Codex… is
+  permissions allowed (Screen Recording alone where Accessibility is optional), Sign In to Codex… is
   the next step: the guide's Then this points at it and it is the default button, and nothing is
   pointed at while the sign-in waits in the browser (`SetupInkGuide.Pointing`). On that Mac the
   guide's note, Screen Recording's reason, the cost line, the live ink page's line and the Live Ink

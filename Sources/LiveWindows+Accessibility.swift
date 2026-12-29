@@ -2,6 +2,15 @@ import AppKit
 
 /// Accessibility calls on another app. Each blocks on that app.
 enum WindowAccessibility {
+    /// The app to read, the one way live ink gets one. Nil without the whole permission: given for some apps
+    /// alone, macOS can ask the person about a read, in an alert over their comment.
+    static func app(_ pid: pid_t, timeout: Float = 0.25) -> AXUIElement? {
+        guard AccessibilityPermission.grant == .whole else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, timeout)
+        return app
+    }
+
     static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
@@ -28,13 +37,11 @@ enum WindowAccessibility {
     /// An Electron app builds its page's tree only when asked, and keeps it until it quits, at a cost
     /// in memory and CPU. The note's URL and the page an answer keeps to come from that tree, so the
     /// app is asked when a mark lands at `point`, in global top-left points, where it has no page yet.
-    /// No other app is. False when it could not tell, without Accessibility, so a later mark asks again.
+    /// No other app is. False when it could not tell, without the permission, so a later mark asks again.
     @discardableResult
     static func requestTree(pid: pid_t, at point: CGPoint) -> Bool {
-        guard AXIsProcessTrusted() else { return false }
+        guard let app = Self.app(pid) else { return false }
         guard isElectron(pid: pid) else { return true }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.25)
         var hit: AXUIElement?
         if AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) != .success { hit = nil }
         if let hit {

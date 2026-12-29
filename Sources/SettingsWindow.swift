@@ -177,7 +177,8 @@ enum Accessibility {
     }
 
     /// Asks for trust the way macOS offers it: its own alert, which lists the app in the pane and
-    /// whose button opens it. The pane is opened here only when that alert has not come up by
+    /// whose button opens it. Where the permission is optional macOS lists the app and shows no alert,
+    /// so the pane opens at once. Elsewhere it is opened here only when that alert has not come up by
     /// `alertWait`. Opening both at once put the pane in front of the alert, which then waited
     /// behind it and outlived the grant.
     ///
@@ -196,10 +197,11 @@ enum Accessibility {
             return
         }
         let asking = NSApp.keyWindow
+        let raisesAlert = !AccessibilityPermission.current.isOptional
         _ = ModifierTap.trusted(prompt: true)
         Task { @MainActor in
             let opened: Bool
-            if await holds(within: alertWait, { alertIsUp }) {
+            if raisesAlert, await holds(within: alertWait, { alertIsUp }) {
                 while alertIsUp { try? await Task.sleep(for: .milliseconds(100)) }
                 opened = false
             } else {
@@ -210,11 +212,12 @@ enum Accessibility {
             // the alert is gone, and its Deny leaves the app from before in front.
             if await holds(within: opened ? .seconds(3) : .milliseconds(300), { systemSettingsInFront }),
                let settings = NSWorkspace.shared.frontmostApplication {
-                while !settings.isTerminated, !ModifierTap.trusted(prompt: false) {
+                AccessibilityGuide.shared.start(beside: settings)
+                while !settings.isTerminated, AccessibilityPermission.grant != .whole {
                     try? await Task.sleep(for: .milliseconds(250))
                 }
             }
-            guard !ModifierTap.trusted(prompt: false), let asking, asking.isVisible else { return }
+            guard AccessibilityPermission.grant != .whole, let asking, asking.isVisible else { return }
             Log.write("[accessibility] not granted; \"\(asking.title)\" comes back to the front")
             asking.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
