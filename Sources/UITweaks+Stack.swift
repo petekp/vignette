@@ -23,7 +23,7 @@ extension UITweaks {
         var hoverDim = 0.35             // darkening of a hovered card behind its buttons
         var shownDim = 0.45             // darkening of the corner's other cards while cards an agent showed are up
         var shownDimFade = 0.35         // that darkening's spring, in and out
-        var shiftDepth = 1.0            // how far Shift drops the stack's cards, 1 as tuned
+        var shiftDepth = 1.0            // how far Shift drops the cards, 1 as tuned
         var shiftBounce = 0.7           // how far they pass their places as the key comes up, 0 to 1
         // Hover buttons and selection
         var buttonSize = 27.0

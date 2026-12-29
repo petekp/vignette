@@ -76,8 +76,9 @@
   (`ThumbnailController+Show.swift`, `Shown.swift`). A `show` waits while the person's hand is in the corner (`handInCorner`): a press, a
   drag, a drag-select, a swipe, a converging stitch or a slide-out. A card that moves under the hand
   makes the person miss what they reached for.
-- The stack rests on the Shift keys (`StackSqueeze`). A press of either Shift in the stack drops the cards and
-  closes the gaps between them, whatever else is held, and they spring back once both are up. The rules it keeps:
+- The thumbnails rest on the Shift keys (`StackSqueeze`). While any are on screen, as the stack, beside the annotator
+  or alone in the corner, a press of either Shift drops them and closes the gaps between them, whichever window or app
+  has the keys. They spring back once both are up. The rules it keeps:
   - Each card watches `StackModel.squeeze`, which is not published by the model, and moves by an offset and a scale. A
     press must not run `CardColumn`'s body.
   - The cards are numbered from the lowest one in view, and again as the column scrolls and gains or loses cards, so a
@@ -89,10 +90,16 @@
   - Only the cards near the view are posed, since posing the rest costs the press's first frame. The cards are chosen
     as the first one is drawn, after an opening has narrowed the stack, and a card the view comes near while the key
     is down is posed before it shows.
-  - The press is the panel's own `flagsChanged`, which it gets only while it is the key window. Text fields are in other
-    windows, so Shift typed in one moves nothing. The press that opened the stack does not count.
-  - The keys' state is read on a timer, and no key up is awaited: a key can come up in the editor or in another app. The
-    cards come up too when the stack loses the keys.
+  - The presses come from `KeyMonitors.flagsChanged`, only while thumbnails are on screen (`StackSqueeze.isListening`).
+    A capital typed in the message field or in another app counts. Before macOS 27.3, another app's presses need
+    Accessibility. The press is taken a turn after its event, since the double tap hears the same one: the stack it
+    opens is not pressed by it, and the stack it closes slides out at rest.
+  - Command with Shift is a shortcut, and Command-Shift-3 takes a picture of the screen. So the cards stay still for it,
+    and come up when Command joins, unless the stack has the keys.
+  - The modifiers' state is read on a timer, and no key up is awaited: nothing may tell of it, as when a password field
+    has the keys. `ModifierChord` reads the same state. The cards come up too as they slide out.
+  - A card in the annotator is not posed. As it lands with the key still down it is drawn at rest first, and then goes
+    down on the spring, since a card built already pressed would darken in one frame.
   - The hover ignores the cards that move under a still pointer, or one would hand the focus to another card. A pointer
     that moves takes the hover of the card drawn under it.
   - `drawnFrame(of:)` counts the press in, so a flight or a peel starts where the card is drawn.

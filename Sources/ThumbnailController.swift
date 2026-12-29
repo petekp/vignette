@@ -71,6 +71,7 @@ final class ThumbnailController {
         didSet {
             if !visible { flightImages.removeAll() }
             else { areaReader.presented() }
+            model.squeeze.isListening = visible
         }
     }
     var dismissGeneration = 0
@@ -111,7 +112,7 @@ final class ThumbnailController {
         hosting = NSHostingView(rootView: StackView(model: model))
         panel.contentView = hosting
         panel.onKey = { [weak self] event in self?.handleKey(event) ?? false }
-        panel.onModifiers = { [weak self] event in self?.modifiersChanged(event) }
+        model.squeeze.pressed = { [weak self] in self?.shiftPressed($0) }
         panel.timeline = timeline
         connectTimeline()
         connectPeels()

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The stack rests on the Shift keys: a press drops its cards and closes the gaps between them, and they
+/// The thumbnails rest on the Shift keys: a press in any app drops them and closes the gaps between them, and they
 /// spring back as the key comes up (`docs/rules/stack.md`). Each card watches this and not `StackModel`,
 /// so a press never lays the column out.
 @MainActor
@@ -10,11 +10,13 @@ final class StackSqueeze: ObservableObject {
     struct Column {
         /// Each card's number, counted up from the lowest card in view.
         let numbers: () -> [UUID: Int]
-        /// The cards in view and the next two past either end, since a press can drop those into view.
+        /// The cards in view and the next two past either end, since a press can drop those into view. None is in the annotator.
         let inView: () -> Set<UUID>
         /// The numbers and the cards in view change only with this.
         let viewPlace: () -> ViewPlace
-        let hasKeys: () -> Bool
+        /// The card, back from the annotator, has been drawn in its slot, or is out of view.
+        let isBack: (UUID) -> Bool
+        let mayStayDown: () -> Bool
         let holdHover: (TimeInterval) -> Void
         let followPointer: () -> Void
         /// Sends the sheets of `coming` to where their cards will be drawn.
@@ -25,6 +27,14 @@ final class StackSqueeze: ObservableObject {
         let scroll: CGFloat
         let widthScale: CGFloat
         let slots: [UUID]
+        /// The cards in the annotator, or on their way there or back.
+        let out: Set<UUID>
+    }
+
+    /// A Shift key going down, on the clock of an event's timestamp.
+    struct Press {
+        let time: TimeInterval
+        let isWithCommand: Bool
     }
 
     /// A tap shorter than this still shows.
@@ -34,6 +44,16 @@ final class StackSqueeze: ObservableObject {
     /// Each Shift key's code, and the bit of an event's modifiers that says that key is down.
     private static let shiftKeys: [CGKeyCode: Int32] = [56: NX_DEVICELSHIFTKEYMASK, 60: NX_DEVICERSHIFTKEYMASK]
 
+    var pressed: (Press) -> Void = { _ in }
+    /// Hears the Shift keys, in Vignette's windows and in other apps.
+    var isListening = false {
+        didSet {
+            guard isListening != oldValue else { return }
+            monitors.compactMap { $0 }.forEach(GlobalEvents.shared.remove)
+            monitors = isListening ? listen() : []
+        }
+    }
+    private var monitors: [Any?] = []
     @Published private(set) var isDown = false
     private var numbers: [UUID: Int] = [:]
     private var column: Column?
@@ -49,7 +69,7 @@ final class StackSqueeze: ObservableObject {
         didSet { if isDown, coming != oldValue { objectWillChange.send() } }
     }
     var isShiftDown: () -> Bool = {
-        shiftKeys.keys.contains { CGEventSource.keyState(.combinedSessionState, key: $0) || CGEventSource.keyState(.hidSystemState, key: $0) }
+        [CGEventSourceStateID.combinedSessionState, .hidSystemState].contains { CGEventSource.flagsState($0).contains(.maskShift) }
     }
     private var pressedAt: TimeInterval = 0
     private var releasedAt: TimeInterval = 0
@@ -62,6 +82,15 @@ final class StackSqueeze: ObservableObject {
         guard let key = shiftKeys[event.keyCode], event.modifierFlags.contains(.shift) else { return false }
         let bits = Int32(truncatingIfNeeded: event.modifierFlags.rawValue), sides = bits & (NX_DEVICELSHIFTKEYMASK | NX_DEVICERSHIFTKEYMASK)
         return sides == 0 || sides & key != 0
+    }
+
+    private func listen() -> [Any?] {
+        KeyMonitors.flagsChanged { [weak self] event in
+            guard Self.isShiftPress(event) else { return }
+            let press = Press(time: event.timestamp, isWithCommand: event.modifierFlags.contains(.command))
+            // The double tap hears the same event, and the stack it opens or closes comes first.
+            DispatchQueue.main.async { self?.pressed(press) }
+        }
     }
 
     func press(_ column: Column) {
@@ -92,7 +121,7 @@ final class StackSqueeze: ObservableObject {
             column.holdHover(Self.settle)
             followColumn()
             let hasShown = now - pressedAt >= Self.shortestPress
-            if !column.hasKeys() || (hasShown && !isShiftDown()) { release(at: now) }
+            if !column.mayStayDown() || (hasShown && !isShiftDown()) { release(at: now) }
         } else if now - releasedAt >= Self.settle {
             watch?.invalidate()
             watch = nil
@@ -128,13 +157,13 @@ final class StackSqueeze: ObservableObject {
     }
 
     /// Numbers the cards again as the column scrolls, narrows, and gains or loses cards, and poses those that come
-    /// into view.
+    /// into view. A card that lands from the annotator is drawn at rest first, so it goes down on the spring.
     func followColumn() {
         guard isDown, let column, let posed else { return }
         springing = posed.cards
         let viewPlace = column.viewPlace()
-        guard posed.viewPlace != viewPlace else { return }
-        let cards = posed.cards.union(column.inView()), numbers = column.numbers()
+        guard posed.viewPlace != viewPlace, posed.viewPlace.out.subtracting(viewPlace.out).allSatisfy(column.isBack) else { return }
+        let cards = posed.cards.union(column.inView()).subtracting(viewPlace.out), numbers = column.numbers()
         self.posed = (cards, viewPlace)
         guard cards != posed.cards || numbers != self.numbers else { return }
         self.numbers = numbers
@@ -277,19 +306,33 @@ private struct DrawnPlace: ViewModifier, Animatable {
 }
 
 extension ThumbnailController {
-    /// Presses the stack down as a Shift key goes down in it. When one of Vignette's own windows had the keys, the press
-    /// that opened the stack reaches it too.
-    func modifiersChanged(_ event: NSEvent) {
-        guard keys.isKeyed, event.timestamp > keyedAt, StackSqueeze.isShiftPress(event) else { return }
+    /// Presses the thumbnails down as a Shift key goes down, whichever window or app has the keys. The press that opened
+    /// the stack came before it took the keys.
+    func shiftPressed(_ press: StackSqueeze.Press) {
+        guard press.time > keyedAt, answersShift(withCommand: press.isWithCommand) else { return }
         model.squeeze.press(StackSqueeze.Column(
             numbers: { [weak self] in self?.numbersFromLowest ?? [:] }, inView: { [weak self] in self?.cardsAroundView ?? [] },
-            viewPlace: { [model] in StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.map(\.id)) },
-            hasKeys: { [weak self] in self?.keys.isKeyed == true }, holdHover: { [weak self] in self?.holdHover(for: $0, keepsFocus: true) },
+            viewPlace: { [model] in
+                StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.map(\.id), out: model.outCards)
+            },
+            isBack: { [weak self] in self?.isBackInSlot($0) ?? true },
+            mayStayDown: { [weak self] in self?.answersShift(withCommand: NSEvent.modifierFlags.contains(.command)) == true },
+            holdHover: { [weak self] in self?.holdHover(for: $0, keepsFocus: true) },
             followPointer: { [weak self] in self?.hoverAtRest() },
             moveSheets: { [weak self] in
                 guard let self else { return }
                 followSlots(over: ui.relayoutDuration)
             }))
+    }
+
+    /// Shift with Command is a shortcut, and Command-Shift-3 takes a picture of the screen, so the thumbnails stay still
+    /// for it unless the stack has the keys.
+    private func answersShift(withCommand: Bool) -> Bool {
+        visible && !steppedAside && (keys.isKeyed || !withCommand)
+    }
+
+    private func isBackInSlot(_ card: UUID) -> Bool {
+        !cardsAroundView.contains(card) || model.cardViews.object(forKey: card as NSUUID)?.window != nil
     }
 
     private var numbersFromLowest: [UUID: Int] {
@@ -303,6 +346,6 @@ extension ThumbnailController {
         let near = slots.indices.filter { index in
             (index - 2...index + 2).contains { slots.indices.contains($0) && shown.contains(slots[$0].id) }
         }
-        return Set(near.map { slots[$0].id })
+        return Set(near.map { slots[$0].id }).subtracting(model.outCards)
     }
 }
