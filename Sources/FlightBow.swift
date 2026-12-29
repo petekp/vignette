@@ -30,3 +30,18 @@ struct Bow: GeometryEffect {
             .translatedBy(x: -mid.x, y: -mid.y))
     }
 }
+
+/// Moves a flight sideways on the animation given for it. `offset` after `position` runs on the position's animation
+/// instead (macOS 15.7.7).
+struct Across: GeometryEffect {
+    var distance: CGFloat
+
+    var animatableData: CGFloat {
+        get { distance }
+        set { distance = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: distance, y: 0))
+    }
+}
