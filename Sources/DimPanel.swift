@@ -12,6 +12,8 @@ final class DimPanel: NSPanel {
     /// The fade's spring as Core Animation runs it, so a new target starts from where the fade is
     /// and how fast it is moving.
     private var spring: (from: CGFloat, to: CGFloat, velocity: CGFloat, omega: Double, start: CFTimeInterval)?
+    /// The window server takes a window down at once, before the commit that hides the picture leaving in the same turn.
+    private let removal = WindowRemoval()
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -50,6 +52,7 @@ final class DimPanel: NSPanel {
     func show(on screen: NSScreen) {
         let ui = Settings.shared.motionUI
         generation += 1
+        removal.cancel()
         setFrame(screen.frame, display: false)
         let bounds = contentView!.bounds
         blur.frame = bounds
@@ -75,7 +78,7 @@ final class DimPanel: NSPanel {
         fade(to: 0, duration: Settings.shared.motionUI.dimFade) { [weak self] in
             guard let self, self.generation == gen else { return }
             self.spring = nil
-            self.orderOut(nil)
+            self.removal.start(on: self.screen) { [weak self] in self?.orderOut(nil) }
         }
     }
 

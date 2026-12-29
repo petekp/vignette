@@ -133,7 +133,7 @@ Decides when an image's title fades in: after the flight lands and its ink is kn
 
 Owner: `WindowRemoval.swift`. Tests: none.
 
-Takes the annotator window down after the flight home covers the frame. The live ink note's popover holds one of its own. State: `generation`, `link`, `left`, `remove`.
+Takes the annotator window down after the flight home covers the frame. The live ink note's popover and `DimPanel` each hold one of their own. State: `generation`, `link`, `left`, `remove`.
 
 **States**: idle, started (waiting for the turn after this one's commit, `AfterCommit`), counting (display link running, `left` refreshes to go).
 

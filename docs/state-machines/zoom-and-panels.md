@@ -109,7 +109,7 @@ Owner: `DimPanel.swift`. Used by `ThumbnailController.swift` (`dim.show`, at `.p
 
 The scrim behind the annotator. It fades in and out on a spring.
 
-**States**: `isVisible`, `generation`, `fadeCount`, `spring`, and the layer opacity animation under the key `"fade"`.
+**States**: `isVisible`, `generation`, `fadeCount`, `spring`, `removal`, and the layer opacity animation under the key `"fade"`.
 
 **Transitions**
 
@@ -117,10 +117,10 @@ The scrim behind the annotator. It fades in and out on a spring.
 |---|---|---|---|
 | hidden | `show` | fading in | `generation += 1`, `orderFront`, `fade(to: 1, fromNothing: true)` |
 | fading in, shown | `show` | fading in | restarts from the spring's current value; settings re-applied |
-| fading in, shown | `hide` | fading out | at the end, `orderOut` only if `generation == gen` |
-| fading out | `show` | fading in | `generation` bumped, so the hide's `orderOut` is dropped; the fade turns around from where it is |
+| fading in, shown | `hide` | fading out | at the end, only if `generation == gen`, a `WindowRemoval` runs `orderOut` 3 display refreshes later |
+| fading out | `show` | fading in | `generation` bumped and the removal cancelled, so the hide's `orderOut` is dropped; the fade turns around from where it is |
 | fading out | `hide` | fading out | the second hide replaces the animation; the first completion runs and fails the generation compare |
-| hidden | `hide` | hidden | `fade` finds value 0 and does not animate; completion runs at once; `orderOut` of an off-screen panel |
+| hidden | `hide` | hidden | `fade` finds value 0 and does not animate; completion runs at once; the removal's `orderOut` finds an off-screen panel |
 
 **Invariants**
 

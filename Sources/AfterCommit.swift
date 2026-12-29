@@ -12,7 +12,8 @@ enum AfterCommit {
     }
 
     /// Runs `body` in a turn of its own once that many commits have been sent, so what it changes goes in the one after.
-    /// With motion at 0 it all goes in this turn's commit: nothing moves, so a part left for a later one would be seen to lag.
+    /// With motion at 0 it all goes in this turn's commit: there is no movement to start early, and the picture would
+    /// leave a commit after its backdrop.
     static func inTurn(_ commits: Int = 1, _ body: @escaping () -> Void) {
         guard Settings.shared.motionScale > 0 else { return DispatchQueue.main.async(execute: body) }
         atOnce { DispatchQueue.main.async { commits > 1 ? inTurn(commits - 1, body) : body() } }
