@@ -150,7 +150,7 @@ Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `refit()` (from S
 | absent | `place` | absent | frame set; panel not shown |
 | any | `place` | — | generation +1, `position(slide: true)` (cancels a pending `hide` or orderOut) |
 | any | `show` | up (`shown = true` a turn later) | generation +1; panel ordered front |
-| up | `hideSoon` alone | fading, next turn | `hide()` runs if the generation is unchanged |
+| up | `hideSoon` alone | fading, two commits later | `hide()` runs if the generation is unchanged |
 | up | `hideSoon` then `place` in the same turn | up | `place` bumps the generation, so `hide` never runs (a swap) |
 | fading | `place` | fading; `shown` stays false | cancels the orderOut; content stays hidden until `show()` |
 | fading | `show` | up | cancels the orderOut |

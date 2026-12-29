@@ -42,8 +42,9 @@ extension LiveWindows {
         askedForTree = []
     }
 
-    /// Asks the window's app to say when the window moves or changes size. The notifications arrive
-    /// on the main run loop; registering waits on the app, so it runs on the window's queue.
+    /// Asks the window's app to say when the window moves or changes size, and when it opens a window or a sheet, which
+    /// comes up over the marks. The notifications arrive on the main run loop; registering waits on the app, so it runs
+    /// on the window's queue.
     func watch(_ window: Tracked) {
         let pid = window.pid, id = window.id
         let observer: AXObserver
@@ -51,10 +52,16 @@ extension LiveWindows {
             observer = existing
         } else {
             var created: AXObserver?
-            let callback: AXObserverCallback = { _, _, _, refcon in
+            let callback: AXObserverCallback = { _, element, name, refcon in
                 guard let refcon else { return }
                 let owner = Unmanaged<LiveWindows>.fromOpaque(refcon).takeUnretainedValue()
-                MainActor.assumeIsolated { owner.activeUntil = max(owner.activeUntil, CACurrentMediaTime() + 0.6) }
+                var pid: pid_t = 0
+                let opened = [kAXWindowCreatedNotification, kAXSheetCreatedNotification].contains(name as String)
+                    && AXUIElementGetPid(element, &pid) == .success
+                MainActor.assumeIsolated {
+                    if opened { owner.sinkClear { $0.pid == pid } }
+                    owner.activeUntil = max(owner.activeUntil, CACurrentMediaTime() + 0.6)
+                }
             }
             guard AXObserverCreate(pid, callback, &created) == .success, let created else { return }
             CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .defaultMode)
@@ -70,16 +77,22 @@ extension LiveWindows {
             for name in [kAXMovedNotification, kAXResizedNotification] {
                 AXObserverAddNotification(box, element, name as CFString, refcon)
             }
+            for name in [kAXWindowCreatedNotification, kAXSheetCreatedNotification] {
+                AXObserverAddNotification(box, app, name as CFString, refcon)
+            }
         }
     }
 
     private func input(_ event: NSEvent) {
         switch event.type {
-        case .leftMouseDown: buttonDown = true
+        case .leftMouseDown:
+            buttonDown = true
+            pressed(at: NSEvent.mouseLocation)
         case .leftMouseUp:
             buttonDown = false
             minimiseButtonReleased()
         case .keyDown:
+            keyPressed(in: NSWorkspace.shared.frontmostApplication?.processIdentifier)
             let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function, .numericPad])
             // A key without ⌘ moves no window; one that moves it through its app is heard by `watch`.
             guard modifiers.contains(.command) else { return }
@@ -91,7 +104,10 @@ extension LiveWindows {
 
     /// The window's app is about to raise its windows over their overlays: they float until it has,
     /// so the marks are not missing for a frame.
-    private func activated(_ pid: pid_t?) { lift(pid, .activating) }
+    private func activated(_ pid: pid_t?) {
+        sinkClear { $0.pid != pid }
+        lift(pid, .activating)
+    }
 
     /// The keys are going back to `app`. Already frontmost, it is not activated, so the overlay of its
     /// front window floats until the app has had time to bring that window forward. Its windows behind
@@ -104,13 +120,17 @@ extension LiveWindows {
     }
 
     private func lift(_ pid: pid_t?, _ cause: Lift.Cause, only: (Tracked) -> Bool = { _ in true }) {
+        activeUntil = CACurrentMediaTime() + 1
+        lift(windows.values.filter { $0.pid == pid && $0.host == nil && $0.onScreen && !$0.isOverVeil && $0.lift?.cause != .clear && only($0) }, cause)
+    }
+
+    /// Floats the overlays, in front of what is there or just behind the overlay `front`.
+    func lift(_ raised: [Tracked], _ cause: Lift.Cause, behind front: CGWindowID? = nil) {
         let now = CACurrentMediaTime()
-        activeUntil = now + 1
-        let backmost = backmostOverVeil
-        let raised = windows.values.filter { $0.pid == pid && $0.host == nil && $0.onScreen && !$0.isOverVeil && only($0) }
+        // The veil's panel goes between them (`LiveInk.keepVeilOverWindows`).
+        let backmost = backmostOverVeil ?? front
         for window in raised {
             window.overlay.level = Lift.level
-            // The veil's panel goes between them (`LiveInk.keepVeilOverWindows`).
             if let backmost { window.overlay.order(.below, relativeTo: Int(backmost)) }
             window.lift = Lift(cause: cause, since: now)
         }
@@ -186,6 +206,7 @@ extension LiveWindows {
         }
         // After `onGone`, which may hang the note elsewhere: an overlay that closes takes a note hung from it along.
         closed.forEach { $0.overlay.close() }
+        if now - lastCoverLook >= Self.coverLook { lookForCovered() }
         if windows.isEmpty { stop() }
     }
 
@@ -200,10 +221,12 @@ extension LiveWindows {
                 orderAbove(window)
                 window.minimisingSince = nil
                 window.showFrom = now + Self.landing
+                lastCoverLook = 0
                 fadeOut(window, duration: 0)
                 activeUntil = max(activeUntil, now + 0.6)
             } else {
                 if window.isOverVeil { sink(window) }
+                window.lift = nil
                 // A child is ordered out with its window, and back in with it.
                 if window.overlay.parent == nil { window.overlay.orderOut(nil) }
             }
@@ -238,7 +261,7 @@ extension LiveWindows {
     /// Orders the overlay back above its window when another app's window, or the window's own app
     /// raising it, came between them. Only the window's own app's windows may sit between the two:
     /// a titled window has a small window of its own over its title bar, and a sheet is a window too.
-    private func keepInPlace(_ window: Tracked, now: CFTimeInterval) {
+    func keepInPlace(_ window: Tracked, now: CFTimeInterval) {
         // AppKit keeps a child above its window. Over the veil the overlay is no child.
         guard window.host == nil || window.isOverVeil else { return }
         let above = WindowList.ids(above: window.id)
@@ -253,13 +276,19 @@ extension LiveWindows {
                 return ($0[kCGWindowLayer as String] as? Int) == 0 && owner != window.pid && owner != own
                     && WindowList.bounds($0).map { $0.intersects(window.frame) } == true
             }
-            let over = window.isOverVeil ? Self.windows(others, covering: window.extents()) : []
-            guard lift.ends(coveredByAnotherApp: covered, marksCoveredBy: over, at: now) else { return }
+            let over = switch lift.cause {
+            case .overVeil: Self.windows(others, covering: window.extents())
+            case .clear: Self.windows(others, covering: window.reach)
+            case .activating, .keysBack: Set<CGWindowID>()
+            }
+            // Ordered in while one Space slid to another, it may be on the one that left, where only a new order fetches it.
+            let isElsewhere = lift.cause == .clear && !above.contains(mine)
+            guard isElsewhere || lift.ends(coveredByAnotherApp: covered, marksCoveredBy: over, at: now) else { return }
             if window.isOverVeil {
                 sink(window)
             } else {
-                orderAbove(window)
-                window.lift = nil
+                lower(window)
+                floatIfClear(window, now: now)
             }
             return
         }
@@ -268,8 +297,10 @@ extension LiveWindows {
             let between = Array(above[(index + 1)...])
             inPlace = between.isEmpty || WindowList.describe(between).allSatisfy { ($0[kCGWindowOwnerPID as String] as? pid_t) == window.pid }
         }
-        guard !inPlace else { return }
-        window.overlay.order(.above, relativeTo: Int(window.id))
-        window.reorders += 1
+        if !inPlace {
+            window.overlay.order(.above, relativeTo: Int(window.id))
+            window.reorders += 1
+        }
+        floatIfClear(window, now: now)
     }
 }

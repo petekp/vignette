@@ -1,8 +1,20 @@
 import AppKit
 
-/// Text an input method or a dead key is still composing in the comment (marked text). It counts as typed
-/// (`LiveComposingField.isComposed`).
+/// What the person types in the comment, with text an input method or a dead key is still composing there (marked
+/// text), which counts as typed (`LiveComposingField.isComposed`).
 extension LiveNotePopover {
+    func controlTextDidChange(_ notification: Notification) {
+        voice?.yield()
+        refit()
+        onTyped?()
+        searchFromTypedAt()
+    }
+
+    /// Grows or shrinks to fit the words, on a spring once it shows.
+    func refit() {
+        content.fit(hanging.popover, over: revealed ? NoteContent.resize * Settings.shared.motionScale : 0)
+    }
+
     func watchComposing() {
         NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification, object: nil)
     }
@@ -27,5 +39,11 @@ extension LiveNotePopover {
     func replaceWords(with words: String) {
         endComposing()
         content.field.stringValue = words
+    }
+
+    /// The body, in global top-left points, or nil while it is not up.
+    var globalFrame: CGRect? {
+        guard hanging.popover.isShown, let window = content.window else { return nil }
+        return StateReport.flipped(window.convertToScreen(content.convert(content.bounds, to: nil)))
     }
 }

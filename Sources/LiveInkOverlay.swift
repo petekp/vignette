@@ -66,13 +66,13 @@ final class LiveInkOverlay: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    /// Closes the overlay once `fade` has passed and the notice has faded out, so
-    /// neither is cut short. Ordering it out instead would lose its Space: ordered in again, it comes up on
+    /// Closes the overlay once `fade` has passed and the notice and a popover on it have faded out, so
+    /// none is cut short. Ordering it out instead would lose its Space: ordered in again, it comes up on
     /// the active one.
     func close(after fade: TimeInterval) {
         let noticeUp = notice?.superview != nil
         notice?.hide()
-        let fade = max(fade, noticeUp ? LiveNotice.fade : 0)
+        let fade = max(fade, noticeUp ? LiveNotice.fade : 0, popoverLeave)
         guard fade > 0 else { close(); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + fade) { [weak self] in self?.close() }
     }
@@ -130,4 +130,12 @@ final class LiveInkOverlay: NSPanel {
 
     /// The layer that draws the marks, in global top-left points.
     var marks: LiveMarksLayer { canvas.marksLayer }
+}
+
+extension NSWindow {
+    /// How long a popover that hangs from this window may take to fade as its ask ends, or 0 with none up. AppKit
+    /// closes a popover in one frame when its host window closes.
+    var popoverLeave: CFTimeInterval {
+        childWindows?.contains(where: \.isVisible) == true ? LiveMarksLayer.popoverLeave(.dismissed).fade : 0
+    }
 }

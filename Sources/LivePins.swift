@@ -13,7 +13,8 @@ struct LivePins: Equatable {
 
     struct Entry: Equatable {
         let id: Mark.ID
-        let number: Int
+        /// Unsent, it can change (`comeBack`), and once an ask took the pin it never does.
+        fileprivate(set) var number: Int
         var words = ""
         /// The words are the person's to keep, typed or edited, so nothing said replaces them. Deleting them all
         /// changes nothing until listening starts on the pin (`takeSpeech`).
@@ -54,27 +55,32 @@ struct LivePins: Equatable {
     /// could not open (`LiveInk.fieldMayOpen`), until it opens on them. The person may have gone on in another
     /// app, so Esc there never takes them.
     private(set) var givenBack: Set<Mark.ID> = []
-    /// The highest number an ask took since the screen last had no pin.
-    private var highestSent = 0
+    /// The numbers asks took since the screen last had no pin.
+    private var sentNumbers: Set<Int> = []
 
-    /// The number the next pin takes, one past the highest in use. A pin that goes unsent gives its number back.
-    /// A sent pin's is used again only once no pin is on the screen, since an answer may name it. Nil past the most
-    /// pins there may be.
-    var nextNumber: Int? {
-        let highest = (unsent + sent).map(\.number).max().map { max($0, highestSent) } ?? 0
-        let number = highest + 1
+    /// The number the next pin takes, one past the highest in use. A pin that goes unsent gives its number back, and
+    /// `waiting`, the unsent pins out of sight, use none. A sent pin's is used again only once no other pin is on the
+    /// screen, since an answer may name it. Nil past the most pins there may be.
+    func nextNumber(waiting: Set<Mark.ID> = []) -> Int? {
+        let number = (numbersInUse(waiting: waiting).max() ?? 0) + 1
         return number <= Pin.maxCount ? number : nil
+    }
+
+    /// The numbers no other pin may take: those the person sees, those of the sent pins, and those an answer may name.
+    private func numbersInUse(waiting: Set<Mark.ID>) -> Set<Int> {
+        let inUse = Set((unsent.filter { !waiting.contains($0.id) } + sent).map(\.number))
+        return inUse.isEmpty ? [] : inUse.union(sentNumbers)
     }
 
     func entry(_ id: Mark.ID?) -> Entry? { unsent.first { $0.id == id } }
 
     // MARK: Placing and typing
 
-    /// A pin was placed, with `nextNumber`, and the field goes to it. Without a number left, nothing
+    /// A pin was placed, with `number` or else `nextNumber`, and the field goes to it. Without a number left, nothing
     /// changes.
-    mutating func place(_ id: Mark.ID, taking taken: Taken? = nil) {
-        guard let number = nextNumber else { return }
-        if unsent.isEmpty, sent.isEmpty { highestSent = 0 }
+    mutating func place(_ id: Mark.ID, number: Int? = nil, taking taken: Taken? = nil, waiting: Set<Mark.ID> = []) {
+        guard let number = number ?? nextNumber(waiting: waiting) else { return }
+        if numbersInUse(waiting: waiting).isEmpty { sentNumbers = [] }
         unsent.append(Entry(id: id, number: number, taken: taken))
         open = id
     }
@@ -109,7 +115,7 @@ struct LivePins: Equatable {
     /// Return in the field. With words, the field goes on to the first pin without any, and with none
     /// left every pin is sent. Without words, the pin goes and nothing is sent: the field goes to the
     /// first pin without words, or else to the newest. `waiting` are the pins out of sight, on a
-    /// minimized window or another Space: they are passed over, and keep their words.
+    /// minimized or covered window or another Space: they are passed over, and keep their words.
     mutating func pressReturn(waiting: Set<Mark.ID> = []) -> Turn {
         guard let current = entry(open) else { return Turn(step: .close) }
         if current.hasWords {
@@ -238,12 +244,29 @@ struct LivePins: Equatable {
         }
     }
 
+    /// Unsent pins that were out of sight show again. One whose number another pin took meanwhile takes the next, so no
+    /// two on the screen show the same. `waiting` are the pins still out of sight. Answers those that changed.
+    mutating func comeBack(_ ids: Set<Mark.ID>, waiting: Set<Mark.ID>) -> [Entry] {
+        var hidden = waiting.union(ids), changed: [Entry] = []
+        for id in unsent.map(\.id) where ids.contains(id) && !waiting.contains(id) {
+            guard let index = unsent.firstIndex(where: { $0.id == id }) else { continue }
+            let isTaken = numbersInUse(waiting: hidden).contains(unsent[index].number)
+            if isTaken, let number = nextNumber(waiting: hidden) {
+                unsent[index].number = number
+                changed.append(unsent[index])
+            }
+            hidden.remove(id)
+        }
+        unsent.sort { $0.number < $1.number }
+        return changed
+    }
+
     /// Pins that left with a note taken back before it was sent are unsent again, with their words and no field open on
     /// them. All take new numbers when one of theirs was used meanwhile. Answers them as they are now.
     mutating func restore(_ entries: [Entry]) -> [Entry] {
         let used = Set((unsent + sent).map(\.number)), areTaken = entries.contains { used.contains($0.number) }
-        if used.isEmpty { highestSent = 0 }
-        let highest = max(highestSent, used.max() ?? 0)
+        if used.isEmpty { sentNumbers = [] }
+        let highest = sentNumbers.union(used).max() ?? 0
         let back = entries.enumerated().map { index, entry in
             Entry(id: entry.id, number: areTaken ? highest + index + 1 : entry.number, words: entry.words, typed: true)
         }
@@ -271,7 +294,7 @@ struct LivePins: Equatable {
         let going = unsent.filter { !waiting.contains($0.id) }
         unsent.removeAll { !waiting.contains($0.id) }
         sent = (sent + going).sorted { $0.number < $1.number }
-        highestSent = max(highestSent, going.map(\.number).max() ?? 0)
+        sentNumbers.formUnion(going.map(\.number))
         open = nil
         return .send(going.map(\.id))
     }

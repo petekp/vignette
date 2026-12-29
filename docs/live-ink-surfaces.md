@@ -71,7 +71,7 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   screen (`LiveMenus.windowsOverApps`, `LivePacket.menuBarLevel`). Menus, context menus and Control Center's
   panel are at level 101, and so are some apps' floating panels, so the level does not tell a menu from them. The window server's own windows are left out (`LivePacket.listed`): macOS's
   recording indicator is above every menu for about 4 s after any capture, live ink's own included,
-  and counting it as a menu kept the note from opening until the release. A window's marks are drawn just above that window, so they would sit under
+  and counting it as a menu kept the note from opening until the release. A window's marks are drawn just above that window or at level 1 (`LiveWindows.Lift`), so they would sit under
   a menu. A pin placed over a menu therefore stays on the screen's surface
   (`LiveInk.placePin`, `overMenus`), and the surface stays at the inking level until the menu has
   closed. Then each of those marks moves onto the window under it, in place (`pinOverMenus`). A mark with

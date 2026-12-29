@@ -44,4 +44,13 @@ extension EditorPins {
                 || areas.contains { pin in places[pin.id].map { $0 != pin.place } ?? false }
         }
     }
+
+    /// Fades what pin `id`'s teardrop wears from how it looks now to how this turn leaves it.
+    func fadeFace(of id: Pin.ID, over seconds: CFTimeInterval) {
+        guard seconds > 0, let face = drops[id] else { return }
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = seconds
+        face.root.add(fade, forKey: "face")
+    }
 }

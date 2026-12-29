@@ -126,7 +126,8 @@ The note panel a person types into. Created at `showNote` (`LiveInk+Note.swift`)
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | created | `reveal` | `revealed` | fade in |
-| `revealed` | `send` (Return) with words | `sent` | the key that asks fades, keys returned |
+| `revealed` | `send` (Return) with words, to an agent that answers on the screen | `sent` | settles into the conversation's look, keys returned |
+| `revealed` | `send` (Return) with words, to a session | `sent` | keys returned; settles after `quickSend`, or at `handOver` if that comes first |
 | `revealed` | `send` with empty words | `closing` | `dismiss` |
 | `revealed` | `send` with words, no ink, not by the pointer (`mayAsk`) | `revealed` | beep |
 | `sent` | `handOver(when:)` | `closing`, `handingOver` | delayed `ready`, then close |

@@ -52,7 +52,7 @@ final class EditorPins {
     var markersDrawn: [(face: PinLayer, glass: PinGel.Shape, growth: CGFloat)] = []
     /// The thinking light in the teardrops, over their gel and under what they wear. Only a live pin has one (`LivePinLayer`).
     private(set) var light: LivePinLight?
-    private var drops: [Pin.ID: PinLayer] = [:]
+    private(set) var drops: [Pin.ID: PinLayer] = [:]
     private var clusters: [[Pin.ID]: PinLayer] = [:]
     /// The white squares in the middle of an area pin's corner handles.
     private let handleCores = CAShapeLayer()

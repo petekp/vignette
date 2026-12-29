@@ -111,13 +111,7 @@ final class PeelSurface {
         if !frame.changes.isEmpty { hosting.layoutSubtreeIfNeeded() }
         CATransaction.commit()
         // The next frame goes to the screen without the main thread, so this one has to have left it.
-        onceSent { [player] in player.handedOver(frame, shown: isShown) }
-    }
-
-    /// Runs `body` once Core Animation has sent what this turn of the main thread changed, as its run loop goes to sleep.
-    private func onceSent(_ body: @escaping () -> Void) {
-        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity([.beforeWaiting, .exit]).rawValue, false, .max) { _, _ in body() }
-        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        AfterCommit.atOnce { [player] in player.handedOver(frame, shown: isShown) }
     }
 
     /// The last sheet is gone: nothing is drawn.

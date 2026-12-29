@@ -25,28 +25,60 @@ final class LivePinsTests: XCTestCase {
     func testAPinThatGoesUnsentGivesItsNumberBack() {
         var pins = placed([(a, "a draft"), (b, "")])
         XCTAssertEqual(pins.closeField()?.id, b)
-        XCTAssertEqual(pins.nextNumber, 2)
+        XCTAssertEqual(pins.nextNumber(), 2)
         pins.place(c)
         XCTAssertEqual(pins.unsent.map(\.number), [1, 2])
         _ = pins.pressReturn()
-        XCTAssertEqual(pins.nextNumber, 2)
+        XCTAssertEqual(pins.nextNumber(), 2)
     }
 
     func testASentPinsNumberIsUsedAgainOnlyOnceNoPinIsLeft() {
         var pins = placed([(a, "one"), (b, "two")])
         _ = pins.pressReturn()
         _ = pins.left([b])
-        XCTAssertEqual(pins.nextNumber, 3, "an answer may name pin 2 while pin 1 is on the screen")
+        XCTAssertEqual(pins.nextNumber(), 3, "an answer may name pin 2 while pin 1 is on the screen")
         _ = pins.left([a])
-        XCTAssertEqual(pins.nextNumber, 1)
+        XCTAssertEqual(pins.nextNumber(), 1)
         pins.place(c)
-        XCTAssertEqual(pins.nextNumber, 2)
+        XCTAssertEqual(pins.nextNumber(), 2)
+    }
+
+    func testPinsOutOfSightUseNoNumberAndTakeAnotherWhenTheyComeBackBesideOthers() {
+        var pins = placed([(a, "first"), (b, "second")])
+        XCTAssertEqual(pins.nextNumber(waiting: [a, b]), 1)
+        XCTAssertEqual(pins.nextNumber(waiting: [b]), 2)
+        pins.place(c, waiting: [a, b])
+        XCTAssertEqual(pins.entry(c)?.number, 1)
+        XCTAssertEqual(pins.comeBack([a, b], waiting: []).map(\.id), [a, b])
+        XCTAssertEqual(pins.unsent.map(\.id), [c, a, b])
+        XCTAssertEqual(pins.unsent.map(\.number), [1, 2, 3])
+        XCTAssertEqual(pins.entry(a)?.words, "first")
+        XCTAssertEqual(pins.comeBack([b], waiting: []), [], "a number nobody else has stays")
+    }
+
+    func testAPinBackInSightLeavesASentPinAndAnyAnAnswerMayNameTheirNumbers() {
+        var pins = placed([(a, "a draft")])
+        for id in [b, c] {
+            pins.place(id, waiting: [a])
+            pins.write("asked", on: id)
+        }
+        XCTAssertEqual(pins.pressReturn(waiting: [a]).step, .send([b, c]))
+        _ = pins.left([b])
+        XCTAssertEqual(pins.comeBack([a], waiting: []).map(\.number), [3])
+        XCTAssertEqual(pins.sent.map(\.number), [2])
+    }
+
+    func testAPinStillOutOfSightKeepsItsNumberUntilItComesBack() {
+        var pins = placed([(a, "first"), (b, "second")])
+        pins.place(c, waiting: [a, b])
+        XCTAssertEqual(pins.comeBack([a], waiting: [b]).map(\.number), [2])
+        XCTAssertEqual(pins.comeBack([b], waiting: []).map(\.number), [3])
     }
 
     func testThereIsNoPinPastTheMostThereMayBe() {
         var pins = LivePins()
         for _ in 0..<Pin.maxCount { pins.place(UUID()) }
-        XCTAssertNil(pins.nextNumber)
+        XCTAssertNil(pins.nextNumber())
         pins.place(a)
         XCTAssertEqual(pins.unsent.count, Pin.maxCount)
         XCTAssertNil(pins.entry(a))
@@ -204,7 +236,7 @@ final class LivePinsTests: XCTestCase {
         XCTAssertEqual(pins.unsent.map(\.id), [a, b])
         XCTAssertEqual(pins.entry(pins.open)?.words, "first")
         XCTAssertEqual(pins.discardUnsent().first?.taken, taken)
-        XCTAssertEqual(pins.nextNumber, 1)
+        XCTAssertEqual(pins.nextNumber(), 1)
     }
 
     func testAPinAFailedAskGaveBackIsMarkedSoUntilTheFieldOpensOnIt() {

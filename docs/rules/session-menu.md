@@ -38,8 +38,8 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   highlighted row's words in `selectedMenuItemTextColor`, since they carry colours of their own. While a row says working, a soft band crosses the word letter by letter, one opacity per
   letter, on live ink's thinking clock (`SessionMenu.shimmer`, one beat across and one at rest), and the dot's soft glow is brightest as each
   pass starts and faintest as it ends, from
-  a timer in the common run loop modes, which include the menu's tracking; the word and the dot are still under
-  Reduce Motion or `ui.motion` 0, and the timer stops when the menu closes or no row says working. The time is
+  a display link (`ScreenLink`) in the common run loop modes, which include the menu's tracking; the word and the dot are still under
+  Reduce Motion or `ui.motion` 0, and the link stops when the menu closes or no row says working. The time is
   in the secondary label grey, as the count and working are. Headers are section headers, as
   written, in AppKit's own section-header font, 11 pt semibold (`SessionMenu.header`). AppKit
   draws a section header's title in the tertiary grey, which replaces any system label colour or
