@@ -34,6 +34,12 @@ extension AnnotationController {
         messageTimer = nil
     }
 
+    /// The field's words as typed, with their line breaks, while they are still the ones sent as `line`.
+    func typedMessage(sentAs line: String?) -> String? {
+        guard let line, toolbar.model.sentMessage == line else { return nil }
+        return toolbar.model.message.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     func restoreMessage(_ words: String) {
         stopMessageTimer()
         storedWords = words
@@ -49,7 +55,7 @@ extension AnnotationController {
         DispatchQueue.main.async { [weak self] in self?.messageEdit = nil }
     }
 
-    private func storeMessage() {
+    func storeMessage() {
         guard let shot = current, let drawing = editor.drawing(of: shot.key) else { return }
         storedWords = toolbar.model.message
         onMessage?(storedWords, drawing, editor.history)

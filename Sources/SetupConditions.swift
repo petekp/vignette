@@ -22,8 +22,9 @@ enum FolderReadFailure: Equatable {
 /// folder and macOS's own screenshot settings. Setup reads them from this Mac, and the Setup Lab
 /// sets them.
 struct SetupConditions: Equatable {
-    /// Trusted for Accessibility, which the double tap and live ink need.
-    var trusted: Bool
+    /// How this macOS names and gives the Accessibility permission, and how much of it Vignette has.
+    var accessibility = AccessibilityPermission.current
+    var grant: AccessibilityPermission.Grant
     /// Allowed to record the screen, which live ink's asks need.
     var screenRecording: Bool
     /// macOS's window picker question, which the first capture after that raises (`PickerQuestion`).
@@ -40,6 +41,9 @@ struct SetupConditions: Equatable {
     var saveTarget: String
     /// Whether the menu bar icon can be seen: false when it is off, or macOS found no room for it.
     var menuBarIconVisible: Bool
+
+    /// The double tap and live ink wait for the Accessibility permission.
+    var needsAccessibility: Bool { grant != .whole && !accessibility.isOptional }
 
     /// Screen Recording is allowed and macOS's window picker question answered, so live ink's first
     /// ask meets no question of macOS's.

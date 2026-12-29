@@ -2,9 +2,14 @@
 
 This file covers the toolbar's target and the session menu it opens. The bar is in `annotator-toolbar.md`.
 
+- The session control, here and in a live comment, has no box in any state (Pete, 12-28). Under the pointer its name and
+  chevron gain contrast. A press shrinks it to 95% and darkens it, logo included, then it springs back while the menu opens.
+  The keyboard on it, and an `@` search in its place, show in its focus ring. `SessionControlFace` draws the looks as
+  copies over the control at rest, faded by layer animations committed before `popUp`: SwiftUI's own changes jump inside the
+  menu's event loop.
 - The target shows the agent's logo and the session's title, cut in the middle past 132 pt, with
   the title, details and repository in its tooltip (`SessionMenu.row(of:among:)`). With no session picked it shows a grey `@` beside
-  "Choose a session", since no agent is chosen (`ToolbarView.targetIcon`). Its width is set, so it springs with the bar. Beside a message field it sits in the box's top row, rising with it out of the bar, parted from the words by a hairline where the grown box curves down, leaving a one-line tab (`targetWidth`, `FollowsFieldTop`, `FieldOutline`). There its hover shade, open-menu shade and focus ring are one rounded rectangle inset 2.5 pt, short of the hairline, concentric with the box, one line high (`TargetShade`). A
+  "Choose a session", since no agent is chosen (`TargetLabel`). Its width is set, so it springs with the bar. Beside a message field it sits in the box's top row, rising with it out of the bar, parted from the words by a hairline where the grown box curves down, leaving a one-line tab (`targetWidth`, `FollowsFieldTop`, `FieldOutline`). There its focus ring is inset 2.5 pt, short of the hairline, concentric with the box, one line high (`TargetEdges`). A
   pick from its menu is applied a turn later, after the menu's event loop ends, since a change
   made inside it jumped instead of animating. A pick whose image closed or was replaced while
   the menu was open, or in that turn, is dropped and logs `[send] pick dropped` (`Model.targetMenuImage`). Its menu is `SessionMenu.menu`: the
@@ -58,7 +63,7 @@ This file covers the toolbar's target and the session menu it opens. The bar is 
   The press reaches
   the target where its button would take it, the box and its slop, and not while a send is under
   way or the bar is leaving (`Model.shown`). The button's own action is left to VoiceOver. While the
-  menu is open, however it opened, the target darkens as a pop-up button does and hides its hairline (`TargetShade`).
+  menu is open, however it opened, the target keeps the contrast it has under the pointer.
   Space opens it a turn later: opened inside the editor's keyDown it took no keys, and a press on its item closed the editor as a press outside.
   That turn is a run loop block, not one of the main queue (`NSMenu.openATurnLater`, for every menu opened from the keyboard): `popUp` returns when the menu closes, and a main queue block
   that has not returned holds up the rest of that queue, which gives the search field the keys and the menu its backing. In the message field,

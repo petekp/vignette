@@ -56,4 +56,4 @@ once the flight has landed and its ink is known (`TitleReveal`), and fades out o
 (`TransitionLayer.Caption`). `[state] annotator.title` is the title's frame, or null when there
 is none or it has not shown yet, and `annotator.titleInk` its ink and where the ink came from. `[state] annotator.sender` is the sender line's words,
 or null for a file no agent pushed. The reply helper takes the title and the description as `--title` and `--description`, and the published
-reply records them as `add` does.
+reply records them as `add` does. A picture that was sent has a line about it in the same block (`docs/rules/sent-line.md`).

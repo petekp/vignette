@@ -29,7 +29,7 @@ extension ToolbarView {
     /// `sessionRoom` is how far the box reaches left past the field, under the target.
     func messageField(sessionRoom: CGFloat) -> some View {
         let grown = typing && !model.message.isEmpty
-        let outline = FieldOutline(tallWidth: Self.messageWidth + Self.spacing + TargetShade.hairlineWidth / 2)
+        let outline = FieldOutline(tallWidth: Self.messageWidth + Self.spacing + TargetEdges.hairlineWidth / 2)
         let boxWidth = Self.messageWidth + sessionRoom
         return GrowingField(growth: fieldGrowth) {
             Color.clear
@@ -37,7 +37,8 @@ extension ToolbarView {
             // caret, so while the box grew around it the text jumped up a line and back. The box
             // clips it instead (`FieldTextMask`).
             .overlay(alignment: .top) {
-                MessageTextField(placeholder: "Add a message", text: $model.message, font: Font(FieldTextMask.font), focused: focused)
+                MessageTextField(placeholder: "Add a message", text: $model.message, font: Font(FieldTextMask.font), focused: focused,
+                                 leaves: model.messageLeaves)
                     .lineLimit(typing ? 1...Self.messageLines : 1...1)
                     .focused($focused)
                     .onSubmit {
@@ -73,7 +74,8 @@ extension ToolbarView {
                 .allowsHitTesting(false)
             }
             .overlay(alignment: .trailing) {
-                outline.stroke(Color.accentColor.opacity(typing ? 0.8 : 0), lineWidth: 1)
+                outline.stroke(Color.accentColor.opacity(typing && !model.searching ? 0.8 : 0), lineWidth: 1)
+                    .animation(Anim.spring(0.2 * Settings.shared.motionScale), value: model.searching)
                     .frame(width: boxWidth)
                     .allowsHitTesting(false)
             }
@@ -184,7 +186,7 @@ extension ToolbarView {
     /// opens the menu for changing it before the button sees the press (`AnnotatorToolbar.pressTarget`),
     /// so the button's own action is the accessibility press.
     /// With no target, the box asks for one, and its menu lists the sessions.
-    /// `joined`: it sits inside the message field's box, which is its fill. During a search it holds the search
+    /// `joined`: it sits inside the message field's box. During a search it holds the search
     /// instead, at the width the target gave it (`searchFace`).
     func targetMenu(_ target: AgentDestination?, joined: Bool) -> some View {
         // The name's width is set rather than left to the text, so it springs with the bar when the
@@ -193,40 +195,19 @@ extension ToolbarView {
         let row = target.map { model.targetRow(for: $0) }
         let title = row?.title ?? Self.chooseSession
         let nameWidth = targetNameWidth(target)
+        let label = TargetLabel(client: target?.client, id: target?.id ?? "", title: title, nameWidth: nameWidth, searching: model.searching)
+        // A search takes the keys from the message field, and the ring goes with them.
+        let hasKeys = model.focus == .target || model.searching
         return Button(action: onTargetMenu) {
-            HStack(spacing: 6) {
-                ZStack(alignment: .leading) {
-                    if !model.searching {
-                        ZStack(alignment: .leading) {
-                            HStack(spacing: 6) {
-                                targetIcon(target?.client).frame(width: 14, height: 14)
-                                Text(title).font(.system(size: 13, weight: .semibold))
-                                    .lineLimit(1).truncationMode(.middle)
-                                    .frame(width: nameWidth, alignment: .leading)
-                            }
-                            .id(target?.id ?? "")
-                            .transition(Self.nameSwap)
-                        }
-                        // It goes at once, so a search that ends right away never brings back a name still leaving.
-                        .transition(.asymmetric(insertion: Self.searchEnd, removal: .identity))
-                    }
-                }
-                .frame(width: 14 + 6 + nameWidth, alignment: .leading)
-                .clipped()
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
-                    .frame(width: Self.chevronWidth)
-                    .animation(endOfSearch) { $0.opacity(model.searching ? 0 : 1) }
-            }
-            .foregroundStyle(.primary)
-            .padding(.leading, 8)
-            .padding(.trailing, 9)
-            .frame(width: Self.targetWidth(nameWidth: nameWidth), height: 30)
-            .background { TargetFill(joined: joined, hovered: targetHovered, focused: model.focus == .target) }
-            .padding(Self.slop)
-            .contentShape(Rectangle())
-            .onHover { targetHovered = $0 }
+            TargetFace(label: label, hovered: targetHovered || hasKeys)
+                .frame(width: Self.targetWidth(nameWidth: nameWidth), height: 30)
+                .overlay { TargetEdges(focused: hasKeys).opacity(joined ? 1 : 0).animation(Anim.spring(0.12 * Settings.shared.motionScale), value: joined) }
+                .padding(Self.slop)
+                .contentShape(Rectangle())
+                .onHover { targetHovered = $0 }
         }
-        .buttonStyle(TargetButtonStyle(joined: joined))
+        .buttonStyle(TargetButtonStyle())
+        .accessibilityLabel(title)
         .padding(Self.slop.negated)
         .accessibilityHidden(model.searching)
         .fixedSize()
@@ -235,25 +216,14 @@ extension ToolbarView {
         .modifier(TipSpot(control: .target, text: model.searching ? nil : row?.tooltip ?? (model.listing.asksForPick ? Self.unlistedPickTip : Self.chooseSessionTip), hover: tip))
     }
 
-    /// The logo of the target's agent. With no target, an `@`, which is how a session is picked from the message.
-    @ViewBuilder private func targetIcon(_ client: AgentClient?) -> some View {
-        if let client {
-            AgentLogo(client: client, template: false)
-        } else {
-            Image(systemName: "at").resizable().aspectRatio(contentMode: .fit)
-                .foregroundStyle(.secondary).accessibilityHidden(true)
-        }
-    }
-
     /// The search: the `@` in the logo's place and the letters where the name begins. Until the first letter the
     /// target's name stands after the caret in grey, since Return keeps that session. The field is there before a
     /// search too, so it can take the keys in the turn the `@` is typed.
     private func searchFace(target name: String, nameWidth: CGFloat) -> some View {
-        let nameStart: CGFloat = 8 + 14 + 6
-        let trailing: CGFloat = 9
-        let lettersWidth = Self.targetWidth(nameWidth: nameWidth) - nameStart - trailing
+        let nameStart = TargetLabel.leading + TargetLabel.logoSize + TargetLabel.gap
+        let lettersWidth = Self.targetWidth(nameWidth: nameWidth) - nameStart - TargetLabel.trailing
         return ZStack(alignment: .leading) {
-            Text("@").frame(width: 14).padding(.leading, 8)
+            Text("@").frame(width: TargetLabel.logoSize).padding(.leading, TargetLabel.leading)
             if !model.searchHasLetters {
                 Text(name).foregroundStyle(.tertiary)
                     .lineLimit(1).truncationMode(.middle)
@@ -284,11 +254,11 @@ extension ToolbarView {
 
     static func targetNameWidth(_ title: String) -> CGFloat { min(ButtonLabel.width(title, size: 13), targetNameMax) }
 
-    private static let chevronWidth: CGFloat = 10
-
     /// The target's width for a name that wide. The message field's box reaches under it and the
     /// space after it, on the same spring, so the box's leading edge is the target's.
-    static func targetWidth(nameWidth: CGFloat) -> CGFloat { 8 + 14 + 6 + nameWidth + 6 + chevronWidth + 9 }
+    static func targetWidth(nameWidth: CGFloat) -> CGFloat {
+        TargetLabel.leading + TargetLabel.logoSize + TargetLabel.gap + nameWidth + TargetLabel.gap + TargetLabel.chevronWidth + TargetLabel.trailing
+    }
 
     static let chooseSession = "Choose a session"
     static let chooseSessionTip = "No session is running. You can continue a past one or start a new one."

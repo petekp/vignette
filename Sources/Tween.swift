@@ -24,8 +24,14 @@ final class Tween: NSObject {
     private var velocity: CGFloat = 0
     private let apply: (CGFloat) -> Void
     private var completion: (() -> Void)?
+    private let name: String
+    /// Counts the steps taken from live ink's clock, whose own count covers all it moves. A `ScreenLink` counts its own.
+    private lazy var meter = FrameMeter(name, by: .refresh)
 
-    init(initial: CGFloat, ticks: Ticks = .screen, apply: @escaping (CGFloat) -> Void) {
+    /// The log names the tween's frames after the property or function that makes it.
+    init(initial: CGFloat, ticks: Ticks = .screen, file: String = #fileID, function: String = #function, apply: @escaping (CGFloat) -> Void) {
+        let type = file.split(separator: "/").last?.split(separator: ".").first ?? "", member = function.prefix { $0 != "(" }
+        name = "\(type).\(member)"
         value = initial
         self.ticks = ticks
         self.apply = apply
@@ -40,9 +46,13 @@ final class Tween: NSObject {
         stopTicking()
         if !NSScreen.screens.isEmpty, ticks == .inkClock {
             onInkClock = true
-            InkClock.shared.onTick(self) { [weak self] _ in self?.tick() }
+            meter.use(screenRate: (NSScreen.main ?? NSScreen.screens.first)?.maximumFramesPerSecond ?? 60)
+            InkClock.shared.onTick(self) { [weak self] time in
+                self?.meter.add(time)
+                self?.tick()
+            }
         } else if !NSScreen.screens.isEmpty {
-            link = ScreenLink(self, #selector(linkTick))
+            link = ScreenLink(self, #selector(linkTick), name: name)
         } else {
             timer = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.tick() }
@@ -52,7 +62,10 @@ final class Tween: NSObject {
     }
 
     private func stopTicking() {
-        if onInkClock { InkClock.shared.onTick(self, nil) }
+        if onInkClock {
+            InkClock.shared.onTick(self, nil)
+            meter.rest()
+        }
         onInkClock = false
         link?.invalidate(); link = nil
         timer?.invalidate(); timer = nil

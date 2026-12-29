@@ -70,7 +70,6 @@ extension AnnotatorToolbar: AtSearchHost {
     }
 
     func searchChanged(isOpen: Bool) {
-        targetShade?.show(open: isOpen)
         if isOpen { return }
         let start = searchField.text.caretOnScreen, target = targetRowID, width = targetWidth
         let hadKeys = panel.firstResponder === searchField.text, isQuiet = leavesSearchQuietly

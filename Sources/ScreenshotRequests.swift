@@ -42,6 +42,10 @@ final class ScreenshotRequests {
     private(set) var sendGrace = SendGrace()
     /// The requests not handed over yet whose session's turn a note will read (`send`'s `watchingTurn`).
     private var watchedTurns: Set<String> = []
+    /// The requests handed to their client this launch, until it answers.
+    var awaitingAnswer: Set<String> = []
+    /// The requests whose records do not say `fieldSettled` yet, though it is so (`settleField`).
+    var settledFields: Set<String> = []
     /// The requests whose line a session's queue holds, by request id, until the session takes it.
     /// A relaunch watches none: the cards that would say what became of them are gone.
     var queueWatches: [String: QueueWatch] = [:]
@@ -145,7 +149,8 @@ final class ScreenshotRequests {
 
     /// Files renamed inside the watch folder. A published reply's record follows its file, so its
     /// card keeps Reply. A request follows the screenshot it was sent from, so a reply that fails
-    /// still finds that card, and a send still in its grace follows it, so Don't send still reaches it.
+    /// still finds that card, a send still in its grace follows it, so Don't send still reaches it, and
+    /// one that arrived does, so the editor still says what was sent.
     func renamed(_ renames: [FolderWrites.Rename]) {
         for rename in renames {
             let from = rename.from.url.standardizedFileURL, to = rename.to.url.standardizedFileURL
@@ -155,7 +160,8 @@ final class ScreenshotRequests {
                 do { try write(reply) } catch { Log.write("[reply] error rename-not-recorded \(reply.id): \(error)") }
                 Log.write("[reply] renamed \(reply.fileName) to \(rename.to.name)")
             }
-            for var record in requests.values where (record.status != .cleared || record.handPick != nil) && sourceKey(of: record) == rename.from {
+            for var record in requests.values where (record.status != .cleared || record.handPick != nil || record.arrived)
+                && sourceKey(of: record) == rename.from {
                 record.sourceKey = rename.to.path
                 store(record, orLog: "rename-not-recorded")
             }
@@ -183,7 +189,7 @@ final class ScreenshotRequests {
     func send(_ picture: Picture, source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
               instructions: String = SettingsData.defaultSendInstructions, grace: TimeInterval = 0,
               watchingTurn: Bool = false, cardTitle: String? = nil, picked: Decision.Picked? = nil,
-              handPicked: Bool = false) throws -> Record {
+              handPicked: Bool = false, typed: String? = nil) throws -> Record {
         let open = requests.values.filter { $0.status != .cleared }.sorted { $0.created < $1.created }
         guard open.count <= Self.maxLiveRequests else {
             Log.write("[send] error \(CommandError.writeFailed.rawValue) too many open requests: \(open.count)")
@@ -203,7 +209,8 @@ final class ScreenshotRequests {
                             addressGuard: address.guardTier, source: source.url.lastPathComponent,
                             sourceKey: source.path, status: .prepared, detail: "", start: destination.start,
                             unchanged: picture.isUnchanged ? true : nil, cardTitle: cardTitle, message: message,
-                            pins: Record.SentPin.carried(by: picture.pins), picked: picked, handPick: handPicked ? address : nil)
+                            pins: Record.SentPin.carried(by: picture.pins), picked: picked, handPick: handPicked ? address : nil,
+                            typed: typed == message ? nil : typed)
         let ticket = ReplyProtocol.Ticket(requestID: id, secret: ReplyProtocol.newSecret(),
                                           requestDirectory: directory.path, app: Bundle.main.bundlePath)
         do {
@@ -307,6 +314,7 @@ final class ScreenshotRequests {
             return .notSubmitted(code: .writeFailed, detail: error.localizedDescription, reason: SubmissionOutcome.notSaved(error))
         }
         requests[record.id] = going
+        awaitingAnswer.insert(record.id)
         let destination = AgentDestination(id: record.destinationID, name: record.destinationName, address: record.address, start: record.start)
         connection.submit(line, to: destination, watchingTurn: watchingTurn, completion: completion)
         return nil
@@ -321,41 +329,7 @@ final class ScreenshotRequests {
             lookAgain(id)
         }
         callbacks.delivered(record, outcome)
-    }
-
-    /// Writes what the client answered into the request's record, and a send that reached the client
-    /// on the screenshot, cleared since or not, and logs it. Answers the record.
-    func recordOutcome(_ outcome: SubmissionOutcome, for id: String) -> Record? {
-        guard var record = requests[id] else { return nil }
-        if record.status != .cleared {
-            switch outcome {
-            case .accepted, .queued: record.status = .submitted
-            case .uncertain: record.status = .uncertain
-            case .notSubmitted, .destinationChanged: record.status = .failed
-            }
-            record.reachedClient = record.status == .failed ? nil : true
-            record.detail = outcome.isAccepted ? "" : outcome.detail
-            requests[id] = record
-            do { try write(record) }
-            catch { Log.write("[send] error \(CommandError.writeFailed.rawValue) could not store submission \(id): \(error.localizedDescription)") }
-        }
-        if outcome.isAccepted {
-            Agent.record(sent: record.sent, on: sourceKey(of: record).url)
-            endPicks(before: record)
-        }
-        switch outcome {
-        case .accepted(let detail, _):
-            Log.write("[send] ok \(id) \(record.destinationName) \(detail)")
-        case .queued(let detail, _, _):
-            Log.write("[send] queued \(id) \(record.destinationName) \(detail)")
-        case .uncertain(let detail, _):
-            Log.write("[send] uncertain \(id) \(record.destinationName) \(detail)")
-        case .destinationChanged(let detail, _):
-            Log.write("[send] error \(CommandError.noAgent.rawValue) \(id) \(detail)")
-        case .notSubmitted(let code, let detail, _):
-            Log.write("[send] error \(code.rawValue) \(id) \(detail)")
-        }
-        return record
+        if hasLine(record) { callbacks.arrived(record) }
     }
 
     /// Cancels the sends among `ids` still in their grace, clears their requests and tells the cards.

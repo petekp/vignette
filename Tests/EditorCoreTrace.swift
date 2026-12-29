@@ -29,6 +29,7 @@ enum EditorCoreTrace {
         case .typingEnded: return "typingEnded"
         case .messageChanged(let words, let name): return "message \(name.rawValue) \(words.count) characters"
         case .messageTypingEnded: return "messageTypingEnded"
+        case .messageSent: return "messageSent"
         case .timerFired: return "timer"
         case .paste(let content):
             switch content {

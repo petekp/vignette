@@ -36,7 +36,8 @@ final class SetupLabModel: ObservableObject {
         /// until someone picks another folder.
         static let protectedArea = ScreenshotWatcher.protectedArea(of: home.appendingPathComponent("Desktop"), home: home)
 
-        var trusted: Bool?
+        var accessibility: AccessibilityPermission?
+        var grant: AccessibilityPermission.Grant?
         var screenRecording: Bool?
         var pickerQuestion: PickerQuestion.Status?
         var folder: Folder?
@@ -48,7 +49,8 @@ final class SetupLabModel: ObservableObject {
 
         func conditions(over mac: SetupConditions) -> SetupConditions {
             var conditions = mac
-            if let trusted { conditions.trusted = trusted }
+            if let accessibility { conditions.accessibility = accessibility }
+            if let grant { conditions.grant = grant }
             if let screenRecording { conditions.screenRecording = screenRecording }
             if let pickerQuestion { conditions.pickerQuestion = pickerQuestion }
             switch folder {
@@ -83,7 +85,8 @@ final class SetupLabModel: ObservableObject {
 
         var summary: String {
             var parts: [String] = []
-            if let trusted { parts.append("accessibility=\(trusted)") }
+            if let accessibility { parts.append("named=\"\(accessibility.name)\"") }
+            if let grant { parts.append("accessibility=\(grant)") }
             if let screenRecording { parts.append("screenRecording=\(screenRecording)") }
             if let pickerQuestion { parts.append("pickerQuestion=\(pickerQuestion)") }
             if let folder { parts.append("folder=\(folder.name)") }
@@ -94,6 +97,11 @@ final class SetupLabModel: ObservableObject {
             if let codex { parts.append("codex=\(codex)") }
             return parts.isEmpty ? "conditions=real" : parts.joined(separator: " ")
         }
+    }
+
+    /// The macOS versions that name or give the Accessibility permission differently.
+    static let systems: [AccessibilityPermission] = [(26, 0), (27, 0), (27, 3)].map {
+        .on(OperatingSystemVersion(majorVersion: $0.0, minorVersion: $0.1, patchVersion: 0))
     }
 
     @Published var overrides = Overrides() { didSet { keepStart() } }
@@ -119,7 +127,7 @@ final class SetupLabModel: ObservableObject {
     }
 
     var startPages: [SetupModel.Page] {
-        SetupModel.pages(scope: scope, usesLiveInk: true, hasAgents: !agents.isEmpty)
+        SetupModel.pages(scope: scope, usesLiveInk: true, readsExtras: conditions.accessibility.isOptional, hasAgents: !agents.isEmpty)
     }
 
     private func keepStart() {

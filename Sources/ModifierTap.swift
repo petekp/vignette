@@ -3,7 +3,8 @@ import AppKit
 
 /// Fires when one modifier key (right Shift, say) is tapped twice in quick succession with nothing
 /// else pressed in between. Modifier taps are invisible to Carbon hotkeys, so this watches key
-/// events with NSEvent monitors, which macOS only delivers to apps trusted for Accessibility.
+/// events with NSEvent monitors. Without Accessibility macOS delivers no key presses to them. Where the
+/// permission is optional (`KeyMonitors`), `KeyQuiet` stands in for the key presses.
 /// `hold` fires as well when the last tap is kept down for `holdSeconds`.
 @MainActor
 final class ModifierTap {
@@ -18,6 +19,7 @@ final class ModifierTap {
     private var count = 0
     private var last: TimeInterval = 0
     private var holdTimer: Timer?
+    private var quiet: KeyQuiet?
 
     init(keyCode: UInt16, taps: Int = 2, window: TimeInterval = 0.4, holdSeconds: TimeInterval = 0.4,
          action: @escaping () -> Void, hold: (() -> Void)? = nil) {
@@ -49,6 +51,8 @@ final class ModifierTap {
     }
 
     private func install() -> [Any?] {
+        let hearsKeys = AccessibilityPermission.grant == .whole || !AccessibilityPermission.current.isOptional
+        quiet = hearsKeys ? nil : KeyQuiet()
         let reset: (NSEvent) -> Void = { [weak self] _ in self?.count = 0; self?.holdTimer?.invalidate() }
         return KeyMonitors.flagsChanged { [weak self] in self?.flagsChanged($0) } + [
             GlobalEvents.shared.add(matching: [.keyDown, .leftMouseDown], handler: reset),
@@ -62,7 +66,15 @@ final class ModifierTap {
         if !mods.contains(flag) { holdTimer?.invalidate(); return }
         guard mods == flag else { return }
         let now = event.timestamp
-        count = now - last < window ? count + 1 : 1
+        let presses = KeyQuiet.presses
+        let isNextTap = count > 0 && now - last < window && quiet?.continues(presses: presses) != false
+        if isNextTap {
+            count += 1
+        } else {
+            let sinceTap = ProcessInfo.processInfo.systemUptime - now
+            let mayBegin = quiet?.begins(sincePress: KeyQuiet.secondsSincePress - sinceTap, presses: presses) != false
+            count = mayBegin ? 1 : 0
+        }
         last = now
         if count >= taps {
             count = 0

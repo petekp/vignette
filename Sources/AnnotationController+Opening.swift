@@ -20,8 +20,9 @@ extension AnnotationController {
         let win = window ?? makeWindow()
         frameView?.isHidden = false
         let ui = Settings.shared.data.ui
-        let title = AgentTitleView.Content.of(shot.url)
+        let title = titleContent(of: shot)
         titleView.show(false, duration: 0)
+        titleView.sentLine.clear()
         titleView.set(title, ui: ui)
         revealTitle(title == nil ? .closed : .opened)
         zoom.edge = Self.edgePull(ui)
@@ -30,6 +31,7 @@ extension AnnotationController {
         toolbar.place(below: frame, gap: bar.margin)
         let pixels = Thumbnailer.pixels(of: shot.url)
         run(.prepare(fitted: frame, room: Self.room(room, below: title, over: frame, ui: ui), bar: bar, image: pixels?.bounds.size))
+        fitSentLine()
         zoomTween.set(1)
         place(win, frame: frame)
         placeDecision(beside: frame)
@@ -49,11 +51,11 @@ extension AnnotationController {
     /// The zoom moves the frame there once the flight has landed (`AnnotatorZoom.refit`).
     func refit(in frame: NSRect, room: NSRect) {
         guard let shot = current else { return }
-        let title = AgentTitleView.Content.of(shot.url)
+        let title = titleContent(of: shot)
         run(.refit(fitted: frame, room: Self.room(room, below: title, over: frame, ui: Settings.shared.data.ui), bar: bar))
     }
 
-    /// `room` less the block above `frame`, the sender's line and the agent's title, and its margin:
+    /// `room` less the block above `frame`, the sender's line, the agent's title and the sent line, and its margin:
     /// the frame grows no higher than leaves the block on screen. Its height at the fitted frame is the most it takes, since a
     /// wider frame wraps it onto fewer lines.
     private static func room(_ room: NSRect, below title: AgentTitleView.Content?, over frame: NSRect, ui: UITweaks) -> NSRect {
@@ -82,8 +84,9 @@ extension AnnotationController {
         // A new drawing is sized for the screen the annotator opens on: Decision 8 in docs/editor/decisions.md.
         markScaleRule = ui.markScaleRule
         let empty = Drawing(key: key, pixels: pixels, sizedFor: DrawingScreen(screen), rule: markScaleRule)
-        let restored = restoreDrawing(empty, ui.textStyle)
+        let stored = restoreDrawing(empty, ui.textStyle), restored = withoutSentWords(stored, of: shot.key)
         restoreMessage(restored.message)
+        storedWords = stored.message
         let maxPixel = Thumbnailer.screenPixels(on: screen), space = screen.colorSpace?.cgColorSpace
         let decoded = Thumbnailer.cached(at: shot.url, maxPixel: maxPixel, space: space).flatMap(Self.cgImage)
         textStyle = ui.textStyle

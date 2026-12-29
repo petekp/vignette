@@ -125,6 +125,7 @@ extension AnnotationController {
         outsideClick.stop()
         stopProbe()
         toolbar.leaveSearch()
+        leaveSentLine()
         TypingKeeper.shared.stop()
         current = nil
         park()
@@ -140,6 +141,7 @@ extension AnnotationController {
         outsideClick.stop()
         stopProbe()
         toolbar.leaveSearch()
+        leaveSentLine()
         TypingKeeper.shared.stop()
         current = nil
         park()
@@ -228,6 +230,7 @@ extension AnnotationController {
     func storeForQuit() {
         guard current != nil else { return }
         toolbar.leaveSearch()
+        finishLeaving()
         park()
     }
 }

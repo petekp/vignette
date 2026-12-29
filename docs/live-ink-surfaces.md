@@ -13,6 +13,9 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   stays (ADR 0024). A mark on no window stays at its place on the screen.
   When a smaller resolution leaves it on no screen, it moves the least way back onto its screen, as
   macOS moves a window (`[live-ink] moved <n> onto the screen`).
+  Live ink reads another app through Accessibility only by `WindowAccessibility.app(_:)`, which gives none
+  without the whole permission. With only some apps allowed (macOS 27.3), a read could bring up macOS's
+  question over the comment.
   The note's URL and the page an answer keeps to come from the app's Accessibility tree. Only an
   Electron app is asked to build its page's tree (`AXManualAccessibility`,
   `WindowAccessibility.requestTree`), and only when a mark lands where it has none, since it keeps

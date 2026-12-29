@@ -17,6 +17,7 @@ struct SettingsView: View {
     let update: UpdateOffer
 
     @ObservedObject private var settings = Settings.shared
+    private let accessibility = AccessibilityPermission.current
     /// What is on disk for each agent.
     @State private var agentRows = AgentPlugin.appStatuses()
     /// Why the last install or removal failed, by agent directory. The switch shows what the agent's
@@ -29,7 +30,7 @@ struct SettingsView: View {
     /// Whether Claude Code's settings hold `ClaudeReadRule`, and why the last change to it failed.
     @State private var claudeReads = false
     @State private var claudeReadsFailure: String?
-    @State private var trusted = ModifierTap.trusted(prompt: false)
+    @State private var grant = AccessibilityPermission.grant
     @State private var folderDenied = false
     /// Neither the Accessibility grant nor macOS's folder permission announces a change, so the
     /// rows that show them look again while the window is up.
@@ -56,7 +57,7 @@ struct SettingsView: View {
     }
 
     private func look() {
-        trusted = ModifierTap.trusted(prompt: false)
+        grant = AccessibilityPermission.grant
         folderDenied = callbacks.folderDenied()
     }
 
@@ -73,8 +74,8 @@ struct SettingsView: View {
             ShortcutSetting()
             // Here the shortcut is not working yet, so it reads as a warning, where setup's lock
             // reads as a step still to take.
-            if settings.data.usesDoubleTap, !trusted {
-                PermissionRow(symbol: "lock.fill", title: "Needs Accessibility permission",
+            if settings.data.usesDoubleTap, grant != .whole, !accessibility.isOptional {
+                PermissionRow(symbol: "lock.fill", title: accessibility.needed,
                               reason: SettingsView.accessibilityReason, status: .refused) { Accessibility.request() }
             }
         } footer: {
@@ -94,7 +95,7 @@ struct SettingsView: View {
             }
             Toggle("Close after copying a drawing", isOn: binding(\.quickAnnotate))
         }
-        Section("System") {
+        Section {
             Toggle("Open at login", isOn: binding(\.launchAtLogin))
             Toggle(isOn: menuBarIcon) {
                 Text("Show in menu bar")
@@ -102,6 +103,25 @@ struct SettingsView: View {
                     Text("Open Vignette again to get back to Settings.")
                 }
             }
+            if accessibility.isOptional { extrasRow }
+        } header: {
+            Text("System")
+        } footer: {
+            if accessibility.isOptional, grant == .none { footer(AccessibilityExtras.warning) }
+        }
+    }
+
+    @ViewBuilder private var extrasRow: some View {
+        switch grant {
+        case .none:
+            PermissionRow(symbol: "lock.fill", title: "Optional: \(accessibility.name)",
+                          reason: AccessibilityExtras(shortcut: settings.data.recentHotkey, pair: settings.data.liveInkChordChoice,
+                                                      agent: ResponderStatus.shared.namedAgent).summary,
+                          status: .ask) { Accessibility.request() }
+        case .someApps:
+            PermissionRow(symbol: "lock.fill", title: "Optional: \(accessibility.name)", reason: AccessibilityExtras.onlySomeApps,
+                          status: .refused, button: "Show Steps…") { Accessibility.request() }
+        case .whole: EmptyView()
         }
     }
 

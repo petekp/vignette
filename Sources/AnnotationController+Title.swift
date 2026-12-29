@@ -86,6 +86,7 @@ extension AnnotationController {
 
     private func showTitle(waited: TimeInterval) {
         titleView.show(true, duration: Settings.shared.motionUI.agentTitleFade)
+        showSentLineSoon()
         Log.write("[annotate] title shown ink=\(titleView.ink.rawValue) source=\(inkSource ?? "none") waited=\(Self.milliseconds(waited))ms")
     }
 

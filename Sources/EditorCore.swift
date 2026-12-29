@@ -59,6 +59,8 @@ struct EditorCore {
         case messageChanged(String, StepName)
         /// The message field lost the keys or its caret was moved: the next typing there is a new step.
         case messageTypingEnded
+        /// The message went to its session: the field empties, and the message's undo and redo steps go.
+        case messageSent
         /// The timer `scheduleTimer` asked for has run out.
         case timerFired
         /// What the clipboard held when `readClipboard` asked, or what was dropped on the editor.
@@ -334,6 +336,7 @@ struct EditorCore {
         case .typingEnded: endTyping()
         case .messageChanged(let words, let name): messageChanged(words, name)
         case .messageTypingEnded: typingMessage = false
+        case .messageSent: messageSent()
         case .timerFired: timerFired()
         case .paste(let content): paste(content)
         case .agentMarks(let marks, let pins): join(marks, pins: pins)
@@ -554,6 +557,13 @@ struct EditorCore {
             message = forward ? step.after : step.before
             emit(.message(message))
         }
+    }
+
+    private mutating func messageSent() {
+        (undoSteps, redoSteps) = (history.withoutMessages.undo, history.withoutMessages.redo)
+        typingMessage = false
+        message = ""
+        emit(.message(message))
     }
 
     /// The host stores the message itself, so this hands nothing over.
@@ -1176,26 +1186,5 @@ struct EditorCore {
     /// The open screenshot's file was renamed: the drawing is the same, under this key.
     mutating func rekey(to key: String) {
         if isOpen { drawing.key = key }
-    }
-}
-
-private extension EditorCore.Input {
-    /// The inputs after which a box or an arrow just drawn still takes a typed character as its note.
-    /// A key decides for itself (`startsNote`).
-    var keepsNoteMark: Bool {
-        switch self {
-        case .keyDown, .keyUp, .pointerMoved, .pointerExited, .modifiersChanged, .zoomChanged, .viewChanged, .tweaksChanged, .rescaled, .timerFired:
-            return true
-        default: return false
-        }
-    }
-
-    /// The inputs that leave a hold of the arrow keys one undo step.
-    var keepsNudge: Bool {
-        switch self {
-        case .keyDown(let key, _, _): return key.direction != nil
-        case .keyUp, .pointerMoved, .pointerExited, .modifiersChanged, .zoomChanged, .viewChanged, .tweaksChanged, .rescaled, .timerFired: return true
-        default: return false
-        }
     }
 }

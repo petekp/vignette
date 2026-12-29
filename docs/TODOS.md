@@ -94,7 +94,7 @@ target as they are.
 
 SwiftUI draws the cards that close a gap on the main thread, so other work there can make one of their
 frames late. `docs/column-close-plan-2026-12-24.md` plans moving that motion to Core Animation. It waits
-on the `[peel]` lines of Pete's log from a build with ADR 0045, which say whether late frames still come
+on the `[frames] peel-column` lines of Pete's log from a build with ADR 0045, which say whether late frames still come
 while the cards can be seen to move.
 
 ### A failed read rule goes unsaid (raised 2026-10-02)

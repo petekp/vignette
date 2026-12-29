@@ -22,7 +22,7 @@ final class StackSweep: NSObject {
     /// How far the drag point sits below the top of the visible column, kept while a sweep runs so
     /// the auto-scroll can re-select from it without a mouse event. Nil when no sweep is running.
     private var fromTop: CGFloat?
-    private var autoScrollLink: CADisplayLink?
+    private var autoScrollLink: ScreenLink?
     private var autoScrollTick: CFTimeInterval = 0
 
     private let model: StackModel
@@ -95,9 +95,7 @@ final class StackSweep: NSObject {
         guard speed != 0, isVisible(), model.isStack else { stopAutoScroll(); return }
         guard autoScrollLink == nil else { return }
         autoScrollTick = CACurrentMediaTime()
-        let link = screen().displayLink(target: self, selector: #selector(autoScrollStep))
-        link.add(to: .main, forMode: .common)
-        autoScrollLink = link
+        autoScrollLink = ScreenLink(self, #selector(autoScrollStep)) { [weak self] in self?.screen() }
     }
 
     private func stopAutoScroll() {

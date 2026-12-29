@@ -126,7 +126,8 @@ final class ModifierChord {
         keyWatch?.invalidate()
     }
 
-    /// Runs once the app is trusted for Accessibility, which the tap needs too.
+    /// Runs once `KeyMonitors` may listen, and again when the permission changes. The tap needs the
+    /// permission; without it the monitors hear the chord.
     private func install() -> [Any?] {
         tap = nil
         let heard: (NSEvent) -> Void = { [weak self] in self?.heard($0) }

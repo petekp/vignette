@@ -64,8 +64,7 @@ extension LiveWindows {
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         nonisolated(unsafe) let box = observer
         window.queue.async {
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.25)
+            guard let app = WindowAccessibility.app(pid) else { return }
             let elements = (WindowAccessibility.attribute(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
             guard let element = elements.first(where: { WindowAccessibility.windowID($0) == id }) else { return }
             for name in [kAXMovedNotification, kAXResizedNotification] {
@@ -132,10 +131,9 @@ extension LiveWindows {
         guard let window = windows.values.first(where: { $0.onScreen && $0.frame.contains(point) && point.y - $0.frame.minY < 60 }) else { return }
         let pid = window.pid, id = window.id
         window.queue.async { [weak self] in
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.25)
             var hit: AXUIElement?
-            guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success, let element = hit,
+            guard let app = WindowAccessibility.app(pid),
+                  AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success, let element = hit,
                   WindowAccessibility.attribute(element, kAXSubroleAttribute) as? String == kAXMinimizeButtonSubrole as String else { return }
             let owner = self
             DispatchQueue.main.async {

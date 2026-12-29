@@ -123,7 +123,7 @@ Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/un
 | `asked` or `leaving` set | its key | — | beep |
 | a step of the timeline next | a held key's repeat | — | nothing |
 | its list empty, and no editor step to run | its key | — | beep |
-| any | a screenshot opens with fewer steps than `leftAt` (`editorLeft`, after the park) | every depth recorded for it moves down by as many | — |
+| any | opens with fewer steps than `leftAt`, or its message was sent (`messageStepsLeft`) | its depths move down by as many | — |
 | any | a rename in the folder | the file by the old name takes the new one | — |
 | any | a file went to the Trash, or is back | `inTrash`, or `inFolder` | — |
 
@@ -183,11 +183,11 @@ One Carbon global hotkey with a hold timer.
 
 ### ModifierTap and KeyMonitors (implicit)
 
-Owner: `ModifierTap.swift`, `KeyMonitors.swift`. Tests: none.
+Owner: `ModifierTap.swift`, `KeyMonitors.swift`, `KeyQuiet.swift`. Tests: `KeyQuietTests.swift`.
 
-The double-tap-a-modifier shortcut. `KeyMonitors` installs global and local event monitors once Accessibility is granted, the global ones through `GlobalEvents`.
+The double tap. `KeyMonitors` installs global and local monitors once Accessibility is granted, or at once where it is optional, the global ones through `GlobalEvents`.
 
-**States**: `ModifierTap.count`, `last`, `holdTimer`, `monitors`; `KeyMonitors.monitors`, `retry` (a 2 s timer).
+**States**: `ModifierTap.count`, `last`, `holdTimer`, `monitors`, `quiet` (nil where the letters are heard); `KeyMonitors.monitors`, `retry` (a 2 s timer).
 
 **Transitions**
 
@@ -196,9 +196,11 @@ The double-tap-a-modifier shortcut. `KeyMonitors` installs global and local even
 | any | `flagsChanged` of another modifier | `count = 0` | hold timer kept |
 | any | this key released | hold timer invalidated | — |
 | any | this key down with `mods == flag` | `count + 1`, or 1 when the last tap was `window` (0.4 s) or more ago | once `count >= taps`: `count = 0`, `action()`, arm the hold timer |
+| any, with `quiet` | this key down too soon after a key press (`KeyQuiet`) | 0 | — |
 | any | any `keyDown` or click, global or local | `count = 0`; timer off | — |
 | not trusted | retry timer | — | once trusted: `remakeAll()` |
-| any | `KeyMonitors.remakeAll()` | trusted: installed; else waiting on the retry timer | its monitors go first; `GlobalEvents` makes its own again |
+| installed, the permission optional | the grant changes, read every 2 s (`watchGrant`) | installed | `remakeAll()` |
+| any | `KeyMonitors.remakeAll()` | trusted, or the permission optional: installed; else waiting on the retry timer | its monitors go first; `GlobalEvents` makes its own again |
 
 **Invariants**
 

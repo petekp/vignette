@@ -11,10 +11,13 @@ final class SetupInkGuide {
     /// (`ResponderStatus.codexSignInLeft`), or, with all taken, the page. Nothing is pointed at while
     /// the sign-in waits in the browser, since its button then cancels it.
     enum Pointing: Equatable {
-        case accessibility, screenRecording, codexSignIn, signingIn, ready
+        case accessibility, codexSignIn, signingIn, ready
+        /// `isFirst` where no Accessibility step comes before it.
+        case screenRecording(isFirst: Bool)
 
-        init(trusted: Bool, screenRecording: Bool, codexSignIn: Bool = false, signingIn: Bool = false) {
-            self = !trusted ? .accessibility : !screenRecording ? .screenRecording
+        init(seen: SetupConditions, codexSignIn: Bool = false, signingIn: Bool = false) {
+            self = seen.needsAccessibility ? .accessibility
+                : !seen.screenRecordingSetUp ? .screenRecording(isFirst: seen.accessibility.isOptional)
                 : !codexSignIn ? .ready : signingIn ? .signingIn : .codexSignIn
         }
 
@@ -22,7 +25,8 @@ final class SetupInkGuide {
         var steps: (next: Step, others: [Step])? {
             switch self {
             case .accessibility: (.accessibility, [.screenRecording])
-            case .screenRecording: (.screenRecording, [.accessibility])
+            case .screenRecording(isFirst: false): (.screenRecording, [.accessibility])
+            case .screenRecording(isFirst: true): (.screenRecordingFirst, [])
             case .codexSignIn: (.codexSignIn, [.accessibility, .screenRecording])
             case .signingIn, .ready: nil
             }
@@ -41,6 +45,8 @@ final class SetupInkGuide {
                                         button: "accessibilityButton", label: "Start here")
         static let screenRecording = Step(row: "screenRecordingRow", words: "screenRecordingWords",
                                           button: "screenRecordingButton", label: "Then this")
+        static let screenRecordingFirst = Step(row: screenRecording.row, words: screenRecording.words,
+                                               button: screenRecording.button, label: accessibility.label)
         static let codexSignIn = Step(row: "codexSignInRow", words: "codexSignInWords",
                                       button: "codexSignInButton", label: "Then this")
     }
@@ -51,6 +57,8 @@ final class SetupInkGuide {
     /// The room the page keeps under the cost line, which the note is placed in.
     static let noteRoom = "noteRoom"
     static let header = "header"
+    /// The optional permission's row, which the marks keep off.
+    static let extrasRow = "extrasRow"
     private static let rows = [Step.accessibility.row, Step.screenRecording.row]
 
     /// What the marks shown point at, and where it was then, in global top-left points, and the agent
@@ -152,9 +160,10 @@ final class SetupInkGuide {
         let footer = [Self.footer].compactMap(spots.global)
         let header = [Self.header].compactMap(spots.global)
         let codex = [Step.codexSignIn.row].compactMap(spots.global)
+        let extras = [Self.extrasRow].compactMap(spots.global)
         let steps = target.steps
         let ownRow = steps?.next.row == Step.codexSignIn.row
-        let keptOff = (steps.map { ($0.others.map(\.row) + [$0.next.words]).compactMap(spots.global) } ?? []) + (ownRow ? [] : codex)
+        let keptOff = (steps.map { ($0.others.map(\.row) + [$0.next.words]).compactMap(spots.global) } ?? []) + (ownRow ? [] : codex) + extras
         let scene = LiveAnswerLayout.Scene(room: room, ink: [], text: footer + header, notes: keptOff, screen: nil)
         let sizes = LiveAnswerLayout.Sizes(ui: Settings.shared.data.ui)
         let placed: [Mark]
@@ -167,7 +176,7 @@ final class SetupInkGuide {
             guard !page.isNull, let noteRoom = spots.global(Self.noteRoom) else { return [] }
             var inRoom = scene
             inRoom.room = noteRoom
-            placed = [LiveAnswerLayout.note(Self.noteText, near: page, scene: inRoom, obstacles: rows + footer + header + codex, sizes: sizes,
+            placed = [LiveAnswerLayout.note(Self.noteText, near: page, scene: inRoom, obstacles: rows + footer + header + codex + extras, sizes: sizes,
                                             agent: agent)]
         }
         return placed.map { LiveWindows.translated($0, by: back) }

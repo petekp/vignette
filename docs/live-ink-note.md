@@ -41,7 +41,7 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   responder (`docs/live-ink-sessions.md` says which), and lists the sessions Send lists after the
   responders. Tab picks the next target in that list and
   Shift+Tab the one before, round from either end, without opening it. Down opens it. Sending settles the note into the look of
-  the conversation over 0.18 s (`NoteContent.settle`): the target's button loses its background and
+  the conversation over 0.18 s (`NoteContent.settle`): the target's button loses its
   chevron, its label greys, the ↩ fades and the rim light starts. The conversation, the reply's
   popover, then comes up over it at the same size with the same pixels, and the note goes three
   display refreshes later (`LiveNotePopover.handOver`, `WindowRemoval`). The note's alpha drops to

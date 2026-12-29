@@ -115,10 +115,10 @@ final class AnnotationController {
     var bar: ZoomBar { ZoomBar(height: AnnotatorToolbar.height, margin: Settings.shared.data.ui.annotationToolbarGap) }
 
     /// Room the annotator needs above its frame for `shot` when its title wraps at `wrap`
-    /// (`StackLayout.titleWrapWidth`): its sender's line, its agent's title and the gap under them,
-    /// or nothing for a screenshot no agent pushed.
+    /// (`StackLayout.titleWrapWidth`): its sender's line, its agent's title, the line saying what was
+    /// sent and the gap under them, or nothing for a screenshot with none of them.
     func spaceAbove(for shot: Screenshot, wrap: CGFloat) -> CGFloat {
-        guard let content = AgentTitleView.Content.of(shot.url) else { return 0 }
+        guard let content = titleContent(of: shot) else { return 0 }
         return AgentTitleView.spaceAbove(content, wrap: wrap, ui: Settings.shared.data.ui)
     }
 
@@ -132,6 +132,13 @@ final class AnnotationController {
     /// Where the title's ink came from, for `[state]`.
     var inkSource: String?
     var titleReveal = TitleReveal()
+    var sends = Sends()
+    /// The next look at how long ago the sent line says the send was.
+    var sentAge: DispatchWorkItem?
+    let sentWords = SentWordsCard()
+    /// Words that were sent and are fading out of the message field.
+    var leavingWords: String?
+    var sentMenu: SentMenu?
 
     init() {
         toolbar.onTool = { [weak self] tool in self?.editor.setTool(tool) }
@@ -232,6 +239,7 @@ final class AnnotationController {
             run(.reveal(rect, image: CGSize(width: pixels.width, height: pixels.height)))
         }
         wireDecisionRail()
+        wireSentLine()
     }
 
     /// The opening the editor is in, or nil between them.
@@ -249,6 +257,8 @@ final class AnnotationController {
         markScaleRule = ui.markScaleRule
         editor.applyTweaks(style: textStyle, metrics: ui.editorMetrics, markStyle: ui.markStyle, scale: scale)
         titleView.set(titleView.content, ui: ui)
+        fitSentLine()
+        if titleView.sentLine.visible { titleView.sentLine.set(titleView.sentLine.sent, now: Date(), ui: ui) }
         if let frame = frameOnScreen { placeTitle(frame: frame) }
         applyRing()
         measureTitleInk()

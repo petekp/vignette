@@ -61,7 +61,9 @@ final class ResponderStatus: ObservableObject {
     /// not waiting in the browser.
     var offersCodexSignIn: Bool { codexSignInLeft && signIn != .waiting }
 
-    var costNote: String { SetupInkCopy.costNote(claude: claude.canAnswer, codex: codex == .ready || namedAgent == .codex) }
+    func costNote(_ seen: SetupConditions) -> String {
+        SetupInkCopy.costNote(claude: claude.canAnswer, codex: codex == .ready || namedAgent == .codex, seen: seen)
+    }
 
     /// Setup's live ink page's line after the one about holding the keys: who to ask, or why Claude cannot
     /// answer when neither agent can.
