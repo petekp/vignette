@@ -137,7 +137,7 @@ struct ToolbarView: View {
         // Room above and below for the field to grow into, outside the entrance's scale.
         .padding(.vertical, AnnotatorToolbar.messageRoom)
         // SwiftUI may grant it after the next `@` gave the keys to the search.
-        .onChange(of: model.messageAsks) { if !model.searching { focused = true } }
+        .onChange(of: model.messageAsks) { if !model.decides, !model.searching { focused = true } }
         // Centred in a panel that may be wider than the bar.
         .frame(maxWidth: .infinity)
         // A change of offer springs the bar to its new width about its centre, which stays under

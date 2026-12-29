@@ -36,6 +36,8 @@ final class ToolbarPanel: NSPanel, TypingWindow {
     /// A key down while no input method is composing, before anything else sees it, for the sessions
     /// an `@` lists. True when it was taken.
     var onSearchKey: ((NSEvent) -> Bool)?
+    /// Esc while the panel has the keys and none of its views took it, as with no field typed in.
+    var onUntakenEsc: ((NSEvent) -> Void)?
 
     override var canBecomeKey: Bool { pressOnField || wantsKeys || isKeyWindow }
 
@@ -98,6 +100,11 @@ final class ToolbarPanel: NSPanel, TypingWindow {
         }
         if event.type == .keyDown, onCommandKey?(event) == true { return true }
         return super.performKeyEquivalent(with: event)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard event.keyCode == 53, let onUntakenEsc else { return super.keyDown(with: event) }
+        onUntakenEsc(event)
     }
 
     override func sendEvent(_ event: NSEvent) {

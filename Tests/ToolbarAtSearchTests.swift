@@ -37,6 +37,37 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         XCTAssertEqual(editor.string, "fix this ", "Esc puts the message back as it was before the @")
     }
 
+    func testAfterACardThatAskedAPicturesOwnFieldIsTypedInOnOpenAndAfterAPick() throws {
+        let toolbar = AnnotatorToolbar(), rail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
+        let options: [[String: Any]] = [["id": "yes", "title": "Approve", "recommended": true], ["id": "no", "title": "Don't"]]
+        let decision = try Decision.parse(["id": "post", "prompt": "Post it?", "kind": "single", "options": options], marks: 0).decision
+        toolbar.model.decides = true
+        rail.open(DecisionCard(decision: decision, say: nil, note: nil, areas: [], asked: Date(timeIntervalSince1970: 0)), sent: [])
+        rail.place(beside: NSRect(x: -29900, y: -29900, width: 600, height: 300), in: NSRect(x: -30000, y: -30000, width: 1400, height: 420))
+        rail.show()
+        runTheMainQueue(within: 2) { rail.shownFrame != nil }
+        toolbar.model.askForMessage()
+        runTheMainQueue(within: 2) { toolbar.railPanel.firstResponder is NSTextView }
+        rail.open(nil, sent: [])
+        toolbar.model.decides = false
+
+        _ = try typing([session("vignette"), session("Inbox")], in: toolbar)
+        toolbar.panel.makeFirstResponder(nil)
+        runTheMainQueueBlocksDue(within: 0.3)
+        toolbar.model.askForMessage()
+        runTheMainQueueBlocksDue(within: 0.3)
+        XCTAssertTrue(toolbar.panel.firstResponder is NSTextView, "the field is typed in as the picture opens")
+
+        _ = try typing([session("vignette"), session("Inbox")], in: toolbar)
+        try type("@in", in: toolbar)
+        runTheMainQueueBlocksDue(within: 0.3)
+        try type("\r", in: toolbar)
+        runTheMainQueueBlocksDue(within: 0.3)
+        try type("fix", in: toolbar)
+        XCTAssertEqual(toolbar.model.target?.id, "Inbox")
+        XCTAssertEqual(toolbar.model.message, "fix")
+    }
+
     func testASearchHoldsAWordFromItsAtOnSoItKeepsTheKeysAsTheMessageDoes() throws {
         let toolbar = AnnotatorToolbar(), letters = toolbar.searchField.text
         let editor = try typing([session("vignette"), session("Inbox")], in: toolbar)
