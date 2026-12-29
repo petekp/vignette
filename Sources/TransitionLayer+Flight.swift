@@ -26,6 +26,14 @@ extension TransitionLayer {
         /// Runs when `end(id:)` or `endAll()` removes this flight before it arrived, so whatever it
         /// was covering can take over. Aiming the flight again replaces it; arriving clears it.
         var dropped: (() -> Void)?
+
+        /// Aims the flight down `path`, which `fly` then animates `blend` along. The old path stays, except one
+        /// from earlier in the same turn, which was never drawn.
+        mutating func turn(onto path: Path) {
+            if blend != 0 { previousPath = self.path }
+            self.path = path
+            blend = 0
+        }
     }
 
     /// A larger decode of the flight's picture, or its first one, arrived in mid-flight.

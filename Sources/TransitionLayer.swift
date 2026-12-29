@@ -277,7 +277,6 @@ final class TransitionLayer {
 
     /// Adds the flight, or aims an existing one down a new path, and returns its generation.
     /// The curve is fixed when the path is, so a flight keeps the motion scale it started with.
-    /// Aiming again keeps the old path and resets `blend`, which `fly` then animates back to 1.
     private func start(id: UUID, image: NSImage, marks: MarkLayers?, caption: Caption? = nil, leavingAnnotator: Bool = false,
                        from: NSRect, to: NSRect, look: Look, ui: UITweaks, dropped: (() -> Void)? = nil) -> Int {
         let path = Path(from: center(local(from)), to: center(local(to)), curve: FlightCurve(ui: ui))
@@ -294,9 +293,7 @@ final class TransitionLayer {
             if let old = model.flights[i].marks, old !== marks { marks?.takeTurn(of: old); old.clear() }
             model.flights[i].marks = marks
             if let caption { model.flights[i].caption = caption }
-            model.flights[i].previousPath = model.flights[i].path
-            model.flights[i].path = path
-            model.flights[i].blend = 0
+            model.flights[i].turn(onto: path)
             model.flights[i].dropped = dropped
             return gen
         }

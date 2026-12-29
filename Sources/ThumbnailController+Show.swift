@@ -51,6 +51,7 @@ extension ThumbnailController {
     }
 
     private func place(_ call: ShowCall) {
+        turnBackLeaving()
         var joined: [Card] = [], inColumn: [Card] = [], inEditor = 0
         for shot in call.shots {
             if run.key == shot.key { inEditor += 1 }

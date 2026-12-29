@@ -94,7 +94,7 @@ struct StackView: View {
         let shadowRoom = layout.cardShadowRoom
         let safeBottom = model.safeBottom
         return CardColumn(model: model, layout: layout, motion: settings.motionScale, scroll: model.scroll,
-                          liftLeft: model.liftLeft, widthScale: model.widthScale)
+                          liftLeft: model.liftLeft, widthScale: model.widthScale, loneness: model.loneness)
         .offset(y: model.scroll)
         .padding(inset)
         .padding(.bottom, safeBottom)

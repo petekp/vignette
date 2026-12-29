@@ -33,6 +33,9 @@ struct CardState: Equatable {
     /// transition layer has no hover state.
     var showsButtons: Bool { hovered && !isOut && !isForming && !pressed && !dragged && !inSelectionMode && notice == nil }
 
+    /// Under the pointer or in the hand, where a thumbnail behind the front one is full size.
+    var isRaised: Bool { hovered && !isOut && !isForming || pressed || dragged }
+
     /// The sent pins are out of the way of the hover state's buttons and of the selection circle.
     var hidesPins: Bool { hovered || offersSelection && (inSelectionMode || focused) }
 

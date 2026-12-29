@@ -71,6 +71,13 @@
   A flight can start before its picture is decoded. Its pins then fly with the light edge, and when the picture
   arrives they turn to the edge it gives them over the rest of the flight (`MarkLayers.EdgeTurn`).
 
+  The picture leaving the annotator lands behind the thumbnail that is in the corner already, in the second slot
+  (`ThumbnailController+Home.swift`). The first slot is taken, so the flight never comes down on a card that is moving
+  out of its way. It lands at `ui.behindScale` of a card's size and shrinks to it on the way. Its slot can move while it
+  flies, as when a capture takes the first one. `turnFlightsHome` then aims it again from where it is, so whatever moves
+  the slots must go through `layoutPanel`. A picture flying off the screen's edge turns back when a card arrives
+  (`turnBackLeaving`), so the two never pass through one slot.
+
   A flight takes two commits to start: one shows it at rest where it begins, and the next, in a turn of its own, starts
   it moving (`AfterCommit`). On the way home the toolbar leaves in the third. `DispatchQueue.main.async` would put all
   three in one commit, which took 18 ms on an M2 Mac before anything moved (2026-12-29). Work the first frame does not

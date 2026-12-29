@@ -24,7 +24,7 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 | any | `.show` | — | `onAnnotatorShow`; a lone card alone in the corner leaves the panel |
 | any | `.park` | `parkedMarks = annotatorMarks()` | `onAnnotatorHide` then `send(.parked(opening))` |
 | any | `.abandon` | `parkedMarks` set | `onAnnotatorAbandon` |
-| any | `.returnCard` | card home, or off the screen for a lone thumbnail with no notice to show (`leavesAtOnce`) | needs `sessionCard.key == opening.key`; re-inserts the card when the panel lacks it (`returnCard`) |
+| any | `.returnCard` | card home, or off the screen for a lone thumbnail with no notice to show (`leavesAtOnce`) | needs `sessionCard.key == opening.key`; re-inserts the card when the panel lacks it (`returnCard`), behind the first lone thumbnail (`moveBehindFront`) |
 | any | `.hideAnnotator` | `parkedMarks = nil` | with `leavingWithColumn` naming the card and the stack not visible, flies the image to its slot's place off the screen; otherwise ends the flight; clears `leavingWithColumn` |
 | any | `.endRun` | `sessionCard = nil` | `dim.hide()` |
 | any | `.landed`, `.liftFlight` | — | each needs `sessionCard` |

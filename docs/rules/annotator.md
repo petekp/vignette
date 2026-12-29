@@ -16,7 +16,8 @@
   springs back to the fit first. The image
   leaves at once, with the newest card, rather than at its slot's place in the stagger. Add a sequence to `AnnotationRunTests`,
   or to `AnnotatorTransitionTests` for the transition's table, before changing either. A swap runs two flights at once, and the
-  stack keeps the slot, drawn empty, so the card flies back to the same place.
+  stack keeps the slot, drawn empty, so the card flies back to the same place. Among lone thumbnails the empty slot is the
+  one behind the first (`docs/rules/flights-and-presses.md`).
 - The flight to the annotator can be interrupted. In `flyingOut` the window has not come up, so
   nobody has seen that image: a `close` or an `annotate` of another key answers in the same turn
   with `abandon` and `returnCard`, and the flight turns around from where it is (`fly` on an id

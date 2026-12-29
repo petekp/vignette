@@ -176,6 +176,12 @@ final class StackModel: ObservableObject {
     /// How wide the stack is drawn, 1 at rest. It narrows while the annotator's frame comes near
     /// it; the column keeps its right edge, so the cards stay in their corner. See `StackLayout`.
     @Published var widthScale: CGFloat = 1
+    /// 1 while the corner shows lone thumbnails and 0 in the stack, springing between them. The thumbnails
+    /// behind the first one are drawn smaller by it (`StackLayout.scaleBehind`).
+    @Published var loneness: CGFloat = 1
+    /// The lone thumbnails as they came, newest first, once one has moved behind the first
+    /// (`ThumbnailController.moveBehindFront`). Left and Right in the editor keep to it.
+    var arrivals: [UUID]?
 
     /// No other card is in the column. The card itself may be out of it, as one in the annotator is.
     func isAlone(_ id: UUID) -> Bool { cards.allSatisfy { $0.id == id } }
@@ -183,10 +189,15 @@ final class StackModel: ObservableObject {
     /// The card Left or Right in the editor opens from the screenshot `key`: the next older or newer
     /// one in the column that the editor can open. Nil at either end, or when `key` has no card here.
     func neighbor(of key: ScreenshotKey, _ page: EditorCore.Page) -> Card? {
-        let images = cards.filter { $0.shot.kind == .image }
+        let images = pages.filter { $0.shot.kind == .image }
         guard let index = images.firstIndex(where: { $0.shot.key == key }) else { return nil }
         let next = page == .older ? index + 1 : index - 1
         return images.indices.contains(next) ? images[next] : nil
+    }
+
+    private var pages: [Card] {
+        guard !isStack, let arrivals else { return cards }
+        return cards.filter { !arrivals.contains($0.id) } + arrivals.compactMap { id in cards.first { $0.id == id } }
     }
 
     func follow(_ presentation: CornerPresentation) {

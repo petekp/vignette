@@ -51,6 +51,15 @@ final class StackLayoutTests: XCTestCase {
         XCTAssertEqual(layout.cardFrame(index: 0, cards: cards, panelFrame: panel, scroll: 5, safeBottom: 0).minY, panel.minY + 20 - 5)
     }
 
+    func testAThumbnailShrinksOnItsWayFromTheFirstSlotToTheSecondAndNoFurther() {
+        var ui = ui
+        ui.behindScale = 0.9
+        let layout = StackLayout(ui: ui)
+        let scales = [-5, 0, 30, 60, 220].map { layout.scaleBehind(rise: $0, loneness: 1) }
+        for (scale, expected) in zip(scales, [1, 1, 0.95, 0.9, 0.9]) { XCTAssertEqual(scale, expected, accuracy: 0.0001) }
+        XCTAssertEqual(layout.scaleBehind(rise: 60, loneness: 0), 1, "full size in the stack")
+    }
+
     func testViewportIsCappedByTheScreen() {
         XCTAssertEqual(layout.viewportHeight(content: 100, area: area), 100)
         XCTAssertEqual(layout.viewportHeight(content: 5000, area: area), 944 - 32)
