@@ -181,7 +181,11 @@ final class PinGel: CALayer, GelLayer {
     /// Draws the shapes `gels` were given by `place` in the transaction that placed them. They share one command
     /// buffer, since the main thread waits for each to be scheduled.
     static func draw(_ gels: [PinGel]) {
-        guard !gels.isEmpty, let commands = InkGel.metal?.queue.makeCommandBuffer() else { return }
+        guard !gels.isEmpty, let metal = InkGel.metal else { return }
+        guard let commands = metal.queue.makeCommandBuffer() else {
+            for gel in gels { gel.needsGel = true }
+            return InkClock.shared.wake()
+        }
         let drawn = gels.compactMap { $0.draw(time: InkClock.shared.time, onClock: false, into: commands) }
         guard !drawn.isEmpty else { return }
         GelDrawable.show(drawn, drawnBy: commands)

@@ -129,7 +129,7 @@ final class PinLayer {
 
     private var look: Look?
     /// What covers part of it (`PinLayer+Covered.swift`).
-    var covers: [Cover] = []
+    var covering = Covering()
     /// The square and the answering agent's dot, from the square's corner.
     private(set) var worn = CGRect.zero
     private(set) var scale: CGFloat

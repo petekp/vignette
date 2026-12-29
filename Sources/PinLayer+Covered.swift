@@ -10,6 +10,12 @@ extension PinLayer {
         @MainActor var path: CGPath { PinHoverCard.outline(of: rect, radius: radius, corner: corner, cornerRadius: cornerRadius) }
     }
 
+    /// What its mask was cut from.
+    struct Covering: Equatable {
+        var covers: [Cover] = []
+        var worn = CGRect.zero
+    }
+
     /// Each pin's face in the order the pins are drawn, with the outermost shape of its glass, or nil for one drawn flat.
     typealias Stack = [(face: PinLayer, glass: PinGel.Shape?)]
 
@@ -24,8 +30,9 @@ extension PinLayer {
     private func lie(under shapes: [PinGel.Shape]) {
         let toOwn = shapes.isEmpty ? .identity : placed.inverted()
         let covers = shapes.compactMap { $0.cover(toOwn) }
-        guard covers != self.covers else { return }
-        self.covers = covers
+        let covering = covers.isEmpty ? Covering() : Covering(covers: covers, worn: worn)
+        guard covering != self.covering else { return }
+        self.covering = covering
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }

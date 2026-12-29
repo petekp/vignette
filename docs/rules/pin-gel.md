@@ -98,7 +98,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   kept 166. The GPU computes each pixel's distance to the shapes round it instead of reading it from a picture.
   Measured on an M2 at 2x on 2026-12-28, six runs of 240 zoom steps with no display: at the median the main thread took 3.5 ms a step for
   50 areas and 4.4 for 99 points, and the GPU 1.7 and 0.5. At the 99th percentile the GPU took 7.3 and 2.9 ms. Main thread and GPU
-  together took over 8.3 ms in 173 of 1,440 steps with 50 areas, nearly all of them under 1.5 times, where all 50 are on screen, and in 13 with 99 points. At rest they
+  together took over 8.3 ms in 173 of 1,440 steps with 50 areas, 141 of them under 1.5 times, and in 13 with 99 points. At rest they
   took at most 7.4 ms for 50 areas at the 99th percentile, the case with the least room. One marker dragged among 20 took 2.4 ms at the median.
   A pin that waits is drawn three times, twice as the light that goes round it (`LivePinLight`,
   `docs/live-ink-thinking-light.md`).
