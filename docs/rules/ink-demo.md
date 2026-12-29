@@ -201,10 +201,11 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
 - The light round the screen has room inside the masthead's frame (`InkDemoMasthead.glowRoom`), and
   nothing clips the frame, so no edge cuts the light off.
 - Nothing runs while the demo cannot be seen. The clock (`SetupInkStage`, on `InkClock`) stops when
-  the view leaves the window, when the window is covered or minimised (its occlusion state), and
+  the view leaves the window, when the window is covered or minimised (its occlusion state),
+  when the demo is scrolled out of the tab (`InkDemoStage.isScrolledAway`), and
   when `ui.motion` is 0 with Reduce Motion off. It starts again as soon as all of these hold: the
-  view has appeared, its stage is in a window (`SetupInkStage.movedToWindow`), and the window is
-  visible. SwiftUI can report the view as appeared before its stage joins the window, so the
+  view has appeared, its stage is in a window (`SetupInkStage.movedToWindow`), it is within
+  32 points of what the scroll view shows, and the window is visible. SwiftUI can report the view as appeared before its stage joins the window, so the
   stage's move into the window is one of the moments the player checks. The picture's queue draws only for a step the clock
   asks for, so it stops too. A stopped demo shows a still of the finished drawing.
 - With Reduce Motion, the page shows a still of each comment's result and changes to the next by a
