@@ -139,9 +139,9 @@ final class NoteContent: NSView {
     private(set) var listening = false
 
     /// How strongly the words show while the note does not have the keys. Black dimmed as far as white is
-    /// reads at 2.8:1 over a white page.
+    /// reads at 2.8:1 over a white page, paler than the prompt.
     private var inactiveWords: CGFloat {
-        effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.55 : 0.8
+        effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.55 : 0.9
     }
 
     /// Sent: the target settles into the row the conversation shows, a name rather than a button, and
