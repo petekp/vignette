@@ -260,21 +260,24 @@ final class EditorPins {
         let kept = Set(teardrops.map(\.0.id))
         drops = drops.filter { kept.contains($0.key) }
         shownTeardrops = [:]
-        for (drop, teardrop, _, height) in teardrops {
-            let tint = pinTint(drop.id, maker: drop.maker, resolved: drop.resolved, area: drop.area)
-            shownTeardrops[drop.id] = (teardrop, tint)
-            guard !what.covered.contains(drop.id), grown(drop.id) > 0 else { continue }
-            let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
-            var body = PinGel.Shape.body(of: teardrop, tint: tint, height: height)
-            body.light = light(of: drop, in: what)
-            shapes.append(body)
-            // Over its pin's light, which would colour it.
-            if let ring = ringShapes[drop.id] { shapes.append(ring) }
-            face.show(teardrop, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
-                      pointScale: 1, markStyle: what.markStyle)
-            drops[drop.id] = face
-            faces.append(face.root)
+        func addTeardrops(inFront: Bool) {
+            for (drop, teardrop, _, height) in teardrops where what.placement.front.contains(drop.id) == inFront {
+                let tint = pinTint(drop.id, maker: drop.maker, resolved: drop.resolved, area: drop.area)
+                shownTeardrops[drop.id] = (teardrop, tint)
+                guard !what.covered.contains(drop.id), grown(drop.id) > 0 else { continue }
+                let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
+                var body = PinGel.Shape.body(of: teardrop, tint: tint, height: height)
+                body.light = light(of: drop, in: what)
+                shapes.append(body)
+                // Over its pin's light, which would colour it.
+                if let ring = ringShapes[drop.id] { shapes.append(ring) }
+                face.show(teardrop, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
+                          pointScale: 1, markStyle: what.markStyle)
+                drops[drop.id] = face
+                faces.append(face.root)
+            }
         }
+        addTeardrops(inFront: false)
         let grouped = Set(what.placement.clusters.map(\.pins))
         clusters = clusters.filter { grouped.contains($0.key) }
         for cluster in what.placement.clusters {
@@ -289,6 +292,7 @@ final class EditorPins {
             clusters[cluster.pins] = face
             faces.append(face.root)
         }
+        addTeardrops(inFront: true)
 
         let cores = CGMutablePath()
         if let handles = what.handles, case .area(let frame, _) = handles.pin.place {

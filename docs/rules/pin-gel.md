@@ -8,7 +8,8 @@ The rest of the pins' rules are in `pins.md`, which lists them.
 - Two layers hold every pin, outline and cluster of the editor, each shape carrying its own colour, so many pins cost
   two drawings a frame, in one command buffer (`PinGel.draw`). The lower holds the areas' outlines and handles, the
   upper every teardrop, cluster, ring and the comment offer. A rod passes under a teardrop and ends at the outer edge
-  of any ring (`EditorPins.hideUnderRings`). What a pin wears is drawn over it (`PinLayer` without its body) and casts
+  of any ring (`EditorPins.hideUnderRings`). The open and selected pins, and so one a drag moves, are drawn over the other pins and
+  the clusters, and a press there takes them (`PinPlacement.front`). What a pin wears is drawn over it (`PinLayer` without its body) and casts
   `ui.pinGelFaceShadow`.
 - On the live screen the layer has the content behind it show through and cannot bend it. So the shader gives back how
   much of the content each place lets through, and the light it adds. All of its arithmetic is in light, and `encoded` takes the
