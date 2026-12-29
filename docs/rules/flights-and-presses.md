@@ -78,6 +78,8 @@
   To cross the edge level, it comes to the slot's height and size on a quick spring while a calmer one carries it across
   (`FlightTiming.leveling`, `across`). Both start together, so it never slows between them, and they bend the path, so it has no bow.
   A second picture can close before the first is gone, so `leaving` holds every one on its way off, and `present` keeps their flights.
+  Its empty slot, which lies above the others, closes once the picture is gone, or as something else changes the column
+  (`closeLeftSlots`). Until then `card(for:)` does not find its card.
   The slots can move while either flies, as when a capture takes the first one. `turnFlightsHome` then aims the flight
   again from where it is, so whatever moves the slots must go through `layoutPanel`.
 

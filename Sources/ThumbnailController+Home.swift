@@ -38,6 +38,7 @@ extension ThumbnailController {
     /// is in it as the card it was, with its slot empty, so its flight home lands there. One on its way off the
     /// screen turns back to its slot.
     func presentStack(_ shots: [Screenshot]) -> [Card] {
+        closeLeftSlots()
         // A notice can have brought up a card of the same file meanwhile.
         let open = comingHome, gone = leaving.values.filter { card(for: $0.card.shot) == nil }
         let cards = keptShown() + shots.filter { shownCard(of: $0) == nil }.compactMap { shot in
@@ -84,6 +85,15 @@ extension ThumbnailController {
 
     // MARK: Leaving the screen
 
+    /// For a thumbnail alone in the corner as it opens, and one whose picture left the screen.
+    /// Its marks stay with it, for the flight home.
+    func takeOutOfPanel(_ card: Card) {
+        model.cards.removeAll { $0.id == card.id }
+        model.outCards.remove(card.id)
+        if model.hoveredCard == card.id { model.hoveredCard = nil }
+        if model.cards.isEmpty { visible = false; panel.orderOut(nil); peels.stackGone() } else { relayout() }
+    }
+
     /// A picture that closes with no notice to show on its card is done, and leaves the screen. One that makes room
     /// for the next picture in the annotator goes back to the corner, since Left and Right come back to it.
     func leavesAtOnce(_ card: Card, copied: Bool) -> Bool {
@@ -96,14 +106,28 @@ extension ThumbnailController {
     func flyAway(_ card: Card) {
         // Closed during the flight out, its slot can still be under the others (see `.show`).
         if model.cards.contains(where: { $0.id == card.id }) {
-            if !model.isAlone(card.id) { moveToTop(card) }
-            takeOutOfPanel(card)
+            if model.isAlone(card.id) { takeOutOfPanel(card) } else { moveToTop(card) }
+            if model.hoveredCard == card.id { model.hoveredCard = nil }
         }
         model.dropEndedPins(on: card.shot.key)
         areaReader.read(on: screen, layout: layout)
-        flyOut(card, from: annotationFrame, levelsFirst: visible && !model.cards.isEmpty, marks: homeFlightMarks(for: card),
+        flyOut(card, from: annotationFrame, levelsFirst: visible && front(besides: card) != nil, marks: homeFlightMarks(for: card),
                caption: annotatorTitle(card.shot.key))
         if visible { leaveCorner(after: ui.thumbnailSeconds) }
+    }
+
+    /// The thumbnail in the first slot, not counting `card` or another picture on its way off the screen.
+    private func front(besides card: Card) -> Card? {
+        model.cards.first { $0.id != card.id && leaving[$0.id] == nil }
+    }
+
+    /// Closes the slots of the pictures on their way off the screen now, as something else is about to change the column.
+    /// Otherwise each closes once its picture is gone, so the close need not lay out the column before anything moves.
+    func closeLeftSlots() {
+        let left = Set(model.cards.map(\.id)).intersection(leaving.keys)
+        guard !left.isEmpty else { return }
+        model.cards.removeAll { left.contains($0.id) }
+        model.outCards.subtract(left)
     }
 
     /// With `levelsFirst`, it crosses the edge level with that slot, above the thumbnail that has the first.
@@ -114,13 +138,14 @@ extension ThumbnailController {
                     leavingAnnotator: true, lookFrom: .annotator(ui), lookTo: .card(ui), levelsFirst: levelsFirst, on: screen, arrived: { [weak self] in
             self?.flights.end(id: card.id)
             self?.leaving[card.id] = nil
+            if self?.model.cards.contains(where: { $0.id == card.id }) == true { self?.takeOutOfPanel(card) }
             card.marks?.clear()   // the card is gone for good, as `removeCards` would have it
         })
     }
 
     /// Past the screen's edge, level with the second slot while a thumbnail has the first, and with the first otherwise.
     private func slotOffscreen(for card: Card) -> NSRect {
-        guard visible, let front = model.cards.first else { return layout.offscreen(layout.loneCardFrame(size: card.size, area: area)) }
+        guard visible, let front = front(besides: card) else { return layout.offscreen(layout.loneCardFrame(size: card.size, area: area)) }
         return layout.offscreen(layout.cardFrame(index: 1, cards: [front.size, card.size], panelFrame: panel.frame, scroll: 0,
                                                  safeBottom: area.safeBottom))
     }
@@ -129,6 +154,7 @@ extension ThumbnailController {
     func takeBackLeaving(_ shot: Screenshot) {
         guard let card = leaving.values.first(where: { $0.card.shot.key == shot.key })?.card, self.card(for: shot) == nil else { return }
         leaving[card.id] = nil
+        guard !model.cards.contains(where: { $0.id == card.id }) else { return }
         guard visible else { return holdPlace(alone: card) }
         _ = model.outCards.insert(card.id)
         moveToTop(card)

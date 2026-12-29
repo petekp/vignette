@@ -682,6 +682,7 @@ final class ThumbnailController {
 
     private func slideOut(_ reason: DismissReason) {
         guard visible else { return }
+        closeLeftSlots()
         Log.write("[stack] dismissed by=\(reason.rawValue) stack=\(model.isStack) cards=\(model.cards.count)")
         visible = false
         dismissGeneration += 1
@@ -956,15 +957,6 @@ final class ThumbnailController {
         })
     }
 
-    /// A lone thumbnail alone in the corner has nothing to keep open behind the annotator; cards that
-    /// join meanwhile stay. Its marks stay with it, for the flight home.
-    func takeOutOfPanel(_ card: Card) {
-        model.cards.removeAll { $0.id == card.id }
-        model.outCards.remove(card.id)
-        if model.hoveredCard == card.id { model.hoveredCard = nil }
-        if model.cards.isEmpty { visible = false; panel.orderOut(nil); peels.stackGone() } else { relayout() }
-    }
-
     /// Swallows every press on the slot a click just opened a card from, for as long as a second
     /// click would make it a double click. Opening narrows the stack away from the slot and can
     /// slide another card into it, so that second click would reach the app behind or open that
@@ -1054,7 +1046,7 @@ final class ThumbnailController {
     // MARK: Internals
 
     func card(for shot: Screenshot) -> Card? {
-        model.cards.first { $0.shot.url == shot.url }
+        model.cards.first { $0.shot.url == shot.url && leaving[$0.id] == nil }
     }
 
     private func currentCard(_ card: Card) -> Card {
@@ -1200,6 +1192,7 @@ final class ThumbnailController {
 
     /// A card joins the bottom of the visible column and slides in.
     func insert(_ card: Card) {
+        closeLeftSlots()
         guard !model.cards.contains(where: { $0.shot.url == card.shot.url }) else { return }
         dismissGeneration += 1
         sweep.end()
