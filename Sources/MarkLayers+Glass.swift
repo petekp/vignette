@@ -99,7 +99,7 @@ extension MarkLayers {
     /// How much of the glass shows when the flight is `share` of the way to the editor. It shows only while those that join are
     /// all but in their places (`joined`), since they leave a joined marker's edge bare beside them. It is nearly whole before
     /// the flat pins over it let anything through, so a pin is hardly ever see-through.
-    static func glassOpacity(_ share: CGFloat) -> CGFloat { min(max((share - 0.25) / 0.2, 0), 1) }
+    static func glassOpacity(_ share: CGFloat) -> CGFloat { min(max((share - 0.25) / 0.18, 0), 1) }
 
     /// How much of the flat pins shows when the flight is `share` of the way to the editor. They hide what is under them
     /// until those that join have reached their places (`joined`), and then go soon, so the joined label is soon clear.
