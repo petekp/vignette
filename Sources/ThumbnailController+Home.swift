@@ -39,16 +39,16 @@ extension ThumbnailController {
     /// screen turns back to its slot.
     func presentStack(_ shots: [Screenshot]) -> [Card] {
         // A notice can have brought up a card of the same file meanwhile.
-        let open = comingHome, gone = leaving.flatMap { card(for: $0.card.shot) == nil ? $0 : nil }
+        let open = comingHome, gone = leaving.values.filter { card(for: $0.card.shot) == nil }
         let cards = keptShown() + shots.filter { shownCard(of: $0) == nil }.compactMap { shot in
-            [open, gone?.card].compactMap { $0 }.first { $0.shot.key == shot.key } ?? makeCard(shot)
+            ([open].compactMap { $0 } + gone.map(\.card)).first { $0.shot.key == shot.key } ?? makeCard(shot)
         }
         guard !cards.isEmpty else { return [] }
-        let turnsBack = cards.contains { $0.id == gone?.card.id }
-        if turnsBack { leaving = nil }
+        let turnBack = gone.filter { gone in cards.contains { $0.id == gone.card.id } }
+        for gone in turnBack { leaving[gone.card.id] = nil }
         present(cards: cards)
         if let open, cards.contains(where: { $0.id == open.id }) { _ = model.outCards.insert(open.id) }
-        if turnsBack, let gone {
+        for gone in turnBack {
             _ = model.outCards.insert(gone.card.id)
             flyHome(gone.card, from: gone.flight.from, marks: flights.marks(of: gone.card.id))
         }
@@ -107,11 +107,11 @@ extension ThumbnailController {
 
     private func flyOut(_ card: Card, from: NSRect, marks: MarkLayers?, caption: TransitionLayer.Caption? = nil) {
         let slot = placeOffscreen(for: card, from: from)
-        leaving = (card, FlightHome(from: from, to: slot))
+        leaving[card.id] = (card, FlightHome(from: from, to: slot))
         flights.fly(id: card.id, image: flightImages.image(for: card), marks: marks, caption: caption, from: from, to: slot,
                     leavingAnnotator: true, lookFrom: .annotator(ui), lookTo: .card(ui), on: screen, arrived: { [weak self] in
             self?.flights.end(id: card.id)
-            if self?.leaving?.card.id == card.id { self?.leaving = nil }
+            self?.leaving[card.id] = nil
             card.marks?.clear()   // the card is gone for good, as `removeCards` would have it
         })
     }
@@ -127,10 +127,10 @@ extension ThumbnailController {
             .aim(leaving: flipped(from), past: screen.frame.maxX, levelWith: flipped(layout.offscreen(slot))))
     }
 
-    /// The picture on its way off the screen opens again: its card is back in the corner, with an empty slot.
-    func takeBackLeaving() {
-        guard let card = leaving?.card, self.card(for: card.shot) == nil else { return }
-        leaving = nil
+    /// The picture of `shot`, on its way off the screen, opens again: its card is back in the corner, with an empty slot.
+    func takeBackLeaving(_ shot: Screenshot) {
+        guard let card = leaving.values.first(where: { $0.card.shot.key == shot.key })?.card, self.card(for: shot) == nil else { return }
+        leaving[card.id] = nil
         guard visible else { return holdPlace(alone: card) }
         _ = model.outCards.insert(card.id)
         moveToTop(card)
@@ -144,8 +144,9 @@ extension ThumbnailController {
                   home.to != cardFrame(of: card) else { continue }
             flyHome(card, from: home.from, marks: flights.marks(of: card.id))
         }
-        if let leaving, visible, leaving.flight.to != placeOffscreen(for: leaving.card, from: leaving.flight.from) {
-            flyOut(leaving.card, from: leaving.flight.from, marks: flights.marks(of: leaving.card.id))
+        guard visible else { return }
+        for (card, flight) in leaving.values where flight.to != placeOffscreen(for: card, from: flight.from) {
+            flyOut(card, from: flight.from, marks: flights.marks(of: card.id))
         }
     }
 }

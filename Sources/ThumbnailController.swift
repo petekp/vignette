@@ -91,8 +91,8 @@ final class ThumbnailController {
     private var sessionCard: Card?
     var annotating: Card? { run.isActive ? sessionCard : nil }
     var flightsHome: [UUID: FlightHome] = [:]
-    /// The picture flying from the annotator off the screen's edge (`flyAway`).
-    var leaving: (card: Card, flight: FlightHome)?
+    /// The pictures flying from the annotator off the screen's edge (`flyAway`), by card.
+    var leaving: [UUID: (card: Card, flight: FlightHome)] = [:]
     var annotationFrame: NSRect = .zero
     /// The column slid off the screen's edge for an open card that asks, which the rail stands beside.
     var steppedAside = false
@@ -374,7 +374,7 @@ final class ThumbnailController {
     /// The card `shot` opens from, made now if the panel does not have it. Nil when its header does
     /// not read, which is logged here.
     private func openableCard(for shot: Screenshot) -> Card? {
-        if leaving?.card.shot.key == shot.key { takeBackLeaving() }
+        takeBackLeaving(shot)
         if visible {
             // A shot the panel does not have yet joins it; the flight starts from its offscreen slot.
             if card(for: shot) == nil, let card = makeCard(shot) { insert(card) }
@@ -772,7 +772,7 @@ final class ThumbnailController {
             flights.staysUp = run.isActive
             var ending: RunEnding?
             for case .endRun(let how) in effects { ending = how }
-            let lands = !effects.contains { if case .returnCard(let opening, _) = $0 { return opening.key == self.leaving?.card.shot.key }; return false }
+            let lands = !effects.contains { if case .returnCard(let opening, _) = $0 { return self.leaving.values.contains { $0.card.shot.key == opening.key } }; return false }
             keys.send(run.isActive ? .editorOpened : .editorClosed(ending, lands: lands))
         }
     }
@@ -810,7 +810,7 @@ final class ThumbnailController {
             sessionCard = card
             leaveTimer?.invalidate()
             flightsHome[card.id] = nil
-            if leaving?.card.id == card.id { leaving = nil }
+            leaving[card.id] = nil
             for page in [EditorCore.Page.older, .newer] { flightImages.prefetch(model.neighbor(of: key, page)?.id) }
             _ = model.outCards.insert(card.id)
             let target = targetFrame(for: card)
@@ -1148,7 +1148,7 @@ final class ThumbnailController {
         peels.drop(keepsLoose: true)
         withTransaction(still) {
             // One in the air to a card that lands in place turns to it, and one off the screen's edge flies on.
-            flights.endAll(except: kept.union(cards.map(\.id)).union(leaving.map { [$0.card.id] } ?? []))
+            flights.endAll(except: kept.union(cards.map(\.id)).union(leaving.keys))
             model.dropGaps()
             model.arrivals = nil
             model.entering = nil

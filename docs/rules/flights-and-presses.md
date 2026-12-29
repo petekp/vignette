@@ -75,6 +75,7 @@
   (`ThumbnailController+Home.swift`). The first slot is taken, so the flight never comes down on a card that is moving
   out of its way. A picture that closes with no notice to show leaves the screen instead (`flyAway`), level with the
   second slot while a thumbnail has the first (`FlightCurve.aim`), and toward the first in an empty corner. The thumbnails don't move for it.
+  A second picture can close before the first is gone, so `leaving` holds every one on its way off, and `present` keeps their flights.
   The slots can move while either flies, as when a capture takes the first one. `turnFlightsHome` then aims the flight
   again from where it is, so whatever moves the slots must go through `layoutPanel`.
 
