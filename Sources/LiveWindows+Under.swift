@@ -70,7 +70,7 @@ extension LiveWindows {
               let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own || ownTitled.contains(id),
               let level = info[kCGWindowLayer as String] as? Int, level < Int(CGWindowLevelForKey(.dockWindow)),
               (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-              let frame = WindowList.bounds(info), frame.width > 40, frame.height > 40 else { return nil }
+              let frame = WindowList.bounds(info), WindowList.canCover(frame) else { return nil }
         return (Target(id: id, pid: pid, app: info[kCGWindowOwnerName as String] as? String, frame: frame), level)
     }
 }

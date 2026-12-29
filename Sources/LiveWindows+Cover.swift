@@ -8,7 +8,8 @@ extension LiveWindows {
     /// Less of a teardrop than this, both ways in points, cannot be made out.
     private nonisolated static let leastSeen: CGFloat = 4
 
-    /// Looks at which of the `drafts` have their whole teardrop under other windows, or past the screens' edges.
+    /// Looks at which of the `drafts` have nothing to be seen of them, neither the teardrop nor the box: all of it is under
+    /// other windows, or past the screens' edges.
     func lookForCovered() {
         lastCoverLook = CACurrentMediaTime()
         let ids = drafts?() ?? []
@@ -19,8 +20,9 @@ extension LiveWindows {
             guard window.onScreen, !pins.isEmpty else { return }
             let covers = Self.covers(in: windowsOver(window), screens: StateReport.screenFrames)
             for pin in pins {
-                guard let square = pin.mark.livePin?.square(style).offsetBy(dx: window.frame.minX, dy: window.frame.minY) else { continue }
-                if !Self.isSeen(square, past: covers, on: StateReport.screenFrames) { covered.insert(pin.mark.id) }
+                guard let live = pin.mark.livePin else { continue }
+                let parts = Self.parts(of: live, style).map { $0.offsetBy(dx: window.frame.minX, dy: window.frame.minY) }
+                if !parts.contains(where: { Self.isSeen($0, past: covers, on: StateReport.screenFrames) }) { covered.insert(pin.mark.id) }
             }
         }
     }
@@ -50,6 +52,15 @@ extension LiveWindows {
             let isClearPanel = level > 0 && screens.contains(where: target.frame.contains)
             return isClearPanel ? nil : target.frame
         }
+    }
+
+    /// The pin's teardrop, and the four sides of its box when it has one.
+    nonisolated static func parts(of pin: LivePin, _ style: PinStyle) -> [CGRect] {
+        guard let box = pin.area else { return [pin.square(style)] }
+        let side = leastSeen * 2
+        return [pin.square(style),
+                CGRect(x: box.minX, y: box.minY, width: box.width, height: side), CGRect(x: box.minX, y: box.maxY - side, width: box.width, height: side),
+                CGRect(x: box.minX, y: box.minY, width: side, height: box.height), CGRect(x: box.maxX - side, y: box.minY, width: side, height: box.height)]
     }
 
     /// Whether some of `square` can be made out on `screens`, with `covers` in front of it.

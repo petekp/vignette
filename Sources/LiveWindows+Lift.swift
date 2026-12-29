@@ -135,7 +135,7 @@ extension LiveWindows {
             guard info[kCGWindowLayer as String] as? Int == 0, let id = info[kCGWindowNumber as String] as? CGWindowID,
                   info[kCGWindowOwnerPID as String] as? pid_t != own || ownTitled.contains(id),
                   (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-                  let frame = WindowList.bounds(info), frame.width > 60, frame.height > 60,
+                  let frame = WindowList.bounds(info), WindowList.canCover(frame),
                   extents.contains(where: frame.intersects) else { return nil }
             return id
         })

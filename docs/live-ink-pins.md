@@ -51,9 +51,9 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - The field's button says which it is: "Next ↩", "Send 3 ↩", or only "↩" for a lone pin.
 - The pins sent together are one ask to Claude or Codex, or one card to a session. Each pin's words go on
   its mark as it is sent (`LivePin.words`). Until then they are in `LivePins` alone.
-- An unsent pin out of sight waits: on a minimized window, on another Space, or with its whole teardrop under other windows
-  (`LiveInk.waitingPins`). Return, ⌘Return and Esc pass over it, it is in no picture, and it keeps its words. One whose
-  teardrop shows in part is in sight, and so is the one the person is typing on. Which pins are covered is read from the window
+- An unsent pin out of sight waits: on a minimized window, on another Space, or with nothing of it to be seen, neither its teardrop
+  nor its box, under other windows or past the screen's edge (`LiveInk.waitingPins`). Return, ⌘Return and Esc pass over it, it is in
+  no picture, and it keeps its words. One whose box shows is in sight though its teardrop does not, and so is the one the person is typing on. Which pins are covered is read from the window
   list ten times a second, and again at Return and as a press starts (`LiveWindows.lookForCovered`). A floating panel that fills
   the screen counts as clear.
 - Stopping an ask, with Esc or its ×, gives its pins back with their words, and the field opens on the newest

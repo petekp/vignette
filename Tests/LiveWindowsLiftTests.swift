@@ -62,8 +62,9 @@ final class LiveWindowsLiftTests: XCTestCase {
         let windows = [
             window(1, over), window(2, CGRect(x: 180, y: 160, width: 300, height: 200)), window(3, layer: 3, over), window(4, alpha: 0, over),
             window(5, pid: 1, over), window(6, pid: 1, over), window(7, CGRect(x: 100, y: 100, width: 300, height: 28)),
+            window(8, CGRect(x: 100, y: 100, width: 300, height: 41)),
         ]
-        XCTAssertEqual(LiveWindows.windows(windows, covering: [mark], own: 1, ownTitled: [6]), [1, 6])
+        XCTAssertEqual(LiveWindows.windows(windows, covering: [mark], own: 1, ownTitled: [6]), [1, 6, 8])
         XCTAssertEqual(LiveWindows.windows(windows, covering: [], own: 1, ownTitled: [6]), [])
     }
 
@@ -76,6 +77,22 @@ final class LiveWindowsLiftTests: XCTestCase {
         XCTAssertFalse(isSeen(past: [CGRect(x: 103, y: 0, width: 400, height: 400)]), "a sliver cannot be made out")
         XCTAssertFalse(isSeen(past: [CGRect(x: 0, y: 0, width: 115, height: 400), CGRect(x: 115, y: 0, width: 400, height: 400)]))
         XCTAssertFalse(LiveWindows.isSeen(drop.offsetBy(dx: 0, dy: 1000), past: [], on: [screen]))
+    }
+
+    func testACommentIsSeenByItsBoxOrItsTeardrop() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), markStyle = UITweaks().markStyle, style = markStyle.pin
+        let pin = LivePin(number: 1, at: .area(CGRect(x: 400, y: 300, width: 300, height: 200), tip: .bottomRight), on: screen, markStyle: markStyle)
+        func isSeen(past covers: [CGRect], on screen: CGRect) -> Bool {
+            LiveWindows.parts(of: pin, style).contains { LiveWindows.isSeen($0, past: covers, on: [screen]) }
+        }
+        let overTheCorner = CGRect(x: 600, y: 400, width: 400, height: 400)
+        XCTAssertFalse(LiveWindows.isSeen(pin.square(style), past: [overTheCorner], on: [screen]))
+        XCTAssertTrue(isSeen(past: [overTheCorner], on: screen), "the rest of the box shows")
+        XCTAssertTrue(isSeen(past: [CGRect(x: 300, y: 200, width: 380, height: 280)], on: screen), "only the teardrop's corner shows")
+        XCTAssertFalse(isSeen(past: [CGRect(x: 300, y: 200, width: 600, height: 500)], on: screen))
+        XCTAssertTrue(isSeen(past: [], on: CGRect(x: 0, y: 0, width: 600, height: 982)), "the box reaches past the screen's edge")
+        XCTAssertFalse(isSeen(past: [], on: CGRect(x: 0, y: 0, width: 390, height: 982)))
+        XCTAssertFalse(isSeen(past: [CGRect(x: 380, y: 280, width: 400, height: 100), CGRect(x: 380, y: 360, width: 400, height: 200)], on: screen))
     }
 
     func testEveryWindowInFrontHidesAPinButAClearPanelOverTheScreen() {
