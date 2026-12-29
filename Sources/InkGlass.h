@@ -5,6 +5,26 @@
 // The look of a comment's marker and of its area's outline: clear glass with a line of light round its edge.
 // `InkGelPieces.metal` works out the surface it lies on. The arithmetic is in light, not in sRGB (`decoded`, `encoded`).
 
+/// The glass at a pixel.
+struct GlassBody {
+    float2 grows;   // points into the glass
+    float radius;   // from its middle to its edge, px
+    float depth;    // how far in from its edge the pixel is, px, below 0 outside
+    float2 middle;  // px
+};
+
+/// The colours of one tint over what it lies on. `GlassPaint` in GlassLook.swift works them out, in the same order.
+struct GlassPaint {
+    float4 flat;     // one flat colour, sRGB. a: how light what it lies on is, 0 to 1
+    float4 base;     // the same in light. a: how much less dense the glass is over content between dark and light
+    float4 emit;     // the light it gives off
+    float4 pale;     // the light of the line along its edge
+    float4 through;  // the share of the light it lets through, as a power of 2
+    float4 shadow;   // the colour of its shadow, sRGB
+    float4 contact;  // and of the line where it touches what it lies on
+    float4 thrown;   // the light it throws, sRGB. a: how much of what it falls on it covers
+};
+
 /// How the glass is lit. `GlassLook` in GlassLook.swift has the same values in the same order.
 struct GlassLook {
     float light;      // how much light it gives off
@@ -30,7 +50,6 @@ struct GlassState {
     float glow;   // how much light, 1 at rest
     float full;   // how full of light the glass is
     float out;    // how far its light has gone out and its rim is dark
-    float grey;   // how far it is resolved
     float works;  // how far its rim waits for the light that goes round it
     float height; // how high it is over what it lies on, pt
     bool isRod;
@@ -62,17 +81,15 @@ constant float shadowSlope = 1.9;
 static float shadowWidth(GlassState is, constant GlassLook &look) { return look.softness * (0.45 + 0.5 * is.height); }
 
 /// From `pixel` to the place whose shadow falls there, px.
-static float2 shadowWay(Surface at, GlassState is, float2 pixel, constant GelUniforms &uni, constant GlassLook &look) {
+static float2 shadowWay(GlassBody at, GlassState is, float2 pixel, constant GelUniforms &uni, constant GlassLook &look) {
     return lightFrom(is.isRod ? pixel : at.middle, uni, look.point) * shadowSlope * is.height * look.point;
 }
 
 /// How far inside its edge a place is, pt.
-static float depthIn(Surface at, GlassState is, constant GlassLook &look) {
-    return (is.isRod ? at.radius * (1 - sqrt(max(1 - at.swell, 0.0))) : at.depth) / look.point;
-}
+static float depthIn(GlassBody at, constant GlassLook &look) { return at.depth / look.point; }
 
 /// The way out of the glass from `pixel`.
-static float2 wayOut(Surface at, GlassState is, float2 pixel) {
+static float2 wayOut(GlassBody at, GlassState is, float2 pixel) {
     float2 fromMiddle = (pixel - at.middle) / at.radius;
     return is.isRod ? -at.grows / max(length(at.grows), 1e-6) : fromMiddle / max(length(fromMiddle), 1e-3);
 }
@@ -82,79 +99,80 @@ static float thickness(float in, GlassState is) { return is.isRod ? 1.0 : smooth
 
 /// The place on what is behind the glass that shows at `pixel`, px, and how wide it is blurred there, pt. The glass bends it
 /// in a band along its edge, where a drop is steep.
-static float3 bentTo(Surface at, GlassState is, float2 pixel, float bend, constant GlassLook &look) {
-    float in = max(depthIn(at, is, look), 0.0), fall = clamp(1 - in / (is.isRod ? 2.0 : 7.0), 0.0, 1.0);
+static float3 bentTo(GlassBody at, GlassState is, float2 pixel, float bend, constant GlassLook &look) {
+    float in = max(depthIn(at, look), 0.0), fall = clamp(1 - in / (is.isRod ? 2.0 : 7.0), 0.0, 1.0);
     float2 from = is.isRod ? pixel : at.middle + (pixel - at.middle) * (1 - 0.10 * min(bend, 1.5));
     from -= wayOut(at, is, pixel) * bend * (is.isRod ? 4.5 : 13.0) * fall * fall * look.point;
     return float3(from, is.isRod ? 0.5 : mix(0.45, 1.7, thickness(in, is)));
 }
 
+/// Where the picture is read for one place, in shares of the blur there: over a disc, the middle twice, and for the narrow blur
+/// of a rod four places as wide.
+constant float2 disc[] = {{0.0000, 0.0000}, {0.3698, 0.0000}, {-0.4249, 0.3892}, {0.0635, -0.7234}, {0.5172, 0.6746}, 
+                          {-0.9435, -0.1669}, {0.8903, -0.5663}, {-0.2969, 1.1047}, {-0.5653, -1.0883}};
+constant float2 square[] = {{-0.57, -0.57}, {0.57, -0.57}, {-0.57, 0.57}, {0.57, 0.57}};
+
 /// The picture and its marks at a place `bentTo` gives, in light.
-static float3 pictureAt(float3 bent, constant GlassBackdrop &back, constant GlassLook &look, texture2d<float> picture, texture2d<float> marks) {
+static float3 pictureAt(float3 bent, bool isRod, constant GlassBackdrop &back, constant GlassLook &look, texture2d<float> picture, texture2d<float> marks) {
     constexpr sampler inside(filter::linear, mip_filter::linear, address::clamp_to_edge);
     constexpr sampler alone(filter::linear, mip_filter::linear, address::clamp_to_zero);
     float wide = bent.z * look.point, lod = log2(wide * 0.8);
+    float finer = max(lod + back.pictureFiner, 0.0), marksFiner = max(lod + back.marksFiner, 0.0);
+    bool hasMarks = back.marks.x > 0;
     float3 sum = float3(0);
-    for (int i = 0; i < 9; i++) {
-        float turn = float(i - 1) * 2.39996, far = i == 0 ? 0.0 : sqrt((float(i) - 0.3) / 8) * 1.25;
-        float2 p = bent.xy + wide * far * float2(cos(turn), sin(turn));
-        float3 seen = picture.sample(inside, p * back.picture.xy + back.picture.zw, level(max(lod + back.pictureFiner, 0.0))).rgb;
-        float4 mark = marks.sample(alone, p * back.marks.xy + back.marks.zw, level(max(lod + back.marksFiner, 0.0)));
-        sum += decoded(seen * (1 - mark.a) + mark.rgb) * (i == 0 ? 2.0 : 1.0);
+    for (int i = 0; i < (isRod ? 4 : 9); i++) {
+        float2 p = bent.xy + wide * (isRod ? square[i] : disc[i]);
+        float3 seen = picture.sample(inside, p * back.picture.xy + back.picture.zw, level(finer)).rgb;
+        if (hasMarks) {
+            float4 mark = marks.sample(alone, p * back.marks.xy + back.marks.zw, level(marksFiner));
+            seen = seen * (1 - mark.a) + mark.rgb;
+        }
+        sum += decoded(seen) * (!isRod && i == 0 ? 2.0 : 1.0);
     }
-    return sum / 10;
+    return sum / (isRod ? 4 : 10);
 }
 
 /// The glass at `pixel`, premultiplied: the marker, over the light and the shadow it lays on what is under it.
 /// `held` is how far inside the marker the place `shadowWay` off is, px. `back` is what shows bent through it, in light, and how
 /// far the glass has gone from clear, with the page straight behind it, to that.
-static float4 glass(Surface at, GlassState is, float held, float2 pixel, float4 back, constant GelUniforms &uni, constant GlassLook &look) {
-    float depth = depthIn(at, is, look);
+static float4 glass(GlassBody at, GlassState is, float held, float2 pixel, float4 back, const device GlassPaint &paint,
+                    constant GelUniforms &uni, constant GlassLook &look) {
+    float depth = depthIn(at, look);
     float beyond = max(-depth, 0.0), in = max(depth, 0.0), px = 1 / look.point, spread = 1 + 0.05 * is.height;
     float soft = clamp(0.5 + held / look.point / (3.2 * shadowWidth(is, look)), 0.0, 1.0);
     if (beyond > look.reach * spread && soft <= 0) return float4(0);
     float cover = clamp(depth / px + 0.5, 0.0, 1.0);
-    float lightPage = min(at.ground * 2, 1.0), between = max(at.ground * 2 - 1, 0.0), darkPage = 1 - lightPage;
-    if (is.isPlain) return float4(mix(at.hue, at.deepHue, lightPage * at.turns), 1) * cover;
+    float lightPage = paint.flat.a, darkPage = 1 - lightPage;
+    if (is.isPlain) return float4(paint.flat.rgb, 1) * cover;
 
-    float3 base = decoded(mix(at.hue, at.deepHue, lightPage * at.turns)), clear = decoded(at.hue);
-    float top = most(base) + 0.035;
-    float3 pure = (base + 0.05 * top + 0.002) / (1.05 * top + 0.002);
-    float black = 1 - smoothstep(0.0, 0.2, top);
-    // A black marker gives off white light, since nothing gives off black.
-    float3 emit = mix(clear, float3(0.60, 0.66, 0.74), black), pale = whiter(emit, mix(0.62, 0.30, lightPage));
-
-    float2 fromMiddle = (pixel - at.middle) / at.radius;
-    float2 way = wayOut(at, is, pixel);
-    float2 slope = lightFrom(is.isRod ? pixel : at.middle, uni, look.point), toward = slope / max(length(slope), 0.2);
+    // Outside a rod nothing turns with the light.
+    float2 slope = is.isRod && cover <= 0 ? float2(0) : lightFrom(is.isRod ? pixel : at.middle, uni, look.point);
 
     // On what is under it: a soft shadow, a fine dark line where the two touch, which goes as it rises, and the light it throws.
     float shade = 0.6 * look.strength * (0.5 + 0.35 * darkPage) / (1 + 0.075 * is.height * look.softness)
         * soft * soft * soft * (soft * (6 * soft - 15) + 10);
-    float farSide = is.isRod ? 0.5 : clamp(0.5 - 0.5 * dot(fromMiddle, slope * shadowSlope) / 0.874, 0.0, 1.0);
-    float touch = 0.372 * look.strength * (0.4 + 0.6 * farSide) * exp(-beyond / (0.55 + 0.45 * is.height)) / pow(1 + 0.55 * is.height, 2.0);
-    float3 dim = base * pure * 0.12 * lightPage;
-    float4 under = float4(encoded(dim) * shade, shade);
-    under = float4(encoded(dim * 0.4) * touch, touch) + under * (1 - touch);
+    float farSide = is.isRod ? 0.5 : clamp(0.5 - 0.5 * dot((pixel - at.middle) / at.radius, slope * shadowSlope) / 0.874, 0.0, 1.0);
+    float rises = 1 + 0.55 * is.height;
+    float touch = 0.372 * look.strength * (0.4 + 0.6 * farSide) * exp(-beyond / (0.55 + 0.45 * is.height)) / (rises * rises);
+    float4 under = float4(paint.contact.rgb, 1) * touch + float4(paint.shadow.rgb, 1) * shade * (1 - touch);
     float spill = 0.30 * exp(-beyond / (2.4 * spread)) + (is.isRod ? 0.09 : 0.13) * exp(-beyond / (6 * spread));
     // Where the light goes round, the rim is dark but for it, and it is brighter than a rim at rest.
     spill *= mix(1.0, look.onlyLight > 0 ? mix(2.1, 3.2, lightPage) : 0.01, is.works) * (1 + 1.2 * is.full);
     float glow = is.glow * look.light;
     spill = (1 - exp(-spill * glow * 1.25 / spread)) * (1 - smoothstep(0.45, 1.0, beyond / (look.reach * spread)));
-    float4 thrown = float4(encoded(whiter(emit, 0.12)), mix(0.55, 1.0, lightPage)) * spill;
+    float4 thrown = paint.thrown * spill;
     float4 around = look.onlyLight > 0 ? thrown : thrown + under * (1 - thrown.a);
     if (cover <= 0) return around;
 
     // The light inside it: a thin line along its edge, and a glow that fades toward the number.
     float thick = thickness(in, is);
-    float line = exp(-pow((in - (is.isRod ? 0.55 : 0.75)) / max(is.isRod ? 0.38 : 0.48, px * 0.7), 2.0));
-    float side = abs(dot(way, toward));
-    line *= mix(0.68 + 0.32 * side * side, 1.0, is.works);
-    float3 give;
+    float3 base = paint.base.rgb, emit = paint.emit.rgb, pale = paint.pale.rgb, give;
     if (is.isRod) {
         // One even band. Light that changed across it would look like a bevel.
         give = emit * 0.66 + pale * 0.14;
     } else {
+        float off = (in - 0.75) / max(0.48, px * 0.7), side = dot(wayOut(at, is, pixel), slope / max(length(slope), 0.2));
+        float line = exp(-off * off) * mix(0.68 + 0.32 * side * side, 1.0, is.works);
         give = (emit * (0.80 * exp(-in / 1.1) + 0.40 * exp(-in / 3.6)) + pale * line)
                 * mix(1.0, look.onlyLight > 0 ? mix(2.8, 1.6, lightPage) : 0.01, is.works)
             + emit * mix(0.80, 0.86, thick) * is.full;
@@ -168,23 +186,19 @@ static float4 glass(Surface at, GlassState is, float held, float2 pixel, float4 
     if (look.onlyLight > 0) return float4(on, 1) * much * cover + around * (1 - cover);
 
     // The glass takes away most under the number, and least at its thin edge.
-    float3 through = mix(pure * (0.62 - 0.30 * black), float3(0.12, 0.12, 0.128), is.grey);
-    // A pale colour's glass goes deeper, so the white number and logos stand out.
-    through *= min(1.0, 0.125 / dot(through, float3(0.2126, 0.7152, 0.0722)));
-    float dense = mix(0.45, 0.96, thick) * (1 - 0.08 * between * (1 - is.grey));
-    dense = mix(dense, 1.25, is.out);
-    float3 see = encoded(pow(through, float3(dense)));
+    float dense = mix(mix(0.45, 0.96, thick) * paint.base.a, 1.25, is.out);
+    float3 passes = exp2(paint.through.rgb * dense), see = encoded(passes);
     float clearness = min(see.r, min(see.g, see.b));
     float3 fill = (see - clearness) * mix(0.45, 0.86, lightPage) + 0.02 * darkPage;
     fill = fill * (1 - much) + on * mix(0.85, 1.0, much);
     clearness *= (1 - much * 0.85) * mix(1.0, 0.35 + 0.3 * (1 - exp(-in / 1.5)), is.out);
     float3 plain = base * mix(0.10, 0.20, darkPage) * is.out * (1 - 0.80 * exp(-in / 1.3));
-    fill = mix(fill, encoded(plain + base * 0.12 * lightPage), is.out * 0.7);
+    if (is.out > 0) fill = mix(fill, encoded(plain + base * 0.12 * lightPage), is.out * 0.7);
     // A light page would swallow a pale light, so there the rest of the rim goes dark and shows where the light is.
     float unlit = 1 - 0.72 * is.works * lightPage * exp(-in / 2);
     float4 body = float4(min(fill * unlit, 1.0), 1 - clearness * unlit);
     if (back.a > 0) {
-        float3 page = back.rgb * pow(through, float3(dense)) + 0.012 * darkPage;
+        float3 page = back.rgb * passes + 0.012 * darkPage;
         // On a light page there is no room to add light, so the light takes the page's place.
         page = page * (1 - 0.85 * lightPage * min(most(overPage), 1.0)) + overPage;
         page = (page * mix(1.0, 0.30 + 0.35 * (1 - exp(-in / 1.5)), is.out) + plain) * unlit;

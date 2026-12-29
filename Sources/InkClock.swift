@@ -138,14 +138,37 @@ final class InkClock: NSObject {
         if tick != nil { wake() }
     }
 
+    /// What draws once this refresh's tickers have run, by owner. What is added after that waits for the next refresh.
+    private var steps: [ObjectIdentifier: () -> Void] = [:]
+    private(set) var isTicking = false
+    /// How many refreshes have begun.
+    private(set) var refreshes = 0
+
+    /// Runs `step` after all of a refresh's tickers, once for `owner` however many of them ask, so springs that move one
+    /// picture draw it once.
+    func afterTickers(_ owner: AnyObject, _ step: @escaping () -> Void) {
+        steps[ObjectIdentifier(owner)] = step
+        wake()
+    }
+
     /// Ticks again, after being paused for want of anything moving.
     func wake() {
         if link == nil, !NSScreen.screens.isEmpty { link = ScreenLink(self, #selector(tick(_:))) }
         link?.isPaused = false
     }
 
+    private func runTickers(at target: CFTimeInterval) {
+        refreshes += 1
+        isTicking = true
+        tickers.values.forEach { $0(target) }
+        isTicking = false
+        let due = steps
+        steps = [:]
+        due.values.forEach { $0() }
+    }
+
     @objc private func tick(_ link: CADisplayLink) {
-        tickers.values.forEach { $0(link.targetTimestamp) }
+        runTickers(at: link.targetTimestamp)
         let now = CACurrentMediaTime()
         let ui = Settings.shared.data.ui
         layers = layers.filter { $0.value.layer != nil }
@@ -176,7 +199,7 @@ final class InkClock: NSObject {
         // Nothing drifts at motion 0, so the link rests until a layer changes. With no layer showing,
         // it rests and looks again twice a second, since a holder fading back in says nothing here.
         if layers.isEmpty { stopWatchingPointer() }
-        if !tickers.isEmpty {
+        if !tickers.isEmpty || !steps.isEmpty {
             return
         } else if layers.isEmpty || (!moving && !easing && rate <= 0 && !shown.contains(where: \.needsGel)) {
             self.link?.isPaused = true

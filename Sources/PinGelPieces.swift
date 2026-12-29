@@ -21,7 +21,7 @@ final class PinGelPieces {
     private let stacked = GelSheet(), standing = GelSheet()
     private var pieces: [Piece] = []
     private var pieceLayers: [CALayer] = []
-    private var vertices: MTLBuffer?, boxes: MTLBuffer?
+    private var vertices: MTLBuffer?, boxes: MTLBuffer?, paints: MTLBuffer?
     /// How many vertices `stacked` takes; the rest are `standing`'s.
     private var stackedVertices = 0, vertexCount = 0
     private var scale: CGFloat = 2
@@ -66,8 +66,8 @@ final class PinGelPieces {
         var stretch: SIMD4<Float> = .zero
         /// What its light says (`GelBox.state`).
         var state: SIMD4<Float> = SIMD4(1, 0, 0, 0)
-        /// How far it is resolved, how high it is, and above 0 for one that another layer draws under this one.
-        var more: SIMD4<Float> = .zero
+        /// How high it is, and above 0 for one that another layer draws under this one.
+        var more: SIMD2<Float> = .zero
     }
 
     init(mostLayers: Int) {
@@ -77,12 +77,13 @@ final class PinGelPieces {
         layer.allowsGroupOpacity = false
     }
 
-    /// Lays out the pieces `boxes` light, cut to `clip`. `longest` is how large, in px, a drag can make an area.
-    func lay(_ boxes: [Box], within clip: CGRect, longest: CGSize, scale: CGFloat, device: MTLDevice) {
+    /// Lays out the pieces `boxes` light, cut to `clip`. `paints` are the colours their tints name. `longest` is how large, in px, a
+    /// drag can make an area.
+    func lay(_ boxes: [Box], painted paints: [GlassPaint], within clip: CGRect, longest: CGSize, scale: CGFloat, device: MTLDevice) {
         self.scale = scale
         laidAt = CACurrentMediaTime()
         let pin = Settings.shared.data.ui.markStyle.pin, margins = PinGel.margins
-        let own = boxes.filter { $0.more.z <= 0 }, rods = own.filter { $0.look.z > 0 }, sizes = rods.map { $0.extent * 2 / Float(scale) }
+        let own = boxes.filter { $0.more.y <= 0 }, rods = own.filter { $0.look.z > 0 }, sizes = rods.map { $0.extent * 2 / Float(scale) }
         let dragged = !areas.isEmpty && (areas.count != sizes.count || zip(areas, sizes).contains { simd_distance($0, $1) > 0.5 })
         areas = sizes
         // The width of the band along an area's edge once its pin has bloomed, with the handles it has while selected.
@@ -115,6 +116,7 @@ final class PinGelPieces {
             Piece(place: place, onSheet: CGPoint(x: place.minX - clip.minX + 1, y: place.minY - clip.minY + 1), stands: false)
         }
         cut(drawn, from: boxes, device: device)
+        self.paints = paints.isEmpty ? nil : device.makeBuffer(bytes: paints, length: paints.count * MemoryLayout<GlassPaint>.stride)
     }
 
     /// Lays `drawn` out as triangles, each with the boxes that can light it, so a pixel costs what is near it
@@ -216,9 +218,9 @@ final class PinGelPieces {
 
     /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.
     /// `inStep` is `GelSheet.prepare`'s.
-    func encode(_ uniforms: InkGel.Uniforms, look: GlassLook, behind: PinBackdrop.Placed?, palette: [SIMD4<Float>], inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
+    func encode(_ uniforms: InkGel.Uniforms, look: GlassLook, behind: PinBackdrop.Placed?, inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
         guard vertexCount > 0 else { return true }
-        guard let metal = InkGel.metal, let vertices, let boxes else { return false }
+        guard let metal = InkGel.metal, let vertices, let boxes, let paints else { return false }
         let draws = [(stacked, 0, stackedVertices), (standing, stackedVertices, vertexCount - stackedVertices)].filter { $0.2 > 0 }
         guard draws.allSatisfy({ $0.0.prepare(metal.device, inStep: inStep) }) else { return false }
         var uniforms = uniforms, look = look, backdrop = behind?.glass ?? GlassBackdrop()
@@ -238,7 +240,7 @@ final class PinGelPieces {
             encoder.setVertexBuffer(vertices, offset: 0, index: 0)
             encoder.setVertexBytes(&size, length: MemoryLayout<SIMD2<Float>>.stride, index: 1)
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<InkGel.Uniforms>.stride, index: 1)
-            encoder.setFragmentBytes(palette + [.zero], length: (palette.count + 1) * MemoryLayout<SIMD4<Float>>.stride, index: 2)
+            encoder.setFragmentBuffer(paints, offset: 0, index: 2)
             encoder.setFragmentBuffer(boxes, offset: 0, index: 3)
             encoder.setFragmentBytes(&look, length: MemoryLayout<GlassLook>.stride, index: 4)
             encoder.setFragmentBytes(&backdrop, length: MemoryLayout<GlassBackdrop>.stride, index: 5)
@@ -300,7 +302,7 @@ final class PinGelPieces {
     func clear() {
         pieces = []
         areas = []
-        (vertices, boxes) = (nil, nil)
+        (vertices, boxes, paints) = (nil, nil, nil)
         (stackedVertices, vertexCount) = (0, 0)
         stacked.empty()
         standing.empty()

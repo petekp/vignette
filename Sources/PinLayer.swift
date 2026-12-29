@@ -119,6 +119,17 @@ final class PinLayer {
     private let logo = CALayer(), logoShape = CALayer()
     private let dot = CAShapeLayer(), dotLogo = CALayer(), dotLogoShape = CALayer()
     private var shown: (pin: Pin, pixels: PixelSize, pointScale: CGFloat, markStyle: MarkStyle, pieceNumbers: [CGRect])?
+    /// What its layers show, from the corner of the teardrop's square, which `root`'s bounds put in its place, so a pin that
+    /// only moves sets nothing anew.
+    private struct Look: Equatable {
+        let teardrop: PinTeardrop
+        let maker: PinMaker, resolved: Bool, face: PinFace, answeringAgent: PinMaker?
+        let pointScale: CGFloat, markStyle: MarkStyle
+    }
+
+    private var look: Look?
+    /// What covers part of it (`PinLayer+Covered.swift`).
+    var covers: [Cover] = []
     /// The teardrop's tip, in px, which `growth` scales the pin about.
     private var tip = CGPoint.zero
     /// How many times its drawn size the pin is shown, about its tip: a flight's, on its way between
@@ -180,23 +191,38 @@ final class PinLayer {
 
     func show(_ teardrop: PinTeardrop, maker: PinMaker, resolved: Bool = false, face: PinFace = .number, answeringAgent: PinMaker? = nil,
               pointScale: CGFloat, markStyle: MarkStyle) {
-        let shading = PinShading(maker, resolved: resolved, pointScale: pointScale, markStyle: markStyle)
+        shown = nil
+        let look = Look(teardrop: teardrop.atOrigin, maker: maker, resolved: resolved, face: face, answeringAgent: answeringAgent, pointScale: pointScale,
+                        markStyle: markStyle)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        root.bounds.origin = CGPoint(x: -teardrop.square.minX, y: -teardrop.square.minY)
+        if look != self.look { wear(look) }
+        self.look = look
+        CATransaction.commit()
+        if teardrop.tip != tip {
+            tip = teardrop.tip
+            if growth != 1 { placeGrowth() }
+        }
+    }
+
+    private func wear(_ look: Look) {
+        let teardrop = look.teardrop, markStyle = look.markStyle
+        let shading = PinShading(look.maker, resolved: look.resolved, pointScale: look.pointScale, markStyle: markStyle)
         if drawsBody {
             showBody(teardrop.body, shading)
         } else {
             root.shadowOpacity = Float(min(max(markStyle.pin.gelFaceShadow, 0), 1))
             root.shadowRadius = markStyle.pin.gelFaceShadowRadius
         }
-        let words = markStyle.wordColor.cgColor, logoImage = face.logo.flatMap(AgentLogos.shared.image(for:))
-        number.path = logoImage == nil ? teardrop.lettering(face, style: markStyle.pin) : nil
+        let words = markStyle.wordColor.cgColor, logoImage = look.face.logo.flatMap(AgentLogos.shared.image(for:))
+        number.path = logoImage == nil ? teardrop.lettering(look.face, style: markStyle.pin) : nil
         number.fillColor = words
         Self.wear(logoImage, on: logo, shape: logoShape, in: teardrop.logoFrame(style: markStyle.pin), color: words)
-        let answer = answeringAgent.map { (agent: $0, circle: teardrop.answerDot(style: markStyle.pin)) }
+        let answer = look.answeringAgent.map { (agent: $0, circle: teardrop.answerDot(style: markStyle.pin)) }
         dot.isHidden = answer == nil
         if let answer {
-            let agentShading = PinShading(answer.agent, pointScale: pointScale, markStyle: markStyle)
+            let agentShading = PinShading(answer.agent, pointScale: look.pointScale, markStyle: markStyle)
             let avatar = Agent.oneColourAvatar(answer.agent, style: markStyle.pin)
             dot.path = CGPath(ellipseIn: answer.circle, transform: nil)
             dot.fillColor = avatar?.fill.cgColor ?? agentShading.top
@@ -211,12 +237,6 @@ final class PinLayer {
                       color: avatar?.ink.cgColor ?? words)
         } else {
             dotLogo.isHidden = true
-        }
-        CATransaction.commit()
-        shown = nil
-        if teardrop.tip != tip {
-            tip = teardrop.tip
-            if growth != 1 { placeGrowth() }
         }
     }
 

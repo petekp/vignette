@@ -62,10 +62,7 @@ final class EditorPins {
     /// The areas' outlines and handles last shown, in the view's coordinates.
     private(set) var outlines: [PinGel.Shape] = []
     private var shownTeardrops: [Pin.ID: (shape: PinTeardrop, tint: PinGel.Tint)] = [:]
-    /// The new pins last shown, and those still blooming out of their tips, each with the
-    /// share of its size it has grown to.
-    private var newPins: Set<Pin.ID> = []
-    private var blooms: [Pin.ID: Tween] = [:]
+    private let blooms = PinBlooms()
     /// The pins that give off more light and are higher, and those a hand moves.
     let raises = PinRises.toPointer(), holds = PinRises.inHand()
     /// The comment offer's teardrop, by the box it is on: the share of a pin's size it has grown to, and
@@ -87,11 +84,12 @@ final class EditorPins {
         areas.anchorPoint = .zero
         areas.sublayers = [areaGel, handleCores]
         edges.onStep = { [weak self] in
-            self?.bloomed()
-            self?.edgesStepped?()
+            self?.hasFaded = true
+            self?.stepped()
         }
-        behind.onStep = { [weak self] in self?.bloomed() }
-        for rises in [raises, holds] { rises.onStep = { [weak self] in self?.bloomed() } }
+        behind.onStep = { [weak self] in self?.stepped() }
+        blooms.onStep = { [weak self] in self?.stepped() }
+        for rises in [raises, holds] { rises.onStep = { [weak self] in self?.stepped() } }
     }
 
     func setScale(_ scale: CGFloat) {
@@ -109,23 +107,23 @@ final class EditorPins {
         if let light { return light }
         let made = LivePinLight(scale: scale, host: host)
         light = made
-        made.beneathChanged = { [weak self] in self?.bloomed() }
+        made.beneathChanged = { [weak self] in self?.stepped() }
         if let shown { draw(shown, moving: false) }
         return made
     }
 
-    /// A new pin showing for the first time, whether a drag or a press placed it,
-    /// blooms out of its tip from `ui.pinBloomFrom` of its size over `ui.pinBloomDuration`.
+    /// A new pin showing for the first time, whether a drag or a press placed it, blooms out of its tip.
     /// `marks` are those a pin may lie on.
     func show(_ what: Shown, over marks: PinBackdrop.Marks? = nil) {
         behind.lie(over: marks, hasPins: !what.placement.drops.isEmpty || !what.placement.clusters.isEmpty || what.offer != nil)
         guard what != shown else { return }
         let moving = shown.map(what.moved(since:)) ?? false
-        bloomNewPins(in: what.placement)
+        blooms.show(Set(what.placement.drops.filter { $0.number == 0 || bloomsNumbered }.map(\.id)))
         growOffer(what.offer, style: what.markStyle.pin)
         raises.raise(what.raised)
         holds.raise(what.held)
         draw(what, moving: moving)
+        shownIn = InkClock.shared.refreshes
     }
 
     /// Makes one picture of those the pins' next steps draw into, so the first of a run makes none.
@@ -148,27 +146,36 @@ final class EditorPins {
             return
         }
         offerGrowth?.share.stop()
-        let share = Tween(initial: toward * CGFloat(min(max(ui.pinBloomFrom, 0), 1)), ticks: .inkClock) { [weak self] _ in self?.bloomed() }
+        let share = Tween(initial: toward * CGFloat(min(max(ui.pinBloomFrom, 0), 1)), ticks: .inkClock) { [weak self] _ in self?.stepped() }
         offerGrowth = (offer.box, share, toward)
         share.animate(to: toward, duration: ui.pinBloomDuration)
     }
 
-    private func bloomNewPins(in placement: PinPlacement) {
-        let new = Set(placement.drops.filter { $0.number == 0 || bloomsNumbered }.map(\.id))
-        for id in Array(blooms.keys) where !new.contains(id) { blooms.removeValue(forKey: id)?.stop() }
-        let ui = Settings.shared.motionUI
-        let from = CGFloat(min(max(ui.pinBloomFrom, 0), 1))
-        for id in new.subtracting(newPins) where ui.pinBloomDuration > 0 && from < 1 {
-            let bloom = Tween(initial: from, ticks: .inkClock) { [weak self] _ in self?.bloomed() }
-            blooms[id] = bloom
-            bloom.animate(to: 1, duration: ui.pinBloomDuration)
-        }
-        newPins = new
+    /// The refresh of live ink's clock in which `show` last drew, and whether an edge has faded since `edgesStepped`.
+    private var shownIn = -1, hasFaded = false
+
+    /// Draws a step of a bloom, a rise or a fade: all that step in one refresh together.
+    private func stepped() {
+        guard InkClock.shared.isTicking else { return drawStep() }
+        InkClock.shared.afterTickers(self) { [weak self] in self?.drawStepUnlessShown() }
     }
 
-    /// A bloom's or an edge's fade's step, drawn in one transaction with the teardrop's face. It leaves the clock
-    /// lighting the gel, since nothing else on screen moves with it, and the clock draws the same shapes.
-    private func bloomed() {
+    /// While a hand moves a pin, `show` draws in every refresh, with the last step in it, so the step's own drawing waits.
+    private func drawStepUnlessShown() {
+        guard shownIn < InkClock.shared.refreshes - 1 else {
+            InkClock.shared.afterTickers(self) { [weak self] in self?.drawStepUnlessShown() }
+            return tellFaded()
+        }
+        drawStep()
+    }
+
+    private func tellFaded() {
+        if hasFaded { edgesStepped?() }
+        hasFaded = false
+    }
+
+    /// It leaves the clock lighting the gel, since nothing else on screen moves with it, and the clock draws the same shapes.
+    private func drawStep() {
         guard let shown else {
             edges.pause()
             return
@@ -177,11 +184,12 @@ final class EditorPins {
         CATransaction.setDisableActions(true)
         draw(shown, moving: false)
         CATransaction.commit()
+        tellFaded()
     }
 
     private func draw(_ what: Shown, moving: Bool) {
         shown = what
-        func grown(_ id: Pin.ID) -> CGFloat { (blooms[id].map { min(max($0.value, 0), 1) } ?? 1) * what.size }
+        func grown(_ id: Pin.ID) -> CGFloat { blooms.share(of: id) * what.size }
         let transform = what.transform, zoom = transform.a, style = what.markStyle.pin
         let toImage = transform.inverted()
         var tints: [TintedShape: PinGel.Tint] = [:], drawn: [TintedShape: PinGel.Tint] = [:]
@@ -229,14 +237,12 @@ final class EditorPins {
             let ringOut = (style.gelRingGap + style.gelRing / 2) * grown(drop.id)
             let square = teardrop.square, radius = square.height / 2, tip = PinGel.Shape.tip(of: radius)
             let corner = PinGel.Corner(right: teardrop.tip.x > square.midX, bottom: teardrop.tip.y > square.midY)
-            // The ring's outer edge: a rod's edge is its half width out from its box, as round as that at the tip too.
-            let half = style.gelRing * grown(drop.id) / 2, outer = square.insetBy(dx: -ringOut - half, dy: -ringOut - half)
-            let ring = PinHoverCard.outline(of: outer, radius: radius + ringOut + half, corner: corner, cornerRadius: tip + ringOut + half)
-            rings = rings.map { $0.union(ring) } ?? ring
-            ringShapes[drop.id] = PinGel.Shape(rect: square.insetBy(dx: -ringOut, dy: -ringOut), radius: radius + ringOut, sharp: corner,
-                                               sharpRadius: tip + ringOut, rod: style.gelRing * grown(drop.id), tint: judged(.ring(drop.id)) {
-                                                   ringTint(of: drop, over: whole, toImage: toImage, markStyle: what.markStyle, was: $0)
-                                               }, isPlain: true)
+            let ring = PinGel.Shape(rect: square.insetBy(dx: -ringOut, dy: -ringOut), radius: radius + ringOut, sharp: corner, sharpRadius: tip + ringOut,
+                                    rod: style.gelRing * grown(drop.id), tint: judged(.ring(drop.id)) {
+                                        ringTint(of: drop, over: whole, toImage: toImage, markStyle: what.markStyle, was: $0)
+                                    }, isPlain: true)
+            ringShapes[drop.id] = ring
+            if let edge = ring.outline { rings = rings?.union(edge) ?? edge }
         }
 
         // Hollow at rest, and the gel of a whole pin under the pointer.
@@ -256,7 +262,7 @@ final class EditorPins {
             }
         }
 
-        var faces: [CALayer] = []
+        var faces: PinLayer.Stack = []
         let kept = Set(teardrops.map(\.0.id))
         drops = drops.filter { kept.contains($0.key) }
         shownTeardrops = [:]
@@ -274,7 +280,7 @@ final class EditorPins {
                 face.show(teardrop, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
                           pointScale: 1, markStyle: what.markStyle)
                 drops[drop.id] = face
-                faces.append(face.root)
+                faces.append((face, ringShapes[drop.id] ?? body))
             }
         }
         addTeardrops(inFront: false)
@@ -284,15 +290,18 @@ final class EditorPins {
             let face = clusters[cluster.pins] ?? PinLayer(scale: scale, body: false)
             let teardrop = PinTeardrop(label: cluster.label, agent: cluster.agent, orientation: cluster.orientation,
                                        frame: cluster.frame.applying(transform), style: style)
-            shapes.append(.body(of: teardrop, tint: judged(.cluster(cluster.pins)) {
-                                    .pin(cluster.maker, resolved: cluster.resolved, over: teardrop.square.applying(toImage), backdrop: backdrop,
-                                         markStyle: what.markStyle, was: $0?.ground)
-                                }, height: PinHeight.marker(style.elevation, resolved: cluster.resolved)))
+            let tint = judged(.cluster(cluster.pins)) {
+                .pin(cluster.maker, resolved: cluster.resolved, over: teardrop.square.applying(toImage), backdrop: backdrop, markStyle: what.markStyle,
+                     was: $0?.ground)
+            }
+            let body = PinGel.Shape.body(of: teardrop, tint: tint, height: PinHeight.marker(style.elevation, resolved: cluster.resolved))
+            shapes.append(body)
             face.show(teardrop, maker: cluster.maker, resolved: cluster.resolved, pointScale: 1, markStyle: what.markStyle)
             clusters[cluster.pins] = face
-            faces.append(face.root)
+            faces.append((face, body))
         }
         addTeardrops(inFront: true)
+        PinLayer.hideCovered(faces)
 
         let cores = CGMutablePath()
         if let handles = what.handles, case .area(let frame, _) = handles.pin.place {
@@ -326,7 +335,7 @@ final class EditorPins {
         }
         let lit = light?.place(on: shapes, moving: moving) ?? []
         // The gel is lit from its place on the screen, which it has only under its parent.
-        let layers = [areas, gel] + [light?.root].compactMap { $0 } + faces
+        let layers = [areas, gel] + [light?.root].compactMap { $0 } + faces.map(\.face.root)
         if (layer.sublayers ?? []).map(ObjectIdentifier.init) != layers.map(ObjectIdentifier.init) { layer.sublayers = layers }
         PinGel.draw(toDraw.map(\.0) + lit)
         hideUnderRings(rings, of: areaShapes)

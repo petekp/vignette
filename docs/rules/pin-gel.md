@@ -10,7 +10,13 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   upper every teardrop, cluster, ring and the comment offer. A rod passes under a teardrop and ends at the outer edge
   of any ring (`EditorPins.hideUnderRings`). The open and selected pins, and so one a drag moves, are drawn over the other pins and
   the clusters, and a press there takes them (`PinPlacement.front`). What a pin wears is drawn over it (`PinLayer` without its body) and casts
-  `ui.pinGelFaceShadow`.
+  `ui.pinGelFaceShadow`. It lies over the glass of every pin, so it is cut away where a later pin covers it (`PinLayer.hideCovered`).
+- The springs and fades of the pins step on live ink's clock, and each asks to draw them all again. They draw once a refresh, after the last
+  of them has stepped (`InkClock.afterTickers`), and not at all while a hand moves a pin, since that draws them in every refresh
+  (`EditorPins.stepped`). A marker that rose while it was dragged drew every pin twice a frame.
+- A pin that only moves sets none of its layers anew: `PinLayer.Look` says what they show from the corner of the pin's square.
+- The colours of a tint's glass over what it lies on are worked out once a tint (`GlassPaint` in `GlassLook.swift`), and not at every
+  pixel. The struct in `InkGlass.h` has the same values in the same order.
 - On the live screen the layer has the content behind it show through and cannot bend it. So the shader gives back how
   much of the content each place lets through, and the light it adds. All of its arithmetic is in light, and `encoded` takes the
   result to sRGB. The glass is darkest under the number, which keeps the white number readable on a light page.
@@ -34,9 +40,10 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   With Reduce Motion no pin changes its height: its light alone says that it is raised (`EditorPins.height`). A pin on
   the live screen has no hover, selection or drag, so it stays at rest.
 - Each shape's piece reaches as far as its light and its shadow go at its height (`PinGel.Margins`). The margin steps through
-  four heights (`PinHeight.rooms`), so a pin on its way up does not lay out a picture of another size at each step.
+  four heights (`PinHeight.rooms`), so a pin on its way up does not lay out a picture of another size at each step. An outline's
+  piece ends where its light is under half a step of a colour (`Margins.outline`): the outlines of many areas have most of the pixels.
 - The shadow is a second reading of the marker's shape, at the place that casts it (`shadowWay`). A place the glass hides, a
-  ring and the light drawn alone skip it (`hidesShadow`).
+  ring, the light drawn alone and a place past the shadow's reach skip it (`hidesShadow`).
 - An outline's rod is one even band of light. Light that changed across it looked like a bevel.
 - Where two pins melt together the glass takes the light, the state and the colour of the first (`GelBox.melt`).
 - A pin's glass follows what it lies on (`InkContrast.ground`), judged from the picture's brightness under the pin
