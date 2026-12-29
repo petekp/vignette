@@ -10,7 +10,7 @@ final class SentLineView: NSView {
     private let logo = NSImageView()
     private let heading = SentLineView.label(), words = SentLineView.label(), count = SentLineView.label()
     private(set) var sent: [SentMessage] = []
-    private var headings: [String] = []
+    private(set) var headings: [String] = []
     private var ui = UITweaks()
     /// The line shows less than was sent, so pointing at it shows the rest (`SentWordsCard`).
     private(set) var isCut = false

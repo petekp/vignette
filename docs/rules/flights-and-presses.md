@@ -71,6 +71,12 @@
   A flight can start before its picture is decoded. Its pins then fly with the light edge, and when the picture
   arrives they turn to the edge it gives them over the rest of the flight (`MarkLayers.EdgeTurn`).
 
+  A flight takes two commits to start: one shows it at rest where it begins, and the next, in a turn of its own, starts it
+  moving (`AfterCommit`). On the way home the toolbar leaves in the third and the keys go back after it, so each part fits in one
+  refresh at 120 Hz. In one turn, as `DispatchQueue.main.async` gives, they took 18 ms on an M2 Mac before anything moved
+  (2026-12-29). Work the first frame does not need goes in a later turn. The agent's title is drawn for the flight ahead of time,
+  as it finishes fading in (`AgentTitleView.drawAhead`).
+
   The way home is the same handover the other way round. The flight starts at the editor's frame,
   the editor's frame is hidden in the commit that starts the flight moving, and its window is ordered
   out three display refreshes later (`AnnotationController.removal`, a `WindowRemoval`). The window

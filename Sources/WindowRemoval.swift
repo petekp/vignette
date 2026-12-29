@@ -2,8 +2,8 @@ import AppKit
 
 /// Takes a window off the screen once what replaces it is shown: the window server takes a window
 /// down at once, so ordered out in the turn its replacement came up, the window would leave the
-/// place empty for several frames. `hide` runs on the next turn of the main queue, the one
-/// the annotator's flight home starts moving in, so the two land in one commit. `remove` runs a few
+/// place empty for several frames. `hide` runs once this turn's commit is sent, in the turn
+/// the annotator's flight home starts moving in (`AfterCommit`), so the two land in one commit. `remove` runs a few
 /// display refreshes later, once the display has shown that commit.
 @MainActor
 final class WindowRemoval: NSObject {
@@ -18,7 +18,7 @@ final class WindowRemoval: NSObject {
     func start(on screen: NSScreen?, hide: @escaping () -> Void = {}, remove: @escaping () -> Void) {
         cancel()
         let started = generation
-        DispatchQueue.main.async { [weak self] in
+        AfterCommit.inTurn { [weak self] in
             guard let self, generation == started else { return }
             hide()
             guard let screen = screen ?? NSScreen.main else { remove(); return }

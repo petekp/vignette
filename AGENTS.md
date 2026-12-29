@@ -56,7 +56,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `StackSlots.swift`, `ThumbnailController+Peel.swift`, `ThumbnailController+Lifts.swift`), or how
   `CardView.swift` draws a card at rest, read `docs/rules/peel.md`.
 - Before changing a flight, a press or an animation (`TransitionLayer*.swift`, `Flight*.swift`,
-  `OutsideClick.swift`, `Anim.swift`, `Tween.swift`, `Motion.swift`, `WindowRemoval.swift`,
+  `OutsideClick.swift`, `AfterCommit.swift`, `Anim.swift`, `Tween.swift`, `Motion.swift`, `WindowRemoval.swift`,
   `Config.matte`), read `docs/rules/flights-and-presses.md`, and
   `docs/rules/stack.md` for the card shadow a flight must match.
 - Before changing how a field of the annotator keeps the keys when another app comes forward

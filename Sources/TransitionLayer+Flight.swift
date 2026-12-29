@@ -1,4 +1,4 @@
-import AppKit
+import SwiftUI
 
 extension TransitionLayer {
     struct Flight: Identifiable {
@@ -13,7 +13,7 @@ extension TransitionLayer {
         var aspect: CGFloat
         var opacity: Double = 1
         var caption: Caption?
-        /// Leaving the annotator, which still draws the title: the flight shows its caption from
+        /// Leaving the annotator, which still draws the title in `caption`: the flight shows it from
         /// `annotatorStoppedDrawing`.
         var leavingAnnotator = false
         /// The path this flight is on, and the one it was on before it was aimed again.
@@ -33,5 +33,13 @@ extension TransitionLayer {
         guard let i = model.flights.firstIndex(where: { $0.id == id }) else { return }
         model.flights[i].image = image
         model.flights[i].marks?.takeBrightness()
+    }
+
+    /// The annotator no longer draws the title of the image leaving it, so the flight taking that
+    /// image home shows its caption from this commit on.
+    func annotatorStoppedDrawing() {
+        withTransaction(Transaction(animation: nil)) {
+            for i in model.flights.indices where model.flights[i].leavingAnnotator { model.flights[i].leavingAnnotator = false }
+        }
     }
 }

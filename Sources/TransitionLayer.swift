@@ -165,7 +165,8 @@ final class TransitionLayer {
         let timing = spring == nil ? FlightTiming(ui) : .slideOut
         // At most half the flight, so the title is gone well before the card lands over the stack.
         let fade = min(ui.agentTitleFade, duration / 2)
-        let gen = start(id: id, image: image, marks: marks, caption: fade > 0 ? caption : nil, leavingAnnotator: leavingAnnotator,
+        let caption = fade > 0 ? caption : nil
+        let gen = start(id: id, image: image, marks: marks, caption: caption, leavingAnnotator: leavingAnnotator && caption != nil,
                         from: from, to: to, look: lookFrom, ui: ui, dropped: dropped)
         marks?.growPins(image: image, from: (from, lookFrom), to: (to, lookTo))
         let travel = max(abs(to.minX - from.minX), abs(to.minY - from.minY),
@@ -176,7 +177,7 @@ final class TransitionLayer {
         // The starting state has to be committed before the animated change, or it starts at `to`.
         // `AnnotationController.removal` hides the annotator's frame and title on this turn, so the
         // flight home takes over in one commit, caption and all.
-        DispatchQueue.main.async { [weak self] in
+        AfterCommit.inTurn { [weak self] in
             guard let self, let i = self.model.flights.firstIndex(where: { $0.id == id }), self.model.flights[i].generation == gen else { return }
             if self.model.flights[i].leavingAnnotator { self.annotatorStoppedDrawing() }
             withAnimation(timing.animation(duration)) {
@@ -186,7 +187,7 @@ final class TransitionLayer {
                 self.model.flights[i].opacity = 1
                 self.model.flights[i].blend = 1
             }
-            withAnimation(Anim.spring(fade)) { self.model.flights[i].caption?.opacity = 0 }
+            if self.model.flights[i].caption != nil { withAnimation(Anim.spring(fade)) { self.model.flights[i].caption?.opacity = 0 } }
             // Scheduled before the arrival, so a duration of 0 runs the two in this order.
             DispatchQueue.main.asyncAfter(deadline: .now() + coverTime) { [weak self] in
                 guard let self, self.isCurrent(id, gen) else { return }
@@ -208,14 +209,6 @@ final class TransitionLayer {
                 arrived()
                 if self.pendingLift.remove(id) != nil { self.end(id: id) }
             }
-        }
-    }
-
-    /// The annotator no longer draws the title of the image leaving it, so the flight taking that
-    /// image home shows its caption from this commit on.
-    func annotatorStoppedDrawing() {
-        withTransaction(Transaction(animation: nil)) {
-            for i in model.flights.indices where model.flights[i].leavingAnnotator { model.flights[i].leavingAnnotator = false }
         }
     }
 
@@ -271,7 +264,7 @@ final class TransitionLayer {
                 lookFrom: look, lookTo: look, on: screen, arrived: land, dropped: land)
         }
         let flying = Set(pieces.map(\.id))
-        DispatchQueue.main.async { [weak self] in
+        AfterCommit.inTurn { [weak self] in
             guard let self else { return }
             withAnimation(Anim.spring(fade).delay(max(0, ui.expandDuration - fade))) {
                 for i in self.model.flights.indices {

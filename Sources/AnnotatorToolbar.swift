@@ -254,14 +254,15 @@ final class AnnotatorToolbar {
         }
     }
 
-    /// Takes the bar down unless another image asks for it first. The exit waits one turn of the
-    /// run loop: a swap's park answer and the next `prepare` land in the same turn, so a bar that
-    /// is about to be given a new place never fades out in between. The reducer says nothing about
-    /// this, and does not have to: the queue's handover sends its `annotate` from that same turn.
+    /// Takes the bar down unless another image asks for it first. The exit comes a commit after the flight
+    /// home starts moving, so each fits in its own refresh. It has to wait a turn anyway: a swap's park
+    /// answer and the next `prepare` land in the same turn, so a bar that is about to be given a new
+    /// place never fades out in between. The reducer says nothing about this, and does not have to: the
+    /// queue's handover sends its `annotate` from that same turn.
     func hideSoon() {
         hideGeneration += 1
         let gen = hideGeneration
-        DispatchQueue.main.async { [weak self] in
+        AfterCommit.inTurn(2) { [weak self] in
             guard let self, self.hideGeneration == gen else { return }
             self.hide()
         }

@@ -168,7 +168,12 @@ final class CornerKeys {
             heldPanelUp = false
             heldAt = nil
         case .restoreFocus(let reason):
-            FocusReturn.shared.restore(reason: reason)
+            // Handing the keys back asks LaunchServices for the app in front, up to 6 ms, so it comes after the refreshes
+            // in which the picture starts home and the toolbar starts to leave.
+            AfterCommit.inTurn(3) { [weak self] in
+                guard let self, !presentation.editorOpen, !panel.isKeyWindow else { return }
+                FocusReturn.shared.restore(reason: reason)
+            }
         case .closeEditor, .listRecent, .slideOut:
             break
         }
