@@ -261,6 +261,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         content.field.isEditable = false
         content.field.isSelectable = false
         letGoOfKeys()
+        uncoverGlass()
         settledAt = CACurrentMediaTime() + settleDelay + Self.settleDuration * Settings.shared.motionScale
         guard settleDelay > 0 else { return settle() }
         DispatchQueue.main.asyncAfter(deadline: .now() + settleDelay) { [weak self] in
@@ -369,7 +370,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     }
 
     /// macOS swaps the glass for a darker one in one frame as the keys go.
-    private func fadeGlass() {
+    func fadeGlass() {
         guard revealed else { return }
         hanging.fadeLook(after: settleDelay, over: (sent ? Self.settleDuration : Self.focusFade) * Settings.shared.motionScale)
     }
@@ -388,7 +389,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         guard !closing, !sent else { return }
         search.leavePickingNamed()
         caret = content.field.currentEditor()?.selectedRange
-        content.showsKeys(false, duration: Self.focusFade * Settings.shared.motionScale)
+        showsKeys(false)
         DispatchQueue.main.async { if NSApp.keyWindow == nil { FocusReturn.shared.restore(reason: "live ink note") } }
         Log.write("[live-ink] note let go of the keys")
         if SystemPrompts.areUp { takeKeysAfterPrompts() }
@@ -414,7 +415,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
             letGoOfKeys()
             return
         }
-        content.showsKeys(true, duration: Self.focusFade * Settings.shared.motionScale)
+        showsKeys(true)
         fadeGlass()
         Log.write("[live-ink] note has the keys")
         onKeysBack?()

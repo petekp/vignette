@@ -46,6 +46,11 @@ final class HangingPopover {
         didSet { window?.ignoresMouseEvents = ignoresPointer }
     }
 
+    /// A near-white covers its glass in light appearance, for words that must read over a dark page (`GlassShade.lightCover`).
+    var coversLightGlass = false {
+        didSet { if coversLightGlass != oldValue { coverGlass() } }
+    }
+
     /// The rect it hangs from now, in global top-left points: it moves with its mark's window.
     var hungFrom: CGRect? {
         guard let host, let hostWindow = host.window else { return nil }
@@ -154,7 +159,12 @@ final class HangingPopover {
     /// What AppKit's window needs each time it shows the popover.
     private func dress() {
         window?.passOverInWindowScreenshots()
-        if let content = popover.contentViewController?.view { GlassShadeView.shade(popoverOf: content) }
+        coverGlass()
+    }
+
+    private func coverGlass() {
+        guard let content = popover.contentViewController?.view else { return }
+        GlassShadeView.shade(popoverOf: content)?.lightCover = coversLightGlass ? GlassShade.lightCover : 0
     }
 
     private func slide(to rect: CGRect, duration: CFTimeInterval) {

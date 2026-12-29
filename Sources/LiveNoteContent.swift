@@ -112,12 +112,14 @@ final class NoteContent: NSView {
     }
 
     /// Words at full strength and the ↩ shown while the note has the keys, dimmed and faded while it
-    /// does not, over `duration`. While live ink listens the words show at full strength either way.
+    /// does not, over `duration`. While live ink listens the words show at full strength either way, and so does an empty
+    /// note's prompt, which is grey already.
     func showsKeys(_ keys: Bool, duration: CFTimeInterval) {
         hasKeys = keys
+        let fullStrength = keys || listening || field.stringValue.isEmpty
         NSAnimationContext.runAnimationGroup { context in
             context.duration = duration
-            field.animator().alphaValue = keys || listening ? 1 : Self.inactiveWords
+            field.animator().alphaValue = fullStrength ? 1 : inactiveWords
             key.animator().alphaValue = keys ? 1 : 0
         }
     }
@@ -136,8 +138,11 @@ final class NoteContent: NSView {
 
     private(set) var listening = false
 
-    /// How strongly the words show while the note does not have the keys.
-    private static let inactiveWords: CGFloat = 0.55
+    /// How strongly the words show while the note does not have the keys. Black dimmed as far as white is
+    /// reads at 2.8:1 over a white page.
+    private var inactiveWords: CGFloat {
+        effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.55 : 0.8
+    }
 
     /// Sent: the target settles into the row the conversation shows, a name rather than a button, and
     /// the key that asks fades, over `duration`.

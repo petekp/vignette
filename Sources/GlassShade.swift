@@ -5,9 +5,13 @@ import SwiftUI
 /// What darkens Vignette's glass so the words on it are easy to read over any page: a fill of one
 /// near-black over the glass and under the words, as strong as `ui.glassDark`. A bright page comes
 /// down towards that near-black, and a dark page hardly changes. Light appearance has none, since the
-/// words there are dark.
+/// words there are dark, but for a live comment without the keys (`lightCover`).
 enum GlassShade {
     static let white: CGFloat = 0.1
+    /// How much of a live comment's glass a near-white covers in light appearance while it lacks the keys,
+    /// since macOS draws the glass of a window without them dark grey over a dark page.
+    static let lightCover: CGFloat = 0.4
+    static let lightWhite: CGFloat = 0.96
 
     static func opacity(_ strength: Double, dark: Bool) -> CGFloat { dark ? strength : 0 }
 
@@ -26,6 +30,10 @@ final class GlassShadeView: NSView {
         didSet { shape.path = outline }
     }
     private let shape = CAShapeLayer()
+    /// How strong a near-white it is in light appearance.
+    var lightCover: CGFloat = 0 {
+        didSet { needsDisplay = true }
+    }
     private var strength = Settings.shared.data.ui.glassDark
     private var watch: AnyCancellable?
 
@@ -48,7 +56,9 @@ final class GlassShadeView: NSView {
 
     override func updateLayer() {
         let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let fill = CGColor(gray: GlassShade.white, alpha: GlassShade.opacity(strength, dark: dark))
+        let fill = dark
+            ? CGColor(gray: GlassShade.white, alpha: GlassShade.opacity(strength, dark: true))
+            : CGColor(gray: GlassShade.lightWhite, alpha: lightCover)
         layer?.backgroundColor = outline == nil ? fill : nil
         shape.fillColor = fill
     }
@@ -63,13 +73,15 @@ final class GlassShadeView: NSView {
     /// Shades the popover that shows `content`, its arrow and its edge with its body. AppKit draws the
     /// glass in the view round a popover's content, larger than the content by the arrow, and clips that
     /// view to the popover's outline. Call it each time the popover is shown: AppKit may make another window.
-    static func shade(popoverOf content: NSView) {
-        guard let window = content.window, let root = window.contentView, let frame = root.superview,
-              !frame.subviews.contains(where: { $0 is GlassShadeView }) else { return }
+    @discardableResult
+    static func shade(popoverOf content: NSView) -> GlassShadeView? {
+        guard let window = content.window, let root = window.contentView, let frame = root.superview else { return nil }
+        if let shade = frame.subviews.lazy.compactMap({ $0 as? GlassShadeView }).first { return shade }
         let shade = GlassShadeView()
         shade.frame = frame.bounds
         shade.autoresizingMask = [.width, .height]
         frame.addSubview(shade, positioned: .below, relativeTo: root)
+        return shade
     }
 }
 
