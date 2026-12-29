@@ -31,6 +31,7 @@ struct TipLabel: View {
             .foregroundStyle(.primary)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
+            .background { GlassShadeFill(RoundedRectangle(cornerRadius: 5, style: .continuous)) }
             .background(BehindWindowBlur(cornerRadius: 5, material: .toolTip))
             .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.2), radius: 3, y: 1)

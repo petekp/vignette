@@ -107,7 +107,7 @@ final class HangingPopover {
     private func show(from start: CGFloat? = nil) -> Bool {
         guard let host, let edge, host.window?.isVisible == true else { return false }
         popover.show(relativeTo: rect, of: host, preferredEdge: edge.rectEdge(flipped: host.isFlipped))
-        window?.passOverInWindowScreenshots()
+        dress()
         window?.alphaValue = start ?? alpha
         window?.ignoresMouseEvents = ignoresPointer
         return true
@@ -117,8 +117,14 @@ final class HangingPopover {
     private func showAgain() {
         guard let host, let edge else { return }
         popover.show(relativeTo: rect, of: host, preferredEdge: edge.rectEdge(flipped: host.isFlipped))
-        window?.passOverInWindowScreenshots()
+        dress()
         window?.ignoresMouseEvents = ignoresPointer
+    }
+
+    /// What AppKit's window needs each time it shows the popover.
+    private func dress() {
+        window?.passOverInWindowScreenshots()
+        if let content = popover.contentViewController?.view { GlassShadeView.shade(popoverOf: content) }
     }
 
     private func slide(to rect: CGRect, duration: CFTimeInterval) {

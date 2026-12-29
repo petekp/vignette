@@ -69,6 +69,7 @@ struct SelectionStrip: View, Equatable {
         }
         .animation(Anim.spring(0.15 * motion), value: explained)
         .frame(width: size.width + out, height: size.height)
+        .background { GlassShadeFill(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.15), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)

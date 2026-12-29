@@ -69,6 +69,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   where Send starts, read `docs/rules/send-start.md`; `DestinationChoice+LiveNote.swift`, where a live ink note starts,
   `docs/live-ink-sessions.md`; `SessionMenu*.swift`, `SessionControlFace.swift`, `*AtSearch*.swift`, `InboxSummaries.swift`, `LinkReport.swift` or
   the target, `docs/rules/session-menu.md`, and `session-search.md` for the `@`. Read `docs/rules/send.md` for what Send does.
+- Before changing `GlassShade.swift`, or putting words on glass, read `docs/rules/glass.md`.
 - Before changing `Zoom.swift` or `AnnotatorZoom*.swift`, read `docs/rules/zoom.md`.
 - Before changing the editor, a mark, a pin or a drawing (`Editor*.swift`, `Drawing.swift`, `DrawingFile.swift`,
   `CopiedItems.swift`, `Drawings*.swift`, `DrawingStore*.swift`, `Mark*.swift`, `Pin*.swift`, `GelLook.swift`, `Card.swift`,

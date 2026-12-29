@@ -25,6 +25,7 @@ extension UITweaks {
         var shownDimFade = 0.35         // that darkening's spring, in and out
         var shiftDepth = 1.0            // how far Shift drops the stack's cards, 1 as tuned
         var shiftBounce = 0.7           // how far they pass their places as the key comes up, 0 to 1
+        var glassDark = 0.8             // how much of the app's glass one near-black covers in dark appearance (GlassShade)
         // Hover buttons and selection
         var buttonSize = 27.0
         var buttonIconSize = 11.0

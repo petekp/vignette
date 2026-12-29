@@ -6,12 +6,17 @@ final class VibrantField: LiveTextField {
     override var allowsVibrancy: Bool { true }
 }
 
+/// The ↩, blended with the glass as the target's name beside it is. AppKit draws it flat, too dark a grey for a dark popover.
+final class ReturnSign: NSTextField {
+    override var allowsVibrancy: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+}
+
 /// What the note's popover shows: the words, then the target and the key that asks.
 @MainActor
 final class NoteContent: NSView {
     let field = VibrantField()
     let session = SessionButton()
-    private let key = NSTextField(labelWithString: "↩")
+    private let key = ReturnSign(labelWithString: "↩")
     /// What Return does now, which the key says.
     var returnDoes: LivePins.Button = .plain {
         didSet { if returnDoes != oldValue { wordKey() } }

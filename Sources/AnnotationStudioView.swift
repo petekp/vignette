@@ -137,6 +137,7 @@ extension TweakCatalog {
             group("Colour and light", ["inkGelLight"] + (scene.isDark ? [] : ["inkGelDeep"]) + ["inkGelMotion", "inkGelLightLag", "inkGelLightSway", "inkGelPointerLight", "inkGelPointerHeight"]),
             group("Thinking light", ["thinkingPinBrightness", "thinkingRimBrightness"]),
             group("Pin", ["pinSize", "pinBloomDuration", "pinBloomFrom"] + (scene.hasArea ? ["pinGelOutline"] : []) + ["pinNumberSize", "pinNumberWeight", "pinGelFaceShadow", "pinGelFaceShadowRadius"]),
+            group("Glass", ["glassDark"]),
             group("Dimming while you place it", [scene.isDark ? "liveInkVeilDark" : "liveInkVeilLight", "liveInkVeilFade", "liveInkVeilLift"]),
         ])
     }

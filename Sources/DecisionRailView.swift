@@ -246,7 +246,7 @@ struct DecisionRailView: View {
 
     private var glass: some View {
         Self.shape.fill(.ultraThinMaterial)
-            .overlay(Self.shape.fill(Color(white: dark ? 0.14 : 0.965).opacity(0.8)))
+            .overlay(GlassShadeFill(Self.shape, atLeast: 0.8, light: 0.965))
     }
 
     private var entrance: Animation {
