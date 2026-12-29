@@ -5,14 +5,13 @@ Part of live ink (`docs/live-ink.md`). The code is `LivePinLight.swift` (the lig
 `LiveMarksLayer.think` in `LiveMarksLayer+Finish.swift`, which starts and stops them.
 
 While an ask waits, for the responder or for its turn, the pins and the note it is about carry the
-thinking light: a soft light goes round inside each pin every 1.15 s, and a sheen crosses the
+thinking light: a light goes round the rim of each pin every 1.15 s, and a sheen crosses the
 note a third of a beat later.
 
-The light in a pin is a second drawing of its gel in a paler colour (`PinGel.Tint.lit`,
-`GelLook.lit(over:)`), over the first and under the number. It shows through a soft sector that Core
-Animation turns, so a waiting pin costs the main thread nothing. It fades toward the pin's middle, so the
-number stays as it is. Over light content the sector covers more of the pin and the light is less pale, since a pale
-light on a pin there looks washed out.
+While the light goes round, the rest of the pin's rim is dark (`PinGel.Shape.Light.works`). The light is two more drawings of
+the pin, each the rim's light alone (`GlassLook.onlyLight`), over the glass and under the number. Each shows through a
+conic mask that Core Animation turns, so a waiting pin costs the main thread nothing. One drawing is faint and carries
+the long tail, and the other is full and carries the head, since a mask alone would dim the tail's colour to grey.
 
 Where ink is drawn, as in the Live Ink tab's masthead, a band of light runs along the ink. It is brightest and
 widest at its middle and fades towards its ends, in a glow. On gel ink its width is a share of the
@@ -27,8 +26,8 @@ first turn into the second, so its jump back at each beat lands where it already
 most half its loop long, so a small loop still shows where the band is.
 
 Every light counts from one start, so marks that began waiting at different moments move together.
-The light fades in and out over 0.2 s. With motion off the whole pin, or the ink, brightens and holds
-at 35% of the light's brightness.
+The light fades in and out over 0.2 s. With motion off a pin's light stands still on the upper left of its rim, and
+the ink brightens and holds at 35% of the light's brightness.
 
 A popover waiting on an answer, the sent note and then its conversation, carries the light round
 its rim (`RimLight`): a soft light that leaves from under the arrow and goes round clockwise once

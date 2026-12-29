@@ -127,6 +127,7 @@ extension CommentsLabStage {
         picture.contentsScale = scale
         CATransaction.commit()
         pins.backdrop = LivePacket.Luminance(image, frame: bounds)
+        pins.behind.show(image, pixels: bounds.size)
         labels.forEach { $0.textColor = labelColor(at: $0.frame.origin) }
     }
 

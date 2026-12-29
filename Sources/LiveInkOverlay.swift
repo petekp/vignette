@@ -86,9 +86,10 @@ final class LiveInkOverlay: NSPanel {
     }
 
     func show(_ marks: [Mark], markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID> = [], heldBack: Set<Mark.ID> = [],
-              pulsing: Set<Mark.ID> = [], finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
+              pulsing: Set<Mark.ID> = [], failed: Set<Mark.ID> = [], finishing: [Mark.ID: LiveMarksLayer.Finish] = [:],
+              overDark: Set<Mark.ID> = []) {
         canvas.marksLayer.show(marks, markStyle: markStyle, textStyle: textStyle, drawingOn: drawingOn, heldBack: heldBack, pulsing: pulsing,
-                               finishing: finishing, overDark: overDark)
+                               failed: failed, finishing: finishing, overDark: overDark)
     }
 
     /// Says `text` beside `point`, in global top-left points, for a few seconds. A notice already up is

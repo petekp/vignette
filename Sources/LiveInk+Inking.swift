@@ -3,6 +3,9 @@ import AppKit
 // MARK: Inking
 
 extension LiveInk {
+    /// Kept while the chord is held, so the first pin after a rest does not wait for the GPU.
+    static let gelWarmth = InkGelWarmth()
+
     /// The chord pressed or let go: by the hand, through `HeldChord`, or by a script, through
     /// `live-ink-chord-down` and `live-ink-chord-up`.
     func chordChanged(_ change: HeldChord.Change) {
@@ -36,6 +39,7 @@ extension LiveInk {
             menuLook = LiveMenus.Look()
         }
         isInking = true
+        Self.gelWarmth.keep()
         escapeAfterRelease = nil
         inkings += 1
         FocusReturn.shared.sessionStarting()
@@ -65,6 +69,7 @@ extension LiveInk {
         cancelPress()
         hover(at: nil)
         isInking = false
+        Self.gelWarmth.letGo()
         releaseWatch?.invalidate()
         releaseWatch = nil
         cursorTimer?.invalidate()

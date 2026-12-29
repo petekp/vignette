@@ -139,14 +139,14 @@ final class CommentsLabStage: NSView {
                               marks: [], pins: all)
         let placement = PinPlacement(drawing, side: ui.pinSize, edge: ui.edgeWidth, apart: open.union(selected), style: ui.pinStyle)
         let areas = all.filter { $0.area != nil }
-        let handles = bandPins.first { $0.number == 2 && $0.area != nil }.flatMap { pin -> EditorCore.PinCorners? in
+        let handles = bandPins.filter { selected.contains($0.id) }.compactMap { pin -> EditorCore.PinCorners? in
             guard let frame = pin.area else { return nil }
             return EditorCore.PinCorners(pin: pin, corners: [CGPoint(x: frame.minX, y: frame.minY), CGPoint(x: frame.maxX, y: frame.minY),
                                                              CGPoint(x: frame.maxX, y: frame.maxY), CGPoint(x: frame.minX, y: frame.maxY)])
         }
         let carded = Set(hoverPins.map(\.id))
-        pins.show(EditorPins.Shown(placement: placement, outlined: areas, drifting: open, selected: selected.subtracting(carded),
-                                   handles: handles, markStyle: ui.markStyle, transform: .identity))
+        pins.show(EditorPins.Shown(placement: placement, outlined: areas, selected: selected.subtracting(carded),
+                                   handles: handles, markStyle: ui.markStyle, transform: .identity, raised: open.union(selected)))
     }
 
     /// The pins as a card draws them, flat, on a stand-in for a card in each band.
@@ -182,10 +182,9 @@ final class CommentsLabStage: NSView {
         while hoverCards.count < hoverPins.count { hoverCards.append(PinHoverCard(pin: hoverPins[hoverCards.count].id)) }
         for (card, pin) in zip(hoverCards, hoverPins) {
             guard let drop = placement.drops.first(where: { $0.id == pin.id }) else { continue }
-            let teardrop = PinTeardrop(number: drop.number, agent: drop.agent, tip: drop.tip, orientation: drop.orientation, side: placement.side,
-                                       style: ui.markStyle.pin)
             let tint = PinGel.Tint.pin(pin.maker, resolved: pin.isResolved, over: drop.square, backdrop: nil, markStyle: ui.markStyle)
-            card.show(pin, teardrop: teardrop, tint: tint, in: self)
+            let teardrop = EditorPins.raised(drop, tip: drop.tip, side: placement.side, tint: tint, style: ui.markStyle.pin)
+            card.show(pin, teardrop: teardrop.shape, glass: teardrop.glass, behind: pins.behindTeardrop(at: teardrop.shape.square.origin), in: self)
         }
     }
 

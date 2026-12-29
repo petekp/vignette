@@ -26,8 +26,6 @@ extension LiveInk {
     }
 
     private func tapped(_ input: LiveInkOverlay.Input, _ press: Int?) {
-        // The gel is lit from the pointer, and its own watch hears no move the tap takes.
-        if InkClock.shared.showsInk { InkClock.shared.wake() }
         pointerActed(input, press: press)
     }
 }

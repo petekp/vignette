@@ -9,6 +9,10 @@ final class MarksView: NSView {
     var marks: MarkLayers? {
         didSet {
             guard marks !== oldValue else { return }
+            // A swap inside an animation would fade the old marks out where they were, off the picture as it moves on.
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            defer { CATransaction.commit() }
             if let old = oldValue?.layer, old.superlayer === host { old.removeFromSuperlayer() }
             if let marks {
                 host.addSublayer(marks.layer)
@@ -90,7 +94,8 @@ final class MarksView: NSView {
         CATransaction.setDisableActions(true)
         marks.layer.setAffineTransform(CGAffineTransform(a: drawn.width / image.width, b: 0, c: 0, d: drawn.height / image.height,
                                                          tx: (bounds.width - drawn.width) / 2, ty: (bounds.height - drawn.height) / 2))
-        marks.setZoom(drawn.width / image.width)
+        // A view gets its marks before its size, and pins laid out at no size would show faces that the real size covers.
+        if drawn.width > 0 { marks.setZoom(drawn.width / image.width) }
         if flattened {
             let largest = max(fill(bounds.size), restSize.map(fill) ?? 0)
             let scale = shape.width * largest / image.width * backingScale

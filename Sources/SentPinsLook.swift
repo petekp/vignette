@@ -30,7 +30,7 @@ struct SentPinsLook: Equatable {
 
     /// Without the pins and the outlines that draw nothing in `area`.
     @MainActor func meeting(_ area: CGRect) -> SentPinsLook {
-        let reached = area.insetBy(dx: -PinGel.lightMargin, dy: -PinGel.lightMargin)
+        let margin = PinGel.margins.atRest, reached = area.insetBy(dx: -margin, dy: -margin)
         var look = self
         look.outlines.removeAll { !$0.rect.intersects(reached) }
         look.flyers = flyers.filter { $0.value.body.filled.intersects(reached) }
@@ -48,6 +48,7 @@ struct SentPinsLook: Equatable {
             look.melted[index].rect = CGRect(origin: placed(rect.origin), size: CGSize(width: rect.width * size, height: rect.height * size))
             look.melted[index].radius *= size
             look.melted[index].sharpRadius *= size
+            look.melted[index].height *= size
         }
         if let count { look.count = Count(number: count.number, centre: placed(count.centre), opacity: count.opacity, size: count.size * size) }
         return look

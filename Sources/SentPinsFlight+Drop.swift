@@ -44,8 +44,7 @@ extension SentPinsFlight {
         }
         let gathered = gathered(place, at: time), speed = hypot(going.speed.dx, going.speed.dy)
         let stretch = PinStretch(SentPinsMotion.stretch * speed / 1000, along: going.speed) + PinStretch(-SentPinsMotion.squash * gathered, along: path.leaves)
-        let leans = Self.eased(CGVector(dx: going.turns.dx * SentPinsMotion.banks / 12000, dy: going.turns.dy * SentPinsMotion.banks / 12000), from: 0, to: 0.5)
-        return (.init(tail: tail, stretch: stretch.eased(to: Self.longest), leans: leans), tip)
+        return (.init(tail: tail, stretch: stretch.eased(to: Self.longest)), tip)
     }
 
     /// `way`, made shorter past `from` pt so that it stays under `to`.

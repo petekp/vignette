@@ -241,10 +241,10 @@ final class LiveWindows {
     var marksLayers: [LiveMarksLayer] { windows.values.map(\.overlay.marks) }
 
     func show(markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, heldBack: Set<Mark.ID> = [],
-              pulsing: Set<Mark.ID>, finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
+              pulsing: Set<Mark.ID>, failed: Set<Mark.ID> = [], finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
         for window in windows.values {
             window.overlay.marks.show(window.pins.map(\.mark), markStyle: markStyle, textStyle: textStyle,
-                                      drawingOn: drawingOn, heldBack: heldBack, pulsing: pulsing, finishing: finishing, overDark: overDark)
+                                      drawingOn: drawingOn, heldBack: heldBack, pulsing: pulsing, failed: failed, finishing: finishing, overDark: overDark)
             fadeOutUndrawn(window)
         }
     }
