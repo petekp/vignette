@@ -9,6 +9,7 @@ import QuartzCore
 /// the flight instead of being made again on every frame.
 extension MarkLayers {
     struct PinBody {
+        let face: PinLayer
         let teardrop: PinTeardrop
         let maker: PinMaker
         let resolved: Bool
@@ -119,7 +120,7 @@ extension MarkLayers {
         gel.setAffineTransform(CGAffineTransform(scaleX: 1 / editor.zoom, y: 1 / editor.zoom))
         gel.opacity = Float(Self.gelOpacity(share))
         CATransaction.commit()
-        guard share > 0 else { return }
+        guard share > 0 else { return PinLayer.hideCovered(pinBodies.map { ($0.face, nil) }) }
         let atEditor = pinGrowth.growth(atZoom: editor.zoom, pointScale: drawing?.pointScale ?? 1)
         if let zoom { edgeTurn?.advance(to: pinGrowth.progress(atZoom: zoom)) }
         let shapes = pinBodies.map { body in
@@ -144,6 +145,7 @@ extension MarkLayers {
         }
         gel.behind = behind.behind(CGAffineTransform(scaleX: 1 / editor.zoom, y: 1 / editor.zoom))
         gel.show(shapes, within: pixels.bounds.applying(CGAffineTransform(scaleX: editor.zoom, y: editor.zoom)), moving: true)
+        PinLayer.hideCovered(zip(pinBodies, shapes).map { ($0.face, $1.scaled(by: 1 / editor.zoom)) })
     }
 
     private static func scaling(about point: CGPoint, by scale: CGFloat) -> CGAffineTransform {

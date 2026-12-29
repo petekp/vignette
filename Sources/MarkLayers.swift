@@ -234,10 +234,10 @@ final class MarkLayers {
         let gelAt = layers.count
         pinBodies = []
         for pin in shownPins.pins where alone.contains(pin.id) {
-            pinBodies.append(PinBody(teardrop: PinTeardrop(pin, in: drawing.pixels, pointScale: pointScale, markStyle: markStyle,
-                                                           pieceNumbers: drawing.pieceNumbers),
-                                     maker: pin.maker, resolved: pin.isResolved, area: pin.area))
             let record = pins[pin.id] ?? PinLayer(scale: contentsScale)
+            pinBodies.append(PinBody(face: record, teardrop: PinTeardrop(pin, in: drawing.pixels, pointScale: pointScale, markStyle: markStyle,
+                                                                         pieceNumbers: drawing.pieceNumbers),
+                                     maker: pin.maker, resolved: pin.isResolved, area: pin.area))
             record.show(pin, on: drawing, markStyle: markStyle)
             pins[pin.id] = record
             layers.append(record.root)
@@ -249,7 +249,7 @@ final class MarkLayers {
             let teardrop = PinTeardrop(label: cluster.label, agent: cluster.agent, orientation: cluster.orientation, frame: cluster.frame,
                                        style: markStyle.pin)
             record.show(teardrop, maker: cluster.maker, resolved: cluster.resolved, pointScale: pointScale, markStyle: markStyle)
-            pinBodies.append(PinBody(teardrop: teardrop, maker: cluster.maker, resolved: cluster.resolved))
+            pinBodies.append(PinBody(face: record, teardrop: teardrop, maker: cluster.maker, resolved: cluster.resolved))
             clusters[cluster.pins] = record
             layers.append(record.root)
         }

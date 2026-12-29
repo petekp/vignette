@@ -265,16 +265,20 @@ static float insideMelted(float2 p, const device GelBox *boxes, uint count, floa
 /// How far outside every shadow a place is said to be that shows none.
 constant float unshaded = -1e6;
 
-/// Whether a place shows none of its marker's shadow: the glass hides it, it casts none, or its own is nowhere near.
+/// Whether a place shows none of its marker's shadow: the glass hides it, or it casts none.
 static bool hidesShadow(GlassBody at, GlassState is, constant GlassLook &look) {
-    float reach = 0.874 * is.height + 1.6 * shadowWidth(is, look) + 1;
-    return is.isPlain || look.onlyLight > 0 || (!is.isRod && at.depth > 1) || depthIn(at, look) < -reach;
+    return is.isPlain || look.onlyLight > 0 || (!is.isRod && at.depth > 1);
+}
+
+/// Whether the shadow of a marker alone ends before a place.
+static bool pastShadow(GlassBody at, GlassState is, constant GlassLook &look) {
+    return depthIn(at, look) < -(0.874 * is.height + 1.6 * shadowWidth(is, look) + 1);
 }
 
 /// The glass of `box` at `pixel`, with `back` bent through it.
 static float4 laid(float2 pixel, GelBox box, GlassBody at, float4 back, const device GlassPaint *paints, constant GelUniforms &uni, constant GlassLook &look) {
     GlassState is = stateOf(box);
-    float held = hidesShadow(at, is, look) ? unshaded
+    float held = hidesShadow(at, is, look) || pastShadow(at, is, look) ? unshaded
         : insideAt(pixel + shadowWay(at, is, pixel, uni, look), box, 1.6 * shadowWidth(is, look) * look.point);
     return glass(at, is, held, pixel, back, paints[paintOf(box.tint)], uni, look);
 }

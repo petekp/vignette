@@ -130,6 +130,9 @@ final class PinLayer {
     private var look: Look?
     /// What covers part of it (`PinLayer+Covered.swift`).
     var covers: [Cover] = []
+    /// The square and the answering agent's dot, from the square's corner.
+    private(set) var worn = CGRect.zero
+    private(set) var scale: CGFloat
     /// The teardrop's tip, in px, which `growth` scales the pin about.
     private var tip = CGPoint.zero
     /// How many times its drawn size the pin is shown, about its tip: a flight's, on its way between
@@ -154,6 +157,7 @@ final class PinLayer {
 
     init(scale: CGFloat, body: Bool = true) {
         drawsBody = body
+        self.scale = scale
         for layer in [root, rim, fill, fillShape, number, logo, logoShape, dot, dotLogo, dotLogoShape] { layer.anchorPoint = .zero }
         fill.mask = fillShape
         logo.mask = logoShape
@@ -176,6 +180,8 @@ final class PinLayer {
     }
 
     func setScale(_ scale: CGFloat) {
+        self.scale = scale
+        root.mask?.contentsScale = scale
         for layer in [rim, fill, fillShape, number, logo, logoShape, dot, dotLogo, dotLogoShape] { layer.contentsScale = scale }
     }
 
@@ -221,6 +227,7 @@ final class PinLayer {
         Self.wear(logoImage, on: logo, shape: logoShape, in: teardrop.logoFrame(style: markStyle.pin), color: words)
         let answer = look.answeringAgent.map { (agent: $0, circle: teardrop.answerDot(style: markStyle.pin)) }
         dot.isHidden = answer == nil
+        worn = answer.map { teardrop.square.union($0.circle.insetBy(dx: -shading.rim, dy: -shading.rim)) } ?? teardrop.square
         if let answer {
             let agentShading = PinShading(answer.agent, pointScale: look.pointScale, markStyle: markStyle)
             let avatar = Agent.oneColourAvatar(answer.agent, style: markStyle.pin)
@@ -259,9 +266,16 @@ final class PinLayer {
     private func placeGrowth() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        root.setAffineTransform(CGAffineTransform(translationX: tip.x, y: tip.y).scaledBy(x: growth, y: growth).translatedBy(x: -tip.x, y: -tip.y))
+        root.setAffineTransform(grown)
         CATransaction.commit()
     }
+
+    private var grown: CGAffineTransform {
+        CGAffineTransform(translationX: tip.x, y: tip.y).scaledBy(x: growth, y: growth).translatedBy(x: -tip.x, y: -tip.y)
+    }
+
+    /// What takes a place in its layers, from the square's corner, to one in the layer `root` is in.
+    var placed: CGAffineTransform { CGAffineTransform(translationX: -root.bounds.minX, y: -root.bounds.minY).concatenating(grown) }
 
     private static func wear(_ image: CGImage?, on layer: CALayer, shape: CALayer, in frame: CGRect, color: CGColor) {
         layer.isHidden = image == nil
