@@ -66,7 +66,7 @@ extension ScreenshotRequests {
     private func pickRecord(of file: ScreenshotKey) -> Record? { sends(of: file).last { $0.handPick != nil } }
 
     /// Every request sent of `file`, oldest first.
-    private func sends(of file: ScreenshotKey) -> [Record] {
+    func sends(of file: ScreenshotKey) -> [Record] {
         requests.values.filter { sourceKey(of: $0) == file }.sorted { $0.created < $1.created }
     }
 }

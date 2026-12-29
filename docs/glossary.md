@@ -78,6 +78,11 @@ the screenshot was last sent to, or that an agent's card was replied to. It stay
 a notice.
 _Avoid_: Coin, sticker
 
+**Sent line**:
+The quiet line above a picture in the annotator that says which session its message went to, when, and
+the words. A press puts the words back in the message field.
+_Avoid_: Receipt, history (undo has one)
+
 ## Drawing
 
 **Draw**:

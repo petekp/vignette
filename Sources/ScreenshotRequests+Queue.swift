@@ -37,6 +37,7 @@ extension ScreenshotRequests {
             queueWatches[id] = nil
             Log.write("[send] taken \(id) \(record.destinationName) line=\(line.id) after=\(Int((now() - watch.queued) * 1000))ms")
             if wasShown { callbacks.queueChanged(record) }
+            callbacks.arrived(record)
         case .removed:
             queueWatches[id] = nil
             Log.write("[send] removed in session \(id) line=\(line.id)")
@@ -93,6 +94,7 @@ extension ScreenshotRequests {
             queueWatches[id] = nil
             Log.write("[send] withdraw \(id) line=\(line.id): already taken")
             callbacks.laterAnswer(record, .sent, QueuedLine.Withdrawal.alreadyTakenReason)
+            callbacks.arrived(record)
         case .failed(let detail):
             queueWatches[id]?.withdrawing = false
             Log.write("[send] error \(CommandError.sendFailed.rawValue) withdraw \(id) line=\(line.id): \(detail)")

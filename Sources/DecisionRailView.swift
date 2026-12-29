@@ -157,7 +157,8 @@ struct DecisionRailView: View {
     private var messageBox: some View {
         VStack(spacing: 0) {
             ScrollView {
-                MessageTextField(placeholder: "Add a message (optional)", text: $bar.message, font: .system(size: 13.5), focused: focused)
+                MessageTextField(placeholder: "Add a message (optional)", text: $bar.message, font: .system(size: 13.5), focused: focused,
+                                 leaves: bar.messageLeaves)
                     .focused($focused)
                     .onSubmit { onReturn() }
                     .onExitCommand { if bar.fieldEscCloses { onClose() } else { onMessageEnd() } }

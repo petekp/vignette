@@ -123,7 +123,7 @@ Cmd+Z and Shift+Cmd+Z while the stack or the editor has the keys (`docs/rules/un
 | `asked` or `leaving` set | its key | — | beep |
 | a step of the timeline next | a held key's repeat | — | nothing |
 | its list empty, and no editor step to run | its key | — | beep |
-| any | a screenshot opens with fewer steps than `leftAt` (`editorLeft`, after the park) | every depth recorded for it moves down by as many | — |
+| any | opens with fewer steps than `leftAt`, or its message was sent (`messageStepsLeft`) | its depths move down by as many | — |
 | any | a rename in the folder | the file by the old name takes the new one | — |
 | any | a file went to the Trash, or is back | `inTrash`, or `inFolder` | — |
 

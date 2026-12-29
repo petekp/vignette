@@ -25,6 +25,9 @@ extension ScreenshotRequests {
         /// What the client answered for a request, or why its line never went, which the card that was
         /// sent shows. Never called before `send` has returned the request's record.
         var delivered: (Record, SubmissionOutcome) -> Void = { _, _ in }
+        /// The session has the request's line and nothing can take it back any more: its client took it,
+        /// or its session's queue let it go.
+        var arrived: (Record) -> Void = { _ in }
         /// A reply to this request was accepted and could not be made a card, which the card that
         /// was sent shows, since there is no card of the reply's own to show it on. The reason is
         /// what the person can do about it.

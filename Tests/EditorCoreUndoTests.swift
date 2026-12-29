@@ -126,4 +126,22 @@ final class EditorCoreUndoTests: XCTestCase {
         for words in ["then @", "then"] { _ = core.reduce(.messageChanged(words, .typing)) }
         XCTAssertEqual(core.undoSteps.map(\.name), [.rectangle, .typing, .typing], "typing that is taken back leaves no step")
     }
+
+    func testAMessageThatWasSentLeavesTheFieldAndItsHistoryAndTheMarksStayUndoable() {
+        var core = core()
+        _ = core.reduce(.messageChanged("the box", .typing))
+        core.drag(from: (100, 100), to: (300, 250))
+        _ = core.reduce(.messageChanged("the box scrolls", .paste))
+        core.drag(from: (500, 100), to: (700, 250))
+        core.key(.character("z"), .command)
+
+        XCTAssertTrue(core.reduce(.messageSent).contains(.message("")))
+        XCTAssertEqual(core.undoSteps.map(\.name), [.rectangle])
+        XCTAssertEqual(core.redoSteps.map(\.name), [.rectangle])
+        core.key(.character("z"), [.command, .shift])
+        XCTAssertEqual(core.drawing.marks.count, 2)
+        for _ in 0..<3 { core.key(.character("z"), .command) }
+        XCTAssertEqual(core.drawing.marks.count, 0)
+        XCTAssertEqual(core.message, "")
+    }
 }
