@@ -4,7 +4,7 @@ extension LivePacket {
     /// Where a window's content comes from, and a browser's page area.
     struct Page {
         /// The window's document or page, from Accessibility: its `AXDocument`, or the `AXURL` of a
-        /// web area within a few levels of it. Nil when the app gives neither, or without the permission.
+        /// web area within a few levels of it. Nil when the app gives neither, or without the whole permission.
         var location: String?
         var area: CGRect?
         /// The app whose window it is.
@@ -14,10 +14,8 @@ extension LivePacket {
     /// The window at `frame`'s document or page, from Accessibility, in app `pid`.
     static func page(pid: pid_t, frame: CGRect) -> Page {
         let unread = Page(owner: pid)
-        guard AXIsProcessTrusted() else { return unread }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.1)
-        guard let windows = WindowAccessibility.attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return unread }
+        guard let app = WindowAccessibility.app(pid, timeout: 0.1),
+              let windows = WindowAccessibility.attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return unread }
         let window = windows.first { window in
             guard let position = WindowAccessibility.attribute(window, kAXPositionAttribute),
                   let size = WindowAccessibility.attribute(window, kAXSizeAttribute) else { return false }

@@ -28,8 +28,8 @@ struct AccessibilityPermission: Hashable {
 
     /// macOS trusts an app given only some apps as it does one given everything. Only the second may
     /// read the Dock's windows.
-    @MainActor static var grant: Grant {
-        guard ModifierTap.trusted(prompt: false) else { return .none }
+    static var grant: Grant {
+        guard AXIsProcessTrusted() else { return .none }
         return current.isOptional && dockIsRefused ? .someApps : .whole
     }
 
@@ -42,6 +42,6 @@ struct AccessibilityPermission: Hashable {
         return AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &windows) == .apiDisabled
     }
 
-    /// Setup and Settings ask on the main thread, so a Dock that hangs holds them no longer than this.
+    /// Some callers ask on the main thread, so a Dock that hangs holds them no longer than this.
     private static let dockTimeout: Float = 0.1
 }

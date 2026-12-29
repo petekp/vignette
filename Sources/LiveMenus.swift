@@ -126,10 +126,9 @@ enum LiveMenus {
     }
 
     /// The menu at `window`'s middle, or the menu it opened from, all the way up, as Accessibility
-    /// sees it in the window's app. `isSure` is false when the app left a question unanswered.
+    /// sees it in the window's app. `isSure` is false when the app left a question unanswered, or may not be asked.
     nonisolated private static func outermostMenu(in window: Window) -> (menu: AXUIElement?, isSure: Bool) {
-        let app = AXUIElementCreateApplication(window.pid)
-        AXUIElementSetMessagingTimeout(app, 0.25)
+        guard let app = WindowAccessibility.app(window.pid) else { return (nil, isSure: false) }
         var hit: AXUIElement?
         let answer = AXUIElementCopyElementAtPosition(app, Float(window.frame.midX), Float(window.frame.midY), &hit)
         guard answer == .success, var element = hit else { return (nil, isSure: answer == .noValue) }
