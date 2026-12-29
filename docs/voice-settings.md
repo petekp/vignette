@@ -46,7 +46,7 @@ Where Accessibility is optional, Screen Recording comes first, so its label is S
 | Where | Words |
 | --- | --- |
 | The live ink page, under the line about holding the keys (`SetupInkCopy.askLine`) | Then ask Claude about it, or send it to a Claude Code, Codex or Antigravity session. On that Mac: Then ask Codex about it, … |
-| Screen Recording's reason on the permissions page (`SetupInkCopy.screenRecordingReason`) | So Claude can see the window under your pin. On that Mac: So Codex can see the window under your pin. |
+| Screen Recording's reason on the permissions page (`SetupInkCopy.screenRecordingReason`) | So Claude can see the window under your pin. On that Mac: So Codex can see the window under your pin. Where the Accessibility permission is optional, *the window where you click* stands for *the window under your pin*, here and in the note below about macOS's question. |
 | Accessibility's reason on the permissions page | So you can comment while holding *pair*. |
 | A row that asks for Accessibility, in setup and in Settings (`AccessibilityPermission.needed`) | Needs Accessibility permission. On macOS 27 it says the name macOS gives it: Needs Device Control and Data Access |
 | Under the permissions page while Screen Recording is missing (`SetupInkCopy.reopenNote`) | Once you allow Screen Recording, macOS asks to quit and reopen Vignette. Setup opens again on this page. |
@@ -60,13 +60,13 @@ Where the Accessibility permission is optional, from macOS 27.3, setup and Setti
 | --- | --- |
 | The line under Set Up Live Ink | The first permission is enough. Elsewhere: macOS asks for two permissions. |
 | The permissions page's Optional row, nothing given | *Name*. Your shortcut and comments work without it. Button: What It Adds… |
-| This row, the next page's and Settings', given for some apps | You picked some apps. It needs all of them. The button is Show Steps… in the last two |
+| This row, the next page's and Settings', given for some apps | It needs all apps. With only some, macOS can interrupt a comment. The button is Show Steps… in the last two |
 | The Optional row and the next page's, given whole. Settings then has no row | *Name*. Vignette has the whole permission. |
 | The page What It Adds… opens | What this permission adds. Your shortcut and your comments work without it. |
-| Its list, for a double tap of a Shift key | Typing two capitals fast won't open your screenshots. Without it, that can happen when you use *key* for both. |
-| The same, for another double tap. A key combination has no such line | Pressing two key commands fast won't open your screenshots. Without it, that can happen when you use *key* for both. |
+| Its list, for a double tap of a Shift key | Typing two capitals fast won't open your screenshots. Without it, your screenshots can open when you pause, then quickly type AB, pressing *key* for each letter. |
+| The same, for another double tap. A key combination has no such line | Pressing two key commands fast won't open your screenshots. Without it, your screenshots can open when you pause, then quickly press two key commands with *key*. |
 | Its second line | *Agent* can tell which page or file you mean. With it, *agent* gets the web page's address or the file's location. Without it, only the window's picture and title. |
 | Its third line | You can type a comment while still holding *pair*. Without it, let go of both keys, then type. |
 | Its row, nothing given | *Name*. You can remove it later in System Settings. Button: Allow… |
-| Under its row, and under Settings' System section while nothing is given | macOS will warn that an app with this permission can read and control everything on your Mac. That is what it allows. |
+| Under its row until it is given whole, and under Settings' System section while nothing is given | macOS will warn that an app with this permission can read and control everything on your Mac. That is what it allows. |
 | The System section's row in the General tab, nothing given | Optional: *Name*. The list's three titles as one sentence. Button: Allow… |

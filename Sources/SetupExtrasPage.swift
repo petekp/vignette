@@ -28,8 +28,10 @@ struct SetupExtrasPage: View {
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28)
             SetupPage.form {
                 Section { row } footer: {
-                    Text(AccessibilityExtras.warning).font(.caption).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    if grant != .whole {
+                        Text(AccessibilityExtras.warning).font(.caption).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
             .padding(.top, -10)

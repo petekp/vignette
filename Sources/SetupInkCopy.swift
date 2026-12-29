@@ -25,7 +25,11 @@ enum SetupInkCopy {
 
     /// Why setup asks for Screen Recording, naming the agent that will answer (`ResponderStatus.namedAgent`).
     static func screenRecordingReason(agent: AgentClient) -> String {
-        "So \(name(agent)) can see the window under your pin."
+        "So \(name(agent)) can see \(windowSeen)."
+    }
+
+    private static var windowSeen: String {
+        AccessibilityPermission.current.isOptional ? "the window where you click" : "the window under your pin"
     }
 
     /// macOS asks to quit and reopen an app it has just let record the screen, since the grant
@@ -37,7 +41,7 @@ enum SetupInkCopy {
 
     /// Under the permissions while macOS's window picker question is unanswered.
     static func pickerQuestionNote(agent: AgentClient) -> String {
-        "macOS asks this question the first time \(Identity.name) looks at the screen. Allow lets \(name(agent)) see the window under your pin."
+        "macOS asks this question the first time \(Identity.name) looks at the screen. Allow lets \(name(agent)) see \(windowSeen)."
     }
 
     /// Why live ink asks for each permission, in the Live Ink tab.
