@@ -13,6 +13,8 @@ protocol GelLayer: AnyObject {
     var needsGel: Bool { get }
     /// Whether it takes its colour from the screen behind it (`InkBackdrop`), as live ink does.
     var readsScreen: Bool { get }
+    /// Whether the light over the pointer changes it, so it is drawn again when that moves.
+    var turnsWithLight: Bool { get }
     /// Whether its material drifts by itself until it comes to rest (`InkRest`).
     var drifts: Bool { get }
     /// Whether it eases at `now`, and so must draw every frame.
@@ -21,6 +23,10 @@ protocol GelLayer: AnyObject {
     func encode(at now: CFTimeInterval, time: CFTimeInterval, into commands: MTLCommandBuffer) -> GelDrawable?
     func settingsChanged()
     func backdropChanged()
+}
+
+extension GelLayer {
+    var turnsWithLight: Bool { true }
 }
 
 /// What a gel layer draws into: its Metal layer's next picture, or a pin gel's pieces.
@@ -188,7 +194,7 @@ final class InkClock: NSObject {
         for layer in shown {
             let easing = layer.isEasing(at: now)
             moving = moving || easing
-            let needsFrame = lampMoved || (idle && layer.drifts) || easing || layer.needsGel
+            let needsFrame = (lampMoved && layer.turnsWithLight) || (idle && layer.drifts) || easing || layer.needsGel
             guard needsFrame, let shared = commands ?? InkGel.metal?.queue.makeCommandBuffer() else { continue }
             commands = shared
             if let drawable = layer.encode(at: now, time: time, into: shared) { drawn.append(drawable) }

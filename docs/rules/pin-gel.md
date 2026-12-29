@@ -55,7 +55,8 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   transaction that moves the picture, so a zoom's step and its outline reach the screen together.
   Between those, the gel draws on live ink's clock (`InkClock`), so it is lit from a lamp that trails the pointer on a
   spring (`InkLamp`, `ui.inkGelLightLag`, `ui.inkGelLightSway`; no lag at motion 0). The light on the rim turns toward the lamp.
-  Glass does not drift, so a pin is drawn again only when the lamp, the picture or the pin changes (`GelLayer.drifts`). A gel hosted in a `GelStage`, as live ink's demo is, is lit from the stage's own
+  Glass does not drift, so a pin is drawn again only when the lamp, the picture or the pin changes (`GelLayer.drifts`). A thinking light
+  is the same wherever the lamp is, so a move of the lamp does not draw it again (`GelLayer.turnsWithLight`). A gel hosted in a `GelStage`, as live ink's demo is, is lit from the stage's own
   lamp instead, and drawn at the stage's `pinScale`: `GlassLook.point` shortens its edges, shadow and reach, and
   the pointer's light stands that much lower. The clock leaves the gel alone for `PinGel.clockHold` after the
   editor drew it because the picture moved, as in a zoom's step, or a pin moved, as in a drag or a

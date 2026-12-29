@@ -33,7 +33,8 @@ final class PinGel: CALayer, GelLayer {
     /// What its glass bends, for the next shapes it is given, or nil for clear glass.
     var behind: PinBackdrop.Behind?
     private var shownBehind: PinBackdrop.Placed?
-    /// Whether it draws its shapes as a pin's thinking light (`LivePinLight`), in the look for what the first lies on.
+    /// Whether it draws its shapes as a pin's thinking light (`LivePinLight`), in the look for what the first lies on. That light
+    /// is the same wherever the pointer is.
     var isLight = false
     private(set) var needsGel = false
     private var clocked = false
@@ -114,8 +115,10 @@ final class PinGel: CALayer, GelLayer {
         }
         guard !same else {
             pieces.moveAlong()
-            needsGel = true
-            InkClock.shared.wake()
+            if turnsWithLight {
+                needsGel = true
+                InkClock.shared.wake()
+            }
             return false
         }
         if !staysLaid { isLaid = false }
@@ -204,6 +207,7 @@ final class PinGel: CALayer, GelLayer {
     /// Called when the screen was read again, on a pin whose edge is chosen from the screen behind it.
     var screenRead: (() -> Void)?
     var readsScreen: Bool { screenRead != nil }
+    var turnsWithLight: Bool { !isLight }
     var drifts: Bool { false }
 
     var isVisible: Bool {
