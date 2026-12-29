@@ -60,7 +60,7 @@ Where the Accessibility permission is optional, from macOS 27.3, setup and Setti
 | --- | --- |
 | The line under Set Up Live Ink | The first permission is enough. Elsewhere: macOS asks for two permissions. |
 | The permissions page's Optional row, nothing given | *Name*. Your shortcut and comments work without it. Button: What It Adds… |
-| This row, the next page's and Settings', given for some apps | It needs all apps. With only some, macOS can interrupt a comment. The button is Show Steps… in the last two |
+| This row, the next page's and Settings', given for some apps | It needs all apps. Allowing only some adds nothing. The button is Show Steps… in the last two |
 | The Optional row and the next page's, given whole. Settings then has no row | *Name*. Vignette has the whole permission. |
 | The page What It Adds… opens | What this permission adds. Your shortcut and your comments work without it. |
 | Its list, for a double tap of a Shift key | Typing two capitals fast won't open your screenshots. Without it, your screenshots can open when you pause, then quickly type AB, pressing *key* for each letter. |
@@ -79,5 +79,5 @@ The card beside System Settings (`AccessibilityGuideStep`) says these. Steps 1 t
 | 2, the sheet | Press Override System Protections | It's on the left. The blue button, Choose Apps, doesn't give enough. |
 | 3, the warnings | Read each warning and press OK, then Allow | Scroll down for the rest. They say what any app with this permission can do. macOS asks for your password last, and Vignette never sees it. |
 | The list Choose Apps opens | Press Done | This list is for picking some apps, and Vignette needs all of them. After this you can start again. |
-| Given for some apps | Select Vignette in the list and press − | It needs all apps. With only some, macOS can interrupt a comment. After this you can add Vignette again. |
+| Given for some apps | Select Vignette in the list and press − | It needs all apps. Allowing only some adds nothing. After this you can add Vignette again. |
 | Given whole | That's everything | Vignette has the whole permission. |

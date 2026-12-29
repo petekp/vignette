@@ -47,5 +47,5 @@ struct AccessibilityExtras {
     static let worksWithout = "Your shortcut and comments work without it."
     /// What macOS's warnings say, said before the person meets them.
     static let warning = "macOS will warn that an app with this permission can read and control everything on your Mac. That is what it allows."
-    static let onlySomeApps = "It needs all apps. With only some, macOS can interrupt a comment."
+    static let onlySomeApps = "It needs all apps. Allowing only some adds nothing."
 }
