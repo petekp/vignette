@@ -90,7 +90,8 @@ struct DecisionRailView: View {
         .opacity(model.shown ? 1 : 0)
         .offset(x: model.shown ? 0 : -10)
         .animation(entrance, value: model.shown)
-        .onChange(of: bar.messageAsks) { focused = true }
+        // The rail's view outlives its card, and focus it took then would leave the bar's own field without any.
+        .onChange(of: bar.messageAsks) { if bar.decides { focused = true } }
         .onChange(of: wanted, initial: true) {
             guard let wanted, wanted != fit else { return }
             withAnimation(fit == nil ? nil : Anim.spring(Settings.shared.motionUI.relayoutDuration)) { fit = wanted }

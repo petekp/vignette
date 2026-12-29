@@ -17,6 +17,10 @@ Where Send starts is in `send-start.md`, and the target and its menu are in `ses
   that took the keys on its own, empty or as it opened, asks nothing to send, so
   Return and Esc do what they do on the image (`Model.fieldUntouched`, `fieldReturn`, `fieldEscCloses`). A
   pick ends that (`Model.pick`).
+  Only the view that holds the field answers an ask for it (`Model.messageAsks`): the bar's, or the rail's while
+  `Model.decides`. The rail's view outlives its card, and when it answered too, the bar's field lost the focus. Esc that no view
+  of a panel took goes to the editor as one on the image does, and `[annotate] esc reached the bar` or `the rail` is
+  logged: a panel that has the keys with no field typed in is a fault.
   `[state] annotator.toolbar` is the panel's frame without the message field's room, or null when it is off screen.
   Tab goes from the last mark to the bar's controls and back (`AnnotatorToolbar.enter`, `move`,
   `EditorView.enterCanvas`). While a control has the focus the editor keeps the keys and hands Tab
