@@ -54,12 +54,15 @@ struct LivePins: Equatable {
     /// could not open (`LiveInk.fieldMayOpen`), until it opens on them. The person may have gone on in another
     /// app, so Esc there never takes them.
     private(set) var givenBack: Set<Mark.ID> = []
-    private var lastNumber = 0
+    /// The highest number an ask took since the screen last had no pin.
+    private var highestSent = 0
 
-    /// The number the next pin takes: a number is used again only once no pin is on the screen. Nil
-    /// past the most pins there may be.
+    /// The number the next pin takes, one past the highest in use. A pin that goes unsent gives its number back.
+    /// A sent pin's is used again only once no pin is on the screen, since an answer may name it. Nil past the most
+    /// pins there may be.
     var nextNumber: Int? {
-        let number = unsent.isEmpty && sent.isEmpty ? 1 : lastNumber + 1
+        let highest = (unsent + sent).map(\.number).max().map { max($0, highestSent) } ?? 0
+        let number = highest + 1
         return number <= Pin.maxCount ? number : nil
     }
 
@@ -71,7 +74,7 @@ struct LivePins: Equatable {
     /// changes.
     mutating func place(_ id: Mark.ID, taking taken: Taken? = nil) {
         guard let number = nextNumber else { return }
-        lastNumber = number
+        if unsent.isEmpty, sent.isEmpty { highestSent = 0 }
         unsent.append(Entry(id: id, number: number, taken: taken))
         open = id
     }
@@ -239,11 +242,11 @@ struct LivePins: Equatable {
     /// them. All take new numbers when one of theirs was used meanwhile. Answers them as they are now.
     mutating func restore(_ entries: [Entry]) -> [Entry] {
         let used = Set((unsent + sent).map(\.number)), areTaken = entries.contains { used.contains($0.number) }
-        let highest = max(lastNumber, used.max() ?? 0)
+        if used.isEmpty { highestSent = 0 }
+        let highest = max(highestSent, used.max() ?? 0)
         let back = entries.enumerated().map { index, entry in
             Entry(id: entry.id, number: areTaken ? highest + index + 1 : entry.number, words: entry.words, typed: true)
         }
-        lastNumber = max(used.max() ?? 0, back.map(\.number).max() ?? 0)
         unsent = (unsent + back).sorted { $0.number < $1.number }
         givenBack.formUnion(back.map(\.id))
         return back
@@ -268,6 +271,7 @@ struct LivePins: Equatable {
         let going = unsent.filter { !waiting.contains($0.id) }
         unsent.removeAll { !waiting.contains($0.id) }
         sent = (sent + going).sorted { $0.number < $1.number }
+        highestSent = max(highestSent, going.map(\.number).max() ?? 0)
         open = nil
         return .send(going.map(\.id))
     }

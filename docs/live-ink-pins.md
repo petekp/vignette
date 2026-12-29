@@ -23,7 +23,8 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   round the shape, or a point at the arrow's head. An answer that marks two candidates asks which one, and
   this is how a click picks it. The answer's mark leaves the screen but stays the answer's
   (`LivePins.Taken`). It comes back if the pin goes before it is asked about.
-- A number is used again only once no pin is on the screen, so the numbers in an answer stay true. Past
+- A pin that goes unsent gives its number back (`LivePins.nextNumber`). A sent pin's number is used again only
+  once no pin is on the screen, so the numbers in an answer stay true. Past
   `Pin.maxCount` a press beeps and places nothing.
 - Over an open menu the pin stays above the menu, and the field waits. The menu closes once the picture
   that shows it is taken, or after `revealLimit` (0.8 s), with the chord still held. The pin then moves onto
