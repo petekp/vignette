@@ -47,7 +47,7 @@ final class AnnotationControllerPressTests: XCTestCase {
         XCTAssertEqual(missed.count, 0, "presses that missed the editor: \(missed.prefix(5).joined(separator: "; "))")
     }
 
-    func testEscInAnUntouchedMessageFieldClosesAPinsCommentsBeforeThePicture() throws {
+    func testEscInAnUntouchedMessageFieldOrAPanelWithNoFieldTypedInClosesAPinsCommentsBeforeThePicture() throws {
         let room = try XCTUnwrap(NSScreen.main).visibleFrame
         let controller = AnnotationController()
         self.controller = controller
@@ -57,7 +57,15 @@ final class AnnotationControllerPressTests: XCTestCase {
         open(url, id: 1, in: NSRect(x: room.midX - 400, y: room.midY - 200, width: 800, height: 400), room: room, with: controller)
         let picture = try XCTUnwrap(NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil))
 
-        for esc in [controller.toolbar.onClose, controller.decisionRail.onClose] {
+        let escKey = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                                                    characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
+        let escsInPanels = [controller.toolbar.panel, controller.toolbar.railPanel].map { panel in
+            {
+                panel.makeFirstResponder(nil)
+                panel.sendEvent(escKey)
+            }
+        }
+        for esc in [controller.toolbar.onClose, controller.decisionRail.onClose] + escsInPanels {
             closed = 0
             let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 200, y: 100)), comments: [Pin.Comment(text: "First")])
             controller.editor.open(Drawing(key: url.path, pixels: PixelSize(width: 400, height: 200), pointScale: 1, marks: [], pins: [pin]),

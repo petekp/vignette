@@ -146,6 +146,12 @@ final class AnnotationController {
             panel.undoTitle = { [weak self] redo in self?.editor.undoTitle(redo: redo) ?? (redo ? "Redo" : "Undo", false) }
             panel.onCommandKey = { [weak self] event in self?.fieldCommand(event) ?? false }
         }
+        for (panel, name) in [(toolbar.panel, "bar"), (toolbar.railPanel, "rail")] {
+            panel.onUntakenEsc = { [weak self, weak panel] event in
+                Log.write("[annotate] esc reached the \(name) firstResponder=\(panel?.firstResponder.map { String(describing: type(of: $0)) } ?? "none")")
+                self?.editor.keyDown(with: event)
+            }
+        }
         toolbar.model.onOfferChanged = { [weak self] offer in self?.offerChanged(offer) }
         toolbar.model.onTagSessionChanged = { [weak self] in self?.editor.refreshLiveComments() }
         toolbar.onSend = { [weak self] destination in self?.editor.send(to: destination) }
