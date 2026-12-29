@@ -106,7 +106,7 @@ extension ThumbnailController {
     }
 
     private func flyOut(_ card: Card, from: NSRect, marks: MarkLayers?, caption: TransitionLayer.Caption? = nil) {
-        let slot = slotOffscreen(for: card)
+        let slot = placeOffscreen(for: card, from: from)
         leaving = (card, FlightHome(from: from, to: slot))
         flights.fly(id: card.id, image: flightImages.image(for: card), marks: marks, caption: caption, from: from, to: slot,
                     leavingAnnotator: true, lookFrom: .annotator(ui), lookTo: .card(ui), on: screen, arrived: { [weak self] in
@@ -116,11 +116,15 @@ extension ThumbnailController {
         })
     }
 
-    /// Past the screen's edge, level with the second slot while a thumbnail has the first, and with the first otherwise.
-    private func slotOffscreen(for card: Card) -> NSRect {
+    /// Past the screen's edge. The picture crosses it level with the second slot while a thumbnail has the first, and
+    /// otherwise makes for the first.
+    private func placeOffscreen(for card: Card, from: NSRect) -> NSRect {
         guard visible, let front = model.cards.first else { return layout.offscreen(layout.loneCardFrame(size: card.size, area: area)) }
-        return layout.offscreen(layout.cardFrame(index: 1, cards: [front.size, card.size], panelFrame: panel.frame, scroll: 0,
-                                                 safeBottom: area.safeBottom))
+        let slot = layout.cardFrame(index: 1, cards: [front.size, card.size], panelFrame: panel.frame, scroll: 0, safeBottom: area.safeBottom)
+        // The curve works with y down.
+        let flipped = { (frame: NSRect) in NSRect(x: frame.minX, y: -frame.maxY, width: frame.width, height: frame.height) }
+        return flipped(FlightCurve(ui: Settings.shared.motionUI)
+            .aim(leaving: flipped(from), past: screen.frame.maxX, levelWith: flipped(layout.offscreen(slot))))
     }
 
     /// The picture on its way off the screen opens again: its card is back in the corner, with an empty slot.
@@ -140,7 +144,7 @@ extension ThumbnailController {
                   home.to != cardFrame(of: card) else { continue }
             flyHome(card, from: home.from, marks: flights.marks(of: card.id))
         }
-        if let leaving, visible, leaving.flight.to != slotOffscreen(for: leaving.card) {
+        if let leaving, visible, leaving.flight.to != placeOffscreen(for: leaving.card, from: leaving.flight.from) {
             flyOut(leaving.card, from: leaving.flight.from, marks: flights.marks(of: leaving.card.id))
         }
     }

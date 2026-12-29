@@ -106,6 +106,16 @@ final class MotionTests: XCTestCase {
         XCTAssertEqual(mid.offset.width * 600 + mid.offset.height * 800, 0, accuracy: 0.01, "square to the path")
     }
 
+    func testAPictureLeavingTheScreenCrossesTheEdgeLevelWithItsSlot() {
+        let curve = FlightCurve(ui: UITweaks())
+        for (from, slot, edge) in [(CGRect(x: 96, y: 85, width: 832, height: 516), CGRect(x: 1047, y: 447, width: 188, height: 120), 1024.0),
+                                   (CGRect(x: 700, y: 60, width: 330, height: 900), CGRect(x: 1751, y: 640, width: 110, height: 300), 1728)] {
+            let aimed = curve.aim(leaving: from, past: edge, levelWith: slot)
+            let crossing = stride(from: 0.0, through: 1, by: 0.001).map { curve.frame(at: $0, from: from, to: aimed) }.first { $0.minX >= edge }
+            XCTAssertEqual(crossing?.minY ?? 0, slot.minY, accuracy: 1)
+        }
+    }
+
     func testFlightThatTurnsAroundKeepsBowingTheSameWay() {
         for (from, to) in [(CGPoint(x: 1400, y: 900), CGPoint(x: 756, y: 460)),
                            (CGPoint(x: 1400, y: 900), CGPoint(x: 1390, y: 300))]
