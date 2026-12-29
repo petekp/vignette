@@ -107,7 +107,7 @@ final class ThumbnailController {
     /// Cards made in this turn whose stored drawings are still to be read. A stack opening makes
     /// every card in one turn, and reading theirs together gives the column one change of `cards`.
     private var drawingReads: [ScreenshotKey] = []
-    private lazy var flightImages = FlightImages(model: model, flights: flights, screen: { [unowned self] in self.screen },
+    lazy var flightImages = FlightImages(model: model, flights: flights, screen: { [unowned self] in self.screen },
                                                  isVisible: { [unowned self] in self.visible })
 
     init() {
