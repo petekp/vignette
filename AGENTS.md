@@ -35,7 +35,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before changing `GlobalEvents.swift` or `KeyMonitors.swift`, or listening to presses, keys or pointer moves in other
   apps, read `docs/rules/global-events.md`.
 - Before changing the shortcut, the watcher or a screenshot's file (`HotKey*.swift`,
-  `ModifierTap.swift`, `KeyMonitors.swift`, `CaptureOrigin.swift`, `ScreenshotWatcher*.swift`,
+  `ModifierTap.swift`, `KeyQuiet.swift`, `KeyMonitors.swift`, `CaptureOrigin.swift`, `ScreenshotWatcher*.swift`,
   `ScreenshotKey.swift`, `Screenshot.swift`, `FolderWrites*.swift`), or how a recording or an
   iCloud file is read, read `docs/rules/capture.md`.
 - Before changing setup, the Settings window or the menu bar icon (`Setup*.swift`,
