@@ -2,9 +2,9 @@
 
 - Words on glass are light in dark appearance, and macOS draws its glass nearly white over a white page: a
   comment's words read at 1.6:1 there. `GlassShade` covers the glass with one near-black, under the words, as
-  much as `ui.glassDark` says. At 0.8 words read at 7:1 or better and grey hints at 4.5:1 or better over a black page, a
-  white one, a page of bright text and a photo. The decision rail's placeholder is the one exception, at 4.2:1 over
-  a white page.
+  much as `ui.glassDark` says. At 0.85 words read at 7:1 or better and grey hints at 4.5:1 or better over a black page,
+  a white one, a page of bright text and a photo. The decision rail's placeholder has the least room: 4.5:1 over a white
+  page.
 - A new surface with words on glass takes the shade: `GlassShadeFill` in SwiftUI, `GlassShadeView` in AppKit, and
   `GlassShadeView.shade(popoverOf:)` or `PopoverShade` for a system popover. Never a number of its own.
 - The shade of a system popover goes in the view round its content, which AppKit clips to the popover's outline, so
