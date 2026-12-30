@@ -44,8 +44,7 @@ struct NoteCardGroups: Equatable {
 
     enum Action: Equatable {
         case watchTurn
-        /// One note's effect. `NoteCardGroups` answers a note's `.watchTurn` and `.lookAgain` as `.watchTurn` and `.look`,
-        /// and its `.sayDone` as `.sayDoneQuietly` unless it is the newest of the notes ended together without a result card.
+        /// One note's effect. `NoteCardGroups` answers a note's `.watchTurn` and `.lookAgain` as `.watchTurn` and `.look`.
         /// Its `.sayCutShort` is quiet unless it is the newest of the session's notes whose turn ended with it.
         case note(String, NoteCardWait.Effect)
         /// Capture the window once and compare each request's region, in send order.
@@ -147,29 +146,19 @@ struct NoteCardGroups: Equatable {
                 done += step(id, .lookedAgain(outcome), at: now)
             }
             if let maker { actions.append(.makeResultCard(for: [maker] + members.filter { $0 != maker })) }
-            actions += Self.sayingDoneOnce(done, quietlyAll: maker != nil)
+            actions += done
 
         case .cardFailed(let requests):
             let sequenced = requests.compactMap { id in entries[id].map { (id, $0.sequence) } }
             for (id, _) in sequenced.sorted(by: { $0.1 < $1.1 }) { actions += step(id, .cardFailed, at: now) }
-            actions = Self.sayingDoneOnce(actions, quietlyAll: false)
         }
         // A wait can end by its time limits, with no input of its own, so every input lets the finished ones go.
         entries = entries.filter { !$0.value.wait.isFinished(at: now) }
         return actions
     }
 
-    /// Only the newest note, the last in `actions`, says Done aloud: a loud Done brings a card that is
-    /// off screen back as a lone thumbnail, and one per note is the flood the grouping removes.
-    private static func sayingDoneOnce(_ actions: [Action], quietlyAll: Bool) -> [Action] {
-        let newest = actions.lastIndex { if case .note(_, .sayDone) = $0 { return true } else { return false } }
-        return actions.enumerated().map { index, action in
-            guard case .note(let id, .sayDone) = action, quietlyAll || index != newest else { return action }
-            return .note(id, .sayDoneQuietly)
-        }
-    }
-
-    /// Only a session's newest note says aloud that the turn was cut short, as only one says Done.
+    /// Only a session's newest note says aloud that the turn was cut short: each one aloud brings back a card that is
+    /// off screen.
     private func sayingCutShortOnce(_ actions: [Action]) -> [Action] {
         var newest: [String: Int] = [:]
         for (index, action) in actions.enumerated() {

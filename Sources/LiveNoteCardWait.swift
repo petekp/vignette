@@ -70,11 +70,8 @@ struct NoteCardWait: Equatable {
         case sayAwaitingPerson
         /// The session went on, or the wait ended, so the note card no longer says it waits on the person.
         case clearAwaitingPerson
-        /// The note card says the session is done, while its file is there.
+        /// The note card says the session is done, while it is on the screen. One that has left stays off.
         case sayDone
-        /// `sayDone` without bringing the card up if it is off screen. `NoteCardGroups` answers a note's
-        /// `.sayDone` as this when a newer note of its group says Done or a result card comes up.
-        case sayDoneQuietly
         /// The note card says how the session's turn was cut short. `quietly`: without bringing the card
         /// up, as `NoteCardGroups` answers it for all but the session's newest note that ended with it.
         case sayCutShort(CutShort, quietly: Bool)

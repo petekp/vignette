@@ -16,7 +16,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - Only a turn that ended normally folds the pins back: the light spreads until the whole pin glows, and they go into the tip, as Fold back does in
   the Annotation Studio. They fold on the card that reports the result, the result card or the note's own. One card that
   answers several notes folds the pins of the first whose own card was not deleted, and the others' go. A card that
-  left the corner without being deleted still owes its pins, and the card that reports brings them.
+  left the corner without being deleted still owes its pins, and the card that reports brings them. When the turn ends with no
+  result card, no card comes, and the pins of one that left the corner go (`dropSentPins`).
 - A turn that failed, was stopped or was lost sight of puts the light out. The pins stay, and leave with the card
   however it goes (`StackModel.dropEndedPins`). A card that had left the corner and comes back to say so has them,
   unlit from its first frame (`endSentPins`). A reply that was cleared before it had a card puts the light out too

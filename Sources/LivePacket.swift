@@ -68,6 +68,8 @@ struct LivePacket: @unchecked Sendable {
     let shownRegions: [CGRect]?
     /// Pins on a floating panel or an alert, which a picture of the screen leaves out.
     var onPanels: Set<Mark.ID> = []
+    /// The bundle id of the app whose one window this is.
+    var appBundleID: String?
 
     /// Where an answer's mark points, in global top-left points, or nil when it is not found or points
     /// at a part of the screen the picture left out, which the model saw only as wallpaper.
@@ -77,25 +79,6 @@ struct LivePacket: @unchecked Sendable {
     }
 
     var scale: CGFloat { CGFloat(capture.width) / frame.width }
-
-    /// A window in a picture of an area: its app, its title and its frame in global top-left points.
-    struct Shown {
-        let app: String?
-        let title: String?
-        let frame: CGRect
-    }
-
-    /// One window captured alone, with its pins drawn in, sized for the reader. `ink` is the ink asked about on it; on the screen, `covered` is under a
-    /// window in front and `outside` is past the area's picture.
-    struct Alone {
-        let window: CGWindowID
-        let app: String?
-        let title: String?
-        let picture: Data
-        let ink: [Mark.ID]
-        let covered: [Mark.ID]
-        let outside: [Mark.ID]
-    }
 
     enum Subject: Equatable {
         case window(CGWindowID?)
@@ -155,13 +138,14 @@ struct LivePacket: @unchecked Sendable {
         var asSeen: SCContentFilter?
         var shownRegions: [CGRect]?
         var onPanels: Set<Mark.ID> = []
-        var app: String?, title: String?, pid: pid_t?
+        var app: String?, title: String?, pid: pid_t?, appBundleID: String?
         if let target, let window = content.windows.first(where: { $0.windowID == target.id }) {
             filter = SCContentFilter(desktopIndependentWindow: window)
             frame = window.frame
             app = window.owningApplication?.applicationName
             title = window.title
             pid = window.owningApplication?.processID
+            appBundleID = window.owningApplication?.bundleIdentifier
         } else if let display = area.flatMap({ area in content.displays.first { $0.frame.intersects(area.rect) } })
                     ?? content.displays.first(where: { $0.frame.contains(point) }) ?? content.displays.first {
             let own = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
@@ -234,7 +218,7 @@ struct LivePacket: @unchecked Sendable {
         return LivePacket(frame: frame, windowID: target?.id, app: app, title: title, location: page.page?.location, page: page.page?.area,
                           lines: assembled.lines, picture: assembled.picture, detail: assembled.detail,
                           luminance: assembled.luminance, capture: capture, windows: shown, alone: alone, subject: subject,
-                          shownRegions: shownRegions, onPanels: onPanels)
+                          shownRegions: shownRegions, onPanels: onPanels, appBundleID: appBundleID)
     }
 
     @MainActor

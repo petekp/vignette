@@ -46,7 +46,7 @@ new message matches the ones already there. Change a message here and in the cod
 | Not sent | Not sent | One of the reasons below |
 | A reply that could not be shown | Reply not shown | You can ask *agent* to send it again. / Vignette couldn't save the reply. The log has details. |
 | A live ink note whose session waits on the person: a permission prompt or a question in Claude Code, or a question in Codex | Waiting for you | *session* is asking you something in its terminal. / *session* is asking you something in Codex. Button: Show session |
-| A live ink note whose session finished with nothing to show as a result card, or whose window changed while the person was using it | Done in *session* | |
+| A live ink note whose session finished with nothing to show as a result card, or whose window changed while the person was using it, while its card is on the screen | Done in *session* | |
 | A live ink note whose session's turn was ended by an error | Didn't finish | *session* ran into an error. Button: Show session |
 | A live ink note whose session's turn the person stopped in the session's own app | Stopped | *session* was stopped before it finished. Button: Show session |
 

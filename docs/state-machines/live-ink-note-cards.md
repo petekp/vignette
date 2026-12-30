@@ -8,7 +8,7 @@ Owner: `LiveNoteCards.swift`. Tests: none (the pure parts are tested under `Note
 
 Glue between `ScreenshotRequests` and `NoteCardGroups`. After a person sends a live-ink note to a session, it watches the session's turn, then draws the result: a look at the window again, a result card, "Done", or the session's own reply.
 
-**States**: `notes[request]` (`Note`: shot, destination, title, window, ink, `before`, `resultCard`), `waits` (`NoteCardGroups`), `timer` (0.5 s; started on `.watchTurn`, stops itself when nothing is watched), `readingTurns` (one read in flight), `hold` (`EventHold<Input>`), `windowUse` (`LiveNoteWindowUseWatch`, which follows the notes that have a `before`).
+**States**: `notes[request]` (`Note`: shot, destination, title, window, ink, `before`, `resultCard`), `waits` (`NoteCardGroups`), `timer` (0.5 s; started on `.watchTurn`, stops itself when nothing is watched), `readingTurns` (one read in flight), `hold` (`EventHold<Input>`), `windowUse` (`LiveNoteWindowUseWatch`, which follows the notes that have a `before`). A note on Herdr's window has no `before` (`LiveNoteCards.before`).
 
 **Events**: `Input`: `.event(NoteCardGroups.Input)`, `.looked(...)`, `.answer(record, answer, done)`. Callbacks from `ScreenshotRequests` (wired at `AppDelegate.swift`): `released` (only for a send that had a grace), `cancelled` (Don't send, or the request cleared while held), `delivered` (once the client answered), `presentLive` (a reply with a `LiveAnswer`; replies import one at a time and `done` must be called once or the import queue stalls).
 
@@ -132,7 +132,7 @@ Holds the waits of all sent notes and decides which note makes the result card w
 
 **States**: `held[request]` (in its grace, not yet a wait), `entries[request]` (a `NoteCardWait` plus session, window and sequence).
 
-**Events** (`Input`): `sent`, `held`, `released`, `cancelled`, `delivered`, `turns`, `looked`, `cardFailed`, `answer`. Each but `held` and `cancelled` is routed to the entry's `NoteCardWait`. `looked` resolves one maker (the first changed, unreplied, compared member whose window the person has not used since it went) and one `makeResultCard`. There is none when the look found the window in front (`inFront`: every member the card would have answered gets `windowInFront`), or when the person used the window since every changed member went (`used`: those members get `personUsedWindow`, and the rest `noCard`). Every `sayDone` is quiet but the newest's, and that one too when a card is made (`sayingDoneOnce`). Every `sayCutShort` is quiet but the one of each session's newest note (`sayingCutShortOnce`). Finished entries are pruned at the end of every `handle`.
+**Events** (`Input`): `sent`, `held`, `released`, `cancelled`, `delivered`, `turns`, `looked`, `cardFailed`, `answer`. Each but `held` and `cancelled` is routed to the entry's `NoteCardWait`. `looked` resolves one maker (the first changed, unreplied, compared member whose window the person has not used since it went) and one `makeResultCard`. There is none when the look found the window in front (`inFront`: every member the card would have answered gets `windowInFront`), or when the person used the window since every changed member went (`used`: those members get `personUsedWindow`, and the rest `noCard`). `sayDone` never brings a card back onto the screen. Every `sayCutShort` is quiet but the one of each session's newest note (`sayingCutShortOnce`). Finished entries are pruned at the end of every `handle`.
 
 **Invariants**
 

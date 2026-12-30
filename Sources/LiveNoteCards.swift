@@ -269,13 +269,12 @@ final class LiveNoteCards {
             Log.write("[live-ink] the session went on request=\(id)")
             cards.sentPins(id, wait: false)
             cards.wentOn(note.shot, request: id)
-        case .sayDone, .sayDoneQuietly:
-            let quietly = effect == .sayDoneQuietly
-            let isShown = FileManager.default.fileExists(atPath: note.shot.url.path) && (!quietly || cards.isSeen(note.shot))
-            if isShown { cards.foldSentPins([id], on: note.shot) } else { cards.dropSentPins(id) }
-            guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }
-            Log.write("[live-ink] done with no result card request=\(id)" + (quietly ? " quiet" : ""))
-            cards.finished(note.shot, request: id, in: note.destination, titled: note.title, quietly: quietly)
+        case .sayDone:
+            let hasFile = FileManager.default.fileExists(atPath: note.shot.url.path)
+            if hasFile, cards.isSeen(note.shot) { cards.foldSentPins([id], on: note.shot) } else { cards.dropSentPins(id) }
+            guard hasFile else { return }
+            Log.write("[live-ink] done with no result card request=\(id)")
+            cards.finished(note.shot, request: id, in: note.destination, titled: note.title)
         case .sayCutShort(let how, let quietly):
             cards.endSentPins(id) {
                 guard FileManager.default.fileExists(atPath: note.shot.url.path) else { return }

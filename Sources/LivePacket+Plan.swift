@@ -39,6 +39,25 @@ extension LivePacket {
         let frame: CGRect
     }
 
+    /// A window in a picture of an area: its app, its title and its frame in global top-left points.
+    struct Shown {
+        let app: String?
+        let title: String?
+        let frame: CGRect
+    }
+
+    /// One window captured alone, with its pins drawn in, sized for the reader. `ink` is the ink asked about on it; on the screen, `covered` is under a
+    /// window in front and `outside` is past the area's picture.
+    struct Alone {
+        let window: CGWindowID
+        let app: String?
+        let title: String?
+        let picture: Data
+        let ink: [Mark.ID]
+        let covered: [Mark.ID]
+        let outside: [Mark.ID]
+    }
+
     /// How far round ink on no window an area reaches, in points.
     static let screenInkMargin: CGFloat = 64
     /// The least width and height at which a window of the ink's own app covers it: smaller ones,

@@ -7,6 +7,9 @@ When a session's turn ends with no reply, Vignette looks at the window again (`L
 
 - **The before picture.** The note's own capture gives the part of the window round the pins: a
   point pin's tip or an area, with 64 pt round it, inside the web page when there is one (`LiveNoteCards.before`).
+- **Herdr's own window.** No before picture, so no look and no result card (`LiveNoteCards.before`, `HerdrFocus.bundleID`).
+  Its terminals change as any session works, so a change there says nothing of the ask. The turn's end is as below, for
+  a window that didn't change. An answer the session draws still comes, as for any window.
 - **The comparison.** At the turn's end it captures the window twice, half a second apart, and
   compares that same part of the window on a grid of 3 pt cells of colour. A cell counts when its
   red, green or blue moved more than 24 of 255 and did not move between the two later captures.
@@ -21,14 +24,14 @@ When a session's turn ends with no reply, Vignette looks at the window again (`L
 - **Changed, in a window in front.** No result card when the window is the frontmost window of
   the frontmost app, on the screen, as the change is measured: the person is using it and sees the
   change (`LiveNoteCards.isInFront`, `[live-ink] no result card: the window is in front`). The notes
-  the card would have answered say Done in *session*, as when nothing changed. An answer that comes
+  the card would have answered end as when nothing changed. An answer that comes
   after it, for as long as a turn may run, is drawn on a fresh capture of the window, as an answer
   during the turn is.
 - **Changed, in a window the person used.** No result card when the person pressed, scrolled or typed in
   the window between the send and the look, since the change may be their own
   (`[live-ink] no result card: the person used the window by=scroll`). Each note counts from its own
   send, and a note whose window was not used since still makes the card for the change under its own
-  pins. The notes that changed say Done, and an answer that comes later is drawn on a fresh capture, as
+  pins. The notes that changed end as when nothing changed, and an answer that comes later is drawn on a fresh capture, as
   for a window in front. `LiveNoteWindowUse` decides what counts, and `LiveNoteWindowUseWatch` listens,
   only while a note that can be compared waits for its turn.
   - A press or a scroll counts for the window under the pointer, not for its app. One on Vignette's own
@@ -39,8 +42,8 @@ When a session's turn ends with no reply, Vignette looks at the window again (`L
     no panel of another app, such as Spotlight, newly over it. So ⌘Tab out of the window does not count,
     and neither does typing there for less than about a second before leaving.
   - Input that another program posts counts too, since mouse utilities post the person's own scrolls again.
-- **Unchanged, or can't tell.** No result card. The note's card says Done in *session*
-  (`[live-ink] done with no result card`). A window that closed, was minimized, is on another Space or
+- **Unchanged, or can't tell.** No result card. A note's card that is still on the screen says Done in *session*, and one
+  that has left stays away (`[live-ink] done with no result card`). A window that closed, was minimized, is on another Space or
   changed size can't be told.
 - **Vignette stopped waiting.** Nothing more. The card already said Sent to.
 - **Known gaps.** The part compared stays at its place in the window, so content the session
