@@ -33,7 +33,7 @@ struct CardView: View, Equatable {
     /// The card itself is under the mouse. A slot whose image is in the transition layer is not:
     /// the flight is what the eye follows, so the hover state arrives with the card that lands.
     private var showsHover: Bool { hovered && inSlot }
-    private var showsCircle: Bool { state.offersSelection && inSlot && (hovered || state.inSelectionMode || focused) }
+    private var showsCircle: Bool { state.showsCircle && inSlot }
     private var notice: CardNotices.Notice? { state.notice }
     private var showsButtons: Bool { state.showsButtons }
     nonisolated static let buttonPad: CGFloat = 6
