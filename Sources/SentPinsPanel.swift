@@ -53,7 +53,16 @@ final class SentPinsPanel: NSPanel {
     func place(_ look: SentPinsLook, light: CommentPinLook.Light, own: [Int], markStyle: MarkStyle) -> [PinGel] {
         if own.count > 1 { pins.makeRoom() }
         pins.hold(light)
+        move(by: .zero)
         return pins.place(look.meeting(area), own: own, markStyle: markStyle, moving: true)
+    }
+
+    /// Moves all it draws from where it was placed.
+    func move(by: CGVector) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        pins.root.position = CGPoint(x: by.dx - area.minX, y: by.dy - area.minY)
+        CATransaction.commit()
     }
 
     func makeSpare() -> Bool { pins.makeSpare() }

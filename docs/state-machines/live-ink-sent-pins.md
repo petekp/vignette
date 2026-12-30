@@ -29,7 +29,7 @@ Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPi
 
 - A fold ends on time whether or not anything draws it. Checked by: `endFold`, a timer that asks no view.
 - The card holds its place only while `isFolding`, so pins cannot keep it up. Checked by: `leaveCorner` reads the clock.
-- A card's pins are drawn once, but for the refresh of a hand-over. Checked by: `landsAt` keeps the card's copy all but clear until the flight gives it the pins (`SentPinsTrip.isOnCard`).
+- A card's pins are drawn once, but for a hand-over. Checked by: `landsAt` keeps the card's copy all but clear until the flight gives it the pins (`SentPinsTrip.isOnCard`), and `CopyCrossing` gives the two copies strengths that look like one.
 
 **Late and concurrent answers**
 
@@ -43,7 +43,7 @@ Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPi
 
 Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests: none.
 
-**States**: `ready`, `out`, `landed`, `back`, `fading(from:then:)`, `over`. Beside the phase, `released`: the send can no longer be taken back, `turnsBackOnceReady`: it was taken back before the pins could leave, `isOnCard`: the card draws the pins and the panels do not, and `sinceHandOver`: the refreshes since that changed, while both draw them.
+**States**: `ready`, `out`, `landed`, `back`, `fading(from:then:)`, `over`. Beside the phase, `released`: the send can no longer be taken back, `turnsBackOnceReady`: it was taken back before the pins could leave, `isOnCard`: the card draws the pins or is taking them over, and `crossing`: the step of the `CopyCrossing` while the card has a copy, nil when only the panels do.
 
 **Transitions**
 
@@ -52,9 +52,9 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 | `ready`, not taken back | the copies were shown, the light faded and the card has a place | `out` | the copies show, then the windows' pins go |
 | `ready`, not taken back | no place after `longestWait` | `landed` | the windows' pins fade |
 | `ready` | `takeOff` at motion 0 | `landed` | the windows' pins fade out as the card's fade in |
-| `out`, `isOnCard` false | the first pin is about to touch the card, every other has reached it, and the card's window has room for them | `out`, `isOnCard` true | the card draws the pins, and a refresh later the panels stop |
+| `out`, `isOnCard` false | the first pin is about to touch the card, every other has reached it, and the card's window has room for them | `out`, `isOnCard` true | the two copies cross, a step a refresh, and then the panels stop |
 | `out` | motion set to 0 | `fading`, then `landed` | — |
-| `out` | the flight is over and the card is there | `landed` | the card's pins show, then the copies go |
+| `out` | the flight is over and the copies have crossed | `landed` | the card's pins show at rest |
 | `out` | the card has no place, shows its controls near the end, or is not drawn after `longestUndrawn` | `fading`, then `landed` | — |
 | `ready`, the copies not shown yet or the light still fading | `turnBack` | `ready` | `turnsBackOnceReady`: `turnBack` runs again once both are done |
 | `ready`, `out`, `landed`, `fading` | `turnBack` | `back` | the panels draw the pins, and a refresh later the card stops; `LiveInk.putBack`, held back on the windows |
@@ -65,7 +65,7 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 
 **Invariants**
 
-- Every frame shows each pin. Meant by `overlap` in `giveToCard` and `turnBack`, and by the order of the two commits in `leaveWindows`, `land` and `flyBack`; only a film can check it.
+- Every frame shows each pin. Meant by `CopyCrossing` on the way to the card, by the card's copy staying a refresh longer in `turnBack`, and by the order of the two commits in `leaveWindows`, `land` and `flyBack`; only a film can check it.
 - Once `isOnCard`, the pins and the card move as one. Checked by: they are layers of one window, in the card's own view.
 - The flight's light is lit only while the pins' phase is `working` and they are on their way out. Checked by: `SentPinsTrip.light` asks `sentPinsAreLit` on each refresh.
 - Until `over`, the trip can be turned back. Checked by: `release` ends it only from `landed`.

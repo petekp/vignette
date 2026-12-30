@@ -72,12 +72,14 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   but clear, one more pin each refresh, since a gel's first drawing is the dear one. They also make two of the pictures the
   flight needs each refresh, or many pins would make the last of them in the air. The pictures of the pin on the card have room for the
   pins that melt into it from the start (`SentPinsLayer.makeRoom`).
-- A pin is never missing for a frame. In each hand-over the new copy shows first: from the window to the
-  panel, from the panel to the card, and back. Two windows' commits can reach the display a refresh apart in either order, so the panel and the
-  card both draw the pins for one refresh (`SentPinsTrip.overlap`). For that refresh the glass can look darker.
+- A pin is never missing for a frame, and never brightens for one. Two windows' commits can reach the display a refresh apart in either order, so the
+  panel's copy and the card's cross in small steps (`CopyCrossing`), with strengths that together look close to one copy. A step that shows late costs
+  about as much as any other. While they cross, the panel's copy follows the card after each commit (`keepPanelsWithCard`), since SwiftUI can move it after the step.
+- From the window to the panel and back, and from the card when the send is taken back, the new copy shows first at its whole strength and the
+  old one goes after it. Don't send can take the card away at once, so its copy has no time to cross.
 - Every gel that moves in one refresh is drawn in one GPU submission (`SentPinsClock`, `PinGel.draw`). The main
   thread waits for each submission, and five of them missed frames.
-- The card draws the landing itself, a moment before the first pin touches it (`SentPinsTrip.giveToCard`), so nothing can part the two
+- The card draws the landing itself, from just before the first pin touches it, so nothing can part the two
   however the card moves. Drawn on a panel, the pins trailed a moving card: the two windows commit apart. Several pins are given to the card once
   the last has reached it and the card's window has room for all of them (`SentPinsCornerView.hasRoom`), or its edge would cut one that is still joining.
 - Until then the pins fly to the card's corner as the screen draws it (`SentPinsTrip.Landing`), so a card that slides in, or that a newer one moves

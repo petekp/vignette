@@ -27,11 +27,8 @@ final class SentPinsTrip {
     /// How long after the flight the pins wait for a card that is not drawn.
     private static let longestUndrawn: CFTimeInterval = 1
     private static let fade: CFTimeInterval = 0.15
-    /// How long before the first pin touches the card the card begins to draw it, so the panels' copy is gone by then.
-    private static let cardLead: Double = 0.05
-    /// How many refreshes both draw the pins as one takes them over from the other. The display can show one window's commit a refresh
-    /// after another's that was made later.
-    private static let overlap = 1
+    /// How long before the first pin touches the card the card may begin to draw it, so the panels' copy is all but gone by then.
+    private static let cardLead: Double = 0.1
     /// How long the pins take to turn round in the air.
     private static let turn: CFTimeInterval = 0.15
 
@@ -47,19 +44,23 @@ final class SentPinsTrip {
     /// How far into the flight they are, at full motion, and how fast that goes: 1 on the way out and -1 on the way back.
     private var time: Double = 0
     private var rate: Double = 1
-    private var landing: Landing
+    private var landing: SentPinsCardPlace
     /// How much of the thinking light the pin on the card has: all of it while the session works, and none otherwise.
     private var lit: (value: CGFloat, velocity: CGFloat) = (0, 0)
     /// What the windows moved while the pins were away, eased out on the way back.
-    private var strays: [Follower] = []
+    private var strays: [SentPinsFollower] = []
     private var began: CFTimeInterval = CACurrentMediaTime()
     private var last: CFTimeInterval?
     private var drawn = 0
     private var released = false
-    /// The card draws the pin on it, in `out` and as they fade: a copy on a panel over the card would come apart from it as it moves.
+    /// The card draws the pins, or is taking them over, in `out` and as they fade: a copy on a panel over the card would come apart from
+    /// it as it moves.
     private var isOnCard = false
-    /// The refreshes since the card took the pins over or gave them back, up to `overlap`.
-    private var sinceHandOver = SentPinsTrip.overlap
+    /// The step of the `CopyCrossing` from the panels to the card, while the card has a copy. The panels take the pins back at once, as the card may
+    /// go, and the card's copy goes a refresh later: the display can show one window's commit a refresh after another's.
+    private var crossing: Int?
+    /// How strongly the copies show, but for the crossing.
+    private var strength = SentPinsPanel.allButClear { didSet { showPanels() } }
     /// The send was taken back while the pins were not ready to leave their windows.
     private var turnsBackOnceReady = false
 
@@ -71,7 +72,7 @@ final class SentPinsTrip {
         self.cards = cards
         self.over = over
         markStyle = Settings.shared.data.ui.markStyle
-        landing = Landing(cards.sentPinsTip(request) ?? sent[0].mark.livePin?.tip ?? .zero)
+        landing = SentPinsCardPlace(cards.sentPinsTip(request) ?? sent[0].mark.livePin?.tip ?? .zero)
         // The pins are kept clear of each other on the first refresh, not in Send's own turn, which shows the card.
         flight = SentPinsFlight(Self.pins(sent, tint: landingTint, style: markStyle.pin), landing: landing.place, landingTint: landingTint, style: markStyle.pin,
                                 in: Self.room(round: landing.place, card: nil), springs: SentPinsLanding(Settings.shared.data.ui))
@@ -125,10 +126,7 @@ final class SentPinsTrip {
         let passed = min(last.map { max(now - $0, 0) } ?? 0, 0.05)
         last = now
         drawn += 1
-        if sinceHandOver < Self.overlap {
-            sinceHandOver += 1
-            if sinceHandOver == Self.overlap, !isOnCard { SentPinsCornerView.drawing(request)?.showInFlightsPlace(false) }
-        }
+        if isOnCard { crossing = min((crossing ?? 0) + 1, CopyCrossing.steps) } else { hideOnCard() }
         let speed = motion > 0 ? passed / motion : .infinity
         light(for: passed)
         switch phase {
@@ -138,7 +136,7 @@ final class SentPinsTrip {
         case .fading(let from, let then):
             time = min(max(time + rate * speed, 0), flight.length)
             let left = 1 - (now - from) / max(Self.fade * Settings.shared.fadeScale, 0.001)
-            panels.forEach { $0.strength = Float(min(max(left, 0), 1)) }
+            strength = Float(min(max(left, 0), 1))
             if left <= 0 { SentPinsClock.shared.afterStep(then) }
         case .landed, .over: return []
         }
@@ -155,8 +153,32 @@ final class SentPinsTrip {
 
     private func place() -> [PinGel] {
         let (look, light) = moment()
-        let areInPanels = !isOnCard || sinceHandOver < Self.overlap
-        return (isOnCard ? placeOnCard(look, light) : []) + placeInPanels(areInPanels ? look : look.inTheAir, light)
+        showPanels()
+        guard isOnCard, let crossing else { return placeInPanels(look, light) }
+        let onCard = SentPinsCornerView.drawing(request)?.land(look, tip: flight.landing, light: light, strength: CopyCrossing(step: crossing).under) ?? []
+        return onCard + (crossing < CopyCrossing.steps ? placeInPanels(look, light) : [])
+    }
+
+    private func showPanels() {
+        let share = isOnCard ? CopyCrossing(step: crossing ?? 0).over : 1
+        panels.forEach { $0.strength = max(strength * share, SentPinsPanel.allButClear) }
+    }
+
+    /// SwiftUI can move the card at any time in a refresh after its step, and the card's copy with it. The panels' copy follows until they
+    /// have crossed.
+    private func keepPanelsWithCard() {
+        AfterCommit.atOnce { [weak self] in
+            guard let self, case .out = phase, let crossing, isOnCard, crossing < CopyCrossing.steps else { return }
+            keepPanelsWithCard()
+            guard let card = SentPinsCornerView.drawing(request)?.tipOnScreen else { return }
+            panels.forEach { $0.move(by: CGVector(dx: card.x - self.landing.card.x, dy: card.y - self.landing.card.y)) }
+        }
+    }
+
+    private func hideOnCard() {
+        guard crossing != nil else { return }
+        crossing = nil
+        SentPinsCornerView.drawing(request)?.showInFlightsPlace(false)
     }
 
     private func moment() -> (look: SentPinsLook, light: CommentPinLook.Light) {
@@ -174,14 +196,10 @@ final class SentPinsTrip {
         return panels.flatMap { $0.place(look, light: light, own: own, markStyle: markStyle) }
     }
 
-    private func placeOnCard(_ look: SentPinsLook, _ light: CommentPinLook.Light) -> [PinGel] {
-        SentPinsCornerView.drawing(request)?.land(look, tip: flight.landing, light: light) ?? []
-    }
-
     private func getReady(at now: CFTimeInterval) {
         sent = sent.map { liveInk.shown($0) ?? $0 }
         let tip = cards.sentPinsTip(request)
-        if let tip { landing = Landing(tip) }
+        if let tip { landing = SentPinsCardPlace(tip) }
         let pins = Self.pins(sent, tint: flight.landingTint, style: markStyle.pin), room = Self.room(round: landing.place, card: cards.sentPinsCardFrame(request))
         if pins != flight.pins || landing.place != flight.landing || room != flight.room {
             flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin, in: room,
@@ -210,7 +228,7 @@ final class SentPinsTrip {
 
     /// Two commits, the copies first, so a frame that falls between them shows the pins twice rather than not at all.
     private func leaveWindows() {
-        panels.forEach { $0.strength = 1 }
+        strength = 1
         CATransaction.flush()
         liveInk.sentPinsTookOff(ids)
         CATransaction.flush()
@@ -232,27 +250,28 @@ final class SentPinsTrip {
             if past > -Self.fade { fade { [self] in land() } }
             return
         }
-        if !isOnCard, landing.isOnCard, time >= flight.times.lands[0] - Self.cardLead { SentPinsClock.shared.afterStep { [self] in giveToCard() } }
+        if !isOnCard, landing.isOnCard, past >= 0 || cardHasRoom {
+            (isOnCard, crossing) = (true, 0)
+            keepPanelsWithCard()
+        }
         guard past >= 0 else { return }
-        if landing.isOnCard { SentPinsClock.shared.afterStep { [self] in land() } } else if past > Self.longestUndrawn { fade { [self] in land() } }
+        if crossing == CopyCrossing.steps {
+            SentPinsClock.shared.afterStep { [self] in land() }
+        } else if !isOnCard, past > Self.longestUndrawn {
+            fade { [self] in land() }
+        }
     }
 
-    /// The card draws the pins from here on, once the last of them has reached it and its window has room for them all.
-    private func giveToCard() {
-        guard case .out = phase, !isOnCard, let corner = SentPinsCornerView.drawing(request) else { return }
-        let (look, light) = moment()
-        guard corner.hasRoom(for: look) else { return }
-        isOnCard = true
-        sinceHandOver = 0
-        PinGel.draw(placeOnCard(look, light))
-        CATransaction.flush()
+    /// Whether the last of the pins has reached the card, the first is about to touch it, and the card's window has room for them all.
+    private var cardHasRoom: Bool {
+        guard time >= flight.times.lands[0] - Self.cardLead, let corner = SentPinsCornerView.drawing(request) else { return false }
+        return corner.hasRoom(for: moment().look)
     }
 
     /// The panels draw every pin again, where the card has them now.
     private func takeFromCard() {
         guard isOnCard else { return }
         isOnCard = false
-        sinceHandOver = 0
         PinGel.draw(place())
         CATransaction.flush()
     }
@@ -265,10 +284,10 @@ final class SentPinsTrip {
         SentPinsClock.shared.run(self, nil)
         SentPinsCornerView.drawing(request)?.showInFlightsPlace(true)
         CATransaction.flush()
-        panels.forEach { $0.strength = SentPinsPanel.allButClear }
+        (isOnCard, crossing) = (false, nil)
+        strength = SentPinsPanel.allButClear
         CATransaction.flush()
         cards.sentPinsLanded(request)
-        (isOnCard, sinceHandOver) = (false, Self.overlap)
         phase = .landed
         if released { end() }
     }
@@ -299,13 +318,13 @@ final class SentPinsTrip {
             guard let corner = SentPinsCornerView.drawing(request), let tip = corner.tipOnScreen else { return putBackAtOnce() }
             // The pointer on the card hides its pins, and the copies fade in as they leave.
             let areHidden = cards.sentPinsStandAside(request)
-            landing = Landing(tip)
+            landing = SentPinsCardPlace(tip)
             time = areHidden ? flight.allIn : flight.length
             rate = -1
             lit = (corner.lit, 0)
             PinGel.draw(place())
-            panels.forEach { $0.strength = areHidden ? 0 : 1 }
-            sinceHandOver = 0
+            strength = areHidden ? 0 : 1
+            crossing = CopyCrossing.steps
             CATransaction.flush()
         case .landed:
             return putBackAtOnce()
@@ -318,7 +337,7 @@ final class SentPinsTrip {
         guard !sent.isEmpty else { return fadeAway() }
         let pins = Self.pins(sent, tint: flight.landingTint, style: markStyle.pin)
         flight.pins = pins
-        strays = zip(left, flight.pins).map { Follower(CGPoint(x: $0.x - $1.square.minX, y: $0.y - $1.square.minY)) }
+        strays = zip(left, flight.pins).map { SentPinsFollower(CGPoint(x: $0.x - $1.square.minX, y: $0.y - $1.square.minY)) }
         drawn = 0
         phase = .back
         SentPinsClock.shared.run(self) { [weak self] in self?.step(at: $0) ?? [] }
@@ -333,7 +352,7 @@ final class SentPinsTrip {
         rate = max(rate - speed * 2 / Self.turn, -1)
         time = min(max(time + rate * speed, 0), flight.length)
         // They may have been fading out over their card when they were called back.
-        panels.forEach { $0.strength = min($0.strength + Float(passed / Self.fade), 1) }
+        strength = min(strength + Float(passed / Self.fade), 1)
         for (index, pin) in sent.enumerated() {
             guard let shown = liveInk.shown(pin) else { return fadeAway() }
             sent[index] = shown
@@ -370,45 +389,7 @@ final class SentPinsTrip {
             panel.close()
         }
         panels = []
-        if sinceHandOver < Self.overlap, !isOnCard { SentPinsCornerView.drawing(request)?.showInFlightsPlace(false) }
+        if !isOnCard { hideOnCard() }
         over(self)
-    }
-}
-
-/// Where the pins land: the card's corner as the screen draws it, so a card that moves carries them with it. While the card is
-/// not drawn it is the card's place at rest.
-private struct Landing {
-    private(set) var place: CGPoint
-    /// How far `place` is from the card, springing to nothing. It takes up the jump as the card is first drawn.
-    private var apart = Follower(.zero)
-    private var isDrawn = false
-
-    init(_ place: CGPoint) { self.place = place }
-
-    mutating func move(with drawn: CGPoint?, rest: CGPoint, for time: Double) {
-        let card = drawn ?? rest
-        if !isDrawn || drawn == nil { apart.place = CGPoint(x: place.x - card.x, y: place.y - card.y) }
-        isDrawn = drawn != nil
-        apart.follow(.zero, for: time)
-        place = CGPoint(x: card.x + apart.place.x, y: card.y + apart.place.y)
-    }
-
-    var isOnCard: Bool { isDrawn && hypot(apart.place.x, apart.place.y) <= SentPinsLanding.still }
-}
-
-/// A point that follows another that may move or jump, as a spring with no bounce does.
-private struct Follower {
-    var place: CGPoint
-    private var speed = CGVector.zero
-    private static let stiffness: CGFloat = 30
-
-    init(_ place: CGPoint) { self.place = place }
-
-    mutating func follow(_ target: CGPoint, for time: Double) {
-        let w = Self.stiffness, t = CGFloat(time), decay = exp(-w * t)
-        func step(_ x: CGFloat, _ v: CGFloat) -> (CGFloat, CGFloat) { ((x + (v + w * x) * t) * decay, (v - w * (v + w * x) * t) * decay) }
-        let (x, dx) = step(place.x - target.x, speed.dx), (y, dy) = step(place.y - target.y, speed.dy)
-        place = CGPoint(x: target.x + x, y: target.y + y)
-        speed = CGVector(dx: dx, dy: dy)
     }
 }

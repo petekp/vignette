@@ -84,13 +84,13 @@ final class SentPinsCornerView: NSView {
 
     /// Places the pins as they are at one moment of their landing, with their tip's place at rest at `tip`, and answers the gels left to
     /// draw. Drawn here, they are a part of the card, however it moves.
-    func land(_ look: SentPinsLook, tip: CGPoint, light: CommentPinLook.Light) -> [PinGel] {
+    func land(_ look: SentPinsLook, tip: CGPoint, light: CommentPinLook.Light, strength: Float) -> [PinGel] {
         guard let shown, let layers else { return [] }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         isLanding = true
-        layers.root.opacity = 1
+        layers.root.opacity = max(strength, Self.allButClear)
         layers.hold(light)
         return layers.place(look.onCard(movedBy: CGVector(dx: Self.tip.x - tip.x, dy: Self.tip.y - tip.y)), own: shown.pins.numbers, markStyle: shown.markStyle, moving: true)
     }
