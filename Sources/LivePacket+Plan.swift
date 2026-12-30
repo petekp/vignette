@@ -125,6 +125,16 @@ extension LivePacket {
         }.map(\.id))
     }
 
+    /// Of `windows`, the ones a picture of `window` alone shows over it: its own app's, above the menu bar's level, such as
+    /// a tooltip or an open menu. One as large as a screen is left out, as in `plan`, and so are all of Vignette's own.
+    static func idsOver(_ window: Listed, among windows: [Listed], screens: [CGRect], own: pid_t) -> [CGWindowID] {
+        guard window.pid != own else { return [] }
+        return windows.filter { other in
+            other.pid == window.pid && other.layer > menuBarLevel && other.frame.intersects(window.frame)
+                && !screens.contains { other.frame.contains($0) }
+        }.map(\.id)
+    }
+
     /// Of `ink`, all of it on no window, the marks on a floating panel or an alert, with no menu that is
     /// `shown` over it. A picture of the screen leaves the panel out and shows what is behind it. One as large as a screen tells nothing about
     /// where the ink is, as in `plan`.
