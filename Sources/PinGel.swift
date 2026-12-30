@@ -103,8 +103,8 @@ final class PinGel: CALayer, GelLayer {
             return false
         }
         // On a grid of `frameStep`, so a zoom or a drag changes the frame's size, and with it the size of a sheet
-        // the size of the gel, only now and then.
-        let step = Self.frameStep
+        // the size of the gel, only now and then. A pin's light is one piece, cut to what `within` shows of it.
+        let step = isLight ? 1 : Self.frameStep
         let minX = (reach.minX / step).rounded(.down) * step, minY = (reach.minY / step).rounded(.down) * step
         let frame = CGRect(x: minX, y: minY, width: ((reach.maxX - minX) / step).rounded(.up) * step,
                            height: ((reach.maxY - minY) / step).rounded(.up) * step)

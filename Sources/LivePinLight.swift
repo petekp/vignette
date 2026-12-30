@@ -135,18 +135,22 @@ final class LivePinLight {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
+        // The glass that melts into the pin reaches past the mask. Only what the mask shows is drawn.
+        let seen = shapes.first.map { pin in
+            let side = pin.rect.width * 1.5 + 2 * PinGel.margins.margin(at: pin.height)
+            return CGRect(x: pin.rect.midX - side / 2, y: pin.rect.midY - side / 2, width: side, height: side)
+        }
         return beams.filter { beam in
-            if let body = shapes.first?.rect {
-                let side = body.width * 1.5 + 2 * PinGel.margins.margin(at: shapes[0].height)
-                beam.mask.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-                beam.mask.position = CGPoint(x: body.midX, y: body.midY)
+            if let seen {
+                beam.mask.bounds = CGRect(origin: .zero, size: seen.size)
+                beam.mask.position = CGPoint(x: seen.midX, y: seen.midY)
             }
             let lit = shapes.map { shape in
                 var lit = shape
                 lit.light = PinGel.Shape.Light(glow: beam.glow, works: 1)
                 return lit
             }
-            return beam.gel.place(lit, within: nil, moving: moving)
+            return beam.gel.place(lit, within: seen, moving: moving)
         }.map(\.gel)
     }
 

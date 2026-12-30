@@ -20,6 +20,8 @@ final class SentPinsTrip {
 
     /// What a commit takes to reach the display, in refreshes, as `PinHandOff` counts them.
     private static let refreshes = 6
+    /// How many of the pictures its drawings need a panel makes in each refresh before the pins take off.
+    private static let sparesARefresh = 2
     /// The longest the pins wait for their card to come up.
     private static let longestWait: CFTimeInterval = 1
     /// How long after the flight the pins follow a card that still moves.
@@ -162,7 +164,10 @@ final class SentPinsTrip {
             flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin, in: room,
                                     springs: flight.springs)
         }
-        panels.forEach { _ = $0.makeSpare() }
+        // One a refresh is too few for many pins, and the light, the last to get its own, would make them in the air.
+        for panel in panels {
+            for _ in 0..<Self.sparesARefresh { _ = panel.makeSpare() }
+        }
         guard canLeaveWindows(at: now) else { return }
         if turnsBackOnceReady { return SentPinsClock.shared.afterStep { [self] in turnBack() } }
         guard tip != nil else {

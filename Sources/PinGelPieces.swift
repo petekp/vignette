@@ -155,10 +155,12 @@ final class PinGelPieces {
     private func pack(_ places: [CGRect], band: CGFloat?) -> (pieces: [Piece], stacked: CGSize, standing: CGSize)? {
         guard places.count <= mostLayers else { return nil }
         var heights = CGSize.zero, widths = CGSize.zero
+        // A drop in the air is taller at one step and wider at the next. Changing sheets makes new pictures each time.
+        let isLoneDrop = band == nil && places.count == 1
         let pieces = places.map { place in
             // An area's sides stand however short they are, so a drag never moves them to the other sheet. A
             // whole teardrop, whose sides can round to a px more or less, is always stacked.
-            let stands = place.width <= (band ?? 0) || place.height > place.width + 2
+            let stands = !isLoneDrop && (place.width <= (band ?? 0) || place.height > place.width + 2)
             if stands {
                 defer { widths = CGSize(width: widths.width + place.width + 2, height: max(widths.height, place.height + 2)) }
                 return Piece(place: place, onSheet: CGPoint(x: widths.width + 1, y: 1), stands: true)
@@ -168,52 +170,6 @@ final class PinGelPieces {
         }.sorted { !$0.stands && $1.stands }
         guard max(heights.height, widths.width) <= Self.longestSide else { return nil }
         return (pieces, heights, widths)
-    }
-
-    static func rect(_ sides: SIMD4<Float>) -> CGRect {
-        CGRect(x: CGFloat(sides.x), y: CGFloat(sides.y), width: CGFloat(max(sides.z - sides.x, 0)), height: CGFloat(max(sides.w - sides.y, 0)))
-    }
-
-    /// The pixels of `clip` that `boxes` light, as rects that never overlap: a rod's four bands, or a box's whole rect.
-    private static func places(_ boxes: [Box], within clip: CGRect) -> [CGRect] {
-        // Every pixel the light may touch: the outer sides rounded out, the hole's rounded in.
-        var lit = boxes.map { box in
-            (outer: rect(box.outer).integral, hole: rect(SIMD4(lowHalf: box.hole.lowHalf.rounded(.up), highHalf: box.hole.highHalf.rounded(.down))))
-        }
-        // An area's handles reach a little past the band along its edge. The band widens to take them in, as
-        // each would otherwise leave three slivers.
-        for (small, box) in zip(lit, boxes) where box.look.z <= 0 {
-            let centre = CGPoint(x: small.outer.midX, y: small.outer.midY)
-            for i in lit.indices where !lit[i].hole.isEmpty && lit[i].outer.contains(centre) && !lit[i].hole.contains(centre) {
-                lit[i].outer = lit[i].outer.union(small.outer)
-                lit[i].hole = narrowed(lit[i].hole, clearOf: small.outer)
-            }
-        }
-        return lit.reduce(into: []) { places, box in
-            let outer = box.outer.intersection(clip)
-            guard !outer.isEmpty else { return }
-            var new = subtract(box.hole, from: outer)
-            for place in places where place.intersects(outer) { new = new.flatMap { subtract(place, from: $0) } }
-            places += new
-        }
-    }
-
-    /// `hole` with the side `rect` crosses moved in until it no longer does.
-    private static func narrowed(_ hole: CGRect, clearOf rect: CGRect) -> CGRect {
-        guard hole.intersects(rect) else { return hole }
-        let minX = rect.minX <= hole.minX ? min(rect.maxX, hole.maxX) : hole.minX
-        let maxX = rect.maxX >= hole.maxX ? max(rect.minX, minX) : hole.maxX
-        return CGRect(x: minX, y: hole.minY, width: maxX - minX, height: hole.height)
-    }
-
-    /// `rect` without `hole`: the whole width above and below it, and what is left on either side.
-    private static func subtract(_ hole: CGRect, from rect: CGRect) -> [CGRect] {
-        let hole = hole.intersection(rect)
-        guard !hole.isEmpty else { return [rect] }
-        return [CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: hole.minY - rect.minY),
-                CGRect(x: rect.minX, y: hole.maxY, width: rect.width, height: rect.maxY - hole.maxY),
-                CGRect(x: rect.minX, y: hole.minY, width: hole.minX - rect.minX, height: hole.height),
-                CGRect(x: hole.maxX, y: hole.minY, width: rect.maxX - hole.maxX, height: hole.height)].filter { !$0.isEmpty }
     }
 
     /// Makes one picture of those the next drawings need, unless the sheets have them all. They are let go once it is

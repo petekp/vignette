@@ -108,5 +108,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   together took over 8.3 ms in 173 of 1,440 steps with 50 areas, 141 of them under 1.5 times, and in 13 with 99 points. At rest they
   took at most 7.4 ms for 50 areas at the 99th percentile, the case with the least room. One marker dragged among 20 took 2.4 ms at the median.
   A pin that waits is drawn three times, twice as the light that goes round it (`LivePinLight`,
-  `docs/live-ink-thinking-light.md`).
+  `docs/live-ink-thinking-light.md`). Those two draw only what their mask shows, however much glass melts into the pin.
+  A lone drop stays on the stacked sheet however it is stretched. When it moved between the sheets as it grew taller or wider,
+  twelve pins that landed with the light on made 74 pictures in the air. They make 4 now.
 

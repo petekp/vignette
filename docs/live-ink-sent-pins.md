@@ -65,7 +65,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - `SentPinsFlight.look(at:)` is the whole flight as a function of time. Don't send plays it backwards from where it is.
 - The flight is drawn on a clear panel over each screen that passes every press through (`SentPinsPanel`). Vignette's own captures leave it out.
 - The pins on the window wait for their thinking light to fade, and meanwhile the panels draw the flying copies all
-  but clear, one more pin each refresh, since a gel's first drawing is the dear one.
+  but clear, one more pin each refresh, since a gel's first drawing is the dear one. They also make two of the pictures the
+  flight needs each refresh, or many pins would make the last of them in the air.
 - A pin is never missing for a frame. Each hand-over is two commits, the new copy's first: from the window to the
   panel, from the panel to the card, and back.
 - Every gel that moves in one refresh is drawn in one GPU submission (`SentPinsClock`, `PinGel.draw`). The main
