@@ -205,7 +205,7 @@ final class LiveInk {
             checkResponder()
             LivePacket.warmUp()
             InkMarkLayer.warmUp(scale: NSScreen.main?.backingScaleFactor ?? 2)
-            NoteContent.makeReady()
+            NoteAhead.makeReady()
             chord = makeChord()
             let workspace = NSWorkspace.shared.notificationCenter
             observers = [
