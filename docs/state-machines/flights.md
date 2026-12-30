@@ -15,7 +15,7 @@ The layer holds a set of flights. `ThumbnailController` starts, re-aims, lifts a
 - `model.flights: [Flight]`. A flight is in the array or not.
 - `Flight.generation`, taken from `nextGeneration` in `start`. Never reused. `converge`'s resting result flight keeps generation 0.
 - `Flight.dropped: (() -> Void)?`. Set by `start`, cleared on arrival.
-- `Flight.path`, `previousPath`, `blend`: the bow of the path. `start` sets `blend = 0` when it re-aims a flight; the async block of `fly` animates it to 1.
+- `Flight.paths`, `shares`: the paths the flight has been on since it last rested, newest last, and how much of each one's bow is drawn. `start` adds a path with a share of 0 when it re-aims a flight; the async block of `fly` animates that share to 1 and the others to 0; the arrival drops the earlier paths.
 - `Flight.look`, `frame`, `opacity`, `caption`, `leavingAnnotator`.
 - `arrivedFlights: Set<UUID>`: the spring settled on its target.
 - `pendingLift: Set<UUID>`: a lift was asked before arrival.
@@ -42,7 +42,7 @@ Events and senders:
 |---|---|---|---|
 | absent | `fly` | flying | `start` appends the flight with a new `generation`; `showPanel`; the turn after the start's commit (`AfterCommit`) animates to the target |
 | absent | `converge` | resting result flight (opacity 0, generation 0) plus flying pieces | the result id is removed first; pieces fly with `arrived: land, dropped: land` |
-| flying, arrived | `fly` (same id) | flying (new generation) | new image and marks (old marks cleared if different), `path`/`previousPath`, `blend = 0`, `dropped` replaced (may become nil); `arrivedFlights` and `pendingLift` cleared. The old `covered`, `arrived` and `dropped` are never called |
+| flying, arrived | `fly` (same id) | flying (new generation) | new image and marks (old marks cleared if different), a path more in `paths` with a share of 0, `dropped` replaced (may become nil); `arrivedFlights` and `pendingLift` cleared. The old `covered`, `arrived` and `dropped` are never called |
 | any | second `fly` in the same turn as the first | second generation wins | the first hop sees a `generation` mismatch and returns |
 | flying | cover timer, `isCurrent` | flying | `covered()` |
 | flying | arrival timer, `isCurrent` | arrived | frame and look snapped without animation; inserted in `arrivedFlights`; `dropped = nil`; `arrived()`; then `end` if in `pendingLift` |

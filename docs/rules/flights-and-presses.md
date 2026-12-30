@@ -6,8 +6,9 @@
   `ui.flightArcMax` (the bow's cap in points), and `ui.flightDepth`; the motion scale multiplies the
   first and the third, so `motion: 0` and Reduce Motion give a straight line. The side of the bow
   belongs to the line rather than the direction of travel, so a flight that turns around mid-air
-  keeps bowing the same way; `TransitionLayer`'s `Bow` blends between a flight's old and new paths,
-  so a flight re-aimed in mid-air crosses from one bow to the other instead of stepping sideways.
+  keeps bowing the same way. A flight re-aimed in mid-air crosses from one bow to the other instead of
+  stepping sideways. `Bow` adds up the bow of every path the flight has been on, each by its share
+  (`BowShares`). The shares move on springs, so a flight aimed a third time while it still bends goes on from there.
   A flight also carries a `Look` (corner, shadow opacity, radius, y, the ring's inset, how dark it is and how far it leans, and whether
   the picture fills the frame as a card's does or spans its width as the editor's does) animated
   from `.annotator(ui)` to `.card(ui)`; `AnnotationController` reads the annotator window's frame

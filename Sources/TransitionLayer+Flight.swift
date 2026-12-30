@@ -19,12 +19,10 @@ extension TransitionLayer {
         /// Leaving the annotator, which still draws the title in `caption`: the flight shows it from
         /// `annotatorStoppedDrawing`.
         var leavingAnnotator = false
-        /// The path this flight is on, and the one it was on before it was aimed again.
-        var path = Path()
-        var previousPath = Path()
-        /// 0 the moment a flight is aimed down a new path, 1 once it has settled there. In between
-        /// the bow comes from both paths, so a retarget bends instead of stepping sideways.
-        var blend: CGFloat = 1
+        /// The path this flight is on, last, after those it was on since it last rested.
+        private(set) var paths = [Path()]
+        /// How much of each path's bow is drawn: all of it from the path the flight has settled on.
+        private(set) var shares = BowShares(values: [1])
         /// Shift pushes it down as it leaves with the column, on top of its path. Nil on any other flight.
         var push: CardPress?
         var generation = 0
@@ -32,12 +30,22 @@ extension TransitionLayer {
         /// was covering can take over. Aiming the flight again replaces it; arriving clears it.
         var dropped: (() -> Void)?
 
-        /// Aims the flight down `path`, which `fly` then animates `blend` along. The old path stays, except one
+        /// Aims the flight down `path`, whose bow is not drawn until `bendAcross`. The old paths stay, except one
         /// from earlier in the same turn, which was never drawn.
         mutating func turn(onto path: Path) {
-            if blend != 0 { previousPath = self.path }
-            self.path = path
-            blend = 0
+            if shares.values.last == 0 { paths.removeLast() } else { shares.values.append(0) }
+            paths.append(path)
+        }
+
+        /// Gives the last path all of the bow. Animated, each path's share goes on from what it is and at the speed it has.
+        mutating func bendAcross() {
+            shares.values = paths.indices.map { $0 == paths.count - 1 ? 1 : 0 }
+        }
+
+        /// The flight has arrived, so its earlier paths no longer count.
+        mutating func settleOnPath() {
+            paths = paths.suffix(1)
+            bendAcross()
         }
     }
 

@@ -22,7 +22,7 @@ struct FlightsView: View {
             ForEach(model.flights) { f in
                 FlightPicture(flight: f, ui: ui, aspect: f.aspect)
                     .rotationEffect(.degrees(f.look.tilt))
-                    .modifier(Bow(center: CGPoint(x: f.frame.midX, y: f.frame.midY), path: f.path, previous: f.previousPath, blend: f.blend))
+                    .modifier(Bow(center: CGPoint(x: f.frame.midX, y: f.frame.midY), paths: f.paths, shares: f.shares))
                     .opacity(f.opacity)
                     .squeezedPlace(f.push ?? model.still)
                     .position(x: f.frame.midX, y: f.frame.midY)

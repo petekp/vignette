@@ -195,7 +195,7 @@ final class TransitionLayer {
                 self.model.flights[i].look = lookTo
                 self.model.flights[i].aspect = aspect
                 self.model.flights[i].opacity = 1
-                self.model.flights[i].blend = 1
+                self.model.flights[i].bendAcross()
             }
             if self.model.flights[i].caption != nil { withAnimation(Anim.spring(fade)) { self.model.flights[i].caption?.opacity = 0 } }
             // Scheduled before the arrival, so a duration of 0 runs the two in this order.
@@ -212,7 +212,7 @@ final class TransitionLayer {
                     self.model.flights[i].frame = self.local(to)
                     self.model.flights[i].look = lookTo
                     self.model.flights[i].aspect = aspect
-                    self.model.flights[i].blend = 1
+                    self.model.flights[i].settleOnPath()
                 }
                 self.arrivedFlights.insert(id)
                 self.model.flights[i].dropped = nil
@@ -310,7 +310,7 @@ final class TransitionLayer {
         }
         model.flights.append(Flight(id: id, image: image, marks: marks, frame: local(from), look: look,
                                     aspect: look.aspect(of: image, in: from), caption: caption,
-                                    leavingAnnotator: leavingAnnotator, path: path, previousPath: path, push: push, generation: gen, dropped: dropped))
+                                    leavingAnnotator: leavingAnnotator, paths: [path], push: push, generation: gen, dropped: dropped))
         return gen
     }
 
