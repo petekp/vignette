@@ -24,11 +24,29 @@ When a session's turn ends with no reply, Vignette looks at the window again (`L
   the card would have answered say Done in *session*, as when nothing changed. An answer that comes
   after it, for as long as a turn may run, is drawn on a fresh capture of the window, as an answer
   during the turn is.
+- **Changed, in a window the person used.** No result card when the person pressed, scrolled or typed in
+  the window between the send and the look, since the change may be their own
+  (`[live-ink] no result card: the person used the window by=scroll`). Each note counts from its own
+  send, and a note whose window was not used since still makes the card for the change under its own
+  pins. The notes that changed say Done, and an answer that comes later is drawn on a fresh capture, as
+  for a window in front. `LiveNoteWindowUse` decides what counts, and `LiveNoteWindowUseWatch` listens,
+  only while a note that can be compared waits for its turn.
+  - A press or a scroll counts for the window under the pointer, not for its app. One on Vignette's own
+    panels does not count, and neither does a scroll that coasts after the fingers lift.
+  - Typing is counted, not heard, so it needs no permission: twice a second Vignette reads how many keys
+    have been pressed in any app and which window is in front. Presses count when that window was in front
+    for about a second before and after, with the keys not in Vignette, no ⌘, ⌃ or ⌥ held at the look, and
+    no panel of another app, such as Spotlight, newly over it. So ⌘Tab out of the window does not count,
+    and neither does typing there for less than about a second before leaving.
+  - Input that another program posts counts too, since mouse utilities post the person's own scrolls again.
 - **Unchanged, or can't tell.** No result card. The note's card says Done in *session*
   (`[live-ink] done with no result card`). A window that closed, was minimized, is on another Space or
   changed size can't be told.
 - **Vignette stopped waiting.** Nothing more. The card already said Sent to.
-- **One known gap.** The part compared stays at its place in the window. So content the session
-  moved away counts as a change there, and so does content the person scrolled.
+- **Known gaps.** The part compared stays at its place in the window, so content the session
+  moved away counts as a change there. A change the session makes in a window the person also used
+  gets no card. A window that changes by itself, as a terminal with a running command does, still gets
+  one. A press in a menu, a sheet or another window of the same app does not count, and neither does one
+  in a window of Vignette's own.
 - **The log.** `[live-ink] landed changed=` or `[live-ink] nothing changed under the ink` gives
   the outcome.

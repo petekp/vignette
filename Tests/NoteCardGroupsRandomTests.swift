@@ -30,7 +30,7 @@ final class NoteCardGroupsRandomTests: XCTestCase, NoteCardGroupsTesting {
             func run(_ input: NoteCardGroups.Input, changed: Set<String> = [], look: Int? = nil) {
                 var expected: (members: Set<String>, maker: String?)?
                 var skipped = Set<String>()
-                if case .looked(let group, let changed, let replied, let uncompared, let inFront) = input {
+                if case .looked(let group, let changed, let replied, let uncompared, let inFront, _) = input {
                     let members = sendOrder(group).filter { waits[$0]?.isLookingAgain == true && !replied.contains($0) && !uncompared.contains($0) }
                     expected = (Set(members), inFront ? nil : members.first { changed.contains($0) })
                     skipped = uncompared
