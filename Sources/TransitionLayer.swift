@@ -8,13 +8,6 @@ import SwiftUI
 /// That holds only while `ignoresMouseEvents` is never set: set to false, it takes clear pixels too.
 @MainActor
 final class TransitionLayer {
-    /// A rect that swallows every press for a while, whatever is under it.
-    struct SwallowRect: Identifiable {
-        let id = UUID()
-        let rect: NSRect       // on screen
-        let frame: CGRect      // top-left origin, in the layer's own coordinates
-    }
-
     @MainActor
     final class Model: ObservableObject {
         @Published var flights: [Flight] = []
@@ -25,6 +18,9 @@ final class TransitionLayer {
     /// A press on a flying card, and the drag and release that follow it, with the flight it began
     /// on: nil when it began beside a picture. `FlightPress` decides where it goes.
     var onPress: ((UUID?, FlightPress.Event) -> Void)?
+
+    /// The last flight has been taken off the layer.
+    var emptied: () -> Void = {}
 
     private let panel: NSPanel
     let model = Model()
@@ -340,6 +336,7 @@ final class TransitionLayer {
         pendingLift = pendingLift.filter { !leaves($0) }
         orderOutIfIdle()
         for handler in dropped { handler() }
+        if !hasFlights { emptied() }
     }
 
     /// Takes flights off the layer, and lets their marks go with every text still being drawn for them.

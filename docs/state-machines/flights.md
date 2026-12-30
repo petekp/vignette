@@ -87,6 +87,7 @@ Panel:
 |---|---|---|---|
 | hidden | `fly`, `converge`, `swallowPresses` | visible | `showPanel` sets the frame to `screen.frame` and calls `orderFrontRegardless` |
 | visible | `end`, `endAll`, rect expiry, `released`, `staysUp = false` | hidden if `!staysUp && flights.isEmpty && swallowRects.isEmpty && !pressDown` | otherwise stays up |
+| any | `end` or `endAll` leaves no flight | — | `emptied`, after the `dropped` handlers: `ThumbnailController.setPanelLevel` |
 | visible | `showPanel` for another screen | visible, frame moves to that screen | existing flights and swallow rects keep frames local to the earlier screen |
 
 Press:

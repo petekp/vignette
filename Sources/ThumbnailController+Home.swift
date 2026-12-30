@@ -12,14 +12,22 @@ extension ThumbnailController {
     /// The card in the annotator, unless it was deleted or leaves with the panel once the editor has parked.
     private var comingHome: Card? { run.returnsCard ? annotating : nil }
 
-    /// Lone thumbnails lie under the annotator, and the stack over it.
+    /// The stack lies over the annotator, and lone thumbnails under it. They go down as its window comes up behind the
+    /// flight that covers it, and back up once no picture is open or in the air, so none changes sides with one.
     func setPanelLevel() {
-        let level = keys.isStack ? NSWindow.Level.statusBar : ThumbnailPanel.thumbnailsLevel
-        guard keys.presentation.mode != .hidden, panel.level != level else { return }
+        guard keys.presentation.mode != .hidden else { return }
+        let pictureIsOut = annotatorIsUp || flights.hasFlights
+        // Cards already on screen stay where they are under a flight with no window behind it.
+        let staysPut = !annotatorIsUp && panel.isVisible
+        let level: NSWindow.Level
+        if keys.isStack || !pictureIsOut { level = .statusBar }
+        else if staysPut { return }
+        else { level = ThumbnailPanel.underAnnotator }
+        guard panel.level != level else { return }
         panel.level = level
         guard panel.isVisible else { return }
-        flights.orderBelow(panel)
-        peels.ready(over: panel, on: screen)
+        if level == .statusBar { flights.orderBelow(panel) }
+        peels.followLevel(of: panel)
     }
 
     // MARK: Slots

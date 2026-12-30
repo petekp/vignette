@@ -79,6 +79,7 @@ Phases, derived:
 | `current != nil` | `abandon` | Removing | `zoom.reduce(.close)`, `current = nil`, `park()`, `hideWindows()` |
 | `current != nil` and `opened == opening` | `renamed` | — | re-keys `current` |
 | Hiding | `renamed` | — (ignored; `opened` keeps the old key, so the flight home loses the title, `takeTitle(of:)`) | — |
+| Removing | `removal` ends | Closed | window ordered out, `editor.clear()`, `onWindowGone`, which clears `ThumbnailController.annotatorIsUp` |
 | any | `landed` | — | `run(.landed)` on the zoom, `editor.openFirstPin()`, sets the shadow, `revealTitle(.landed)`; not guarded by opening or `current` |
 
 **Invariants**

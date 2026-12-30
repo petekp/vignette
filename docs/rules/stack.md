@@ -14,9 +14,10 @@
   its `ALLOWED` list.
 - A card in the stack and the same card in flight have to cast the same shadow.
   The flight's shadow is cast by the clipped image, before the ring.
-- Lone thumbnails lie under the annotator and the stack lies over it (`ThumbnailController.setPanelLevel`). The
-  thumbnails keep that level with no picture open too, so none changes sides as one opens. A press where the picture
-  covers a thumbnail is the annotator's.
+- Lone thumbnails lie under the annotator and the stack lies over it (`ThumbnailController.setPanelLevel`). With no
+  picture out, thumbnails lie over notification banners, as the stack does. They go down as the annotator's window comes
+  up behind the flight that covers it (`annotatorIsUp`), and back up once that window and the last flight are gone, so
+  none changes sides with a picture. A press where the picture covers a thumbnail is the annotator's.
 - A thumbnail that opens in the annotator gives up its slot to the next one (`moveToTop`), and comes home to the second
   (`moveBehindFront`). Left and Right in the editor keep to the order the cards came in (`StackModel.arrivals`).
 - A card dragged out of the stack hands over to its drag image, and the drag image to the pour at a

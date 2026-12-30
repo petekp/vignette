@@ -109,6 +109,16 @@ Decides when the panel is on screen, when cards slide out, and when a slide-out 
 | sliding out | `present` | the slide-out is reversed: the same cards turn around, and any other set replaces the column | `dismissGeneration` bumped, so the removal skips |
 | lone card in the editor | `takeOutOfPanel` | card removed; if the column is now empty, `visible = false` | `panel.orderOut`; mode stays `.thumbnails` |
 
+Level of the panel (`setPanelLevel`), unchanged while `mode == .hidden`. It runs after every corner event, when `annotatorIsUp` is set and when the last flight goes:
+
+| Corner | Picture | Level |
+|---|---|---|
+| the stack | any | `.statusBar` |
+| lone thumbnails | none out | `.statusBar` |
+| lone thumbnails | `annotatorIsUp` | `ThumbnailPanel.underAnnotator` |
+| lone thumbnails | only a flight, panel on screen | unchanged |
+| lone thumbnails | only a flight, panel not on screen | `ThumbnailPanel.underAnnotator` |
+
 **Invariants**
 
 - A slide-out's removal runs only if `dismissGeneration == gen && !visible`. Checked by: the guard in `slideOut`; `PeelStackTests.testAStackReopenedAsItsGapsCloseStandsWhereItBelongs`.

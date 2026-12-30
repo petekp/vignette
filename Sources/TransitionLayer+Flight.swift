@@ -49,6 +49,13 @@ extension TransitionLayer {
         }
     }
 
+    /// A rect that swallows every press for a while, whatever is under it.
+    struct SwallowRect: Identifiable {
+        let id = UUID()
+        let rect: NSRect       // on screen
+        let frame: CGRect      // top-left origin, in the layer's own coordinates
+    }
+
     /// A larger decode of the flight's picture, or its first one, arrived in mid-flight.
     func setImage(id: UUID, _ image: NSImage) {
         guard let i = model.flights.firstIndex(where: { $0.id == id }) else { return }
@@ -68,6 +75,9 @@ extension TransitionLayer {
     func isFlying(_ id: UUID) -> Bool {
         model.flights.contains { $0.id == id }
     }
+
+    /// Whether any picture is in the air or resting on its target.
+    var hasFlights: Bool { !model.flights.isEmpty }
 
     /// The cards that leave with the column, which Shift pushes with it.
     var pushed: Set<UUID> { Set(model.flights.filter { $0.push != nil }.map(\.id)) }

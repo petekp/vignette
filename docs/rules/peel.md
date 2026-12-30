@@ -8,7 +8,8 @@
 - The sheets lie over every card, control and flight of the stack. Their window has a level above the
   stack's (`PeelSurface`), because a click orders the stack to the front of its own level, which would
   hide a sheet already in the air. The annotator's toolbar shares that level over the stack and stays over the sheets.
-  The sheets of lone thumbnails go under the annotator with them.
+  The sheets of lone thumbnails go under the annotator with them, but never while one is in the air
+  (`PeelStage.followLevel`).
 - Only the picture waits. The file goes to the Trash, the focus moves and Undo is ready as the key is
   pressed. `StackModel.removeCards` takes the card out at once, and a `StackGap` holds its place.
   Actions, selection and the keys read `StackModel.cards`. What is drawn reads `StackModel.slots`:

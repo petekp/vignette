@@ -26,6 +26,7 @@ extension AppDelegate {
         }
         annotator.onRefit = { [weak self] frame in self?.thumbnail.annotatorRefitted(frame) }
         thumbnail.onAnnotatorShow = { [weak self] watches in self?.annotator.show(watchesClickOutside: watches) }
+        annotator.onWindowGone = { [weak self] in self?.thumbnail.annotatorIsUp = false }
         thumbnail.onAnnotatorLanded = { [weak self] in self?.annotator.landed() }
         thumbnail.onAnnotatorLifted = { [weak self] in self?.annotator.lifted() }
         thumbnail.annotatorBelow = { [weak self] in self?.annotator.spaceBelow ?? 0 }

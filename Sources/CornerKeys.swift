@@ -4,9 +4,9 @@ import AppKit
 /// Vignette, so the app you are working in keeps its menu bar and gets focus back when we close.
 @MainActor
 final class ThumbnailPanel: NSPanel {
-    /// Lone thumbnails', above the Dock (20) and under the annotator (`AnnotationWindow.level`), which lies over them
-    /// (`ThumbnailController.setPanelLevel`).
-    static let thumbnailsLevel = NSWindow.Level(rawValue: 21)
+    /// Lone thumbnails' while a picture is open: above the Dock (20) and under the annotator (`AnnotationWindow.level`).
+    /// Otherwise the panel is at `.statusBar`, over notification banners (`ThumbnailController.setPanelLevel`).
+    static let underAnnotator = NSWindow.Level(rawValue: 21)
     fileprivate(set) var acceptsKeys = false
     var onKey: ((NSEvent) -> Bool)?
     var onScroll: ((NSEvent) -> Void)?

@@ -20,6 +20,8 @@ final class ThumbnailController {
     var onAnnotatorLifted: (() -> Void)?
     /// The flight covers the annotator's frame; the window comes up behind it.
     var onAnnotatorShow: ((_ watchesClickOutside: Bool) -> Void)?
+    /// The annotator's window can be seen: from its `show` until it is off the screen, a few refreshes into the flight home.
+    var annotatorIsUp = false { didSet { setPanelLevel() } }
     /// The flight is exactly on the frame; the annotator draws the shadow itself from here on.
     var onAnnotatorLanded: (() -> Void)?
     /// A swap, return, or dismissal has started. The annotator parks its drawing, hides, then calls back.
@@ -125,6 +127,7 @@ final class ThumbnailController {
         keys.perform = { [weak self] effect in self?.perform(effect) }
         keys.changed = { [weak self] old, new in self?.presentationChanged(from: old, to: new) }
         flights.onPress = { [weak self] id, event in self?.flightPressed(id, event) }
+        flights.emptied = { [weak self] in self?.setPanelLevel() }
         panel.onScroll = { [weak self] event in self?.scroll(event) }
         model.scrolled = { [weak self] in self?.scrolled(towardOlder: $0) }
         model.onAction = { [weak self] action, cards in
@@ -859,6 +862,7 @@ final class ThumbnailController {
                 self?.onAnnotatorLifted?()
             })
         case .show:
+            annotatorIsUp = true
             onAnnotatorShow?(!keys.isStack)
             guard let card = sessionCard else { return }
             // A lone thumbnail alone in the corner leaves it. With other cards there it keeps an empty slot,
