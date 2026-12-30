@@ -32,7 +32,7 @@ final class ReplyPopover {
 
     /// The body, in global top-left points, or nil while it is not up or faded out.
     var globalFrame: CGRect? {
-        guard popover.isShown, !closing, hanging.alpha > 0.5, let window else { return nil }
+        guard popover.isShown, !closing, !hanging.isHidden, hanging.alpha > 0.5, let window else { return nil }
         return StateReport.flipped(window.convertToScreen(view.convert(view.bounds, to: nil)))
     }
 
@@ -174,10 +174,25 @@ final class ReplyPopover {
     }
 
     private func placeLight() {
-        guard let window, let edge = hanging.edge, let at = hanging.hungFrom else { return }
+        guard let window, let edge = hanging.side, let at = hanging.hungFrom else { return }
         let body = StateReport.flipped(window.convertToScreen(view.convert(view.bounds, to: nil)))
         let dark = view.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         view.light.place(view.bounds, start: RimLight.start(of: body, hungFrom: at, edge: edge), dark: dark)
+    }
+
+    /// Keeps it on the screen after its mark moved with a window (`HangingPopover.keepOnScreen`).
+    func keepOnScreen(clearOf obstacles: @escaping () -> [CGRect]) {
+        guard !closing else { return }
+        hanging.keepOnScreen(clearOf: obstacles)
+    }
+
+    /// Out of sight while a window of its mark's app lies over it (`HangingPopover.hide`), unless the person types in
+    /// the field under it.
+    func hide(under over: HangingPopover.Over, now: CFTimeInterval) {
+        guard !closing else { return }
+        let inUse = window?.childWindows?.contains(where: \.isKeyWindow) == true
+        guard hanging.hide(under: over, inUse: inUse, now: now) else { return }
+        NotificationCenter.default.post(name: .liveReplyChanged, object: nil)
     }
 
     func fade(to target: CGFloat, duration: CFTimeInterval) {
