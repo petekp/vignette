@@ -12,8 +12,12 @@ final class SentPinsLayer {
     private let outlines: PinGel, melted: PinGel
     private let counts = CALayer(), air = CALayer()
     private var flyers: [Int: Flyer] = [:]
-    /// The thinking light in the pin on the card, over its gel and under its number. A flight has none.
+    /// The thinking light in the pin on the card, over its gel and under its number.
     private(set) var light: LivePinLight?
+    /// Whether `hold` sets the light now, so the `place` that follows draws what is under it.
+    private var isHolding = false
+    /// Whether the light `hold` was given shows nothing yet, so its gel is not drawn at each step.
+    private var isHeldDark = false
     /// The gel of the pin on the card, as last placed.
     private var onCard: [PinGel.Shape] = []
     /// The same in the light the thinking light leaves it. Melted gel is lit as its first shape is.
@@ -55,13 +59,22 @@ final class SentPinsLayer {
         if let light { return light }
         let made = LivePinLight(scale: scale, host: host)
         made.beneathChanged = { [weak self] in
-            guard let self, melted.place(litOnCard, within: nil, moving: false) else { return }
+            guard let self, !isHolding, melted.place(litOnCard, within: nil, moving: false) else { return }
             PinGel.draw([melted])
         }
         root.insertSublayer(made.root, above: melted)
         _ = made.place(on: onCard, moving: false)
         light = made
         return made
+    }
+
+    /// Holds the light as `held` for the `place` that follows, at each step of a flight. The first makes its pictures, so it comes
+    /// while nothing moves.
+    func hold(_ held: CommentPinLook.Light) {
+        isHolding = true
+        lit().show(held)
+        isHolding = false
+        isHeldDark = held.brightness <= 0
     }
 
     func setScale(_ scale: CGFloat) {
@@ -112,7 +125,7 @@ final class SentPinsLayer {
             flyer.number.setAffineTransform(CGAffineTransform(scaleX: size, y: size))
             placed.append((flyer.gel, [pin.body]))
         }
-        let lit = light?.place(on: onCard, moving: moving) ?? []
+        let lit = isHeldDark ? [] : light?.place(on: onCard, moving: moving) ?? []
         return placed.filter { $0.0.place($0.1, within: nil, moving: moving) }.map(\.0) + lit
     }
 

@@ -109,7 +109,7 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   as a real card's does, and its light and fold are `LivePinLight` and `CommentFinish.foldBack`. Each
   is a function of the demo's time, so a film shows them as the demo plays them. The card's beats
   follow a real send in order: Return, the card slides in, the pin's thinking light fades on the
-  window, the copy takes off, lands, the answer changes the page, the turn ends, the pin folds, the
+  window, the copy takes off, the light starts in it as it touches the card, it settles, the answer changes the page, the turn ends, the pin folds, the
   card leaves. Some waits are shorter than a real send's (`InkDemoScript.storing`, `reading`,
   `turnEnds` and `cardStays`), and the card does not draw the pin on its own picture yet. The card is
   over the comment field, as a card's panel is over live ink's resting overlay, which the note's

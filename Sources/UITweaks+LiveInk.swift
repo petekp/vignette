@@ -19,6 +19,11 @@ extension UITweaks {
         var liveInkShowFade = 0.22       // a mark fading back in once its window is back or has grown over it
         var liveInkTextSize = 15.0       // an answer's note, in points of the screen
         var liveInkTextWidth = 320.0     // the widest an answer's note wraps at, in points
+        // How the first pin of a sent comment lands on its card (`SentPinsLanding`)
+        var sentPinPull = 14.0            // how fast the spring that lands it pulls, in radians a second
+        var sentPinBounce = 0.18          // 0 to 0.9: how far it goes past its place before it is still
+        var sentPinReach = 2.05           // how many times as fast its tip's spring pulls
+        var sentPinLightLead = 0.13       // seconds before its tip touches the card that the thinking light starts in it
         // The thinking light while an ask waits for its answer (`LiveMarksLayer.think`, `LivePinLight`, `RimLight`)
         var thinkingPinBrightness = 1.0   // 0 to 1: the light that goes round inside a pin
         var thinkingBrightness = 0.45     // 0 to 1: the band of light that runs along the ink

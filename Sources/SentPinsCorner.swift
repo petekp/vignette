@@ -45,6 +45,12 @@ final class SentPinsCornerView: NSView {
         return StateReport.flipped(window.convertToScreen(convert(CGRect(origin: Self.tip, size: .zero), to: nil))).origin
     }
 
+    /// The share of the thinking light the pins have now.
+    var lit: CGFloat {
+        let full = Settings.shared.data.ui.thinkingPinBrightness
+        return full > 0 ? (layers?.light?.shines ?? 0) / CGFloat(full) : 0
+    }
+
     /// Shows the pins, or hides them, in the frame their flight's copy goes or comes.
     func showInFlightsPlace(_ on: Bool) {
         CATransaction.begin()
@@ -99,7 +105,8 @@ final class SentPinsCornerView: NSView {
         }
         guard fold == nil else { return }
         PinGel.draw(layers.place(shown.landed.look(), own: shown.pins.numbers, markStyle: shown.markStyle, moving: false))
-        think(shown.pins.phase.isLit && shown.pins.landsAt == nil)
+        // Out of sight while the flight draws the pins, so it looks the same as the flight's when these take over.
+        think(shown.pins.phase.isLit)
     }
 
     // MARK: The thinking light

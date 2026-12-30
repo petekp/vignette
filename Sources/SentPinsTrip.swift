@@ -41,6 +41,8 @@ final class SentPinsTrip {
     private var time: Double = 0
     private var rate: Double = 1
     private var landing: Follower
+    /// How much of the thinking light the pin on the card has: all of it while the session works, and none otherwise.
+    private var lit: (value: CGFloat, velocity: CGFloat) = (0, 0)
     /// What the windows moved while the pins were away, eased out on the way back.
     private var strays: [Follower] = []
     private var began: CFTimeInterval = CACurrentMediaTime()
@@ -61,7 +63,7 @@ final class SentPinsTrip {
         landing = Follower(cards.sentPinsTip(request) ?? sent[0].mark.livePin?.tip ?? .zero)
         // The pins are kept clear of each other on the first refresh, not in Send's own turn, which shows the card.
         flight = SentPinsFlight(Self.pins(sent, tint: landingTint, style: markStyle.pin), landing: landing.place, landingTint: landingTint, style: markStyle.pin,
-                                in: Self.room(round: landing.place, card: nil))
+                                in: Self.room(round: landing.place, card: nil), springs: SentPinsLanding(Settings.shared.data.ui))
     }
 
     private static func room(round point: CGPoint, card: CGRect?) -> SentPinsMotion.Room {
@@ -100,7 +102,7 @@ final class SentPinsTrip {
     }
 
     /// Whether the display has shown each copy.
-    private var areDrawn: Bool { drawn > Self.refreshes + sent.count }
+    private var areDrawn: Bool { drawn > Self.refreshes + sent.count + 1 }
 
     /// Whether the copies can take the windows' pins' place: those lose their thinking light first, which the copies do not have.
     private func canLeaveWindows(at now: CFTimeInterval) -> Bool { areDrawn && now - began >= LiveMarksLayer.thinkingFade * motion }
@@ -113,6 +115,7 @@ final class SentPinsTrip {
         last = now
         drawn += 1
         let speed = motion > 0 ? passed / motion : .infinity
+        light(for: passed)
         switch phase {
         case .ready: getReady(at: now)
         case .out: flyOut(by: speed, passed: passed)
@@ -127,13 +130,27 @@ final class SentPinsTrip {
         return place()
     }
 
+    /// The light comes and goes as it does on the card. A send that was taken back has none.
+    private func light(for passed: Double) {
+        let isBack = if case .back = phase { true } else { false }, isReady = if case .ready = phase { true } else { false }
+        let wanted: CGFloat = !isBack && cards.sentPinsAreLit(request) ? 1 : 0
+        guard !isReady else { return lit = (wanted, 0) }
+        lit = Tween.spring(value: lit.value, velocity: lit.velocity, target: wanted, settling: LiveMarksLayer.thinkingFade * Settings.shared.fadeScale, dt: passed)
+    }
+
     private func place() -> [PinGel] {
         flight.landing = landing.place
         var look = flight.look(at: time)
         // The copies' first drawings are made one a refresh, while the pins on the windows still show.
-        if case .ready = phase { look.flyers = look.flyers.filter { $0.key < drawn } }
+        var isLightDrawn = true
+        if case .ready = phase {
+            look.flyers = look.flyers.filter { $0.key < drawn }
+            isLightDrawn = drawn > flight.pins.count
+        }
+        var light = LivePinLight.thinking(at: CACurrentMediaTime() - LiveMarksLayer.thinkingEpoch, still: false)
+        light.brightness *= look.light * lit.value
         let own = flight.pins.map(\.number)
-        return panels.flatMap { $0.place(look, own: own, markStyle: markStyle) }
+        return panels.flatMap { $0.place(look, light: isLightDrawn ? light : nil, own: own, markStyle: markStyle) }
     }
 
     private func getReady(at now: CFTimeInterval) {
@@ -142,7 +159,8 @@ final class SentPinsTrip {
         if let tip { landing = Follower(tip) }
         let pins = Self.pins(sent, tint: flight.landingTint, style: markStyle.pin), room = Self.room(round: landing.place, card: cards.sentPinsCardFrame(request))
         if pins != flight.pins || landing.place != flight.landing || room != flight.room {
-            flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin, in: room)
+            flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin, in: room,
+                                    springs: flight.springs)
         }
         panels.forEach { _ = $0.makeSpare() }
         guard canLeaveWindows(at: now) else { return }
@@ -183,7 +201,7 @@ final class SentPinsTrip {
             return
         }
         guard past >= 0 else { return }
-        let isThere = shown.map { hypot($0.x - landing.place.x, $0.y - landing.place.y) < 0.5 } ?? false
+        let isThere = shown.map { hypot($0.x - landing.place.x, $0.y - landing.place.y) <= SentPinsLanding.still } ?? false
         if isThere { SentPinsClock.shared.afterStep { [self] in land() } } else if past > Self.longestChase { fade { [self] in land() } }
     }
 
@@ -231,6 +249,7 @@ final class SentPinsTrip {
             landing = Follower(tip)
             time = areHidden ? flight.allIn : flight.length
             rate = -1
+            lit = (corner.lit, 0)
             PinGel.draw(place())
             panels.forEach { $0.strength = areHidden ? 0 : 1 }
             CATransaction.flush()

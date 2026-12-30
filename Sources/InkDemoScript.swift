@@ -68,7 +68,7 @@ enum InkDemoScript {
         let card: TimeInterval
         /// The pin's copy leaves the window for the card's corner, once the pin's thinking light has faded.
         let takeOff: TimeInterval
-        /// The pin is still on the card, and the thinking light starts there.
+        /// The pin is still on the card. Its thinking light started as it touched the card.
         let lands: TimeInterval
         /// The pointer leaves its spot for the rest.
         let leave: TimeInterval
@@ -132,9 +132,8 @@ enum InkDemoScript {
     static let finale: TimeInterval = held + dissolve + 0.5
     /// From Return until the request is stored and the card comes: the card's file and the window's picture are made.
     static let storing: TimeInterval = 0.1
-    /// How long a pin's flight to the card takes, until it is still there (`SentPinsFlight.length`). A real card's
-    /// thinking light starts then.
-    static let flying: TimeInterval = 0.92
+    /// How long a pin's flight to the card takes, until it is still there (`SentPinsFlight.length`).
+    static let flying: TimeInterval = 1
     /// From the pin landing on the card until the drawing starts to change, where a real send waits out its grace and
     /// the session reads the comment.
     static let reading: TimeInterval = 0.4

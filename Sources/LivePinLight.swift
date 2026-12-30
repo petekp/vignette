@@ -25,6 +25,8 @@ final class LivePinLight {
     var beneathChanged: (() -> Void)?
 
     var isOn: Bool { light != nil }
+    /// How bright the light that goes round is now.
+    var shines: CGFloat { CGFloat(root.opacity) }
 
     init(scale: CGFloat, host: NSView?) {
         beams = [Beam(glow: 0.35, from: 0, scale: scale), Beam(glow: 1, from: 0.35, scale: scale)]

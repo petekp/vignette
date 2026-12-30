@@ -87,6 +87,9 @@ extension ThumbnailController {
         model.sentPins[file] = hasCard ? model.sentPins[file] ?? pins : nil
     }
 
+    /// Whether the thinking light runs in a send's pins, or is to once they are on the card.
+    func sentPinsAreLit(_ request: String) -> Bool { sentPinsFile(request).flatMap { model.sentPins[$0]?.phase.isLit } ?? false }
+
     func dropSentPins(_ request: String) {
         if let file = sentPinsFile(request) { model.sentPins[file] = nil }
     }

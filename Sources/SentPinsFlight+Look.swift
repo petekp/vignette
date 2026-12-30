@@ -63,10 +63,6 @@ extension SentPinsFlight {
             by.dy += way.dy * side * (pushed - SentPinsMotion.reach * reaches)
             stretch += PinStretch(SentPinsMotion.reach * reaches - 0.9 * melt.swollen(time - touches + 0.01) * SentPinsMotion.give * share, along: way)
         }
-        if pins[0].square != .zero {
-            let hit = times.landingSpeed(along: paths[0]) * melt.pushed(time - times.lands[0]) / side
-            stretch += PinStretch(-1.1 * hit, along: paths[0].lands)
-        }
         return (Self.eased(by, from: 0, to: 0.3 * side), stretch)
     }
 
@@ -91,22 +87,22 @@ extension SentPinsFlight {
         guard let time else {
             let centre = CGPoint(x: landing.x + grown / 2, y: landing.y - grown / 2)
             return SentPinsLook(melted: [body(0, centre, radius: grown / 2, tinted: 1)],
-                                count: .init(number: count.number, centre: centre, opacity: count.opacity, size: count.size * size))
+                                count: .init(number: count.number, centre: centre, opacity: count.opacity, size: count.size * size), light: 1)
         }
-        let going = going(at: time, along: paths), left = left(0, at: time, along: paths[0]), p = paths[0].length > 0 ? 1 - left / paths[0].length : 1
+        let going = going(at: time, along: paths), left = left(0, at: time, along: paths[0]), p = paths[0].length > 0 ? min(1 - left / paths[0].length, 1) : 1
         let (by, stretch) = given(at: time, along: paths)
         // The pin on the card grows out of its tip.
         let centre = CGPoint(x: going[0].middle.x + (grown - side) / 2 + by.dx, y: going[0].middle.y - (grown - side) / 2 + by.dy)
         var host = body(0, centre, radius: grown / 2, tinted: p)
         if time > times.leaves[0] - times.gathers(0) {
-            // Once it is there its tip stays where it is on the card however the rest is moved.
-            let isThere = time >= times.lands[0], on = isThere ? end : going[0].middle
-            let corner = CGVector(dx: landing.x - centre.x + on.x - end.x, dy: landing.y - centre.y + on.y - end.y)
-            var (drop, tip) = drop(0, going[0], along: paths[0], at: time, radius: grown / 2, corner: corner)
+            // Its tip is on the card's corner however the others move the rest.
+            var (drop, tip) = drop(0, going[0], along: paths[0], at: time, radius: grown / 2,
+                                   reaching: reaching(centre, along: paths, at: time, radius: grown / 2))
             drop.stretch = (drop.stretch + stretch).eased(to: Self.longest)
             (host.drop, host.sharpRadius) = (drop, tip)
         }
-        var look = SentPinsLook(melted: [host], count: .init(number: count.number, centre: centre, opacity: count.opacity, size: count.size * size))
+        var look = SentPinsLook(melted: [host], count: .init(number: count.number, centre: centre, opacity: count.opacity, size: count.size * size),
+                                light: springs.light(time - times.lands[0] + springs.lightLead))
         look.outlined = 1 - Self.smooth(CGFloat(time / Self.outlineGoes))
         if look.outlined > 0 { look.outlines = pins.compactMap { pin in pin.area.map { .outline($0, width: style.gelOutline, corner: style.gelOutlineCorner, tint: pin.tint,
                                                                                                                 height: PinHeight.outline(style.elevation)) } } }

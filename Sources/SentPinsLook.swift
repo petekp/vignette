@@ -25,6 +25,8 @@ struct SentPinsLook: Equatable {
     /// The pin on the card, and then those that melt into it.
     var melted: [PinGel.Shape]
     var count: Count?
+    /// How bright the thinking light is in the pin on the card, 0 to 1.
+    var light: CGFloat = 0
     /// By their places in number order.
     var flyers: [Int: Flyer] = [:]
 

@@ -40,7 +40,15 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   flight of one (`SentPinsTimes`), 1.1 s at most.
 - A pin gathers before it leaves and stretches with its speed (`PinStretch`, which keeps its
   area). One that waits longer gathers for longer, so it never sits still and then jumps.
-- The first pin lands on the card's corner, and each later one joins it as a drop does, and gives it a push from its side. As it comes close the two
+- The first pin lands on two springs that take it over from its curve with the speed it has (`SentPinsLanding`). Its tip's spring is
+  the quicker one, so the tip swings ahead and touches the card's corner first. The body follows, goes a few points past its place and
+  comes back. Both are measured from the card, so a card that moves takes the landing with it. The take-over is at a fixed share of the flight,
+  the last moment from which the body stops without hurrying on. The springs are the tweak panel's "Landing on the card" rows
+  (`ui.sentPinPull`, `sentPinBounce`, `sentPinReach`).
+- The thinking light starts in the first pin just before its tip touches (`ui.sentPinLightLead`), on the same spring, and is
+  a part of the flight's look (`SentPinsLook.light`). The panel shows it only while the session works on the comment, so a send that failed, waits or was
+  taken back meanwhile stays unlit. The card's own copy runs its light out of sight from the start, so nothing changes in the frame it takes over.
+- Each later pin joins the first as a drop does, and gives it a push from its side. As it comes close the two
   surfaces reach for each other, a neck forms, it is drawn in, and the pin on the card swells and settles
   (`SentPinsMelt`). They are one lit surface: the shader blends their outlines (`melted` in `InkGelPieces.metal`).
 - Each pin reaches for the pin on the card alone, and two that meet there blend. Farther out they pass in front of each other.

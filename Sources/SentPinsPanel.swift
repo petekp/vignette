@@ -49,9 +49,11 @@ final class SentPinsPanel: NSPanel {
         }
     }
 
-    /// Places `look`, in global top-left points, and answers the gels left to draw.
-    func place(_ look: SentPinsLook, own: [Int], markStyle: MarkStyle) -> [PinGel] {
-        pins.place(look.meeting(area), own: own, markStyle: markStyle, moving: true)
+    /// Places `look`, in global top-left points, with `light` in the pin on the card, and answers the gels left to draw.
+    func place(_ look: SentPinsLook, light: CommentPinLook.Light?, own: [Int], markStyle: MarkStyle) -> [PinGel] {
+        let look = look.meeting(area), hasPinOnCard = !look.melted.isEmpty || pins.light != nil
+        if let light, hasPinOnCard { pins.hold(light) }
+        return pins.place(look, own: own, markStyle: markStyle, moving: true)
     }
 
     func makeSpare() -> Bool { pins.makeSpare() }
