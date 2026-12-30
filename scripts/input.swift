@@ -103,7 +103,8 @@ struct InputTool {
     static func key(_ code: UInt16, flags: CGEventFlags) {
         for down in [true, false] {
             let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
-            e?.flags = flags
+            // macOS takes the flags of the last key event as held, so a later click would carry them.
+            e?.flags = down ? flags : []
             post(e); pause(0.03)
         }
     }

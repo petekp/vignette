@@ -225,4 +225,21 @@ final class DrawingMessageTests: XCTestCase {
         XCTAssertEqual(drawings.messages, [])
         XCTAssertFalse(FileManager.default.fileExists(atPath: drawings.store.url(for: renamed.path).path))
     }
+
+    func testWhatIsSavedOfTheOpenScreenshotHasTheWordsTypedSinceItsFileWasWritten() throws {
+        let shot = try writeTestImage(width: 300, height: 200, space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)), in: dir) { _, _ in (0xe0, 0x31, 0x31) }
+        let pixels = try XCTUnwrap(PixelSize(imageAt: shot)), blank = Drawing(key: shot.path, pixels: pixels, pointScale: 2, marks: [])
+        drawings.keepMessage("make it", for: blank)
+        let editor = EditorView(pasteboard: NSPasteboard(name: NSPasteboard.Name("com.petepetrash.vignette.tests.\(UUID().uuidString)")))
+        editor.open(blank, image: nil, picture: CGRect(x: 0, y: 0, width: 300, height: 200), style: .standard, metrics: .standard, markStyle: .standard,
+                    message: "make it")
+        drawings.open = editor
+        editor.message(.messageChanged("make it blue", .typing))
+
+        let saved = try XCTUnwrap(drawings.saved(of: shot.screenshotKey, style: .standard))
+        XCTAssertEqual(saved.message, "make it blue")
+        drawings.remove([shot.screenshotKey])
+        drawings.write(saved.drawing, message: saved.message, history: saved.history, reason: "put back")
+        XCTAssertEqual(drawings.history(of: shot.screenshotKey, pixels: pixels, drawing: saved.drawing).undo.count, 1)
+    }
 }
