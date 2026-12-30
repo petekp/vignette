@@ -52,8 +52,10 @@ struct LivePacket: @unchecked Sendable {
     let detail: (png: Data, box: CGRect)?
     /// How light the screen is under the picture as the person sees it, coarsely, before the ink.
     let luminance: Luminance?
-    /// The capture without the ink, at the display's scale.
+    /// The capture without the ink, at the display's scale. One window's shows its app's tooltip and open menus over it.
     let capture: CGImage
+    /// The window without what is over it, when `capture` shows something there.
+    var bareWindow: CGImage?
     var textSignature: String { lines.map(\.text).joined(separator: "\n") }
 
     /// For a picture of an area of the screen, the windows that hold the ink asked about, front to
@@ -107,21 +109,22 @@ struct LivePacket: @unchecked Sendable {
     static let sentCharacters = 4_500
 
     /// The window under `point`, in global top-left points, captured and read, or the window `id`
-    /// names while it is on screen, whatever covers it. `ink` is every mark of the person's to draw
+    /// names while it is on screen, whatever covers it, with no tooltip or menu of its app's. `ink` is every mark of the person's to draw
     /// into the picture, in global top-left points at 1 px per pt.
     /// `glanced` is called with the window's `Glance` as soon as it is known, before the packet is.
     @MainActor
     static func build(at point: CGPoint, window id: CGWindowID? = nil, ink: [Mark], style: TextStyle,
                       markStyle: MarkStyle, glanced: (@Sendable (Glance) -> Void)? = nil) async throws -> LivePacket {
-        try await build(.window(id), at: point, ink: ink, style: style, markStyle: markStyle, glanced: glanced)
+        try await build(.window(id), at: point, ink: ink, style: style, markStyle: markStyle, showingOver: false, glanced: glanced)
     }
 
-    /// What `plan` says to capture, read. For one window, as `build(at:window:)`. For an area, that
+    /// What `plan` says to capture, read. For one window, as `build(at:window:)`, with its app's tooltip and open menus
+    /// over it unless `showingOver` is false (`idsOver`). For an area, that
     /// part of the display with only what the ink is on, then each window the plan sends alone;
     /// `inkWindows` says which window each of `ink` is on.
     @MainActor
     static func build(_ plan: Plan, at point: CGPoint, ink: [Mark], inkWindows: [Mark.ID: CGWindowID] = [:], style: TextStyle,
-                      markStyle: MarkStyle, glanced: (@Sendable (Glance) -> Void)? = nil) async throws -> LivePacket {
+                      markStyle: MarkStyle, showingOver: Bool = true, glanced: (@Sendable (Glance) -> Void)? = nil) async throws -> LivePacket {
         let started = Date()
         let content = try await shareableContent()
         var id: CGWindowID?
@@ -139,6 +142,7 @@ struct LivePacket: @unchecked Sendable {
         var shownRegions: [CGRect]?
         var onPanels: Set<Mark.ID> = []
         var app: String?, title: String?, pid: pid_t?, appBundleID: String?
+        var over: [SCWindow] = []
         if let target, let window = content.windows.first(where: { $0.windowID == target.id }) {
             filter = SCContentFilter(desktopIndependentWindow: window)
             frame = window.frame
@@ -146,6 +150,7 @@ struct LivePacket: @unchecked Sendable {
             title = window.title
             pid = window.owningApplication?.processID
             appBundleID = window.owningApplication?.bundleIdentifier
+            if showingOver { over = windows(over: window, in: content) }
         } else if let display = area.flatMap({ area in content.displays.first { $0.frame.intersects(area.rect) } })
                     ?? content.displays.first(where: { $0.frame.contains(point) }) ?? content.displays.first {
             let own = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
@@ -170,12 +175,21 @@ struct LivePacket: @unchecked Sendable {
             throw Failure(reason: "Vignette couldn't see the screen.", detail: "no window or display")
         }
         let capture: CGImage
+        var bareWindow: CGImage?
         // As the person sees it, for the brightness under the answer's marks. Never sent.
         var seen: CGImage?
         do {
-            let settings = configuration(frame, scale: scale(at: area == nil ? point : CGPoint(x: frame.midX, y: frame.midY)), source: source)
-            capture = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings)
+            let scale = scale(at: area == nil ? point : CGPoint(x: frame.midX, y: frame.midY))
+            let settings = configuration(frame, scale: scale, source: source)
+            let captures = over.isEmpty ? nil : Task { [over] in await Self.captures(of: over, scale: scale) }
+            let taken = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings)
             if let asSeen { seen = try await SCScreenshotManager.captureImage(contentFilter: asSeen, configuration: settings) }
+            if let captures = await captures?.value, let shown = await drawn(captures, over: taken, frame: frame) {
+                bareWindow = taken
+                capture = shown
+            } else {
+                capture = taken
+            }
         } catch {
             throw captureFailed(error)
         }
@@ -213,11 +227,12 @@ struct LivePacket: @unchecked Sendable {
         }
         let ms = { (date: Date) in Int(date.timeIntervalSince(started) * 1000) }
         Log.write("[live-ink] looked ms capture=\(ms(captured)) page=\(ms(page.at)) read=\(ms(assembled.at))"
+                  + (over.isEmpty ? "" : " over=\(over.count) shown=\(bareWindow != nil)")
                   + (area == nil ? "" : " alone=\(alone.count) done=\(ms(Date()))"))
         let subject: Subject = area == nil ? .window(target?.id) : .area(frame, alone: alone.map(\.window))
         return LivePacket(frame: frame, windowID: target?.id, app: app, title: title, location: page.page?.location, page: page.page?.area,
                           lines: assembled.lines, picture: assembled.picture, detail: assembled.detail,
-                          luminance: assembled.luminance, capture: capture, windows: shown, alone: alone, subject: subject,
+                          luminance: assembled.luminance, capture: capture, bareWindow: bareWindow, windows: shown, alone: alone, subject: subject,
                           shownRegions: shownRegions, onPanels: onPanels, appBundleID: appBundleID)
     }
 
@@ -241,55 +256,6 @@ struct LivePacket: @unchecked Sendable {
         }.value
         return Alone(window: plan.window, app: window.owningApplication?.applicationName, title: window.title, picture: picture,
                      ink: plan.ink, covered: plan.covered, outside: plan.outside)
-    }
-
-    /// The window `id` as it is now, alone, so none of Vignette's overlays are in it, with its frame in
-    /// global top-left points.
-    static func capture(window id: CGWindowID) async throws -> (image: CGImage, frame: CGRect) {
-        let content = try await shareableContent()
-        guard let window = content.windows.first(where: { $0.windowID == id }) else {
-            throw Failure(reason: "Vignette couldn't find the window.", detail: "no window \(id)")
-        }
-        let frame = window.frame
-        let configuration = configuration(frame, scale: scale(at: CGPoint(x: frame.midX, y: frame.midY)))
-        do {
-            return (try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window),
-                                                               configuration: configuration), frame)
-        } catch {
-            throw captureFailed(error)
-        }
-    }
-
-    private static func shareableContent() async throws -> SCShareableContent {
-        guard CGPreflightScreenCaptureAccess() else {
-            throw Failure(reason: "Live ink needs Screen Recording permission to see the screen.", detail: "screen-recording")
-        }
-        do {
-            return try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-        } catch {
-            throw Failure(reason: "Vignette couldn't see the screen.", detail: "shareable content: \(error.localizedDescription)")
-        }
-    }
-
-    /// The backing scale of the screen holding `point`, in global top-left points.
-    private static func scale(at point: CGPoint) -> CGFloat {
-        StateReport.screen(at: point)?.backingScaleFactor ?? 2
-    }
-
-    /// A capture of `frame`'s size at `scale` pixels a point, without the cursor or a window's shadow.
-    /// `source` is the part of a display to capture, in points from the display's top-left.
-    private static func configuration(_ frame: CGRect, scale: CGFloat, source: CGRect? = nil) -> SCStreamConfiguration {
-        let configuration = SCStreamConfiguration()
-        if let source { configuration.sourceRect = source }
-        configuration.width = max(1, Int((frame.width * scale).rounded()))
-        configuration.height = max(1, Int((frame.height * scale).rounded()))
-        configuration.showsCursor = false
-        configuration.ignoreShadowsSingleWindow = true
-        return configuration
-    }
-
-    private static func captureFailed(_ error: Error) -> Failure {
-        Failure(reason: "Vignette couldn't capture the window.", detail: "capture: \(error.localizedDescription)")
     }
 
     /// What `assemble` makes, and when it was done. Unchecked for the packet's reason: its lines'

@@ -357,6 +357,26 @@ final class EditorPinPopoverTests: XCTestCase {
         XCTAssertEqual(parked?.pins.first?.comments.map(\.text), ["First", "Whole reply"])
     }
 
+    func testADoublePressOnAPinLeavesTheKeysInItsCommentsField() throws {
+        let id = try openPin(comments: ["First"]).pin
+        view.handle(.composer(.close))
+        let body = try XCTUnwrap(view.core.pinPlacement.drops.first { $0.id == id }).square
+        let pointer = EditorCore.Pointer(location: CGPoint(x: body.midX, y: body.midY), modifiers: [], time: 0)
+        func press(clickCount: Int) {
+            window.makeKey()
+            view.handle(.pointerPressed(pointer, clickCount: clickCount))
+            view.handle(.pointerReleased(pointer))
+        }
+        press(clickCount: 1)
+        let popover = try XCTUnwrap(view.pinUI.composer)
+        try type("Ha", in: popover)
+        press(clickCount: 2)
+        XCTAssertTrue(view.pinUI.composer === popover)
+        XCTAssertTrue(popover.window.panel.isKeyWindow)
+        try type("lf", in: popover)
+        XCTAssertEqual(popover.field.words, "Half")
+    }
+
     func testAChosenPinOutOfViewComesIntoViewWithItsComment() throws {
         let popover = try openPin(comments: ["First"])
         view.pictureRect = panned

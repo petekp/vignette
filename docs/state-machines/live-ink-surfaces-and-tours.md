@@ -8,7 +8,7 @@ Owner: `LiveInk.swift` (`activeSurfaces`); `LiveInk+Screens.swift` (`closeEmpty`
 
 One overlay window per screen per Space holds the marks. `activeSurfaces` creates them lazily; `closeEmpty` removes those with no marks, unless they take presses, hold the note or still draw a pin on its way to its window (`isHandingOff`).
 
-**States**: `surfaces`, `inking`. Per overlay: `takesInk`, `keptAboveMenus`, `level` (`raise`, `LiveInkOverlay.swift`: `.screenSaver` while it takes presses or is kept above menus, else the resting level), `ignoresMouseEvents = !inking`, `notice`.
+**States**: `surfaces`, `inking`. Per overlay: `takesInk`, `keptAboveMenus`, `level` (`raise`, `LiveInkOverlay.swift`: `.screenSaver` while inking or kept above menus, else the resting level), `tapTakesPresses`, `ignoresMouseEvents` (off only while `takesInk` with no tap, `takeOrPassPointer`), `notice`.
 
 **Transitions**
 

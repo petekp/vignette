@@ -3,10 +3,7 @@ import AppKit
 extension LivePacket {
     /// The capture with `pins` drawn over it, at the capture's own size.
     static func draw(_ pins: [Mark], on capture: CGImage, frame: CGRect, style: TextStyle, markStyle: MarkStyle) -> CGImage? {
-        let space = capture.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let context = CGContext(data: nil, width: capture.width, height: capture.height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.draw(capture, in: CGRect(x: 0, y: 0, width: capture.width, height: capture.height))
+        guard let context = context(showing: capture) else { return nil }
         // From here on the units are the marks' own: global top-left points.
         let scale = CGFloat(capture.width) / frame.width
         context.translateBy(x: 0, y: CGFloat(capture.height))
@@ -14,6 +11,32 @@ extension LivePacket {
         context.translateBy(x: -frame.minX, y: -frame.minY)
         drawPins(pins, in: context, frame: frame, scale: scale, style: style, markStyle: markStyle)
         return context.makeImage()
+    }
+
+    /// `capture`, of the window at `frame`, with `windows`, front to back, drawn in where they stood over it. What reaches past
+    /// the window's edge is cut off. Nil with none to draw. The frames are in global top-left points.
+    static func draw(_ windows: [(image: CGImage, frame: CGRect)], over capture: CGImage, frame: CGRect) -> CGImage? {
+        guard !windows.isEmpty, let context = context(showing: capture) else { return nil }
+        let scale = CGFloat(capture.width) / frame.width
+        for (image, place) in windows.reversed() {
+            context.draw(image, in: CGRect(x: (place.minX - frame.minX) * scale, y: CGFloat(capture.height) - (place.maxY - frame.minY) * scale,
+                                           width: place.width * scale, height: place.height * scale))
+        }
+        return context.makeImage()
+    }
+
+    /// `draw(_:over:frame:)`, off the main thread.
+    static func drawn(_ windows: [(image: CGImage, frame: CGRect)], over capture: CGImage, frame: CGRect) async -> CGImage? {
+        await Task.detached(priority: .userInitiated) { draw(windows, over: capture, frame: frame) }.value
+    }
+
+    /// A bitmap of `capture`'s size with it drawn in.
+    private static func context(showing capture: CGImage) -> CGContext? {
+        let space = capture.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        let context = CGContext(data: nil, width: capture.width, height: capture.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(capture, in: CGRect(x: 0, y: 0, width: capture.width, height: capture.height))
+        return context
     }
 
     /// `note`, a text in global top-left points, as a drawing of `capture` holds it: in its pixels, with
