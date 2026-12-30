@@ -46,6 +46,8 @@ final class PeelStage: NSObject {
     private var coversMade = 0
     /// How far the column has been scrolled by hand.
     private var scrolled = 0.0
+    /// How far Shift has moved each card while a sheet was up or being made.
+    private var pushed: [UUID: Double] = [:]
     private var last: TimeInterval = 0
     private var rest: DispatchWorkItem?
     private var surround: PeelSurround { PeelSurround(ui) }
@@ -263,6 +265,13 @@ final class PeelStage: NSObject {
         play()
     }
 
+    func push(_ steps: [UUID: Double]) {
+        guard isBusy else { return pushed = [:] }
+        pushed.merge(steps, uniquingKeysWith: +)
+        sheets.push(steps)
+        play()
+    }
+
     /// The stack closes: pictures on their way back turn round. Answers their cards, whose slots stay empty.
     func turnAway() -> Set<UUID> {
         var turned = materials.returning
@@ -292,11 +301,16 @@ final class PeelStage: NSObject {
         guard let screen else {
             return DispatchQueue.main.async { [weak self] in self?.goWithout(Set(cards.map(\.card.id)), returns: returns) }
         }
-        let scrolledBefore = scrolled
+        let scrolledBefore = scrolled, pushedBefore = pushed
         materials.make(cards, returns: returns, ui: ui, screen: screen, chance: chance) { [weak self] ready, failed in
             guard let self else { return }
-            let step = SIMD2(0, scrolled - scrolledBefore)
-            if !ready.isEmpty { done(ready.map { ($0.moved(by: step), $1) }) }
+            let scroll = scrolled - scrolledBefore
+            if !ready.isEmpty {
+                done(ready.map { card, path in
+                    let push = (self.pushed[card.card.id] ?? 0) - (pushedBefore[card.card.id] ?? 0)
+                    return (card.moved(by: SIMD2(0, scroll + push)), path)
+                })
+            }
             if !failed.isEmpty { goWithout(failed, returns: returns) }
         }
     }
@@ -394,32 +408,9 @@ final class PeelStage: NSObject {
     /// Makes the layer reach everything the sheets will pass over.
     private func reach() {
         guard let surface else { return }
-        let from = now, drop = surround.shadowDrop
-        var area = CGRect.null
-        for sheet in sheets.sheets {
-            guard let material = materials[sheet.key] else { continue }
-            for sample in 0...Self.samples {
-                let shape: SheetShape, place: SIMD2<Double>
-                if sheet.phase == .covering {
-                    shape = sheet.run.path.shape(at: sheet.run.path.total * Double(sample) / Double(Self.samples))
-                    place = sheet.place.target
-                } else {
-                    let time = from + Self.reachSeconds * Double(sample) / Double(Self.samples)
-                    shape = sheet.run.shape(at: time)
-                    place = sheet.place.at(time)
-                }
-                area = area.union(PeelDrawing.shadowFrame(of: shape, mesh: material.mesh, place: place, scale: max(1, sheet.width.target.x), drop: drop))
-            }
-            let place = sheet.place.at(from)
-            area = area.union(CGRect(x: place.x - material.mesh.size.width / 2, y: place.y - material.mesh.size.height / 2,
-                                     width: material.mesh.size.width, height: material.mesh.size.height))
-        }
-        if !area.isNull { surface.cover(area.insetBy(dx: -Self.reachMargin, dy: -Self.reachMargin)) }
+        let area = sheets.reach(from: now, drop: surround.shadowDrop) { [materials] in materials[$0]?.mesh }
+        if !area.isNull { surface.cover(area) }
     }
-
-    private static let samples = 12
-    private static let reachSeconds = 0.8
-    private static let reachMargin: CGFloat = 24
 
     private func finish() {
         materials.removeAll()

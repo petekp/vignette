@@ -6,7 +6,6 @@ import AppKit
 final class ThumbnailPanel: NSPanel {
     fileprivate(set) var acceptsKeys = false
     var onKey: ((NSEvent) -> Bool)?
-    var onModifiers: ((NSEvent) -> Void)?
     var onScroll: ((NSEvent) -> Void)?
     /// The stack's Undo and Redo, which the Edit menu names while the panel has the keys, and
     /// VoiceOver hears after each.
@@ -41,11 +40,6 @@ final class ThumbnailPanel: NSPanel {
 
     override func keyDown(with event: NSEvent) {
         if onKey?(event) != true { super.keyDown(with: event) }
-    }
-
-    override func flagsChanged(with event: NSEvent) {
-        onModifiers?(event)
-        super.flagsChanged(with: event)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
