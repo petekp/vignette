@@ -124,6 +124,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         if !takingKeys, key !== content.window {
             content.window?.makeFirstResponder(nil)
             key?.makeKey()
+            hanging.coversLightGlass = NSApp.keyWindow !== content.window
         }
         // Shown again after AppKit closed it with its ink's window, it waits for a click or the chord.
         watchWindow(takingKeys: takingKeys && !opened && !standsAside)
@@ -257,8 +258,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         voice?.yield()
         content.field.isEditable = false
         content.field.isSelectable = false
+        hanging.coversLightGlass = true
         letGoOfKeys()
-        uncoverGlass()
         settledAt = CACurrentMediaTime() + settleDelay + Self.settleDuration * Settings.shared.motionScale
         guard settleDelay > 0 else { return settle() }
         DispatchQueue.main.asyncAfter(deadline: .now() + settleDelay) { [weak self] in
@@ -367,7 +368,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     }
 
     /// macOS swaps the glass for a darker one in one frame as the keys go.
-    func fadeGlass() {
+    private func fadeGlass() {
         guard revealed else { return }
         hanging.fadeLook(after: settleDelay, over: (sent ? Self.settleDuration : Self.focusFade) * Settings.shared.motionScale)
     }
