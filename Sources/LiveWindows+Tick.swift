@@ -266,12 +266,16 @@ extension LiveWindows {
         guard window.host == nil || window.isOverVeil else { return }
         let above = WindowList.ids(above: window.id)
         let mine = CGWindowID(window.overlay.windowNumber)
-        giveWay(window, above: above, now: now)
+        let listed = WindowList.describe(above + [window.id])
+        // A sheet that closed since this tick began. Every window is over it then.
+        guard listed.contains(where: { $0[kCGWindowNumber as String] as? CGWindowID == window.id && $0[kCGWindowIsOnscreen as String] as? Bool == true }) else { return }
+        let infos = listed.filter { $0[kCGWindowNumber as String] as? CGWindowID != window.id }
+        giveWay(window, above: above, infos: infos, now: now)
         if let lift = window.lift {
             // Vignette's own panels at the normal level, such as the answer's dismiss button, are not
             // another app's windows.
             let own = ProcessInfo.processInfo.processIdentifier
-            let others = WindowList.describe(above.filter { $0 != mine })
+            let others = infos.filter { $0[kCGWindowNumber as String] as? CGWindowID != mine }
             let covered = others.contains {
                 let owner = $0[kCGWindowOwnerPID as String] as? pid_t
                 return ($0[kCGWindowLayer as String] as? Int) == 0 && owner != window.pid && owner != own
@@ -289,20 +293,22 @@ extension LiveWindows {
                 sink(window)
             } else {
                 lower(window)
-                giveWay(window, above: WindowList.ids(above: window.id), now: now)
+                giveWay(window, now: now)
                 floatIfClear(window, now: now)
             }
             return
         }
         var inPlace = false
         if let index = above.lastIndex(of: mine) {
-            let between = Array(above[(index + 1)...])
-            inPlace = between.isEmpty || WindowList.describe(between).allSatisfy { ($0[kCGWindowOwnerPID as String] as? pid_t) == window.pid }
+            let between = Set(above[(index + 1)...])
+            inPlace = infos.allSatisfy {
+                ($0[kCGWindowNumber as String] as? CGWindowID).map(between.contains) != true || ($0[kCGWindowOwnerPID as String] as? pid_t) == window.pid
+            }
         }
         if !inPlace {
             window.overlay.order(.above, relativeTo: Int(window.id))
             window.reorders += 1
-            giveWay(window, above: WindowList.ids(above: window.id), now: now)
+            giveWay(window, now: now)
         }
         floatIfClear(window, now: now)
     }

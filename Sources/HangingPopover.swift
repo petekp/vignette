@@ -90,6 +90,11 @@ final class HangingPopover {
         let motion = animated ? Settings.shared.motionScale : 0
         if reshown {
             stopSlide()
+            if shownHost !== host, isHidden {
+                // What lay over it is over the window it has left. One over this window hides it again.
+                hiddenAt = nil
+                fadeWindow(to: alpha, over: Self.fadeIn * Settings.shared.fadeScale)
+            }
             showAgain()
         } else if motion > 0, moved || isSliding {
             slide(to: rect, duration: Self.slideDuration * motion)

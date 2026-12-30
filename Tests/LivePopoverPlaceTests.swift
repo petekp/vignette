@@ -72,5 +72,11 @@ final class LivePopoverPlaceTests: XCTestCase {
         popover.hide(under: sheet, inUse: false, now: 11)
         popover.hide(under: sheet, inUse: true, now: 11.1)
         XCTAssertFalse(popover.isHidden)
+
+        let other = NSView(frame: window.contentView?.bounds ?? .zero)
+        window.contentView?.addSubview(other)
+        popover.hide(under: sheet, inUse: false, now: 12)
+        popover.hang(from: other, at: at, place: PopoverPlace(at: at, edge: .right, body: .zero, foot: .zero), animated: false)
+        XCTAssertFalse(popover.isHidden, "it left the window under the sheet")
     }
 }

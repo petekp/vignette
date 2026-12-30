@@ -6,14 +6,15 @@ extension LiveWindows {
     /// Gives way to the sheets, lists and other windows `window`'s app has over it. macOS keeps a sheet, a child window and a
     /// popover in one order with their window, so the overlay lies over all of them or behind them all. So
     /// the marks are cut out where one lies, and an open comment or a reply that one touches goes out of sight. A menu
-    /// is over the overlay by itself, and only hides those two. `above` are the windows over `window`, front to back.
-    func giveWay(_ window: Tracked, above: [CGWindowID], now: CFTimeInterval) {
+    /// is over the overlay by itself, and only hides those two. `above` are the windows over `window`, front to back, and
+    /// `infos` their entries in the window list.
+    func giveWay(_ window: Tracked, above: [CGWindowID], infos: [[String: Any]], now: CFTimeInterval) {
         guard window.host == nil else { return }
         let marks = window.overlay.marks
         let mine = window.lift == nil ? above.lastIndex(of: CGWindowID(window.overlay.windowNumber)) : nil
         let under = mine.map { Array(above[($0 + 1)...]) } ?? above
         let hasPopover = marks.holdsPopover
-        let own = WindowList.describe(hasPopover ? above : under).filter {
+        let own = infos.filter {
             $0[kCGWindowOwnerPID as String] as? pid_t == window.pid && ($0[kCGWindowAlpha as String] as? Double ?? 1) > 0
         }
         func frames(at level: Int, among ids: [CGWindowID]) -> [CGRect] {
@@ -30,5 +31,11 @@ extension LiveWindows {
         let isBehind = window.lift == nil && mine == nil
         let over = HangingPopover.Over(frames: menus + (window.lift == nil ? opened : []), isUnsure: !isSettled, wasInFront: isBehind)
         marks.hidePopovers(under: over, now: now)
+    }
+
+    /// The same as the windows lie now, once the overlay changed its place among them.
+    func giveWay(_ window: Tracked, now: CFTimeInterval) {
+        let above = WindowList.ids(above: window.id)
+        giveWay(window, above: above, infos: WindowList.describe(above), now: now)
     }
 }
