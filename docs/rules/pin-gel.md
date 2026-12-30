@@ -112,6 +112,6 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   one pass that reads the surface once (`PinGel.Tide`).
   A lone drop stays on the stacked sheet however it is stretched. When it moved between the sheets as it grew taller or wider,
   twelve pins that landed with the light on made 74 pictures in the air. A gel whose marker others will melt into makes room for them
-  from the start (`PinGel.makeRoom`), so a landing makes none.
-  A gel's few values go to the GPU with the drawing's commands (`GelValues`), and a buffer takes more than 4 KB of them.
+  from the start (`PinGel.makeRoom`), so a landing of pins without areas makes none.
+  A gel's values go to the GPU with the drawing's commands while they take 4 KB or less (`GelValues`), and in a buffer when they take more.
 
