@@ -12,7 +12,7 @@ extension LiveNotePopover {
 
     /// Grows or shrinks to fit the words, on a spring once it shows.
     func refit() {
-        content.fit(hanging.popover, over: revealed ? NoteContent.resize * Settings.shared.motionScale : 0)
+        content.fit(hanging, over: revealed ? NoteContent.resize * Settings.shared.motionScale : 0)
     }
 
     func watchComposing() {

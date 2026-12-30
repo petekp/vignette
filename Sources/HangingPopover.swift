@@ -25,6 +25,8 @@ final class HangingPopover {
     private var turningTo: PopoverPlace.Edge?
     /// The panels laid over it, which fade out and in with it as it changes sides.
     private var turningPanels: [NSWindow] = []
+    /// The size it takes once it is out of sight between two sides.
+    private var sizeAfterTurn: CGSize?
     /// The mark it hangs from, and the rect in the marks' coordinates.
     private var from: (anchor: Mark.ID?, at: CGRect)?
     /// Where it hangs, in the host's coordinates.
@@ -231,8 +233,8 @@ final class HangingPopover {
         let next = sideNow(after: side, clearOf: obstacles)
         guard next == side else { return turn(to: next, clearOf: obstacles) }
         let body = PopoverPlace.body(popover.contentSize, hungFrom: at, edge: side, on: visible)
-        // AppKit puts a popover past this room on a side of its own choice.
-        let room = visible.insetBy(dx: PopoverPlace.windowMargin - 0.5, dy: PopoverPlace.windowMargin - 0.5)
+        // AppKit puts a popover past this room on a side of its own choice, in one frame.
+        let room = visible.insetBy(dx: PopoverPlace.windowMargin, dy: PopoverPlace.windowMargin)
         guard room.contains(body), let shown = shownBody, abs(shown.minX - body.minX) > 0.5 || abs(shown.minY - body.minY) > 0.5 else { return }
         // Setting the rect, the same one too, has AppKit place it again.
         popover.positioningRect = rect
@@ -242,6 +244,18 @@ final class HangingPopover {
     private var screenOfMark: CGRect? {
         guard let at = hungFrom, let screen = StateReport.screen(at: CGPoint(x: at.midX, y: at.midY)) else { return nil }
         return StateReport.flipped(screen.visibleFrame)
+    }
+
+    /// Gives its content `size`, once it is out of sight when it is changing sides: a new size has AppKit place it again,
+    /// and put it on a side of its own choice, in one frame, when its own has no room.
+    func resize(to size: CGSize) {
+        if turningTo == nil { popover.contentSize = size } else { sizeAfterTurn = size }
+    }
+
+    private func takeSizeAfterTurn() {
+        guard let size = sizeAfterTurn else { return }
+        sizeAfterTurn = nil
+        popover.contentSize = size
     }
 
     /// The side to hang on where its mark is now, coming from `side`.
@@ -264,6 +278,7 @@ final class HangingPopover {
         Log.write("[live-ink] popover changes sides from=\(side.map { "\($0)" } ?? "none") to=\(next)")
         fadeTurning(to: 0, over: Self.turnOut) { [weak self] in
             guard let self, turningTo == next, !stopped else { return }
+            takeSizeAfterTurn()
             // Its window may have moved on meanwhile.
             side = sideNow(after: next, clearOf: obstacles)
             showAgain()
@@ -274,6 +289,7 @@ final class HangingPopover {
     private func endTurn(over duration: CFTimeInterval = 0) {
         guard turningTo != nil else { return }
         turningTo = nil
+        takeSizeAfterTurn()
         fadeTurning(to: 1, over: duration)
         turningPanels = []
     }
