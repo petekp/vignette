@@ -12,6 +12,7 @@ final class StackSqueeze: NSObject {
         let slots: () -> [Slot]
         /// `slots` changes only with this.
         let viewPlace: () -> ViewPlace
+        let isInSight: () -> Bool
         let mayStayDown: () -> Bool
         /// The keys go to a text field or another app, so a key pressed may be a letter.
         let mayType: () -> Bool
@@ -149,6 +150,7 @@ final class StackSqueeze: NSObject {
     /// Moves the cards on to where they are at `now`.
     func step(to now: TimeInterval) {
         guard let column, now > steppedTo else { return }
+        guard column.isInSight() else { return stop() }
         if push.isDown {
             column.holdHover(Self.settle)
             // The key can come up in another window or app, so its state is read rather than its event awaited.
@@ -287,6 +289,7 @@ extension ThumbnailController {
                 StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.map(\.id),
                                        out: model.outCards.subtracting(flights.pushed))
             },
+            isInSight: { [weak self] in self?.thumbnailsAreInSight == true },
             mayStayDown: { [weak self] in self?.answersShift(withCommand: !hadKeys && NSEvent.modifierFlags.contains(.command)) == true },
             mayType: { [weak self] in self?.keys.isKeyed == false },
             holdHover: { [weak self] in self?.holdHover(for: $0, keepsFocus: true) },
@@ -297,13 +300,14 @@ extension ThumbnailController {
     /// Shift with Command is a shortcut, and Command-Shift-3 takes a picture of the screen, so the thumbnails stay still
     /// for it unless the stack has the keys.
     private func answersShift(withCommand: Bool) -> Bool {
-        thumbnailsAreOnScreen && (keys.isKeyed || !withCommand)
+        thumbnailsAreInSight && (keys.isKeyed || !withCommand)
     }
 
-    /// Until the last of them has slid out.
-    private var thumbnailsAreOnScreen: Bool {
-        guard visible else { return model.slidingOut }
-        return !steppedAside || CACurrentMediaTime() < asideAt
+    /// Until the last of them has slid out, with the picture that leaves the annotator with them and the sheets in the air.
+    private var thumbnailsAreInSight: Bool {
+        guard !visible || steppedAside else { return true }
+        guard visible || model.slidingOut else { return false }
+        return CACurrentMediaTime() < outOfSightAt || leavingWithColumn != nil || !flights.pushed.isEmpty || peels.isBusy
     }
 
     private var slotsToPush: [StackSqueeze.Slot] {

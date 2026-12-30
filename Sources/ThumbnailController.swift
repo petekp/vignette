@@ -94,10 +94,10 @@ final class ThumbnailController {
     var annotationFrame: NSRect = .zero
     /// The column slid off the screen's edge for an open card that asks, which the rail stands beside.
     var steppedAside = false
-    /// When the last card of the column that stepped aside has left the screen.
-    var asideAt: CFTimeInterval = 0
+    /// When the last card of a column that closes or steps aside is out of sight.
+    var outOfSightAt: CFTimeInterval = 0
     /// The editor's card and its offscreen slot as the column slides out.
-    private var leavingWithColumn: (id: UUID, to: NSRect)?
+    private(set) var leavingWithColumn: (id: UUID, to: NSRect)?
     /// The editor's marks as its park left them, until the flight home has taken their texts. The
     /// editor lets them go once it is hidden, which is before the card is sent home.
     private var parkedMarks: MarkLayers?
@@ -706,6 +706,7 @@ final class ThumbnailController {
         // layout and slides out with them; the block below clears it once gone.
         if reason == .swipe { swipe.leave() }
         model.offscreen = Set(model.cards.map(\.id))
+        outOfSightAt = CACurrentMediaTime() + outOfSightSeconds
         DispatchQueue.main.asyncAfter(deadline: .now() + (model.cards.isEmpty ? ui.slideOutDuration : slideOutSeconds)) { [weak self] in
             guard let self, self.dismissGeneration == gen, !self.visible else { return }
             self.panel.orderOut(nil)
@@ -725,11 +726,6 @@ final class ThumbnailController {
             self.model.squeeze.isListening = false
             self.keys.send(.slidOut)
         }
-    }
-
-    /// From the first card of the column starting to slide out to the last one having left.
-    var slideOutSeconds: Double {
-        ui.slideOutDuration + Double(max(0, model.cards.count - 1)) * StackView.staggerStep(count: model.cards.count) + 0.05
     }
 
     private func leaveWithColumn(_ card: Card, to slot: NSRect, marks: MarkLayers?) {

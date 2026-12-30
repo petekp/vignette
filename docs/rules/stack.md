@@ -99,7 +99,8 @@
     and not which (`KeyQuiet`), so this needs no permission. While the stack has the keys they are commands, and do not count.
   - The presses come from `KeyMonitors.flagsChanged`, from the first thumbnail on screen until the last has slid out
     (`StackSqueeze.isListening`). Cards that slide out, or step aside for a question, answer a press as they do at
-    rest, on top of the slide, and a key held as they start to leave stays down. The hover does not come back to them.
+    rest, on top of the slide, and a key held as they start to leave stays down. The push ends once the last of them is past
+    the screen's edge (`outOfSightAt`), so no step runs in the frame that takes the panel away. The hover does not come back to them.
     A capital typed in the message field or in another app counts. Before macOS 27.3, another app's presses need
     Accessibility. The press is taken a turn after its event, since the double tap hears the same one: the stack it
     opens is not pressed by it, and the stack it closes is, as it slides out.
