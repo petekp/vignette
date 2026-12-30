@@ -2,8 +2,7 @@
 
 Live ink is placing pins on the live screen while a two-modifier chord is held. This area is the hand side: the chord, the inking lifecycle, the event tap that swallows clicks, overlay windows, window tracking, Esc, the focus tour, listening, and the menu hand-off. The presses and the pins they place are in [live-ink-pins](live-ink-pins.md). Asks, notes and responders are in "Live ink: asks and responders".
 
-Almost none of this has an executable contract. `LiveInkTests` covers `HeldChord`, `ListeningEnd` and static helpers, `LivePinsTests` covers `LivePins` and `LivePinPress`, and `LiveEscapeTests` covers the pure `LiveEscape.next`. `LiveInkListeningTests` drives `LiveInk` and `LiveListening` with a stand-in transcriber and no microphone. No test constructs `LiveInkTap` or `LiveInkOverlay`.
-
+Almost none of this has an executable contract. `LiveInkTests` covers `HeldChord`, `ListeningEnd` and static helpers, `LivePinsTests` covers `LivePins` and `LivePinPress`, and `LiveEscapeTests` covers the pure `LiveEscape.next`. `LiveInkListeningTests` drives `LiveInk` and `LiveListening` with a stand-in transcriber and no microphone. `LiveInkOverlayTests` covers when an overlay takes the pointer.
 ### HeldChord (explicit)
 
 Owner: `ModifierChord.swift`. Tests: `LiveInkTests.testBeginsOnExactlyControlAndOptionInEitherOrder`, `testAKeyEndsItUntilTheModifiersAreLetGo`, `testLettingGoOfTheRestOfALargerChordDoesNotBeginIt`, `testAnotherModifierJoiningInterruptsItUntilTheModifiersAreLetGo`, `testDoesNotBeginWithAnotherModifierHeld`, `testIgnoresFlagsThatAreNotModifiers`, `LiveKeyTapTests.testShiftMayJoinTheChordOnlyWhileTheFieldHasTheKeys`, `testTheChordIsPartlyDownFromWhenItBeginsUntilBothItsModifiersAreUp`.
@@ -144,7 +143,7 @@ Derived states:
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `.began` and `mayInk()` false | unchanged | log only; `HeldChord` stays held |
-| Idle, Settled | `.began` | Inking | `ownMenus.close()` (Vignette's own open menu, `LiveMenus.Own`), `chordInterrupted=false`, `listening?.pressedAgain()`, then `startInking`: `inkings += 1`, `FocusReturn.sessionStarting`, `holdUsesNote=false`, a new `menuLook`, `releaseWatch=nil`, `inking=activeSurfaces()`, overlays `setInking(true)`, `startTap`, hover, `cursorTimer`. A menu wait goes on. |
+| Idle, Settled | `.began` | Inking | `ownMenus.close()` (Vignette's own open menu, `LiveMenus.Own`), `chordInterrupted=false`, `listening?.pressedAgain()`, then `startInking`: `startTap`, `inkings += 1`, `FocusReturn.sessionStarting`, `holdUsesNote=false`, a new `menuLook`, `releaseWatch=nil`, `inking=activeSurfaces()`, `sharePresses`, overlays `setInking(true)`, hover, `cursorTimer`. A menu wait goes on. |
 | Inking, Pressing | `.began` (script, or a re-begin) | same | `startInking` runs again: new `inkings`, timer restarted, tap, `press` and `holdUsesNote` kept |
 | ReleasePending | `.began` | Pressing | `releaseWatch` invalidated; the press now ends without ending inking |
 | Inking | the first press, or `cursorTimer` fires | Inking, Comment cursor shown | `showCursorForChord`: `holdCursor`, `letGoOfFocus("ink")`, `InkBackdrop.refresh`, `listen()`. A turn later, with no press or note, `NoteAhead.show` |
@@ -192,23 +191,24 @@ Derived states:
 
 Owner: `LiveInkTap.swift`. Tests: none.
 
-A CGEvent tap, created at the start of inking, that swallows mouse down, drag, up and move events and hands them to the overlays. It exists only while inking. Events arrive on a tap thread and move to the main thread through `DispatchQueue.main.async`.
+A CGEvent tap that swallows the pointer's events, scrolls and trackpad gestures, and hands the left button's and the moves to `LiveInk` on the main thread.
 
-**States**: off (no object); on (port and source set); on but disabled by the system. Properties: `link.port` and `source` (nil after `stop`), `onTurnedOff`, static `taken` (`last`, `sessionAtStop`).
+**States**: off (no object); on (port and source set); on but disabled by the system. Properties: `link.port` and `source` (nil after `stop`), `takesPresses` (false once turned off), `onTurnedOff`, static `taken` (`last`, `sessionAtStop`).
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | off | `start` (from `LiveInk.startTap`) | on | tap installed |
-| on | mouse event | on | returned nil (swallowed); the left button's press makes `LiveKeyTap` keep the keys after it. This holds for all, including a release whose press the tap never saw; handed to main |
+| on | mouse event | on | returned nil (swallowed), as is a release whose press the tap never saw; the left button's press makes `LiveKeyTap` keep the keys after it |
 | on | `.tapDisabledByTimeout` | on | re-enabled on the tap thread, logged; a lost mouse-up leaves the press under way |
-| on | `.tapDisabledByUserInput` | on but disabled | logged; on main `stoppedTaking()` and `onTurnedOff`, which sets `tapTakesPresses=false` on the inking overlays (`LiveInk+Tap.swift`) so the overlays take presses, and lets go of the pointer (`LiveInkCursor`). `LiveInk.tap` stays non-nil until `stopTap`. |
+| on | `.tapDisabledByUserInput` | on but disabled | logged; on main `stoppedTaking()`, `takesPresses=false` and `onTurnedOff`: the overlays take the pointer until inking ends (`sharePresses`), and `letGoOfCursor`. `LiveInk.tap` stays non-nil until `stopTap`. |
 | on | `stop()` (from `LiveInk.stopTap` or `deinit`) | off | port taken first |
 
 **Invariants**
 
 - Exists only while inking. Checked by: `LiveInk.stopInking` → `stopTap`.
+- The overlays take the pointer only while inking with no tap. Checked by: `LiveInkOverlayTests`.
 - Process exit removes the tap. Checked by: nothing (measured, `docs/live-ink-surfaces.md`).
 
 **Late and concurrent answers**

@@ -3,21 +3,28 @@ import AppKit
 // MARK: The tap
 
 extension LiveInk {
-    /// Takes the pointer's events while inking lasts, or leaves them to the overlays when macOS refuses.
+    /// Takes the pointer's events while inking lasts, or leaves them to the overlays when macOS refuses
+    /// (`sharePresses`).
     func startTap(since began: Date) {
         guard tap == nil else { return }
         tap = LiveInkTap.start { [weak self] input, press in self?.tapped(input, press) }
         tap?.onTurnedOff = { [weak self] in
-            self?.inking.forEach { $0.overlay.tapTakesPresses = false }
+            self?.sharePresses()
             self?.letGoOfCursor()
         }
-        inking.forEach { $0.overlay.tapTakesPresses = tap != nil }
         let ms = Int(Date().timeIntervalSince(began) * 1000)
         Log.write(tap == nil ? "[live-ink] error tap refused by macOS; the overlay takes the presses" : "[live-ink] tap on ms=\(ms)")
     }
 
+    /// The overlays take the presses the tap does not.
+    func sharePresses() {
+        let tapTakesPresses = tap?.takesPresses == true
+        inking.forEach { $0.overlay.tapTakesPresses = tapTakesPresses }
+    }
+
+    /// Called once the overlays have stopped inking, or they would take the pointer for a moment.
     func stopTap() {
-        inking.forEach { $0.overlay.tapTakesPresses = false }
+        defer { sharePresses() }
         guard let tap else { return }
         tap.stop()
         self.tap = nil

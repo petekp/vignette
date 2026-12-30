@@ -2,17 +2,18 @@ import AppKit
 import QuartzCore
 
 /// One screen's surface for live ink on one Space: a borderless, non-activating panel over the whole
-/// screen that shows the marks, and while the chord is held takes every press there to place pins. It
+/// screen that shows the marks, over every window while the chord is held. It
 /// does not join other Spaces, so macOS keeps it, and its marks, on the Space it was put up on.
 /// Screenshots, recordings and screen sharing show it as the person sees it, but for a screenshot of one window on
 /// macOS 27 (`passOverInWindowScreenshots`).
 ///
 /// At rest it sits at `restingLevel`, just above ordinary windows and below the dim and Vignette's
 /// floating windows, so the stack and the annotator cover the marks; so do menus, the Dock and other
-/// apps' floating windows. It passes every press through then. Inking raises it to `.screenSaver`,
-/// over all of those. While inking, `LiveInkTap` takes the pointer's events before they reach any
-/// window; the overlay's own events are the way in only when macOS refused
-/// the tap.
+/// apps' floating windows. Inking raises it to `.screenSaver`, over all of those. While inking,
+/// `LiveInkTap` takes the pointer's events before they reach any window, and the overlay passes the
+/// pointer through, as it does at rest: the window server tells an app that the pointer left as soon as
+/// a window over it takes the pointer, and the app then drops what it showed under it, such as a link's
+/// hover colour. The overlay takes the pointer itself only while inking with no tap.
 @MainActor
 final class LiveInkOverlay: NSPanel {
     /// Level 1: above normal windows (0), below the dim (2) and Vignette's floating windows.
@@ -24,9 +25,10 @@ final class LiveInkOverlay: NSPanel {
         set { canvas.onInput = newValue }
     }
 
-    /// Whether `LiveInkTap` takes this overlay's presses, so a press that reaches the overlay itself is
-    /// one the tap missed.
-    var tapTakesPresses = false
+    /// Whether `LiveInkTap` takes the pointer's events. Without it the overlay takes them while inking.
+    var tapTakesPresses = false {
+        didSet { takeOrPassPointer() }
+    }
 
     private let canvas: Canvas
     private var takesInk = false
@@ -77,12 +79,18 @@ final class LiveInkOverlay: NSPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + fade) { [weak self] in self?.close() }
     }
 
-    /// Whether this screen takes presses. Once `ignoresMouseEvents` has been set, the window
-    /// takes every press with it off, over clear pixels too.
+    /// Whether presses on this screen place pins. Set `tapTakesPresses` first, so the overlay never takes
+    /// the pointer for a moment in between.
     func setInking(_ inking: Bool) {
         takesInk = inking
         raise()
-        ignoresMouseEvents = !inking
+        takeOrPassPointer()
+    }
+
+    /// Once `ignoresMouseEvents` has been set, the window takes every press with it off, over clear pixels too.
+    private func takeOrPassPointer() {
+        let takesPointer = takesInk && !tapTakesPresses
+        if ignoresMouseEvents == takesPointer { ignoresMouseEvents = !takesPointer }
     }
 
     func show(_ marks: [Mark], markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID> = [], heldBack: Set<Mark.ID> = [],

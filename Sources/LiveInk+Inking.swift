@@ -31,6 +31,8 @@ extension LiveInk {
 
     private func startInking() {
         let began = Date()
+        // First, since a press reaches the app under the pointer until the tap is on.
+        startTap(since: began)
         keysDown = began
         // Pressed again before the button came up, the hold goes on.
         if !isInking {
@@ -47,11 +49,11 @@ extension LiveInk {
         releaseWatch?.invalidate()
         releaseWatch = nil
         inking = activeSurfaces()
+        sharePresses()
         inking.forEach { $0.overlay.setInking(true) }
         holdVeilReady()
         keyTap?.chordBegan()
         holdKeyTap()
-        startTap(since: began)
         hover(at: Self.pointer)
         // The cursor waits, so holding the chord on the way to a key, as in a window manager's
         // Control-Option-arrow, does not flash it. A press shows it at once.
@@ -87,8 +89,8 @@ extension LiveInk {
         cursorTimer?.invalidate()
         chordShowsCursor = false
         letGoOfCursor()
-        stopTap()
         inking.forEach { $0.overlay.setInking(false) }
+        stopTap()
         NoteAhead.hide()
         veil.letGo()
         let raised = inking
