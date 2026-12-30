@@ -43,8 +43,6 @@ ALLOWED = {
     ("AnnotationController+ShowingAndHiding.swift", "probeEvents", "Timer"):
         "a 1 ms timer that asks the window server which window a press at the frame's centre reaches; "
         "it moves and draws nothing",
-    ("PinCommentsLabStage.swift", "replay", "Timer"):
-        "the comments lab's 2.2 s loop that takes a sample popover's reply away and brings it back; it draws no gel",
 }
 
 
