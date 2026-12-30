@@ -19,6 +19,7 @@ struct AccessibilityGuideCard: View {
         }
         .padding(16)
         .frame(width: Self.width, alignment: .leading)
+        .background { GlassShadeFill(shape) }
         .background(.regularMaterial, in: shape)
         .overlay { shape.strokeBorder(.primary.opacity(0.12)) }
     }

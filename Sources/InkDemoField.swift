@@ -36,6 +36,7 @@ final class InkDemoField {
     private let rimClip = CAShapeLayer()
     private var shownWords: String?
     private var dark: Bool?
+    private var glassDark: Double?
     /// The arrow's point, where the field grows from as it opens.
     private var arrowPoint = CGPoint(x: -InkDemoField.arrow, y: InkDemoField.height / 2)
     /// Text layers not yet given their words. Each first draws in a frame of its own (`prepareNext`),
@@ -112,7 +113,7 @@ final class InkDemoField {
     /// Draws one more part of the field for the first time while it is still closed: its colours, then
     /// each text layer. Returns false once every part has drawn, so its first opening draws nothing new.
     func prepareNext(dark: Bool) -> Bool {
-        if dark != self.dark {
+        if isUnpainted(dark: dark) {
             paint(dark: dark)
             return true
         }
@@ -123,7 +124,7 @@ final class InkDemoField {
     }
 
     func show(_ state: State, dark: Bool, motion: Bool) {
-        if dark != self.dark { paint(dark: dark) }
+        if isUnpainted(dark: dark) { paint(dark: dark) }
         unwritten.forEach { $0.layer.string = $0.words }
         unwritten = []
         let opening = InkDemoScript.easeOut(state.open)
@@ -168,10 +169,17 @@ final class InkDemoField {
         rimMask.frame = CGRect(x: Self.arrow, y: Self.arrow, width: Self.width, height: Self.height)
     }
 
+    private func isUnpainted(dark: Bool) -> Bool {
+        dark != self.dark || Settings.shared.data.ui.glassDark != glassDark
+    }
+
     private func paint(dark: Bool) {
+        let strength = Settings.shared.data.ui.glassDark
         self.dark = dark
+        glassDark = strength
         shownWords = nil
-        body.fillColor = dark ? CGColor(srgbRed: 0.173, green: 0.173, blue: 0.184, alpha: 1) : CGColor(srgbRed: 0.969, green: 0.969, blue: 0.976, alpha: 1)
+        let glass = dark ? SRGB(red: 0.173, green: 0.173, blue: 0.184) : SRGB(red: 0.969, green: 0.969, blue: 0.976)
+        body.fillColor = GlassShade.over(glass, strength: strength, dark: dark).cgColor
         body.strokeColor = dark ? CGColor(gray: 1, alpha: 0.16) : CGColor(gray: 0, alpha: 0.18)
         body.shadowColor = CGColor(gray: 0, alpha: 0.3)
         returnKey.foregroundColor = NSColor.secondaryLabelColor.resolved(dark: dark)
