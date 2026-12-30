@@ -101,8 +101,9 @@ extension TweakCatalog {
         TweakSection("Shift", [
             TweakGroup(nil, [
                 .number("shiftDepth", "Depth", \.shiftDepth, 0...2, step: 0.05, safe: 0...2),
-                .number("shiftBounce", "Bounce", \.shiftBounce, 0...1, step: 0.05, safe: 0...1),
-            ], caption: { _ in "While Shift is down in any app, the thumbnails on screen drop and the gaps between them close. They come back up as the key does, and pass their places by the bounce. At a depth of 0 they stay still." }),
+                .number("shiftSpeed", "Speed", \.shiftSpeed, 0.3...2, step: 0.05, safe: 0.1...3),
+                .number("shiftVariation", "Variation", \.shiftVariation, 0...1, step: 0.05, safe: 0...1),
+            ], caption: { _ in "A press of Shift in any app pushes the lowest thumbnail down, and the push climbs the column at this speed. While the key stays down, the gaps between them are smaller. Variation is how much one press differs from the next. At a depth of 0 they stay still." }),
         ]),
         TweakSection("Backdrop", [
             TweakGroup(nil, [

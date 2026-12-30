@@ -18,7 +18,13 @@ final class StackSqueezeTests: XCTestCase {
         try FileManager.default.removeItem(at: folder)
     }
 
-    private func run(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+    private func run(_ seconds: Double) {
+        let end = Date(timeIntervalSinceNow: seconds)
+        while Date() < end {
+            RunLoop.main.run(until: min(end, Date(timeIntervalSinceNow: 1.0 / 120)))
+            controller.model.squeeze.step(to: CACurrentMediaTime())
+        }
+    }
 
     private func shots(_ count: Int) throws -> [Screenshot] {
         let context = try XCTUnwrap(CGContext(data: nil, width: 440, height: 280, bitsPerComponent: 8, bytesPerRow: 0,
@@ -110,7 +116,7 @@ final class StackSqueezeTests: XCTestCase {
             run(0.4)
             controller.dismiss(by: .esc)
             if !isHeldAsTheyLeave { try pressShift() }
-            run(0.12)
+            run(0.2)
             XCTAssertFalse(controller.visible)
             XCTAssertEqual(squeeze.drawn.count, 4)
             XCTAssertTrue(squeeze.drawn.values.allSatisfy { $0.drop > 1 })

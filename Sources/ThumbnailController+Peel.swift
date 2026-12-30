@@ -117,7 +117,7 @@ extension ThumbnailController {
     private func peelCard(_ card: Card) -> PeelCard? {
         guard let index = model.slots.firstIndex(where: { $0.id == card.id }) else { return nil }
         let size = slotSizes[index], state = CardState(of: card, in: model), lift = model.drawnLift(card.id)
-        var made = PeelCard(card: card, size: size, slot: place(of: slotFrame(index)), centre: place(of: drawnFrame(of: card)))
+        var made = PeelCard(card: card, size: size, slot: place(of: pushed(slotFrame(index), of: card.id)), centre: place(of: drawnFrame(of: card)))
         made.speed.y = Double(lift.speed)
         if let view = model.cardViews.object(forKey: card.id as NSUUID), let window = view.window, view.bounds.width > 0 {
             let shown = window.convertToScreen(view.convert(view.bounds, to: nil))
@@ -261,13 +261,16 @@ extension ThumbnailController {
         PeelSheets.Place(Double(frame.midX - screen.frame.minX), Double(screen.frame.maxY - frame.midY))
     }
 
+    /// `slot` as far down as Shift has its card now. The sheet over it takes every later step of the push (`PeelStage.push`).
+    private func pushed(_ slot: NSRect, of card: UUID) -> NSRect {
+        slot.offsetBy(dx: 0, dy: -(model.squeeze.drawn[card]?.drop ?? 0))
+    }
+
     private func slotPlaces() -> [UUID: PeelSheets.Slot] {
-        model.squeeze.followColumn()
         let sizes = slotSizes, panelFrame = panel.frame, layout = layout
         let places = zip(zip(model.slots, sizes), layout.cardSpans(sizes)).map { card, span in
             let slot = layout.cardFrame(card.1, bottom: span.bottom, panelFrame: panelFrame, scroll: model.scroll, safeBottom: area.safeBottom)
-            let frame = model.squeeze.landing(of: card.0.id, in: slot, ui: ui)
-            return PeelSheets.Slot(place: place(of: frame), width: frame.width)
+            return PeelSheets.Slot(place: place(of: pushed(slot, of: card.0.id)), width: slot.width)
         }
         return Dictionary(zip(model.slots.map(\.id), places)) { $1 }
     }

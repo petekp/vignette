@@ -1,39 +1,48 @@
 import AppKit
 import SwiftUI
 
-/// The thumbnails rest on the Shift keys: a press in any app drops them and closes the gaps between them, and they
-/// spring back as the key comes up (`docs/rules/stack.md`). Each card watches this and not `StackModel`,
-/// so a press never lays the column out.
+/// The thumbnails rest on the Shift keys: a press in any app pushes them down and closes the gaps between them, and they
+/// come back as the key comes up (`docs/rules/stack.md`). `StackPush` holds the springs, and this steps them while anything
+/// moves. Each card watches its own `CardPress`, so a press never lays the column out.
 @MainActor
-final class StackSqueeze: ObservableObject {
+final class StackSqueeze: NSObject {
     /// What a press asks of the column.
     struct Column {
-        /// Each card's number, counted up from the lowest card in view.
-        let numbers: () -> [UUID: Int]
-        /// The cards in view and the next two past either end, since a press can drop those into view. None is in the annotator.
-        let inView: () -> Set<UUID>
-        /// The numbers and the cards in view change only with this.
+        /// The slots that can take a push, from the lowest up.
+        let slots: () -> [Slot]
+        /// `slots` changes only with this.
         let viewPlace: () -> ViewPlace
-        /// The card, back from the annotator, has been drawn in its slot, or is out of view.
-        let isBack: (UUID) -> Bool
         let mayStayDown: () -> Bool
+        /// The keys go to a text field or another app, so a key pressed may be a letter.
+        let mayType: () -> Bool
         let holdHover: (TimeInterval) -> Void
         let followPointer: () -> Void
-        /// Sends the sheets of `coming` to where their cards will be drawn.
-        let moveSheets: () -> Void
+        /// Moves the sheets that lie over these cards' slots as far down as their cards moved.
+        let pushSheets: ([UUID: Double]) -> Void
+    }
+
+    struct Slot {
+        let id: UUID
+        /// Counted up from the lowest card in view that can take a push.
+        let number: Int
+        /// In view, or one of the next two past either end, since a press can drop those into view.
+        let isNearView: Bool
+        /// On screen.
+        let centre: NSPoint
     }
 
     struct ViewPlace: Equatable {
         let scroll: CGFloat
         let widthScale: CGFloat
         let slots: [UUID]
-        /// The cards in the annotator, or on their way there or back.
+        /// The cards that take no push: in the annotator, or on their way there or back.
         let out: Set<UUID>
     }
 
     /// A Shift key going down, on the clock of an event's timestamp.
     struct Press {
         let time: TimeInterval
+        let isRight: Bool
         let isWithCommand: Bool
     }
 
@@ -41,40 +50,41 @@ final class StackSqueeze: ObservableObject {
     private static let shortestPress: TimeInterval = 0.07
     /// How long after the key comes up the pointer's hover waits for the cards.
     private static let settle: TimeInterval = 0.6
+    private static let leftShift: CGKeyCode = 56, rightShift: CGKeyCode = 60
     /// Each Shift key's code, and the bit of an event's modifiers that says that key is down.
-    private static let shiftKeys: [CGKeyCode: Int32] = [56: NX_DEVICELSHIFTKEYMASK, 60: NX_DEVICERSHIFTKEYMASK]
+    private static let shiftKeys: [CGKeyCode: Int32] = [leftShift: NX_DEVICELSHIFTKEYMASK, rightShift: NX_DEVICERSHIFTKEYMASK]
 
     var pressed: (Press) -> Void = { _ in }
+    /// The screen the thumbnails are on.
+    var screen: () -> NSScreen? = { NSScreen.main }
     /// Hears the Shift keys, in Vignette's windows and in other apps.
     var isListening = false {
         didSet {
             guard isListening != oldValue else { return }
             monitors.compactMap { $0 }.forEach(GlobalEvents.shared.remove)
             monitors = isListening ? listen() : []
+            if !isListening { stop() }
         }
     }
     private var monitors: [Any?] = []
-    @Published private(set) var isDown = false
-    private var numbers: [UUID: Int] = [:]
+    private var push = StackPush()
     private var column: Column?
-    /// The cards that are drawn pressed, and the view they were chosen for. Posing a card costs the press's first
-    /// frame whether or not it is in sight, so the rest stay as they were until the view comes near them.
-    private var posed: (cards: Set<UUID>, viewPlace: ViewPlace)?
-    /// Any other card takes its new pose at once, out of sight, with no spring to run.
-    private var springing: Set<UUID> = []
-    /// How each card was drawn in the last frame, for a flight or a peel that starts there. No entry is at rest.
+    private var viewPlace: ViewPlace?
+    private var centres: [UUID: NSPoint] = [:]
+    private let presses = NSMapTable<NSUUID, CardPress>(keyOptions: .strongMemory, valueOptions: .weakMemory)
+    /// How each card is drawn now, for a flight or a peel that starts there. No entry is at rest.
     private(set) var drawn: [UUID: SqueezePose] = [:]
-    /// Cards on their way back on a peel sheet. Each is posed before it is drawn, so its sheet lands where it will be.
-    var coming: Set<UUID> = [] {
-        didSet { if isDown, coming != oldValue { objectWillChange.send() } }
-    }
+    /// Cards on their way back on a peel sheet. A sheet carries no shade, so its card darkens once it has landed.
+    var coming: Set<UUID> = []
     var isShiftDown: () -> Bool = {
         [CGEventSourceStateID.combinedSessionState, .hidSystemState].contains { CGEventSource.flagsState($0).contains(.maskShift) }
     }
     private var pressedAt: TimeInterval = 0
-    private var releasedAt: TimeInterval = 0
+    private var isRight = true
+    private var keyPresses = KeyQuiet.presses
     private var pointer = NSPoint.zero
-    private var watch: Timer?
+    private var link: ScreenLink?
+    private var steppedTo = CACurrentMediaTime()
 
     /// `event`, a change of the modifiers, is one of the Shift keys going down. An event a script posts can lack the
     /// bits that name the key.
@@ -87,123 +97,137 @@ final class StackSqueeze: ObservableObject {
     private func listen() -> [Any?] {
         KeyMonitors.flagsChanged { [weak self] event in
             guard Self.isShiftPress(event) else { return }
-            let press = Press(time: event.timestamp, isWithCommand: event.modifierFlags.contains(.command))
+            let press = Press(time: event.timestamp, isRight: event.keyCode == Self.rightShift, isWithCommand: event.modifierFlags.contains(.command))
             // The double tap hears the same event, and the stack it opens or closes comes first.
             DispatchQueue.main.async { self?.pressed(press) }
         }
     }
 
-    func press(_ column: Column) {
-        guard !isDown else { return }
-        pressedAt = CACurrentMediaTime()
-        self.column = column
-        posed = nil
-        isDown = true
-        column.holdHover(Self.settle)
-        column.moveSheets()
-        guard watch == nil else { return }
-        pointer = NSEvent.mouseLocation
-        // The key can come up in another window or app, so its state is read rather than its event awaited.
-        let watch = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] timer in
-            MainActor.assumeIsolated {
-                guard let self else { return timer.invalidate() }
-                self.step()
-            }
-        }
-        RunLoop.main.add(watch, forMode: .common)
-        self.watch = watch
+    /// What the card's view watches to know how it is drawn.
+    func press(on card: UUID) -> CardPress {
+        if let press = presses.object(forKey: card as NSUUID) { return press }
+        let press = CardPress(drawn[card] ?? SqueezePose())
+        presses.setObject(press, forKey: card as NSUUID)
+        return press
     }
 
-    private func step() {
-        guard let column else { return }
+    private var tuning: StackPush.Tuning {
+        let ui = Settings.shared.data.ui
+        return StackPush.Tuning(depth: ui.shiftDepth, speed: ui.shiftSpeed, variation: ui.shiftVariation)
+    }
+
+    func press(_ press: Press, on column: Column) {
+        guard Settings.shared.fadeScale > 0, tuning.depth > 0 else { return }
         let now = CACurrentMediaTime()
-        if isDown {
-            column.holdHover(Self.settle)
-            followColumn()
-            let hasShown = now - pressedAt >= Self.shortestPress
-            if !column.mayStayDown() || (hasShown && !isShiftDown()) { release(at: now) }
-        } else if now - releasedAt >= Self.settle {
-            watch?.invalidate()
-            watch = nil
-            self.column = nil
-            return
+        self.column = column
+        if link == nil {
+            push.rest(for: now - steppedTo)
+            steppedTo = now
+            pointer = NSEvent.mouseLocation
+            viewPlace = nil
+        } else if push.isDown, press.isRight == isRight {
+            // It came up since the last frame.
+            push.release(tuning)
         }
+        follow()
+        push.press(isRight: press.isRight, letters: column.mayType() ? lettersBefore : 0, tuning)
+        keyPresses = KeyQuiet.presses
+        pressedAt = now
+        isRight = press.isRight
+        column.holdHover(Self.settle)
+        if link == nil { link = ScreenLink(self, #selector(tick), fullRate: true) { [weak self] in self?.screen() } }
+    }
+
+    /// The keys pressed since the last press, up to 5, and fewer the longer ago the last of them was. macOS 27.3 can tell of
+    /// them half a second late (`KeyQuiet`).
+    private var lettersBefore: Double {
+        Double(min(5, KeyQuiet.presses &- keyPresses)) * exp(-max(0, KeyQuiet.secondsSincePress) / 0.9)
+    }
+
+    @objc private func tick(_ link: CADisplayLink) { step(to: link.targetTimestamp) }
+
+    /// Moves the cards on to where they are at `now`.
+    func step(to now: TimeInterval) {
+        guard let column, now > steppedTo else { return }
+        if push.isDown {
+            column.holdHover(Self.settle)
+            // The key can come up in another window or app, so its state is read rather than its event awaited.
+            let hasShown = now - pressedAt >= Self.shortestPress
+            let pressesNow = KeyQuiet.presses
+            if !column.mayStayDown() || (hasShown && !isShiftDown()) { push.release(tuning) }
+            else if pressesNow != keyPresses, column.mayType() { push.letter() }
+            keyPresses = pressesNow
+        }
+        follow()
         // The hover is held, so a pointer that moves is followed here.
-        let place = NSEvent.mouseLocation
-        guard place != pointer, NSEvent.pressedMouseButtons == 0 else { return }
+        let place = NSEvent.mouseLocation, hasMoved = place != pointer
         pointer = place
-        column.followPointer()
+        let settings = Settings.shared, moves = settings.motionScale > 0, scale = moves ? settings.motionScale : settings.fadeScale
+        guard scale > 0 else { return stop() }
+        push.advance(by: (now - steppedTo) / scale, tuning, moves: moves, nearPointer: { nearPointer($0) }, unshaded: coming)
+        steppedTo = now
+        draw(push.poses)
+        if hasMoved, NSEvent.pressedMouseButtons == 0 { column.followPointer() }
+        if push.isAtRest { stop() }
     }
 
-    private func release(at now: TimeInterval) {
+    /// Numbers the cards again as the column scrolls, narrows, and gains or loses cards.
+    private func follow() {
         guard let column else { return }
-        springing = column.inView()
-        isDown = false
-        posed = nil
-        releasedAt = now
-        column.moveSheets()
+        let now = column.viewPlace(), before = viewPlace
+        guard now != before else { return }
+        viewPlace = now
+        let slots = column.slots(), wereThere = before.map { Set($0.slots).subtracting($0.out) } ?? []
+        centres = Dictionary(slots.map { ($0.id, $0.centre) }) { $1 }
+        push.follow(slots.map {
+            StackPush.Place(id: $0.id, number: $0.number, isNearView: $0.isNearView, wasThere: wereThere.contains($0.id), nearPointer: nearPointer($0.id))
+        })
     }
 
-    /// Chosen as the first card is drawn, not as the key goes down: opening a card narrows the stack in the same
-    /// turn as the press, and brings others into view.
-    private func posedCards() -> Set<UUID> {
-        if let posed { return posed.cards }
-        guard let column else { return [] }
-        let cards = column.inView()
-        posed = (cards, column.viewPlace())
-        numbers = column.numbers()
-        springing = cards
-        return cards
+    private func nearPointer(_ card: UUID) -> Double {
+        guard let centre = centres[card] else { return 0 }
+        return max(0, 1 - hypot((pointer.x - centre.x) * 0.7, pointer.y - centre.y) / 190)
     }
 
-    /// Numbers the cards again as the column scrolls, narrows, and gains or loses cards, and poses those that come
-    /// into view. A card that lands from the annotator is drawn at rest first, so it goes down on the spring.
-    func followColumn() {
-        guard isDown, let column, let posed else { return }
-        springing = posed.cards
-        let viewPlace = column.viewPlace()
-        guard posed.viewPlace != viewPlace, posed.viewPlace.out.subtracting(viewPlace.out).allSatisfy(column.isBack) else { return }
-        let cards = posed.cards.union(column.inView()).subtracting(viewPlace.out), numbers = column.numbers()
-        self.posed = (cards, viewPlace)
-        guard cards != posed.cards || numbers != self.numbers else { return }
-        self.numbers = numbers
-        objectWillChange.send()
+    private func draw(_ poses: [UUID: SqueezePose]) {
+        let before = drawn
+        drawn = poses
+        var moved: [UUID: Double] = [:]
+        for card in Set(before.keys).union(poses.keys) {
+            let old = before[card] ?? SqueezePose(), new = poses[card] ?? SqueezePose()
+            guard old != new else { continue }
+            // A card whose gap has closed has no pose. Its sheet is in the air, and keeps its own way.
+            if poses[card] != nil, old.drop != new.drop { moved[card] = new.drop - old.drop }
+            presses.object(forKey: card as NSUUID)?.pose = new
+        }
+        if !moved.isEmpty { column?.pushSheets(moved) }
     }
 
-    /// Where a card on its way back will be drawn in `slot`.
-    func landing(of card: UUID, in slot: NSRect, ui: UITweaks) -> NSRect {
-        coming.contains(card) ? pose(of: card, inSlot: false, ui: ui).frame(in: slot) : slot
-    }
-
-    fileprivate func pose(of card: UUID, inSlot: Bool, ui: UITweaks) -> SqueezePose {
-        let isComing = coming.contains(card)
-        guard isDown, inSlot || isComing, posedCards().contains(card), let number = numbers[card] else { return SqueezePose() }
-        // A sheet carries no shade, so its card darkens once it has landed.
-        let depth = ui.shiftDepth, dark = isComing ? 0 : 0.1 * min(depth, 1)
-        guard Settings.shared.motionScale > 0 else { return SqueezePose(dark: Settings.shared.fadeScale > 0 ? dark : 0) }
-        return SqueezePose(drop: depth * SqueezeCurve.drop(number), press: depth, dark: dark)
-    }
-
-    fileprivate func spring(of card: UUID, ui: UITweaks) -> Animation? {
-        guard springing.contains(card), let number = numbers[card] else { return nil }
-        // Its sheet moves on this spring (`followSlots`).
-        if coming.contains(card) { return Anim.spring(ui.relayoutDuration) }
-        let motion = Settings.shared.motionScale, speed = SqueezeCurve.speed(number, down: isDown)
-        guard motion > 0 else { return Anim.spring(Settings.shared.fadeScale / speed) }
-        return Anim.spring(motion / speed, bounce: SqueezeCurve.bounce(down: isDown, ui: ui))
-    }
-
-    fileprivate func drew(_ pose: SqueezePose?, on card: UUID) {
-        drawn[card] = pose == SqueezePose() ? nil : pose
+    private func stop() {
+        link?.invalidate()
+        link = nil
+        push.stop()
+        draw([:])
+        column = nil
+        viewPlace = nil
     }
 }
 
+/// How one card is drawn under a press. Its view watches this and nothing else of the press.
+@MainActor
+final class CardPress: ObservableObject {
+    @Published fileprivate(set) var pose: SqueezePose
+
+    init(_ pose: SqueezePose = SqueezePose()) { self.pose = pose }
+}
+
 /// How far down a card is drawn: its drop in points, how hard it is pressed (1 at the depth it was tuned
-/// at), which shrinks it and tightens its shadow, and how dark it is.
+/// at), which shrinks it and tightens its shadow, how dark it is, and how it leans, in degrees.
 struct SqueezePose: Equatable {
     var drop = 0.0
     var press = 0.0
     var dark = 0.0
+    var tilt = 0.0
 
     var scale: Double { 1 - 0.012 * press }
     private var tightness: Double { min(max(press, 0), 1) }
@@ -211,119 +235,63 @@ struct SqueezePose: Equatable {
     var shadowY: Double { 1 - 0.7 * tightness }
     var shade: Double { min(max(dark, 0), 1) }
 
-    /// `slot` as a card in it is drawn, in screen coordinates.
+    /// `slot` as a card in it is drawn, in screen coordinates, but for its lean.
     func frame(in slot: NSRect) -> NSRect {
         slot.insetBy(dx: slot.width * (1 - scale) / 2, dy: slot.height * (1 - scale) / 2).offsetBy(dx: 0, dy: -drop)
     }
-
-    fileprivate var animatable: AnimatablePair<Double, AnimatablePair<Double, Double>> {
-        get { AnimatablePair(drop, AnimatablePair(press, dark)) }
-        set { (drop, press, dark) = (newValue.first, newValue.second.first, newValue.second.second) }
-    }
-}
-
-enum SqueezeCurve {
-    /// Even steps, so every gap closes by the same amount.
-    static func drop(_ number: Int) -> Double { 5 + 4.2 * Double(number) }
-    /// The spring's cycles a second. Each card is slower than the one below it, by even steps up to the
-    /// fourth and by less and less above it: with even steps all the way, a long column's cards would
-    /// overlap on their way up.
-    static func speed(_ number: Int, down: Bool) -> Double {
-        let ratio = 0.6, slower = number <= 3 ? Double(number) : 3 + ratio * (1 - pow(ratio, Double(number - 3))) / (1 - ratio)
-        return (down ? 8.6 : 5) - 0.55 * slower
-    }
-    static func bounce(down: Bool, ui: UITweaks) -> Double { down ? 0.08 : 0.05 + 0.62 * ui.shiftBounce }
 }
 
 extension View {
     /// The card's picture, clipped, with the shadow it casts and the shade a press puts on it.
-    func squeezedPicture(_ card: UUID, inSlot: Bool, by squeeze: StackSqueeze, ui: UITweaks) -> some View {
-        modifier(Squeezed(squeeze: squeeze, card: card, inSlot: inSlot, ui: ui, draws: .picture))
-    }
+    func squeezedPicture(_ press: CardPress, ui: UITweaks) -> some View { modifier(SqueezedPicture(press: press, ui: ui)) }
 
-    /// The whole card, dropped and shrunk.
-    func squeezedPlace(_ card: UUID, inSlot: Bool, by squeeze: StackSqueeze, ui: UITweaks) -> some View {
-        modifier(Squeezed(squeeze: squeeze, card: card, inSlot: inSlot, ui: ui, draws: .place))
-            .onDisappear { squeeze.drew(nil, on: card) }
-    }
+    /// The whole card, dropped, shrunk and leaning.
+    func squeezedPlace(_ press: CardPress) -> some View { modifier(SqueezedPlace(press: press)) }
 }
 
-private struct Squeezed: ViewModifier {
-    enum Part { case picture, place }
-
-    @ObservedObject var squeeze: StackSqueeze
-    let card: UUID
-    let inSlot: Bool
+private struct SqueezedPicture: ViewModifier {
+    @ObservedObject var press: CardPress
     let ui: UITweaks
-    let draws: Part
 
     func body(content: Content) -> some View {
-        let pose = squeeze.pose(of: card, inSlot: inSlot, ui: ui), spring = squeeze.spring(of: card, ui: ui)
-        // On this modifier's own values only. Opening a card turns animations off in the same turn as the press.
-        content.transaction {
-            $0.animation = spring
-            $0.disablesAnimations = false
-        } body: {
-            switch draws {
-            case .picture: $0.modifier(DrawnPicture(pose: pose, ui: ui))
-            case .place: $0.modifier(DrawnPlace(pose: pose, card: card, squeeze: squeeze))
-            }
+        let pose = press.pose
+        // The springs are stepped, so an animation the column runs in the same turn must not ease them again.
+        content.transaction { $0.animation = nil } body: {
+            $0.overlay(Color.black.opacity(pose.shade))
+                .clipShape(RoundedRectangle(cornerRadius: ui.cardCornerRadius, style: .continuous))
+                .shadow(color: .black.opacity(ui.cardShadowOpacity), radius: ui.cardShadowRadius * pose.shadowRadius, y: ui.cardShadowY * pose.shadowY)
         }
     }
 }
 
-private struct DrawnPicture: ViewModifier, Animatable {
-    var pose: SqueezePose
-    let ui: UITweaks
-
-    nonisolated var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
-        get { pose.animatable }
-        set { pose.animatable = newValue }
-    }
+private struct SqueezedPlace: ViewModifier {
+    @ObservedObject var press: CardPress
 
     func body(content: Content) -> some View {
-        content
-            .overlay(Color.black.opacity(pose.shade))
-            .clipShape(RoundedRectangle(cornerRadius: ui.cardCornerRadius, style: .continuous))
-            .shadow(color: .black.opacity(ui.cardShadowOpacity), radius: ui.cardShadowRadius * pose.shadowRadius, y: ui.cardShadowY * pose.shadowY)
-    }
-}
-
-private struct DrawnPlace: ViewModifier, Animatable {
-    var pose: SqueezePose
-    let card: UUID
-    let squeeze: StackSqueeze
-
-    nonisolated var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
-        get { pose.animatable }
-        set { pose.animatable = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        squeeze.drew(pose, on: card)
-        return content.scaleEffect(pose.scale).offset(y: pose.drop)
+        let pose = press.pose
+        content.transaction { $0.animation = nil } body: {
+            $0.scaleEffect(pose.scale).rotationEffect(.degrees(pose.tilt)).offset(y: pose.drop)
+        }
     }
 }
 
 extension ThumbnailController {
-    /// Presses the thumbnails down as a Shift key goes down, whichever window or app has the keys. The press that opened
+    /// Pushes the thumbnails down as a Shift key goes down, whichever window or app has the keys. The press that opened
     /// the stack came before it took the keys.
     func shiftPressed(_ press: StackSqueeze.Press) {
         guard press.time > keyedAt, answersShift(withCommand: press.isWithCommand) else { return }
         let hadKeys = keys.isKeyed
-        model.squeeze.press(StackSqueeze.Column(
-            numbers: { [weak self] in self?.numbersFromLowest ?? [:] }, inView: { [weak self] in self?.cardsAroundView ?? [] },
-            viewPlace: { [model] in
-                StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.map(\.id), out: model.outCards)
+        model.squeeze.press(press, on: StackSqueeze.Column(
+            slots: { [weak self] in self?.slotsToPush ?? [] },
+            viewPlace: { [model, flights] in
+                StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.map(\.id),
+                                       out: model.outCards.subtracting(flights.pushed))
             },
-            isBack: { [weak self] in self?.isBackInSlot($0) ?? true },
             mayStayDown: { [weak self] in self?.answersShift(withCommand: !hadKeys && NSEvent.modifierFlags.contains(.command)) == true },
+            mayType: { [weak self] in self?.keys.isKeyed == false },
             holdHover: { [weak self] in self?.holdHover(for: $0, keepsFocus: true) },
             followPointer: { [weak self] in self?.hoverAtRest() },
-            moveSheets: { [weak self] in
-                guard let self else { return }
-                followSlots(over: ui.relayoutDuration)
-            }))
+            pushSheets: { [weak self] in self?.peels.push($0) }))
     }
 
     /// Shift with Command is a shortcut, and Command-Shift-3 takes a picture of the screen, so the thumbnails stay still
@@ -338,21 +306,16 @@ extension ThumbnailController {
         return !steppedAside || CACurrentMediaTime() < asideAt
     }
 
-    private func isBackInSlot(_ card: UUID) -> Bool {
-        !cardsAroundView.contains(card) || model.cardViews.object(forKey: card as NSUUID)?.window != nil
-    }
-
-    private var numbersFromLowest: [UUID: Int] {
-        let shown = cardsInView, slots = model.slots
-        guard let lowest = slots.firstIndex(where: { shown.contains($0.id) }) else { return [:] }
-        return Dictionary(slots.enumerated().map { ($1.id, max(0, $0 - lowest)) }) { $1 }
-    }
-
-    private var cardsAroundView: Set<UUID> {
-        let shown = cardsInView, slots = model.slots
-        let near = slots.indices.filter { index in
-            (index - 2...index + 2).contains { slots.indices.contains($0) && shown.contains(slots[$0].id) }
+    private var slotsToPush: [StackSqueeze.Slot] {
+        let slots = model.slots, sizes = slotSizes, shown = cardsInView, out = model.outCards.subtracting(flights.pushed)
+        guard let lowest = slots.firstIndex(where: { shown.contains($0.id) && !out.contains($0.id) }) else { return [] }
+        let highest = slots.lastIndex { shown.contains($0.id) } ?? lowest, near = lowest - 2...highest + 2
+        let panelFrame = panel.frame, layout = layout, safeBottom = area.safeBottom
+        return zip(slots.indices, layout.cardSpans(sizes)).compactMap { index, span in
+            guard !out.contains(slots[index].id) else { return nil }
+            let frame = layout.cardFrame(sizes[index], bottom: span.bottom, panelFrame: panelFrame, scroll: model.scroll, safeBottom: safeBottom)
+            return StackSqueeze.Slot(id: slots[index].id, number: max(0, index - lowest), isNearView: near.contains(index),
+                                     centre: NSPoint(x: frame.midX, y: frame.midY))
         }
-        return Set(near.map { slots[$0].id }).subtracting(model.outCards)
     }
 }

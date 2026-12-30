@@ -115,6 +115,7 @@ final class ThumbnailController {
         panel.contentView = hosting
         panel.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         model.squeeze.pressed = { [weak self] in self?.shiftPressed($0) }
+        model.squeeze.screen = { [weak self] in self?.screen }
         panel.timeline = timeline
         connectTimeline()
         connectPeels()
@@ -735,7 +736,7 @@ final class ThumbnailController {
         Log.write("[stack] leaves with the column \(card.shot.key.name)")
         flights.fly(id: card.id, image: flightImages.image(for: currentCard(card)), marks: marks, caption: annotatorTitle(card.shot.key),
                     from: annotationFrame, to: slot, leavingAnnotator: true, lookFrom: .annotator(ui), lookTo: .card(ui),
-                    spring: ui.slideOutDuration, on: screen, arrived: { [weak self] in
+                    spring: ui.slideOutDuration, push: model.squeeze.press(on: card.id), on: screen, arrived: { [weak self] in
             self?.flights.end(id: card.id)
         })
     }
