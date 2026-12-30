@@ -219,9 +219,13 @@ final class PinGelPieces {
     /// Makes one picture of those the next drawings need, unless the sheets have them all. They are let go once it is
     /// not asked and nothing is drawn for `restDelay`.
     func makeSpare(_ device: MTLDevice) -> Bool {
+        keepSpares()
+        return stacked.makeSpare(device) || standing.makeSpare(device)
+    }
+
+    func keepSpares() {
         sparedAt = CACurrentMediaTime()
         trimLater()
-        return stacked.makeSpare(device) || standing.makeSpare(device)
     }
 
     /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.

@@ -257,18 +257,9 @@ final class PinGel: CALayer, GelLayer {
     }
 
     private func draw(onClock: Bool, into commands: MTLCommandBuffer) -> GelDrawable? {
-        guard let metal = InkGel.metal, let shown, !gel.isHidden, gel.bounds.width > 0, gel.bounds.height > 0 else { return nil }
+        guard InkGel.metal != nil, shown != nil, !gel.isHidden, gel.bounds.width > 0, gel.bounds.height > 0 else { return nil }
         needsGel = false
-        let ui = Settings.shared.data.ui
-        let scale = contentsScale
-        let size = CGSize(width: (gel.bounds.width * scale).rounded(), height: (gel.bounds.height * scale).rounded())
-        lay(shown, size: size, device: metal.device)
-        let pinScale = (host as? GelStage)?.pinScale ?? 1
-        let look = GlassLook(light: Float(ui.pinLight), point: Float(scale * pinScale), onlyLight: isLight ? 1 : 0,
-                             softness: Float(ui.pinShadowSoftness), strength: Float(ui.pinShadowStrength))
-        var behind = shownBehind
-        behind?.glass.bend = Float(ui.pinBend)
-        guard pieces.encode(look, behind: behind, inStep: !onClock, into: commands) else {
+        guard encode(inStep: !onClock, into: commands) else {
             logMissedDraw(onClock: onClock)
             // The pieces still show the last shapes, so the clock's next tick draws these.
             pieces.stay()
@@ -277,6 +268,25 @@ final class PinGel: CALayer, GelLayer {
             return nil
         }
         return .pieces(pieces)
+    }
+
+    var hasShapes: Bool { shown != nil && !gel.isHidden }
+
+    /// Draws its shapes into the picture the next drawing takes, and shows nothing.
+    func warm(into commands: MTLCommandBuffer) {
+        pieces.keepSpares()
+        _ = encode(inStep: false, into: commands)
+    }
+
+    private func encode(inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
+        lay()
+        let ui = Settings.shared.data.ui, scale = contentsScale
+        let pinScale = (host as? GelStage)?.pinScale ?? 1
+        let look = GlassLook(light: Float(ui.pinLight), point: Float(scale * pinScale), onlyLight: isLight ? 1 : 0,
+                             softness: Float(ui.pinShadowSoftness), strength: Float(ui.pinShadowStrength))
+        var behind = shownBehind
+        behind?.glass.bend = Float(ui.pinBend)
+        return pieces.encode(look, behind: behind, inStep: inStep, into: commands)
     }
 
     /// Lays out the pieces of the shapes `place` was given, so the draw that follows only encodes them.
