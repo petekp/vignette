@@ -54,6 +54,20 @@ final class LiveWindowsLiftTests: XCTestCase {
     }
 
     @MainActor
+    func testTheFrontWindowsOverlayFloatsAsTheKeysGoBackToAnAppThatIsNotInFront() {
+        let windows = LiveWindows()
+        let back = titled(.normal), front = titled(.normal, x: 600)
+        let behind = track(UUID(), on: back, in: windows, asAnotherApps: true), before = track(UUID(), on: front, in: windows, asAnotherApps: true)
+        defer { [before.overlay, behind.overlay, front, back].forEach { $0.close() } }
+        XCTAssertNotEqual(NSWorkspace.shared.frontmostApplication, .current)
+        windows.keysGoingBack(to: .current)
+        XCTAssertEqual(before.lift?.cause, .keysBack)
+        XCTAssertNil(behind.lift)
+        front.orderFrontRegardless()
+        XCTAssertTrue(isOver(before.overlay, front))
+    }
+
+    @MainActor
     func testAKeyInAnAppPutsItsOverlayUnderTheWindowItOpensNext() {
         let windows = LiveWindows(), host = titled(.normal), tracked = track(UUID(), on: host, in: windows, asAnotherApps: true)
         windows.floatIfClear(tracked, now: CACurrentMediaTime())

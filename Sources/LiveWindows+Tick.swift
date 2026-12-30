@@ -106,14 +106,13 @@ extension LiveWindows {
     /// so the marks are not missing for a frame.
     private func activated(_ pid: pid_t?) {
         sinkClear { $0.pid != pid }
-        lift(pid, .activating)
+        lift(pid, .activating) { $0.lift?.cause != .keysBack }
     }
 
-    /// The keys are going back to `app`. Already frontmost, it is not activated, so the overlay of its
-    /// front window floats until the app has had time to bring that window forward. Its windows behind
-    /// keep covering their marks.
-    private func keysGoingBack(to app: NSRunningApplication) {
-        guard NSWorkspace.shared.frontmostApplication == app else { return }
+    /// The keys are going back to `app`. The overlay of its front window floats until the app has had time to bring
+    /// that window forward, and does not wait for `activated` (`Lift.Cause.keysBack`). Its windows behind keep
+    /// covering their marks.
+    func keysGoingBack(to app: NSRunningApplication) {
         let pid = app.processIdentifier
         guard let front = WindowList.front(of: pid) else { return }
         lift(pid, .keysBack) { $0.id == front }

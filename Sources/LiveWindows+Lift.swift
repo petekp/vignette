@@ -6,8 +6,9 @@ extension LiveWindows {
         enum Cause: Equatable {
             /// Its app came forward, and raises its windows over every other app's.
             case activating
-            /// Its app, already frontmost, is getting the keys back from Vignette (`FocusReturn`). macOS says
-            /// nothing of it, and Dia brings its window to the front about 20 ms later, over the overlay.
+            /// Its app is getting the keys back from Vignette (`FocusReturn`), and brings its window to the front over
+            /// the overlay. Of an app that is already frontmost macOS says nothing, and Dia does it about 20 ms later.
+            /// Of another macOS says that it comes forward too late: an overlay floated then is up after the window is.
             case keysBack
             /// No window covers its marks or the popovers hung from them. macOS brings a window forward at every press
             /// on it, over an overlay at its own level, which would be missing until the next tick.
