@@ -58,7 +58,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   pin's own fades just before the last comes near, and the count fades in from then, so the pin is blank for 50 ms at most.
 - In the shader the blended distance grows too slowly where surfaces meet, so `straightened` corrects it. Without that
   the rim widens into a white patch at the neck. Each place on the surface keeps the radius and the middle of
-  the pin it belongs to, or a pin's whole rim lights up in the frame it begins to join.
+  the pin it belongs to, or a pin's whole rim lights up in the frame it begins to join. A pin that joins one with the thinking light
+  keeps its own light for the same reason, until it is a part of it (`Melted.first`).
 - Three pins that touch each other can close in a gap for a frame, a light speck inside the glass. `SentPinsGaps`
   makes the last one's neck narrower so the gap stays open, and fills it only where the pins themselves close it in:
   a filled gap is a lump for one frame.

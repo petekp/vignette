@@ -48,6 +48,8 @@ static float4 laid(float2 pixel, GelBox box, GlassBody at, float4 back, const de
 static float4 meltedGlass(float2 pixel, const device GelBox *boxes, uint count, GlassBody at, const device GlassPaint *paints,
                           constant GlassLook &look, constant GlassBackdrop &back, texture2d<float> picture, texture2d<float> marks) {
     GlassState is = stateOf(boxes[0]);
+    // A pin that joins one whose light goes round keeps its own until it is a part of it.
+    is.works *= at.first;
     float held = hidesShadow(at, is, look) ? unshaded
         : insideMelted(pixel + shadowWay(is, look), boxes, count, 1.6 * shadowWidth(is, look) * look.point);
     float4 bent = float4(0);
@@ -108,7 +110,8 @@ fragment float4 gelPieceTide(PieceVaryings in [[stage_in]],
     float4 seen = isMelted ? meltedGlass(pixel, boxes, count, at, paints, look, back, picture, marks)
         : laid(pixel, boxes[0], at, float4(0), paints, look);
     float2 from = pixel - tide.middle;
-    if (tide.shines <= 0 || max(abs(from.x), abs(from.y)) > tide.extent) return seen;
+    float shines = tide.shines * at.first;
+    if (shines <= 0) return seen;
     float place = fract(atan2(from.x, -from.y) / (2 * M_PI_F) + 1) * tide.places;
     uint before = min(uint(place), uint(tide.places) - 1);
     float2 share = mix(shows[before], shows[before + 1], place - before);
@@ -124,6 +127,6 @@ fragment float4 gelPieceTide(PieceVaryings in [[stage_in]],
         float4 one = glass(at, is, unshaded, pixel, float4(0), paints[paintOf(boxes[0].tint)], tide.look) * share[i];
         light = one + light * (1 - one.a);
     }
-    light *= tide.shines;
+    light *= shines;
     return light + seen * (1 - light.a);
 }

@@ -32,8 +32,6 @@ struct GlassTide {
     var middle: SIMD2<Float>
     /// How much light each of its two drawings gives off, the faint and the strong.
     var glows: SIMD2<Float>
-    /// How far from the middle, across or down, it shows, px.
-    var extent: Float
     /// How bright it is, 0 to 1.
     var shines: Float
     /// How many places round the rim its shares are for.

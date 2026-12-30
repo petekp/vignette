@@ -29,10 +29,9 @@ extension PinGel {
         @MainActor func glass(on marker: Shape, look: GlassLook, scale: CGFloat) -> GlassTide {
             var look = look
             look.onlyLight = 1
-            let seen = LivePinLight.seen(on: marker), glows = LivePinLight.glows
-            return GlassTide(look: look, middle: SIMD2(Float(seen.midX * scale), Float(seen.midY * scale)),
-                             glows: SIMD2(Float(glows[0]), Float(glows[1])), extent: Float(seen.width / 2 * scale), shines: shines,
-                             places: Float(LivePinTide.places))
+            let glows = LivePinLight.glows
+            return GlassTide(look: look, middle: SIMD2(Float(marker.rect.midX * scale), Float(marker.rect.midY * scale)),
+                             glows: SIMD2(Float(glows[0]), Float(glows[1])), shines: shines, places: Float(LivePinTide.places))
         }
     }
 }

@@ -11,6 +11,7 @@ struct GlassBody {
     float radius;   // from its middle to its edge, px
     float depth;    // how far in from its edge the pixel is, px, below 0 outside
     float2 middle;  // px
+    float first;    // how much of the place belongs to the first of the bodies that melt together, 0 to 1
 };
 
 /// The colours of one tint over what it lies on. `GlassPaint` in GlassLook.swift works them out, in the same order.
@@ -41,7 +42,6 @@ struct GlassTide {
     GlassLook look;  // for the light alone
     float2 middle;   // the marker's, px
     float2 glows;    // how much light each of its two drawings gives off, the faint and the strong
-    float extent;    // how far from the middle, across or down, it shows, px
     float shines;    // how bright it is, 0 to 1
     float places;    // round the rim, for how much of the two shows at each
 };

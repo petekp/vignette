@@ -148,10 +148,15 @@ struct Melted {
     float radius;  // from its middle to its edge there, px
     float shared;  // how much of the place belongs to more than one box
     float2 middle; // of the box it belongs to, blended between two
+    float first;   // how much of it belongs to the first box
 };
 
+/// How wide the light of one body turns into the next one's, in shares of the first one's radius. Their surfaces blend over a
+/// narrower band at first, and the light each throws would meet in a line there.
+constant float lightBlend = 0.25;
+
 static Melted melted(float2 p, const device GelBox *boxes, uint count) {
-    float d = meltingAt(p, boxes[0]), radius = boxes[0].radius, shared = 0;
+    float d = meltingAt(p, boxes[0]), radius = boxes[0].radius, shared = 0, first = 1;
     float2 middle = float2(boxes[0].centre);
     for (uint i = 1; i < count; i++) {
         GelBox box = boxes[i];
@@ -160,10 +165,12 @@ static Melted melted(float2 p, const device GelBox *boxes, uint count) {
         float own = smoothstep(-reach, reach, d - next);
         radius = mix(radius, box.radius, own);
         middle = mix(middle, float2(box.centre), own);
+        float wide = max(reach, lightBlend * boxes[0].radius);
+        first *= 1 - smoothstep(-wide, wide, d - next);
         d = min(d, next) - near * near * reach / 4;
         shared = max(shared, near);
     }
-    return Melted{d, radius, shared, middle};
+    return Melted{d, radius, shared, middle, first};
 }
 
 /// The swell of the surface at `at`.
@@ -196,17 +203,17 @@ static GlassBody meltedSurface(float2 pixel, const device GelBox *boxes, uint co
     // Away from a join a drop's depth is a body's, so its edge stays as it is while a pin leaves and lands.
     float joined = -straightened(here.d, float4(right.d, left.d, down.d, up.d), corners, grows, here.shared);
     float depth = mix(depthOf(float3(swell, swells), here.radius), joined, smoothstep(0.0, 0.3, here.shared));
-    return GlassBody{swells, here.radius, depth, here.middle};
+    return GlassBody{swells, here.radius, depth, here.middle, here.first};
 }
 
 /// The surface of `box` alone.
 static GlassBody surface(float2 pixel, GelBox box) {
     if (box.rod > 0) {
         float3 at = rodAt(pixel, box);
-        return GlassBody{-at.x * at.yz, box.rod, box.rod - abs(at.x), float2(box.centre)};
+        return GlassBody{-at.x * at.yz, box.rod, box.rod - abs(at.x), float2(box.centre), 1};
     }
     float3 swell = bodySwell(pixel, box);
-    return GlassBody{swell.yz, box.radius, depthOf(swell, box.radius), float2(box.centre)};
+    return GlassBody{swell.yz, box.radius, depthOf(swell, box.radius), float2(box.centre), 1};
 }
 
 static GlassState stateOf(GelBox box) {
