@@ -74,7 +74,9 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   panel, from the panel to the card, and back.
 - Every gel that moves in one refresh is drawn in one GPU submission (`SentPinsClock`, `PinGel.draw`). The main
   thread waits for each submission, and five of them missed frames.
-- The flight follows a card that is still sliding in or that moves. Each pin's curve is planned on the first refresh in which the card has a place, and again if the window or the card moves
+- The pins land on the card's corner as the screen draws it (`SentPinsTrip.Landing`), so a card that slides in, or that a newer one moves up, carries them with it. A
+  spring that followed the card let the pins lead it and then trail it by 45 pt. SwiftUI can draw the card after a refresh's step, so
+  pins that touch it are placed again once it has (`stayOnCard`). Each pin's curve is planned on the first refresh in which the card has a place, and again if the window or the card moves
   before the pins leave. From then on only its ends move, with the window and the card (`SentPinsPath.moved`). Planned again on the way, a pin could take another route and jump. When the card has no place on the screen, as when it is
   deleted or opened in the editor, or shows its controls as the pins come near, they fade instead.
 - With Reduce Motion or `ui.motion` 0 nothing flies. The pins fade on the window and are on the card.

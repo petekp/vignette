@@ -54,7 +54,7 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 | `ready` | `takeOff` at motion 0 | `landed` | the windows' pins fade |
 | `out` | motion set to 0 | `fading`, then `landed` | — |
 | `out` | the flight is over and the card is there | `landed` | the card's pins show, then the copies go |
-| `out` | the card has no place, shows its controls near the end, or still moves after `longestChase` | `fading`, then `landed` | — |
+| `out` | the card has no place, shows its controls near the end, or is not drawn after `longestUndrawn` | `fading`, then `landed` | — |
 | `ready`, the copies not shown yet or the light still fading | `turnBack` | `ready` | `turnsBackOnceReady`: `turnBack` runs again once both are done |
 | `ready`, `out`, `landed`, `fading` | `turnBack` | `back` | `LiveInk.putBack`, held back on the windows |
 | any but `over` | `turnBack` that cannot fly: motion 0, screens that changed, a card out of sight, or from `ready` no pin in sight | `over` | `putBack`, shown at once |

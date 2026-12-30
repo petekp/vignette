@@ -24,8 +24,8 @@ final class SentPinsTrip {
     private static let sparesARefresh = 2
     /// The longest the pins wait for their card to come up.
     private static let longestWait: CFTimeInterval = 1
-    /// How long after the flight the pins follow a card that still moves.
-    private static let longestChase: CFTimeInterval = 1
+    /// How long after the flight the pins wait for a card that is not drawn.
+    private static let longestUndrawn: CFTimeInterval = 1
     private static let fade: CFTimeInterval = 0.15
     /// How long the pins take to turn round in the air.
     private static let turn: CFTimeInterval = 0.15
@@ -42,7 +42,7 @@ final class SentPinsTrip {
     /// How far into the flight they are, at full motion, and how fast that goes: 1 on the way out and -1 on the way back.
     private var time: Double = 0
     private var rate: Double = 1
-    private var landing: Follower
+    private var landing: Landing
     /// How much of the thinking light the pin on the card has: all of it while the session works, and none otherwise.
     private var lit: (value: CGFloat, velocity: CGFloat) = (0, 0)
     /// What the windows moved while the pins were away, eased out on the way back.
@@ -51,6 +51,8 @@ final class SentPinsTrip {
     private var last: CFTimeInterval?
     private var drawn = 0
     private var released = false
+    /// The pins touch the card and are kept on it (`stayOnCard`).
+    private var staysOnCard = false
     /// The send was taken back while the pins were not ready to leave their windows.
     private var turnsBackOnceReady = false
 
@@ -62,7 +64,7 @@ final class SentPinsTrip {
         self.cards = cards
         self.over = over
         markStyle = Settings.shared.data.ui.markStyle
-        landing = Follower(cards.sentPinsTip(request) ?? sent[0].mark.livePin?.tip ?? .zero)
+        landing = Landing(cards.sentPinsTip(request) ?? sent[0].mark.livePin?.tip ?? .zero)
         // The pins are kept clear of each other on the first refresh, not in Send's own turn, which shows the card.
         flight = SentPinsFlight(Self.pins(sent, tint: landingTint, style: markStyle.pin), landing: landing.place, landingTint: landingTint, style: markStyle.pin,
                                 in: Self.room(round: landing.place, card: nil), springs: SentPinsLanding(Settings.shared.data.ui))
@@ -154,7 +156,7 @@ final class SentPinsTrip {
     private func getReady(at now: CFTimeInterval) {
         sent = sent.map { liveInk.shown($0) ?? $0 }
         let tip = cards.sentPinsTip(request)
-        if let tip { landing = Follower(tip) }
+        if let tip { landing = Landing(tip) }
         let pins = Self.pins(sent, tint: flight.landingTint, style: markStyle.pin), room = Self.room(round: landing.place, card: cards.sentPinsCardFrame(request))
         if pins != flight.pins || landing.place != flight.landing || room != flight.room {
             flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin, in: room,
@@ -193,17 +195,34 @@ final class SentPinsTrip {
         rate = min(rate + speed * 2 / Self.turn, 1)
         time += rate * speed
         let past = (time - flight.length) * motion
-        guard let tip = cards.sentPinsTip(request) else { return fade { [self] in land() } }
-        // The card's place at rest at first, and what the screen shows of it as they come near.
-        let shown = time > flight.length * 0.6 ? SentPinsCornerView.drawing(request)?.tipOnScreen : nil
-        landing.follow(shown ?? tip, for: passed)
+        guard let rest = cards.sentPinsTip(request) else { return fade { [self] in land() } }
+        landing.move(with: SentPinsCornerView.drawing(request)?.tipOnScreen, rest: rest, for: passed)
         if cards.sentPinsStandAside(request) {
             if past > -Self.fade { fade { [self] in land() } }
             return
         }
+        if !staysOnCard, time >= flight.times.lands[0] {
+            staysOnCard = true
+            stayOnCard()
+        }
         guard past >= 0 else { return }
-        let isThere = shown.map { hypot($0.x - landing.place.x, $0.y - landing.place.y) <= SentPinsLanding.still } ?? false
-        if isThere { SentPinsClock.shared.afterStep { [self] in land() } } else if past > Self.longestChase { fade { [self] in land() } }
+        if landing.isOnCard { SentPinsClock.shared.afterStep { [self] in land() } } else if past > Self.longestUndrawn { fade { [self] in land() } }
+    }
+
+    /// SwiftUI can draw the card after this refresh's step. The pins that touch it are then placed again, or they would trail it
+    /// by a refresh.
+    private func stayOnCard() {
+        AfterCommit.atOnce { [weak self] in
+            guard let self, case .out = phase else { return }
+            stayOnCard()
+            guard let rest = cards.sentPinsTip(request), let drawn = SentPinsCornerView.drawing(request)?.tipOnScreen else { return }
+            landing.move(with: drawn, rest: rest, for: 0)
+            guard landing.place != flight.landing else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            PinGel.draw(place())
+            CATransaction.commit()
+        }
     }
 
     private func fade(then: @escaping () -> Void) { phase = .fading(from: last ?? CACurrentMediaTime(), then: then) }
@@ -247,7 +266,7 @@ final class SentPinsTrip {
             guard let corner = SentPinsCornerView.drawing(request), let tip = corner.tipOnScreen else { return putBackAtOnce() }
             // The pointer on the card hides its pins, and the copies fade in as they leave.
             let areHidden = cards.sentPinsStandAside(request)
-            landing = Follower(tip)
+            landing = Landing(tip)
             time = areHidden ? flight.allIn : flight.length
             rate = -1
             lit = (corner.lit, 0)
@@ -323,9 +342,30 @@ final class SentPinsTrip {
     }
 }
 
+/// Where the pins land: the card's corner as the screen draws it, so a card that moves carries them with it. While the card is
+/// not drawn it is the card's place at rest.
+private struct Landing {
+    private(set) var place: CGPoint
+    /// How far `place` is from the card, springing to nothing. It takes up the jump as the card is first drawn.
+    private var apart = Follower(.zero)
+    private var isDrawn = false
+
+    init(_ place: CGPoint) { self.place = place }
+
+    mutating func move(with drawn: CGPoint?, rest: CGPoint, for time: Double) {
+        let card = drawn ?? rest
+        if !isDrawn || drawn == nil { apart.place = CGPoint(x: place.x - card.x, y: place.y - card.y) }
+        isDrawn = drawn != nil
+        apart.follow(.zero, for: time)
+        place = CGPoint(x: card.x + apart.place.x, y: card.y + apart.place.y)
+    }
+
+    var isOnCard: Bool { isDrawn && hypot(apart.place.x, apart.place.y) <= SentPinsLanding.still }
+}
+
 /// A point that follows another that may move or jump, as a spring with no bounce does.
 private struct Follower {
-    private(set) var place: CGPoint
+    var place: CGPoint
     private var speed = CGVector.zero
     private static let stiffness: CGFloat = 30
 
