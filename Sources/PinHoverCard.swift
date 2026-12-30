@@ -91,6 +91,9 @@ final class PinHoverCard: NSView {
         glass.state = .active
         glass.autoresizingMask = [.width, .height]
         glass.wantsLayer = true
+        let shade = GlassShadeView()
+        shade.autoresizingMask = [.width, .height]
+        glass.addSubview(shade)
         clip.addSubview(glass)
         clip.addSubview(content)
         addSubview(clip)

@@ -56,7 +56,7 @@ ALLOWED = {
         "`words` and `nameSwap`: words giving way to others in one place fade out quickly and in a "
         "moment later"),
     "MarkLayers+Shapes.swift": (1, "`drawOn`: a mark draws itself on as a hand draws"),
-    "MenuBarIntro.swift": (3, "the menu bar intro's pill, its width and its sheen"),
+    "MenuBarIntro+Flight.swift": (3, "the menu bar intro's pill, its width and its sheen"),
     "LiveMarksLayer.swift": (2, "live ink's Core Animation layers: a mark fading out, and to and from a fainter opacity"),
     "LiveMarksLayer+Finish.swift": (7, "live ink's Core Animation layers: a mark finishing, its check and its light's fade"),
     "LiveInkHand.swift": (2, "live ink's Core Animation layers: a stroke's draw-on and its going away"),
