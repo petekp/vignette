@@ -40,4 +40,9 @@ extension EditorView {
         guard core.isOpen, core.drawing.key == key.path else { return nil }
         return core.history
     }
+
+    func message(of key: ScreenshotKey) -> String? {
+        guard core.isOpen, core.drawing.key == key.path else { return nil }
+        return core.message
+    }
 }

@@ -64,7 +64,8 @@
   never while a button is held (`[drawing] saved`), and once more when it parks (`parked`). Until
   then the open drawing is ahead of its file, so whatever needs a screenshot's drawing as it is now
   (Copy on a card, Stitch, a drag) asks `Drawings.current(of:)`, which answers the open drawing over
-  the stored one. `Drawings` reaches the editor only through `OpenDrawing`, which `EditorView` is.
+  the stored one, and a Delete keeps `Drawings.saved(of:)` for its Undo, which answers the open drawing,
+  message and history. `Drawings` reaches the editor only through `OpenDrawing`, which `EditorView` is.
   Agents' marks arrive through `Drawings.add` (`built`, or `saved` when they join the open drawing:
   the editor's `join` answers the joined drawing and `add` writes it). An empty drawing, with no marks and no pins (`Drawing.isEmpty`), removes its file, unless the file holds a message or a stitch's `pieceNumbers`. The file also keeps
   what was last typed in the message field for the screenshot (`message`, `docs/drawing-file.md`),

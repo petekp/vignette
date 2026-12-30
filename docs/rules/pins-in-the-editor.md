@@ -16,7 +16,9 @@ How the editor draws, places, selects and opens a pin. The rest of the pins' rul
   a pin with a number opens its popover and selects it, with any tool, and a click on the open pin
   closes it (`pinPress`, `Click.open`). A new pin, numbered 0, opens so only with the Comment
   tool. A Shift- or Cmd-click adds the pin to the selection or takes it out without opening it, a
-  drag moves it, and a double-click opens it with any tool. Over the picture
+  drag moves it, and a double-click opens it with any tool and leaves the
+  keys in its comment's field: the second press makes the editor's window key, so `pinPress` opens the
+  open pin again (`Composer.reopened`). Over the picture
   the Comment tool's pointer is the crosshair with a small pin in the person's colour up and to its
   right (`Cursor.comment`), so it is not taken for a shape tool's. A drag that sizes an area keeps
   the plain crosshair.
