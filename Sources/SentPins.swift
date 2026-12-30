@@ -30,6 +30,8 @@ struct SentPins: Equatable {
     var phase: Phase = .working
     /// When the flight that still draws them lands, or nil once the card draws them.
     var landsAt: TimeInterval?
+    /// When pins that move nothing began to fade in on the card, as those on the windows fade out (Reduce Motion).
+    var fadesInFrom: TimeInterval?
 
     /// Whether they are folding back, or about to. It ends on time, whether or not anything draws them.
     @MainActor func isFolding(at now: TimeInterval) -> Bool {

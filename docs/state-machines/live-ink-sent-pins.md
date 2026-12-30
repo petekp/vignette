@@ -51,7 +51,7 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 |---|---|---|---|
 | `ready`, not taken back | the copies were shown, the light faded and the card has a place | `out` | the copies show, then the windows' pins go |
 | `ready`, not taken back | no place after `longestWait` | `landed` | the windows' pins fade |
-| `ready` | `takeOff` at motion 0 | `landed` | the windows' pins fade |
+| `ready` | `takeOff` at motion 0 | `landed` | the windows' pins fade out as the card's fade in |
 | `out` | motion set to 0 | `fading`, then `landed` | — |
 | `out` | the flight is over and the card is there | `landed` | the card's pins show, then the copies go |
 | `out` | the card has no place, shows its controls near the end, or is not drawn after `longestUndrawn` | `fading`, then `landed` | — |

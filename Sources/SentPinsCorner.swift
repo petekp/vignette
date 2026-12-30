@@ -95,6 +95,7 @@ final class SentPinsCornerView: NSView {
             return made
         }()
         layers.root.opacity = shown.pins.landsAt == nil ? 1 : Self.allButClear
+        if let from = shown.pins.fadesInFrom { fadeIn(layers.root, from: from) }
         if case .folding(let from) = shown.pins.phase, shown.pins.landsAt == nil {
             // Until it begins, the pins are as they were.
             SentPinsClock.shared.run(self) { [weak self] in self?.step(at: $0, from: from) ?? [] }
@@ -107,6 +108,18 @@ final class SentPinsCornerView: NSView {
         PinGel.draw(layers.place(shown.landed.look(), own: shown.pins.numbers, markStyle: shown.markStyle, moving: false))
         // Out of sight while the flight draws the pins, so it looks the same as the flight's when these take over.
         think(shown.pins.phase.isLit)
+    }
+
+    /// Takes as long as the pins on the windows take to fade out, so one goes as the other comes.
+    private func fadeIn(_ root: CALayer, from: TimeInterval) {
+        guard CACurrentMediaTime() < from + LiveMarksLayer.doneFade else { return }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.beginTime = root.convertTime(from, from: nil)
+        fade.duration = LiveMarksLayer.doneFade
+        fade.fillMode = .backwards
+        root.add(fade, forKey: "fades in")
     }
 
     // MARK: The thinking light
