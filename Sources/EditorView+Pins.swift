@@ -6,36 +6,6 @@ import Combine
 final class EditorPinUI: NSObject {
     let pins = EditorPins()
     var composer: PinPopover?
-    var hoverCard: PinHoverCard?
-    /// The cards on screen: the one growing or grown, and any still going back into their teardrops.
-    let cards = NSHashTable<PinHoverCard>.weakObjects()
-    /// The cards drawing their pin's teardrop, which the editor leaves out meanwhile.
-    var coveringCards: [ObjectIdentifier: Pin.ID] = [:]
-
-    override init() {
-        super.init()
-        pins.edgesStepped = { [weak self] in self?.tintCards() }
-    }
-
-    /// Gives each card on screen its pin's edge as it shows, so a card fades with the teardrop it covers.
-    private func tintCards() {
-        for card in cards.allObjects {
-            if let teardrop = pins.teardrop(of: card.pin) { card.wear(teardrop.tint) }
-        }
-    }
-    /// The pin the pointer rests on before its card grows, the timer that ends the wait, and whether it has.
-    var cardWait: (pin: Pin.ID, timer: Timer, rested: Bool)? {
-        didSet { if oldValue?.timer !== cardWait?.timer { oldValue?.timer.invalidate() } }
-    }
-    var showingPins = false, showPinsAgain = false
-    /// The pin a press landed on, which grows no card until the pointer has left it.
-    var pressedPin: Pin.ID?
-    /// A press on a card's panel, held to its release: the card, where the press began on screen, and the
-    /// centre of the card's teardrop on screen when it began on the card.
-    var cardPress: (card: PinHoverCard, origin: CGPoint, pin: CGPoint?)?
-    /// Where the last press on a card was, in the window, so the second press of a double-click there
-    /// does not land on what was under the card.
-    var cardClick: CGRect?
     /// A drag runs with the popover open: a resize of its pin's area, which took the keys from its field.
     var resizingOpenPin = false
     /// What the pins showed as the editor parked. They keep their outlines and their places in front until its window is hidden.
@@ -53,9 +23,6 @@ final class EditorPinUI: NSObject {
     var onReveal: ((CGRect) -> Void)?
     /// A pin is being opened whose place is already on its way into view.
     var isMovingToPin = false
-    /// The screen beside the stack's column, which the hover card keeps to, or nil with no column beside
-    /// the editor.
-    var roomBesideStack: (() -> NSRect?)?
     /// What the open pin's popover never lies over, on the screen, each as it is drawn now: the stack's
     /// column or a lone thumbnail, a decision's panel, and the toolbar.
     var neighbours: (() -> [NSRect])?
@@ -78,35 +45,18 @@ extension EditorView {
     }
 
     func showPins() {
-        // A card that starts or stops drawing its pin's teardrop asks for the pins again, from inside this.
-        guard !pinUI.showingPins else { pinUI.showPinsAgain = true; return }
-        pinUI.showingPins = true
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        defer {
-            CATransaction.commit()
-            pinUI.showingPins = false
-            if pinUI.showPinsAgain {
-                pinUI.showPinsAgain = false
-                showPins()
-            }
-        }
+        defer { CATransaction.commit() }
         pinUI.atPark = core.isOpen ? nil : pinUI.atPark ?? pinUI.pins.shown
         let atPark = pinUI.atPark
         // A parked core no longer hears the zoom, which springs back to fit before the window is hidden.
         let placement = atPark.map { core.pinPlacement(apart: $0.placement.front, side: core.markStyle.pin.side / zoom) } ?? core.pinPlacement
-        let carded = hoverCardPin(placement)
-        let cardedPins: Set<Pin.ID> = carded.map { [$0] } ?? []
-        if core.isOpen, case .pin? = core.hover { pinUI.pins.warmth.isOnPin = true } else { pinUI.pins.warmth.isOnPin = carded != nil }
-        // The card's panel takes the pointer from the editor, so the core no longer sees its pin hovered.
-        let outlined = core.outlinedPins.union(cardedPins).union(atPark?.outlined.map(\.id) ?? [])
-        // A card covers its teardrop until it has shrunk back into it, after the pointer left, so the teardrop's
-        // selection ring would show at the card's corner.
-        let covered = Set(pinUI.coveringCards.values)
-        let ringed = core.selection.subtracting(cardedPins).subtracting(covered)
+        if core.isOpen, case .pin? = core.hover { pinUI.pins.warmth.isOnPin = true } else { pinUI.pins.warmth.isOnPin = false }
+        let outlined = core.outlinedPins.union(atPark?.outlined.map(\.id) ?? [])
         pinUI.pins.show(EditorPins.Shown(placement: placement, outlined: core.drawing.pins.filter { outlined.contains($0.id) },
-                                         selected: ringed, handles: core.areaPinCorners.map { [$0] } ?? [], markStyle: core.markStyle,
-                                         transform: toView, covered: covered, offer: core.commentOffer ?? atPark?.offer, raised: outlined, held: core.heldPins),
+                                         selected: core.selection, handles: core.areaPinCorners.map { [$0] } ?? [], markStyle: core.markStyle,
+                                         transform: toView, offer: core.commentOffer ?? atPark?.offer, raised: outlined, held: core.heldPins),
                         over: marksUnderPins)
         showOfferToolTip(core.commentOffer)
         followOpenPin(placement)
@@ -114,7 +64,6 @@ extension EditorView {
         if pinUI.resizingOpenPin, !resizing { pinUI.composer?.takeKeys() }
         pinUI.resizingOpenPin = resizing
         showPinElements(placement)
-        showHoverCard(carded)
         let numbered = core.drawing.pins.filter { $0.number > 0 }
         let count = PinCount(all: numbered.count, open: numbered.filter { !$0.isResolved }.count)
         if count != pinUI.count {
@@ -141,12 +90,6 @@ extension EditorView {
         let drawing = core.drawing, geometry = core.geometry, typing = core.typing?.id
         return PinBackdrop.Marks(marks: drawing.marks.filter { $0.id != typing }, pixels: drawing.pixels, pointScale: drawing.pointScale,
                                  style: core.style, markStyle: core.markStyle, extent: geometry.extent(of:))
-    }
-
-    /// `EditorPinUI.roomBesideStack` in the view.
-    var roomBesideStack: CGRect? {
-        guard let window, let room = pinUI.roomBesideStack?() else { return nil }
-        return convert(window.convertFromScreen(room), from: nil)
     }
 
     func toolbarPressed() { handle(.toolbarPressed) }

@@ -10,8 +10,6 @@ extension EditorPins {
         let handles: [EditorCore.PinCorners]
         let markStyle: MarkStyle
         let transform: CGAffineTransform
-        /// The pins whose hover card covers their teardrop and draws it itself, which the editor leaves out.
-        var covered: Set<Pin.ID> = []
         /// The teardrop a box just drawn offers to become a comment with.
         var offer: EditorCore.CommentOffer?
         /// The share of its size each pin has, out of its tip, and of its width its outline has, on top of a bloom's.

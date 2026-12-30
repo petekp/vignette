@@ -23,5 +23,5 @@
 - A label on glass blends with it only while `allowsVibrancy` is true. AppKit leaves an editable field and the ↩ out,
   which then draw as one flat grey whatever is behind them (`VibrantField`, `ReturnSign`).
 - A capture of chosen windows draws `.behindWindow` blending as flat grey, so it says nothing about the contrast of
-  the hover card, the grown message field or a tooltip. Set the effect view to `.withinWindow` over a page in its own
+  the grown message field or a tooltip. Set the effect view to `.withinWindow` over a page in its own
   window to measure one.

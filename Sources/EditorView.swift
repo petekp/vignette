@@ -590,11 +590,6 @@ final class EditorView: NSView {
 
     // MARK: Mouse
 
-    func pointer(_ event: NSEvent) -> EditorCore.Pointer {
-        EditorCore.Pointer(location: imagePoint(forViewPoint: convert(event.locationInWindow, from: nil)),
-                           modifiers: Self.modifiers(event), time: event.timestamp)
-    }
-
     /// Every press lands here, over the text being typed too: the core decides whether the text view
     /// takes it.
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -603,7 +598,7 @@ final class EditorView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         onPress?()
-        press(event)
+        handle(.pointerPressed(pointer(event), clickCount: event.clickCount), event: event)
     }
 
     override func mouseDragged(with event: NSEvent) {

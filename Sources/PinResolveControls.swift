@@ -24,8 +24,8 @@ final class PinResolveControls {
 
     func show(_ pin: Pin, now: Date, over duration: Double) {
         guard let resolution = pin.resolved else { return }
-        let ago = PinHoverCard.Words.ago(resolution.at, now: now)
-        let words = (["Resolved by \(PinHoverCard.Words.resolver(resolution))", ago].compactMap { $0 }).joined(separator: ", ")
+        let ago = PinByline.ago(resolution.at, now: now)
+        let words = (["Resolved by \(PinByline.resolver(resolution))", ago].compactMap { $0 }).joined(separator: ", ")
         guard resolvedWords.stringValue != words else { return }
         PopoverFade.change(resolvedWords, over: duration) { resolvedWords.stringValue = words }
     }

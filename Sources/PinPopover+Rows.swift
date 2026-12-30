@@ -17,7 +17,7 @@ extension PinPopover {
         firstRow = nil
         for (index, comment) in pin.comments.enumerated() where index != editing {
             if !rowsNow.isEmpty { separator("line \(comment.id)") }
-            let author = PinHoverCard.Words.writer(comment, capitalized: true)
+            let author = PinByline.writer(comment, capitalized: true)
             let row = commentRows[comment.id].flatMap { $0.author == author ? $0 : nil } ?? makeRow(comment, author: author)
             row.press = { [weak self] in self?.send(.edit(index)) }
             row.delete = { [weak self] in self?.send(.delete(index)) }
@@ -28,7 +28,7 @@ extension PinPopover {
             let agentAtWork = words.posted.tags.isEmpty ? nil : live.workingOn[comment.id]
             row.show(words: words.posted, isWorkedOn: agentAtWork != nil, status: words.status, note: words.note, clock: words.clock, over: duration)
             row.show(resolve: first ? resolveAction : nil, over: duration)
-            row.setAccessibilityLabel(([author, PinHoverCard.Words.ago(comment, now: opened)].compactMap { $0 }.filter { !$0.isEmpty }
+            row.setAccessibilityLabel(([author, PinByline.ago(comment, now: opened)].compactMap { $0 }.filter { !$0.isEmpty }
                                        + [words.status, agentAtWork.map(PinLiveComments.isWorking), words.note].compactMap { $0 }).joined(separator: ", ") + ": \(comment.text)")
             rowsNow[comment.id] = row
             rows.append(row)
@@ -73,12 +73,12 @@ extension PinPopover {
         avatar.wantsLayer = true
         avatar.layer?.cornerRadius = ui.pinAvatarSize / 2
         avatar.layer?.masksToBounds = true
-        PinHoverCard.paint(avatar, as: comment.writer)
+        PinAvatar.paint(avatar, as: comment.writer)
         let name = NSTextField(labelWithString: author)
         name.font = ui.pinNameFont
         name.textColor = .labelColor
         name.lineBreakMode = .byTruncatingTail
-        let time = NSTextField(labelWithString: PinHoverCard.Words.ago(comment, now: opened) ?? "")
+        let time = NSTextField(labelWithString: PinByline.ago(comment, now: opened) ?? "")
         time.font = ui.pinDetailFont
         time.textColor = ui.pinDetailColor
         time.lineBreakMode = .byTruncatingTail

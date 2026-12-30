@@ -4,7 +4,7 @@ A pin is a numbered teardrop that holds comments, at a point or over an area of 
 rest of the editor's and the drawings' rules are in `editor-and-drawings.md`. How a comment on a shared pin
 reaches an agent session as it is posted, and a draft pin's waits for Send (`PinCommentDeliveries.swift`, `PinCommentRules.swift`,
 `PinPopover+Delivery.swift`, `AppDelegate+CommentDelivery.swift`) is in `live-comments.md`.
-The popover's comments and the hover card are in `pin-popover.md`.
+The popover's comments are in `pin-popover.md`.
 
 The rest of the pins' rules are one file per topic:
 
