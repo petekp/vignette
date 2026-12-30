@@ -106,7 +106,7 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   screen's pins.
 - The card is `InkDemoCard`, at the same half size: the person's card settings halved, with the
   window's picture as it was sent. Its pin is drawn by `SentPinsLayer` and flies by `SentPinsFlight`,
-  as a real card's does, and its light and fold are `LivePinLight` and `CommentFinish.foldBack`. Each
+  as a real card's does, its light is `LivePinTide` and its fold `CommentFinish.foldBack`. Each
   is a function of the demo's time, so a film shows them as the demo plays them. The card's beats
   follow a real send in order: Return, the card slides in, the pin's thinking light fades on the
   window, the copy takes off, the light starts in it as it touches the card, it settles, the answer changes the page, the turn ends, the pin folds, the

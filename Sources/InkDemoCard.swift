@@ -205,7 +205,7 @@ final class InkDemoCard {
         }
         let start = light(at: times.done, shared(at: times.done))
         let look = CommentFinish.foldBack.look(at: u - times.done, from: .init(light: start, bloom: InkDemoScript.bloom), still: still)
-        pins.lit().show(look.light)
+        pins.hold(look.light)
         pins.root.opacity = Float(look.opacity)
         guard look.size > 0.01, look.opacity > 0 else {
             pins.root.opacity = 0
@@ -247,7 +247,7 @@ final class InkDemoCard {
         card.isHidden = true
         picture.contents = nil
         pins.root.opacity = 0
-        pins.light?.show(nil)
+        pins.hold(nil)
         CATransaction.commit()
     }
 }

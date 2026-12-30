@@ -40,11 +40,17 @@ final class PinGel: CALayer, GelLayer {
         let tip: CGPoint
     }
 
+    /// Makes room in its pictures for the pins that will melt into its marker, so none is made as they do.
+    func makeRoom() { pieces.makesRoom = true }
+
     /// Shows each marker at `size` times the size it is drawn at.
     func scaleMarkers(to size: CGFloat) { pieces.scaleMarkers(to: size) }
 
     /// Whether it draws its shapes as a pin's thinking light (`LivePinLight`), in the look for what the first lies on.
     var isLight = false
+    /// The thinking light that goes round its first shape, drawn with it, for the next shapes it is given.
+    var tide: Tide?
+    private var shownTide: Tide?
     private(set) var needsGel = false
     private var clocked = false
 
@@ -97,7 +103,7 @@ final class PinGel: CALayer, GelLayer {
         clip = within
         let reach = Self.reach(of: shapes).map { within.map($0.intersection) ?? $0 }
         guard let reach, !reach.isEmpty else {
-            (shown, shownBehind, behind, needsGel) = (nil, nil, nil, false)
+            (shown, shownBehind, shownTide, behind, needsGel) = (nil, nil, nil, nil, false)
             gel.isHidden = true
             pieces.clear()
             return false
@@ -111,7 +117,7 @@ final class PinGel: CALayer, GelLayer {
         let local = shapes.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY) }
         let placed = behind?.placed(from: frame, scale: contentsScale)
         let staysLaid = !redraw && shown == local && gel.frame.size == frame.size
-        let same = staysLaid && placed?.isSame(as: shownBehind) ?? (shownBehind == nil)
+        let same = staysLaid && tide == shownTide && placed?.isSame(as: shownBehind) ?? (shownBehind == nil)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         gel.isHidden = false
@@ -127,7 +133,7 @@ final class PinGel: CALayer, GelLayer {
             return false
         }
         if !staysLaid { isLaid = false }
-        (shown, shownBehind) = (local, placed)
+        (shown, shownBehind, shownTide) = (local, placed, tide)
         if moving { movedAt = CACurrentMediaTime() }
         return true
     }
@@ -286,7 +292,8 @@ final class PinGel: CALayer, GelLayer {
                              softness: Float(ui.pinShadowSoftness), strength: Float(ui.pinShadowStrength))
         var behind = shownBehind
         behind?.glass.bend = Float(ui.pinBend)
-        return pieces.encode(look, behind: behind, inStep: inStep, into: commands)
+        let lit = shownTide.flatMap { tide in shown?.first.map { (tide.glass(on: $0, look: look, scale: scale), tide.shows) } }
+        return pieces.encode(look, behind: behind, tide: lit, inStep: inStep, into: commands)
     }
 
     /// Lays out the pieces of the shapes `place` was given, so the draw that follows only encodes them.
@@ -346,7 +353,7 @@ final class PinGel: CALayer, GelLayer {
         return (boxes, tints.map(GlassPaint.init))
     }
 
-    /// How far a corner of a body `radius` round goes from round, 0, to square, 1, to look `round` round (`swelling` in InkGelPieces.metal).
+    /// How far a corner of a body `radius` round goes from round, 0, to square, 1, to look `round` round (`swelling` in InkGelSurface.h).
     private static func squareness(round: CGFloat, radius: CGFloat) -> CGFloat {
         guard radius > 0, round < radius else { return 0 }
         // Where the corner crosses its diagonal, in shares of the radius, and how much of the square corner's swell puts it there.

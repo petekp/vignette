@@ -107,12 +107,15 @@ extension LivePinTide {
         return Float((turned < 0 ? turned + 1 : turned) * Double(places))
     }
 
-    /// A picture whose alpha is how much of the light in `range` shows at each place round its middle. It eases in from nothing, so a patch has no edge.
+    /// How much of the light in `range` shows where it is `strength` strong, 0 to 1. It eases in from nothing, so a patch has no edge.
+    static func share(of strength: Double, in range: ClosedRange<Double>) -> Double {
+        let x = min(max((strength - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+        return pow(x * x * (3 - 2 * x), 0.6)
+    }
+
+    /// A picture whose alpha is how much of the light in `range` shows at each place round its middle.
     static func mask(of strengths: [Double], showing range: ClosedRange<Double>) -> CGImage? {
-        var alphas = strengths.map { strength -> Float in
-            let x = min(max((strength - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
-            return Float(255 * pow(x * x * (3 - 2 * x), 0.6))
-        }
+        var alphas = strengths.map { Float(255 * share(of: $0, in: range)) }
         alphas.append(alphas[0])
         let picture = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(),
                                 bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)

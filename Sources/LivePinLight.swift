@@ -26,12 +26,26 @@ final class LivePinLight {
     /// Called when `beneath` changed, to draw the pin again.
     var beneathChanged: (() -> Void)?
 
+    /// How much light the pin's glass gives off in each drawing. Less keeps its colour, and more turns white.
+    static let glows: [CGFloat] = [0.35, 1]
+
+    /// The light of the pin under `light`.
+    static func beneath(_ light: CommentPinLook.Light) -> PinGel.Shape.Light {
+        PinGel.Shape.Light(full: light.fullness, works: light.brightness * (1 - light.fullness))
+    }
+
+    /// Where the light on `pin` shows. The glass that melts into the pin reaches past it.
+    static func seen(on pin: PinGel.Shape) -> CGRect {
+        let side = pin.rect.width * 1.5 + 2 * PinGel.margins.margin(at: pin.height)
+        return CGRect(x: pin.rect.midX - side / 2, y: pin.rect.midY - side / 2, width: side, height: side)
+    }
+
     var isOn: Bool { light != nil }
     /// How bright the light that goes round is now.
     var shines: CGFloat { CGFloat(root.opacity) }
 
     init(scale: CGFloat, host: NSView?) {
-        beams = [Beam(glow: 0.35, scale: scale), Beam(glow: 1, scale: scale)]
+        beams = Self.glows.map { Beam(glow: $0, scale: scale) }
         root.anchorPoint = .zero
         root.opacity = 0
         root.sublayers = beams.map(\.root)
@@ -107,9 +121,8 @@ final class LivePinLight {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        let fullness = light?.fullness ?? 0, goesRound = brightness * (1 - fullness)
-        root.opacity = Float(goesRound)
-        let wanted = PinGel.Shape.Light(full: fullness, works: goesRound)
+        let wanted = Self.beneath(CommentPinLook.Light(fullness: light?.fullness ?? 0, brightness: brightness))
+        root.opacity = Float(wanted.works)
         guard wanted != beneath else { return }
         beneath = wanted
         beneathChanged?()
@@ -135,11 +148,8 @@ final class LivePinLight {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        // The glass that melts into the pin reaches past the mask. Only what the mask shows is drawn.
-        let seen = shapes.first.map { pin in
-            let side = pin.rect.width * 1.5 + 2 * PinGel.margins.margin(at: pin.height)
-            return CGRect(x: pin.rect.midX - side / 2, y: pin.rect.midY - side / 2, width: side, height: side)
-        }
+        // Only what the mask shows is drawn.
+        let seen = shapes.first.map(Self.seen)
         return beams.filter { beam in
             if let seen {
                 beam.mask.bounds = CGRect(origin: .zero, size: seen.size)
@@ -215,7 +225,7 @@ final class LivePinLight {
     private struct Beam {
         let root = CALayer(), mask = CALayer()
         let gel: PinGel
-        /// How much light the glass gives off in it. Less keeps its colour, and more turns white.
+        /// How much light the glass gives off in it (`glows`).
         let glow: CGFloat
 
         init(glow: CGFloat, scale: CGFloat) {

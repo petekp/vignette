@@ -19,6 +19,9 @@ small picture as its mask. Core Animation plays the masks in pieces of 4 s (`Liv
 for every pin. The main thread adds the next piece a whole piece ahead, and does nothing in between. One drawing is blue and shows the faint light, and the other is white and
 shows the strong, since a mask alone would dim the blue to grey.
 
+A pin that moves is drawn again at each refresh, so in a flight and in the demo its own gel draws the light with it (`PinGel.Tide`,
+`gelPieceTide` in `InkGelPieces.metal`), from the same strengths (`SentPinsLayer.hold`). Two more drawings and new masks at each step left a landing of many pins too little of a refresh.
+
 Where ink is drawn, as in the Live Ink tab's masthead, a band of light runs along the ink. It is brightest and
 widest at its middle and fades towards its ends, in a glow. On gel ink its width is a share of the
 gel's width (`ui.inkGelWidth`). On an arrow it runs from tail to head and rests off the head before the next pass, so it

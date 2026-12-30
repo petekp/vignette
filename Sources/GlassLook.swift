@@ -25,6 +25,21 @@ struct GlassLook {
     }
 }
 
+/// The thinking light that goes round the marker on a card while it moves, as the shader reads it: `GlassTide` in InkGlass.h has
+/// the same values in the same order.
+struct GlassTide {
+    var look: GlassLook
+    var middle: SIMD2<Float>
+    /// How much light each of its two drawings gives off, the faint and the strong.
+    var glows: SIMD2<Float>
+    /// How far from the middle, across or down, it shows, px.
+    var extent: Float
+    /// How bright it is, 0 to 1.
+    var shines: Float
+    /// How many places round the rim its shares are for.
+    var places: Float
+}
+
 /// Where what the glass bends is, as the shader reads it: `GlassBackdrop` in InkGlass.h has the same values in the same order.
 struct GlassBackdrop {
     /// What takes a layer's px to a place on the picture, 0 to 1 across: times xy, plus zw. The same for the marks over it.

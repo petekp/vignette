@@ -3,7 +3,7 @@
 #include "InkGelLight.h"
 
 // The look of a comment's marker and of its area's outline: clear glass with a line of light round its edge.
-// `InkGelPieces.metal` works out the surface it lies on. The arithmetic is in light, not in sRGB (`decoded`, `encoded`).
+// `InkGelSurface.h` works out the surface it lies on. The arithmetic is in light, not in sRGB (`decoded`, `encoded`).
 
 /// The glass at a pixel.
 struct GlassBody {
@@ -33,6 +33,17 @@ struct GlassLook {
     float onlyLight;  // above 0 to draw the light alone, to lie over a marker whose own light is out
     float softness;   // how soft its shadow is, 1 as it ships
     float strength;   // how dark its shadow is, 1 as it ships
+};
+
+/// The thinking light that goes round the marker on a card while it moves. `GlassTide` in GlassLook.swift has the same values in
+/// the same order.
+struct GlassTide {
+    GlassLook look;  // for the light alone
+    float2 middle;   // the marker's, px
+    float2 glows;    // how much light each of its two drawings gives off, the faint and the strong
+    float extent;    // how far from the middle, across or down, it shows, px
+    float shines;    // how bright it is, 0 to 1
+    float places;    // round the rim, for how much of the two shows at each
 };
 
 /// Where what the glass bends is. `GlassBackdrop` in GlassLook.swift has the same values in the same order.

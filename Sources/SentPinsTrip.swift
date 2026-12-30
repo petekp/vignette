@@ -144,15 +144,11 @@ final class SentPinsTrip {
         flight.landing = landing.place
         var look = flight.look(at: time)
         // The copies' first drawings are made one a refresh, while the pins on the windows still show.
-        var isLightDrawn = true
-        if case .ready = phase {
-            look.flyers = look.flyers.filter { $0.key < drawn }
-            isLightDrawn = drawn > flight.pins.count
-        }
+        if case .ready = phase { look.flyers = look.flyers.filter { $0.key < drawn } }
         var light = LivePinLight.thinking(at: CACurrentMediaTime() - LiveMarksLayer.thinkingEpoch, still: false)
         light.brightness *= look.light * lit.value
         let own = flight.pins.map(\.number)
-        return panels.flatMap { $0.place(look, light: isLightDrawn ? light : nil, own: own, markStyle: markStyle) }
+        return panels.flatMap { $0.place(look, light: light, own: own, markStyle: markStyle) }
     }
 
     private func getReady(at now: CFTimeInterval) {
@@ -164,7 +160,7 @@ final class SentPinsTrip {
             flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin, in: room,
                                     springs: flight.springs)
         }
-        // One a refresh is too few for many pins, and the light, the last to get its own, would make them in the air.
+        // One a refresh is too few for many pins, whose last would make theirs in the air.
         for panel in panels {
             for _ in 0..<Self.sparesARefresh { _ = panel.makeSpare() }
         }

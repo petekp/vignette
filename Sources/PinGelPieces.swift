@@ -33,6 +33,8 @@ final class PinGelPieces {
     /// Where the gel's frame was when the pieces were last shown.
     private var shownAt = CGPoint.zero
     private var willTrim = false
+    /// Whether other pins melt into its one marker, so its pictures have room for them from the start.
+    var makesRoom = false
 
     /// A piece's place on the gel and on its sheet, both in px.
     struct Piece {
@@ -56,7 +58,7 @@ final class PinGelPieces {
     /// of every Mac takes a texture of 16,384.
     static let longestSide: CGFloat = 8192
 
-    /// A rounded box as the shader takes it (`GelBox` in InkGelPieces.metal), in px.
+    /// A rounded box as the shader takes it (`GelBox` in InkGelSurface.h), in px.
     struct Box {
         var centre: SIMD2<Float>, extent: SIMD2<Float>
         /// Its corners' radius, its tint's code, a rod's half width or 0, and how round its sharp corner is.
@@ -112,7 +114,9 @@ final class PinGelPieces {
                 // view's edge cuts narrow.
                 let highest = PinHeight.marker(pin.elevation, raised: 1, held: 1)
                 let drop = (pin.side * PinHeight.size(at: highest, elevation: pin.elevation) + 2 * margins.margin(at: highest)) * scale + 4
-                stacked.fit(packed.stacked, atLeast: CGSize(width: drop, height: drop))
+                // Half as much again is what the pictures would grow to with the first that melts in (`GelSheet.fit`).
+                let room = makesRoom ? 1.5 * max(packed.stacked.width, packed.stacked.height, drop) : drop
+                stacked.fit(packed.stacked, atLeast: CGSize(width: room, height: room))
                 standing.fit(packed.standing, atLeast: CGSize(width: 4 * drop, height: drop))
             }
         } else {
@@ -185,8 +189,8 @@ final class PinGelPieces {
     }
 
     /// Encodes a drawing of every piece into `commands`. False when a sheet has no picture to draw into.
-    /// `inStep` is `GelSheet.prepare`'s.
-    func encode(_ look: GlassLook, behind: PinBackdrop.Placed?, inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
+    /// `inStep` is `GelSheet.prepare`'s. `tide` is the light that goes round the first box, and what of it shows at each place.
+    func encode(_ look: GlassLook, behind: PinBackdrop.Placed?, tide: (glass: GlassTide, shows: [SIMD2<Float>])?, inStep: Bool, into commands: MTLCommandBuffer) -> Bool {
         guard vertexCount > 0 else { return true }
         guard let metal = InkGel.metal, let vertices, let boxes, let paints else { return false }
         let draws = [(stacked, 0, stackedVertices), (standing, stackedVertices, vertexCount - stackedVertices)].filter { $0.2 > 0 }
@@ -204,13 +208,17 @@ final class PinGelPieces {
             guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return false }
             var size = SIMD2(Float(texture.width), Float(texture.height))
             encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(texture.width), height: Double(texture.height), znear: 0, zfar: 1))
-            encoder.setRenderPipelineState(metal.pieces)
+            encoder.setRenderPipelineState(tide == nil ? metal.pieces : metal.tide)
             encoder.setVertexBuffer(vertices, offset: 0, index: 0)
             encoder.setVertexBytes(&size, length: MemoryLayout<SIMD2<Float>>.stride, index: 1)
             encoder.setFragmentBuffer(paints, offset: 0, index: 2)
             encoder.setFragmentBuffer(boxes, offset: 0, index: 3)
             encoder.setFragmentBytes(&look, length: MemoryLayout<GlassLook>.stride, index: 4)
             encoder.setFragmentBytes(&backdrop, length: MemoryLayout<GlassBackdrop>.stride, index: 5)
+            if var tide {
+                encoder.setFragmentBytes(&tide.glass, length: MemoryLayout<GlassTide>.stride, index: 6)
+                encoder.setFragmentBytes(tide.shows, length: tide.shows.count * MemoryLayout<SIMD2<Float>>.stride, index: 7)
+            }
             encoder.setFragmentTexture(behind?.textures.picture ?? InkGel.blank, index: 0)
             encoder.setFragmentTexture(behind?.textures.marks ?? InkGel.blank, index: 1)
             encoder.drawPrimitives(type: .triangle, vertexStart: first, vertexCount: number)

@@ -3,7 +3,7 @@
 The rest of the pins' rules are in `pins.md`, which lists them.
 
 - In the editor and on the live screen a pin is clear glass with a line of light round its edge, in its colour: the
-  person's blue or the agent's brand. `InkGlass.h` works out the glass, on the surface `InkGelPieces.metal` finds, and
+  person's blue or the agent's brand. `InkGlass.h` works out the glass, on the surface `InkGelSurface.h` finds, and
   `PinGel` is the layer that shows it. Live ink's lines are still gel (`InkGelLight.h`, `GelLook`).
 - Two layers hold every pin, outline and cluster of the editor, each shape carrying its own colour, so many pins cost
   two drawings a frame, in one command buffer (`PinGel.draw`). The lower holds the areas' outlines and handles, the
@@ -108,7 +108,8 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   together took over 8.3 ms in 173 of 1,440 steps with 50 areas, 141 of them under 1.5 times, and in 13 with 99 points. At rest they
   took at most 7.4 ms for 50 areas at the 99th percentile, the case with the least room. One marker dragged among 20 took 2.4 ms at the median.
   A pin that waits is drawn three times, twice as the light that goes round it (`LivePinLight`,
-  `docs/live-ink-thinking-light.md`). Those two draw only what their mask shows, however much glass melts into the pin.
+  `docs/live-ink-thinking-light.md`). Those two draw only what their mask shows, however much glass melts into the pin. A pin in a flight draws its light itself, in
+  one pass that reads the surface once (`PinGel.Tide`).
   A lone drop stays on the stacked sheet however it is stretched. When it moved between the sheets as it grew taller or wider,
   twelve pins that landed with the light on made 74 pictures in the air. They make 4 now.
 

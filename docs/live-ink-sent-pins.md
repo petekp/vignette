@@ -50,7 +50,7 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   taken back meanwhile stays unlit. The card's own copy runs its light out of sight from the start, so nothing changes in the frame it takes over.
 - Each later pin joins the first as a drop does, and gives it a push from its side. As it comes close the two
   surfaces reach for each other, a neck forms, it is drawn in, and the pin on the card swells and settles
-  (`SentPinsMelt`). They are one lit surface: the shader blends their outlines (`melted` in `InkGelPieces.metal`).
+  (`SentPinsMelt`). They are one lit surface: the shader blends their outlines (`melted` in `InkGelSurface.h`).
 - Each pin reaches for the pin on the card alone, and two that meet there blend. Farther out they pass in front of each other.
 - With more than three pins, each comes smaller, joins quicker and goes in from another side than the last, so the
   pin on the card keeps its shape. With more than four, only the last sets off the swell.
@@ -66,7 +66,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - The flight is drawn on a clear panel over each screen that passes every press through (`SentPinsPanel`). Vignette's own captures leave it out.
 - The pins on the window wait for their thinking light to fade, and meanwhile the panels draw the flying copies all
   but clear, one more pin each refresh, since a gel's first drawing is the dear one. They also make two of the pictures the
-  flight needs each refresh, or many pins would make the last of them in the air.
+  flight needs each refresh, or many pins would make the last of them in the air. The pictures of the pin on the card have room for the
+  pins that melt into it from the start (`SentPinsLayer.makeRoom`).
 - A pin is never missing for a frame. Each hand-over is two commits, the new copy's first: from the window to the
   panel, from the panel to the card, and back.
 - Every gel that moves in one refresh is drawn in one GPU submission (`SentPinsClock`, `PinGel.draw`). The main
