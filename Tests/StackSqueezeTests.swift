@@ -98,6 +98,28 @@ final class StackSqueezeTests: XCTestCase {
         for (now, before) in zip(heights(), rest) { XCTAssertEqual(now, before, accuracy: 0.1) }
     }
 
+    func testCardsSlidingOutStillAnswerShiftUntilTheLastHasLeft() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
+        let squeeze = controller.model.squeeze
+        var isShiftDown = true
+        squeeze.isShiftDown = { isShiftDown }
+        for isHeldAsTheyLeave in [true, false] {
+            try open(4)
+            isShiftDown = true
+            if isHeldAsTheyLeave { try pressShift() }
+            run(0.4)
+            controller.dismiss(by: .esc)
+            if !isHeldAsTheyLeave { try pressShift() }
+            run(0.12)
+            XCTAssertFalse(controller.visible)
+            XCTAssertEqual(squeeze.drawn.count, 4)
+            XCTAssertTrue(squeeze.drawn.values.allSatisfy { $0.drop > 1 })
+            run(0.8)
+            XCTAssertFalse(squeeze.isListening)
+            XCTAssertTrue(squeeze.drawn.isEmpty)
+        }
+    }
+
     func testCardsThatComeIntoViewWhileShiftIsDownAreDownToo() throws {
         try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
         try open(30)

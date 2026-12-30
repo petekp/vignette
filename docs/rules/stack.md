@@ -90,14 +90,16 @@
   - Only the cards near the view are posed, since posing the rest costs the press's first frame. The cards are chosen
     as the first one is drawn, after an opening has narrowed the stack, and a card the view comes near while the key
     is down is posed before it shows.
-  - The presses come from `KeyMonitors.flagsChanged`, only while thumbnails are on screen (`StackSqueeze.isListening`).
+  - The presses come from `KeyMonitors.flagsChanged`, from the first thumbnail on screen until the last has slid out
+    (`StackSqueeze.isListening`). Cards that slide out, or step aside for a question, answer a press as they do at
+    rest, on top of the slide, and a key held as they start to leave stays down. The hover does not come back to them.
     A capital typed in the message field or in another app counts. Before macOS 27.3, another app's presses need
     Accessibility. The press is taken a turn after its event, since the double tap hears the same one: the stack it
-    opens is not pressed by it, and the stack it closes slides out at rest.
+    opens is not pressed by it, and the stack it closes is, as it slides out.
   - Command with Shift is a shortcut, and Command-Shift-3 takes a picture of the screen. So the cards stay still for it,
     and come up when Command joins, unless the stack has the keys.
   - The modifiers' state is read on a timer, and no key up is awaited: nothing may tell of it, as when a password field
-    has the keys. `ModifierChord` reads the same state. The cards come up too as they slide out.
+    has the keys. `ModifierChord` reads the same state.
   - A card in the annotator is not posed. As it lands with the key still down it is drawn at rest first, and then goes
     down on the spring, since a card built already pressed would darken in one frame.
   - The hover ignores the cards that move under a still pointer, or one would hand the focus to another card. A pointer

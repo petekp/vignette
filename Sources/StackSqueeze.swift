@@ -310,13 +310,14 @@ extension ThumbnailController {
     /// the stack came before it took the keys.
     func shiftPressed(_ press: StackSqueeze.Press) {
         guard press.time > keyedAt, answersShift(withCommand: press.isWithCommand) else { return }
+        let hadKeys = keys.isKeyed
         model.squeeze.press(StackSqueeze.Column(
             numbers: { [weak self] in self?.numbersFromLowest ?? [:] }, inView: { [weak self] in self?.cardsAroundView ?? [] },
             viewPlace: { [model] in
                 StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.map(\.id), out: model.outCards)
             },
             isBack: { [weak self] in self?.isBackInSlot($0) ?? true },
-            mayStayDown: { [weak self] in self?.answersShift(withCommand: NSEvent.modifierFlags.contains(.command)) == true },
+            mayStayDown: { [weak self] in self?.answersShift(withCommand: !hadKeys && NSEvent.modifierFlags.contains(.command)) == true },
             holdHover: { [weak self] in self?.holdHover(for: $0, keepsFocus: true) },
             followPointer: { [weak self] in self?.hoverAtRest() },
             moveSheets: { [weak self] in
@@ -328,7 +329,13 @@ extension ThumbnailController {
     /// Shift with Command is a shortcut, and Command-Shift-3 takes a picture of the screen, so the thumbnails stay still
     /// for it unless the stack has the keys.
     private func answersShift(withCommand: Bool) -> Bool {
-        visible && !steppedAside && (keys.isKeyed || !withCommand)
+        thumbnailsAreOnScreen && (keys.isKeyed || !withCommand)
+    }
+
+    /// Until the last of them has slid out.
+    private var thumbnailsAreOnScreen: Bool {
+        guard visible else { return model.slidingOut }
+        return !steppedAside || CACurrentMediaTime() < asideAt
     }
 
     private func isBackInSlot(_ card: UUID) -> Bool {

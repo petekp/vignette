@@ -76,6 +76,7 @@ extension ThumbnailController {
         }
         guard aside != steppedAside else { return }
         steppedAside = aside
+        asideAt = CACurrentMediaTime() + slideOutSeconds
         model.slidingOut = aside
         model.offscreen = aside ? Set(model.cards.map(\.id)).subtracting(id.map { [$0] } ?? []) : []
         Log.write("[stack] \(aside ? "stepped aside" : "came back") for a question")

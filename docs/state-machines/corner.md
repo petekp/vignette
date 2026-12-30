@@ -105,7 +105,7 @@ Decides when the panel is on screen, when cards slide out, and when a slide-out 
 | not `visible` | `show` | `visible = true` through `present` | bumps `dismissGeneration`; sends `cardsShown`; then `leaveCorner` |
 | `visible` | `show` | card inserted through `insert` | `shiftUp` when the column is non-empty and the entrance is `.slide`; else plain insert; then `leaveCorner` |
 | not `visible` | `dismiss(by:)` | — | — (guard) |
-| `visible` | `dismiss(by:)` | `slideOut`: `visible = false`; bumps `dismissGeneration`; ends forming flights; flies every card still flying home to its slot's place off the screen; records the annotator's card in `leavingWithColumn`; `model.slidingOut = true`; `offscreen = all cards` | after the slide: if the generation is unchanged and still `!visible`: `orderOut`, remove all cards, clear selection, `outCards`, forming and scroll, `pinnedDisplay = nil`, send `slidOut` |
+| `visible` | `dismiss(by:)` | `slideOut`: `visible = false`; bumps `dismissGeneration`; ends forming flights; flies every card still flying home to its slot's place off the screen; records the annotator's card in `leavingWithColumn`; `model.slidingOut = true`; `offscreen = all cards` | after the slide: if the generation is unchanged and still `!visible`: `orderOut`, remove all cards, clear selection, `outCards`, forming and scroll, `pinnedDisplay = nil`, `squeeze.isListening = false`, send `slidOut` |
 | sliding out | `present` | the slide-out is reversed: the same cards turn around, and any other set replaces the column | `dismissGeneration` bumped, so the removal skips |
 | lone card in the editor | `takeOutOfPanel` | card removed; if the column is now empty, `visible = false` | `panel.orderOut`; mode stays `.thumbnails` |
 

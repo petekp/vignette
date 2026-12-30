@@ -69,9 +69,9 @@ final class ThumbnailController {
     var recentListing: () -> (shots: [Screenshot], detail: String) = { ([], "") }
     var visible = false {
         didSet {
-            if !visible { flightImages.removeAll() }
-            else { areaReader.presented() }
-            model.squeeze.isListening = visible
+            guard visible else { return flightImages.removeAll() }
+            areaReader.presented()
+            model.squeeze.isListening = true
         }
     }
     var dismissGeneration = 0
@@ -94,6 +94,8 @@ final class ThumbnailController {
     var annotationFrame: NSRect = .zero
     /// The column slid off the screen's edge for an open card that asks, which the rail stands beside.
     var steppedAside = false
+    /// When the last card of the column that stepped aside has left the screen.
+    var asideAt: CFTimeInterval = 0
     /// The editor's card and its offscreen slot as the column slides out.
     private var leavingWithColumn: (id: UUID, to: NSRect)?
     /// The editor's marks as its park left them, until the flight home has taken their texts. The
@@ -703,8 +705,7 @@ final class ThumbnailController {
         // layout and slides out with them; the block below clears it once gone.
         if reason == .swipe { swipe.leave() }
         model.offscreen = Set(model.cards.map(\.id))
-        let total = ui.slideOutDuration + Double(max(0, model.cards.count - 1)) * StackView.staggerStep(count: model.cards.count) + 0.05
-        DispatchQueue.main.asyncAfter(deadline: .now() + (model.cards.isEmpty ? ui.slideOutDuration : total)) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (model.cards.isEmpty ? ui.slideOutDuration : slideOutSeconds)) { [weak self] in
             guard let self, self.dismissGeneration == gen, !self.visible else { return }
             self.panel.orderOut(nil)
             self.model.removeCards { _ in true }
@@ -720,8 +721,14 @@ final class ThumbnailController {
             self.swipe.reset()
             self.pinnedDisplay = nil
             self.peels.stackGone()
+            self.model.squeeze.isListening = false
             self.keys.send(.slidOut)
         }
+    }
+
+    /// From the first card of the column starting to slide out to the last one having left.
+    var slideOutSeconds: Double {
+        ui.slideOutDuration + Double(max(0, model.cards.count - 1)) * StackView.staggerStep(count: model.cards.count) + 0.05
     }
 
     private func leaveWithColumn(_ card: Card, to slot: NSRect, marks: MarkLayers?) {
@@ -962,7 +969,11 @@ final class ThumbnailController {
     private func takeOutOfPanel(_ card: Card) {
         model.cards.removeAll { $0.id == card.id }
         model.outCards.remove(card.id)
-        if model.cards.isEmpty { visible = false; panel.orderOut(nil); peels.stackGone() } else { relayout() }
+        guard model.cards.isEmpty else { return relayout() }
+        visible = false
+        model.squeeze.isListening = false
+        panel.orderOut(nil)
+        peels.stackGone()
     }
 
     /// Swallows every press on the slot a click just opened a card from, for as long as a second
