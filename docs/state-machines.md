@@ -172,6 +172,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | SentPinsTrip, their flight there and back | `SentPinsTrip`, `SentPinsTrips` | [live-ink-sent-pins](state-machines/live-ink-sent-pins.md) |
 | LiveNoteCards | `LiveNoteCards` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | NoteCardWait | `NoteCardWait` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
+| LiveNoteWindowUse | `LiveNoteWindowUse` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | TurnWatch | `TurnWatch` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | NoteCardGroups | `NoteCardGroups` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |
 | RolloutTurns and CodexTurns | `RolloutTurns`, `CodexTurns` | [live-ink-note-cards](state-machines/live-ink-note-cards.md) |

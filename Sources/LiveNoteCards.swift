@@ -19,7 +19,10 @@ final class LiveNoteCards {
     /// Pins went to a session with a note, on its card's file, as the request named.
     var onPinsSent: ([Pin], ScreenshotKey, String, AgentDestination) -> Void = { _, _, _, _ in }
     let addMarks: ([AgentMark], String?, ScreenshotKey, @escaping (Result<Int, Drawings.Failure>) -> Void) -> Void
-    private var notes: [String: Note] = [:]
+    private var notes: [String: Note] = [:] {
+        didSet { windowUse.follow(notes.compactMapValues { $0.before?.windowID }) }
+    }
+    private let windowUse = LiveNoteWindowUseWatch()
     private var waits = NoteCardGroups()
     private var timer: Timer?
     private var readingTurns = false
@@ -187,7 +190,7 @@ final class LiveNoteCards {
         case .looked(let ids, let seen, let at):
             let replied = Set(ids.filter { requests.hasReply(to: $0) })
             (event, now) = (.looked(ids, changed: seen?.changed ?? [], replied: replied, uncompared: seen?.uncompared ?? [],
-                                    inFront: seen?.inFront ?? false), at)
+                                    inFront: seen?.inFront ?? false, used: Set(ids).intersection(windowUse.use.kinds.keys)), at)
         case .answer(let record, _, let at, let done):
             guard waits[record.id] != nil, notes[record.id] != nil else { return done(nil) }
             (event, now) = (.answer(record.id), at)
@@ -255,6 +258,9 @@ final class LiveNoteCards {
             Log.write("[live-ink] the session's reply is the result request=\(id)")
         case .windowInFront:
             Log.write("[live-ink] no result card: the window is in front request=\(id)")
+        case .personUsedWindow:
+            let kind = windowUse.use.kinds[id]?.rawValue ?? "unknown"
+            Log.write("[live-ink] no result card: the person used the window by=\(kind) request=\(id)")
         case .sayAwaitingPerson:
             Log.write("[live-ink] the session waits on the person request=\(id)")
             cards.sentPins(id, wait: true)
