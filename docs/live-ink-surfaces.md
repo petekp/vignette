@@ -38,10 +38,19 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   (`LivePacket.shownInArea`). At rest it sits at level 1, above normal windows and below
   the dim (2) and Vignette's floating windows, so the stack and the annotator cover the marks, and
   so do menus, the Dock and other apps' floating windows. It passes every press then
-  (`ignoresMouseEvents`). While the chord is held it is inking: it rises to `.screenSaver` with the
-  flag off. The pointer's events then come from an event tap (`LiveInkTap`, below). The overlay takes
-  presses itself, over clear pixels too, as the matte rule says, only when macOS
-  refuses the tap.
+  (`ignoresMouseEvents`). While the chord is held it is inking: it rises to `.screenSaver`, and the
+  pointer's events come from an event tap (`LiveInkTap`, below).
+- While inking with the tap on, the overlay passes the pointer through, so the app under it keeps what it showed
+  under the pointer: a hover colour, a hover menu, a tooltip, a toolbar button's highlight. As soon as a window over an
+  app takes the pointer, the window server tells the app that the pointer left. With the overlay taking it, a tooltip, a
+  native toolbar button and Chrome's hover colour and menu went 64 to 108 ms after the chord went down, while Safari's
+  hover colour and menu stayed. With a stand-in overlay that passed the pointer and a tap on, all of them held in 12 of 12 tries,
+  moves included (macOS 27.3 in a VM, 2026-12-30). A native button the pointer had moved
+  off lost its look in 11 of 20 films that took a screenshot at each step. It kept it in 30 of 30 holds without those, live ink's
+  own 5 included, with the pointer off it for 11 s. The overlay takes the pointer itself, over clear pixels too, as the
+  matte rule says, only while inking with no tap: when macOS refuses it, or has turned it off for the person's input.
+  `tapTakesPresses` is set before inking starts and cleared after it ends, so it never takes the pointer for a moment between.
+  When the chord is let go, the app hears the pointer again as it next moves.
 - On macOS 27, a screenshot of one window (Space during ⌘⇧4, or ⌘⇧5's window capture) takes the app's window under the
   pins and the field, which stay up while the person picks. `screencapture` passes over a window with the property
   `passOverInWindowScreenshots` sets. This was read in the code of `screencapture` 27.2.1, and no picture was taken
@@ -51,9 +60,10 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   a new window. The target's menu is AppKit's own window and does not have it. The call that sets it,
   `CGSSetWindowProperty`, is private and looked up as the app runs. Where it is missing or fails, the log says so.
   macOS 15 accepts the property and ignores it, so there the log says nothing.
-- While inking, an active event tap takes the pointer's presses, drags, releases and moves before
+- While inking, an active event tap takes the pointer's presses, drags, releases, moves, scrolls and trackpad gestures before
   any app hears them (`LiveInkTap`). It drops each one, and hands the left button's events and the
-  moves to the inking (`LiveInk.tapped`). An open menu hears every press on the screen, whatever
+  moves to the inking (`LiveInk.tapped`). `startInking` starts it before anything else: until it is on, a press
+  reaches the app under the pointer, since the overlay passes it. An open menu hears every press on the screen, whatever
   window is under the pointer, so a press the overlay takes closes a menu being pinned. With the
   tap, the menu stays open and highlights nothing as the pointer crosses its items. The same holds for
   anything else that closes when a press lands elsewhere, so the tap needs no list of element kinds.
@@ -66,11 +76,11 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   that follow (`docs/live-ink-typing.md`). macOS turns off a tap whose callback is slow to
   answer. With the callback on the main thread, a 4.8 s stall as inking started turned the tap off
   in the VM, and the menu under the pointer then highlighted an item. A tap turned off that way goes on
-  again while inking lasts. Without Accessibility, macOS refuses the tap and the overlay takes the
+  again while inking lasts, and a press before that reaches the app under the pointer.
+  So does one before the main thread hears that macOS turned the tap off for the person's input. Without Accessibility, macOS refuses the tap and the overlay takes the
   presses. Each change logs one line: `[live-ink] tap on ms=<n>`, the time since inking started,
   `tap off`, `tap turned off by macOS: …` or `error tap refused by macOS; the overlay takes the
-  presses`. A press that reaches an overlay while the tap is on is one the tap missed, and it logs
-  `[live-ink] error a press reached the overlay while the tap is on`.
+  presses`. A press the tap misses reaches the app under it, and nothing logs it.
   The session's button state, which `NSEvent.pressedMouseButtons` reads, never counts a press the
   tap dropped. So the missed release (`watchRelease`) reads the hardware's
   state instead (`LiveInkTap.isButtonDown`).

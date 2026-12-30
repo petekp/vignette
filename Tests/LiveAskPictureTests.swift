@@ -90,6 +90,19 @@ final class LiveAskPictureTests: XCTestCase {
                        "a menu off the ink and a window over the whole screen are not what the ink is on")
     }
 
+    func testAWindowsPictureShowsItsOwnAppsTooltipAndMenuOverItAndNothingElse() {
+        let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        func over(_ id: CGWindowID, pid: pid_t = 200, layer: Int, frame: CGRect = CGRect(x: 100, y: 200, width: 120, height: 20)) -> LivePacket.Listed {
+            LivePacket.Listed(id: id, pid: pid, layer: layer, frame: frame)
+        }
+        let windows = [over(1, layer: menuLevel + 2), over(2, layer: menuLevel, frame: CGRect(x: 850, y: 600, width: 200, height: 300)),
+                       over(3, pid: 300, layer: menuLevel), over(4, pid: 500, layer: 1000), over(5, layer: 0), over(6, layer: 8),
+                       over(7, layer: menuLevel, frame: CGRect(x: 1000, y: 200, width: 120, height: 20)), over(8, layer: 1000, frame: screen), terminal]
+        XCTAssertEqual(LivePacket.idsOver(terminal, among: windows, screens: [screen], own: 500), [1, 2],
+                       "not another app's, Vignette's, a sheet, a panel, one off the window or one over the whole screen")
+        XCTAssertEqual(LivePacket.idsOver(terminal, among: windows, screens: [screen], own: terminal.pid), [])
+    }
+
     func testInkOnNoWindowBesideAWindowsInkTakesInARoomRoundIt() {
         let onDesktop = asked(CGRect(x: 1300, y: 850, width: 80, height: 40), on: nil)
         let onTerminal = asked(CGRect(x: 50, y: 100, width: 80, height: 40), on: terminal)

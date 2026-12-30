@@ -1,7 +1,7 @@
 import AppKit
 import os
 
-/// Takes the pointer's presses, drags, releases and moves from the window server while live ink is
+/// Takes the pointer's presses, drags, releases, moves and scrolls from the window server while live ink is
 /// inking, before any app hears them, and hands them to the inking: an active event tap at the
 /// session level, which drops each event it takes.
 ///
@@ -9,7 +9,8 @@ import os
 /// under the pointer. With the overlay taking the presses, the first press closed a menu
 /// being pinned. With this tap the menu stays open and highlights nothing as the pointer passes over its
 /// items, and the pointer still moves (measured 2026-10-26 in a VM, on Finder's File menu). The same
-/// holds for anything else that closes when a press lands elsewhere.
+/// holds for anything else that closes when a press lands elsewhere. An app hears nothing of the pointer,
+/// so it keeps what it showed under it as inking began, such as a link's hover colour.
 ///
 /// It exists only while inking: made as inking starts and stopped as it ends, since while it is on no
 /// app on the Mac hears a click. A process that exits takes its taps with it. macOS makes one only for
@@ -22,25 +23,29 @@ final class LiveInkTap {
     private let take: (LiveInkOverlay.Input, _ press: Int?) -> Void
     /// macOS turned the tap off for the person's input: the overlay takes the presses from then.
     var onTurnedOff: (() -> Void)?
+    /// False once macOS turned it off for the person's input. It stays off for the rest of the inking.
+    private(set) var takesPresses = true
 
     private init(take: @escaping (LiveInkOverlay.Input, _ press: Int?) -> Void) {
         self.take = take
         link = Link()
     }
 
-    /// The events taken. Right and other buttons are taken and dropped too, as the overlay takes them
-    /// while inking, so their presses do not close a menu either.
-    private static let types: [CGEventType] = [
+    /// Taken with `scrolls`. Only the left button's and the moves are handed on. The rest are dropped, since the
+    /// overlay lets the pointer through to the app under it.
+    private nonisolated static let buttonsAndMoves: [CGEventType] = [
         .leftMouseDown, .leftMouseDragged, .leftMouseUp, .mouseMoved,
         .rightMouseDown, .rightMouseDragged, .rightMouseUp, .otherMouseDown, .otherMouseDragged, .otherMouseUp,
     ]
+    /// Scrolls, and the trackpad's gesture events, which `CGEventType` has no case for.
+    private static let scrolls: CGEventMask = NSEvent.EventTypeMask([.scrollWheel, .gesture]).rawValue
 
     /// Starts taking events and handing each to `take`, on the main thread, in global top-left points, a press
     /// with its number when the keys wait for its field (`LiveKeyTap.keysWait`).
     static func start(taking take: @escaping (LiveInkOverlay.Input, _ press: Int?) -> Void) -> LiveInkTap? {
         let tap = LiveInkTap(take: take)
         tap.link.tap = tap
-        let mask = types.reduce(CGEventMask(0)) { $0 | CGEventMask(1) << $1.rawValue }
+        let mask = buttonsAndMoves.reduce(scrolls) { $0 | CGEventMask(1) << $1.rawValue }
         // Retained for the callback until `stop` lets go of it on the tap's thread.
         let info = Unmanaged.passRetained(tap.link)
         guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
@@ -77,7 +82,7 @@ final class LiveInkTap {
         return CGPoint(x: last.x, y: StateReport.primaryHeight - last.y)
     }
 
-    /// What the last tap took: its last event's location, in global top-left points, and where the
+    /// What the last tap took: its last press, release or move's location, in global top-left points, and where the
     /// session had the pointer when the tap stopped taking events, nil while it takes them.
     private struct Taken {
         var last: CGPoint?
@@ -134,8 +139,7 @@ final class LiveInkTap {
         guard let info else { return Unmanaged.passUnretained(event) }
         let link = Unmanaged<Link>.fromOpaque(info).takeUnretainedValue()
         let point = event.location
-        let turnedOff = type == .tapDisabledByTimeout || type == .tapDisabledByUserInput
-        if !turnedOff { taken.withLock { $0.last = point } }
+        if buttonsAndMoves.contains(type) { taken.withLock { $0.last = point } }
         let input: LiveInkOverlay.Input
         var press: Int?
         switch type {
@@ -154,13 +158,20 @@ final class LiveInkTap {
                 Log.write("[live-ink] tap turned off by macOS: too slow; on again")
             } else {
                 Log.write("[live-ink] tap turned off by macOS: user input; the overlay takes the presses")
-                EventTapThread.onMain { stoppedTaking(); link.tap?.onTurnedOff?() }
+                EventTapThread.onMain { link.tap?.turnedOff() }
             }
             return Unmanaged.passUnretained(event)
         default: return nil
         }
         EventTapThread.onMain { [press] in link.tap?.handOn(input, press) }
         return nil
+    }
+
+    private func turnedOff() {
+        guard source != nil else { return }
+        Self.stoppedTaking()
+        takesPresses = false
+        onTurnedOff?()
     }
 
     private func handOn(_ input: LiveInkOverlay.Input, _ press: Int?) {
