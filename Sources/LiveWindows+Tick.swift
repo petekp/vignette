@@ -321,7 +321,7 @@ extension LiveWindows {
         if !inPlace {
             window.overlay.order(.above, relativeTo: Int(window.id))
             window.reorders += 1
-            giveWay(window, now: now)
+            giveWay(window, now: now, wasBehind: !above.contains(mine))
         }
         floatIfClear(window, now: now)
     }
