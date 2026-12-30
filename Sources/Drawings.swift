@@ -18,6 +18,8 @@ protocol OpenDrawing: AnyObject {
     func rekey(_ old: ScreenshotKey, to new: ScreenshotKey)
     /// The undo and redo history open for `key`, or nil when that screenshot is not open.
     func history(of key: ScreenshotKey) -> EditorHistory?
+    /// The message field's words for `key`, or nil when that screenshot is not open.
+    func message(of key: ScreenshotKey) -> String?
 }
 
 /// The app's drawings: the store on disk, the screenshots that have one, and every change to a
@@ -119,12 +121,12 @@ final class Drawings {
     typealias Saved = DrawingStore.Restored
 
     /// The drawing, the message and the history of the screenshot `key` as they are now: the
-    /// editor's drawing and history when it is open there, else the stored ones. A file with no marks
+    /// editor's when it is open there, else the stored ones. A file with no marks
     /// and no pins, which holds only a message or a stitch's piece numbers, gives an empty drawing with
     /// its numbering. Nil when it has no file and is not open.
     func saved(of key: ScreenshotKey, style: TextStyle) -> Saved? {
         if let drawing = open?.drawing(of: key) {
-            return Saved(drawing: drawing, message: message(of: key, pixels: drawing.pixels),
+            return Saved(drawing: drawing, message: open?.message(of: key) ?? message(of: key, pixels: drawing.pixels),
                          history: open?.history(of: key) ?? history(of: key, pixels: drawing.pixels, drawing: drawing))
         }
         guard keys.contains(key) || messages.contains(key), let pixels = PixelSize(imageAt: key.url) else { return nil }

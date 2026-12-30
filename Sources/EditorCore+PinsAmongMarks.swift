@@ -6,10 +6,12 @@ extension EditorCore {
 
     /// A press on pin `id` changes the selection as one on a mark does, and answers what its release
     /// does. A click without Shift or Command opens a numbered pin's popover (`.open`), unless the
-    /// press closed it. A double-click opens it at once with any tool, and answers nil.
+    /// press closed it. A double-click opens it at once with any tool, and answers nil. The first of its
+    /// presses may have opened it already, and the second gave the keys to the editor's window, so it
+    /// is opened again to take them back.
     mutating func pinPress(_ id: Pin.ID, _ modifiers: Modifiers, _ clickCount: Int, wasOpen: Bool) -> Click? {
         if clickCount >= 2 {
-            if composer?.pin != id { openComposer(on: id) }
+            openComposer(on: id)
             return nil
         }
         let plain = modifiers.isDisjoint(with: [.shift, .command])

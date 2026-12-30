@@ -4,6 +4,7 @@ private let retinaScreen = DrawingScreen(scale: 2, size: CGSize(width: 1512, hei
 
 extension FakeEditor {
     func history(of key: ScreenshotKey) -> EditorHistory? { nil }
+    func message(of key: ScreenshotKey) -> String? { nil }
 }
 
 @MainActor

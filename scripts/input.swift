@@ -103,7 +103,8 @@ struct InputTool {
     static func key(_ code: UInt16, flags: CGEventFlags) {
         for down in [true, false] {
             let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
-            e?.flags = flags
+            // macOS takes the flags of the last key event as held, so a later click would carry them.
+            e?.flags = down ? flags : []
             post(e); pause(0.03)
         }
     }
@@ -277,7 +278,7 @@ struct InputTool {
             else if let base = shifted[ch], let c = codes[base] { code = c; flags = .maskShift }
             for down in [true, false] {
                 let e = CGEvent(keyboardEventSource: nil, virtualKey: code ?? 0, keyDown: down)
-                e?.flags = flags
+                e?.flags = down ? flags : []
                 if code == nil {
                     let units = Array(String(ch).utf16)
                     e?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
