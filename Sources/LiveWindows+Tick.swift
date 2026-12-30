@@ -180,6 +180,10 @@ extension LiveWindows {
         Log.write("[live-ink] window=\(window.id) minimising")
     }
 
+    /// The least time between two looks at rest. A display link asked for ten ticks a second gives some of them up to
+    /// 20 ms early, and waiting a whole tenth of a second would skip those and look only every 0.2 s.
+    static let leastRest: CFTimeInterval = 0.08
+
     @objc private func tick(_ link: CADisplayLink) {
         let now = CACurrentMediaTime()
         // The release of a press that takes the keys from a comment is often not heard.
@@ -195,7 +199,7 @@ extension LiveWindows {
         let active = buttonDown || followsOwnWindow || now < activeUntil
         // At rest the windows are looked at ten times a second, which still catches one moved by a
         // script or another app.
-        guard active || now - lastIdleTick >= 0.1 else { return }
+        guard active || now - lastIdleTick >= Self.leastRest else { return }
         lastIdleTick = now
         link.preferredFrameRateRange = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
         let infos = WindowList.describe(Array(windows.keys))

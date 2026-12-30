@@ -4,7 +4,7 @@ import AppKit
 
 extension LiveWindows {
     /// How often it is looked at which of the drafts other windows cover.
-    static let coverLook: CFTimeInterval = 0.1
+    static let coverLook = leastRest
     /// Less of a teardrop than this, both ways in points, cannot be made out.
     private nonisolated static let leastSeen: CGFloat = 4
 
