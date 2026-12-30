@@ -59,18 +59,18 @@ extension LiveInk {
         cursorTimer = Timer.scheduledTimer(withTimeInterval: Settings.shared.data.ui.liveInkFieldDelay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.showCursorForChord()
-                self?.showNoteAhead()
+                self?.showNoteAhead(since: began)
             }
         }
         Log.write("[live-ink] inking")
     }
 
-    /// A turn after the Comment cursor, which goes to the screen first. A press before the cursor's delay is over opens a
-    /// field that was not shown ahead, since showing one then would hold the press up.
-    private func showNoteAhead() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self, isInking, note == nil, press == nil, let host = inking.first?.overlay.marks.host else { return }
-            NoteAhead.show(over: host)
+    /// At least a turn after the Comment cursor, which goes to the screen first. A press before then opens a field that was
+    /// not shown ahead, since showing one would hold the press up.
+    private func showNoteAhead(since began: Date) {
+        NoteAhead.show(after: NoteAhead.earliest - Date().timeIntervalSince(began)) { [weak self] in
+            guard let self, isInking, note == nil, press == nil, menusWaiting == nil else { return nil }
+            return inking.first?.overlay.marks.host
         }
     }
 

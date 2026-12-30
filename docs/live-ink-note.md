@@ -24,7 +24,7 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   slide, the fade with its mark, and showing it again when its window comes back. It follows the system's
   appearance. Its views and its popover are made ahead (`NoteAhead.makeReady`), as live ink turns on and 1 s after
   each field opens, so the first pin does not also load their fonts. AppKit takes 20 ms to show a popover, so it is shown
-  a turn after the Comment cursor (`ui.liveInkFieldDelay`), at alpha 0 and passing the pointer through, and the pin only
+  a turn after the Comment cursor (`ui.liveInkFieldDelay`), but not in a hold's first 0.15 s (`NoteAhead.earliest`), at alpha 0 and passing the pointer through, and the pin only
   moves it into place. A press before then opens a field that was not shown ahead, since showing it as the keys go down
   would hold up a quick press. Its field refuses the keys until the comment takes it (`NoteAhead.take`): a popover makes its window key as it
   shows when a view in it accepts them. `stopInking` hides it, so every end of the hold does. Its window is a non-activating panel, so its field takes the keys while the app the
