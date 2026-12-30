@@ -40,6 +40,23 @@ struct SentPinsLook: Equatable {
         return look
     }
 
+    /// What the panels draw of a flight whose pin on the card is drawn by the card.
+    var inTheAir: SentPinsLook {
+        var look = self
+        (look.melted, look.count, look.light) = ([], nil, 0)
+        return look
+    }
+
+    /// What the card draws of it, moved from where the card was to `by` farther on.
+    func onCard(movedBy by: CGVector) -> SentPinsLook {
+        var look = self
+        (look.outlines, look.flyers) = ([], [:])
+        for index in look.melted.indices { look.melted[index].rect = look.melted[index].rect.offsetBy(dx: by.dx, dy: by.dy) }
+        look.count?.centre.x += by.dx
+        look.count?.centre.y += by.dy
+        return look
+    }
+
     /// The pin on the card `size` of its size, out of `tip`.
     func grown(to size: CGFloat, from tip: CGPoint) -> SentPinsLook {
         guard size < 1 else { return self }

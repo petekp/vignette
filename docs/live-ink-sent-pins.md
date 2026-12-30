@@ -72,13 +72,18 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   but clear, one more pin each refresh, since a gel's first drawing is the dear one. They also make two of the pictures the
   flight needs each refresh, or many pins would make the last of them in the air. The pictures of the pin on the card have room for the
   pins that melt into it from the start (`SentPinsLayer.makeRoom`).
-- A pin is never missing for a frame. Each hand-over is two commits, the new copy's first: from the window to the
-  panel, from the panel to the card, and back.
+- A pin is never missing for a frame. In each hand-over the new copy shows first: from the window to the
+  panel, from the panel to the card, and back. Two windows' commits can reach the display a refresh apart in either order, so the panel and the
+  card both draw the pins for one refresh (`SentPinsTrip.overlap`). For that refresh the glass can look darker.
 - Every gel that moves in one refresh is drawn in one GPU submission (`SentPinsClock`, `PinGel.draw`). The main
   thread waits for each submission, and five of them missed frames.
-- The pins land on the card's corner as the screen draws it (`SentPinsTrip.Landing`), so a card that slides in, or that a newer one moves up, carries them with it. A
-  spring that followed the card let the pins lead it and then trail it by 45 pt. SwiftUI can draw the card after a refresh's step, so
-  pins that touch it are placed again once it has (`stayOnCard`). Each pin's curve is planned on the first refresh in which the card has a place, and again if the window or the card moves
+- The card draws the landing itself, a moment before the first pin touches it (`SentPinsTrip.giveToCard`), so nothing can part the two
+  however the card moves. Drawn on a panel, the pins trailed a moving card: the two windows commit apart. Several pins are given to the card once
+  the last has reached it and the card's window has room for all of them (`SentPinsCornerView.hasRoom`), or its edge would cut one that is still joining.
+- Until then the pins fly to the card's corner as the screen draws it (`SentPinsTrip.Landing`), so a card that slides in, or that a newer one moves
+  up, carries them with it. A spring that followed the card let the pins lead it and then trail it by 45 pt. When a newer card makes the stack's window taller, SwiftUI
+  lays the cards out up to two refreshes later, and until then the corner reads as if it had moved by the whole height. `tipOnScreen` keeps its last answer meanwhile.
+- Each pin's curve is planned on the first refresh in which the card has a place, and again if the window or the card moves
   before the pins leave. From then on only its ends move, with the window and the card (`SentPinsPath.moved`). Planned again on the way, a pin could take another route and jump. When the card has no place on the screen, as when it is
   deleted or opened in the editor, or shows its controls as the pins come near, they fade instead.
 - With Reduce Motion or `ui.motion` 0 nothing flies. The pins fade out on the window as they fade in on the card (`SentPins.fadesInFrom`), and the card itself comes at once.
