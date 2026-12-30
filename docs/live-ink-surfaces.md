@@ -45,9 +45,9 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   app takes the pointer, the window server tells the app that the pointer left. With the overlay taking it, a tooltip, a
   native toolbar button and Chrome's hover colour and menu went 64 to 108 ms after the chord went down, while Safari's
   hover colour and menu stayed. With a stand-in overlay that passed the pointer and a tap on, all of them held in 12 of 12 tries,
-  moves included (macOS 27.3 in a VM, 2026-12-30). A native button can still lose its look when the pointer moves off it and
-  stays off with the keys down: 11 of 20 filmed holds, each about 7 s after the pointer came to the button. The cause is not
-  known. A web page's colour and menus kept theirs. The overlay takes the pointer itself, over clear pixels too, as the
+  moves included (macOS 27.3 in a VM, 2026-12-30). A native button the pointer had moved
+  off lost its look in 11 of 20 films that took a screenshot at each step. It kept it in 30 of 30 holds without those, live ink's
+  own 5 included, with the pointer off it for 11 s. The overlay takes the pointer itself, over clear pixels too, as the
   matte rule says, only while inking with no tap: when macOS refuses it, or has turned it off for the person's input.
   `tapTakesPresses` is set before inking starts and cleared after it ends, so it never takes the pointer for a moment between.
   When the chord is let go, the app hears the pointer again as it next moves.
