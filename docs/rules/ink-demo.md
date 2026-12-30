@@ -17,7 +17,7 @@ rough sketch of a whale, a few stars joined by straight lines, and three comment
 
 Each sent comment leaves the window as a card, as a real one does (`docs/live-ink-sent-pins.md`). The
 card slides into the screen's bottom right corner, the pin flies to its top left corner, and the
-thinking light laps the pin there while the drawing changes. When the change is done, the pin folds
+thinking light moves round the pin there while the drawing changes. When the change is done, the pin folds
 back (Pete's pick in the Annotation Studio, Fold back) and the card slides out before the next
 comment starts. The demo shows one card at a time, and no notice on it. The pointer stays where it
 clicked until a moment after the pin is on the card, so it never seems to drag the pin.
@@ -106,10 +106,10 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   screen's pins.
 - The card is `InkDemoCard`, at the same half size: the person's card settings halved, with the
   window's picture as it was sent. Its pin is drawn by `SentPinsLayer` and flies by `SentPinsFlight`,
-  as a real card's does, and its light and fold are `LivePinLight` and `CommentFinish.foldBack`. Each
+  as a real card's does, its light is `LivePinTide` and its fold `CommentFinish.foldBack`. Each
   is a function of the demo's time, so a film shows them as the demo plays them. The card's beats
   follow a real send in order: Return, the card slides in, the pin's thinking light fades on the
-  window, the copy takes off, lands, the answer changes the page, the turn ends, the pin folds, the
+  window, the copy takes off, the light starts in it as it touches the card, it settles, the answer changes the page, the turn ends, the pin folds, the
   card leaves. Some waits are shorter than a real send's (`InkDemoScript.storing`, `reading`,
   `turnEnds` and `cardStays`), and the card does not draw the pin on its own picture yet. The card is
   over the comment field, as a card's panel is over live ink's resting overlay, which the note's

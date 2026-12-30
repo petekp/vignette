@@ -73,7 +73,7 @@ extension SentPinsLook {
         }
     }
 
-    /// From a point to the one surface `parts` melt into, below 0 inside it, as the shader has it (`melted` in `InkGelPieces.metal`).
+    /// From a point to the one surface `parts` melt into, below 0 inside it, as the shader has it (`melted` in `InkGelSurface.h`).
     private static func distance(to parts: [PinGel.Shape], from point: CGPoint) -> CGFloat {
         parts.dropFirst().reduce(parts[0].distance(from: point)) { distance, part in
             let next = part.distance(from: point), reach = max(part.melt?.neck ?? 0, 0.005), near = max(reach - abs(distance - next), 0) / reach

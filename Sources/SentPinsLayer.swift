@@ -12,14 +12,16 @@ final class SentPinsLayer {
     private let outlines: PinGel, melted: PinGel
     private let counts = CALayer(), air = CALayer()
     private var flyers: [Int: Flyer] = [:]
-    /// The thinking light in the pin on the card, over its gel and under its number. A flight has none.
+    /// The thinking light in the pin on the card, over its gel and under its number.
     private(set) var light: LivePinLight?
+    /// The thinking light at one moment, which the gel of the pin on the card draws itself (`hold`).
+    private var held: CommentPinLook.Light?
     /// The gel of the pin on the card, as last placed.
     private var onCard: [PinGel.Shape] = []
     /// The same in the light the thinking light leaves it. Melted gel is lit as its first shape is.
     private var litOnCard: [PinGel.Shape] {
         var lit = onCard
-        if let light, !lit.isEmpty { lit[0].light = light.beneath }
+        if let beneath = held.map(LivePinLight.beneath) ?? light?.beneath, !lit.isEmpty { lit[0].light = beneath }
         return lit
     }
     /// The numbers the pin on the card has shown.
@@ -54,6 +56,7 @@ final class SentPinsLayer {
     func lit() -> LivePinLight {
         if let light { return light }
         let made = LivePinLight(scale: scale, host: host)
+        made.root.isHidden = held != nil
         made.beneathChanged = { [weak self] in
             guard let self, melted.place(litOnCard, within: nil, moving: false) else { return }
             PinGel.draw([melted])
@@ -63,6 +66,16 @@ final class SentPinsLayer {
         light = made
         return made
     }
+
+    /// Lights the pin on the card as `held` in the `place` that follows, for pins that move at each step. It costs no layer and no
+    /// picture of its own, as `lit` does. The light `lit` made runs on out of sight until this is nil.
+    func hold(_ held: CommentPinLook.Light?) {
+        self.held = held
+        light?.root.isHidden = held != nil
+    }
+
+    /// Makes room for the pins that will melt into the pin on the card.
+    func makeRoom() { melted.makeRoom() }
 
     func setScale(_ scale: CGFloat) {
         self.scale = scale
@@ -97,6 +110,7 @@ final class SentPinsLayer {
         }
         outlines.opacity = Float(look.outlined)
         onCard = look.melted
+        melted.tide = held.map(PinGel.Tide.init)
         var placed = [(outlines, look.outlines), (melted, litOnCard)]
         for (place, flyer) in flyers where look.flyers[place] == nil && !flyer.root.isHidden {
             flyer.root.isHidden = true
@@ -112,7 +126,7 @@ final class SentPinsLayer {
             flyer.number.setAffineTransform(CGAffineTransform(scaleX: size, y: size))
             placed.append((flyer.gel, [pin.body]))
         }
-        let lit = light?.place(on: onCard, moving: moving) ?? []
+        let lit = held == nil ? light?.place(on: onCard, moving: moving) ?? [] : []
         return placed.filter { $0.0.place($0.1, within: nil, moving: moving) }.map(\.0) + lit
     }
 

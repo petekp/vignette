@@ -5,8 +5,8 @@ import QuartzCore
 struct CommentPinLook: Equatable {
     /// The thinking light in the teardrop (`LivePinLight`).
     struct Light: Equatable {
-        /// Where its middle is, in turns round the pin from the top.
-        var turned: CGFloat
+        /// How many seconds it has gone on for, or nil while it stands still.
+        var time: Double?
         /// How far it has filled the whole pin, 0 to 1.
         var fullness: CGFloat = 0
         var brightness: CGFloat
@@ -87,7 +87,7 @@ enum CommentFinish: String, CaseIterable, Identifiable {
     private func movingLook(at time: Double, from start: Start) -> CommentPinLook {
         var look = CommentPinLook()
         var running = start.light
-        running.turned = (running.turned + CGFloat(time / LiveMarksLayer.thinkingPeriod)).truncatingRemainder(dividingBy: 1)
+        running.time = running.time.map { $0 + time }
         switch self {
         case .foldBack:
             running.fullness += (1 - running.fullness) * Self.faded(time, over: Self.spreading)

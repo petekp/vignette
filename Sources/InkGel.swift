@@ -9,7 +9,7 @@ import ScreenCaptureKit
 @MainActor
 enum InkGel {
     typealias Metal = (device: MTLDevice, queue: MTLCommandQueue, field: MTLRenderPipelineState, nearest: MTLDepthStencilState,
-                       light: MTLRenderPipelineState, pieces: MTLRenderPipelineState)
+                       light: MTLRenderPipelineState, pieces: MTLRenderPipelineState, tide: MTLRenderPipelineState)
 
     /// A texture with nothing on it, for a layer with nothing behind it to bend.
     nonisolated static let blank: MTLTexture? = {
@@ -61,17 +61,22 @@ enum InkGel {
         pieces.vertexFunction = library.makeFunction(name: "gelPieceVertex")
         pieces.fragmentFunction = library.makeFunction(name: "gelPieceLight")
         pieces.colorAttachments[0].pixelFormat = .bgra8Unorm
+        let tide = MTLRenderPipelineDescriptor()
+        tide.vertexFunction = library.makeFunction(name: "gelPieceVertex")
+        tide.fragmentFunction = library.makeFunction(name: "gelPieceTide")
+        tide.colorAttachments[0].pixelFormat = .bgra8Unorm
         let nearest = MTLDepthStencilDescriptor()
         nearest.depthCompareFunction = .less
         nearest.isDepthWriteEnabled = true
         guard let fieldState = try? device.makeRenderPipelineState(descriptor: field),
               let lightState = try? device.makeRenderPipelineState(descriptor: light),
               let pieceState = try? device.makeRenderPipelineState(descriptor: pieces),
+              let tideState = try? device.makeRenderPipelineState(descriptor: tide),
               let depthState = device.makeDepthStencilState(descriptor: nearest) else {
             Log.write("[live-ink] error gel pipelines did not build")
             return nil
         }
-        return (device, queue, fieldState, depthState, lightState, pieceState)
+        return (device, queue, fieldState, depthState, lightState, pieceState, tideState)
     }
 
     /// The field's distance and half width.

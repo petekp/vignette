@@ -87,6 +87,9 @@ extension ThumbnailController {
         model.sentPins[file] = hasCard ? model.sentPins[file] ?? pins : nil
     }
 
+    /// Whether the thinking light runs in a send's pins, or is to once they are on the card.
+    func sentPinsAreLit(_ request: String) -> Bool { sentPinsFile(request).flatMap { model.sentPins[$0]?.phase.isLit } ?? false }
+
     func dropSentPins(_ request: String) {
         if let file = sentPinsFile(request) { model.sentPins[file] = nil }
     }
@@ -113,6 +116,12 @@ extension ThumbnailController {
     /// The card shows its controls, and its pins are out of their way.
     func sentPinsStandAside(_ request: String) -> Bool {
         sentPinsCard(request).map { CardState(of: $0, in: model).hidesPins } ?? true
+    }
+
+    /// Nothing that the stack began carries the card a send's pins are on. A push that waits for pins to cross has given the card
+    /// a lift that does not go yet.
+    func sentPinsCardRests(_ request: String) -> Bool {
+        sentPinsCard(request).map { (pinsHold.isAwaited || abs(model.drawnLift($0.id).distance) < 0.5) && !model.offscreen.contains($0.id) } ?? false
     }
 
     private func sentPinsCard(_ request: String) -> Card? {

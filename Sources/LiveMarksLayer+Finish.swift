@@ -63,7 +63,7 @@ extension LiveMarksLayer {
     }
 
     /// When the first thinking light began, which every one counts from, how long one
-    /// takes to cross its mark or go round its pin, and how long the light takes to come and go at full motion.
+    /// takes to cross its mark, and how long the light takes to come and go at full motion.
     nonisolated static let thinkingEpoch = CACurrentMediaTime()
     nonisolated static let thinkingPeriod: CFTimeInterval = 1.15
     static let thinkingFade: CFTimeInterval = 0.2

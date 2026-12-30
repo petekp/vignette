@@ -73,13 +73,13 @@ Inserts a card into the open stack without animating the layout change; the new 
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | visible stack | `shiftUp` | card inserted at 0, parked in `offscreen`, `entering` = it; `addLifts`: every old card gets a part of its `lift` for the move, and that part of `liftLeft` is 1; `scroll = 0` | synchronous |
-| next turn | `first` | card removed from `offscreen`, unless `steppedAside` | then `withAnimation`: `liftLeft = 0`, `removeOverflow()`, and `relayout()` if it dropped a card; `lift` keeps its values, drawn times 0 |
-| after `shiftUpDuration` | clear | `entering` cleared if still this card | — |
+| next turn, or once `SentPinsHold` is clear | `first`, while visible | card removed from `offscreen`, unless `steppedAside` | then `withAnimation`: `liftLeft = 0`, `removeOverflow()`, and `relayout()` if it dropped a card; `lift` keeps its values, drawn times 0 |
+| `shiftUpDuration` later | clear | `entering` cleared if still this card | — |
 
 **Invariants**
 
 - `StackModel.removeOverflow(over:)` drops the oldest card that is not in `outCards`, `forming` or `shown` (a card an agent pointed the person at with `vignette://show`, until it leaves the column, opens or is shown again), and none while a chunk of older cards is being read or once one added a card (`OlderShots.columnLimit`).
-- A dismissal in the same turn as `shiftUp` gets undone by `first`, which un-parks the new card.
+- A dismissal before `first` stays: `first` runs only while visible.
 
 **Late and concurrent answers**
 

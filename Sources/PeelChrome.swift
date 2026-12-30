@@ -127,7 +127,6 @@ private struct CardChrome: View {
     let onTrash: Bool
 
     private var selected: Bool { state.selectionNumber != nil }
-    private var showsCircle: Bool { state.offersSelection && (state.hovered || state.inSelectionMode || state.focused) }
 
     var body: some View {
         ZStack {
@@ -135,7 +134,7 @@ private struct CardChrome: View {
                 ui.ring(cornerRadius: ui.cardCornerRadius)
                     .stroke(selected ? Color.accentColor : .white.opacity(0.9), lineWidth: max(2, ui.cardBorderWidth))
             }
-            if showsCircle {
+            if state.showsCircle {
                 SelectionCircle(number: state.selectionNumber, size: ui.selectionCircleSize)
                     .padding(CardView.buttonPad)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

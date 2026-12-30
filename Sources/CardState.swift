@@ -33,8 +33,12 @@ struct CardState: Equatable {
     /// transition layer has no hover state.
     var showsButtons: Bool { hovered && !isOut && !isForming && !pressed && !dragged && !inSelectionMode && notice == nil }
 
+    /// A focused card that holds sent pins keeps them where the circle would be, and its ring alone says it is focused. The
+    /// newest card is focused as the stack opens, so its pins would be out of sight while their session works.
+    var showsCircle: Bool { offersSelection && (hovered || inSelectionMode || focused && sentPins == nil) }
+
     /// The sent pins are out of the way of the hover state's buttons and of the selection circle.
-    var hidesPins: Bool { hovered || offersSelection && (inSelectionMode || focused) }
+    var hidesPins: Bool { hovered || offersSelection && inSelectionMode }
 
     @MainActor init(of card: Card, in model: StackModel) {
         hovered = model.hoveredCard == card.id

@@ -111,7 +111,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   comment to finish (`CommentFinish.swift`), read `docs/rules/settings.md`.
 - Before changing live ink's demo, in the Live Ink tab and on setup's live ink page (`InkDemo*.swift`), read
   `docs/rules/ink-demo.md`.
-- Before changing live ink's other files (`Ink*`, `SetupInk*.swift`, `Note*.swift`,
+- Before changing live ink's other files (`CopyCrossing.swift`, `Ink*`, `SetupInk*.swift`, `Note*.swift`,
   `*Driver.swift`, `Responder*.swift`, `SentPins*.swift`, `JSONLinesProcess.swift`, `CodexIsolation.swift`,
   `CodexRollout.swift`, `CodexSignIn.swift`, `Microphone*.swift`, `*Transcriber.swift`,
   `HangingPopover.swift`, `PopoverPlace.swift`,

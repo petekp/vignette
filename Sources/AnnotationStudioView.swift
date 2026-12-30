@@ -135,7 +135,7 @@ extension TweakCatalog {
         return TweakSection("Live comment", [
             group("Glass", ["pinLight", "pinElevation", "pinShadowSoftness", "pinShadowStrength"]),
             group("Colour and light", ["inkGelLight"] + (scene.isDark ? [] : ["inkGelDeep"])),
-            group("Thinking light", ["thinkingPinBrightness", "thinkingRimBrightness"]),
+            group("Thinking light", ["thinkingPinBrightness", "thinkingPinLap", "thinkingPinUnevenness", "thinkingRimBrightness"]),
             group("Pin", ["pinSize", "pinBloomDuration", "pinBloomFrom"] + (scene.hasArea ? ["pinGelOutline"] : []) + ["pinNumberSize", "pinNumberWeight", "pinGelFaceShadow", "pinGelFaceShadowRadius"]),
             group("Glass", ["glassDark"]),
             group("Dimming while you place it", [scene.isDark ? "liveInkVeilDark" : "liveInkVeilLight", "liveInkVeilFade", "liveInkVeilLift"]),

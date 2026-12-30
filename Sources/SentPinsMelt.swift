@@ -58,12 +58,6 @@ struct SentPinsMelt: Equatable {
         return CGFloat(1 - exp(-damping * turns * time) * (cos(swing * time) + damping * turns / swing * sin(swing * time)))
     }
 
-    /// How far, in pt, a push of 1 pt a second has moved the pin on the card `time` after it.
-    func pushed(_ time: Double) -> CGFloat {
-        guard time > 0 else { return 0 }
-        return CGFloat(exp(-damping * turns * time) * sin(swing * time) / swing)
-    }
-
     /// The swell `time` after a pin went in, 1 at its height.
     func swollen(_ time: Double) -> CGFloat {
         guard time > 0 else { return 0 }
