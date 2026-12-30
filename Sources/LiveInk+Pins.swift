@@ -145,7 +145,7 @@ extension LiveInk {
         if case .area = place { showVeil(round: mark, placed: false) }
     }
 
-    private func pinMark(_ id: Mark.ID, number: Int, at place: Pin.Place) -> Mark {
+    func pinMark(_ id: Mark.ID, number: Int, at place: Pin.Place) -> Mark {
         let markStyle = Settings.shared.data.ui.markStyle
         let tip = switch place {
         case .point(let point): point

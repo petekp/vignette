@@ -4,7 +4,8 @@ import AppKit
 /// lift, so its copy on a window looks the same as the one on the screen it takes over from.
 ///
 /// Its springs step on live ink's clock and keep their speed as their targets change. What makes the marker jump, such as a
-/// drag that turns out to be a click, is added to the way it still has to go (`place`).
+/// drag that turns out to be a click, is added to the way it still has to go (`move`). They last until the button is up, since
+/// a drag can go over to another side at any time.
 @MainActor
 final class PinLift {
     private struct Spring {
@@ -31,11 +32,16 @@ final class PinLift {
     private var way = Spring(value: 0, target: 0)
     /// From its place to where it is drawn.
     private var x: Spring, y: Spring
+    /// Which way its body lies from its tip, in radians, clockwise from the right.
+    private var turn: Spring
+    private var facing: PinTeardrop.Orientation?
     /// Whether it has left the pointer's marker behind, so that one is out of sight.
     private var isPointerBare: Bool
     /// The refreshes it still waits for that, once it is to grow. A window server that takes longer must not hold the marker up.
     private var waits = 2
     private var grows = false
+    /// The button is down.
+    private var isHeld = true
     /// From the pointer to the marker's place, as last told.
     private var fromPointer = CGVector.zero
     private var last: CFTimeInterval?
@@ -47,25 +53,27 @@ final class PinLift {
         // The window server draws the pointer on whole points.
         let drawnAt = CGPoint(x: pointer.x.rounded(.down), y: pointer.y.rounded(.down)), toTip = PinPointerMarker.toTip
         let offset = CGVector(dx: drawnAt.x - pointer.x + toTip.dx * scale, dy: drawnAt.y - pointer.y + toTip.dy * scale)
-        return PinLift(id, from: PinPointerMarker.side * scale, whole: whole, offset: offset, isPointerBare: false)
+        return PinLift(id, from: PinPointerMarker.side * scale, whole: whole, offset: offset, facing: .upRight, isPointerBare: false)
     }
 
     /// A marker that grows out of its tip, from `from` pt, as the pointer carried none.
     @discardableResult
     static func fromTip(_ id: Pin.ID, from: CGFloat, whole: CGFloat) -> PinLift {
-        PinLift(id, from: from, whole: whole, offset: .zero, isPointerBare: true)
+        PinLift(id, from: from, whole: whole, offset: .zero, facing: nil, isPointerBare: true)
     }
 
-    private init(_ id: Pin.ID, from: CGFloat, whole: CGFloat, offset: CGVector, isPointerBare: Bool) {
+    private init(_ id: Pin.ID, from: CGFloat, whole: CGFloat, offset: CGVector, facing: PinTeardrop.Orientation?, isPointerBare: Bool) {
         self.id = id
         self.from = from
         self.whole = max(whole, 1)
         self.isPointerBare = isPointerBare
+        self.facing = facing
+        turn = facing.map { Spring(value: $0.angle, target: $0.angle) } ?? Spring(value: 0, target: 0)
         x = Spring(value: offset.dx, target: offset.dx)
         y = Spring(value: offset.dy, target: offset.dy)
         meter.use(screenRate: (NSScreen.main ?? NSScreen.screens.first)?.maximumFramesPerSecond ?? 60)
-        // One press at a time, so a lift that never grew is an earlier press's.
-        Self.going = Self.going.filter { $0.value.grows }
+        // One press at a time, so another that is held is one whose press never came up.
+        Self.going.values.filter(\.isHeld).forEach { $0.end() }
         Self.going[id] = self
     }
 
@@ -76,25 +84,40 @@ final class PinLift {
     /// The share of its width the area's outline has.
     var outline: CGFloat { min(max(way.value, 0), 1) }
     var offset: CGVector { CGVector(dx: x.value, dy: y.value) }
+    /// From its tip toward the middle of its body, 1 long.
+    var direction: CGVector { CGVector(dx: cos(turn.value), dy: sin(turn.value)) }
+    var isInPlace: Bool { way.value == 1 && way.isSettled && x.isSettled && y.isSettled && turn.isSettled }
 
     // MARK: Where it goes
 
-    /// The marker's place is `tip`, and the pointer at `pointer`. The marker goes with the hand at once. Any other change of place
-    /// it makes up for on its springs.
-    func place(_ tip: CGPoint, pointer: CGPoint) {
+    /// The marker's place is `tip`, its body lying `facing` from there, and the pointer is at `pointer`. The marker goes with the
+    /// hand at once. Any other change of place it makes up for on its springs.
+    func move(to tip: CGPoint, facing: PinTeardrop.Orientation, pointer: CGPoint) {
+        if facing != self.facing {
+            let isFirst = self.facing == nil
+            self.facing = facing
+            // The short way round.
+            turn.target = turn.value + remainder(facing.angle - turn.value, 2 * .pi)
+            if isFirst { turn.value = turn.target }
+        }
         let fromPointer = CGVector(dx: tip.x - pointer.x, dy: tip.y - pointer.y)
         let jump = CGVector(dx: fromPointer.dx - self.fromPointer.dx, dy: fromPointer.dy - self.fromPointer.dy)
         self.fromPointer = fromPointer
-        guard jump != .zero else { return }
         x.value -= jump.dx
         y.value -= jump.dy
-        if grows { tick() }
+        if grows, !isInPlace { tick() }
     }
 
     func grow() {
         guard !grows else { return }
         grows = true
         tick()
+    }
+
+    /// The button is up: the marker goes on to its place, and then this is over.
+    func letGo() {
+        isHeld = false
+        grow()
     }
 
     /// The pointer shows its cross alone from now on.
@@ -114,7 +137,7 @@ final class PinLift {
         InkClock.shared.onTick(self) { [weak self] in self?.step(at: $0) }
     }
 
-    private func step(at time: CFTimeInterval) {
+    func step(at time: CFTimeInterval) {
         guard let last else { return }
         meter.add(time)
         self.last = max(time, last)
@@ -127,15 +150,51 @@ final class PinLift {
         way.step(dt, settling: settling)
         x.step(dt, settling: settling)
         y.step(dt, settling: settling)
-        if way.isSettled, x.isSettled, y.isSettled { end() } else { watchers.values.forEach { $0() } }
+        turn.step(dt, settling: settling)
+        guard isInPlace else { return watchers.values.forEach { $0() } }
+        if isHeld {
+            pause()
+            watchers.values.forEach { $0() }
+        } else {
+            end()
+        }
     }
 
-    private func end() {
+    private func pause() {
         InkClock.shared.onTick(self, nil)
         last = nil
         meter.rest()
+    }
+
+    private func end() {
+        pause()
         if Self.going[id] === self { Self.going[id] = nil }
         watchers.values.forEach { $0() }
         watchers = [:]
+    }
+}
+
+extension PinTeardrop.Orientation {
+    fileprivate var angle: CGFloat {
+        switch self {
+        case .downRight: .pi / 4
+        case .downLeft: 3 * .pi / 4
+        case .upLeft: -3 * .pi / 4
+        case .upRight: -.pi / 4
+        }
+    }
+}
+
+extension PinLift {
+    /// Turns `body`, whose tip is at `tip`, the way the marker lies now. Answers how far the middle of its head is from where it
+    /// would be in its place, which the number moves by.
+    func turn(_ body: inout PinGel.Shape, about tip: CGPoint) -> CGVector {
+        guard !isInPlace else { return .zero }
+        let rest = CGPoint(x: body.rect.midX, y: body.rect.midY), radius = body.radius, toHead = radius * 2.squareRoot()
+        let head = CGPoint(x: tip.x + direction.dx * toHead, y: tip.y + direction.dy * toHead)
+        let turned = CGVector(dx: head.x - rest.x, dy: head.y - rest.y), toTail = (radius - body.sharpRadius) * 2.squareRoot()
+        body.rect = body.rect.offsetBy(dx: turned.dx, dy: turned.dy)
+        body.drop = .init(tail: CGVector(dx: -direction.dx * toTail, dy: -direction.dy * toTail))
+        return CGVector(dx: turned.dx + offset.dx, dy: turned.dy + offset.dy)
     }
 }

@@ -57,15 +57,16 @@ extension LiveInk {
     /// `press` has its pin at `mark` now. The marker grows from the moment the press is a drag.
     func moveMarker(of press: Press, to mark: Mark) {
         guard let pin = mark.livePin, let lift = PinLift.of(press.id) else { return }
-        lift.place(pin.tip, pointer: press.press.pointer)
+        lift.move(to: pin.tip, facing: pin.orientation, pointer: press.press.pointer)
         if press.press.isDrag { lift.grow() }
     }
 
     /// The press comes up, and its pin goes to `place`.
     func sendMarker(to place: Pin.Place) {
         haveMarker()
-        guard let press, let lift = PinLift.of(press.id) else { return }
-        if surfaces.contains(where: { $0.marks.contains { $0.id == press.id } }) { show(press, at: place) }
-        lift.grow()
+        guard let press, let number = press.number, let lift = PinLift.of(press.id) else { return }
+        let isDrawn = surfaces.contains { $0.marks.contains { $0.id == press.id } }
+        if isDrawn { show(press, at: place) } else { moveMarker(of: press, to: pinMark(press.id, number: number, at: place)) }
+        lift.letGo()
     }
 }

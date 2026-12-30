@@ -252,13 +252,14 @@ final class EditorPins {
                 guard grown(drop.id) > 0 else { continue }
                 var body = PinGel.Shape.body(of: teardrop, tint: tint, height: height)
                 body.light = light(of: drop, in: what)
+                let shift = lift?.turn(&body, about: teardrop.tip) ?? .zero
                 let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
                 shapes.append(body)
                 // Over its pin's light, which would colour it.
                 if let ring = ringShapes[drop.id] { shapes.append(ring) }
                 face.show(whole, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
                           pointScale: 1, markStyle: what.markStyle)
-                (face.growth, face.shift) = (size, offset)
+                (face.growth, face.shift) = (size, shift)
                 drops[drop.id] = face
                 faces.append((face, ringShapes[drop.id] ?? body))
             }
