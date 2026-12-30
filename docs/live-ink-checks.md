@@ -3,6 +3,7 @@
 These are the checks for a change to live ink. Its rules are in `docs/live-ink.md`.
 
 - `Tests/LiveInkTests.swift` holds the unit tests: the chord, placement and result cards.
+  `Tests/LiveInkOverlayTests.swift` holds when an overlay takes the pointer.
   `Tests/LivePinsTests.swift` holds what placing, Return, Esc and a stopped ask do to the pins, and when a press is a drag.
   `Tests/LiveVeilTests.swift` holds what the veil leaves clear, that the drawn veil matches it, and which pin and which app lift it.
   `Tests/SpokenTurnsTests.swift` holds which pin each spoken word goes to.

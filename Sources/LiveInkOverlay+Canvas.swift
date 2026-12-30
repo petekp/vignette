@@ -44,12 +44,7 @@ extension LiveInkOverlay {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
         override func mouseMoved(with event: NSEvent) { onInput?(.moved(location(of: event))) }
-        override func mouseDown(with event: NSEvent) {
-            if (window as? LiveInkOverlay)?.tapTakesPresses == true {
-                Log.write("[live-ink] error a press reached the overlay while the tap is on")
-            }
-            onInput?(.pressed(location(of: event)))
-        }
+        override func mouseDown(with event: NSEvent) { onInput?(.pressed(location(of: event))) }
         override func mouseDragged(with event: NSEvent) { onInput?(.dragged(location(of: event))) }
         override func mouseUp(with event: NSEvent) { onInput?(.released(location(of: event))) }
 

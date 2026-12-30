@@ -7,6 +7,7 @@ When a session's turn ends with no reply, Vignette looks at the window again (`L
 
 - **The before picture.** The note's own capture gives the part of the window round the pins: a
   point pin's tip or an area, with 64 pt round it, inside the web page when there is one (`LiveNoteCards.before`).
+  It is the window without the tooltip or menu the note's picture shows, since one that has closed is not the session's change.
 - **Herdr's own window.** No before picture, so no look and no result card (`LiveNoteCards.before`, `HerdrFocus.bundleID`).
   Its terminals change as any session works, so a change there says nothing of the ask. The turn's end is as below, for
   a window that didn't change. An answer the session draws still comes, as for any window.
