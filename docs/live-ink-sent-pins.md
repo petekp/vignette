@@ -69,8 +69,15 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 
 ## Don't send
 
-- The pins are back on their windows, unsent, with their words, and the field stays closed. When one of their numbers was
-  used meanwhile, they all take new ones (`LivePins.restore`).
+- The pins are back on their windows, unsent, with their words. When one of their numbers was used meanwhile, they all take
+  new ones (`LivePins.restore`).
+- The field opens on the newest one in sight, with its words and the caret after them, as when the × stops an ask
+  (`LiveInk.openFieldOnPutBack`). It waits until the pins have landed: showing it takes about 20 ms, which would drop
+  frames of their flight. It also waits until the stack and the annotator are gone. Until it opens, keys go to the app in front.
+- It does not open when the person has pressed or gone elsewhere since, nor while another comment or a Reply is being
+  written (`LiveInk.fieldMayOpen`). The pins then stay, and Esc passes over them (`docs/live-ink-esc.md`).
+- Esc is live ink's from Don't send on, wherever the pointer is, as it is after a release: the first closes the field, and
+  the next takes the pins.
 - Pins that have not left their windows yet stay there and are unsent a moment later, once the flying copies can cover the
   change: put back at once, they were gone for a frame and grew again.
 - They fly to where their windows are now. A window that is out of sight has them when it shows again.
