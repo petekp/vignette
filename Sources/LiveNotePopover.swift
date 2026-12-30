@@ -52,11 +52,11 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var targetTitle = ""
     var choice: TargetChoice
 
-    let hanging = HangingPopover(alpha: 0)
+    let hanging: HangingPopover
     private var popover: NSPopover { hanging.popover }
-    let content = NoteContent.take()
+    let content: NoteContent
     let search = FieldAtSearch(list: LiveNotePopover.sessionList)
-    /// One for every comment: it outlasts the comment it fades out with, and is made ahead (`NoteContent.makeReady`).
+    /// One for every comment: it outlasts the comment it fades out with, and is made ahead (`NoteAhead.makeReady`).
     static let sessionList = SessionList()
     /// Counts the times the field was given its words (`put`), as when it moves to another pin.
     var messageNumber = 0
@@ -98,11 +98,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         self.place = place
         self.target = target
         choice = TargetChoice(starting: target, facts: facts)
+        (hanging, content) = NoteAhead.take()
         super.init()
-        let controller = NSViewController()
-        controller.view = content
-        popover.contentViewController = controller
-        popover.animates = false
         content.field.delegate = self
         search.host = self
         watchComposing()
@@ -127,6 +124,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         if !takingKeys, key !== content.window {
             content.window?.makeFirstResponder(nil)
             key?.makeKey()
+            hanging.coversLightGlass = NSApp.keyWindow !== content.window
         }
         // Shown again after AppKit closed it with its ink's window, it waits for a click or the chord.
         watchWindow(takingKeys: takingKeys && !opened && !standsAside)
@@ -260,6 +258,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         voice?.yield()
         content.field.isEditable = false
         content.field.isSelectable = false
+        hanging.coversLightGlass = true
         letGoOfKeys()
         settledAt = CACurrentMediaTime() + settleDelay + Self.settleDuration * Settings.shared.motionScale
         guard settleDelay > 0 else { return settle() }
@@ -388,7 +387,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         guard !closing, !sent else { return }
         search.leavePickingNamed()
         caret = content.field.currentEditor()?.selectedRange
-        content.showsKeys(false, duration: Self.focusFade * Settings.shared.motionScale)
+        showsKeys(false)
         DispatchQueue.main.async { if NSApp.keyWindow == nil { FocusReturn.shared.restore(reason: "live ink note") } }
         Log.write("[live-ink] note let go of the keys")
         if SystemPrompts.areUp { takeKeysAfterPrompts() }
@@ -414,7 +413,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
             letGoOfKeys()
             return
         }
-        content.showsKeys(true, duration: Self.focusFade * Settings.shared.motionScale)
+        showsKeys(true)
         fadeGlass()
         Log.write("[live-ink] note has the keys")
         onKeysBack?()

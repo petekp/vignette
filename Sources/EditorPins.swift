@@ -45,6 +45,7 @@ final class EditorPins {
     /// along a teardrop's edge passes under it rather than joining it.
     let areaGel: PinGel
     let gel: PinGel
+    var warmedAt: CFTimeInterval = -.infinity
     /// Whether each marker is drawn once at its whole size and scaled about its tip, as in a flight that changes their size.
     var scalesMarkers = false {
         didSet { if scalesMarkers != oldValue { shown = nil } }

@@ -28,6 +28,11 @@ extension TweakCatalog {
                 .number("shownDimFade", "Dim fade", \.shownDimFade, 0...1, step: 0.05, unit: "s", safe: 0...60),
             ], caption: { _ in "How much the corner's other cards darken while the cards an agent showed are up, and the spring it comes and goes on." }),
         ]),
+        TweakSection("Glass", [
+            TweakGroup(nil, [
+                .number("glassDark", "Darkness", \.glassDark, 0...1, step: 0.05, safe: 0...1),
+            ], caption: { _ in "How much a near-black covers the glass under words, in dark appearance: comments, pins' popovers, tooltips and the stack's buttons. At 0 the glass is as macOS draws it, and at 1 none of the page shows. The toolbar and the decision rail stay dark at any setting." }),
+        ]),
         TweakSection("Hover buttons", [
             TweakGroup(nil, [
                 .number("buttonSize", "Size", \.buttonSize, 16...48, safe: 1...1000),

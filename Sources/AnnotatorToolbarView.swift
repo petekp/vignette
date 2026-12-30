@@ -15,9 +15,6 @@ struct ToolbarView: View {
     let onFieldHeight: (CGFloat) -> Void
     let onPins: () -> Void
     let onCommentFrame: (CGRect) -> Void
-    /// The bar's width changed. A control coming or going opens or closes in the row, so the
-    /// width moves on every frame of the spring, and the panel grows with it.
-    let onWidth: () -> Void
     let onDrawn: (AnnotatorToolbar.DrawnPart, CGRect) -> Void
     let onMessageEnd: () -> Void
     let onClose: () -> Void
@@ -127,7 +124,6 @@ struct ToolbarView: View {
         .background { glass }
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .fixedSize()
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in onWidth() }
         .modifier(ReportsDrawnFrame { onDrawn(.bar, $0) })
         .padding(AnnotatorToolbar.padding)
         .opacity(model.shown ? 1 : 0)
@@ -138,12 +134,7 @@ struct ToolbarView: View {
         .padding(.vertical, AnnotatorToolbar.messageRoom)
         // SwiftUI may grant it after the next `@` gave the keys to the search.
         .onChange(of: model.messageAsks) { if !model.decides, !model.searching { focused = true } }
-        // Centred in a panel that may be wider than the bar.
-        .frame(maxWidth: .infinity)
-        // A change of offer springs the bar to its new width about its centre, which stays under
-        // the image. The centring is inside the spring: outside it, the bar jumped to its new place
-        // and only its width sprang. The panel already has the room (`AnnotatorToolbar.position`).
-        .animation(Anim.spring(0.35 * Settings.shared.motionScale), value: model.offer)
+        // Before the panel's width, so a tooltip keeps within the bar and its padding.
         .overlayPreferenceValue(TipSpots.self) { spots in
             GeometryReader { geometry in
                 if let shown = tipShown, let spot = spots[shown], let text = spot.text {
@@ -157,9 +148,20 @@ struct ToolbarView: View {
             }
             .allowsHitTesting(false)
         }
+        // Centred in a panel as wide as the screen.
+        .frame(maxWidth: .infinity)
+        // A change of offer springs the bar to its new width about its centre, which stays under
+        // the image. The centring is inside the spring: outside it, the bar jumped to its new place
+        // and only its width sprang. The panel already has the room (`AnnotatorToolbar.position`).
+        .animation(Anim.spring(0.35 * Settings.shared.motionScale), value: model.offer)
         .onChange(of: model.presses) { hideTip() }
         .onChange(of: model.shown) { hideTip() }
+        .coordinateSpace(Self.space)
     }
+
+    /// The whole view, in which the bar's parts say where they are drawn. `.global` moves with the
+    /// window's edge, which the panel's trimming moves.
+    static let space = NamedCoordinateSpace.named("bar")
 
     private func toolButton(_ tool: EditorCore.Tool) -> some View {
         Button { onTool(tool) } label: {
@@ -183,7 +185,7 @@ struct ToolbarView: View {
         .modifier(FocusRing(on: model.focus == .tool(tool), placement: .inside))
         .modifier(PinBadge(open: tool == .comment && model.pinCount > 0 ? model.openPinCount : nil))
         .modifier(TipSpot(control: .tool(tool), text: toolTip(tool), hover: tip))
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: Self.space) } action: { frame in
             if tool == .comment { onCommentFrame(frame) }
         }
     }
@@ -259,7 +261,7 @@ struct ToolbarView: View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let dark = colorScheme == .dark
         return shape.fill(.ultraThinMaterial)
-            .overlay(shape.fill(Color(white: dark ? 0.14 : 0.95).opacity(0.72)))
+            .overlay(GlassShadeFill(shape, atLeast: 0.72, light: 0.95))
             .overlay(shape.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(dark ? 0.2 : 0.6), location: 0),
                                                               .init(color: .white.opacity(dark ? 0.05 : 0.2), location: 0.5),
                                                               .init(color: .white.opacity(dark ? 0.08 : 0.3), location: 1)],
@@ -287,6 +289,7 @@ struct FailureReason: View {
         }
         .frame(width: 260, alignment: .leading)
         .padding(12)
+        .background { PopoverShade() }
     }
 }
 

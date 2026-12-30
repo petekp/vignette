@@ -615,9 +615,10 @@ final class EditorView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        pinUI.pins.warm()
         handle(.pointerMoved(pointer(event)))
-        // The core reports a cursor only when it changes, and the toolbar's panel, whose clear edges reach
-        // over the image, puts up the arrow as the pointer leaves it. So every move puts the core's cursor back.
+        // The core reports only a changed cursor, and the toolbar, whose clear edges reach over the
+        // image, shows the arrow as the pointer leaves it. Every move puts the core's back.
         showCursor()
     }
 

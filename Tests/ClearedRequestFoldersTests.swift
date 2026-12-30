@@ -17,7 +17,7 @@ final class ClearedRequestFoldersTests: XCTestCase {
     }
 
     func testASubmissionStagedAfterAFinishedPassIsRemovedByTheNext() throws {
-        var folders = ClearedRequestFolders(root: root)
+        let folders = ClearedRequestFolders(root: root)
         folders.removePayloads(of: "request", now: later)
         try FileManager.default.createDirectory(at: submissions.appendingPathComponent("reply"), withIntermediateDirectories: true)
 
@@ -28,7 +28,7 @@ final class ClearedRequestFoldersTests: XCTestCase {
 
     func testAClearedRequestLosesItsImagesAndItsPinsWordsButKeepsItsTicket() throws {
         for name in ["image.png", "base.png", "pins.json", "ticket.json"] { try Data("x".utf8).write(to: folder.appendingPathComponent(name)) }
-        var folders = ClearedRequestFolders(root: root)
+        let folders = ClearedRequestFolders(root: root)
 
         folders.removePayloads(of: "request", now: later)
 
@@ -37,7 +37,7 @@ final class ClearedRequestFoldersTests: XCTestCase {
 
     func testAPassThatCouldNotLookIntoTheFolderIsNotCountedAsFinished() throws {
         try FileManager.default.createDirectory(at: submissions, withIntermediateDirectories: true)
-        var folders = ClearedRequestFolders(root: root)
+        let folders = ClearedRequestFolders(root: root)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: folder.path)
         folders.removePayloads(of: "request", now: later)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
