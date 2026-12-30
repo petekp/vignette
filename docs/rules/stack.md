@@ -83,6 +83,7 @@
     speed to the lowest card, and never sets a place or restarts a motion. The push is added to the slide in or out, the
     scroll, a layout change and an earlier press, so none of them stops it or waits for it.
   - One display link steps every spring, on the stack's screen, from the press until they rest, and none runs at rest.
+    It calls on a thread of its own (`Refreshes`), since macOS's part of each call can wait longer than a frame for the window server.
     `StackPush` reads no clock, so a test steps it.
   - Each card's view watches its own `CardPress` and moves by an offset, a scale and a lean. A press must not run
     `CardColumn`'s body.

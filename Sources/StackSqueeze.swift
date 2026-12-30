@@ -85,6 +85,7 @@ final class StackSqueeze: NSObject {
     private var keyPresses = KeyQuiet.presses
     private var pointer = NSPoint.zero
     private var link: ScreenLink?
+    private lazy var refreshes = Refreshes { [weak self] in self?.step(to: $0) }
     private var steppedTo = CACurrentMediaTime()
 
     /// `event`, a change of the modifiers, is one of the Shift keys going down. An event a script posts can lack the
@@ -136,7 +137,11 @@ final class StackSqueeze: NSObject {
         pressedAt = now
         isRight = press.isRight
         column.holdHover(Self.settle)
-        if link == nil { link = ScreenLink(self, #selector(tick), fullRate: true) { [weak self] in self?.screen() } }
+        if link == nil {
+            link = ScreenLink(refreshes, #selector(Refreshes.refreshed), name: "StackSqueeze", fullRate: true, thread: Refreshes.thread) { [weak self] in
+                self?.screen()
+            }
+        }
     }
 
     /// The keys pressed since the last press, up to 5, and fewer the longer ago the last of them was. macOS 27.3 can tell of
@@ -144,8 +149,6 @@ final class StackSqueeze: NSObject {
     private var lettersBefore: Double {
         Double(min(5, KeyQuiet.presses &- keyPresses)) * exp(-max(0, KeyQuiet.secondsSincePress) / 0.9)
     }
-
-    @objc private func tick(_ link: CADisplayLink) { step(to: link.targetTimestamp) }
 
     /// Moves the cards on to where they are at `now`.
     func step(to now: TimeInterval) {
@@ -212,6 +215,33 @@ final class StackSqueeze: NSObject {
         draw([:])
         column = nil
         viewPlace = nil
+    }
+}
+
+/// Passes a display link's refreshes to the main thread, the newest when several wait. The link calls on a thread of its
+/// own, since macOS asks the window server for the display's state in each call, and that can take longer than a frame.
+private final class Refreshes: NSObject, @unchecked Sendable {
+    static let thread = LinkThread(name: "\(Identity.bundleID).stack.refreshes")
+    private let lock = NSLock()
+    private var waiting: TimeInterval?
+    private let step: @MainActor (TimeInterval) -> Void
+
+    init(step: @escaping @MainActor (TimeInterval) -> Void) { self.step = step }
+
+    @objc func refreshed(_ link: CADisplayLink) {
+        let time = link.targetTimestamp
+        let isAsked = lock.withLock {
+            defer { waiting = time }
+            return waiting != nil
+        }
+        guard !isAsked else { return }
+        DispatchQueue.main.async { [self] in
+            let newest = lock.withLock {
+                defer { waiting = nil }
+                return waiting
+            }
+            if let newest { step(newest) }
+        }
     }
 }
 
