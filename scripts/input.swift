@@ -278,7 +278,7 @@ struct InputTool {
             else if let base = shifted[ch], let c = codes[base] { code = c; flags = .maskShift }
             for down in [true, false] {
                 let e = CGEvent(keyboardEventSource: nil, virtualKey: code ?? 0, keyDown: down)
-                e?.flags = flags
+                e?.flags = down ? flags : []
                 if code == nil {
                     let units = Array(String(ch).utf16)
                     e?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
