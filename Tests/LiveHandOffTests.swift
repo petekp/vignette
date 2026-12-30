@@ -48,11 +48,38 @@ final class LiveHandOffTests: XCTestCase {
         XCTAssertEqual(try strength(of: window), 1)
     }
 
+    func testAPinPartWayInStaysThereWhenTheMarksAreShownAgain() throws {
+        let window = layer(), marks = [mark(at: CGPoint(x: 100, y: 100))]
+        show(marks, on: window, heldBack: [pin])
+        for part in [Float(0.5), 1] {
+            window.showHeldBack(pin, at: part)
+            show(marks, on: window, heldBack: [pin])
+            XCTAssertEqual(try strength(of: window), part)
+        }
+        show(marks, on: window)
+        show(marks, on: window, heldBack: [pin])
+        XCTAssertLessThan(try strength(of: window), 0.5 / 255)
+    }
+
+    func testAPinThatCrossesToItsWindowNeverFadesOrFlaresEvenWhenOneCopyIsTwoRefreshesLate() {
+        for glass in [Float(0.2), 0.5, 0.75, 0.9] {
+            for late in -2...2 {
+                for step in 0...(PinHandOff.Crossing.steps + 2) {
+                    let over = glass * PinHandOff.Crossing(step: step).surface, under = glass * PinHandOff.Crossing(step: step - late).window
+                    XCTAssertEqual(1 - (1 - over) * (1 - under), glass, accuracy: 0.2)
+                }
+            }
+        }
+        XCTAssertEqual(PinHandOff.Crossing(step: 0).surface, 1)
+        XCTAssertEqual(PinHandOff.Crossing(step: PinHandOff.Crossing.steps).surface, 0)
+    }
+
     func testAPinWhoseWindowClosesDuringTheHandOffIsDrawnOnceWhereItIsLaidOut() throws {
         let surface = layer()
         show([mark(at: CGPoint(x: 100, y: 100))], on: surface)
         surface.startHandOff(pin)
         surface.moveHandedOff(pin, by: CGPoint(x: 30, y: -10))
+        surface.showHandedOff(pin, at: 0.5)
         show([mark(at: CGPoint(x: 130, y: 90))], on: surface)
         surface.cancelHandOff(pin)
         XCTAssertEqual(surface.handedOffLayer.sublayers ?? [], [])

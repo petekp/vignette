@@ -146,7 +146,7 @@ Owner: `LiveInk+HandOff.swift` (`PinHandOff`, `handOff`, `follow`, `end`, `cance
 
 Started by `placePin` for an area the drag drew, and by `pinOverMenus`. Only the drawing is in two places, as `docs/live-ink-surfaces.md` says.
 
-**States**: `LiveInk.handOffs`, one per pin, with the refreshes `left`; per layer, `handedOff`.
+**States**: `LiveInk.handOffs`, one per pin, with the refreshes `left` and then the `step` of its `Crossing`; per layer, `handedOff`.
 
 **Transitions**
 
@@ -154,11 +154,12 @@ Started by `placePin` for an area the drag drew, and by `pinOverMenus`. Only the
 |---|---|---|---|
 | none | `handOff` | handing off | the surface keeps its level, its drawing goes under its other marks; the overlay's is `allButClear`, and `HeldPins` draws it, one pin a refresh in number order |
 | handing off | a refresh | handing off | the surface's drawing moves with the window |
-| handing off | the sixth refresh after its overlay's drawing is due, or the pin shows no more (window away, set aside) | none | the overlay's drawing shown and flushed, then the surface's taken off; `closeEmpty` |
+| handing off | a refresh, from the sixth after its overlay's drawing is due, once the marker has stopped growing (`PinLift`) | handing off | the overlay's drawing is a step stronger and the surface's fainter |
+| handing off | the refresh after the twelfth step, or the pin shows no more (window away, set aside) | none | the overlay's drawing whole, the surface's taken off; `closeEmpty` |
 | handing off | the pin is on no window (Esc, clear), or live ink turns off | none | the surface's drawing fades out |
 | handing off | its window closed and the pin stays (`keepOnScreen`) | none | the surface takes its drawing back |
 
 **Invariants**
 
-- Every frame shows the pin. Meant by the order of the two commits in `end`; only a film can check it.
+- Every frame shows the pin. Meant by `Crossing`, in which a commit that shows late is a step behind; only a film can check it.
 - The pin counts once. Checked by: `marks` and `hit` never read the drawings.

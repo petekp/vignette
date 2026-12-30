@@ -21,6 +21,8 @@ final class LiveMarksLayer: CALayer {
         /// An agent's focus, under every other mark.
         var focus: FocusLayer?
         var mark: Mark?
+        /// Another layer shows this pin too, and says how strongly this copy shows (`showHeldBack`).
+        var isHeldBack = false
         /// `finish` has started on it; the mark is removed once that ends.
         var finished = false
     }
@@ -116,7 +118,8 @@ final class LiveMarksLayer: CALayer {
                     undrawn.remove(mark.id)
                     pin.show(livePin, id: mark.id, markStyle: markStyle)
                 }
-                pin.root.opacity = isHeld ? Self.allButClear : 1
+                if isHeld != record.isHeldBack { pin.root.opacity = isHeld ? Self.allButClear : 1 }
+                record.isHeldBack = isHeld
             } else if case .text = mark.geometry {
                 let note = record.note ?? NoteLayer(scale: scale)
                 note.show(mark, textStyle: textStyle, markStyle: markStyle)
@@ -307,11 +310,22 @@ final class LiveMarksLayer: CALayer {
     func pinTint(_ id: Mark.ID) -> PinGel.Tint? { drawn[id]?.pin?.tint ?? handedOff[id]?.pin?.tint }
 
     /// Shows a pin that was held back.
-    func reveal(_ id: Mark.ID) {
+    func reveal(_ id: Mark.ID) { showHeldBack(id, at: 1) }
+
+    /// Shows a pin held back at `strength`.
+    func showHeldBack(_ id: Mark.ID, at strength: Float) {
         drawHeldBack(id)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        drawn[id]?.pin?.root.opacity = 1
+        drawn[id]?.pin?.root.opacity = max(strength, Self.allButClear)
+        CATransaction.commit()
+    }
+
+    /// Shows a pin handed off at `strength`, over the other layer's copy.
+    func showHandedOff(_ id: Mark.ID, at strength: Float) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        handedOff[id]?.holder.opacity = strength
         CATransaction.commit()
     }
 
@@ -332,6 +346,7 @@ final class LiveMarksLayer: CALayer {
     private func takeBack(_ id: Mark.ID) -> Drawn? {
         guard let record = handedOff.removeValue(forKey: id) else { return nil }
         record.holder.position = .zero
+        record.holder.opacity = 1
         addSublayer(record.holder)
         return record
     }
