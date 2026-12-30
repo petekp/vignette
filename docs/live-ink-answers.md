@@ -41,7 +41,8 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   `foot`, from `LiveAnswerActions.room`). Reply
   gives the row's place to a field and Cancel in the same panel, which takes the keys only while the
   field is up, as the note does. Return sends what was typed; Cancel, Esc (the Esc rule, `docs/live-ink-esc.md`), Return with nothing typed
-  or a click elsewhere puts the buttons back. The field keeps its words when it closes, and the next
+  or a click elsewhere puts the buttons back. The panel keeps the field's width until the field has faded out, so the
+  field and Cancel stay in place. The field keeps its words when it closes, and the next
   Reply opens with them; a send clears them. The words belong to the answer (`LiveAsks.Ask.draft`),
   not the panel, since the panel goes whenever the reply is out of sight, as when its window is
   minimized, and comes back with it. An action's click and a typed reply are one follow-up (`LiveInk.respond`):

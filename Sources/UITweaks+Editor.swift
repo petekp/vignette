@@ -21,7 +21,7 @@ extension UITweaks {
         var selectionOutlineWidth = 3.5  // the whole outline, light edge included; it runs this far outside a mark
         var noteSettleDuration = 0.25    // seconds a note takes to move to its balanced lines when typing ends
         // Comments (`PinStyle`): drawing pt, or shares of a pin's size, or multiples of the list's text size.
-        // The popover's, the hover card's and the menus' lengths are screen pt
+        // The popover's and the menus' lengths are screen pt
         var pinSize = 34.0               // the square a teardrop fits in
         var pinBloomDuration = 0.3       // seconds a new pin in the editor takes to bloom out of its tip
         var pinBloomFrom = 0.0           // the share of its size it blooms from
@@ -69,33 +69,24 @@ extension UITweaks {
         var pinButtonRestOpacity = 0.0   // the trash and an open pin's ✓ while the pointer and the focus are elsewhere
         var pinPostSymbolSize = 1.0      // the post button's symbol, a share of the button
         var pinFieldTextInset = 0.85     // where the field's words start, a share of the capsule's round end
-        var pinAvatarSize = 17.0         // the writer's avatar on a comment's top line, in the popover and the hover card
+        var pinAvatarSize = 17.0         // the writer's avatar on a comment's top line, in the popover
         var pinNameGap = 8.0             // after the avatar on that line
         var pinTimeGap = 4.0             // after the name, before the time
         var pinWordsGap = 4.0            // between the name and the comment's words
         var pinNoteGap = 6.0             // between a comment's words and its delivery's note
         var pinAvatarLetterSize = 0.52   // an initial or a letter on an avatar, a share of the avatar
-        // The text styles of the popover and the hover card: the names of macOS's text styles, which follow the system's text size
+        // The text styles of the popover: the names of macOS's text styles, which follow the system's text size
         var pinNameTextStyle = "subheadline"     // a writer's name in the popover
         var pinNameWeight = 600.0                // and its weight, 100 to 900
-        var pinWordsTextStyle = "body"           // a comment's words, the field, and the hover card's message
+        var pinWordsTextStyle = "body"           // a comment's words, and the field
         var pinTagWeight = 600.0                 // a tag's weight in a comment's words and the field, 100 to 900
         var pinTagDarkLift = 0.4                 // how far a tag's accent colour is blended toward white in Dark Mode, 0 to 1
         var pinTagGlow = 1.0                     // the glow behind a posted comment's tag, a share of its full strength
         var pinTagLightStrength = 0.6            // how far the light moves a tag's colour while the agent works on its comment, 0 to 1
         var pinTagLightSpeed = 1.7               // how fast that light moves through the tag
         var pinTagOfferOpacity = 0.7             // the rest of an agent's name an @ offers in the field, a share of the tag's colour
-        var pinDetailTextStyle = "subheadline"   // the time, a delivery's status and note, "Resolved by …", "Claude is working", the hover card's reply count
+        var pinDetailTextStyle = "subheadline"   // the time, a delivery's status and note, "Resolved by …" and "Claude is working"
         var pinDetailOpacity = 0.9       // the small text's opacity, a share of macOS's secondary label colour's
-        var pinHoverWidth = 272.0        // the card a pin opens under the pointer
-        var pinHoverDuration = 0.2       // seconds it takes to open
-        var pinHoverFrom = 0.96          // the share of its size the card opens from, about the teardrop's tip
-        var pinHoverWait = 0.15          // seconds the pointer rests on a pin before its card opens
-        var pinHoverRowGap = 8.0         // between its message and its reply count
-        var pinHoverPastRim = 1.0        // how far the card reaches past the teardrop's rim, so the rim's soft edge stays under it
-        var pinHoverShadowOpacity = 0.21
-        var pinHoverShadowRadius = 8.0
-        var pinHoverShadowOffset = 0.0   // down
         var pinLight = 1.0               // how much light the glass of a marker gives off
         var pinBend = 1.0                // how much that glass bends the screenshot at its edge, in the editor
         var pinElevation = 5.0           // how high a marker at rest is, pt: its shadow falls that much farther from it
@@ -113,7 +104,6 @@ extension UITweaks {
         var pinGelRingGap = 2.0          // between the ring and the pin, screen pt
         var pinGelRingColor = "#ffffff"  // the ring, wherever this has 3:1 against the content
         var pinGelRingDeepColor = "#3a3a3c" // and elsewhere, a graphite, on agents' and resolved pins
-        var pinGelRim = 2.0              // the rim of a pin's hover card, screen pt
         var pinGelFaceShadow = 0.4       // the shadow under a gel pin's number or logo
         var pinGelFaceShadowRadius = 1.5 // its blur, screen pt
         // Marks (`MarkStyle`, `TextStyle`)

@@ -11,7 +11,7 @@ protocol GelStage: NSView {
 }
 
 /// Comments' gel in the editor: live ink's material (`InkGelPieces.metal`) on the pins' teardrops, on their
-/// areas' outlines and on the rim of a hover card, each in its pin's colour. Each shape is a rounded box: a teardrop is
+/// areas' outlines, each in its pin's colour. Each shape is a rounded box: a teardrop is
 /// its square with every corner but the tip's
 /// rounded to half its side, and an outline or a rim is a rod along a box's edge. Each lies over those before it in its layer,
 /// and is kept only where its light reaches (`PinGelPieces`). The editor keeps its areas'

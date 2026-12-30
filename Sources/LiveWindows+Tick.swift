@@ -104,19 +104,27 @@ extension LiveWindows {
 
     /// The window's app is about to raise its windows over their overlays: they float until it has,
     /// so the marks are not missing for a frame.
-    private func activated(_ pid: pid_t?) {
-        sinkClear { $0.pid != pid }
-        lift(pid, .activating)
+    func activated(_ pid: pid_t?) {
+        if pid == ProcessInfo.processInfo.processIdentifier {
+            // Vignette comes forward for a comment's keys too, and then none of its windows comes over the marks.
+            let titled = Self.titledWindows().map { StateReport.flipped($0.frame) }
+            sinkClear { $0.reach.contains { part in titled.contains(where: part.intersects) } }
+        } else {
+            sinkClear { $0.pid != pid }
+        }
+        lift(pid, .activating) { $0.lift?.cause != .keysBack }
     }
 
-    /// The keys are going back to `app`. Already frontmost, it is not activated, so the overlay of its
-    /// front window floats until the app has had time to bring that window forward. Its windows behind
-    /// keep covering their marks.
-    private func keysGoingBack(to app: NSRunningApplication) {
-        guard NSWorkspace.shared.frontmostApplication == app else { return }
+    /// The keys are going back to `app`. The overlay of its front window floats until the app has had time to bring
+    /// that window forward, and does not wait for `activated` (`Lift.Cause.keysBack`). Its windows behind keep
+    /// covering their marks.
+    func keysGoingBack(to app: NSRunningApplication) {
         let pid = app.processIdentifier
         guard let front = WindowList.front(of: pid) else { return }
         lift(pid, .keysBack) { $0.id == front }
+        // The level would go to the window server only as this turn of the run loop ends, which may be after the app's
+        // window is in front: what sends a comment runs in the same turn.
+        CATransaction.flush()
     }
 
     private func lift(_ pid: pid_t?, _ cause: Lift.Cause, only: (Tracked) -> Bool = { _ in true }) {
@@ -172,8 +180,17 @@ extension LiveWindows {
         Log.write("[live-ink] window=\(window.id) minimising")
     }
 
+    /// The least time between two looks at rest. A display link asked for ten ticks a second gives some of them up to
+    /// 20 ms early, and waiting a whole tenth of a second would skip those and look only every 0.2 s.
+    static let leastRest: CFTimeInterval = 0.08
+
     @objc private func tick(_ link: CADisplayLink) {
         let now = CACurrentMediaTime()
+        // The release of a press that takes the keys from a comment is often not heard.
+        if buttonDown, !CGEventSource.buttonState(.combinedSessionState, button: .left) {
+            buttonDown = false
+            activeUntil = max(activeUntil, now + 0.6)
+        }
         // Marks waiting for their window to land are let back as soon as it has. A window off the
         // screen is waited on at the idle rate.
         if windows.values.contains(where: { $0.onScreen && $0.isAway }) { activeUntil = max(activeUntil, now + 0.1) }
@@ -182,7 +199,7 @@ extension LiveWindows {
         let active = buttonDown || followsOwnWindow || now < activeUntil
         // At rest the windows are looked at ten times a second, which still catches one moved by a
         // script or another app.
-        guard active || now - lastIdleTick >= 0.1 else { return }
+        guard active || now - lastIdleTick >= Self.leastRest else { return }
         lastIdleTick = now
         link.preferredFrameRateRange = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
         let infos = WindowList.describe(Array(windows.keys))
@@ -266,11 +283,16 @@ extension LiveWindows {
         guard window.host == nil || window.isOverVeil else { return }
         let above = WindowList.ids(above: window.id)
         let mine = CGWindowID(window.overlay.windowNumber)
+        let listed = WindowList.describe(above + [window.id])
+        // A sheet that closed since this tick began. Every window is over it then.
+        guard listed.contains(where: { $0[kCGWindowNumber as String] as? CGWindowID == window.id && $0[kCGWindowIsOnscreen as String] as? Bool == true }) else { return }
+        let infos = listed.filter { $0[kCGWindowNumber as String] as? CGWindowID != window.id }
+        giveWay(window, above: above, infos: infos, now: now)
         if let lift = window.lift {
             // Vignette's own panels at the normal level, such as the answer's dismiss button, are not
             // another app's windows.
             let own = ProcessInfo.processInfo.processIdentifier
-            let others = WindowList.describe(above.filter { $0 != mine })
+            let others = infos.filter { $0[kCGWindowNumber as String] as? CGWindowID != mine }
             let covered = others.contains {
                 let owner = $0[kCGWindowOwnerPID as String] as? pid_t
                 return ($0[kCGWindowLayer as String] as? Int) == 0 && owner != window.pid && owner != own
@@ -288,18 +310,22 @@ extension LiveWindows {
                 sink(window)
             } else {
                 lower(window)
+                giveWay(window, now: now)
                 floatIfClear(window, now: now)
             }
             return
         }
         var inPlace = false
         if let index = above.lastIndex(of: mine) {
-            let between = Array(above[(index + 1)...])
-            inPlace = between.isEmpty || WindowList.describe(between).allSatisfy { ($0[kCGWindowOwnerPID as String] as? pid_t) == window.pid }
+            let between = Set(above[(index + 1)...])
+            inPlace = infos.allSatisfy {
+                ($0[kCGWindowNumber as String] as? CGWindowID).map(between.contains) != true || ($0[kCGWindowOwnerPID as String] as? pid_t) == window.pid
+            }
         }
         if !inPlace {
             window.overlay.order(.above, relativeTo: Int(window.id))
             window.reorders += 1
+            giveWay(window, now: now, wasBehind: !above.contains(mine))
         }
         floatIfClear(window, now: now)
     }

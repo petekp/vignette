@@ -6,8 +6,9 @@ extension LiveWindows {
         enum Cause: Equatable {
             /// Its app came forward, and raises its windows over every other app's.
             case activating
-            /// Its app, already frontmost, is getting the keys back from Vignette (`FocusReturn`). macOS says
-            /// nothing of it, and Dia brings its window to the front about 20 ms later, over the overlay.
+            /// Its app is getting the keys back from Vignette (`FocusReturn`), and brings its window to the front over
+            /// the overlay. Of an app that is already frontmost macOS says nothing, and Dia does it about 20 ms later.
+            /// Of another macOS says that it comes forward too late: an overlay floated then is up after the window is.
             case keysBack
             /// No window covers its marks or the popovers hung from them. macOS brings a window forward at every press
             /// on it, over an overlay at its own level, which would be missing until the next tick.
@@ -67,6 +68,11 @@ extension LiveWindows {
         guard windows.values.contains(where: { $0.pid == pid && $0.host == nil }) else { return }
         sinkClear { $0.pid == pid }
         floatsFrom = CACurrentMediaTime() + Lift.limit
+        for window in windows.values where window.pid == pid {
+            window.overlay.marks.keepPopoversHidden(from: CACurrentMediaTime())
+            // The key may close the list or the sheet that its marks are cut out under.
+            if !window.overlay.cuts.isEmpty { activeUntil = max(activeUntil, CACurrentMediaTime() + 0.6) }
+        }
     }
 
     /// A press brings the window under the pointer forward.

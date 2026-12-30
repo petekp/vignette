@@ -2,7 +2,7 @@ import Foundation
 
 extension UITweaks {
     /// The same tweaks with every animation scaled: the durations, and how far a flight bows and
-    /// swells. Dwell times, such as `thumbnailSeconds` and `pinHoverWait`, are not motion and
+    /// swells. Dwell times, such as `thumbnailSeconds`, are not motion and
     /// stay as they are, and `flightArcMax` is a limit on the bow rather than an amount of it.
     func scaledForMotion(_ scale: Double) -> UITweaks {
         var u = self
@@ -15,7 +15,7 @@ extension UITweaks {
         u.introDuration *= scale
         u.checkSpinDuration *= scale; u.checkSpinDelay *= scale
         u.sendBadgeDelay *= scale
-        u.noteSettleDuration *= scale; u.pinHoverDuration *= scale; u.pinPopoverDuration *= scale; u.pinPopoverOpenDuration *= scale; u.pinFieldGrowDuration *= scale
+        u.noteSettleDuration *= scale; u.pinPopoverDuration *= scale; u.pinPopoverOpenDuration *= scale; u.pinFieldGrowDuration *= scale
         u.pinBloomDuration *= scale
         u.agentTitleFade *= scale
         u.decisionLightMove *= scale

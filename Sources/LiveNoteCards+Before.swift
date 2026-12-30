@@ -15,9 +15,10 @@ extension LiveNoteCards {
 
     /// The window round `ink`, a rect in global top-left points, as the packet captured it: the
     /// ink's shapes with `LiveChange.reach` round them, inside the web page when there is one. Nil
-    /// for a packet of no one window.
+    /// for a packet of no one window, and for Herdr's: its terminals change as any session works, so a change there
+    /// says nothing of the ask.
     static func before(_ packet: LivePacket, ink: CGRect) -> Before? {
-        guard let window = packet.windowID, !ink.isNull else { return nil }
+        guard let window = packet.windowID, packet.appBundleID != HerdrFocus.bundleID, !ink.isNull else { return nil }
         let room = packet.page.map { $0.intersection(packet.frame) } ?? packet.frame
         guard let under = LiveChange.region(around: ink, in: room),
               let region = LiveChange.region(around: ink, in: room, margin: LiveChange.reach),

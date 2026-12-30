@@ -14,7 +14,7 @@ extension AnnotationController {
         container.frame = frameView.bounds
         let r = Settings.shared.data.ui.annotationCornerRadius
         frameView.layer?.shadowPath = CGPath(roundedRect: frameView.bounds, cornerWidth: r, cornerHeight: r, transform: nil)
-        // First, so the pins' popover and hover card, which the editor places, keep clear of the stack
+        // First, so the pin's popover, which the editor places, keeps clear of the stack
         // and the bar where they are now.
         onFrame?(frame)
         toolbar.follow(top: barTop, center: zoom.barCenter, fitted: zoom.fitted)

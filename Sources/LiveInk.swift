@@ -192,6 +192,7 @@ final class LiveInk {
             MainActor.assumeIsolated {
                 self?.bringNoteBack()
                 self?.followPinsInSight()
+                self?.openFieldOnPutBack()
                 self?.holdEscape()
                 self?.holdKeyTap()
             }
@@ -293,6 +294,8 @@ final class LiveInk {
     var flying: Set<Mark.ID> = []
     /// Pins put back whose copies are still on the way.
     var flyingBack: Set<Mark.ID> = []
+    /// Pins put back that the field has still to open on (`openFieldOnPutBack`).
+    var awaitingField: Set<Mark.ID> = []
 
     /// Takes marks off every surface and window, and they lose their part in the asks.
     func remove(_ ids: Set<Mark.ID>) {
@@ -306,15 +309,6 @@ final class LiveInk {
         for surface in surfaces { surface.marks.removeAll { ids.contains($0.id) } }
         asideOnScreen.removeAll { ids.contains($0.id) }
         windows.remove(ids)
-    }
-
-    /// Adds `mark` to `surface`, and to each other one of `among` whose screen it draws on: its stroke,
-    /// its arrowhead, its edge and its shadows, which reach less than `Mark.shadowSize` past the edge.
-    func add(_ mark: Mark, on surface: Surface, among: [Surface], markStyle: MarkStyle) {
-        let drawn = Self.shapeExtent(of: mark, markStyle: markStyle) ?? .null
-        for other in among where other === surface || other.overlay.globalFrame.intersects(drawn) {
-            other.marks.append(mark)
-        }
     }
 
     // MARK: Asking

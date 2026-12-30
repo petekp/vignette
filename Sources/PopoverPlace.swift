@@ -62,6 +62,53 @@ struct PopoverPlace: Equatable {
         return body
     }
 
+    /// How near a body's corner macOS still draws the arrow whole, in points (measured on macOS 27.2).
+    static let arrowRoom: CGFloat = 28
+    /// Nearer than this, the arrow no longer reaches what it points at.
+    private static let arrowReach: CGFloat = 12
+    /// How far past just fitting a side has room before a popover goes back to it, in points.
+    static let returnRoom: CGFloat = 24
+
+    /// The side of `at` a body of `size` hangs on once `at` has moved on `screen`: `now` while it has room there,
+    /// else a side with room, clear of `obstacles` when one is, tried in the order a new comment tries them. It goes
+    /// back to `wanted` only when that side has `returnRoom` to spare. With room on no side, it takes the one
+    /// that keeps the arrow on `at` and the most of the body on the screen.
+    static func side(_ size: CGSize, hungFrom at: CGRect, now: Edge, wanted: Edge, on screen: CGRect,
+                     clearOf obstacles: () -> [CGRect] = { [] }) -> Edge {
+        let spared = screen.insetBy(dx: returnRoom, dy: returnRoom)
+        if now != wanted, strain(size, hungFrom: at, edge: wanted, on: spared) == 0 { return wanted }
+        let here = strain(size, hungFrom: at, edge: now, on: screen)
+        guard here > 0 else { return now }
+        let others = [wanted, .right, .left, .above, .below].filter { $0 != now }
+            .map { (edge: $0, strain: strain(size, hungFrom: at, edge: $0, on: screen)) }
+        let roomy = others.filter { $0.strain == 0 }.map(\.edge)
+        if !roomy.isEmpty {
+            let obstacles = obstacles()
+            let clear = roomy.first { edge in
+                let body = body(size, hungFrom: at, edge: edge, on: screen)
+                return !obstacles.contains { $0.intersects(body) }
+            }
+            return clear ?? roomy[0]
+        }
+        guard let least = others.min(by: { $0.strain < $1.strain }), least.strain + returnRoom < here else { return now }
+        return least.edge
+    }
+
+    /// How badly a body of `size` fits on `edge` of `at`, from 0 when all of it is on `screen` with its arrow whole.
+    private static func strain(_ size: CGSize, hungFrom at: CGRect, edge: Edge, on screen: CGRect) -> CGFloat {
+        let body = body(size, hungFrom: at, edge: edge, on: screen)
+        let room = screen.insetBy(dx: windowMargin, dy: windowMargin)
+        let past = max(room.minX - body.minX, body.maxX - room.maxX, room.minY - body.minY, body.maxY - room.maxY)
+        let fromCorner: CGFloat, length: CGFloat
+        switch edge {
+        case .below, .above: (fromCorner, length) = (min(at.midX - body.minX, body.maxX - at.midX), size.width)
+        case .right, .left: (fromCorner, length) = (min(at.midY - body.minY, body.maxY - at.midY), size.height)
+        }
+        let bent = min(arrowRoom, length / 2) - fromCorner
+        // Half a point is rounding.
+        return (past > 0.5 ? past * 3 : 0) + (bent > 0.5 ? bent : 0) + (fromCorner < min(arrowReach, length / 2 - 0.5) ? 10_000 : 0)
+    }
+
     /// A body of `size` hung from `at` on `edge`, slid along that edge to stay in `room`, and the part
     /// of `at` its arrow then points at. AppKit slides a popover only onto the screen, and otherwise
     /// centres it on its arrow, so the body slides by moving the arrow along `at`, as far as `at` reaches.

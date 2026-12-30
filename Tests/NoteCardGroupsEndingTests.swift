@@ -18,13 +18,12 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
         for id in ids { XCTAssertNil(waits[id], "\(id) is let go once no answer can still come") }
     }
 
-    func testNothingChangedMakesNoCardAndOnlyTheNewestNoteSaysDoneAloud() {
+    func testNothingChangedMakesNoCardAndEachNoteSaysDone() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
         sendAll(&waits, ids, to: onWindow(1), delivered: false)
         _ = endAll(&waits, ids)
-        XCTAssertEqual(waits.handle(.looked(ids, changed: [], replied: []), at: t0 + 5),
-                       each(["r1", "r2"], .sayDoneQuietly) + [.note("r3", .sayDone)])
+        XCTAssertEqual(waits.handle(.looked(ids, changed: [], replied: []), at: t0 + 5), each(ids, .sayDone))
         XCTAssertEqual(waits.handle(.answer("r2"), at: t0 + 10), [.note("r2", .drawReplyOnSentPicture)])
     }
 
@@ -34,7 +33,7 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
         sendAll(&waits, ids, to: onWindow(1), delivered: false)
         _ = endAll(&waits, ids)
         XCTAssertEqual(waits.handle(.looked(ids, changed: ["r2"], replied: ["r3"], inFront: true), at: t0 + 5),
-                       [.note("r1", .windowInFront), .note("r1", .sayDoneQuietly), .note("r2", .windowInFront), .note("r2", .sayDone),
+                       [.note("r1", .windowInFront), .note("r1", .sayDone), .note("r2", .windowInFront), .note("r2", .sayDone),
                         .note("r3", .replyIsTheResult)])
         XCTAssertEqual(waits.handle(.answer("r1"), at: t0 + 10), [.note("r1", .drawReplyOnFreshCapture)])
 
@@ -77,48 +76,38 @@ final class NoteCardGroupsEndingTests: XCTestCase, NoteCardGroupsTesting {
         sendAll(&waits, ids, to: onWindow(1))
         _ = endAll(&waits, ids)
         XCTAssertEqual(waits.handle(.looked(ids, changed: ["r1"], replied: ["r1"]), at: t0 + 5),
-                       [.note("r1", .replyIsTheResult), .note("r2", .sayDoneQuietly), .note("r3", .sayDone)])
+                       [.note("r1", .replyIsTheResult), .note("r2", .sayDone), .note("r3", .sayDone)])
     }
 
-    func testANoteWhoseRegionCouldNotBeComparedSaysDoneQuietlyAndIsNotPartOfTheCard() {
+    func testANoteWhoseRegionCouldNotBeComparedSaysDoneAndIsNotPartOfTheCard() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
         sendAll(&waits, ids, to: onWindow(1), delivered: false)
         _ = endAll(&waits, ids)
         XCTAssertEqual(waits.handle(.looked(ids, changed: ["r1", "r3"], replied: [], uncompared: ["r1"]), at: t0 + 5),
-                       [.makeResultCard(for: ["r3", "r2"]), .note("r1", .sayDoneQuietly)])
+                       [.makeResultCard(for: ["r3", "r2"]), .note("r1", .sayDone)])
         XCTAssertEqual(waits.handle(.answer("r1"), at: t0 + 10), [.note("r1", .drawReplyOnSentPicture)])
         XCTAssertEqual(waits.handle(.answer("r2"), at: t0 + 10), [.note("r2", .drawReplyOnResultCard)])
     }
 
-    func testWhenTheSharedCardCannotBeWrittenTheNewestNoteItAnsweredSaysDoneAloudAndTheRestInPlace() {
+    func testWhenTheSharedCardCannotBeWrittenEachNoteItAnsweredSaysDoneOnce() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
         sendAll(&waits, ids, to: onWindow(1), delivered: false)
         _ = endAll(&waits, ids)
         XCTAssertEqual(waits.handle(.looked(ids, changed: ["r2"], replied: ["r1"]), at: t0 + 5),
                        [.makeResultCard(for: ["r2", "r3"]), .note("r1", .replyIsTheResult)])
-        XCTAssertEqual(waits.handle(.cardFailed(["r3", "r2"]), at: t0 + 6), [.note("r2", .sayDoneQuietly), .note("r3", .sayDone)])
+        XCTAssertEqual(waits.handle(.cardFailed(["r3", "r2"]), at: t0 + 6), each(["r2", "r3"], .sayDone))
         XCTAssertEqual(waits.handle(.answer("r3"), at: t0 + 7), [.note("r3", .drawReplyOnSentPicture)])
         XCTAssertEqual(waits.handle(.cardFailed(["r2"]), at: t0 + 8), [], "a note says Done once")
     }
 
-    func testACardThatCannotBeWrittenForThreeNotesSaysDoneAloudOnce() {
-        let ids = ["r1", "r2", "r3"]
-        var waits = NoteCardGroups()
-        sendAll(&waits, ids, to: onWindow(1))
-        _ = endAll(&waits, ids)
-        XCTAssertEqual(waits.handle(.looked(ids, changed: ["r1"], replied: []), at: t0 + 5), [.makeResultCard(for: ids)])
-        XCTAssertEqual(waits.handle(.cardFailed(["r1", "r2", "r3"]), at: t0 + 6),
-                       each(["r1", "r2"], .sayDoneQuietly) + [.note("r3", .sayDone)])
-    }
-
-    func testAResizedWindowNoteSaysDoneQuietlyWhateverItsPlaceInTheGroup() {
+    func testAResizedWindowNoteSaysDoneWhateverItsPlaceInTheGroup() {
         let ids = ["r1", "r2", "r3"]
         var waits = NoteCardGroups()
         sendAll(&waits, ids, to: onWindow(1))
         _ = endAll(&waits, ids)
         XCTAssertEqual(waits.handle(.looked(ids, changed: ["r1"], replied: [], uncompared: ["r3"]), at: t0 + 5),
-                       [.makeResultCard(for: ["r1", "r2"]), .note("r3", .sayDoneQuietly)])
+                       [.makeResultCard(for: ["r1", "r2"]), .note("r3", .sayDone)])
     }
 }

@@ -93,7 +93,17 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   Vignette chooses the side before the popover shows. Below or above its anchor, AppKit also slides the body sideways to
   keep the popover's window inside the visible frame. The window reaches 13 pt past the body
   (measured on macOS 15). `PopoverPlace.body` slides it the same way, so the layout knows where the
-  body lands. A scene with no screen keeps the note inside its room, and there AppKit would not
+  body lands. While the window moves or changes size, the comment and a reply keep to the screen their pin is on
+  (`HangingPopover.keepOnScreen`, `PopoverPlace.side`). Each slides along its side, and fades over to another side
+  when its own has no room, or when its arrow comes within 28 pt of its corner, where macOS draws the arrow bent.
+  It goes back once its first side has 24 pt to spare, so it does not go back and forth. When the pin is off
+  every screen, it goes along with its window.
+  The comment and a reply go out of sight whole while a sheet, list, popover or menu of the window's app lies over any part of them, since
+  macOS draws their glass and their shadow, and a cut would show in both (`HangingPopover.hide`). They fade out, but go at once where that window came in front of
+  them, as fading would show them over it first. A comment in use stays:
+  one that has the keys, has its menu open or takes down what the person says, and a reply while the person types in the
+  field under it. Each comes back, with its words and caret, 0.5 s after that window has gone and after the last key in that app, so a
+  list of suggestions that closes between two letters does not bring it back. A scene with no screen keeps the note inside its room, and there AppKit would not
   slide it, so the arrow moves along the mark's side to where the body fits (`PopoverPlace.hung`).
   Setup's live ink page uses this, and it plays a real note with no hand, hung from its pin by
   `LiveAnswerLayout.fieldHang`. The page hangs it through

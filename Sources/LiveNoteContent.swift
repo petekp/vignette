@@ -73,12 +73,12 @@ final class NoteContent: NSView {
     /// How long the popover takes to grow or shrink to the words, at full motion.
     static let resize: TimeInterval = 0.2
 
-    /// Sizes `popover` round the words, on a spring over `duration`. With NSPopover's own `animates`
+    /// Sizes `hanging` round the words, on a spring over `duration`. With NSPopover's own `animates`
     /// on, a change of `contentSize` still steps the window from one height to the next.
-    func fit(_ popover: NSPopover, over duration: TimeInterval) {
+    func fit(_ hanging: HangingPopover, over duration: TimeInterval) {
         let size = layOut(over: duration)
-        let spring = height ?? Tween(initial: popover.contentSize.height) { [weak popover] in
-            popover?.contentSize = CGSize(width: NoteLayout.width, height: $0)
+        let spring = height ?? Tween(initial: hanging.popover.contentSize.height) { [weak hanging] in
+            hanging?.resize(to: CGSize(width: NoteLayout.width, height: $0))
         }
         height = spring
         spring.animate(to: size.height, duration: duration)

@@ -101,7 +101,23 @@ extension LiveInk {
         showMarks()
         showReturn()
         closeEmpty(fade: 0)
+        awaitingField = Set(back.map(\.entry.id))
+        keepEscapeAfterRelease()
         return back
+    }
+
+    /// The field opens on the pins put back, unless the person went elsewhere meanwhile. It waits until they have landed in
+    /// sight, since showing it takes long enough to drop a frame of their flight, and until the stack and the annotator are
+    /// gone. The main run loop asks before each wait, as it does `holdEscape`.
+    func openFieldOnPutBack() {
+        guard !awaitingField.isEmpty else { return }
+        let personWentElsewhere = escapeAfterRelease == nil
+        guard !personWentElsewhere, fieldMayOpen || !mayInk() else { return awaitingField = [] }
+        guard mayInk(), flyingBack.isDisjoint(with: awaitingField), pins.openRestored(awaitingField, waiting: waitingPins) else { return }
+        awaitingField = []
+        stopListening()
+        showNote()
+        Log.write("[live-ink] note reopened pins=\(pins.unsent.count)")
     }
 
     func showPutBack(_ ids: Set<Mark.ID>) {

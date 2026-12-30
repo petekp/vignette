@@ -30,7 +30,7 @@ final class NoteCardGroupsRandomTests: XCTestCase, NoteCardGroupsTesting {
             func run(_ input: NoteCardGroups.Input, changed: Set<String> = [], look: Int? = nil) {
                 var expected: (members: Set<String>, maker: String?)?
                 var skipped = Set<String>()
-                if case .looked(let group, let changed, let replied, let uncompared, let inFront) = input {
+                if case .looked(let group, let changed, let replied, let uncompared, let inFront, _) = input {
                     let members = sendOrder(group).filter { waits[$0]?.isLookingAgain == true && !replied.contains($0) && !uncompared.contains($0) }
                     expected = (Set(members), inFront ? nil : members.first { changed.contains($0) })
                     skipped = uncompared
@@ -39,7 +39,7 @@ final class NoteCardGroupsRandomTests: XCTestCase, NoteCardGroupsTesting {
                 trace.append("\(now.timeIntervalSince(t0)) \(input) -> \(actions)")
                 if let look, !answered.insert(look).inserted { XCTAssertEqual(actions, [], fail("a look is answered once")) }
                 var made: [[String]] = []
-                var doneNow = 0, loudNow = 0
+                var doneNow = 0
                 for action in actions {
                     switch action {
                     case .watchTurn:
@@ -47,9 +47,8 @@ final class NoteCardGroupsRandomTests: XCTestCase, NoteCardGroupsTesting {
                     case .note(let id, let effect):
                         XCTAssertFalse([.watchTurn, .lookAgain].contains(effect), fail("a wish is merged"))
                         if effect == .replyIsTheResult { replies[id, default: 0] += 1 }
-                        if effect == .sayDone || effect == .sayDoneQuietly {
+                        if effect == .sayDone {
                             dones[id, default: 0] += 1
-                            if effect == .sayDone { loudNow += 1 }
                             if !skipped.contains(id) { doneNow += 1 }
                             XCTAssertFalse(changed.contains(id), fail("a note whose region changed says nothing more"))
                         }
@@ -77,14 +76,7 @@ final class NoteCardGroupsRandomTests: XCTestCase, NoteCardGroupsTesting {
                     XCTAssertEqual(made.first?.first, expected.maker, fail("the first note to change makes the card, and none changed otherwise"))
                     XCTAssertEqual(Set(made.first ?? []), expected.maker == nil ? [] : expected.members, fail("the card answers every note not replied to"))
                 }
-                if !made.isEmpty {
-                    XCTAssertEqual(doneNow, 0, fail("a note a card answers says no Done"))
-                    XCTAssertEqual(loudNow, 0, fail("a card that comes up needs no Done aloud"))
-                }
-                switch input {
-                case .looked, .cardFailed: XCTAssertLessThanOrEqual(loudNow, 1, fail("one Done aloud for the notes a look or a failed card ends"))
-                default: break
-                }
+                if !made.isEmpty { XCTAssertEqual(doneNow, 0, fail("a note a card answers says no Done")) }
                 for id in ids {
                     XCTAssertLessThanOrEqual(replies[id, default: 0] + dones[id, default: 0], 1, fail("\(id) ends once"))
                     if replies[id] != nil { XCTAssertNil(cardOf[id], fail("a reply is not part of a card")) }

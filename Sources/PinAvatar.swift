@@ -1,12 +1,13 @@
 import AppKit
 import Collaboration
 
-extension PinHoverCard {
+/// The round picture of who wrote a comment, beside their name in the pin's popover.
+@MainActor
+enum PinAvatar {
     /// A writer's avatar. The person's is their macOS account picture, or their initial on their pins'
     /// colour when the account has none. An agent's is what its pin wears (`PinFace`) on its pins'
     /// colour: its logo, or the first letter of its name, in the words' colour. `avatar` is layer-backed
-    /// and round. An agent with a one-colour logo has its own avatar (`Agent.oneColourAvatar`). The
-    /// pin's popover shows the same beside each comment.
+    /// and round. An agent with a one-colour logo has its own avatar (`Agent.oneColourAvatar`).
     static func paint(_ avatar: NSImageView, as maker: PinMaker) {
         let style = Settings.shared.data.ui.markStyle.painting(maker)
         avatar.layer?.masksToBounds = true

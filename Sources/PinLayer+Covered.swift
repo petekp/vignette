@@ -7,7 +7,21 @@ extension PinLayer {
         let rect: CGRect
         let radius: CGFloat, corner: PinGel.Corner, cornerRadius: CGFloat
 
-        @MainActor var path: CGPath { PinHoverCard.outline(of: rect, radius: radius, corner: corner, cornerRadius: cornerRadius) }
+        /// The rounded rect, each corner `radius` round but `corner`, which is `cornerRadius` round.
+        var path: CGPath {
+            let r = min(radius, rect.width / 2, rect.height / 2)
+            func rounding(_ each: PinGel.Corner) -> CGFloat { each == corner ? min(max(cornerRadius, 0), r) : r }
+            let topLeft = CGPoint(x: rect.minX, y: rect.minY), topRight = CGPoint(x: rect.maxX, y: rect.minY)
+            let bottomRight = CGPoint(x: rect.maxX, y: rect.maxY), bottomLeft = CGPoint(x: rect.minX, y: rect.maxY)
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addArc(tangent1End: topRight, tangent2End: bottomRight, radius: rounding(.topRight))
+            path.addArc(tangent1End: bottomRight, tangent2End: bottomLeft, radius: rounding(.bottomRight))
+            path.addArc(tangent1End: bottomLeft, tangent2End: topLeft, radius: rounding(.bottomLeft))
+            path.addArc(tangent1End: topLeft, tangent2End: topRight, radius: rounding(.topLeft))
+            path.closeSubpath()
+            return path
+        }
     }
 
     /// What its mask was cut from.

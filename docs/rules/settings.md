@@ -28,8 +28,7 @@
   deep blue (`ui.inkGelLight`, `ui.inkGelDeep`), so a comment and live ink are the same blue. A font is a macOS text style named by the tweak
   (`UITweaks.textStyleNames`) at a weight, so it follows the system's text size. What stays in code is AppKit's own (the popover's
   material, the system label colours, the spinner), the popover's outline apart from its corner and arrow, the brands' colours, the shader's
-  constants, and timings tied to another motion (the row fade shares the fold's spring, the hover
-  card's fade shares its growth). The Comments section's Comments Lab (`PinCommentsLab*.swift`) shows
+  constants, and timings tied to another motion (the row fade shares the fold's spring). The Comments section's Comments Lab (`PinCommentsLab*.swift`) shows
   every state of the comments.
 - The Annotation Studio (`AnnotationStudio*.swift`) plays one live comment on a sample page. Its rows are
   the catalog's own, picked by key (`TweakCatalog.commentTweaks`): add a tweak a live comment draws

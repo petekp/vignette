@@ -1,11 +1,10 @@
-# The pin popover and the hover card
+# The pin popover
 
-How a pin's popover shows its comments, and the card a pin opens under the pointer. The rest of
-the pins' rules are in `pins.md`.
+How a pin's popover shows its comments. The rest of the pins' rules are in `pins.md`.
 
 - The popover's comments are in the system's face, an agent's as a person's. The popover's fonts are macOS text
-  styles the tweaks name, so they follow the system's text size. Only the pin's teardrop and its hover
-  card wear the pin's colour. The field's placeholder names no session: the toolbar's Send target and
+  styles the tweaks name, so they follow the system's text size. Only the pin's teardrop wears
+  the pin's colour. The field's placeholder names no session: the toolbar's Send target and
   the working row do.
 - A posted comment's tag glows, and light moves through its letters while the session it went to works on that
   comment (`CommentWordsView`). `TagLight` is the light: its waves only advance and its parts follow springs, so it
@@ -50,11 +49,4 @@ the pins' rules are in `pins.md`.
   makes the core's `Composer.takesKeys` true: a click on a comment to edit it, a Delete, a Resolve or
   Reopen, or the pin opened again with a click, Return or a list (`PinPopover.update`). Esc closes an open popover before it closes
   the editor, on the picture and in a message field with nothing to keep (`AnnotationController.escInField`).
-- In the editor, the pointer resting on a pin with a number for `ui.pinHoverWait` opens its card
-  (`PinHoverCard`), while no popover, menu or drag is under way, so a pointer that only crosses a pin
-  opens none. The wait is a dwell time, which the motion setting leaves alone. A press on the card is a press on its pin's teardrop, which the card
-  covers: a click opens the popover with any tool and a drag moves the pin. The card stays while the pointer is on the pin or on the card,
-  and goes back into its teardrop when it leaves both. A pin that was clicked grows no card again
-  until the pointer has left it (`EditorPinUI.pressedPin`), so closing its popover does not bring the
-  card straight back. The card shows the avatar of the last comment's writer, that comment on two lines at
-  most, and the reply count, and nothing else. VoiceOver reads the pin instead of the card.
+- The pointer resting on a pin raises and lights it (`pin-gel.md`), and opens nothing. A click opens its comments.

@@ -54,6 +54,37 @@ final class LiveWindowsLiftTests: XCTestCase {
     }
 
     @MainActor
+    func testTheFrontWindowsOverlayFloatsAsTheKeysGoBackToAnAppThatIsNotInFront() {
+        let windows = LiveWindows()
+        let back = titled(.normal), front = titled(.normal, x: 600)
+        let behind = track(UUID(), on: back, in: windows, asAnotherApps: true), before = track(UUID(), on: front, in: windows, asAnotherApps: true)
+        defer { [before.overlay, behind.overlay, front, back].forEach { $0.close() } }
+        XCTAssertNotEqual(NSWorkspace.shared.frontmostApplication, .current)
+        windows.keysGoingBack(to: .current)
+        XCTAssertEqual(before.lift?.cause, .keysBack)
+        XCTAssertNil(behind.lift)
+        front.orderFrontRegardless()
+        XCTAssertTrue(isOver(before.overlay, front))
+    }
+
+    @MainActor
+    func testAnOverlayFloatsOnAsVignetteTakesTheKeysUnlessOneOfItsTitledWindowsLiesOverIt() {
+        let windows = LiveWindows(), own = ProcessInfo.processInfo.processIdentifier
+        let page = NSWindow(contentRect: CGRect(x: 200, y: 200, width: 300, height: 200), styleMask: [.borderless], backing: .buffered, defer: false)
+        page.isReleasedWhenClosed = false
+        page.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        let tracked = track(UUID(), on: page, in: windows, asAnotherApps: true, pid: own + 1)
+        windows.floatIfClear(tracked, now: CACurrentMediaTime())
+        windows.activated(own)
+        XCTAssertEqual(tracked.lift?.cause, .clear)
+        let settings = titled(.normal)
+        defer { [settings, tracked.overlay, page].forEach { $0.close() } }
+        windows.activated(own)
+        XCTAssertNil(tracked.lift)
+    }
+
+    @MainActor
     func testAKeyInAnAppPutsItsOverlayUnderTheWindowItOpensNext() {
         let windows = LiveWindows(), host = titled(.normal), tracked = track(UUID(), on: host, in: windows, asAnotherApps: true)
         windows.floatIfClear(tracked, now: CACurrentMediaTime())
@@ -212,9 +243,10 @@ final class LiveWindowsLiftTests: XCTestCase {
     }
 
     @MainActor
-    private func track(_ pin: Mark.ID, on host: NSWindow, in windows: LiveWindows, asAnotherApps: Bool = false) -> LiveWindows.Tracked {
+    private func track(_ pin: Mark.ID, on host: NSWindow, in windows: LiveWindows, asAnotherApps: Bool = false,
+                       pid: pid_t = ProcessInfo.processInfo.processIdentifier) -> LiveWindows.Tracked {
         let id = CGWindowID(host.windowNumber), frame = StateReport.flipped(host.frame)
-        let tracked = LiveWindows.Tracked(id: id, pid: ProcessInfo.processInfo.processIdentifier, app: nil, frame: frame, host: asAnotherApps ? nil : host)
+        let tracked = LiveWindows.Tracked(id: id, pid: pid, app: nil, frame: frame, host: asAnotherApps ? nil : host)
         tracked.pins = [LiveWindows.Placed(mark: Mark(id: pin, geometry: .ellipse(CGRect(x: 40, y: 60, width: 40, height: 20))))]
         tracked.overlay.place(over: frame, extent: frame)
         windows.windows[id] = tracked
