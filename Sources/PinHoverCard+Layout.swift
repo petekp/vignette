@@ -31,9 +31,9 @@ extension PinHoverCard {
         label.frame = CGRect(x: x - pad.left, y: y, width: width + pad.left + pad.right, height: label.fittingSize.height)
     }
 
-    /// How far the panel reaches past the card on every side, so the card's shadow is not cut off.
+    /// How far the panel reaches past the card on every side, so neither the card's shadow nor its teardrop's is cut off.
     static func shadowRoom(_ ui: UITweaks) -> CGFloat {
-        max(24, 2 * (ui.pinHoverShadowRadius + abs(ui.pinHoverShadowOffset)))
+        max(PinGel.margins.margin(at: ui.pinElevation + PinHeight.raised), 2 * (ui.pinHoverShadowRadius + abs(ui.pinHoverShadowOffset)))
     }
 
     /// Lays the card out at its whole size and draws its glass, rim and shadow, and the teardrop under it,
@@ -52,9 +52,7 @@ extension PinHoverCard {
         layer?.shadowPath = Self.outline(of: CGRect(origin: .zero, size: bounds.size), radius: radius, sharp: corner)
         Self.cut(glass, to: bounds.size, radius: radius, sharp: corner)
         CATransaction.commit()
-        if let fillLook {
-            fill.wear(fillLook.tint, radius: shown.start.height / 2, sharp: fillLook.sharp, frame: teardropView.bounds)
-        }
+        if let teardropGlass { fill.wear(teardropGlass, frame: teardropView.bounds, behind: behindTeardrop) }
         if let rimColors {
             rim.wear(rimColors.color, deep: rimColors.deep, radius: radius, sharp: corner.map { PinGel.Corner(right: $0.right, bottom: $0.bottom) },
                      frame: bounds)

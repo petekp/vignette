@@ -7,6 +7,7 @@ extension LiveInk {
         [
             "on": isOn,
             "inking": isInking,
+            "gelClears": Self.gelWarmth.clears,
             "chord": chord?.isHeld ?? false,
             "listening": isListening,
             "surfaces": surfaces.map { surface -> [String: Any] in

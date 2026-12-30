@@ -13,7 +13,11 @@ extension EditorCore {
     var pinPlacement: PinPlacement {
         var apart = selection
         if let composer { apart.insert(composer.pin) }
-        return pinPlacements.placement(for: drawing, side: pinSide, edge: geometry.pt(markStyle.edgeWidth), apart: apart, style: markStyle.pin)
+        return pinPlacement(apart: apart)
+    }
+
+    func pinPlacement(apart: Set<Pin.ID>, side: CGFloat? = nil) -> PinPlacement {
+        pinPlacements.placement(for: drawing, side: side ?? pinSide, edge: geometry.pt(markStyle.edgeWidth), apart: apart, style: markStyle.pin)
     }
 
     var outlinedPins: Set<Pin.ID> {
@@ -22,12 +26,18 @@ extension EditorCore {
         return ids
     }
 
-    /// The pin being placed and the open one, whose area's outline keeps its gel drifting.
+    /// The pin being placed and the open one.
     var activePins: Set<Pin.ID> {
         var ids = Set<Pin.ID>()
         if case .placing(let id)? = gesture?.phase { ids.insert(id) }
         if let composer { ids.insert(composer.pin) }
         return ids
+    }
+
+    /// The pins a drag is moving. An Option drag of marks copies them and leaves the pins where they are.
+    var heldPins: Set<Pin.ID> {
+        guard case .moving? = gesture?.phase else { return [] }
+        return selection.intersection(drawing.pins.map(\.id))
     }
 
     /// What a press at `point` hits among the pins: a teardrop or a cluster within the hit margin, or

@@ -64,11 +64,12 @@ final class LiveMarksLayer: CALayer {
 
     /// `drawingOn` names the marks that draw themselves on as they appear, in the order of `marks`,
     /// `heldBack` the pins another layer still shows, `pulsing` the ones that carry the thinking light,
-    /// `finishing` the ones that leave, and how, `overDark` the agent's shapes whose window is dark behind
+    /// `failed` the pins whose light is out, `finishing` the ones that leave, and how, `overDark` the agent's shapes whose window is dark behind
     /// them, and `hands` how the person drew their marks. A person's mark that draws itself on eases from
     /// where the hand drew it, when its hand is known.
     func show(_ marks: [Mark], markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, heldBack: Set<Mark.ID> = [],
-              pulsing: Set<Mark.ID>, finishing: [Mark.ID: Finish] = [:], overDark: Set<Mark.ID> = [], hands: [Mark.ID: InkHand] = [:]) {
+              pulsing: Set<Mark.ID>, failed: Set<Mark.ID> = [], finishing: [Mark.ID: Finish] = [:], overDark: Set<Mark.ID> = [],
+              hands: [Mark.ID: InkHand] = [:]) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let ids = Set(marks.map(\.id))
@@ -151,6 +152,7 @@ final class LiveMarksLayer: CALayer {
             guard let record = drawn[mark.id] else { continue }
             let thinking = pulsing.contains(mark.id) && finishing[mark.id] == nil
             think(record, thinking, markStyle: markStyle)
+            record.pin?.goOut(failed.contains(mark.id), fade: Self.thinkingFade * Settings.shared.fadeScale)
             popovers[mark.id]?.think(thinking)
         }
         CATransaction.commit()

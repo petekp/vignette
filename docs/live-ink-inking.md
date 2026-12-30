@@ -15,6 +15,11 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   heard still ends the hold, as do sleep and a switch to another user. It has no hold threshold; the
   pointer waits `ui.liveInkFieldDelay` instead before it changes, or changes at the first press, and the focus
   and the backdrop's capture wait with it. An overlay never becomes key.
+- While the chord is held, `InkGelWarmth` commits a one-pixel clear on the gels' queue as the hold begins and every 0.5 s.
+  Without it, a pin placed after a rest holds the main thread for 3 to 10 ms (`GelDrawable.show`). A clear just before the pin
+  is too late, and one 20 ms before it is enough. `startInking` and `stopInking` are its only callers, so nothing
+  runs once the hold ends. `gelClears` in `[state]` counts them. A pin already on screen that changes after a rest with the
+  chord up still waits, so its first frame can be late.
 - While inking, the pointer is the annotator's Comment cursor (`EditorView.cursor(.comment)`), in the colour of
   a person's pins, over any app (`LiveInkCursor`). It shows after `ui.liveInkFieldDelay` or at the first
   press, and stays through a drag. Over the comment field's words it is a text cursor, and over the rest of
@@ -39,7 +44,7 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   resize goes in the same transaction as the drawing for its new size (`InkMarkLayer.changingGel`):
   a resize committed on its own put the old drawing over the new frame for one refresh, a flash of
   the whole line each time a pen's layer grew a step (measured 2026-10-25). It is gel
-  (`InkGel`) in the pins' look (`docs/rules/pin-gel.md`): blue (`ui.inkGelLight`) over dark content, and turned part of the way to
+  (`InkGel`, `GelLook`), whose look six knobs turn, `ui.gelPlump` to `ui.gelQuiet` (`GelKnob`): blue (`ui.inkGelLight`) over dark content, and turned part of the way to
   the deep blue over light, with a dark band along its edges on content between. In the masthead the stroke settles onto the shape it became on a
   spring (`InkSettle`), each point keeping its width, so the ellipse or arrow still looks drawn by
   hand. `ui.inkSettle` is the spring's length and `ui.inkSettleBounce` how far it swings past the
@@ -54,7 +59,7 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   crosses onto other content, fades over `ui.inkGelColourFade` (0.5 s) on a critically damped spring
   (`InkColourFade`). Each
   drawing of the stroke steps it, so a change that comes mid-fade turns it round from where it is. The
-  drawing that starts a fade keeps the clock running, even with the pointer at rest (`InkClock`). The motion scale shortens the fade, and Reduce Motion makes it
+  drawing that starts a fade keeps the clock running (`InkClock`). The motion scale shortens the fade, and Reduce Motion makes it
   instant. A mark laid out again, by a tweak or a new shape, fades to its new colour.
 - An agent's rectangle, ellipse or arrow is drawn as light, not ink (`LightMarkLayer`): a core that
   is lighter along its middle, a bloom cast by two shadows, and while it draws itself on, a glint
@@ -64,7 +69,7 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   average 0.45 or less (`LivePacket.Luminance.dark`) gets a white core, a rim of its colour and a glow;
   over a lighter window its core darkens towards the edge and the bloom tints what is behind. A
   click would make it the person's pin, so while the pointer rests on it the light gives way to the
-  person's ink. The person's pins are gel, so the material says who drew a mark as the colour
+  person's ink. The person's pins are glass, so the material says who drew a mark as the colour
   does.
 - While an ask waits, its pins, its note and its popover carry the thinking light
   (`docs/live-ink-thinking-light.md`).

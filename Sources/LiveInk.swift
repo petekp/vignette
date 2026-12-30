@@ -205,7 +205,7 @@ final class LiveInk {
             checkResponder()
             LivePacket.warmUp()
             InkMarkLayer.warmUp(scale: NSScreen.main?.backingScaleFactor ?? 2)
-            NoteContent.makeReady()
+            NoteAhead.makeReady()
             chord = makeChord()
             let workspace = NSWorkspace.shared.notificationCenter
             observers = [
@@ -865,24 +865,11 @@ final class LiveInk {
 
     // MARK: Surfaces
 
-    /// The active Space's surface on every screen, made for the screens that have none there yet.
-    func activeSurfaces() -> [Surface] {
-        NSScreen.screens.compactMap { screen in
-            guard let display = Self.display(of: screen) else { return nil }
-            if let surface = surfaces.first(where: { $0.overlay.display == display && $0.overlay.isOnActiveSpace }) { return surface }
-            let overlay = LiveInkOverlay(screen: screen, display: display)
-            let surface = Surface(overlay)
-            overlay.onInput = { [weak self] input in self?.pointerActed(input) }
-            surfaces.append(surface)
-            return surface
-        }
-    }
-
     /// Shows `surface`'s marks alone, as a drag that changes only one of them does.
     func draw(_ surface: Surface) {
         let ui = Settings.shared.data.ui
         surface.overlay.show(surface.marks, markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, heldBack: flyingBack,
-                             pulsing: asks.pulsing, finishing: finishing, overDark: overDark)
+                             pulsing: asks.pulsing, failed: asks.failed, finishing: finishing, overDark: overDark)
     }
 
     func showMarks() {
@@ -890,7 +877,7 @@ final class LiveInk {
         overDark.formIntersection(asks.answerMarks)
         surfaces.forEach(draw)
         windows.show(markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn,
-                     heldBack: flyingBack.union(handOffs.map(\.pin)), pulsing: asks.pulsing, finishing: finishing, overDark: overDark)
+                     heldBack: flyingBack.union(handOffs.map(\.pin)), pulsing: asks.pulsing, failed: asks.failed, finishing: finishing, overDark: overDark)
         drawingOn = []
         keepNoteWithItsInk()
         // Watched while the reply is out of sight too, as when its window is minimized, so its × and

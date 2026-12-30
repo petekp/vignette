@@ -16,6 +16,17 @@ extension EditorCorePinsTests {
         XCTAssertEqual(core.drawing.pins.count, 2, "the Comment tool places a pin away from marks and pins")
     }
 
+    func testAPressWhereTwoPinsOverlapTakesTheNewerOneUntilTheOtherIsSelected() {
+        let side = core().pinSide
+        let first = pin(1, 500, 300), newer = pin(2, 500 + side * 0.9, 300)
+        var core = core(pins: [first, newer], nextPin: 3)
+        let shared = CGPoint(x: 500 + side * 0.95, y: 300 - side / 2)
+        XCTAssertEqual(core.pinTarget(at: shared), .pin(newer.id))
+        core.click(500 + side * 0.3, 300 - side / 2)
+        XCTAssertEqual(core.selection, [first.id])
+        XCTAssertEqual(core.pinTarget(at: shared), .pin(first.id))
+    }
+
     func testPinsClusterWhenTheirBodiesOverlapAndZoomingInPullsThemApart() {
         let near = [pin(1, 500, 300), pin(2, 506, 300), pin(3, 300, 300), pin(4, 300, 300)]
         var core = core(pins: near, nextPin: 5)

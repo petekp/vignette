@@ -16,6 +16,19 @@ extension AnnotatorToolbar {
         return ([bar] + reachesOut).map(onScreen)
     }
 
+    /// SwiftUI reports from inside its layout, so the panel gets its room a turn later.
+    func drew(_ part: DrawnPart, at frame: CGRect) {
+        let widthChanged = part == .bar && drawn[.bar]?.width != frame.width
+        drawn[part] = frame
+        guard widthChanged else { return }
+        DispatchQueue.main.async { [weak self] in self?.widen() }
+    }
+
+    /// The bar with the padding round it, on the screen, for `[state]`.
+    var barFrame: NSRect? {
+        drawn[.bar].map { onScreen($0).insetBy(dx: -Self.padding, dy: -Self.padding) }
+    }
+
     /// `frame` in the hosting view, y down, on the screen.
     private func onScreen(_ frame: CGRect) -> NSRect {
         let local = barView.isFlipped ? frame : CGRect(x: frame.minX, y: barView.bounds.height - frame.maxY, width: frame.width, height: frame.height)
@@ -28,6 +41,6 @@ struct ReportsDrawnFrame: ViewModifier {
     let report: (CGRect) -> Void
 
     func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { report($0) }
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: ToolbarView.space) } action: { report($0) }
     }
 }

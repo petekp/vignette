@@ -52,11 +52,11 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var targetTitle = ""
     var choice: TargetChoice
 
-    let hanging = HangingPopover(alpha: 0)
+    let hanging: HangingPopover
     private var popover: NSPopover { hanging.popover }
-    let content = NoteContent.take()
+    let content: NoteContent
     let search = FieldAtSearch(list: LiveNotePopover.sessionList)
-    /// One for every comment: it outlasts the comment it fades out with, and is made ahead (`NoteContent.makeReady`).
+    /// One for every comment: it outlasts the comment it fades out with, and is made ahead (`NoteAhead.makeReady`).
     static let sessionList = SessionList()
     /// Counts the times the field was given its words (`put`), as when it moves to another pin.
     var messageNumber = 0
@@ -98,11 +98,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         self.place = place
         self.target = target
         choice = TargetChoice(starting: target, facts: facts)
+        (hanging, content) = NoteAhead.take()
         super.init()
-        let controller = NSViewController()
-        controller.view = content
-        popover.contentViewController = controller
-        popover.animates = false
         content.field.delegate = self
         search.host = self
         watchComposing()

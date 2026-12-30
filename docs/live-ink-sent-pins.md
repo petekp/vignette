@@ -6,7 +6,7 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 
 ## On the card
 
-- The pins of one note become one pin, in the pins' own gel, with its tip on the card's corner. It shows how many
+- The pins of one note become one pin, in the pins' own glass, with its tip on the card's corner. It shows how many
   comments went. A note with one comment keeps that comment's number. The pin is a little larger the more it holds
   (`SentPinsFlight`).
 - It is drawn over the card and its notice (`SentPinsCorner`), never into its picture, its drawing, Copy or Send.
@@ -38,9 +38,9 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   its top right corner. So it stays off the card's words, and it stays on the screen.
 - They land in number order, and a pin near the card leaves later, so the flight of 12 takes little longer than the
   flight of one (`SentPinsTimes`), 1.1 s at most.
-- A pin gathers before it leaves, leans into its curve and stretches with its speed (`PinStretch`, which keeps its
+- A pin gathers before it leaves and stretches with its speed (`PinStretch`, which keeps its
   area). One that waits longer gathers for longer, so it never sits still and then jumps.
-- The first pin lands on the card's corner, and each later one joins it as gel does, and gives it a push from its side. As it comes close the two
+- The first pin lands on the card's corner, and each later one joins it as a drop does, and gives it a push from its side. As it comes close the two
   surfaces reach for each other, a neck forms, it is drawn in, and the pin on the card swells and settles
   (`SentPinsMelt`). They are one lit surface: the shader blends their outlines (`melted` in `InkGelPieces.metal`).
 - Each pin reaches for the pin on the card alone, and two that meet there blend. Farther out they pass in front of each other.
@@ -49,9 +49,9 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - A pin's number fades before its surface reaches for the card's. The number on the card changes once: the first
   pin's own fades just before the last comes near, and the count fades in from then, so the pin is blank for 50 ms at most.
 - In the shader the blended distance grows too slowly where surfaces meet, so `straightened` corrects it. Without that
-  the rim and the highlight widen into white patches at the neck. Each place on the surface keeps the radius and the lean of
+  the rim widens into a white patch at the neck. Each place on the surface keeps the radius and the middle of
   the pin it belongs to, or a pin's whole rim lights up in the frame it begins to join.
-- Three pins that touch each other can close in a gap for a frame, a light speck inside the gel. `SentPinsGaps`
+- Three pins that touch each other can close in a gap for a frame, a light speck inside the glass. `SentPinsGaps`
   makes the last one's neck narrower so the gap stays open, and fills it only where the pins themselves close it in:
   a filled gap is a lump for one frame.
 - `SentPinsFlight.look(at:)` is the whole flight as a function of time. Don't send plays it backwards from where it is.

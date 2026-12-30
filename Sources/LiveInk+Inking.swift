@@ -3,6 +3,9 @@ import AppKit
 // MARK: Inking
 
 extension LiveInk {
+    /// Kept while the chord is held, so the first pin after a rest does not wait for the GPU.
+    static let gelWarmth = InkGelWarmth()
+
     /// The chord pressed or let go: by the hand, through `HeldChord`, or by a script, through
     /// `live-ink-chord-down` and `live-ink-chord-up`.
     func chordChanged(_ change: HeldChord.Change) {
@@ -36,6 +39,7 @@ extension LiveInk {
             menuLook = LiveMenus.Look()
         }
         isInking = true
+        Self.gelWarmth.keep()
         escapeAfterRelease = nil
         inkings += 1
         FocusReturn.shared.sessionStarting()
@@ -53,9 +57,21 @@ extension LiveInk {
         // Control-Option-arrow, does not flash it. A press shows it at once.
         cursorTimer?.invalidate()
         cursorTimer = Timer.scheduledTimer(withTimeInterval: Settings.shared.data.ui.liveInkFieldDelay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.showCursorForChord() }
+            MainActor.assumeIsolated {
+                self?.showCursorForChord()
+                self?.showNoteAhead(since: began)
+            }
         }
         Log.write("[live-ink] inking")
+    }
+
+    /// At least a turn after the Comment cursor, which goes to the screen first. A press before then opens a field that was
+    /// not shown ahead, since showing one would hold the press up.
+    private func showNoteAhead(since began: Date) {
+        NoteAhead.show(after: NoteAhead.earliest - Date().timeIntervalSince(began)) { [weak self] in
+            guard let self, isInking, note == nil, press == nil, menusWaiting == nil else { return nil }
+            return inking.first?.overlay.marks.host
+        }
     }
 
     /// The area under way goes. With `keepingInkAboveMenus`, pins placed over a menu stay above it, on
@@ -65,6 +81,7 @@ extension LiveInk {
         cancelPress()
         hover(at: nil)
         isInking = false
+        Self.gelWarmth.letGo()
         releaseWatch?.invalidate()
         releaseWatch = nil
         cursorTimer?.invalidate()
@@ -72,6 +89,7 @@ extension LiveInk {
         letGoOfCursor()
         stopTap()
         inking.forEach { $0.overlay.setInking(false) }
+        NoteAhead.hide()
         veil.letGo()
         let raised = inking
         inking = []

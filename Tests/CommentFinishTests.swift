@@ -40,6 +40,6 @@ final class CommentFinishTests: XCTestCase {
     }
 
     private func parts(of look: CommentPinLook) -> [String: CGFloat] {
-        ["size": look.size, "opacity": look.opacity, "light": look.light?.brightness ?? 0, "evenness": look.light?.evenness ?? 0]
+        ["size": look.size, "opacity": look.opacity, "light": look.light?.brightness ?? 0, "fullness": look.light?.fullness ?? 0]
     }
 }

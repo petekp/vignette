@@ -48,7 +48,7 @@ final class AnnotatorToolbar {
     /// The message field's height as its text needs it.
     private(set) var fieldHeight: CGFloat = 0 { didSet { search.placeList() } }
     /// Where the bar and its message box are drawn, in the hosting view (`drawnFrames`).
-    private(set) var drawn: [DrawnPart: CGRect] = [:] { didSet { if drawn != oldValue { onDrawnFrames?() } } }
+    var drawn: [DrawnPart: CGRect] = [:] { didSet { if drawn != oldValue { onDrawnFrames?() } } }
     /// `drawnFrames` changed, other than as the bar follows the picture's frame (`follow`).
     var onDrawnFrames: (() -> Void)?
     /// The pins are asked for, with the Comment tool's rect in `barView`: the editor lists every pin under it.
@@ -61,8 +61,6 @@ final class AnnotatorToolbar {
     var barView: NSView { hosting }
     /// How far past the target its presses reach.
     static var targetSlop: EdgeInsets { ToolbarView.slop }
-    /// The panel's size for the bar as SwiftUI lays it out now.
-    var fittingSize: NSSize { hosting.fittingSize }
     private var keyObservers: [NSObjectProtocol] = []
     /// The key `model.toolLetter` holds, replayed into the field when a character follows it.
     var heldLetter: NSEvent?
@@ -75,7 +73,7 @@ final class AnnotatorToolbar {
     private var messageReader: AnyCancellable?
     /// An `@` typed on the image that waits for the message field (`keyOnImage`).
     var keysForMessage: KeysForMessage?
-    /// Where `place` last put the bar, so a bar whose contents change width can centre again.
+    /// Where `place` last put the bar.
     var placedBelow: (frame: NSRect, gap: CGFloat)?
     /// Where a zoom or re-fit put the middle of the bar's top edge (`follow`), nil at its place.
     var carried: NSPoint?
@@ -87,11 +85,9 @@ final class AnnotatorToolbar {
     /// panel always has it, and it is clear, so it passes presses through: a panel that grew with the
     /// field would draw a frame at the new height before `position` moved it.
     static let messageRoom: CGFloat = 110
-
-    /// The panel's frame without the message field's room: the bar, its padding, and its shadow.
-    var barFrame: NSRect {
-        panel.frame.insetBy(dx: 0, dy: Self.messageRoom)
-    }
+    /// How long the bar keeps its width before the panel is trimmed to it.
+    static let restsAfter: TimeInterval = 0.5
+    var narrowing: DispatchWorkItem?
     var hideGeneration = 0
 
     /// A clear panel for the bar or the rail, which draw their own shadows: a window shadow cannot
@@ -123,15 +119,14 @@ final class AnnotatorToolbar {
                                                       onFieldHeight: { [weak self] in self?.fieldHeight = $0 },
                                                       onPins: { [weak self] in self?.showPins() },
                                                       onCommentFrame: { [weak self] in self?.commentFrame = $0 },
-                                                      onWidth: { [weak self] in self?.refit() },
-                                                      onDrawn: { [weak self] part, frame in self?.drawn[part] = frame },
+                                                      onDrawn: { [weak self] part, frame in self?.drew(part, at: frame) },
                                                       onMessageEnd: { [weak self] in self?.onMessageEnd?() },
                                                       onClose: { [weak self] in self?.onClose?() },
                                                       searchField: searchField))
-        // `position` alone sizes the panel, about the bar's centre (`onWidth`). As the window's
-        // content view, the hosting view would resize the window from its left edge.
-        hosting.sizingOptions = [.intrinsicContentSize]
-        hosting.autoresizingMask = [.width, .height]
+        // `AnnotatorToolbar+Placing.swift` alone sizes the panel and the hosting view in it. As the window's
+        // content view, the hosting view would resize the window.
+        hosting.sizingOptions = []
+        hosting.autoresizingMask = []
         let content = NSView()
         content.addSubview(hosting)
         panel.contentView = content
@@ -163,6 +158,7 @@ final class AnnotatorToolbar {
             if model.searchHasLetters != hasLetters { model.searchHasLetters = hasLetters }
         }
         model.onSessionsChanged = { [weak self] in self?.search.sessionsChanged() }
+        model.onControlsChange = { [weak self] in self?.widen() }
         // Undo sets the words without the text view's own notice.
         messageReader = model.$message.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.search.read() }
         panel.onPress = { [weak self] field in
@@ -221,19 +217,6 @@ final class AnnotatorToolbar {
         }
     }
 
-    /// Makes room for the bar, about its centre, when its width changed: Send and the target arrive
-    /// with the session list, a pick in the menu renames the target, and Reply can give way to
-    /// Send. It waits a turn, since SwiftUI reports the change from inside its layout.
-    /// The bar itself springs to its new width inside the panel (`ToolbarView`); a swap's slide
-    /// already under way carries on. Unlike `place`, it leaves a `hideSoon` or a `hide` alone, and a
-    /// bar on its way out stays where it is.
-    private func refit() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self, model.shown || !panel.isVisible else { return }
-            position(slide: sliding)
-        }
-    }
-
     /// The bar's own move, one spring per direction (the panel's centre and its top edge), so a move
     /// retargeted part way through keeps its velocity into the new place instead of restarting.
     lazy var slideX = Tween(initial: 0) { [weak self] _ in self?.applySlide() }
@@ -250,6 +233,7 @@ final class AnnotatorToolbar {
         panel.makeFirstResponder(nil)
         DispatchQueue.main.async { [weak self] in
             self?.model.shown = true
+            self?.widen()
             self?.onDrawnFrames?()
         }
     }

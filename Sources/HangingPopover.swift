@@ -99,6 +99,16 @@ final class HangingPopover {
         return .moved
     }
 
+    /// Shows it over the middle of `host` before it has a place, at alpha 0 and passing the pointer through, so that
+    /// `hang` only moves it.
+    func showOutOfSight(over host: NSView) {
+        guard !popover.isShown, host.window?.isVisible == true else { return }
+        popover.show(relativeTo: CGRect(x: host.bounds.midX, y: host.bounds.midY, width: 1, height: 1), of: host, preferredEdge: .maxX)
+        window?.passOverInWindowScreenshots()
+        window?.alphaValue = 0
+        window?.ignoresMouseEvents = true
+    }
+
     /// Fades it to `target` over `duration`, as its mark fades. Answers true when it came back, shown
     /// again where it hung after AppKit closed it.
     @discardableResult

@@ -46,6 +46,8 @@ struct PinPlacement: Equatable {
     let side: CGFloat
     let drops: [Drop]
     let clusters: [Cluster]
+    /// The pins kept apart, such as the open or a selected one, which stand over the other pins and the clusters.
+    let front: Set<Pin.ID>
 
     private struct Inputs: Equatable {
         let pins: [Pin]
@@ -91,11 +93,13 @@ struct PinPlacement: Equatable {
         self.side = side
         self.drops = drops
         clusters = []
+        front = []
     }
 
     private init(_ drawing: Inputs) {
         let side = drawing.side, edge = drawing.edge, apart = drawing.apart, style = drawing.style
         self.side = side
+        front = apart.intersection(drawing.pins.map(\.id))
         let fitSide = style.side * drawing.pointScale
         let pins = drawing.pins.sorted { $0.number < $1.number }
         let drops = pins.map { pin -> Drop in
@@ -152,11 +156,10 @@ struct PinPlacement: Equatable {
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
-    /// What a press at `point` lands on, within `band` px of a cluster or a teardrop: a cluster, then
-    /// the teardrops from the newest number down.
+    /// What a press at `point` lands on, within `band` px of a cluster or a teardrop: a pin in front,
+    /// then a cluster, then the teardrops from the newest number down.
     func hit(at point: CGPoint, band: CGFloat) -> EditorCore.Target? {
-        if let cluster = clusters.first(where: { $0.frame.insetBy(dx: -band, dy: -band).contains(point) }) { return .cluster(cluster.pins) }
-        let drop = drops.reversed().first { drop in
+        func isUnder(_ drop: Drop) -> Bool {
             let body = drop.square
             if hypot(point.x - body.midX, point.y - body.midY) <= side / 2 + band { return true }
             let right = drop.orientation == .upRight || drop.orientation == .downRight
@@ -164,6 +167,8 @@ struct PinPlacement: Equatable {
             let corner = CGRect(x: right ? drop.tip.x : drop.tip.x - side / 2, y: up ? drop.tip.y - side / 2 : drop.tip.y, width: side / 2, height: side / 2)
             return corner.insetBy(dx: -band, dy: -band).contains(point)
         }
-        return drop.map { .pin($0.id) }
+        if let drop = drops.last(where: { front.contains($0.id) && isUnder($0) }) { return .pin(drop.id) }
+        if let cluster = clusters.first(where: { $0.frame.insetBy(dx: -band, dy: -band).contains(point) }) { return .cluster(cluster.pins) }
+        return drops.last(where: isUnder).map { .pin($0.id) }
     }
 }

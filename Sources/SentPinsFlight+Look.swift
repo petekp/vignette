@@ -70,13 +70,6 @@ extension SentPinsFlight {
         return (Self.eased(by, from: 0, to: 0.3 * side), stretch)
     }
 
-    /// The light that crosses the pin on the card once the last is in.
-    private func ripple(at time: Double, along paths: [SentPinsPath], radius: CGFloat) -> PinGel.Shape.Drop.Ripple? {
-        let share = CGFloat((time - times.swells(pins.count - 1)) / melt.settles)
-        guard share > 0, share < 1, let way = paths.last?.lands else { return nil }
-        return .init(way: way, strength: 1.1 * pow(sin(.pi * share), 2), place: (2.8 * share - 1.4) * radius)
-    }
-
     // MARK: The look
 
     /// How long the areas' outlines take to fade as the first pin leaves.
@@ -91,7 +84,8 @@ extension SentPinsFlight {
             var tint = place == 0 || pin.tint.color != landingTint.color ? landingTint : pin.tint
             tint.ground = pin.tint.ground + (landingTint.ground - pin.tint.ground) * tinted
             return PinGel.Shape(rect: CGRect(x: middle.x - radius, y: middle.y - radius, width: 2 * radius, height: 2 * radius), radius: radius,
-                                sharp: time == nil ? .bottomLeft : pin.tip, sharpRadius: PinGel.Shape.tip(of: radius), tint: tint)
+                                sharp: time == nil ? .bottomLeft : pin.tip, sharpRadius: PinGel.Shape.tip(of: radius), tint: tint,
+                                height: PinHeight.marker(style.elevation, resolved: tint.isResolved) * min(radius / half, 1))
         }
         let count = count(at: time)
         guard let time else {
@@ -110,18 +104,15 @@ extension SentPinsFlight {
             let corner = CGVector(dx: landing.x - centre.x + on.x - end.x, dy: landing.y - centre.y + on.y - end.y)
             var (drop, tip) = drop(0, going[0], along: paths[0], at: time, radius: grown / 2, corner: corner)
             drop.stretch = (drop.stretch + stretch).eased(to: Self.longest)
-            drop.leans.dx += by.dx / side
-            drop.leans.dy += by.dy / side
-            drop.ripple = ripple(at: time, along: paths, radius: grown / 2)
             (host.drop, host.sharpRadius) = (drop, tip)
         }
         var look = SentPinsLook(melted: [host], count: .init(number: count.number, centre: centre, opacity: count.opacity, size: count.size * size))
         look.outlined = 1 - Self.smooth(CGFloat(time / Self.outlineGoes))
-        if look.outlined > 0 { look.outlines = pins.compactMap { pin in pin.area.map { .outline($0, width: style.gelOutline, corner: style.gelOutlineCorner, tint: pin.tint) } } }
+        if look.outlined > 0 { look.outlines = pins.compactMap { pin in pin.area.map { .outline($0, width: style.gelOutline, corner: style.gelOutlineCorner, tint: pin.tint,
+                                                                                                                height: PinHeight.outline(style.elevation)) } } }
         let unit = side * times.size
         /// The parts of the pin on the card so far, and how much of a part each is yet.
         var parts: [Part] = [Part(middle: centre, radius: grown / 2, stretch: host.drop?.stretch ?? .init(), share: Self.smooth((1.2 * side - left) / (0.6 * side)))]
-        var alone: CGFloat = 1
         for place in pins.indices.dropFirst() {
             let length = paths[place].length, left = self.left(place, at: time, along: paths[place])
             guard left > 0, let comes = times.stretches[place] else { continue }
@@ -135,8 +126,7 @@ extension SentPinsFlight {
             var shape = body(place, middle, radius: radius, tinted: min((length - left) / max(length - near * 1.1, 1), 1))
             if time > times.leaves[place] - times.gathers(place) {
                 var (drop, tip) = drop(place, going[place], along: paths[place], at: time, radius: radius)
-                let alone = Self.smooth((left - near) / side), trails = Self.smooth((left - 0.35 * near) / (0.8 * near))
-                drop.leans = CGVector(dx: drop.leans.dx * alone, dy: drop.leans.dy * alone)
+                let trails = Self.smooth((left - 0.35 * near) / (0.8 * near))
                 // The tip goes in last.
                 drop.tail = CGVector(dx: drop.tail.dx * trails, dy: drop.tail.dy * trails)
                 (shape.drop, shape.sharpRadius) = (drop, tip)
@@ -162,22 +152,13 @@ extension SentPinsFlight {
             }
             guard share > 0 else { continue }
             parts.append(Part(middle: middle, radius: radius, stretch: shape.drop?.stretch ?? .init(), share: share))
-            // The gap closes within a frame or two when the pins are small, and the light takes longer than that.
-            let joined = Self.smooth(melt.joined(at: gap / unit)) * Self.smooth(CGFloat((time - comes.touches) / Self.lightJoins))
-            alone *= 1 - joined * Self.smooth(left / (0.9 * side))
-            shape.melt = .init(neck: max(melt.reach(gap: gap, radius: radius, side: unit), radius * Self.smooth((meets - others) / (2 * meets))),
-                               lightRuns: joined)
+            shape.melt = .init(neck: max(melt.reach(gap: gap, radius: radius, side: unit), radius * Self.smooth((meets - others) / (2 * meets))))
             look.melted.append(shape)
         }
-        // The light runs on where they join, and is a pin's own again once the last is in.
-        for index in look.melted.indices.dropFirst() { look.melted[index].melt?.lightRuns *= 1 - alone }
         if look.melted.count > 1 { look.melted[0].melt = .init() }
         look.closeGaps()
         return look
     }
-
-    /// How long the light of a pin and the one on the card take to become one, s.
-    private static let lightJoins: Double = 0.05
 
     private struct Part {
         var middle: CGPoint

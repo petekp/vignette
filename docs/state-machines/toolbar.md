@@ -140,10 +140,11 @@ Whether the bar's panel is on screen, and when it fades out. `prepare` calls `pl
 - up: `shown == true`.
 - fading: `shown == false`, panel still in, orderOut pending 0.2 s (scaled by the motion setting).
 - sliding: `sliding == true`, springs move the panel.
+- wide or trimmed: the panel shows the bar's whole view (`position`, `widen`), or only the bar once it kept its width for `restsAfter` (`narrowing`).
 
 **Transitions**
 
-Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `refit()` (from SwiftUI `onWidth`), `follow(top:center:fitted:)` (a zoom or re-fit).
+Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `follow(top:center:fitted:)` (a zoom or re-fit).
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
@@ -155,7 +156,6 @@ Events: `place(below:gap:)`, `show()`, `hideSoon()`, `hide()`, `refit()` (from S
 | fading | `place` | fading; `shown` stays false | cancels the orderOut; content stays hidden until `show()` |
 | fading | `show` | up | cancels the orderOut |
 | fading | timer, generation unchanged | absent | `orderOut` |
-| any | `refit` | — | next turn `position(slide: sliding)` if `shown || !panel.isVisible`; a bar on its way out is left alone |
 | any, `fitted` the frame `place` was given | `follow` to a new point | — | `sliding = false`, springs stopped, the panel moved there at once; `carried` holds the point, nil at the bar's place |
 
 **Invariants**
