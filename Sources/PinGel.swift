@@ -158,6 +158,8 @@ final class PinGel: CALayer, GelLayer {
     struct Margins {
         let elevation, softness: CGFloat
 
+        init(_ ui: UITweaks) { (elevation, softness) = (ui.pinElevation, ui.pinShadowSoftness) }
+
         /// The margin of a shape `height` high, pt. It grows from one of `PinHeight.rooms` to the next, so a rise does not
         /// lay out a picture of another size at each step.
         func margin(at height: CGFloat) -> CGFloat {
@@ -174,10 +176,7 @@ final class PinGel: CALayer, GelLayer {
         var atRest: CGFloat { margin(at: elevation) }
     }
 
-    static var margins: Margins {
-        let ui = Settings.shared.data.ui
-        return Margins(elevation: ui.pinElevation, softness: ui.pinShadowSoftness)
-    }
+    static var margins: Margins { Margins(Settings.shared.data.ui) }
 
     /// When `show` last drew shapes that changed with something else on screen.
     private var movedAt: CFTimeInterval = -.infinity

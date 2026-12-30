@@ -23,7 +23,7 @@ final class PinGelPieces {
     private(set) var pieceLayers: [CALayer] = []
     /// The markers that get a piece each (`PinGelPieces+Markers.swift`), and how many times its drawn size each is shown.
     var markers: [Marker] = [], size: CGFloat = 1
-    private var vertices: MTLBuffer?, boxes: MTLBuffer?, paints: MTLBuffer?
+    private var vertices: GelValues<Corner>?, boxes: GelValues<Box>?, paints: GelValues<GlassPaint>?
     /// How many vertices `stacked` takes; the rest are `standing`'s.
     private var stackedVertices = 0, vertexCount = 0
     private(set) var scale: CGFloat = 2
@@ -87,13 +87,13 @@ final class PinGelPieces {
     func lay(_ boxes: [Box], painted paints: [GlassPaint], within clip: CGRect, longest: CGSize, scale: CGFloat, device: MTLDevice) {
         self.scale = scale
         laidAt = CACurrentMediaTime()
-        let pin = Settings.shared.data.ui.markStyle.pin, margins = PinGel.margins
+        let ui = Settings.shared.data.ui, margins = PinGel.Margins(ui)
         let own = boxes.filter { $0.more.y <= 0 }, rods = own.filter { $0.look.z > 0 }, sizes = rods.map { $0.extent * 2 / Float(scale) }
         let dragged = !areas.isEmpty && (areas.count != sizes.count || zip(areas, sizes).contains { simd_distance($0, $1) > 0.5 })
         areas = sizes
         // The width of the band along an area's edge once its pin has bloomed, with the handles it has while selected.
-        let band = rods.map {
-            (max(2 * CGFloat($0.look.z), pin.gelOutline * scale, pin.gelHandle * scale) + 2 * (margins.margin(at: PinHeight.outline(pin.elevation)) * scale + CGFloat($0.look.x))).rounded(.up) + 2
+        let band: CGFloat? = rods.map {
+            (max(2 * CGFloat($0.look.z), ui.pinGelOutline * scale, ui.pinGelHandle * scale) + 2 * (margins.margin(at: PinHeight.outline(ui.pinElevation)) * scale + CGFloat($0.look.x))).rounded(.up) + 2
         }.max()
         let places = markers.isEmpty ? Self.places(own, within: clip) : []
         if !markers.isEmpty {
@@ -106,14 +106,14 @@ final class PinGelPieces {
             if let band {
                 // Two bands on each sheet, and room for an outline that a bloom still widens. A drag lengthens the
                 // bands, so once one does, there is room for the longest, and the rest of the drag makes no picture.
-                let across = 2 * (band + 2), spare = 2 * pin.gelOutline * scale
+                let across = 2 * (band + 2), spare = 2 * ui.pinGelOutline * scale
                 stacked.fit(packed.stacked, atLeast: CGSize(width: dragged ? longest.width : packed.stacked.width + spare, height: across))
                 standing.fit(packed.standing, atLeast: CGSize(width: across, height: dragged ? longest.height : packed.standing.height + spare))
             } else {
                 // A whole teardrop, from the first step of its bloom to the top of its way up in a hand, and a few that the
                 // view's edge cuts narrow.
-                let highest = PinHeight.marker(pin.elevation, raised: 1, held: 1)
-                let drop = (pin.side * PinHeight.size(at: highest, elevation: pin.elevation) + 2 * margins.margin(at: highest)) * scale + 4
+                let highest = PinHeight.marker(ui.pinElevation, raised: 1, held: 1)
+                let drop = (ui.pinSize * PinHeight.size(at: highest, elevation: ui.pinElevation) + 2 * margins.margin(at: highest)) * scale + 4
                 // Half as much again is what the pictures would grow to with the first that melts in (`GelSheet.fit`).
                 let room = makesRoom ? 1.5 * max(packed.stacked.width, packed.stacked.height, drop) : drop
                 stacked.fit(packed.stacked, atLeast: CGSize(width: room, height: room))
@@ -128,7 +128,7 @@ final class PinGelPieces {
             Piece(place: place, onSheet: CGPoint(x: place.minX - clip.minX + 1, y: place.minY - clip.minY + 1), stands: false)
         }
         cut(drawn, from: boxes, device: device)
-        self.paints = paints.isEmpty ? nil : device.makeBuffer(bytes: paints, length: paints.count * MemoryLayout<GlassPaint>.stride)
+        self.paints = GelValues(paints, device: device)
     }
 
     /// Lays `drawn` out as triangles, each with the boxes that can light it, so a pixel costs what is near it
@@ -150,8 +150,8 @@ final class PinGelPieces {
         }
         vertexCount = corners.count
         stackedVertices = drawn.count(where: { !$0.stands }) * 6
-        vertices = corners.isEmpty ? nil : device.makeBuffer(bytes: corners, length: corners.count * MemoryLayout<Corner>.stride)
-        self.boxes = near.isEmpty ? nil : device.makeBuffer(bytes: near, length: near.count * MemoryLayout<Box>.stride)
+        vertices = GelValues(corners, device: device)
+        self.boxes = GelValues(near, device: device)
     }
 
     /// Packs `places` into the two sheets, with the room each takes, the stacked ones first. Nil when there are
@@ -209,10 +209,10 @@ final class PinGelPieces {
             var size = SIMD2(Float(texture.width), Float(texture.height))
             encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(texture.width), height: Double(texture.height), znear: 0, zfar: 1))
             encoder.setRenderPipelineState(tide == nil ? metal.pieces : metal.tide)
-            encoder.setVertexBuffer(vertices, offset: 0, index: 0)
+            vertices.setVertex(on: encoder, at: 0)
             encoder.setVertexBytes(&size, length: MemoryLayout<SIMD2<Float>>.stride, index: 1)
-            encoder.setFragmentBuffer(paints, offset: 0, index: 2)
-            encoder.setFragmentBuffer(boxes, offset: 0, index: 3)
+            paints.setFragment(on: encoder, at: 2)
+            boxes.setFragment(on: encoder, at: 3)
             encoder.setFragmentBytes(&look, length: MemoryLayout<GlassLook>.stride, index: 4)
             encoder.setFragmentBytes(&backdrop, length: MemoryLayout<GlassBackdrop>.stride, index: 5)
             if var tide {
