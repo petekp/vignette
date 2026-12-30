@@ -73,6 +73,9 @@ final class CornerKeys {
     /// Called after every event, with the presentation as it was and as it now is.
     var changed: (_ old: CornerPresentation, _ new: CornerPresentation) -> Void = { _, _ in }
 
+    /// Whether live ink's comment or Reply field has the keys. It gives them back itself as it closes.
+    var liveInkHasKeys: () -> Bool = { false }
+
     private let panel: ThumbnailPanel
     private let screen: () -> NSScreen
     private let backdrop = BackdropPanel()
@@ -162,7 +165,7 @@ final class CornerKeys {
             heldPanelUp = false
             heldAt = nil
         case .restoreFocus(let reason):
-            FocusReturn.shared.restore(reason: reason)
+            if !liveInkHasKeys() { FocusReturn.shared.restore(reason: reason) }
         case .closeEditor, .listRecent, .slideOut:
             break
         }

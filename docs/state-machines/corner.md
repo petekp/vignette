@@ -112,7 +112,7 @@ Decides when the panel is on screen, when cards slide out, and when a slide-out 
 **Invariants**
 
 - A slide-out's removal runs only if `dismissGeneration == gen && !visible`. Checked by: the guard in `slideOut`; `PeelStackTests.testAStackReopenedAsItsGapsCloseStandsWhereItBelongs`.
-- After a `slidOut` that finds `mode == .hidden`, focus goes back. Checked by: `CornerPresentationTests.testTheFocusGoesBackOnceTheColumnHasSlidOut`, for the reducer only. The controller path skips `slidOut` when the generation was bumped.
+- After a `slidOut` that finds `mode == .hidden`, focus goes back, unless a live ink field has the keys. Checked by: `CornerPresentationTests.testTheFocusGoesBackOnceTheColumnHasSlidOut`, for the reducer only. The controller path skips `slidOut` when the generation was bumped.
 
 **Late and concurrent answers**
 

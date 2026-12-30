@@ -111,17 +111,12 @@ final class DecisionRailPanelTests: XCTestCase {
     func testACommentsPopoverKeepsLeftOfTheRailWhileAQuestionIsOpen() {
         let controller = ThumbnailController()
         let screen = controller.screen.visibleFrame
-        let gap = Settings.shared.data.ui.annotationToolbarGap
         controller.steppedAside = true
-        XCTAssertNil(controller.roomBesideStack, "with the stack aside and no rail, nothing bounds the popover")
+        XCTAssertEqual(controller.framesBesideEditor, [], "with the stack aside and no rail, nothing bounds the popover")
         let rail = NSRect(x: screen.minX + 900, y: screen.minY + 100, width: DecisionRailView.width, height: 400)
         controller.decisionRailFrame = { rail }
-        guard let room = controller.roomBesideStack else { return XCTFail("no room beside the rail") }
-        XCTAssertEqual(room.minX, screen.minX)
-        XCTAssertEqual(room.maxX, rail.minX - gap)
-        XCTAssertEqual(room.minY, screen.minY)
-        XCTAssertEqual(room.height, screen.height)
+        XCTAssertEqual(controller.framesBesideEditor, [NSRect(x: rail.minX, y: screen.minY, width: screen.maxX - rail.minX, height: screen.height)])
         controller.decisionRailFrame = { nil }
-        XCTAssertNil(controller.roomBesideStack, "a hidden rail bounds nothing")
+        XCTAssertEqual(controller.framesBesideEditor, [], "a hidden rail bounds nothing")
     }
 }

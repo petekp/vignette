@@ -36,7 +36,7 @@ final class LiveMarksLayer: CALayer {
     let handedOffLayer = CALayer()
     var isHandingOff: Bool { !handedOff.isEmpty }
     private var previewing: Mark.ID?
-    private var markStyle: MarkStyle?
+    private(set) var markStyle: MarkStyle?
     let scale: CGFloat
     /// An answer's reply is a popover from this view, the one whose layer holds the marks, rather
     /// than a note drawn here.

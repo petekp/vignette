@@ -37,6 +37,7 @@ The names in brackets are `// MARK:` sections.
 | Marks staying on their window: moving with it, covered by windows in front, fading as it minimises | `LiveWindows.swift`, `LiveWindows+Tick.swift` (following the window), `LiveWindows+Cover.swift` (which unsent pins other windows hide), `LiveWindows+Marks.swift`, `LiveWindowOverlay.swift`, `LiveInk+HandOff.swift` (a pin going from the screen's overlay to its window's) |
 | macOS's screenshot of one window passing over live ink's windows | `LiveScreenshotPick.swift` |
 | The pointer while inking: the Comment cursor over any app | `LiveInkCursor.swift`, `LiveInk+Cursor.swift`, `EditorView+Cursor.swift` (its drawing) |
+| Whether the person used a sent note's window during the turn, so its change may be theirs | `LiveNoteWindowUse.swift` (what counts), `LiveNoteWindowUseWatch.swift` (hears it) |
 | Whether a session's turn changed what the pins were on | `LiveChange.swift`, `LiveNoteCards.swift` (`look(again:)`, which compares the notes on one window), `LiveNoteCards+Before.swift` (`before`) |
 
 ## Checking a change

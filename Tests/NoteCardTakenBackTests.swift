@@ -81,12 +81,31 @@ final class NoteCardTakenBackTests: XCTestCase {
         return (id, try XCTUnwrap(noteCards.card(of: id)))
     }
 
-    private func givePins(to note: (request: String, shot: Screenshot)) {
+    private func sentPin() -> LiveInk.SentPin {
         let style = Settings.shared.data.ui.markStyle
         let mark = Mark(LivePin(number: 1, at: .point(CGPoint(x: 200, y: 200)), on: CGRect(x: 0, y: 0, width: 800, height: 600), markStyle: style),
                         markStyle: style)
-        let sent = LiveInk.SentPin(mark: mark, window: nil, origin: .zero, entry: LivePins.Entry(id: mark.id, number: 1, words: "Make this blue"), tint: nil)
-        XCTAssertFalse(trips.send(note.request, [sent], to: note.shot, canTakeBack: true))
+        return LiveInk.SentPin(mark: mark, window: nil, origin: .zero, entry: LivePins.Entry(id: mark.id, number: 1, words: "Make this blue"), tint: nil)
+    }
+
+    private func givePins(to note: (request: String, shot: Screenshot)) {
+        XCTAssertFalse(trips.send(note.request, [sentPin()], to: note.shot, canTakeBack: true))
+    }
+
+    private func letTheMainRunLoopWait() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+
+    private func assertTheFieldIsOnThePinAndEscClosesItThenTakesThePin(file: StaticString = #filePath, line: UInt = #line) throws {
+        let pin = try XCTUnwrap(liveInk.pins.unsent.first, file: file, line: line)
+        XCTAssertEqual(liveInk.pins.open, pin.id, file: file, line: line)
+        XCTAssertEqual(liveInk.note?.content.field.stringValue, "Make this blue", file: file, line: line)
+        liveInk.escape()
+        XCTAssertNil(liveInk.note, file: file, line: line)
+        XCTAssertEqual(liveInk.pins.unsent.map(\.words), ["Make this blue"], file: file, line: line)
+        letTheMainRunLoopWait()
+        XCTAssertNil(liveInk.note, "the field stays closed", file: file, line: line)
+        liveInk.escape()
+        XCTAssertEqual(liveInk.pins.unsent, [], file: file, line: line)
+        XCTAssertEqual(liveInk.marks.map(\.id), [], file: file, line: line)
     }
 
     private func drawing(of shot: Screenshot) -> Drawing? { drawings.saved(of: shot.key, style: Settings.shared.data.ui.textStyle)?.drawing }
@@ -123,6 +142,22 @@ final class NoteCardTakenBackTests: XCTestCase {
         let deleted = try sendNote(pins: [pin])
         givePins(to: deleted)
         try assertUndoBringsBack(deleted) { controller.timeline.trash([deleted.shot]) }
+    }
+
+    func testTheFieldOpensOnAPinWhoseSendIsTakenBackOnceItHasLanded() throws {
+        turnLiveInkOn()
+        let note = try sendNote(pins: [pin])
+        givePins(to: note)
+        _ = requests.unsend(file: note.shot.key)
+        letTheMainRunLoopWait()
+        try assertTheFieldIsOnThePinAndEscClosesItThenTakesThePin()
+
+        let flying = liveInk.putBack([sentPin()], held: true)
+        letTheMainRunLoopWait()
+        XCTAssertNil(liveInk.note)
+        liveInk.showPutBack(Set(flying.map(\.entry.id)))
+        letTheMainRunLoopWait()
+        try assertTheFieldIsOnThePinAndEscClosesItThenTakesThePin()
     }
 
     func testANoteStoppedBeforeItWasStoredLeavesNoFileWithLiveInkOn() throws {

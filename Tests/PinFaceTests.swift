@@ -20,23 +20,13 @@ final class PinFaceTests: XCTestCase {
         XCTAssertEqual(style.painting(person.maker, resolved: true).personColor, style.pin.resolvedColor)
     }
 
-    func testAPersonsPinAnAgentAnsweredWearsThatAgentsDotAndItsCardShowsTheLastMessageAndCountsTheReplies() {
+    func testAPersonsPinAnAgentAnsweredWearsThatAgentsDot() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let answered = pin([Pin.Comment(text: "Too narrow\nand too tall", at: now.addingTimeInterval(-60)),
                             Pin.Comment(text: "Widened", agent: true, agentName: "codex", at: now)])
         XCTAssertEqual(answered.answeringAgent, .agent("codex"))
-        let words = PinHoverCard.Words(answered)
-        XCTAssertEqual(words.writer, .agent("codex"))
-        XCTAssertEqual(words.message, "Widened")
-        XCTAssertEqual(words.replies, "1 reply")
-        let alone = PinHoverCard.Words(pin([Pin.Comment(text: "Too narrow\nand too tall")]))
-        XCTAssertEqual(alone.message, "Too narrow and too tall")
-        XCTAssertNil(alone.replies)
-        let both = PinHoverCard.Words(pin(answered.comments + [Pin.Comment(text: "Thanks", at: now)]))
-        XCTAssertEqual(both.writer, .person)
-        XCTAssertEqual(both.replies, "2 replies")
-        XCTAssertEqual(PinHoverCard.Words.writer(Pin.Comment(text: "Hm", agent: true, agentName: " gemini "), capitalized: true), "Gemini")
-        XCTAssertNil(PinHoverCard.Words.ago(Pin.Comment(text: "Old"), now: now))
+        XCTAssertEqual(PinByline.writer(Pin.Comment(text: "Hm", agent: true, agentName: " gemini "), capitalized: true), "Gemini")
+        XCTAssertNil(PinByline.ago(Pin.Comment(text: "Old"), now: now))
         XCTAssertNil(pin([Pin.Comment(text: "Mine", agent: true, agentName: "claude")]).answeringAgent)
     }
 }

@@ -58,7 +58,7 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 | `ready`, the copies not shown yet or the light still fading | `turnBack` | `ready` | `turnsBackOnceReady`: `turnBack` runs again once both are done |
 | `ready`, `out`, `landed`, `fading` | `turnBack` | `back` | `LiveInk.putBack`, held back on the windows |
 | any but `over` | `turnBack` that cannot fly: motion 0, screens that changed, a card out of sight, or from `ready` no pin in sight | `over` | `putBack`, shown at once |
-| `back` | the pins are home and their drawings on the windows were shown | `over` | the windows' pins show, then the copies go |
+| `back` | the pins are home and their drawings on the windows were shown | `over` | the windows' pins show, then the copies go; before the main run loop next waits, the field opens (`openFieldOnPutBack`) |
 | `back` | a window is out of sight | `fading`, then `over` | `showPutBack` |
 | `landed` | `release`, or landing once `released` | `over` | the panels close |
 

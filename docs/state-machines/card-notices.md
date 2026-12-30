@@ -20,7 +20,7 @@ Events (`post`): `copied`, `notCopied`, `notSaved`, `shown`, `unshown`, `sending
 | any | `shown` | `shown[file]` replaced with a new id | no hold: it goes with the card's shown state |
 | `shown[file]` is a `.shown` notice | `unshown` | that notice expired | — |
 | any other | `unshown` | — | — |
-| any | `replyFailed`, `finished`, `cutShort` | `shown[file]` replaced with a new id when no later send waits; else — | hold 1x, or 3x if it explains; — |
+| any | `replyFailed`, `finished`, `cutShort` | `shown[file]` replaced with a new id when no later send waits; else — | hold 1x, or 3x if it explains, and `finished` never brings up a card that is off the screen; — |
 | any | `sending` | `awaitingAnswer[file]` set, `awaitingPerson[file]` cleared; `shown` replaced; state `inGrace` if a grace is given | no hold |
 | a later send than `r` waits | `awaitingPerson(r)` | — | — (dropped) |
 | otherwise | `awaitingPerson(r)` | `awaitingPerson[file]` set; `shown` replaced | no hold; a card that was not seen comes up and leaves after 3x |

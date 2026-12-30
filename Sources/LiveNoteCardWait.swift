@@ -12,9 +12,9 @@ struct NoteCardWait: Equatable {
         case lookingAgain
         /// A result card answers the note. An answer that comes later goes on it.
         case resultCard(made: Date)
-        /// The window changed under the ink while it was in front, so the person saw it and no
+        /// The window changed under the ink while it was in front, or after the person used it, so they saw it and no
         /// result card was made. An answer that comes later goes on a fresh capture of the window.
-        case seenInFront(looked: Date)
+        case seenByPerson(looked: Date)
         /// The turn was cut short, and the note card said so. The person may set the session going again,
         /// and an answer that comes then goes on a fresh capture of the window.
         case cutShort(ended: Date)
@@ -46,6 +46,8 @@ struct NoteCardWait: Equatable {
         case noCard
         /// A result card would answer the note, but its window was the one in front.
         case windowInFront
+        /// Its window changed, but the person pressed, scrolled or typed in it since the note went, so the change may be theirs.
+        case personUsedWindow
     }
 
     enum Effect: Hashable {
@@ -62,15 +64,14 @@ struct NoteCardWait: Equatable {
         case replyIsTheResult
         /// No result card, since the window was in front when the turn ended.
         case windowInFront
+        /// No result card, since the person used the window during the turn.
+        case personUsedWindow
         /// The note card says the session waits on the person in its own app, until `clearAwaitingPerson`.
         case sayAwaitingPerson
         /// The session went on, or the wait ended, so the note card no longer says it waits on the person.
         case clearAwaitingPerson
-        /// The note card says the session is done, while its file is there.
+        /// The note card says the session is done, while it is on the screen. One that has left stays off.
         case sayDone
-        /// `sayDone` without bringing the card up if it is off screen. `NoteCardGroups` answers a note's
-        /// `.sayDone` as this when a newer note of its group says Done or a result card comes up.
-        case sayDoneQuietly
         /// The note card says how the session's turn was cut short. `quietly`: without bringing the card
         /// up, as `NoteCardGroups` answers it for all but the session's newest note that ended with it.
         case sayCutShort(CutShort, quietly: Bool)
@@ -118,7 +119,7 @@ struct NoteCardWait: Equatable {
         case .over: return true
         case .unwatched(let sent): return now.timeIntervalSince(sent) > TurnWatch.workingLimit
         case .resultCard(let made): return now.timeIntervalSince(made) > TurnWatch.turnLimit
-        case .seenInFront(let ended), .cutShort(let ended): return now.timeIntervalSince(ended) > TurnWatch.turnLimit
+        case .seenByPerson(let ended), .cutShort(let ended): return now.timeIntervalSince(ended) > TurnWatch.turnLimit
         case .unsent, .watching, .lookingAgain: return false
         }
     }
@@ -190,8 +191,11 @@ struct NoteCardWait: Equatable {
                 phase = .over
                 return [.sayDone]
             case .windowInFront:
-                phase = .seenInFront(looked: now)
+                phase = .seenByPerson(looked: now)
                 return [.windowInFront, .sayDone]
+            case .personUsedWindow:
+                phase = .seenByPerson(looked: now)
+                return [.personUsedWindow, .sayDone]
             }
 
         case (.resultCard, .cardFailed):
@@ -207,7 +211,7 @@ struct NoteCardWait: Equatable {
         case (_, .delivered(let failed, _)):
             delivered = true
             switch phase {
-            case .watching, .unwatched, .lookingAgain, .resultCard, .seenInFront, .cutShort: if failed { phase = .over }
+            case .watching, .unwatched, .lookingAgain, .resultCard, .seenByPerson, .cutShort: if failed { phase = .over }
             case .unsent, .over: break
             }
             return []
@@ -221,7 +225,7 @@ struct NoteCardWait: Equatable {
                 return [.drawReplyOnSentPicture]
             }
             return [.drawReplyOnResultCard]
-        case (.seenInFront(let ended), .answer), (.cutShort(let ended), .answer):
+        case (.seenByPerson(let ended), .answer), (.cutShort(let ended), .answer):
             guard now.timeIntervalSince(ended) <= TurnWatch.turnLimit else {
                 phase = .over
                 return [.drawReplyOnSentPicture]

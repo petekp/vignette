@@ -39,13 +39,11 @@ final class EditorPins {
     var within: CGRect?
     /// Whether the first picture's edges fade in too, as in a flight that began before its picture was decoded.
     var fadesFirstEdges = false
-    /// Called after each step of an edge's fade, once the editor's gel has drawn it.
-    var edgesStepped: (() -> Void)?
     /// The areas' outlines and handles, a surface of their own under the teardrops, so a rod running
     /// along a teardrop's edge passes under it rather than joining it.
     let areaGel: PinGel
     let gel: PinGel
-    var warmedAt: CFTimeInterval = -.infinity
+    private(set) lazy var warmth = PinWarmth { [weak self] in self?.drawUnseen() }
     /// Whether each marker is drawn once at its whole size and scaled about its tip, as in a flight that changes their size.
     var scalesMarkers = false {
         didSet { if scalesMarkers != oldValue { shown = nil } }
@@ -71,7 +69,7 @@ final class EditorPins {
     let edges = PinEdgeFades<TintedShape>()
     /// The areas' outlines and handles last shown, in the view's coordinates.
     private(set) var outlines: [PinGel.Shape] = []
-    private var shownTeardrops: [Pin.ID: (shape: PinTeardrop, tint: PinGel.Tint)] = [:]
+    private var teardropTints: [Pin.ID: PinGel.Tint] = [:]
     private let blooms = PinBlooms()
     /// The pins that give off more light and are higher, and those a hand moves.
     let raises = PinRises.toPointer(), holds = PinRises.inHand()
@@ -93,10 +91,7 @@ final class EditorPins {
         underRings.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
         areas.anchorPoint = .zero
         areas.sublayers = [areaGel, handleCores]
-        edges.onStep = { [weak self] in
-            self?.hasFaded = true
-            self?.stepped()
-        }
+        edges.onStep = { [weak self] in self?.stepped() }
         behind.onStep = { [weak self] in self?.stepped() }
         blooms.onStep = { [weak self] in self?.stepped() }
         for rises in [raises, holds] { rises.onStep = { [weak self] in self?.stepped() } }
@@ -136,11 +131,8 @@ final class EditorPins {
         shownIn = InkClock.shared.refreshes
     }
 
-    /// Makes one picture of those the pins' next steps draw into, so the first of a run makes none.
-    func makeSpare() { _ = areaGel.makeSpare() || gel.makeSpare() || light?.makeSpare() == true }
-
-    /// The refresh of live ink's clock in which `show` last drew, and whether an edge has faded since `edgesStepped`.
-    private var shownIn = -1, hasFaded = false
+    /// The refresh of live ink's clock in which `show` last drew.
+    private var shownIn = -1
 
     /// Draws a step of a bloom, a rise or a fade: all that step in one refresh together.
     func stepped() {
@@ -152,14 +144,9 @@ final class EditorPins {
     private func drawStepUnlessShown() {
         guard shownIn < InkClock.shared.refreshes - 1 else {
             InkClock.shared.afterTickers(self) { [weak self] in self?.drawStepUnlessShown() }
-            return tellFaded()
+            return
         }
         drawStep()
-    }
-
-    private func tellFaded() {
-        if hasFaded { edgesStepped?() }
-        hasFaded = false
     }
 
     /// Nothing else on screen moves with it, so it does not hold the clock off.
@@ -172,7 +159,6 @@ final class EditorPins {
         CATransaction.setDisableActions(true)
         draw(shown, moving: false)
         CATransaction.commit()
-        tellFaded()
     }
 
     private func draw(_ what: Shown, moving: Bool) {
@@ -254,15 +240,15 @@ final class EditorPins {
         var faces: PinLayer.Stack = []
         let kept = Set(teardrops.map(\.drop.id))
         drops = drops.filter { kept.contains($0.key) }
-        shownTeardrops = [:]
+        teardropTints = [:]
         func addTeardrops(inFront: Bool) {
             for (drop, teardrop, whole, size, height) in teardrops where what.placement.front.contains(drop.id) == inFront {
                 let tint = pinTint(drop.id, maker: drop.maker, resolved: drop.resolved, area: drop.area)
-                shownTeardrops[drop.id] = (teardrop, tint)
-                guard !what.covered.contains(drop.id), grown(drop.id) > 0 else { continue }
-                let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
+                teardropTints[drop.id] = tint
+                guard grown(drop.id) > 0 else { continue }
                 var body = PinGel.Shape.body(of: teardrop, tint: tint, height: height)
                 body.light = light(of: drop, in: what)
+                let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
                 shapes.append(body)
                 // Over its pin's light, which would colour it.
                 if let ring = ringShapes[drop.id] { shapes.append(ring) }
@@ -336,7 +322,6 @@ final class EditorPins {
         if scalesMarkers { scaleMarkers(faces, to: what.size) } else { hideUnderRings(rings, of: areaShapes) }
     }
 
-    /// Pin `id`'s teardrop as the editor last placed it, in the view's coordinates, and its gel's tint,
-    /// drawn or covered by its card.
-    func teardrop(of id: Pin.ID) -> (shape: PinTeardrop, tint: PinGel.Tint)? { shownTeardrops[id] }
+    /// The tint pin `id`'s teardrop was last drawn in.
+    func tint(of id: Pin.ID) -> PinGel.Tint? { teardropTints[id] }
 }

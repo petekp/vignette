@@ -17,7 +17,7 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
      the 0.3 s after the release.
   6. Take the unsent pins in sight off the screen (`discard-pins`), once the field is closed, while the
      chord is held, right after the release, or with the pointer on one of them. An answer's marks they
-     took come back. With the chord up, Esc passes over a pin that a failed ask gave back, or that the × gave back with no field opening, until the person opens
+     took come back. With the chord up, Esc passes over a pin that a failed ask gave back, or that the × or a Don't send gave back with no field opening, until the person opens
      it (`LivePins.givenBack`), even with the pointer still on its tip: the Esc is likely meant for their app.
   7. End the hold (`cancel-hold`), while the chord is held or a press outlives it. Listening stops and
      words heard for no pin go.
@@ -54,7 +54,7 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   macOS's inline predictions and maths completions are off in both fields (`LiveTextField`): AppKit shows them as marked
   text, as it does text being composed, so each would cost an extra Esc.
 
-  After a release that opens or keeps the field, steps 4, 5, 6 and 9 apply wherever the pointer is, to a
+  After a release that opens or keeps the field, and after a Don't send that puts pins back, steps 4, 5, 6 and 9 apply wherever the pointer is, to a
   field without the keys too (`LiveEscapeAfterRelease`), until a press off the marks, a switch to
   an app (not Vignette returning the keys), until an ask fails and gives its pins back, or until no field,
   unsent pin or ask from it is left. Otherwise steps
@@ -73,4 +73,4 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   field's and Reply's `cancelOperation:` reach `LiveInk.escape` only for a press the held key misses. Each
   press logs `[live-ink] esc <step>`.
   `[state] liveInk.escape` is the next step or null, `escapeHeld` whether the key is held, and
-  `escapeAfterRelease` whether Esc is live ink's after the release.
+  `escapeAfterRelease` whether Esc is live ink's after the release or a Don't send.
