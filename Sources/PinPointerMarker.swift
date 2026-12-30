@@ -12,6 +12,23 @@ enum PinPointerMarker {
         return CGFloat(size.map { min(max($0, 1), 4) } ?? 1)
     }
 
+    /// The picture's side, with the tip in its middle.
+    private static let picture: CGFloat = 24
+
+    /// It as the cursor shows it, its tip where the layer's position is.
+    static func layer(color: SRGB, scale: CGFloat) -> CALayer {
+        let layer = CALayer(), pixels = Int((picture * scale).rounded())
+        layer.bounds = CGRect(x: 0, y: 0, width: picture, height: picture)
+        layer.contentsScale = scale
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return layer }
+        ctx.concatenate(CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: 0, ty: CGFloat(pixels)))
+        draw(in: ctx, tip: CGPoint(x: picture / 2, y: picture / 2), color: color)
+        layer.contents = ctx.makeImage()
+        return layer
+    }
+
     /// Draws it with its tip at `tip`, in a context whose y runs down.
     static func draw(in ctx: CGContext, tip: CGPoint, color: SRGB) {
         let body = PinTeardrop(number: 0, agent: false, tip: tip, orientation: .upRight, side: side, style: MarkStyle.standard.pin).body

@@ -11,6 +11,9 @@ final class LivePinLayer {
     /// Inside the root, whose opacity is the marks' own: what a look fades.
     private let faded = CALayer()
     private let pins = EditorPins(clipped: false)
+    private var lift: PinLift?
+    /// The pointer's marker, over the pin's glass until that shows.
+    private var flat: CALayer?
     private var look = CommentPinLook()
     /// The brightness of the page a sample pin is on, which stands in for the screen behind it.
     private let page: (() -> LivePacket.Luminance?)?
@@ -51,20 +54,48 @@ final class LivePinLayer {
         }
         if new {
             pins.backdrop = screenBehind()
-            if let lift = PinLift.of(id) { follow(lift) }
+            if let lift = PinLift.of(id) { follow(lift, color: markStyle.pin.personColor) }
         }
         let outlined = pin.area == nil ? [] : [Pin(id: id, number: pin.number, place: pin.place, comments: [])]
         shown = EditorPins.Shown(placement: pin.placement(id: id, markStyle.pin), outlined: outlined, selected: [], handles: [],
                                  markStyle: markStyle, transform: .identity, size: size, out: out?.value ?? 0)
         if let shown { pins.show(shown) }
+        placeFlat()
         if isRenumbered { pins.fadeFace(of: id, over: Self.renumberFade * Settings.shared.fadeScale) }
         faded.opacity = Float(self.look.opacity)
     }
 
-    private func follow(_ lift: PinLift) {
+    private func follow(_ lift: PinLift, color: SRGB) {
         pins.bloomsNumbered = false
         pins.lift = lift
-        lift.watch(self) { [weak self] in self?.pins.stepped() }
+        self.lift = lift
+        if lift.flat > 0 {
+            let flat = PinPointerMarker.layer(color: color, scale: scale * lift.from / PinPointerMarker.side)
+            faded.addSublayer(flat)
+            self.flat = flat
+        }
+        lift.watch(self) { [weak self] in
+            self?.placeFlat()
+            self?.pins.stepped()
+        }
+    }
+
+    private func placeFlat() {
+        guard let lift, let pin else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        pins.layer.opacity = Float(lift.glass)
+        guard let flat else { return }
+        guard lift.flat > 0 else {
+            flat.removeFromSuperlayer()
+            self.flat = nil
+            return
+        }
+        let grown = lift.size * lift.whole / PinPointerMarker.side
+        flat.position = pin.tip.moved(by: lift.offset)
+        flat.setAffineTransform(CGAffineTransform(rotationAngle: lift.turned).scaledBy(x: grown, y: grown))
+        flat.opacity = Float(lift.flat)
     }
 
     /// Runs the thinking light in the teardrop, or puts it out, over `fade` seconds.

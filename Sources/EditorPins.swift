@@ -260,6 +260,7 @@ final class EditorPins {
                 face.show(whole, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
                           pointScale: 1, markStyle: what.markStyle)
                 (face.growth, face.shift) = (size, shift)
+                if let lift, face.fade == nil { face.showNumber(lift.number) }
                 drops[drop.id] = face
                 faces.append((face, ringShapes[drop.id] ?? body))
             }

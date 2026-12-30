@@ -27,7 +27,9 @@ final class PinLift {
 
     let id: Pin.ID
     /// The marker's side at the start and in its place, pt.
-    private let from: CGFloat, whole: CGFloat
+    let from: CGFloat, whole: CGFloat
+    /// Whether it begins as the pointer's marker, which is flat and has no number.
+    let isOffPointer: Bool
     /// How far it has grown, 0 to 1.
     private var way = Spring(value: 0, target: 0)
     /// From its place to where it is drawn.
@@ -67,6 +69,7 @@ final class PinLift {
         self.from = from
         self.whole = max(whole, 1)
         self.isPointerBare = isPointerBare
+        isOffPointer = !isPointerBare
         self.facing = facing
         turn = facing.map { Spring(value: $0.angle, target: $0.angle) } ?? Spring(value: 0, target: 0)
         x = Spring(value: offset.dx, target: offset.dx)
@@ -83,7 +86,18 @@ final class PinLift {
     var size: CGFloat { way.value == 1 ? 1 : (from + (whole - from) * way.value) / whole }
     /// The share of its width the area's outline has.
     var outline: CGFloat { min(max(way.value, 0), 1) }
+    /// How strongly the pointer's flat marker shows over the glass one, which is clear at first so that its light comes on slowly.
+    var flat: CGFloat { isOffPointer ? 1 - shown(from: 0.08, to: 0.33) : 0 }
+    var glass: CGFloat { isOffPointer ? max(shown(from: 0, to: 0.17), Self.allButClear) : 1 }
+    var number: CGFloat { isOffPointer ? shown(from: 0.33, to: 0.67) : 1 }
+    /// Too faint to change a pixel, and yet drawn, so the glass is ready.
+    private static let allButClear: CGFloat = 0.001
+
+    private func shown(from: CGFloat, to: CGFloat) -> CGFloat { min(max((way.value - from) / (to - from), 0), 1) }
+
     var offset: CGVector { CGVector(dx: x.value, dy: y.value) }
+    /// How far it is turned from the way the pointer's marker lies, in radians, clockwise.
+    var turned: CGFloat { turn.value - PinTeardrop.Orientation.upRight.angle }
     /// From its tip toward the middle of its body, 1 long.
     var direction: CGVector { CGVector(dx: cos(turn.value), dy: sin(turn.value)) }
     var isInPlace: Bool { way.value == 1 && way.isSettled && x.isSettled && y.isSettled && turn.isSettled }
