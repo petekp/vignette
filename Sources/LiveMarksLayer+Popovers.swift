@@ -13,15 +13,15 @@ extension LiveMarksLayer {
     /// Holds an open comment or a reply.
     var holdsPopover: Bool { note != nil || !popovers.isEmpty }
 
-    /// Fades out the replies and the note that one of `frames` lies over, in global top-left points, and brings them back
-    /// (`HangingPopover.hide`). With `keepingHidden`, one that is out stays out.
-    func hidePopovers(under frames: [CGRect], keepingHidden: Bool, now: CFTimeInterval) {
-        for popover in popovers.values { popover.hide(under: frames, keepingHidden: keepingHidden, now: now) }
-        note?.panel.hide(under: frames, keepingHidden: keepingHidden, now: now)
+    /// Takes the replies and the note that one of the windows `over` theirs lies over out of sight, and brings them back
+    /// (`HangingPopover.hide`).
+    func hidePopovers(under over: HangingPopover.Over, now: CFTimeInterval) {
+        for popover in popovers.values { popover.hide(under: over, now: now) }
+        note?.panel.hide(under: over, now: now)
     }
 
     /// A key went to the app at `now`, which may open its list again.
-    func keepPopoversHidden(from now: CFTimeInterval) { hidePopovers(under: [], keepingHidden: true, now: now) }
+    func keepPopoversHidden(from now: CFTimeInterval) { hidePopovers(under: HangingPopover.Over(isUnsure: true), now: now) }
 
     /// The teardrop of every pin drawn here but `anchor`, and the area `anchor` marks, which a popover beside it
     /// keeps clear of, in global top-left points.

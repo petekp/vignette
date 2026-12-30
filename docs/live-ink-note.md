@@ -98,8 +98,9 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   when its own has no room, or when its arrow comes within 28 pt of its corner, where macOS draws the arrow bent.
   It goes back once its first side has 24 pt to spare, so it does not go back and forth. When the pin is off
   every screen, it goes along with its window.
-  The comment and a reply fade out whole while a sheet, list, popover or menu of the window's app lies over any part of them, since
-  macOS draws their glass and their shadow, and a cut would show in both (`HangingPopover.hide`). A comment in use stays:
+  The comment and a reply go out of sight whole while a sheet, list, popover or menu of the window's app lies over any part of them, since
+  macOS draws their glass and their shadow, and a cut would show in both (`HangingPopover.hide`). They fade out, but go at once where that window came in front of
+  them, as fading would show them over it first. A comment in use stays:
   one that has the keys, has its menu open or takes down what the person says, and a reply while the person types in the
   field under it. Each comes back, with its words and caret, 0.5 s after that window has gone and after the last key in that app, so a
   list of suggestions that closes between two letters does not bring it back. A scene with no screen keeps the note inside its room, and there AppKit would not

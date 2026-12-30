@@ -122,20 +122,29 @@ final class HangingPopover {
         return back
     }
 
-    /// Fades it out whole while one of `frames`, in global top-left points, lies over it, unless it is `inUse`. It comes
-    /// back `returnWait` after the last of them went, or at once when in use. With `keepingHidden`, that wait starts again.
-    /// Answers whether that changed.
+    /// The windows its mark's app has over its own.
+    struct Over {
+        /// In global top-left points.
+        var frames: [CGRect] = []
+        /// Another may lie there or open again, so what is out of sight stays so, and the wait to come back starts again.
+        var isUnsure = false
+        /// They hid it already, as they were in front of it, so it goes at once instead of fading over them.
+        var wasInFront = false
+    }
+
+    /// Takes it out of sight whole while one of the windows `over` its mark's lies over it, unless it is `inUse`. It comes
+    /// back `returnWait` after the last of them went, or at once when in use. Answers whether that changed.
     @discardableResult
-    func hide(under frames: [CGRect], inUse: Bool, keepingHidden: Bool, now: CFTimeInterval) -> Bool {
+    func hide(under over: Over, inUse: Bool, now: CFTimeInterval) -> Bool {
         guard !stopped, popover.isShown else { return false }
-        if !inUse, let body = shownBody, frames.contains(where: body.intersects) {
+        if !inUse, let body = shownBody, over.frames.contains(where: body.intersects) {
             let wasHidden = isHidden
             hiddenAt = now
             guard !wasHidden else { return false }
-            fadeWindow(to: 0, over: Self.fadeOut * Settings.shared.fadeScale)
+            fadeWindow(to: 0, over: over.wasInFront ? 0 : Self.fadeOut * Settings.shared.fadeScale)
         } else if let since = hiddenAt {
-            if keepingHidden, !inUse { hiddenAt = now }
-            guard inUse || (!keepingHidden && now - since >= Self.returnWait) else { return false }
+            if over.isUnsure, !inUse { hiddenAt = now }
+            guard inUse || (!over.isUnsure && now - since >= Self.returnWait) else { return false }
             hiddenAt = nil
             fadeWindow(to: alpha, over: Self.fadeIn * Settings.shared.fadeScale)
         } else {

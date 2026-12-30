@@ -26,9 +26,9 @@ extension LiveNotePopover {
 
     /// Out of sight while a window of its pin's app lies over it (`HangingPopover.hide`), unless the person is using it:
     /// it has the keys, its menu is open, or it takes down what they say.
-    func hide(under frames: [CGRect], keepingHidden: Bool, now: CFTimeInterval) {
+    func hide(under over: HangingPopover.Over, now: CFTimeInterval) {
         guard !closing else { return }
-        hanging.hide(under: frames, inUse: hasKeys || menuOpen || voice != nil, keepingHidden: keepingHidden, now: now)
+        hanging.hide(under: over, inUse: hasKeys || menuOpen || voice != nil, now: now)
     }
 
     /// Where a note of `size` hangs by the pointer at `pointer`, on `screen`'s visible frame, all in

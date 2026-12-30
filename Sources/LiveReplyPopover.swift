@@ -187,10 +187,10 @@ final class ReplyPopover {
 
     /// Out of sight while a window of its mark's app lies over it (`HangingPopover.hide`), unless the person types in
     /// the field under it.
-    func hide(under frames: [CGRect], keepingHidden: Bool, now: CFTimeInterval) {
+    func hide(under over: HangingPopover.Over, now: CFTimeInterval) {
         guard !closing else { return }
         let inUse = window?.childWindows?.contains(where: \.isKeyWindow) == true
-        guard hanging.hide(under: frames, inUse: inUse, keepingHidden: keepingHidden, now: now) else { return }
+        guard hanging.hide(under: over, inUse: inUse, now: now) else { return }
         NotificationCenter.default.post(name: .liveReplyChanged, object: nil)
     }
 

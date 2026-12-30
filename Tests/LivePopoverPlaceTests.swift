@@ -54,23 +54,23 @@ final class LivePopoverPlaceTests: XCTestCase {
         defer { popover.stop(); popover.popover.close(); window.close() }
         let at = CGRect(x: 140, y: 90, width: 20, height: 20)
         popover.hang(from: window.contentView ?? NSView(), at: at, place: PopoverPlace(at: at, edge: .right, body: .zero, foot: .zero), animated: false)
-        let sheet = [CGRect(x: -5000, y: -5000, width: 10_000, height: 10_000)]
+        let sheet = HangingPopover.Over(frames: [CGRect(x: -5000, y: -5000, width: 10_000, height: 10_000)])
 
-        popover.hide(under: sheet, inUse: true, keepingHidden: false, now: 10)
+        popover.hide(under: sheet, inUse: true, now: 10)
         XCTAssertFalse(popover.isHidden)
-        popover.hide(under: sheet, inUse: false, keepingHidden: false, now: 10)
+        popover.hide(under: sheet, inUse: false, now: 10)
         XCTAssertTrue(popover.isHidden)
         XCTAssertEqual(popover.window?.ignoresMouseEvents, true)
-        popover.hide(under: [], inUse: false, keepingHidden: false, now: 10.4)
+        popover.hide(under: HangingPopover.Over(), inUse: false, now: 10.4)
         XCTAssertTrue(popover.isHidden)
-        popover.hide(under: [], inUse: false, keepingHidden: true, now: 10.4)
-        popover.hide(under: [], inUse: false, keepingHidden: false, now: 10.8)
+        popover.hide(under: HangingPopover.Over(isUnsure: true), inUse: false, now: 10.4)
+        popover.hide(under: HangingPopover.Over(), inUse: false, now: 10.8)
         XCTAssertTrue(popover.isHidden, "a key in the app starts the wait again")
-        popover.hide(under: [], inUse: false, keepingHidden: false, now: 10.9)
+        popover.hide(under: HangingPopover.Over(), inUse: false, now: 10.9)
         XCTAssertFalse(popover.isHidden)
         XCTAssertEqual(popover.window?.ignoresMouseEvents, false)
-        popover.hide(under: sheet, inUse: false, keepingHidden: false, now: 11)
-        popover.hide(under: sheet, inUse: true, keepingHidden: false, now: 11.1)
+        popover.hide(under: sheet, inUse: false, now: 11)
+        popover.hide(under: sheet, inUse: true, now: 11.1)
         XCTAssertFalse(popover.isHidden)
     }
 }

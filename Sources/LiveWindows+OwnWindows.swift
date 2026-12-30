@@ -5,7 +5,7 @@ import AppKit
 extension LiveWindows {
     /// Gives way to the sheets, lists and other windows `window`'s app has over it. macOS keeps a sheet, a child window and a
     /// popover in one order with their window, so the overlay lies over all of them or behind them all. So
-    /// the marks are cut out where one lies, and an open comment or a reply that one touches fades out. A menu
+    /// the marks are cut out where one lies, and an open comment or a reply that one touches goes out of sight. A menu
     /// is over the overlay by itself, and only hides those two. `above` are the windows over `window`, front to back.
     func giveWay(_ window: Tracked, above: [CGWindowID], now: CFTimeInterval) {
         guard window.host == nil else { return }
@@ -26,6 +26,9 @@ extension LiveWindows {
         // Lifted, the overlay is over the app's other windows too, which are not known from its sheets then.
         let isSettled = window.lift == nil || window.lift?.cause == .clear
         let menus = frames(at: NSWindow.Level.popUpMenu.rawValue, among: above)
-        marks.hidePopovers(under: menus + (window.lift == nil ? opened : []), keepingHidden: !isSettled, now: now)
+        // The app put its window over the overlay along with the sheet. The two come back over it faded out already.
+        let isBehind = window.lift == nil && mine == nil
+        let over = HangingPopover.Over(frames: menus + (window.lift == nil ? opened : []), isUnsure: !isSettled, wasInFront: isBehind)
+        marks.hidePopovers(under: over, now: now)
     }
 }
