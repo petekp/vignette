@@ -71,6 +71,15 @@ final class PinLiftTests: XCTestCase {
         XCTAssertEqual(lift.direction.dy, 0.7071, accuracy: 0.001)
     }
 
+    func testAMarkerThatWasInPlaceBeforeTheButtonCameUpIsOverAtOnce() {
+        let lift = offPointer()
+        lift.grow()
+        step(lift, frames: 240)
+        XCTAssertNotNil(PinLift.of(id))
+        lift.letGo()
+        XCTAssertNil(PinLift.of(id))
+    }
+
     func testHalfATurnAtTheScreensEdgeGoesOverTheBox() {
         for (first, last, start) in [(PinTeardrop.Orientation.upRight, PinTeardrop.Orientation.downLeft, CGPoint(x: 100, y: 120)),
                                      (.downRight, .upLeft, CGPoint(x: 300, y: 120)), (.upRight, .downLeft, CGPoint(x: 300, y: 280))] {

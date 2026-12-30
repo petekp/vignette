@@ -146,7 +146,7 @@ final class PinLift {
     /// The button is up: the marker goes on to its place, and then this is over.
     func letGo() {
         isHeld = false
-        grow()
+        if isInPlace { end() } else { grow() }
     }
 
     /// The pointer shows its cross alone from now on.
