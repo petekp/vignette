@@ -10,8 +10,6 @@ extension EditorPins {
         let handles: [EditorCore.PinCorners]
         let markStyle: MarkStyle
         let transform: CGAffineTransform
-        /// The pins whose hover card covers their teardrop and draws it itself, which the editor leaves out.
-        var covered: Set<Pin.ID> = []
         /// The teardrop a box just drawn offers to become a comment with.
         var offer: EditorCore.CommentOffer?
         /// The share of its size each pin has, out of its tip, and of its width its outline has, on top of a bloom's.
@@ -45,11 +43,23 @@ extension EditorPins {
         }
     }
 
+    /// Makes one picture of those the pins' next steps draw into, so the first of a run makes none.
+    func makeSpare() { _ = areaGel.makeSpare() || gel.makeSpare() || light?.makeSpare() == true }
+
+    /// Draws the glass once without showing it or waiting (`PinWarmth`).
+    func drawUnseen() {
+        let gels = [areaGel, gel].filter(\.hasShapes)
+        guard !gels.isEmpty, let commands = InkGel.metal?.queue.makeCommandBuffer() else { return }
+        gels.forEach { $0.warm(into: commands) }
+        commands.commit()
+    }
+
     /// Lets the glass and what it bends go, until the next `show`.
     func clear() {
         behind.show(nil, pixels: .zero)
         for gel in [areaGel, gel] { gel.show([], moving: false) }
         shown = nil
+        warmth.isOnPin = false
     }
 
     /// Fades what pin `id`'s teardrop wears from how it looks now to how this turn leaves it.

@@ -8,7 +8,7 @@ Owner: `LiveNoteCards.swift`. Tests: none (the pure parts are tested under `Note
 
 Glue between `ScreenshotRequests` and `NoteCardGroups`. After a person sends a live-ink note to a session, it watches the session's turn, then draws the result: a look at the window again, a result card, "Done", or the session's own reply.
 
-**States**: `notes[request]` (`Note`: shot, destination, title, window, ink, `before`, `resultCard`), `waits` (`NoteCardGroups`), `timer` (0.5 s; started on `.watchTurn`, stops itself when nothing is watched), `readingTurns` (one read in flight), `hold` (`EventHold<Input>`).
+**States**: `notes[request]` (`Note`: shot, destination, title, window, ink, `before`, `resultCard`), `waits` (`NoteCardGroups`), `timer` (0.5 s; started on `.watchTurn`, stops itself when nothing is watched), `readingTurns` (one read in flight), `hold` (`EventHold<Input>`), `windowUse` (`LiveNoteWindowUseWatch`, which follows the notes that have a `before`). A note on Herdr's window has no `before` (`LiveNoteCards.before`).
 
 **Events**: `Input`: `.event(NoteCardGroups.Input)`, `.looked(...)`, `.answer(record, answer, done)`. Callbacks from `ScreenshotRequests` (wired at `AppDelegate.swift`): `released` (only for a send that had a grace), `cancelled` (Don't send, or the request cleared while held), `delivered` (once the client answered), `presentLive` (a reply with a `LiveAnswer`; replies import one at a time and `done` must be called once or the import queue stalls).
 
@@ -35,7 +35,7 @@ Owner: `LiveNoteCardWait.swift`, with `Phase`. Tests: `NoteCardWaitTests.testAny
 
 The wait of one sent note. It decides when the note's turn is over and what to draw.
 
-**States**: `Phase`: `unsent` (initial, never stored), `watching(TurnWatch)`, `unwatched(sent)`, `lookingAgain`, `resultCard(made)`, `seenInFront(looked)`, `cutShort(ended)`, `over`. Flags `delivered`, `isQueued` (the session holds the note, and its turn has not been seen to start), and `awaitingPerson` (the card says the session waits on the person).
+**States**: `Phase`: `unsent` (initial, never stored), `watching(TurnWatch)`, `unwatched(sent)`, `lookingAgain`, `resultCard(made)`, `seenByPerson(looked)`, `cutShort(ended)`, `over`. Flags `delivered`, `isQueued` (the session holds the note, and its turn has not been seen to start), and `awaitingPerson` (the card says the session waits on the person).
 
 **Events**: `sent`, `delivered(failed, queued)`, `turn(turn, replied)`, `lookedAgain(outcome)`, `cardFailed`, `answer`.
 
@@ -58,20 +58,21 @@ The wait of one sent note. It decides when the note's turn is over and what to d
 | `lookingAgain` | `lookedAgain` replied | `over` | reply |
 | `lookingAgain` | `lookedAgain` `cardMade` | `resultCard` | — |
 | `lookingAgain` | `lookedAgain` `noCard` | `over` | `sayDone` |
-| `lookingAgain` | `lookedAgain` `windowInFront` | `seenInFront` | `windowInFront`, `sayDone` |
+| `lookingAgain` | `lookedAgain` `windowInFront` | `seenByPerson` | `windowInFront`, `sayDone` |
+| `lookingAgain` | `lookedAgain` `personUsedWindow` | `seenByPerson` | `personUsedWindow`, `sayDone` |
 | `resultCard` | `cardFailed` | `over` | `sayDone` |
-| `watching`, `unwatched`, `lookingAgain`, `resultCard`, `seenInFront`, `cutShort` | `delivered(failed: true)` | `over` | none (silent) |
+| `watching`, `unwatched`, `lookingAgain`, `resultCard`, `seenByPerson`, `cutShort` | `delivered(failed: true)` | `over` | none (silent) |
 | any | `delivered` | `delivered = true` | — |
 | `watching`, with window | `answer` | `watching` | `drawReplyOnFreshCapture` |
 | `watching` without window, `lookingAgain`, `over` | `answer` | unchanged | `drawReplyOnSentPicture` |
 | `resultCard`, within 30 min | `answer` | `resultCard` | `drawReplyOnResultCard` |
 | `resultCard`, later | `answer` | `over` | `drawReplyOnSentPicture` |
-| `seenInFront` or `cutShort`, within 30 min | `answer` | unchanged | fresh capture if there is a window, else sent picture |
-| `seenInFront` or `cutShort`, later | `answer` | `over` | `drawReplyOnSentPicture` |
+| `seenByPerson` or `cutShort`, within 30 min | `answer` | unchanged | fresh capture if there is a window, else sent picture |
+| `seenByPerson` or `cutShort`, later | `answer` | `over` | `drawReplyOnSentPicture` |
 | `unwatched`, within 3 min | `answer` | `unwatched` | fresh capture if there is a window, else sent picture |
 | `unwatched`, later | `answer` | `over` | `drawReplyOnSentPicture` |
 
-`isFinished(at:)` needs `delivered`. `over` is finished at once, `unwatched` after 3 min, `resultCard`, `seenInFront` and `cutShort` after 30 min. `lookingAgain` is never finished.
+`isFinished(at:)` needs `delivered`. `over` is finished at once, `unwatched` after 3 min, `resultCard`, `seenByPerson` and `cutShort` after 30 min. `lookingAgain` is never finished.
 
 **Invariants**
 
@@ -80,6 +81,26 @@ The wait of one sent note. It decides when the note's turn is over and what to d
 - One look and one card per turn end; notes sent minutes apart end together; a reply is its own result. Checked by: `NoteCardGroupsTests` and `NoteCardGroupsEndingTests`.
 - `drawReplyOnResultCard` only after a card exists. Checked by: the random test, which asserts `madeCard` equals phase `resultCard`. That is weaker than the need (the card file exists).
 - The card says the session waits on the person only while the note is watched, and stops saying it before anything else the wait says. Checked by: `testTheCardStopsSayingTheSessionWaitsWhenTheWatchEnds`.
+
+### LiveNoteWindowUse (implicit)
+
+Owner: `LiveNoteWindowUse.swift`, fed by `LiveNoteWindowUseWatch.swift`. Tests: `LiveNoteWindowUseTests`.
+
+Which waiting notes' windows the person has pressed, scrolled or typed in since each note went.
+
+**States**: `windows[request]`, `kinds[request]` (the first use, kept until the note is let go), `stay` (the front window, since when, the last key count, and when a press that counts was seen), `panelsBefore`.
+
+**Transitions**
+
+| State | Event | Next state | Effects |
+|---|---|---|---|
+| any | `follow` with a new note | `stay` and `panelsBefore` cleared | the watch listens |
+| any | `follow` without a note | its `kinds` entry goes | the watch stops when every note left is used |
+| not used | `used` on its window (a press or a scroll) | used | — |
+| any | `look` with the keys in Vignette, a modifier held or a new panel over the window | `stay` cleared | — |
+| any | `look` at another window, or more than 1.5 s after the last | `stay` starts again | — |
+| `stay` for 1.05 s | `look` with a higher key count | `typedAt` set | — |
+| `typedAt` for 1.05 s | `look` | used, by typing | — |
 
 ### TurnWatch (implicit)
 
@@ -111,7 +132,7 @@ Holds the waits of all sent notes and decides which note makes the result card w
 
 **States**: `held[request]` (in its grace, not yet a wait), `entries[request]` (a `NoteCardWait` plus session, window and sequence).
 
-**Events** (`Input`): `sent`, `held`, `released`, `cancelled`, `delivered`, `turns`, `looked`, `cardFailed`, `answer`. Each but `held` and `cancelled` is routed to the entry's `NoteCardWait`. `looked` resolves one maker (the first changed, unreplied, compared member), one `makeResultCard`, or none when the look found the window in front (`inFront`: every member the card would have answered gets `windowInFront`). Every `sayDone` is quiet but the newest's, and that one too when a card is made (`sayingDoneOnce`). Every `sayCutShort` is quiet but the one of each session's newest note (`sayingCutShortOnce`). Finished entries are pruned at the end of every `handle`.
+**Events** (`Input`): `sent`, `held`, `released`, `cancelled`, `delivered`, `turns`, `looked`, `cardFailed`, `answer`. Each but `held` and `cancelled` is routed to the entry's `NoteCardWait`. `looked` resolves one maker (the first changed, unreplied, compared member whose window the person has not used since it went) and one `makeResultCard`. There is none when the look found the window in front (`inFront`: every member the card would have answered gets `windowInFront`), or when the person used the window since every changed member went (`used`: those members get `personUsedWindow`, and the rest `noCard`). `sayDone` never brings a card back onto the screen. Every `sayCutShort` is quiet but the one of each session's newest note (`sayingCutShortOnce`). Finished entries are pruned at the end of every `handle`.
 
 **Invariants**
 

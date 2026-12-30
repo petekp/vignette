@@ -33,8 +33,10 @@ struct NoteCardGroups: Equatable {
         /// A group's look answered: `changed`, the members whose own region changed (empty when the
         /// window could not be compared); `replied`, the members the session has replied to by now;
         /// `uncompared`, the members whose region could not be compared, as when their window changed size;
-        /// `inFront`, the window was the frontmost app's frontmost window, so the person sees it.
-        case looked([String], changed: Set<String>, replied: Set<String>, uncompared: Set<String> = [], inFront: Bool = false)
+        /// `inFront`, the window was the frontmost app's frontmost window, so the person sees it; `used`, the members
+        /// whose window the person used since they went (`LiveNoteWindowUse`), so its change may be the person's own.
+        case looked([String], changed: Set<String>, replied: Set<String>, uncompared: Set<String> = [], inFront: Bool = false,
+                    used: Set<String> = [])
         /// The result card for these requests could not be written.
         case cardFailed([String])
         case answer(String)
@@ -42,8 +44,7 @@ struct NoteCardGroups: Equatable {
 
     enum Action: Equatable {
         case watchTurn
-        /// One note's effect. `NoteCardGroups` answers a note's `.watchTurn` and `.lookAgain` as `.watchTurn` and `.look`,
-        /// and its `.sayDone` as `.sayDoneQuietly` unless it is the newest of the notes ended together without a result card.
+        /// One note's effect. `NoteCardGroups` answers a note's `.watchTurn` and `.lookAgain` as `.watchTurn` and `.look`.
         /// Its `.sayCutShort` is quiet unless it is the newest of the session's notes whose turn ended with it.
         case note(String, NoteCardWait.Effect)
         /// Capture the window once and compare each request's region, in send order.
@@ -125,45 +126,39 @@ struct NoteCardGroups: Equatable {
             actions = sayingCutShortOnce(actions)
             actions += windows.compactMap { looks[$0].map(Action.look) }
 
-        case .looked(let requests, let changed, let replied, let uncompared, let inFront):
+        case .looked(let requests, let changed, let replied, let uncompared, let inFront, let used):
             let looking = requests.compactMap { id in entries[id].flatMap { $0.wait.isLookingAgain ? (id, $0.sequence) : nil } }
             let live = looking.sorted { $0.1 < $1.1 }.map(\.0)
             // A reply is its note's own result, and a region that could not be compared says nothing
             // about the card, so neither makes the card nor is answered by it.
             let members = live.filter { !replied.contains($0) && !uncompared.contains($0) }
-            let changedMember = members.first { changed.contains($0) }
+            let changedMembers = members.filter(changed.contains)
             // The person sees a window in front change, so a picture of it would tell them nothing.
-            let maker = inFront ? nil : changedMember
-            let answered: NoteCardWait.LookOutcome = inFront ? .windowInFront : .cardMade
+            let maker = inFront ? nil : changedMembers.first { !used.contains($0) }
             var done: [Action] = []
             for id in live {
-                let outcome: NoteCardWait.LookOutcome = replied.contains(id) ? .replied : (changedMember != nil && members.contains(id) ? answered : .noCard)
+                let outcome: NoteCardWait.LookOutcome
+                if replied.contains(id) { outcome = .replied }
+                else if changedMembers.isEmpty || !members.contains(id) { outcome = .noCard }
+                else if inFront { outcome = .windowInFront }
+                else if maker != nil { outcome = .cardMade }
+                else { outcome = changedMembers.contains(id) ? .personUsedWindow : .noCard }
                 done += step(id, .lookedAgain(outcome), at: now)
             }
             if let maker { actions.append(.makeResultCard(for: [maker] + members.filter { $0 != maker })) }
-            actions += Self.sayingDoneOnce(done, quietlyAll: maker != nil)
+            actions += done
 
         case .cardFailed(let requests):
             let sequenced = requests.compactMap { id in entries[id].map { (id, $0.sequence) } }
             for (id, _) in sequenced.sorted(by: { $0.1 < $1.1 }) { actions += step(id, .cardFailed, at: now) }
-            actions = Self.sayingDoneOnce(actions, quietlyAll: false)
         }
         // A wait can end by its time limits, with no input of its own, so every input lets the finished ones go.
         entries = entries.filter { !$0.value.wait.isFinished(at: now) }
         return actions
     }
 
-    /// Only the newest note, the last in `actions`, says Done aloud: a loud Done brings a card that is
-    /// off screen back as a lone thumbnail, and one per note is the flood the grouping removes.
-    private static func sayingDoneOnce(_ actions: [Action], quietlyAll: Bool) -> [Action] {
-        let newest = actions.lastIndex { if case .note(_, .sayDone) = $0 { return true } else { return false } }
-        return actions.enumerated().map { index, action in
-            guard case .note(let id, .sayDone) = action, quietlyAll || index != newest else { return action }
-            return .note(id, .sayDoneQuietly)
-        }
-    }
-
-    /// Only a session's newest note says aloud that the turn was cut short, as only one says Done.
+    /// Only a session's newest note says aloud that the turn was cut short: each one aloud brings back a card that is
+    /// off screen.
     private func sayingCutShortOnce(_ actions: [Action]) -> [Action] {
         var newest: [String: Int] = [:]
         for (index, action) in actions.enumerated() {

@@ -38,7 +38,7 @@ final class ScreenshotRequests {
     private var publicationReady = false
     /// Cancellation takes effect in memory even when its record cannot yet be written.
     private var pendingCleanupWrites: Set<String> = []
-    private var clearedFolders: ClearedRequestFolders
+    private let clearedFolders: ClearedRequestFolders
     private(set) var sendGrace = SendGrace()
     /// The requests not handed over yet whose session's turn a note will read (`send`'s `watchingTurn`).
     private var watchedTurns: Set<String> = []
@@ -136,7 +136,7 @@ final class ScreenshotRequests {
         publicationReady = true
         let byRequest = Dictionary(grouping: replies.values, by: \.requestID)
         for record in requests.values where record.status == .cleared {
-            cleanup(record.id, replies: byRequest[record.id] ?? [], inventory: inventory)
+            cancelUnpublished(byRequest[record.id] ?? [], to: record.id, inventory: inventory)
         }
         for (id, reply) in replies where reply.stage == .published && !reply.deleted && !inventory.names.contains(reply.publishedName) {
             guard publishedAt[id, default: 0] <= inventory.observedAt, let url = reply.publishedURL,
@@ -144,6 +144,8 @@ final class ScreenshotRequests {
             fileRemoved(shot(at: url))
         }
         prune(now: now, inventory: inventory)
+        // After `prune`, so the sweep looks at no folder that prune is removing.
+        clearedFolders.sweepPayloads(of: requests.values.filter { $0.status == .cleared }.map(\.id))
         importNext()
     }
 
@@ -684,9 +686,15 @@ final class ScreenshotRequests {
         return true
     }
 
-    private func cleanup(_ id: String, replies own: [Reply]? = nil, inventory: ScreenshotWatcher.Inventory? = nil) {
+    private func cleanup(_ id: String) {
         guard requests[id]?.status == .cleared else { return }
-        for reply in own ?? Array(replies.values) where reply.requestID == id && !reply.isPresented {
+        cancelUnpublished(replies.values.filter { $0.requestID == id }, to: id)
+        clearedFolders.removePayloads(of: id)
+    }
+
+    /// Cancels the replies among `own`, a cleared request's, that the person does not have, and removes their reserved files.
+    private func cancelUnpublished(_ own: [Reply], to id: String, inventory: ScreenshotWatcher.Inventory? = nil) {
+        for reply in own where !reply.isPresented {
             if reply.stage == .cancelled, reply.errorCode == "request-cleared", reply.needsOutputCleanup == false,
                !pendingCleanupWrites.contains(reply.id) { continue }
             pendingImports.removeAll { $0 == reply.id }
@@ -719,15 +727,9 @@ final class ScreenshotRequests {
             }
             catch { Log.write("[requests] error cleanup-state \(id): \(error.localizedDescription)") }
         }
-        clearedFolders.removePayloads(of: id)
     }
 
     // MARK: Files
-
-    private func payloadImageURL(_ reply: Reply) -> URL {
-        ReplyProtocol.requestDirectory(root: root, requestID: reply.requestID)
-            .appendingPathComponent("payloads").appendingPathComponent(reply.id + ".png")
-    }
 
     private func write(_ record: Record) throws {
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: record.id)
@@ -757,19 +759,5 @@ final class ScreenshotRequests {
             receipt.notDrawn = reply.notDrawn
             if receipt != before { write(receipt) }
         }
-    }
-
-    private func encode<T: Encodable>(_ value: T, to url: URL) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(value).write(to: url, options: .atomic)
-    }
-
-    private func decode<T: Decodable>(_ url: URL) -> T? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(T.self, from: data)
     }
 }

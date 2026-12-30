@@ -34,7 +34,9 @@ How every animation moves, and where a display link comes from.
   `scripts/check-animations.py`, run by `build.sh --test`, fails any other eased curve
   (`docs/rules/flights-and-presses.md`). `Tween.spring` is the closed form of a spring, critically
   damped unless it is given a bounce, so a late tick lands where the spring really is by then. Do not step it forward by hand:
-  integrating it overshoots by hundreds of points after one late tick.
+  integrating it overshoots by hundreds of points after one late tick. `StackPush` is the one exception, since its springs
+  pull on each other and have no closed form. It splits a frame into steps of 1/960 s or less, so a late tick is as exact as an
+  early one and the motion is the same at any refresh rate. After a stall of more than a second it goes on from where it was.
 - A display link comes from `ScreenLink`, which moves it to the main screen, or to the one it was
   given, when the screens change.
   A link made on one display stops when that display is unplugged, and what it drives freezes.

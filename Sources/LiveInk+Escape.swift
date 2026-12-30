@@ -19,6 +19,9 @@ extension LiveInk {
         return actionsPanels.values.first(where: \.isTyping)
     }
 
+    /// Whether a field of live ink's has the keys: the comment's or Reply's.
+    var hasKeys: Bool { fieldWithKeys != nil }
+
     var escapeSnapshot: LiveEscape.Snapshot {
         /// Whether a mark that shows on the active Space and is not leaving passes `test`.
         func shows(_ test: (Mark.ID) -> Bool) -> Bool {
@@ -187,9 +190,10 @@ extension LiveInk {
 
     // MARK: Right after the release
 
-    /// The chord was let go and the note opened or stayed for this hold: while the note, an unsent pin or
-    /// an ask sent from it is there, Esc is live ink's wherever the pointer is, until the person presses off the
-    /// marks, another app becomes active, an ask fails and gives its pins back, or nothing is left for Esc to stop.
+    /// The chord was let go and the note opened or stayed for this hold, or a send was taken back and its pins are
+    /// unsent again: while the note, an unsent pin or an ask sent from it is there, Esc is live ink's wherever the
+    /// pointer is, until the person presses off the marks, another app becomes active, an ask fails and gives its
+    /// pins back, or nothing is left for Esc to stop.
     func keepEscapeAfterRelease() {
         guard note != nil || !pins.unsent.isEmpty else { return }
         escapeAfterRelease = LiveEscapeAfterRelease(

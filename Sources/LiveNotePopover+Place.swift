@@ -8,6 +8,29 @@ extension LiveNotePopover {
         return StateReport.flipped(window.convertToScreen(content.convert(content.wordsFrame, to: nil)))
     }
 
+    /// Where it hangs now, with its body where AppKit put it, in global top-left points.
+    var shownPlace: PopoverPlace? {
+        guard let body = globalFrame else { return nil }
+        var shown = place
+        shown.at = hanging.hungFrom ?? place.at
+        shown.edge = hanging.side ?? place.edge
+        shown.body = body
+        return shown
+    }
+
+    /// Keeps it on the screen after its pin moved with a window (`HangingPopover.keepOnScreen`).
+    func keepOnScreen(clearOf obstacles: @escaping () -> [CGRect]) {
+        guard !closing else { return }
+        hanging.keepOnScreen(clearOf: obstacles)
+    }
+
+    /// Out of sight while a window of its pin's app lies over it (`HangingPopover.hide`), unless the person is using it:
+    /// it has the keys, its menu is open, or it takes down what they say.
+    func hide(under over: HangingPopover.Over, now: CFTimeInterval) {
+        guard !closing else { return }
+        hanging.hide(under: over, inUse: hasKeys || menuOpen || voice != nil, now: now)
+    }
+
     /// Where a note of `size` hangs by the pointer at `pointer`, on `screen`'s visible frame, all in
     /// global top-left points: from a square round the pointer, `clearance` from it to
     /// each side, to the right first, then the left, below and above, on the first side where it fits.

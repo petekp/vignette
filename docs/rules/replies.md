@@ -18,6 +18,8 @@
   `Drawings.installReply` writes one complete drawing before publication. Recovery reuses a valid
   checkpoint's geometry and point scale.
   Clearing commits the terminal request record before removing payloads and unpublished outputs.
+  Each inventory looks again for payloads that came after a clear, off the main thread
+  (`ClearedRequestFolders.sweepPayloads`): reading hundreds of folders can stall a flight under way.
   A failed commit retains the state and files. Late transport outcomes report delivery without
   reopening the request. Cleanup uses recorded locations and replays after restart; unresolved
   output cleanup prevents retention pruning. Completed cancellation records remain untouched on

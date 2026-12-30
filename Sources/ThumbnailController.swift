@@ -69,8 +69,9 @@ final class ThumbnailController {
     var recentListing: () -> (shots: [Screenshot], detail: String) = { ([], "") }
     var visible = false {
         didSet {
-            if !visible { flightImages.removeAll() }
-            else { areaReader.presented() }
+            guard visible else { return flightImages.removeAll() }
+            areaReader.presented()
+            model.squeeze.isListening = true
         }
     }
     var dismissGeneration = 0
@@ -96,8 +97,10 @@ final class ThumbnailController {
     var annotationFrame: NSRect = .zero
     /// The column slid off the screen's edge for an open card that asks, which the rail stands beside.
     var steppedAside = false
+    /// When the last card of a column that closes or steps aside is out of sight.
+    var outOfSightAt: CFTimeInterval = 0
     /// The editor's card and its offscreen slot as the column slides out.
-    private var leavingWithColumn: (id: UUID, to: NSRect)?
+    private(set) var leavingWithColumn: (id: UUID, to: NSRect)?
     /// The editor's marks as its park left them, until the flight home has taken their texts. The
     /// editor lets them go once it is hidden, which is before the card is sent home.
     private var parkedMarks: MarkLayers?
@@ -114,7 +117,8 @@ final class ThumbnailController {
         hosting = NSHostingView(rootView: StackView(model: model))
         panel.contentView = hosting
         panel.onKey = { [weak self] event in self?.handleKey(event) ?? false }
-        panel.onModifiers = { [weak self] event in self?.modifiersChanged(event) }
+        model.squeeze.pressed = { [weak self] in self?.shiftPressed($0) }
+        model.squeeze.screen = { [weak self] in self?.screen }
         panel.timeline = timeline
         connectTimeline()
         connectPeels()
@@ -707,8 +711,8 @@ final class ThumbnailController {
         // layout and slides out with them; the block below clears it once gone.
         if reason == .swipe { swipe.leave() }
         model.offscreen = Set(model.cards.map(\.id))
-        let total = ui.slideOutDuration + Double(max(0, model.cards.count - 1)) * StackView.staggerStep(count: model.cards.count) + 0.05
-        DispatchQueue.main.asyncAfter(deadline: .now() + (model.cards.isEmpty ? ui.slideOutDuration : total)) { [weak self] in
+        outOfSightAt = CACurrentMediaTime() + outOfSightSeconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + (model.cards.isEmpty ? ui.slideOutDuration : slideOutSeconds)) { [weak self] in
             guard let self, self.dismissGeneration == gen, !self.visible else { return }
             self.panel.orderOut(nil)
             self.model.removeCards { _ in true }
@@ -724,6 +728,7 @@ final class ThumbnailController {
             self.swipe.reset()
             self.pinnedDisplay = nil
             self.peels.stackGone()
+            self.model.squeeze.isListening = false
             self.keys.send(.slidOut)
         }
     }
@@ -732,7 +737,7 @@ final class ThumbnailController {
         Log.write("[stack] leaves with the column \(card.shot.key.name)")
         flights.fly(id: card.id, image: flightImages.image(for: currentCard(card)), marks: marks, caption: annotatorTitle(card.shot.key),
                     from: annotationFrame, to: slot, leavingAnnotator: true, lookFrom: .annotator(ui), lookTo: .card(ui),
-                    spring: ui.slideOutDuration, on: screen, arrived: { [weak self] in
+                    spring: ui.slideOutDuration, push: model.squeeze.press(on: card.id), on: screen, arrived: { [weak self] in
             self?.flights.end(id: card.id)
         })
     }

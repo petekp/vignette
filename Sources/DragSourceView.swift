@@ -31,6 +31,11 @@ struct DragSource: NSViewRepresentable {
         onView(view)
         view.show(marks, picture: picture, corner: corner, restSize: restSize)
     }
+
+    /// It fills the card. Without this, SwiftUI measures the view with Auto Layout in every frame a press of Shift moves its card.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: DragSourceView, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions()
+    }
 }
 
 @MainActor

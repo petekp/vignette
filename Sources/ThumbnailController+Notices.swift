@@ -79,13 +79,13 @@ extension ThumbnailController {
     }
 
     /// The session's turn on the live ink note `shot` ended with nothing to show as a result card.
-    /// A card not on screen comes up as the lone thumbnail to say it, as a result card would, unless
-    /// `quietly`: it then says it in place, and a card off screen stays off.
-    func finished(_ shot: Screenshot, request: String, in destination: AgentDestination, titled title: String, quietly: Bool = false) {
-        post(.finished(request: request, client: destination.client, sessionTitle: title), on: shot, comesUp: !quietly)
+    /// A card on the screen says so in place, and one off the screen stays off.
+    func finished(_ shot: Screenshot, request: String, in destination: AgentDestination, titled title: String) {
+        post(.finished(request: request, client: destination.client, sessionTitle: title), on: shot, comesUp: false)
     }
 
-    /// The session's turn on the live ink note `shot` was cut short, which its card says as `finished` says Done.
+    /// The session's turn on the live ink note `shot` was cut short, which its card says. A card not on screen comes up
+    /// as the lone thumbnail to say it, unless `quietly`.
     func cutShort(_ shot: Screenshot, request: String, in destination: AgentDestination, titled title: String, _ how: CutShort, quietly: Bool) {
         post(.cutShort(request: request, client: destination.client, sessionTitle: title, how), on: shot, comesUp: !quietly)
     }

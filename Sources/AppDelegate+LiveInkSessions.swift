@@ -6,6 +6,7 @@ extension AppDelegate {
             guard let thumbnail = self?.thumbnail, thumbnail.visible else { return [] }
             return thumbnail.model.cards.map { StateReport.flipped(thumbnail.cardFrame(of: $0)) }
         }
+        thumbnail.keys.liveInkHasKeys = { [weak liveInk] in liveInk?.hasKeys ?? false }
         liveInk.keptPick = { [weak self] in
             self?.annotator.keptPick.flatMap { $0.holds(at: Date()) ? $0 : nil }
         }

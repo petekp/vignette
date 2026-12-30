@@ -6,7 +6,7 @@ own can move, resize or redraw a gel after the clock has drawn it in the same re
 shows its old picture at its new place for a frame or more. A `Tween` passes `ticks: .inkClock` to step at the start of
 the clock's refresh instead.
 
-The files checked are those whose code names a pin gel (`PinGel`, `PinGelRim`, `PinGelBody`), and
+The files checked are those whose code names a pin gel (`PinGel`), and
 those that move the picture under the editor's gel: `AnnotationController*.swift` (the zoom's
 springs) and `EditorView*.swift`. In them, every `Tween(...)` passes `ticks: .inkClock`, and every
 `ScreenLink(...)` and repeating `Timer` is in `ALLOWED`.
@@ -43,9 +43,6 @@ ALLOWED = {
     ("AnnotationController+ShowingAndHiding.swift", "probeEvents", "Timer"):
         "a 1 ms timer that asks the window server which window a press at the frame's centre reaches; "
         "it moves and draws nothing",
-    ("PinCommentsLabStage.swift", "replay", "Timer"):
-        "the comments lab's 2.2 s loop that brings its samples and hover cards back; each card's spring "
-        "is a Tween this check reads",
 }
 
 

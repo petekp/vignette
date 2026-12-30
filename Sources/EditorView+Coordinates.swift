@@ -18,7 +18,12 @@ extension EditorView {
         return CGPoint(x: (point.x - placedPicture.minX) / zoom, y: (point.y - placedPicture.minY) / zoom)
     }
 
-    /// Whether the pointer is over the view with no other window over it there, such as a card or the popover.
+    func pointer(_ event: NSEvent) -> EditorCore.Pointer {
+        EditorCore.Pointer(location: imagePoint(forViewPoint: convert(event.locationInWindow, from: nil)),
+                           modifiers: Self.modifiers(event), time: event.timestamp)
+    }
+
+    /// Whether the pointer is over the view with no other window over it there, such as the popover.
     var pointerIsInside: Bool {
         guard let window, window.isVisible else { return false }
         return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
@@ -26,7 +31,7 @@ extension EditorView {
     }
 
     /// Where the pointer is over the picture now, for a picture that moved under it: a move to its place,
-    /// or an exit once it is off the view or over another window, as a card's moves say (`pointerMovedWhileCarded`).
+    /// or an exit once it is off the view or over another window.
     /// Nil while a press is held, whose drags say where it is.
     func pointerOverMovedPicture() -> EditorCore.Input? {
         guard core.gesture == nil, NSEvent.pressedMouseButtons == 0, let window, window.isVisible else { return nil }

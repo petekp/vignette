@@ -38,6 +38,8 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField 
     private let cancelButton = ActionButton(title: LiveAnswerActions.cancelTitle)
     /// The field is up in the row's place, and the panel has the keys.
     private(set) var isTyping = false
+    /// How many times the field and the buttons have changed places, so a fade that another replaced ends nothing.
+    private var fades = 0
     var messageText: NSTextView? { field.currentEditor() as? NSTextView }
     var wasComposing = false
     /// The reply's width inside its padding, which the field spans.
@@ -236,7 +238,6 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField 
         makeFirstResponder(nil)
         letGoOfKeys()
         show(field: false)
-        fit()
         onDraft?(field.stringValue)
         Log.write("[live-ink] reply field closed draft=\(field.stringValue.count)")
     }
@@ -246,14 +247,23 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField 
         FocusReturn.shared.restore(reason: "live ink reply field")
     }
 
+    /// Fades the field in and the buttons out, or back. The panel keeps the field's width until the field has faded out,
+    /// since narrowing it moves the field and Cancel.
     private func show(field shown: Bool) {
         fieldRow.isHidden = false
+        fades += 1
+        let fade = fades
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.12 * Settings.shared.motionScale
             row.animator().alphaValue = shown ? 0 : 1
             fieldRow.animator().alphaValue = shown ? 1 : 0
         } completionHandler: {
-            MainActor.assumeIsolated { if !self.isTyping { self.fieldRow.isHidden = true } }
+            MainActor.assumeIsolated {
+                let isLastFade = fade == self.fades
+                guard isLastFade, !self.isTyping, !self.hiding else { return }
+                self.fieldRow.isHidden = true
+                self.fit()
+            }
         }
     }
 

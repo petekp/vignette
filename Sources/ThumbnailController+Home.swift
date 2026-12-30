@@ -91,7 +91,11 @@ extension ThumbnailController {
         model.cards.removeAll { $0.id == card.id }
         model.outCards.remove(card.id)
         if model.hoveredCard == card.id { model.hoveredCard = nil }
-        if model.cards.isEmpty { visible = false; panel.orderOut(nil); peels.stackGone() } else { relayout() }
+        guard model.cards.isEmpty else { return relayout() }
+        visible = false
+        model.squeeze.isListening = false
+        panel.orderOut(nil)
+        peels.stackGone()
     }
 
     /// A picture that closes with no notice to show on its card is done, and leaves the screen. One that makes room

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A debug window that shows every state of the comments at once, beside the tweak panel, and redraws
 /// as the Comments tweaks change. It draws them with the editor's own views and layers (`EditorPins`,
-/// `PinLayer`, `PinPopover`, `PinHoverCard`) on sample pins. The popovers take typing, posting,
+/// `PinLayer`, `PinPopover`) on sample pins. The popovers take typing, posting,
 /// Delete and Resolve on their samples. Opened from the tweak panel's Comments section.
 @MainActor
 final class CommentsLabController: NSObject, NSWindowDelegate {
@@ -69,10 +69,10 @@ private final class CommentsLabBar: NSView {
         look.target = self
         look.action = #selector(appearanceChanged)
         look.selectedSegment = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 1 : 0
-        look.toolTip = "The popovers' and the hover cards' appearance"
+        look.toolTip = "The popovers' appearance"
         let replay = NSButton(title: "Replay", target: self, action: #selector(replayPressed))
         replay.keyEquivalent = "\r"
-        replay.toolTip = "Open every popover and grow every hover card again"
+        replay.toolTip = "Open every popover again"
         let caption = NSTextField(labelWithString: "Every Comments tweak redraws these as it changes.")
         caption.font = .preferredFont(forTextStyle: .caption1)
         caption.textColor = .secondaryLabelColor

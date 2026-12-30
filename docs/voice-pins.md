@@ -12,7 +12,7 @@ for a comment that goes to an agent session as it is posted are in
 | A comment's trash button, its tooltip and to VoiceOver, and the comment's VoiceOver action | Delete comment |
 | A comment's contextual menu | Delete Comment |
 | A comment, to VoiceOver, as a hint | Edit this comment |
-| Who wrote a comment, beside their avatar and above their words (`PinHoverCard.Words.writer`) | You; Claude, the agent's name capitalized; An agent |
+| Who wrote a comment, beside their avatar and above their words (`PinByline.writer`) | You; Claude, the agent's name capitalized; An agent |
 | A comment's row, to VoiceOver | The writer, then the time, then a delivery status and its note when it has them, joined by commas, then a colon and the words: You, 1 min. ago: *words*; then Edit this comment |
 | A pin's first comment posted, to VoiceOver | Pin *n* added |
 | An open comment goes or comes back with its pin, to VoiceOver (`PinPopover.announce`) | Comment hidden; Comment shown |
@@ -22,8 +22,6 @@ for a comment that goes to an agent session as it is posted are in
 | The offer on a box just drawn, its tooltip and its VoiceOver action (`EditorView.makeCommentLabel`) | Make it a comment |
 | A pin's row in a cluster's or the Comment tool's menu, to VoiceOver (`EditorView.pinListItem`) | Pin 3, area, 2 comments: *first comment* |
 | The Comment tool with pins: its tooltip, its value and action to VoiceOver (`ToolbarView.toolTip`, `pinsValue`) | Comment (C). Press again or hold for the pin list; 3 pins; 3 pins, 1 resolved; Show pins |
-| On the card a pin opens under the pointer (`PinHoverCard.Words`) | The last comment's words, on two lines at most, beside its writer's avatar |
-| Under them, on a pin with replies | 1 reply; 3 replies |
 | The ✓ on an open pin's first comment, its tooltip (`ResolveAction`) | Resolve pin. It turns grey and is left out of copies and Send.; Post your reply and resolve the pin, while the field holds words |
 | The ✓ on a resolved pin's first comment, its tooltip | Reopen |
 | The ✓, to VoiceOver, and the comment's VoiceOver action | Resolve pin; Reply and resolve pin; Reopen pin |

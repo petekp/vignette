@@ -7,7 +7,8 @@ keys. The rest of the stack is in `stack.md`.
   the corner shows lone thumbnails or the stack, and when the panel takes the keys and gives them
   up. It decides when the backdrop and the watch for a click outside are on. And it decides when
   the focus goes back (`FocusReturn.restore`): to the Vignette window the session began in, when
-  that was Settings, setup or the tweaks, and otherwise to the app before Vignette. `CornerKeys`
+  that was Settings, setup or the tweaks, and otherwise to the app before Vignette. A live comment or Reply
+  field that has the keys by then keeps them, and gives them back as it closes (`CornerKeys.liveInkHasKeys`). `CornerKeys`
   runs its effects. It holds the panel's keys, the backdrop and the `OutsideClick` privately, so
   `ThumbnailController` can only send it events (`keys.send`). `acceptsKeys` can be set only in
   `CornerKeys.swift`. Every event with effects logs one `[corner] <event> -> <mode> effects=…`

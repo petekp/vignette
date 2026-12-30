@@ -184,6 +184,7 @@ final class PinPopoverPanel: NSPanel, TypingWindow {
 final class PinPopoverGlass: NSView {
     private let shape = OutlineModel()
     private let material: NSVisualEffectView?
+    private let shade = GlassShadeView()
 
     init() {
         if #available(macOS 26.0, *) { material = nil } else { material = NSVisualEffectView() }
@@ -203,6 +204,8 @@ final class PinPopoverGlass: NSView {
         glass.autoresizingMask = [.width, .height]
         glass.setAccessibilityHidden(true)
         addSubview(glass)
+        shade.autoresizingMask = [.width, .height]
+        addSubview(shade)
     }
 
     @available(*, unavailable)
@@ -215,6 +218,7 @@ final class PinPopoverGlass: NSView {
         var move = CGAffineTransform(translationX: corner.x, y: corner.y)
         let path = outline.path.copy(using: &move) ?? outline.path
         shape.path = Path(path)
+        shade.outline = path
         material?.maskImage = NSImage(size: size, flipped: true) { _ in
             NSColor.black.setFill()
             NSBezierPath(cgPath: path).fill()
@@ -345,4 +349,8 @@ struct PinPopoverOutline: Equatable {
             CGPoint(x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share)
         }
     }
+}
+
+final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
 }

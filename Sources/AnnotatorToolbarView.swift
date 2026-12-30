@@ -261,7 +261,7 @@ struct ToolbarView: View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let dark = colorScheme == .dark
         return shape.fill(.ultraThinMaterial)
-            .overlay(shape.fill(Color(white: dark ? 0.14 : 0.95).opacity(0.72)))
+            .overlay(GlassShadeFill(shape, atLeast: 0.72, light: 0.95))
             .overlay(shape.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(dark ? 0.2 : 0.6), location: 0),
                                                               .init(color: .white.opacity(dark ? 0.05 : 0.2), location: 0.5),
                                                               .init(color: .white.opacity(dark ? 0.08 : 0.3), location: 1)],
@@ -289,6 +289,7 @@ struct FailureReason: View {
         }
         .frame(width: 260, alignment: .leading)
         .padding(12)
+        .background { PopoverShade() }
     }
 }
 

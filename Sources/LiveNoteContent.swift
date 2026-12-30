@@ -6,12 +6,17 @@ final class VibrantField: LiveTextField {
     override var allowsVibrancy: Bool { true }
 }
 
+/// The ↩, blended with the glass as the target's name beside it is. AppKit draws it flat, too dark a grey for a dark popover.
+final class ReturnSign: NSTextField {
+    override var allowsVibrancy: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+}
+
 /// What the note's popover shows: the words, then the target and the key that asks.
 @MainActor
 final class NoteContent: NSView {
     let field = VibrantField()
     let session = SessionButton()
-    private let key = NSTextField(labelWithString: "↩")
+    private let key = ReturnSign(labelWithString: "↩")
     /// What Return does now, which the key says.
     var returnDoes: LivePins.Button = .plain {
         didSet { if returnDoes != oldValue { wordKey() } }
@@ -68,12 +73,12 @@ final class NoteContent: NSView {
     /// How long the popover takes to grow or shrink to the words, at full motion.
     static let resize: TimeInterval = 0.2
 
-    /// Sizes `popover` round the words, on a spring over `duration`. With NSPopover's own `animates`
+    /// Sizes `hanging` round the words, on a spring over `duration`. With NSPopover's own `animates`
     /// on, a change of `contentSize` still steps the window from one height to the next.
-    func fit(_ popover: NSPopover, over duration: TimeInterval) {
+    func fit(_ hanging: HangingPopover, over duration: TimeInterval) {
         let size = layOut(over: duration)
-        let spring = height ?? Tween(initial: popover.contentSize.height) { [weak popover] in
-            popover?.contentSize = CGSize(width: NoteLayout.width, height: $0)
+        let spring = height ?? Tween(initial: hanging.popover.contentSize.height) { [weak hanging] in
+            hanging?.resize(to: CGSize(width: NoteLayout.width, height: $0))
         }
         height = spring
         spring.animate(to: size.height, duration: duration)
@@ -107,12 +112,14 @@ final class NoteContent: NSView {
     }
 
     /// Words at full strength and the ↩ shown while the note has the keys, dimmed and faded while it
-    /// does not, over `duration`. While live ink listens the words show at full strength either way.
+    /// does not, over `duration`. While live ink listens the words show at full strength either way, and so does an empty
+    /// note's prompt, which is grey already.
     func showsKeys(_ keys: Bool, duration: CFTimeInterval) {
         hasKeys = keys
+        let fullStrength = keys || listening || field.stringValue.isEmpty
         NSAnimationContext.runAnimationGroup { context in
             context.duration = duration
-            field.animator().alphaValue = keys || listening ? 1 : Self.inactiveWords
+            field.animator().alphaValue = fullStrength ? 1 : inactiveWords
             key.animator().alphaValue = keys ? 1 : 0
         }
     }
@@ -131,8 +138,11 @@ final class NoteContent: NSView {
 
     private(set) var listening = false
 
-    /// How strongly the words show while the note does not have the keys.
-    private static let inactiveWords: CGFloat = 0.55
+    /// How strongly the words show while the note does not have the keys. Black dimmed as far as white is
+    /// reads at 2.8:1 over a white page, paler than the prompt.
+    private var inactiveWords: CGFloat {
+        effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.55 : 0.9
+    }
 
     /// Sent: the target settles into the row the conversation shows, a name rather than a button, and
     /// the key that asks fades, over `duration`.

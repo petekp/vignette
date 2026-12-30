@@ -69,7 +69,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var gaveUpOnSessions = false
     /// The words heard and the waveform, while live ink listens into the note.
     var voice: NoteVoice?
-    private var place: PopoverPlace
+    private(set) var place: PopoverPlace
     /// How strongly its ink shows: 0 while the ink is hidden with its window.
     private var inkOpacity: CGFloat = 1
     /// Hidden while the stack or the annotator holds the screen.
@@ -124,6 +124,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         if !takingKeys, key !== content.window {
             content.window?.makeFirstResponder(nil)
             key?.makeKey()
+            hanging.coversLightGlass = NSApp.keyWindow !== content.window
         }
         // Shown again after AppKit closed it with its ink's window, it waits for a click or the chord.
         watchWindow(takingKeys: takingKeys && !opened && !standsAside)
@@ -180,7 +181,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var sessionCount: Int { sessions.count }
 
     /// Shows where it hangs, with its ink.
-    var isShown: Bool { !closing && revealed && opacity > 0 && popover.isShown }
+    var isShown: Bool { !closing && revealed && opacity > 0 && !hanging.isHidden && popover.isShown }
 
     /// Takes the keys back, with the caret where it was, as a click on it does.
     func takeKeys() {
@@ -257,6 +258,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         voice?.yield()
         content.field.isEditable = false
         content.field.isSelectable = false
+        hanging.coversLightGlass = true
         letGoOfKeys()
         settledAt = CACurrentMediaTime() + settleDelay + Self.settleDuration * Settings.shared.motionScale
         guard settleDelay > 0 else { return settle() }
@@ -276,15 +278,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
 
     /// When it looks as the conversation that takes its place does.
     private var settledAt: CFTimeInterval = 0
-
-    /// Where it hangs now, with its body where AppKit put it, in global top-left points.
-    var shownPlace: PopoverPlace? {
-        guard let body = globalFrame else { return nil }
-        var shown = place
-        shown.at = hanging.hungFrom ?? place.at
-        shown.body = body
-        return shown
-    }
 
     /// Hands over to the conversation that takes its place: `ready` runs once the note looks as the
     /// conversation will, and shows it there; the note goes a few display refreshes later, once the
@@ -351,7 +344,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     private func placeLight() {
         guard let body = globalFrame else { return }
         let dark = content.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        content.light.place(content.bounds, start: RimLight.start(of: body, hungFrom: hanging.hungFrom ?? place.at, edge: place.edge), dark: dark)
+        content.light.place(content.bounds, start: RimLight.start(of: body, hungFrom: hanging.hungFrom ?? place.at, edge: hanging.side ?? place.edge), dark: dark)
     }
 
     /// Gives the keys back to where the person was, now rather than when the window goes, when it has
@@ -385,7 +378,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         guard !closing, !sent else { return }
         search.leavePickingNamed()
         caret = content.field.currentEditor()?.selectedRange
-        content.showsKeys(false, duration: Self.focusFade * Settings.shared.motionScale)
+        showsKeys(false)
         DispatchQueue.main.async { if NSApp.keyWindow == nil { FocusReturn.shared.restore(reason: "live ink note") } }
         Log.write("[live-ink] note let go of the keys")
         if SystemPrompts.areUp { takeKeysAfterPrompts() }
@@ -411,7 +404,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
             letGoOfKeys()
             return
         }
-        content.showsKeys(true, duration: Self.focusFade * Settings.shared.motionScale)
+        showsKeys(true)
         fadeGlass()
         Log.write("[live-ink] note has the keys")
         onKeysBack?()

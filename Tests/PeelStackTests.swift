@@ -247,8 +247,12 @@ final class PeelStackTests: XCTestCase {
         delete(1)
         run(1)
         controller.timeline.undo()
-        run(1.2) { controller.peels.sheets.sheets.contains { $0.phase == .landing } }
-        let returned = try XCTUnwrap(controller.peels.sheets.sheets.first)
+        run(1) { controller.peels.sheets.sheets.contains(where: \.isReturning) }
+        let returned = try XCTUnwrap(controller.peels.sheets.sheets.first(where: \.isReturning))
+        var landing = CACurrentMediaTime()
+        while !returned.run.hasEnded(at: landing) { landing += 0.001 }
+        controller.peels.step(to: landing)
+        XCTAssertEqual(controller.peels.sheets.sheet(of: returned.key)?.phase, .landing)
         controller.timeline.redo()
         XCTAssertEqual(controller.peels.sheets.sheet(of: returned.key)?.run.isLeaving, true)
         XCTAssertEqual(controller.model.gaps.count, 1)

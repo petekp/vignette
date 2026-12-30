@@ -58,7 +58,7 @@ extension PinPopover {
         avatar.wantsLayer = true
         avatar.layer?.cornerRadius = avatarSize / 2
         avatar.layer?.masksToBounds = true
-        PinHoverCard.paint(avatar, as: .agent(client.rawValue))
+        PinAvatar.paint(avatar, as: .agent(client.rawValue))
         let spinner = NSProgressIndicator()
         spinner.style = .spinning
         spinner.controlSize = .small

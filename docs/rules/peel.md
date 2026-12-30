@@ -36,7 +36,8 @@
   edge and the panel shrinks after the cards have moved, so the fade never cuts the top card.
 - A sheet over a slot follows it on the column's spring as the column closes up, scrolls or narrows
   beside the annotator (`ThumbnailController.followSlots`), its width included. Whatever moves the
-  column must call it, or `PeelStage.scroll`, or the sheets stay behind.
+  column must call it, or `PeelStage.scroll`, or the sheets stay behind. A press of Shift moves the cards themselves, and
+  `PeelStage.push` moves each sheet by the same amount, on top of its own motion.
 - Whatever takes the last stuck sheet away without `PeelStage.letGo` must call `closeGaps`, as an Undo does.
 - Under Reduce Motion or with `ui.motion` at 0, the card fades where it is and the gap closes with no
   motion. Without Metal the card fades too, and the gap closes on its spring. The fade scales by

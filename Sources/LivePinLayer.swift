@@ -79,7 +79,7 @@ final class LivePinLayer {
     }
 
     /// The tint its teardrop is drawn in.
-    var tint: PinGel.Tint? { shown?.placement.drops.first.flatMap { pins.teardrop(of: $0.id)?.tint } }
+    var tint: PinGel.Tint? { shown?.placement.drops.first.flatMap { pins.tint(of: $0.id) } }
 
     /// Makes one of the pictures the pin's gel will be drawn into. A finish calls it at each step, so the
     /// pictures for its fold are made one by one while the light spreads and not all in the fold's first step.

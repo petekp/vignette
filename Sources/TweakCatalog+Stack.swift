@@ -28,6 +28,11 @@ extension TweakCatalog {
                 .number("shownDimFade", "Dim fade", \.shownDimFade, 0...1, step: 0.05, unit: "s", safe: 0...60),
             ], caption: { _ in "How much the corner's other cards darken while the cards an agent showed are up, and the spring it comes and goes on." }),
         ]),
+        TweakSection("Glass", [
+            TweakGroup(nil, [
+                .number("glassDark", "Darkness", \.glassDark, 0...1, step: 0.05, safe: 0...1),
+            ], caption: { _ in "How much a near-black covers the glass under words, in dark appearance: comments, pins' popovers, tooltips and the stack's buttons. At 0 the glass is as macOS draws it, and at 1 none of the page shows. The toolbar and the decision rail stay dark at any setting." }),
+        ]),
         TweakSection("Hover buttons", [
             TweakGroup(nil, [
                 .number("buttonSize", "Size", \.buttonSize, 16...48, safe: 1...1000),
@@ -96,8 +101,9 @@ extension TweakCatalog {
         TweakSection("Shift", [
             TweakGroup(nil, [
                 .number("shiftDepth", "Depth", \.shiftDepth, 0...2, step: 0.05, safe: 0...2),
-                .number("shiftBounce", "Bounce", \.shiftBounce, 0...1, step: 0.05, safe: 0...1),
-            ], caption: { _ in "While Shift is down in the stack, its thumbnails drop and the gaps between them close. They come back up as the key does, and pass their places by the bounce. At a depth of 0 they stay still." }),
+                .number("shiftSpeed", "Speed", \.shiftSpeed, 0.3...2, step: 0.05, safe: 0.1...3),
+                .number("shiftVariation", "Variation", \.shiftVariation, 0...1, step: 0.05, safe: 0...1),
+            ], caption: { _ in "A press of Shift in any app pushes the lowest thumbnail down, and the push climbs the column at this speed. While the key stays down, the gaps between them are smaller. Variation is how much one press differs from the next. At a depth of 0 they stay still." }),
         ]),
         TweakSection("Backdrop", [
             TweakGroup(nil, [

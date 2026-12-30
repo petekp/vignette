@@ -9,7 +9,6 @@ final class ThumbnailPanel: NSPanel {
     static let thumbnailsLevel = NSWindow.Level(rawValue: 21)
     fileprivate(set) var acceptsKeys = false
     var onKey: ((NSEvent) -> Bool)?
-    var onModifiers: ((NSEvent) -> Void)?
     var onScroll: ((NSEvent) -> Void)?
     /// The stack's Undo and Redo, which the Edit menu names while the panel has the keys, and
     /// VoiceOver hears after each.
@@ -46,11 +45,6 @@ final class ThumbnailPanel: NSPanel {
         if onKey?(event) != true { super.keyDown(with: event) }
     }
 
-    override func flagsChanged(with event: NSEvent) {
-        onModifiers?(event)
-        super.flagsChanged(with: event)
-    }
-
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if onKey?(event) == true { return true }
         return super.performKeyEquivalent(with: event)
@@ -81,6 +75,9 @@ final class CornerKeys {
     var perform: (CornerPresentation.Effect) -> Void = { _ in }
     /// Called after every event, with the presentation as it was and as it now is.
     var changed: (_ old: CornerPresentation, _ new: CornerPresentation) -> Void = { _, _ in }
+
+    /// Whether live ink's comment or Reply field has the keys. It gives them back itself as it closes.
+    var liveInkHasKeys: () -> Bool = { false }
 
     private let panel: ThumbnailPanel
     private let screen: () -> NSScreen
@@ -171,7 +168,7 @@ final class CornerKeys {
             heldPanelUp = false
             heldAt = nil
         case .restoreFocus(let reason):
-            FocusReturn.shared.restore(reason: reason)
+            if !liveInkHasKeys() { FocusReturn.shared.restore(reason: reason) }
         case .closeEditor, .listRecent, .slideOut:
             break
         }

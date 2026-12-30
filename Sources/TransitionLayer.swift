@@ -15,9 +15,11 @@ final class TransitionLayer {
         let frame: CGRect      // top-left origin, in the layer's own coordinates
     }
 
+    @MainActor
     final class Model: ObservableObject {
         @Published var flights: [Flight] = []
         @Published var swallowRects: [SwallowRect] = []
+        let still = CardPress()
     }
 
     /// A press on a flying card, and the drag and release that follow it, with the flight it began
@@ -156,10 +158,11 @@ final class TransitionLayer {
     ///
     /// A flight moves by `ui.flightTiming` over `ui.expandDuration`. With `spring`, it moves on
     /// `FlightTiming.slideOut` over that many seconds instead. With `levelsFirst`, it reaches the height and size of its
-    /// end long before it has gone all the way across.
+    /// end long before it has gone all the way across. `push` moves it down on top of its path.
     func fly(id: UUID, image: NSImage, marks: MarkLayers? = nil, caption: Caption? = nil, from: NSRect, to end: NSRect,
              leavingAnnotator: Bool = false, lookFrom: Look, lookTo: Look, spring: Double? = nil, levelsFirst: Bool = false,
-             on screen: NSScreen, covered: @escaping () -> Void = {}, arrived: @escaping () -> Void = {}, dropped: (() -> Void)? = nil) {
+             push: CardPress? = nil, on screen: NSScreen, covered: @escaping () -> Void = {}, arrived: @escaping () -> Void = {},
+             dropped: (() -> Void)? = nil) {
         let ui = Settings.shared.motionUI
         showPanel(on: screen)
         let duration = spring ?? ui.expandDuration
@@ -171,7 +174,7 @@ final class TransitionLayer {
         let fade = min(ui.agentTitleFade, duration / 2)
         let caption = fade > 0 ? caption : nil
         let gen = start(id: id, image: image, marks: marks, caption: caption, leavingAnnotator: leavingAnnotator && caption != nil,
-                        from: from, to: to, look: lookFrom, curve: levelsFirst ? .straight : FlightCurve(ui: ui), dropped: dropped)
+                        from: from, to: to, look: lookFrom, push: push, curve: levelsFirst ? .straight : FlightCurve(ui: ui), dropped: dropped)
         marks?.growPins(image: image, from: (from, lookFrom), to: (to, lookTo))
         let travel = max(abs(to.minX - from.minX), abs(to.minY - from.minY),
                          abs(to.width - from.width), abs(to.height - from.height))
@@ -285,7 +288,7 @@ final class TransitionLayer {
     /// Adds the flight, or aims an existing one down a new path, and returns its generation.
     /// The curve is fixed when the path is, so a flight keeps the motion scale it started with.
     private func start(id: UUID, image: NSImage, marks: MarkLayers?, caption: Caption? = nil, leavingAnnotator: Bool = false,
-                       from: NSRect, to: NSRect, look: Look, curve: FlightCurve, dropped: (() -> Void)? = nil) -> Int {
+                       from: NSRect, to: NSRect, look: Look, push: CardPress? = nil, curve: FlightCurve, dropped: (() -> Void)? = nil) -> Int {
         let path = Path(from: center(local(from)), to: center(local(to)), curve: curve)
         // It is going somewhere else now, so it has not arrived and any lift waits for the new end.
         arrivedFlights.remove(id)
@@ -301,12 +304,13 @@ final class TransitionLayer {
             model.flights[i].marks = marks
             if let caption { model.flights[i].caption = caption }
             model.flights[i].turn(onto: path)
+            model.flights[i].push = push
             model.flights[i].dropped = dropped
             return gen
         }
         model.flights.append(Flight(id: id, image: image, marks: marks, frame: local(from), look: look,
                                     aspect: look.aspect(of: image, in: from), caption: caption,
-                                    leavingAnnotator: leavingAnnotator, path: path, previousPath: path, generation: gen, dropped: dropped))
+                                    leavingAnnotator: leavingAnnotator, path: path, previousPath: path, push: push, generation: gen, dropped: dropped))
         return gen
     }
 

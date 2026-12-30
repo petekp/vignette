@@ -590,11 +590,6 @@ final class EditorView: NSView {
 
     // MARK: Mouse
 
-    func pointer(_ event: NSEvent) -> EditorCore.Pointer {
-        EditorCore.Pointer(location: imagePoint(forViewPoint: convert(event.locationInWindow, from: nil)),
-                           modifiers: Self.modifiers(event), time: event.timestamp)
-    }
-
     /// Every press lands here, over the text being typed too: the core decides whether the text view
     /// takes it.
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -603,7 +598,7 @@ final class EditorView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         onPress?()
-        press(event)
+        handle(.pointerPressed(pointer(event), clickCount: event.clickCount), event: event)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -615,9 +610,10 @@ final class EditorView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        pinUI.pins.warmth.pointerMoved()
         handle(.pointerMoved(pointer(event)))
-        // The core reports a cursor only when it changes, and the toolbar's panel, whose clear edges reach
-        // over the image, puts up the arrow as the pointer leaves it. So every move puts the core's cursor back.
+        // The core reports only a changed cursor, and the toolbar, whose clear edges reach over the
+        // image, leaves the arrow behind. Each move puts the core's back.
         showCursor()
     }
 

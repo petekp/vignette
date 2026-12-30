@@ -1,21 +1,27 @@
 import Darwin
 import Foundation
+import os
 
 /// What `ScreenshotRequests` remembers about its cleared requests' folders between inventories of
-/// the screenshots folder, which every stack open takes on the main thread. Each fact only lets a
+/// the screenshots folder, which every stack open takes. Each fact only lets a
 /// check be skipped that would have found nothing to do. Nothing is removed on a remembered fact.
-struct ClearedRequestFolders {
+final class ClearedRequestFolders: Sendable {
     let root: URL
     /// `root`'s path, so a request folder's stamp is read without building its URL.
     private let rootPath: String
-    /// `request.json`'s modification date, which is when its request was cleared, as last read.
-    /// Every write of a record calls `forget`. Pruning skips a request this date says is too young,
-    /// and reads the date from disk again before it removes anything.
-    private var clearedOn: [String: Date] = [:]
-    /// The request folder's stamp when its sent image and submissions were last found gone. A
-    /// reply helper can stage a submission after the clear. That adds an entry to the folder, which
-    /// changes the stamp, so the next inventory looks again.
-    private var payloadsGone: [String: Stamp] = [:]
+    private let facts = OSAllocatedUnfairLock(initialState: Facts())
+    private let queue = DispatchQueue(label: "vignette.cleared-requests", qos: .utility)
+
+    private struct Facts {
+        /// `request.json`'s modification date, which is when its request was cleared, as last read.
+        /// Every write of a record calls `forget`. Pruning skips a request this date says is too young,
+        /// and reads the date from disk again before it removes anything.
+        var clearedOn: [String: Date] = [:]
+        /// The request folder's stamp when its sent image and submissions were last found gone. A
+        /// reply helper can stage a submission after the clear. That adds an entry to the folder, which
+        /// changes the stamp, so the next inventory looks again.
+        var payloadsGone: [String: Stamp] = [:]
+    }
 
     init(root: URL) {
         self.root = root
@@ -39,19 +45,25 @@ struct ClearedRequestFolders {
     }
 
     /// When the request was cleared. `fresh` reads the date from disk even when one is remembered.
-    mutating func clearedOn(_ id: String, fresh: Bool = false) -> Date? {
-        if !fresh, let date = clearedOn[id] { return date }
+    func clearedOn(_ id: String, fresh: Bool = false) -> Date? {
+        if !fresh, let date = facts.withLock({ $0.clearedOn[id] }) { return date }
         let file = ReplyProtocol.requestDirectory(root: root, requestID: id).appendingPathComponent(ScreenshotRequests.recordFileName)
         let date = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
-        clearedOn[id] = date
+        facts.withLock { $0.clearedOn[id] = date }
         return date
+    }
+
+    /// `removePayloads` for each of `ids`, off the main thread. It reads every folder's stamp, and
+    /// hundreds of them can take several frames when the system no longer has them in memory.
+    func sweepPayloads(of ids: [String]) {
+        queue.async { for id in ids { self.removePayloads(of: id) } }
     }
 
     /// Removes the sent image, its copy without pins, its pins and the submissions from a cleared request's folder, unless a pass
     /// found them gone and the folder's stamp has not changed since.
-    mutating func removePayloads(of id: String, now: Date = Date()) {
+    func removePayloads(of id: String, now: Date = Date()) {
         let before = Stamp(rootPath + "/" + id)
-        if let before, payloadsGone[id] == before { return }
+        if let before, facts.withLock({ $0.payloadsGone[id] }) == before { return }
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: id)
         var allAbsent = true
         for name in ["image.png", "base.png", "pins.json", "submissions"] {
@@ -70,7 +82,7 @@ struct ClearedRequestFolders {
         // It is kept only once it is two seconds old, so a file system that stores whole seconds
         // still gives a later change a different stamp.
         let settled = allAbsent && before.map { now.timeIntervalSince($0.date) > 2 } == true
-        payloadsGone[id] = settled ? before : nil
+        facts.withLock { $0.payloadsGone[id] = settled ? before : nil }
     }
 
     private static func isMissing(_ path: String) -> Bool {
@@ -79,8 +91,10 @@ struct ClearedRequestFolders {
     }
 
     /// Drops both facts, when the request's record is written or its folder removed.
-    mutating func forget(_ id: String) {
-        clearedOn[id] = nil
-        payloadsGone[id] = nil
+    func forget(_ id: String) {
+        facts.withLock {
+            $0.clearedOn[id] = nil
+            $0.payloadsGone[id] = nil
+        }
     }
 }

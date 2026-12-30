@@ -61,16 +61,20 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   picture or the pin changes. Live ink's clock (`InkClock`) draws a pin only after a tweak, which wakes it, or a draw that found no picture.
   A pin that waits for it in a window out of sight costs nothing: the clock wakes when a window comes back in sight, and looks
   twice a second only while a layer over the pin is hidden in a window that shows (`GelLayer.waitsInSight`).
+  After a second's rest the GPU idles and the spare pictures are gone, so the next drawing holds the main thread for most of a frame
+  or more. So a move of the pointer over a picture with pins draws the glass once without showing it or waiting, at most every
+  0.5 s (`PinWarmth`). While the pointer rests on a pin, the glass is drawn so every 0.5 s for 30 s after the last move, so a
+  press on it does not wait. With the pointer still anywhere else, nothing is drawn. A one-pixel clear is not enough here.
   A line drifts only while its look has currents (`InkMarkLayer.drifts`), and it has none as it ships. A gel hosted in a `GelStage`,
   as live ink's demo is, is drawn at the stage's `pinScale`: `GlassLook.point` shortens its edges, shadow and reach. The clock leaves the gel alone for `PinGel.clockHold` after the
   editor drew it because the picture moved, as in a zoom's step, or a pin moved, as in a drag or a
   nudge with the arrow keys. The zoom's springs (`zoomTween`, `refitTween`) tick on that clock, at the start
   of each of its refreshes (`Tween.Ticks.inkClock`), so a step always draws the gel before the clock looks at
-  it. A hover card's spring and the pins' blooms
-  tick on the clock too: on their own, a leaving card's rim showed its old picture at its new place.
+  it. The pins' blooms
+  tick on the clock too.
   A move that no spring steps, such as a pan or a zoom at motion 0, does not get this order: its first step after `PinGel.clockHold` of stillness can still meet a clock draw in the same refresh. An area's outline is a glass rod `ui.pinGelOutline` wide (`PinStyle.gelOutline`, Area outline in the panel) in its pin's colour, under its
   pin's teardrop, or on its own while the pin is in a cluster. It shows only while its pin is hovered,
-  selected, being placed or open (`EditorCore.outlinedPins`), or its card shows.
+  selected, being placed or open (`EditorCore.outlinedPins`).
   A lone selected area pin's corner handles are squares of its glass, `ui.pinGelHandle` wide and
   joined to the rod, with a square of `ui.pinGelHandleCoreColor`, white as it ships, `ui.pinGelHandleCore` wide in the middle, so they still read
   as a rectangle's handles over dark content (`EditorCore.areaPinCorners`). The tip's corner has no
@@ -81,14 +85,13 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   the picture under it. Elsewhere it is live ink's ice, `ui.inkGelLight`, round an open pin the person made, or
   live ink's deep blue where the ice has less than 3:1, and graphite round an agent's or a resolved pin
   (`PinGel.Tint.ring`, `PinShading.ringDeepColor`).
-  The editor's blue selection outline would not stand apart from the person's blue pin. A hover card draws its pin's teardrop at the raised
-  height and light (`EditorPins.raised`). The hover card has a glass rim `ui.pinGelRim` wide in the pin's colour (`PinGelRim`). The popover
-  has none. Cards, Copy, Send and Stitch keep the flat pin.
+  The editor's blue selection outline would not stand apart from the person's blue pin. The popover
+  has no rim in the pin's colour. Cards, Copy, Send and Stitch keep the flat pin.
 
 - A pin on the live screen wears the same glass on its teardrop and its area's outline (`LivePinLayer`),
   chosen from the screen behind it.
 
-- A pin gel, in the editor, a flight, a hover card or live ink, keeps a picture only where its light
+- A pin gel, in the editor, a flight or live ink, keeps a picture only where its light
   reaches (`PinGelPieces`), so a large area costs its edge and not its inside. Up to
   `PinGelPieces.mostLayers` pieces are packed into two sheets (`GelSheet`), each piece shown by a layer of its
   own. More pieces, as many pins make, are drawn in their places on one sheet the size of the gel, shown by

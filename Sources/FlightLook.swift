@@ -23,6 +23,8 @@ extension TransitionLayer {
         var ringInset: CGFloat = 0
         /// How dark the picture is, 0 to 1, as Shift held down leaves a card (`StackSqueeze`).
         var shade = 0.0
+        /// How far it leans, in degrees, as a press of Shift leaves a card.
+        var tilt = 0.0
         /// The picture spans the frame's width and is never cut at the sides, as the editor draws it,
         /// rather than filling the frame and cutting off the excess, as a card does. The fitted frame
         /// is on whole points, so its height differs from the picture's by under half a point; the
@@ -38,6 +40,7 @@ extension TransitionLayer {
             look.shadowRadius *= pose.shadowRadius
             look.shadowY *= pose.shadowY
             look.shade = pose.shade
+            look.tilt = pose.tilt
             return look
         }
         /// The annotator window's frame view carries exactly this shadow; see `AnnotationController`.
