@@ -104,8 +104,14 @@ extension LiveWindows {
 
     /// The window's app is about to raise its windows over their overlays: they float until it has,
     /// so the marks are not missing for a frame.
-    private func activated(_ pid: pid_t?) {
-        sinkClear { $0.pid != pid }
+    func activated(_ pid: pid_t?) {
+        if pid == ProcessInfo.processInfo.processIdentifier {
+            // Vignette comes forward for a comment's keys too, and then none of its windows comes over the marks.
+            let titled = Self.titledWindows().map { StateReport.flipped($0.frame) }
+            sinkClear { $0.reach.contains { part in titled.contains(where: part.intersects) } }
+        } else {
+            sinkClear { $0.pid != pid }
+        }
         lift(pid, .activating) { $0.lift?.cause != .keysBack }
     }
 
@@ -116,6 +122,9 @@ extension LiveWindows {
         let pid = app.processIdentifier
         guard let front = WindowList.front(of: pid) else { return }
         lift(pid, .keysBack) { $0.id == front }
+        // The level would go to the window server only as this turn of the run loop ends, which may be after the app's
+        // window is in front: what sends a comment runs in the same turn.
+        CATransaction.flush()
     }
 
     private func lift(_ pid: pid_t?, _ cause: Lift.Cause, only: (Tracked) -> Bool = { _ in true }) {
@@ -173,6 +182,11 @@ extension LiveWindows {
 
     @objc private func tick(_ link: CADisplayLink) {
         let now = CACurrentMediaTime()
+        // The release of a press that takes the keys from a comment is often not heard.
+        if buttonDown, !CGEventSource.buttonState(.combinedSessionState, button: .left) {
+            buttonDown = false
+            activeUntil = max(activeUntil, now + 0.6)
+        }
         // Marks waiting for their window to land are let back as soon as it has. A window off the
         // screen is waited on at the idle rate.
         if windows.values.contains(where: { $0.onScreen && $0.isAway }) { activeUntil = max(activeUntil, now + 0.1) }
