@@ -45,6 +45,16 @@ extension EditorPins {
         }
     }
 
+    /// Readies the glass, at a move of the pointer, for a change the pointer may soon make. After a second's rest the
+    /// GPU idles and the spare pictures are gone, and the next drawing on show would hold the main thread for a frame.
+    func warm() {
+        let now = CACurrentMediaTime(), gels = [areaGel, gel].filter(\.hasShapes)
+        guard now - warmedAt >= InkGelWarmth.every, !gels.isEmpty, let commands = InkGel.metal?.queue.makeCommandBuffer() else { return }
+        warmedAt = now
+        gels.forEach { $0.warm(into: commands) }
+        commands.commit()
+    }
+
     /// Lets the glass and what it bends go, until the next `show`.
     func clear() {
         behind.show(nil, pixels: .zero)
