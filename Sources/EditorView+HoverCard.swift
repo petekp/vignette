@@ -55,7 +55,11 @@ extension EditorView {
                 guard let self, let card else { return }
                 self.relay(event, onCard: onCard, from: card)
             }
-            card.onPointerMoved = { [weak self] event in self?.pointerMovedWhileCarded(event) }
+            card.onPointerMoved = { [weak self] event in
+                guard let self else { return }
+                self.pointerMovedWhileCarded(event)
+                if self.pinUI.pins.warmth.isOnPin { self.pinUI.pins.warmth.pointerMoved() }
+            }
             card.onCovering = { [weak self, weak card] in
                 guard let self, let card else { return }
                 self.pinUI.coveringCards[ObjectIdentifier(card)] = card.coversTeardrop ? card.pin : nil

@@ -63,7 +63,8 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   twice a second only while a layer over the pin is hidden in a window that shows (`GelLayer.waitsInSight`).
   After a second's rest the GPU idles and the spare pictures are gone, so the next drawing holds the main thread for most of a frame
   or more. So a move of the pointer over a picture with pins draws the glass once without showing it or waiting, at most every
-  0.5 s (`EditorPins.warm`). A one-pixel clear is not enough here. A hover or a press with no move before it still waits.
+  0.5 s (`PinWarmth`). While the pointer rests on a pin or its card, the glass is drawn so every 0.5 s for 30 s after the last move, so a
+  press on it does not wait. With the pointer still anywhere else, nothing is drawn. A one-pixel clear is not enough here.
   A line drifts only while its look has currents (`InkMarkLayer.drifts`), and it has none as it ships. A gel hosted in a `GelStage`,
   as live ink's demo is, is drawn at the stage's `pinScale`: `GlassLook.point` shortens its edges, shadow and reach. The clock leaves the gel alone for `PinGel.clockHold` after the
   editor drew it because the picture moved, as in a zoom's step, or a pin moved, as in a drag or a

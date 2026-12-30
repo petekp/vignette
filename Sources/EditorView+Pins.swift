@@ -97,6 +97,7 @@ extension EditorView {
         let placement = atPark.map { core.pinPlacement(apart: $0.placement.front, side: core.markStyle.pin.side / zoom) } ?? core.pinPlacement
         let carded = hoverCardPin(placement)
         let cardedPins: Set<Pin.ID> = carded.map { [$0] } ?? []
+        if core.isOpen, case .pin? = core.hover { pinUI.pins.warmth.isOnPin = true } else { pinUI.pins.warmth.isOnPin = carded != nil }
         // The card's panel takes the pointer from the editor, so the core no longer sees its pin hovered.
         let outlined = core.outlinedPins.union(cardedPins).union(atPark?.outlined.map(\.id) ?? [])
         // A card covers its teardrop until it has shrunk back into it, after the pointer left, so the teardrop's

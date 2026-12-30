@@ -45,7 +45,7 @@ final class EditorPins {
     /// along a teardrop's edge passes under it rather than joining it.
     let areaGel: PinGel
     let gel: PinGel
-    var warmedAt: CFTimeInterval = -.infinity
+    private(set) lazy var warmth = PinWarmth { [weak self] in self?.drawUnseen() }
     /// Whether each marker is drawn once at its whole size and scaled about its tip, as in a flight that changes their size.
     var scalesMarkers = false {
         didSet { if scalesMarkers != oldValue { shown = nil } }
@@ -135,9 +135,6 @@ final class EditorPins {
         draw(what, moving: moving)
         shownIn = InkClock.shared.refreshes
     }
-
-    /// Makes one picture of those the pins' next steps draw into, so the first of a run makes none.
-    func makeSpare() { _ = areaGel.makeSpare() || gel.makeSpare() || light?.makeSpare() == true }
 
     /// The refresh of live ink's clock in which `show` last drew, and whether an edge has faded since `edgesStepped`.
     private var shownIn = -1, hasFaded = false
@@ -251,7 +248,7 @@ final class EditorPins {
             }
         }
 
-        var faces: PinLayer.Stack = []
+        var faces: PinLayer.Stack = [], covered: [PinGel.Shape] = []
         let kept = Set(teardrops.map(\.drop.id))
         drops = drops.filter { kept.contains($0.key) }
         shownTeardrops = [:]
@@ -259,10 +256,11 @@ final class EditorPins {
             for (drop, teardrop, whole, size, height) in teardrops where what.placement.front.contains(drop.id) == inFront {
                 let tint = pinTint(drop.id, maker: drop.maker, resolved: drop.resolved, area: drop.area)
                 shownTeardrops[drop.id] = (teardrop, tint)
-                guard !what.covered.contains(drop.id), grown(drop.id) > 0 else { continue }
-                let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
+                guard grown(drop.id) > 0 else { continue }
                 var body = PinGel.Shape.body(of: teardrop, tint: tint, height: height)
                 body.light = light(of: drop, in: what)
+                guard !what.covered.contains(drop.id) else { covered.append(body); continue }
+                let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
                 shapes.append(body)
                 // Over its pin's light, which would colour it.
                 if let ring = ringShapes[drop.id] { shapes.append(ring) }
@@ -296,6 +294,9 @@ final class EditorPins {
         }
         addTeardrops(inFront: true)
         if !scalesMarkers { PinLayer.hideCovered(faces) }
+        // Alone on the picture, a teardrop keeps its glass under its card, so a press draws at once.
+        gel.isHidden = shapes.isEmpty && !covered.isEmpty
+        if gel.isHidden { shapes = covered }
 
         let cores = CGMutablePath()
         for handles in what.handles {
