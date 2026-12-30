@@ -62,6 +62,11 @@ final class HangingPopover {
         didSet { window?.ignoresMouseEvents = passesPointer }
     }
 
+    /// A near-white covers its glass in light appearance, for words that must read over a dark page (`GlassShade.lightCover`).
+    var coversLightGlass = false {
+        didSet { if coversLightGlass != oldValue { coverGlass() } }
+    }
+
     /// The rect it hangs from now, in global top-left points: it moves with its mark's window.
     var hungFrom: CGRect? {
         guard let host, let hostWindow = host.window else { return nil }
@@ -109,7 +114,7 @@ final class HangingPopover {
     func showOutOfSight(over host: NSView) {
         guard !popover.isShown, host.window?.isVisible == true else { return }
         popover.show(relativeTo: CGRect(x: host.bounds.midX, y: host.bounds.midY, width: 1, height: 1), of: host, preferredEdge: .maxX)
-        window?.passOverInWindowScreenshots()
+        dress()
         window?.alphaValue = 0
         window?.ignoresMouseEvents = true
     }
@@ -283,7 +288,7 @@ final class HangingPopover {
     private func show(from start: CGFloat? = nil) -> Bool {
         guard let host, let side, host.window?.isVisible == true else { return false }
         popover.show(relativeTo: rect, of: host, preferredEdge: side.rectEdge(flipped: host.isFlipped))
-        window?.passOverInWindowScreenshots()
+        dress()
         window?.alphaValue = start ?? shownAlpha
         window?.ignoresMouseEvents = passesPointer
         return true
@@ -293,8 +298,19 @@ final class HangingPopover {
     private func showAgain() {
         guard let host, let side else { return }
         popover.show(relativeTo: rect, of: host, preferredEdge: side.rectEdge(flipped: host.isFlipped))
-        window?.passOverInWindowScreenshots()
+        dress()
         window?.ignoresMouseEvents = passesPointer
+    }
+
+    /// What AppKit's window needs each time it shows the popover.
+    private func dress() {
+        window?.passOverInWindowScreenshots()
+        coverGlass()
+    }
+
+    private func coverGlass() {
+        guard let content = popover.contentViewController?.view else { return }
+        GlassShadeView.shade(popoverOf: content)?.lightCover = coversLightGlass ? GlassShade.lightCover : 0
     }
 
     private func slide(to rect: CGRect, duration: CFTimeInterval) {

@@ -24,6 +24,7 @@ final class ReplyPopover {
         let controller = NSViewController()
         controller.view = view
         popover.contentViewController = controller
+        hanging.coversLightGlass = true
     }
 
     /// The popover's window, once it has been shown.

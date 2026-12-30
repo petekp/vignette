@@ -277,6 +277,7 @@ struct RevealButton: View {
             }
             .foregroundStyle(.white)
             .frame(height: ui.buttonSize)
+            .background(GlassShadeFill(Capsule()))
             .background(Capsule().fill(.regularMaterial))
             .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
@@ -305,6 +306,7 @@ struct RoundButton: View {
                 .font(.system(size: ui.buttonIconSize, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: ui.buttonSize, height: ui.buttonSize)
+                .background(GlassShadeFill(Circle()))
                 .background(Circle().fill(.regularMaterial))
                 .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.3), radius: 4, y: 2)

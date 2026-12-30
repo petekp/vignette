@@ -18,6 +18,12 @@ extension LiveNotePopover {
 
     var hasKeys: Bool { content.window?.isKeyWindow == true }
 
+    /// Shows whether it has the keys: the words, the ↩, and the cover of its glass, which changes with `fadeGlass`.
+    func showsKeys(_ keys: Bool) {
+        content.showsKeys(keys, duration: Self.focusFade * Settings.shared.motionScale)
+        hanging.coversLightGlass = !keys
+    }
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         let isRepeat = keyUnderWay?.isARepeat ?? false
         switch selector {
