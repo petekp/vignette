@@ -51,7 +51,7 @@ struct LivePins: Equatable {
     private(set) var open: Mark.ID? {
         didSet { if let open { givenBack.remove(open) } }
     }
-    /// Pins given back with no field opening on them, by an ask that failed or that the × stopped while the field
+    /// Pins given back with no field on them, by an ask that failed, or by the × or a send taken back while the field
     /// could not open (`LiveInk.fieldMayOpen`), until it opens on them. The person may have gone on in another
     /// app, so Esc there never takes them.
     private(set) var givenBack: Set<Mark.ID> = []
@@ -273,6 +273,14 @@ struct LivePins: Equatable {
         unsent = (unsent + back).sorted { $0.number < $1.number }
         givenBack.formUnion(back.map(\.id))
         return back
+    }
+
+    /// The field goes to the newest of these pins, whose send was taken back, but `waiting`. False when there is none.
+    mutating func openRestored(_ ids: Set<Mark.ID>, waiting: Set<Mark.ID>) -> Bool {
+        guard let newest = unsent.last(where: { ids.contains($0.id) && !waiting.contains($0.id) }) else { return false }
+        givenBack.subtract(ids)
+        open = newest.id
+        return true
     }
 
     // MARK: Parts

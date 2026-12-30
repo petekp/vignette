@@ -62,7 +62,7 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   card's drawing is made at mark scale 1 (`LiveNoteCards.send`). A result card's and a reply card's
   are made by the rule. An agent's note on any card keeps the floor every agent's note has: a model
   that resizes the card reads its text at no less than `ui.smallestNoteText` px.
-- When a session's turn ends with no reply, Vignette looks at the window again and may make a
+- When a session's turn ends with no reply, Vignette looks at the window again, unless it is Herdr's, and may make a
   result card: `docs/live-ink-result-cards.md` has the rule.
 
 ## Where a note's target starts

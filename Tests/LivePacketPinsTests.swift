@@ -77,6 +77,14 @@ final class LivePacketPinsTests: XCTestCase {
                        + " The picture does not show pin 3, on Notes \"Groceries\": Shorter?")
     }
 
+    func testHerdrsWindowIsNotKeptToLookForAChange() throws {
+        let ink = CGRect(x: 200, y: 300, width: 40, height: 40)
+        var packet = try packet()
+        XCTAssertNotNil(LiveNoteCards.before(packet, ink: ink))
+        packet.appBundleID = HerdrFocus.bundleID
+        XCTAssertNil(LiveNoteCards.before(packet, ink: ink))
+    }
+
     func testAPointPinIsAskedAboutAtItsTipNotItsTeardrop() throws {
         let pin = pinned(1, .point(CGPoint(x: 200, y: 350)), "")
         let asked = try XCTUnwrap(pin.askedExtent())

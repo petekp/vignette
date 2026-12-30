@@ -139,4 +139,13 @@ extension LiveInk {
         empty.forEach { $0.overlay.close(after: fade) }
         surfaces.removeAll { surface in empty.contains { $0 === surface } }
     }
+
+    /// Adds `mark` to `surface`, and to each other one of `among` whose screen it draws on: its stroke,
+    /// its arrowhead, its edge and its shadows, which reach less than `Mark.shadowSize` past the edge.
+    func add(_ mark: Mark, on surface: Surface, among: [Surface], markStyle: MarkStyle) {
+        let drawn = Self.shapeExtent(of: mark, markStyle: markStyle) ?? .null
+        for other in among where other === surface || other.overlay.globalFrame.intersects(drawn) {
+            other.marks.append(mark)
+        }
+    }
 }

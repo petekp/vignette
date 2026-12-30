@@ -8,7 +8,7 @@ with the ink and the words as its drawing, in the screenshots folder. When the s
 its result comes back as a card from that session: the window captured afresh, with the session's
 answer drawn on it when it gave one. A turn with no answer makes no result card when nothing
 changed under the ink, or when the window is the one in front, and the note card says the session is
-done. Live ink's built-in responder still answers on the
+done. (Since 2026-12-29 it says so only while it is on the screen: `docs/live-ink-result-cards.md`.) Live ink's built-in responder still answers on the
 window.
 
 Windows move, scroll, get minimized and close, and a request queued behind another turn kept the

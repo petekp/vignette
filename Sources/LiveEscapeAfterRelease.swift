@@ -1,7 +1,7 @@
 import AppKit
 
-/// Right after the chord is let go, the person has not gone anywhere else, so Esc is meant for live
-/// ink wherever the pointer is (`LiveEscape.Snapshot.justLetGo`). This watches for them going
+/// Right after the chord is let go, or a send is taken back, the person has not gone anywhere else, so Esc
+/// is meant for live ink wherever the pointer is (`LiveEscape.Snapshot.justLetGo`). This watches for them going
 /// somewhere: a mouse press off the ink, in any app, or another app becoming active. The activation
 /// Vignette causes itself, handing the keys back to the app the person was in (`FocusReturn.restore`),
 /// does not count when it comes within `handBackLeeway` of the hand-back. The person switching back
