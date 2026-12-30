@@ -85,6 +85,34 @@ final class LivePacketPinsTests: XCTestCase {
         XCTAssertNil(LiveNoteCards.before(packet, ink: ink))
     }
 
+    func testATooltipIsInThePictureOfItsWindowAndNotInWhatTheWindowIsComparedWith() throws {
+        func filled(_ color: NSColor, _ width: Int, _ height: Int) throws -> CGImage {
+            let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(color.cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            return try XCTUnwrap(context.makeImage())
+        }
+        func isRed(_ image: CGImage, _ x: Int, _ y: Int) throws -> Bool {
+            let color = try XCTUnwrap(NSBitmapImageRep(cgImage: image).colorAt(x: x, y: y))
+            return color.redComponent > 0.9 && color.greenComponent < 0.1
+        }
+        let bare = try filled(.white, 800, 600), tooltip = try filled(.red, 200, 40)
+        let shown = try XCTUnwrap(LivePacket.draw([(tooltip, CGRect(x: 450, y: 240, width: 100, height: 20))], over: bare, frame: window))
+        XCTAssertEqual([shown.width, shown.height], [800, 600])
+        XCTAssertTrue(try isRed(shown, 702, 82))
+        XCTAssertTrue(try isRed(shown, 798, 118))
+        XCTAssertFalse(try isRed(shown, 698, 100))
+        XCTAssertFalse(try isRed(shown, 750, 78))
+        XCTAssertFalse(try isRed(shown, 750, 122))
+
+        let packet = LivePacket(frame: window, windowID: 7, app: "Safari", title: nil, location: nil, page: nil, lines: [], picture: Data(), detail: nil,
+                                luminance: nil, capture: shown, bareWindow: bare, windows: [], alone: [], subject: .window(7), shownRegions: nil)
+        let before = try XCTUnwrap(LiveNoteCards.before(packet, ink: CGRect(x: 460, y: 245, width: 20, height: 10)))
+        let x = Int((470 - window.minX - before.region.minX) * 2), y = Int((250 - window.minY - before.region.minY) * 2)
+        XCTAssertFalse(try isRed(before.picture, x, y))
+    }
+
     func testAPointPinIsAskedAboutAtItsTipNotItsTeardrop() throws {
         let pin = pinned(1, .point(CGPoint(x: 200, y: 350)), "")
         let asked = try XCTUnwrap(pin.askedExtent())
