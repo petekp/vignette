@@ -46,7 +46,9 @@ Asks to the responder, what an ask sends, Vignette's own words about an ask, and
   A window's picture also shows its own app's tooltip and open menus over it, which are windows of their own: each is
   captured alone and drawn in where it stands (`LivePacket.idsOver`, `LivePacket.draw(_:over:frame:)`). One is a window of the same
   app above the menu bar's level, smaller than the screen, that overlaps the window. The picture keeps the window's frame,
-  so the part of a tooltip past the window's edge is cut off. `LivePacket.bareWindow` keeps the capture without them for
+  so the part of a tooltip past the window's edge is cut off. A tooltip is drawn without its shadow: a display's capture
+  leaves out the shadow of a window it is told to include, and a window's own capture shrinks the window to make room for it
+  (macOS 27.2, 2026-12-30). `LivePacket.bareWindow` keeps the capture without them for
   the look at the turn's end ([live-ink-result-cards.md](live-ink-result-cards.md)). A result card's own picture has none.
   Pins asked about on more than one window, or on a window and on none, get a picture of the screen
   instead. So does a pin over a window above the status bar's level, such as an open menu, because a
