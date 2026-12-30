@@ -35,19 +35,11 @@ extension EditorView {
 
     private static var commentCursors: [String: NSCursor] = [:]
 
-    /// The Comment cursor's cross alone, while its marker is a comment's on its way (`PinLift`).
-    static let commentCross = drawnCommentCursor(marker: nil)
-
     /// The crosshair with its hot spot at the cross, and up and to its right a small marker, so
-    /// the pointer says a click places a pin.
-    private static func commentCursor(_ color: SRGB) -> NSCursor {
-        if let cursor = commentCursors[color.hex] { return cursor }
-        let cursor = drawnCommentCursor(marker: color)
-        commentCursors[color.hex] = cursor
-        return cursor
-    }
-
-    private static func drawnCommentCursor(marker color: SRGB?) -> NSCursor {
+    /// the pointer says a click places a pin. `share` is how much of its size the marker has.
+    static func commentCursor(_ color: SRGB, share: CGFloat = 1) -> NSCursor {
+        let steps = PinPointerMarker.side * 2, share = (share * steps).rounded() / steps, name = "\(color.hex) \(share)"
+        if let cursor = commentCursors[name] { return cursor }
         let spot = CGPoint(x: 8, y: 16)
         let image = NSImage(size: NSSize(width: 24, height: 24), flipped: true) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
@@ -60,9 +52,15 @@ extension EditorView {
                 ctx.setStrokeColor(gray: gray, alpha: 1)
                 ctx.strokePath()
             }
-            if let color { PinPointerMarker.draw(in: ctx, tip: CGPoint(x: spot.x + PinPointerMarker.toTip.dx, y: spot.y + PinPointerMarker.toTip.dy), color: color) }
+            guard share > 0 else { return true }
+            let tip = CGPoint(x: spot.x + PinPointerMarker.toTip.dx, y: spot.y + PinPointerMarker.toTip.dy)
+            ctx.translateBy(x: tip.x, y: tip.y)
+            ctx.scaleBy(x: share, y: share)
+            PinPointerMarker.draw(in: ctx, tip: .zero, color: color)
             return true
         }
-        return NSCursor(image: image, hotSpot: NSPoint(x: spot.x, y: spot.y))
+        let cursor = NSCursor(image: image, hotSpot: NSPoint(x: spot.x, y: spot.y))
+        commentCursors[name] = cursor
+        return cursor
     }
 }

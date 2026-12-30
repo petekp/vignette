@@ -34,7 +34,8 @@ extension LiveInk {
         guard let press, press.marker == .leaving else { return }
         self.press?.marker = .onScreen
         let pointer = press.press.pointer
-        let lift = PinLift.offPointer(press.id, at: pointer, scale: PinPointerMarker.pointerScale, whole: Settings.shared.data.ui.pinSize)
+        let lift = PinLift.offPointer(press.id, at: pointer, share: cursor.marker.share, scale: PinPointerMarker.pointerScale,
+                                      whole: Settings.shared.data.ui.pinSize)
         show(press, at: .point(pointer))
         CATransaction.flush()
         cursor.change { [weak lift] took in

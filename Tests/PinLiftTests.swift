@@ -4,9 +4,10 @@ import XCTest
 final class PinLiftTests: XCTestCase {
     private let id = UUID()
     private var tip = CGPoint(x: 200, y: 200)
-    private var now = CACurrentMediaTime()
+    private var now: CFTimeInterval = 0
 
     private func offPointer() -> PinLift {
+        now = CACurrentMediaTime()
         let lift = PinLift.offPointer(id, at: tip, scale: 1, whole: 34)
         lift.move(to: tip, facing: .upRight, pointer: tip)
         lift.pointerIsBare()

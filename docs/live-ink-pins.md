@@ -99,7 +99,16 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - Its edge is chosen from the screen behind it (`InkBackdrop.brightness(around:reading:)`). It is chosen as
   the pin first shows, when the screen is read again, and when its window comes to rest
   (`LiveWindows.Tracked.moved`).
-- A pin placed blooms out of its tip as a new one does in the editor. One that moves from a screen's
-  overlay to a window's does not bloom again.
+- A new pin's teardrop is the pointer's small marker, which leaves the pointer and grows (`PinLift`, `LiveInk+Marker.swift`).
+  At the start of the first refresh after the press, the press's mark is drawn over the pointer's marker, and only then is the
+  pointer set to its cross alone: the other way round, a frame can have no marker. The marker grows from the moment the press is a
+  drag, or as a click comes up. It waits up to two refreshes for the window server to take the marker off the pointer.
+- Its size, its turn and how far it is from its place each have a spring. The hand moves its place with no spring, so growing
+  never lags behind a drag. What would make it jump, such as a thin box that becomes a point, is added to the distance.
+- Every layer that draws a pin reads that pin's one `PinLift`, so its copy on a window looks the same while it takes over from the
+  screen's overlay. A pin that moves later does not grow again.
+- A press on an unsent pin or an answer's mark takes nothing off the pointer until it is a drag. A press before the Comment cursor
+  shows finds no marker there, so the pin blooms out of its tip as a new one does in the editor. With Reduce Motion the pointer
+  keeps its marker and the pin shows at its size.
 - The thinking light goes round inside the teardrop, not the area. When its ask is done, a flat green copy of the pin
   fades in over it, and both fade away.

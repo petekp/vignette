@@ -70,7 +70,7 @@ final class LivePinLayer {
         pins.lift = lift
         self.lift = lift
         if lift.flat > 0 {
-            let flat = PinPointerMarker.layer(color: color, scale: scale * lift.from / PinPointerMarker.side)
+            let flat = PinPointerMarker.layer(color: color, scale: scale * PinPointerMarker.pointerScale)
             faded.addSublayer(flat)
             self.flat = flat
         }

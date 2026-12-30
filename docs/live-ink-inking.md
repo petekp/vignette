@@ -22,7 +22,8 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   chord up still waits, so its first frame can be late.
 - While inking, the pointer is the annotator's Comment cursor (`EditorView.cursor(.comment)`), in the colour of
   a person's pins, over any app (`LiveInkCursor`). It shows after `ui.liveInkFieldDelay` or at the first
-  press, and stays through a drag. Over the comment field's words it is a text cursor, and over the rest of
+  press. A press that starts a comment takes the small marker off it, and the cross is left alone until the button is up
+  (`docs/live-ink-pins.md`). Then the next marker grows out of its tip in the cursor's own picture (`PointerMarkerGrowth`). Over the comment field's words it is a text cursor, and over the rest of
   the note, the sessions an `@` lists and a reply it is an arrow (`LiveInk.cursorOverNotes`).
   macOS takes a cursor only from the app in front, so Vignette turns on the window server's private
   `SetsCursorInBackground` for as long as it holds the pointer. Left on, the last cursor set stayed over

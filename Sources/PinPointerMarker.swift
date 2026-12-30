@@ -44,3 +44,26 @@ enum PinPointerMarker {
         ctx.fillPath()
     }
 }
+
+/// How much of its marker the pointer carries. One goes to a comment, and the next grows out of its tip.
+struct PointerMarkerGrowth {
+    private(set) var share: CGFloat
+    private var velocity: CGFloat = 0
+    private var last: CFTimeInterval?
+
+    init(share: CGFloat = 1) { self.share = share }
+
+    mutating func step(isAway: Bool, at time: CFTimeInterval, settling: Double) {
+        defer { last = time }
+        guard !isAway else {
+            (share, velocity) = (0, 0)
+            return
+        }
+        guard share < 1, settling > 0 else {
+            (share, velocity) = (1, 0)
+            return
+        }
+        (share, velocity) = Tween.spring(value: share, velocity: velocity, target: 1, settling: settling, dt: max(time - (last ?? time), 0))
+        if Tween.settled(value: share, velocity: velocity, target: 1) { (share, velocity) = (1, 0) }
+    }
+}

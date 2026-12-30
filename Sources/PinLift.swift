@@ -50,12 +50,12 @@ final class PinLift {
     private var watchers: [ObjectIdentifier: () -> Void] = [:]
     private let meter = FrameMeter("PinLift", by: .refresh)
 
-    /// A marker that covers the pointer's own, at `pointer`, whose size macOS multiplies by `scale`.
-    static func offPointer(_ id: Pin.ID, at pointer: CGPoint, scale: CGFloat, whole: CGFloat) -> PinLift {
+    /// A marker that covers the pointer's own, at `pointer`, which has `share` of its size and is shown `scale` times as large.
+    static func offPointer(_ id: Pin.ID, at pointer: CGPoint, share: CGFloat = 1, scale: CGFloat, whole: CGFloat) -> PinLift {
         // The window server draws the pointer on whole points.
         let drawnAt = CGPoint(x: pointer.x.rounded(.down), y: pointer.y.rounded(.down)), toTip = PinPointerMarker.toTip
         let offset = CGVector(dx: drawnAt.x - pointer.x + toTip.dx * scale, dy: drawnAt.y - pointer.y + toTip.dy * scale)
-        return PinLift(id, from: PinPointerMarker.side * scale, whole: whole, offset: offset, facing: .upRight, isPointerBare: false)
+        return PinLift(id, from: PinPointerMarker.side * scale * share, whole: whole, offset: offset, facing: .upRight, isPointerBare: false)
     }
 
     /// A marker that grows out of its tip, from `from` pt, as the pointer carried none.

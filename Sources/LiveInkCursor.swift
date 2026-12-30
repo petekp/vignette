@@ -14,14 +14,15 @@ final class LiveInkCursor {
     private var picker: NSKeyValueObservation?
     private var choose: () -> NSCursor = { .arrow }
     private let setter = CursorSetter()
+    var marker = PointerMarkerGrowth()
 
     var isHeld: Bool { choice != nil }
 
     /// Shows what `choose` answers at each refresh, until `letGo` or a screenshot's picker, which has a cursor of its
-    /// own. It shows `first` until then. Without the private calls the pointer stays the app's own.
-    func hold(startingWith first: NSCursor? = nil, _ choose: @escaping () -> NSCursor) {
+    /// own. Without the private calls the pointer stays the app's own.
+    func hold(_ choose: @escaping () -> NSCursor) {
         self.choose = choose
-        guard !isHeld, setter.begin(with: first ?? choose()) else { return }
+        guard !isHeld, setter.begin(with: choose()) else { return }
         choice = ScreenLink(self, #selector(chooseAgain), fullRate: true)
         refreshes = ScreenLink(setter, #selector(CursorSetter.refresh), fullRate: true, thread: CursorSetter.thread)
         picker = LiveVeilScreenshotWatch.pickerStarting { [weak self] in self?.letGo(to: .arrow) }
