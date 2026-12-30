@@ -23,11 +23,14 @@ struct LivePinPress: Equatable {
         corner = Pin.Corner(from: start, to: point, holding: held, within: dragDistance)
     }
 
+    /// The least of a drag's area that is drawn, so it stays in sight as the pointer crosses the row or the column it was pressed in.
+    private static let thinnest: CGFloat = 1
+
     /// Where the pin is while the button is down: nil for a click.
     var area: Pin.Place? {
         guard let corner else { return nil }
         return .area(CGRect(x: min(start.x, pointer.x), y: min(start.y, pointer.y),
-                            width: abs(pointer.x - start.x), height: abs(pointer.y - start.y)), tip: corner)
+                            width: max(abs(pointer.x - start.x), Self.thinnest), height: max(abs(pointer.y - start.y), Self.thinnest)), tip: corner)
     }
 
     /// Where the pin is once the button is up: an area under `smallest` on its short side is a point.

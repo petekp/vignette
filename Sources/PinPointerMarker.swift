@@ -45,17 +45,22 @@ enum PinPointerMarker {
     }
 }
 
-/// How much of its marker the pointer carries. One goes to a comment, and the next grows out of its tip.
+/// How much of its marker the pointer carries. One goes to a comment, and the next grows out of its tip once that one is let go
+/// and has grown, or has faded.
 struct PointerMarkerGrowth {
     private(set) var share: CGFloat
     private var velocity: CGFloat = 0
     private var last: CFTimeInterval?
+    private var fadedAt: CFTimeInterval = 0
 
     init(share: CGFloat = 1) { self.share = share }
 
+    /// The comment's marker is fading, and is gone at `time`.
+    mutating func wait(until time: CFTimeInterval) { fadedAt = time }
+
     mutating func step(isAway: Bool, at time: CFTimeInterval, settling: Double) {
         defer { last = time }
-        guard !isAway else {
+        guard !isAway, time >= fadedAt else {
             (share, velocity) = (0, 0)
             return
         }
@@ -63,7 +68,8 @@ struct PointerMarkerGrowth {
             (share, velocity) = (1, 0)
             return
         }
-        (share, velocity) = Tween.spring(value: share, velocity: velocity, target: 1, settling: settling, dt: max(time - (last ?? time), 0))
+        (share, velocity) = Tween.spring(value: share, velocity: velocity, target: 1, settling: settling,
+                                         dt: min(max(time - (last ?? time), 0), PinLift.longestStep))
         if Tween.settled(value: share, velocity: velocity, target: 1) { (share, velocity) = (1, 0) }
     }
 }

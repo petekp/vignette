@@ -25,6 +25,9 @@ final class PinLift {
 
     static func of(_ id: Pin.ID) -> PinLift? { going[id] }
 
+    /// Whether a comment's marker is still well short of its size.
+    static var isOneGrowing: Bool { going.values.contains { $0.way.value < 0.9 } }
+
     let id: Pin.ID
     /// The marker's side at the start and in its place, pt.
     let from: CGFloat, whole: CGFloat
@@ -104,14 +107,13 @@ final class PinLift {
 
     // MARK: Where it goes
 
-    /// The marker's place is `tip`, its body lying `facing` from there, and the pointer is at `pointer`. The marker goes with the
-    /// hand at once. Any other change of place it makes up for on its springs.
-    func move(to tip: CGPoint, facing: PinTeardrop.Orientation, pointer: CGPoint) {
+    /// The marker's place is `tip`, its body lying `facing` from there, and the pointer, which was pressed at `start`, is at
+    /// `pointer`. The marker goes with the hand at once. Any other change of place it makes up for on its springs.
+    func move(to tip: CGPoint, facing: PinTeardrop.Orientation, pointer: CGPoint, from start: CGPoint) {
         if facing != self.facing {
             let isFirst = self.facing == nil
             self.facing = facing
-            // The short way round.
-            turn.target = turn.value + remainder(facing.angle - turn.value, 2 * .pi)
+            turn.target = turn.value + wayRound(to: facing, inward: CGVector(dx: start.x - tip.x, dy: start.y - tip.y))
             if isFirst { turn.value = turn.target }
         }
         let fromPointer = CGVector(dx: tip.x - pointer.x, dy: tip.y - pointer.y)
@@ -120,6 +122,19 @@ final class PinLift {
         x.value -= jump.dx
         y.value -= jump.dy
         if grows, !isInPlace { tick() }
+    }
+
+    /// How far to turn: the short way, but over the box for about half a turn. A marker turns that far at an edge of the screen,
+    /// and its other way round goes past it.
+    private func wayRound(to facing: PinTeardrop.Orientation, inward: CGVector) -> CGFloat {
+        let short = remainder(facing.angle - turn.value, 2 * .pi)
+        guard abs(short) > 0.75 * .pi else { return short }
+        let other = short - copysign(2 * .pi, short)
+        func overBox(_ way: CGFloat) -> CGFloat {
+            let midway = turn.value + way / 2
+            return cos(midway) * inward.dx + sin(midway) * inward.dy
+        }
+        return overBox(other) > overBox(short) ? other : short
     }
 
     func grow() {
@@ -142,6 +157,10 @@ final class PinLift {
 
     // MARK: Its steps
 
+    /// The most time one step covers. Opening the comment field can hold a frame up, and the marker then slows, where it would
+    /// leap by all it missed.
+    static let longestStep: CFTimeInterval = 1.0 / 60
+
     /// Calls `step` after each step for `owner`, and once more as the marker has come to rest and `of` no longer knows it.
     func watch(_ owner: AnyObject, _ step: @escaping () -> Void) { watchers[ObjectIdentifier(owner)] = step }
 
@@ -160,7 +179,7 @@ final class PinLift {
             return
         }
         (way.target, x.target, y.target) = (1, 0, 0)
-        let settling = Settings.shared.motionUI.pinBloomDuration, dt = max(time - last, 0)
+        let settling = Settings.shared.motionUI.pinBloomDuration, dt = min(max(time - last, 0), Self.longestStep)
         way.step(dt, settling: settling)
         x.step(dt, settling: settling)
         y.step(dt, settling: settling)

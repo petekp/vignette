@@ -105,6 +105,8 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   drag, or as a click comes up. It waits up to two refreshes for the window server to take the marker off the pointer.
 - Its size, its turn and how far it is from its place each have a spring. The hand moves its place with no spring, so growing
   never lags behind a drag. What would make it jump, such as a thin box that becomes a point, is added to the distance.
+  A step covers 1/60 s at most (`PinLift.longestStep`): opening the field can hold a frame up, and the marker would leap. At an
+  edge of the screen it turns half round, and goes over the box, since the other way is past the edge.
 - Every layer that draws a pin reads that pin's one `PinLift`, so its copy on a window looks the same while it takes over from the
   screen's overlay. A pin that moves later does not grow again.
 - A press on an unsent pin or an answer's mark takes nothing off the pointer until it is a drag. A press before the Comment cursor

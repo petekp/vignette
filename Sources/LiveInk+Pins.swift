@@ -66,11 +66,7 @@ extension LiveInk {
         self.press = press
         noteMayMove(from: point)
         if press.press.isDrag { haveMarker() }
-        if let area = press.press.area, case .area(let frame, _) = area, frame.width > 0, frame.height > 0 {
-            show(press, at: area)
-        } else if PinLift.of(press.id) != nil {
-            show(press, at: .point(point))
-        }
+        if let area = press.press.area { show(press, at: area) }
     }
 
     /// The button came up: a click opens the pin or picks the answer's mark it is on, or drops a pin, and
@@ -106,6 +102,7 @@ extension LiveInk {
     func cancelPress() {
         guard let press else { return }
         self.press = nil
+        if press.marker == .onScreen { cursor.marker.wait(until: CACurrentMediaTime() + LiveMarksLayer.removalFade) }
         PinLift.drop(press.id)
         veil.lift(from: [press.id], because: "the press was cut short")
         for surface in surfaces where surface.marks.contains(where: { $0.id == press.id }) {

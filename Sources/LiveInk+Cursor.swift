@@ -30,7 +30,7 @@ extension LiveInk {
         if !cursor.isHeld { cursor.marker = PointerMarkerGrowth(share: hasMarker ? 1 : 0) }
         cursor.hold { [weak self] in
             guard let self else { return .arrow }
-            cursor.marker.step(isAway: press?.marker == .onScreen, at: CACurrentMediaTime(), settling: Settings.shared.motionUI.pinBloomDuration)
+            cursor.marker.step(isAway: press?.marker == .onScreen || PinLift.isOneGrowing, at: CACurrentMediaTime(), settling: Settings.shared.motionUI.pinBloomDuration)
             return cursorOverNotes ?? EditorView.commentCursor(color, share: cursor.marker.share)
         }
     }

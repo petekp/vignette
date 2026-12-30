@@ -58,7 +58,7 @@ extension LiveInk {
     /// `press` has its pin at `mark` now. The marker grows from the moment the press is a drag.
     func moveMarker(of press: Press, to mark: Mark) {
         guard let pin = mark.livePin, let lift = PinLift.of(press.id) else { return }
-        lift.move(to: pin.tip, facing: pin.orientation, pointer: press.press.pointer)
+        lift.move(to: pin.tip, facing: pin.orientation, pointer: press.press.pointer, from: press.press.start)
         if press.press.isDrag { lift.grow() }
     }
 
