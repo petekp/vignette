@@ -17,7 +17,7 @@ rough sketch of a whale, a few stars joined by straight lines, and three comment
 
 Each sent comment leaves the window as a card, as a real one does (`docs/live-ink-sent-pins.md`). The
 card slides into the screen's bottom right corner, the pin flies to its top left corner, and the
-thinking light laps the pin there while the drawing changes. When the change is done, the pin folds
+thinking light moves round the pin there while the drawing changes. When the change is done, the pin folds
 back (Pete's pick in the Annotation Studio, Fold back) and the card slides out before the next
 comment starts. The demo shows one card at a time, and no notice on it. The pointer stays where it
 clicked until a moment after the pin is on the card, so it never seems to drag the pin.

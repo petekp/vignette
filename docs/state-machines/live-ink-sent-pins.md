@@ -65,5 +65,6 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 **Invariants**
 
 - Every frame shows each pin. Meant by the order of the two commits in `leaveWindows`, `land`, `turnBack` and `flyBack`; only a film can check it.
+- The flight's light is lit only while the pins' phase is `working` and they are on their way out. Checked by: `SentPinsTrip.light` asks `sentPinsAreLit` on each refresh.
 - Until `over`, the trip can be turned back. Checked by: `release` ends it only from `landed`.
 - The ask's marks leave once. Checked by: `LiveInk.flying` keeps them out of `finish`'s timer, and `finished` runs from the take-off.

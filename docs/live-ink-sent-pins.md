@@ -10,8 +10,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   comments went. A note with one comment keeps that comment's number. The pin is a little larger the more it holds
   (`SentPinsFlight`).
 - It is drawn over the card and its notice (`SentPinsCorner`), never into its picture, its drawing, Copy or Send.
-- The thinking light goes round inside the pin while the session works. Core Animation runs it, so the light costs the main
-  thread nothing. It goes out while the session waits on the person,
+- The thinking light moves round inside the pin while the session works. Core Animation runs it, so the light costs the main
+  thread almost nothing. It goes out while the session waits on the person,
   and when Codex answers that nothing has the thread open: it comes back once the comment's turn starts.
 - Only a turn that ended normally folds the pins back: the light spreads until the whole pin glows, and they go into the tip, as Fold back does in
   the Annotation Studio. They fold on the card that reports the result, the result card or the note's own. One card that

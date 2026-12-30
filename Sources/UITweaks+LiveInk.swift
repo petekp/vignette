@@ -25,7 +25,9 @@ extension UITweaks {
         var sentPinReach = 2.05           // how many times as fast its tip's spring pulls
         var sentPinLightLead = 0.13       // seconds before its tip touches the card that the thinking light starts in it
         // The thinking light while an ask waits for its answer (`LiveMarksLayer.think`, `LivePinLight`, `RimLight`)
-        var thinkingPinBrightness = 1.0   // 0 to 1: the light that goes round inside a pin
+        var thinkingPinBrightness = 1.0   // 0 to 1: the light that goes round inside a pin (`LivePinTide`)
+        var thinkingPinLap = 2.4          // how many seconds its brightest patch takes to go round
+        var thinkingPinUnevenness = 0.8   // 0 to 1: how far its speed and brightness drift
         var thinkingBrightness = 0.45     // 0 to 1: the band of light that runs along the ink
         var thinkingLength = 110.0        // the band's length along the line, in points
         var thinkingWidth = 1.1           // the band's width at its middle, as a share of the line's

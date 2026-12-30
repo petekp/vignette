@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The card a sent comment leaves the small Mac's screen as, in its bottom right corner, at the pins' half size: the
 /// browser window as it was sent, without the pin. It slides in as a new card does (`ThumbnailController.show`), the
-/// pin's copy flies to its top left corner (`SentPinsFlight`), the thinking light goes round inside the pin there while the drawing
+/// pin's copy flies to its top left corner (`SentPinsFlight`), the thinking light moves round inside the pin there while the drawing
 /// changes, the pin folds back (`CommentFinish.foldBack`) as the work ends, and the card slides out. The pins are
 /// drawn by `SentPinsLayer`, as a real card's are, and every part is a function of the demo's time.
 @MainActor

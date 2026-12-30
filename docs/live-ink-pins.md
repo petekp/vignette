@@ -101,5 +101,5 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   (`LiveWindows.Tracked.moved`).
 - A pin placed blooms out of its tip as a new one does in the editor. One that moves from a screen's
   overlay to a window's does not bloom again.
-- The thinking light goes round inside the teardrop, not the area. When its ask is done, a flat green copy of the pin
+- The thinking light moves inside the teardrop, not the area. When its ask is done, a flat green copy of the pin
   fades in over it, and both fade away.

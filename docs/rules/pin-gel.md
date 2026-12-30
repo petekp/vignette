@@ -30,7 +30,7 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   markers has to go into one of these, or it vanishes under them. The clear glass turns into bent glass over 0.2 s
   once the texture is there. A flight and the editor share it, so a marker that lands already bends.
 - A pin says its state by its light (`PinGel.Shape.Light`) and its height. At rest `glow` is 1. Under the pointer, selected
-  or open it is brighter and 8 points higher (`EditorPins.raises`). While an agent works the rim is dark and a light goes round it
+  or open it is brighter and 8 points higher (`EditorPins.raises`). While an agent works the rim is dark and a slow tide of light goes round it
   (`docs/live-ink-thinking-light.md`). A failed ask puts the light out and leaves dark glass (`out`). A resolved pin is grey
   (`PinGel.Tint.isResolved`) with less than half the light, and half as high. A comment that finishes fills with light and folds away.
 - `PinHeight` says how high each marker and outline is over the picture, in points of the marker's own size, from
