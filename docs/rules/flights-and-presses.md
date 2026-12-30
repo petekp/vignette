@@ -8,7 +8,7 @@
   belongs to the line rather than the direction of travel, so a flight that turns around mid-air
   keeps bowing the same way; `TransitionLayer`'s `Bow` blends between a flight's old and new paths,
   so a flight re-aimed in mid-air crosses from one bow to the other instead of stepping sideways.
-  A flight also carries a `Look` (corner, shadow opacity, radius, y, the ring's inset, and whether
+  A flight also carries a `Look` (corner, shadow opacity, radius, y, the ring's inset, how dark it is and how far it leans, and whether
   the picture fills the frame as a card's does or spans its width as the editor's does) animated
   from `.annotator(ui)` to `.card(ui)`; `AnnotationController` reads the annotator window's frame
   shadow from the same `Look.annotator`, so the two ends cannot drift apart. The fitted frame is
@@ -23,7 +23,7 @@
   steps by what the spring still had to go. Every flight moves by `ui.flightTiming`
   (`FlightTiming.Choice`), which is `quickSpring` or `spring`, but an image that leaves with a
   dismissed column. That one moves on `FlightTiming.slideOut`, the column's own slide-out spring
-  with no bounce, over `ui.slideOutDuration` (`fly`'s `spring`). No setting picks `slideOut`, and a
+  with no bounce, over `ui.slideOutDuration` (`fly`'s `spring`), and a press of Shift pushes it with the column (`fly`'s `push`). No setting picks `slideOut`, and a
   settings.json naming any other value gets the default. Each timing is
   a SwiftUI spring, so a flight re-aimed in mid-air keeps its velocity. The
   default, `quickSpring`, has a bounce of 0.07 over 0.65 of `ui.expandDuration`, tuned to first

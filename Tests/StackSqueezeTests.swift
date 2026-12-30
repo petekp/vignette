@@ -18,17 +18,27 @@ final class StackSqueezeTests: XCTestCase {
         try FileManager.default.removeItem(at: folder)
     }
 
-    private func run(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+    private func run(_ seconds: Double) {
+        let end = Date(timeIntervalSinceNow: seconds)
+        while Date() < end {
+            RunLoop.main.run(until: min(end, Date(timeIntervalSinceNow: 1.0 / 120)))
+            controller.model.squeeze.step(to: CACurrentMediaTime())
+        }
+    }
 
-    private func open(_ count: Int) throws {
+    private func shots(_ count: Int) throws -> [Screenshot] {
         let context = try XCTUnwrap(CGContext(data: nil, width: 440, height: 280, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         let picture = try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(context.makeImage())).representation(using: .png, properties: [:]))
-        let shots = try (0..<count).map { index in
+        return try (0..<count).map { index in
             let key = ScreenshotKey(folder: folder, name: "Screenshot \(index).png")
             try picture.write(to: key.url)
             return Screenshot(key: key)
         }
+    }
+
+    private func open(_ count: Int) throws {
+        let shots = try shots(count)
         controller.recentListing = { (shots, "") }
         _ = controller.toggleRecent(by: .url)
         run(0.8)
@@ -40,7 +50,34 @@ final class StackSqueezeTests: XCTestCase {
                                        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
     }
 
-    private func pressShift() throws { controller.panel.sendEvent(try event(.flagsChanged, 60, "", .shift)) }
+    private func pressShift(with other: NSEvent.ModifierFlags = []) throws {
+        GlobalEvents.shared.pass(try event(.flagsChanged, 60, "", other.union(.shift)))
+    }
+
+    func testLoneThumbnailsAnswerShiftPressedInAnotherAppButNotItsCommandShortcuts() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
+        var isShiftDown = true
+        controller.model.squeeze.isShiftDown = { isShiftDown }
+        for shot in try shots(3) {
+            controller.show(shot)
+            run(0.8)
+        }
+        XCTAssertFalse(controller.stackShowing)
+        func heights() -> [CGFloat] { controller.model.cards.map { controller.drawnFrame(of: $0).midY } }
+        let rest = heights()
+        XCTAssertEqual(rest.count, 3)
+
+        try pressShift(with: .command)
+        run(0.3)
+        for (now, before) in zip(heights(), rest) { XCTAssertEqual(now, before, accuracy: 0.1) }
+
+        try pressShift()
+        run(0.3)
+        XCTAssertTrue(zip(heights(), rest).allSatisfy { $0 < $1 })
+        isShiftDown = false
+        run(1.5)
+        for (now, before) in zip(heights(), rest) { XCTAssertEqual(now, before, accuracy: 0.1) }
+    }
 
     func testTheStackStaysDownWhileShiftIsAndComesUpWithNoKeyUp() throws {
         try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
@@ -65,6 +102,28 @@ final class StackSqueezeTests: XCTestCase {
         isShiftDown = false
         run(1.5)
         for (now, before) in zip(heights(), rest) { XCTAssertEqual(now, before, accuracy: 0.1) }
+    }
+
+    func testCardsSlidingOutStillAnswerShiftUntilTheLastHasLeft() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
+        let squeeze = controller.model.squeeze
+        var isShiftDown = true
+        squeeze.isShiftDown = { isShiftDown }
+        for isHeldAsTheyLeave in [true, false] {
+            try open(4)
+            isShiftDown = true
+            if isHeldAsTheyLeave { try pressShift() }
+            run(0.4)
+            controller.dismiss(by: .esc)
+            if !isHeldAsTheyLeave { try pressShift() }
+            run(0.2)
+            XCTAssertFalse(controller.visible)
+            XCTAssertEqual(squeeze.drawn.count, 4)
+            XCTAssertTrue(squeeze.drawn.values.allSatisfy { $0.drop > 1 })
+            run(0.8)
+            XCTAssertFalse(squeeze.isListening)
+            XCTAssertTrue(squeeze.drawn.isEmpty)
+        }
     }
 
     func testCardsThatComeIntoViewWhileShiftIsDownAreDownToo() throws {

@@ -181,6 +181,13 @@ struct PeelSheets {
         for index in sheets.indices where slots.contains(sheets[index].card) { sheets[index].place.shift(by: step) }
     }
 
+    /// Shift moved the cards of these slots: the sheets over them go down with them, on top of their own motion.
+    mutating func push(_ steps: [UUID: Double]) {
+        for index in sheets.indices {
+            if let step = steps[sheets[index].card] { sheets[index].place.shift(by: SIMD2(0, step)) }
+        }
+    }
+
     // MARK: Time
 
     /// Moves on to the frame that will be on screen at `now`.
