@@ -22,8 +22,8 @@ final class LivePinLayer {
     private var isOut = false
     private static let renumberFade: CFTimeInterval = 0.18
 
-    /// `blooms` grows the teardrop out of its tip as it first shows. A pin that moved here from another
-    /// surface does not grow again. A pin on a `page` never reads the screen.
+    /// `blooms` grows the teardrop out of its tip as it first shows, unless it is on its way from the pointer (`PinLift`).
+    /// A pin that moved here from another surface does not grow again. A pin on a `page` never reads the screen.
     init(scale: CGFloat, host: NSView?, blooms: Bool, page: (() -> LivePacket.Luminance?)? = nil) {
         self.scale = scale
         self.page = page
@@ -49,13 +49,22 @@ final class LivePinLayer {
             self.look = look
             if look.light != nil || pins.light != nil { pins.lit().show(look.light) }
         }
-        if new { pins.backdrop = screenBehind() }
+        if new {
+            pins.backdrop = screenBehind()
+            if let lift = PinLift.of(id) { follow(lift) }
+        }
         let outlined = pin.area == nil ? [] : [Pin(id: id, number: pin.number, place: pin.place, comments: [])]
         shown = EditorPins.Shown(placement: pin.placement(id: id, markStyle.pin), outlined: outlined, selected: [], handles: [],
                                  markStyle: markStyle, transform: .identity, size: size, out: out?.value ?? 0)
         if let shown { pins.show(shown) }
         if isRenumbered { pins.fadeFace(of: id, over: Self.renumberFade * Settings.shared.fadeScale) }
         faded.opacity = Float(self.look.opacity)
+    }
+
+    private func follow(_ lift: PinLift) {
+        pins.bloomsNumbered = false
+        pins.lift = lift
+        lift.watch(self) { [weak self] in self?.pins.stepped() }
     }
 
     /// Runs the thinking light in the teardrop, or puts it out, over `fade` seconds.

@@ -3,12 +3,13 @@ import AppKit
 // MARK: The pointer
 
 extension LiveInk {
-    /// The Comment cursor's delay passed, or a press came first: the pointer changes, and listening starts.
-    func showCursorForChord() {
+    /// The Comment cursor's delay passed, or a press came first: the pointer changes, and listening starts. A press's
+    /// comment brings a marker of its own, so the pointer has none then.
+    func showCursorForChord(forPress: Bool = false) {
         cursorTimer?.invalidate()
         guard !chordShowsCursor else { return }
         chordShowsCursor = true
-        holdCursor()
+        holdCursor(startingWith: forPress && Self.liftsMarker ? EditorView.commentCross : nil)
         // Not before the cursor, so a chord on its way to a shortcut ends no tour, captures nothing and
         // says nothing. Screen Recording is what a note reads the window with, so say so before any ink.
         letGoOfFocus(because: "ink")
@@ -23,10 +24,12 @@ extension LiveInk {
     }
 
     /// Holds the pointer as the annotator's Comment cursor while the tap takes the presses that place pins.
-    func holdCursor() {
+    func holdCursor(startingWith first: NSCursor? = nil) {
         guard isInking, inking.contains(where: { $0.overlay.tapTakesPresses }) else { return }
         let comment = EditorView.cursor(.comment(Settings.shared.data.ui.pinStyle.personColor))
-        cursor.hold { [weak self] in self?.cursorOverNotes ?? comment }
+        cursor.hold(startingWith: first) { [weak self] in
+            self?.cursorOverNotes ?? (self?.press?.marker == .onScreen ? EditorView.commentCross : comment)
+        }
     }
 
     func letGoOfCursor() {

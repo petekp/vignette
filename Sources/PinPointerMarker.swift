@@ -1,0 +1,29 @@
+import AppKit
+
+/// The small marker the Comment cursor carries, up and to the right of its cross. A comment's own marker grows out of it (`PinLift`).
+enum PinPointerMarker {
+    static let side: CGFloat = 10
+    /// From the cursor's hot spot to the marker's tip.
+    static let toTip = CGVector(dx: 4, dy: -4)
+
+    /// How many times its size macOS shows the pointer, as set under Accessibility.
+    static var pointerScale: CGFloat {
+        let size = CFPreferencesCopyAppValue("mouseDriverCursorSize" as CFString, "com.apple.universalaccess" as CFString) as? Double
+        return CGFloat(size.map { min(max($0, 1), 4) } ?? 1)
+    }
+
+    /// Draws it with its tip at `tip`, in a context whose y runs down.
+    static func draw(in ctx: CGContext, tip: CGPoint, color: SRGB) {
+        let body = PinTeardrop(number: 0, agent: false, tip: tip, orientation: .upRight, side: side, style: MarkStyle.standard.pin).body
+        ctx.setLineJoin(.round)
+        for (width, gray, alpha) in [(CGFloat(3.5), CGFloat(0), CGFloat(0.3)), (2, 1, 1)] {
+            ctx.addPath(body)
+            ctx.setLineWidth(width)
+            ctx.setStrokeColor(gray: gray, alpha: alpha)
+            ctx.strokePath()
+        }
+        ctx.addPath(body)
+        ctx.setFillColor(color.cgColor)
+        ctx.fillPath()
+    }
+}

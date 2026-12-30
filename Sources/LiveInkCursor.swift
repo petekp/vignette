@@ -18,10 +18,10 @@ final class LiveInkCursor {
     var isHeld: Bool { choice != nil }
 
     /// Shows what `choose` answers at each refresh, until `letGo` or a screenshot's picker, which has a cursor of its
-    /// own. Without the private calls the pointer stays the app's own.
-    func hold(_ choose: @escaping () -> NSCursor) {
+    /// own. It shows `first` until then. Without the private calls the pointer stays the app's own.
+    func hold(startingWith first: NSCursor? = nil, _ choose: @escaping () -> NSCursor) {
         self.choose = choose
-        guard !isHeld, setter.begin(with: choose()) else { return }
+        guard !isHeld, setter.begin(with: first ?? choose()) else { return }
         choice = ScreenLink(self, #selector(chooseAgain), fullRate: true)
         refreshes = ScreenLink(setter, #selector(CursorSetter.refresh), fullRate: true, thread: CursorSetter.thread)
         picker = LiveVeilScreenshotWatch.pickerStarting { [weak self] in self?.letGo(to: .arrow) }
@@ -36,6 +36,13 @@ final class LiveInkCursor {
         refreshes = nil
         picker = nil
         setter.end(on: cursor)
+    }
+
+    /// Shows what `choose` answers now, ahead of the next refresh, and tells `done` how long the window server took.
+    func change(done: @escaping @MainActor @Sendable (CFTimeInterval) -> Void = { _ in }) {
+        guard isHeld else { return done(0) }
+        setter.cursor = choose()
+        setter.setNow { took in DispatchQueue.main.async { done(took) } }
     }
 
     @objc private func chooseAgain() { setter.cursor = choose() }
@@ -67,11 +74,20 @@ private final class CursorSetter: NSObject, @unchecked Sendable {
         return true
     }
 
-    @objc func refresh() {
-        guard let cursor else { return }
+    @objc func refresh() { set() }
+
+    func setNow(done: @escaping @Sendable (CFTimeInterval) -> Void) {
+        Self.thread.perform { [self] in done(set()) }
+    }
+
+    @discardableResult
+    private func set() -> CFTimeInterval {
+        guard let cursor else { return 0 }
         let began = CACurrentMediaTime()
         cursor.set()
-        times.append(CACurrentMediaTime() - began)
+        let took = CACurrentMediaTime() - began
+        times.append(took)
+        return took
     }
 
     func end(on cursor: NSCursor) {
