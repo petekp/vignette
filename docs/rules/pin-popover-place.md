@@ -1,4 +1,4 @@
-# Where a pin's popover and hover card open
+# Where a pin's popover opens
 
 - The popover is a panel of our own (`PinPopoverPanel`), since `NSPopover` centres itself on its arrow and no
   public API moves the two apart (ADR 0044). The arrow's tip stays on the teardrop's outline, at the middle
@@ -58,10 +58,3 @@
   popover by where they are in that step. The toolbar reports each move and each step of its message box
   (`onDrawnFrames`). A change of the stack or the screen reaches the popover through `EditorView.stackChanged`, before
   the editor's refit, and slides it.
-- The hover card keeps to the screen beside the column as it is drawn, less `ui.annotationToolbarGap`
-  (`ThumbnailController.roomBesideStack`). That room is narrower than `annotatorRoom` whenever the
-  editor's frame leaves the column wider than its narrowest, so `annotatorRoom` cannot stand in for it. While the decision rail is shown, the room is the screen left of
-  the rail, less the same gap (`DecisionRailPanel.shownFrame`). It is nil with no stack and no rail, and with lone
-  thumbnails.
-- The hover card turns away from the column as from the screen's edge. Beside the stack an open card keeps the way
-  it faces across while it fits, since the column's edge moves as the picture zooms.

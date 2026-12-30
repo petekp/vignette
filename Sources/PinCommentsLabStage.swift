@@ -10,7 +10,7 @@ final class CommentsLabStage: NSView {
     static let darkBand = CGRect(x: 0, y: 130, width: size.width, height: 130)
     static let popoverBand = CGRect(x: 0, y: 260, width: size.width, height: size.height - 260)
 
-    /// The popovers and hover cards in Dark Mode, and the popovers' band dark under them.
+    /// The popovers in Dark Mode, and the popovers' band dark under them.
     var dark = false {
         didSet {
             guard dark != oldValue else { return }
@@ -29,7 +29,6 @@ final class CommentsLabStage: NSView {
     var bandPins: [Pin] = []
     var samples: [Sample] = []
     private var popovers: [PinPopover] = []
-    private var hoverCards: [PinHoverCard] = []
     /// The tweaks the popovers were made with: they read them as they are made.
     private var popoversMadeWith: UITweaks.Editor?
     private var settingsChanged: AnyCancellable?
@@ -85,22 +84,18 @@ final class CommentsLabStage: NSView {
         replay()
     }
 
-    /// The window closed: every popover and card goes.
+    /// The window closed: every popover goes.
     func stop() {
         started = false
         settingsChanged = nil
         loop?.invalidate()
         loop = nil
         closePopovers()
-        hoverCards.forEach { $0.close() }
-        hoverCards = []
     }
 
-    /// Every sample as it started, every popover opened and every hover card grown again.
+    /// Every sample as it started, and every popover opened again.
     func replay() {
         makeSamples()
-        hoverCards.forEach { $0.close() }
-        hoverCards = []
         popoversMadeWith = nil
         redraw()
         loop?.invalidate()
@@ -125,7 +120,6 @@ final class CommentsLabStage: NSView {
         showPins(ui)
         showCardPins(ui)
         if popoversMadeWith != ui.editor { makePopovers(ui) }
-        showHoverCards(ui)
     }
 
     // MARK: The pins
@@ -144,8 +138,7 @@ final class CommentsLabStage: NSView {
             return EditorCore.PinCorners(pin: pin, corners: [CGPoint(x: frame.minX, y: frame.minY), CGPoint(x: frame.maxX, y: frame.minY),
                                                              CGPoint(x: frame.maxX, y: frame.maxY), CGPoint(x: frame.minX, y: frame.maxY)])
         }
-        let carded = Set(hoverPins.map(\.id))
-        pins.show(EditorPins.Shown(placement: placement, outlined: areas, selected: selected.subtracting(carded),
+        pins.show(EditorPins.Shown(placement: placement, outlined: areas, selected: selected,
                                    handles: handles, markStyle: ui.markStyle, transform: .identity, raised: open.union(selected)))
     }
 
@@ -166,25 +159,6 @@ final class CommentsLabStage: NSView {
                 cardFaces[band * makers.count + index].show(teardrop, maker: maker, resolved: resolved, face: PinFace(maker), answeringAgent: answer,
                                                             pointScale: 1, markStyle: style)
             }
-        }
-    }
-
-    // MARK: The hover cards
-
-    /// The pin in each band that has grown into its card.
-    private var hoverPins: [Pin] { bandPins.filter { $0.number == 10 } }
-
-    private func showHoverCards(_ ui: UITweaks) {
-        let all = bandPins + samples.map(\.pin)
-        let drawing = Drawing(key: "comments-lab", pixels: PixelSize(width: Int(Self.size.width), height: Int(Self.size.height)), pointScale: 1,
-                              marks: [], pins: all)
-        let placement = PinPlacement(drawing, side: ui.pinSize, edge: ui.edgeWidth, apart: Set(all.map(\.id)), style: ui.pinStyle)
-        while hoverCards.count < hoverPins.count { hoverCards.append(PinHoverCard(pin: hoverPins[hoverCards.count].id)) }
-        for (card, pin) in zip(hoverCards, hoverPins) {
-            guard let drop = placement.drops.first(where: { $0.id == pin.id }) else { continue }
-            let tint = PinGel.Tint.pin(pin.maker, resolved: pin.isResolved, over: drop.square, backdrop: nil, markStyle: ui.markStyle)
-            let teardrop = EditorPins.raised(drop, tip: drop.tip, side: placement.side, tint: tint, style: ui.markStyle.pin)
-            card.show(pin, teardrop: teardrop.shape, glass: teardrop.glass, behind: pins.behindTeardrop(at: teardrop.shape.square.origin), in: self)
         }
     }
 

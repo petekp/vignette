@@ -28,9 +28,6 @@ extension CommentsLabStage {
                     comments: [person("The badge overlaps the icon.", 3), agent("Codex", "Moved it to the corner.", 2)]),
                 Pin(id: UUID(), number: 9, place: point(640, y), comments: [person("Typo in the heading.", 9), agent("Claude", "Fixed.", 8)],
                     resolved: Pin.Resolution(agent: true, agentName: "Claude", at: ago(8))),
-                Pin(id: UUID(), number: 10, place: point(712, y),
-                    comments: [person("The tooltip covers the button it describes.", 2), agent("Claude", "It opens above the button now.", 1),
-                               person("Thanks, that reads better.", 1)]),
             ]
         }
 
@@ -138,7 +135,7 @@ extension CommentsLabStage {
         for band in [Self.lightBand, Self.darkBand] {
             let y = band.minY + 100
             let row: [(text: String, x: CGFloat)] = [("Point", 22), ("Area, selected", 96), ("Cluster", 250), ("Claude", 340), ("Codex", 412),
-                                                     ("Claude answered", 470), ("Codex answered", 550), ("Resolved", 622), ("Hover card", 694)]
+                                                     ("Claude answered", 470), ("Codex answered", 550), ("Resolved", 622)]
             // A caption wraps before the next one in its row starts.
             for (index, caption) in row.enumerated() {
                 let room = row.indices.contains(index + 1) ? row[index + 1].x - caption.x - Self.labelGap : Self.labelWidth

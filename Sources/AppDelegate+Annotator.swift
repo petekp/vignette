@@ -8,7 +8,6 @@ extension AppDelegate {
             self.refreshDestinations(for: shot)
         }
         thumbnail.onAnnotatorRenamed = { [weak self] shot, opening in self?.annotator.renamed(to: shot, opening: opening) }
-        annotator.editor.pinUI.roomBesideStack = { [weak self] in self?.thumbnail.roomBesideStack }
         annotator.editor.pinUI.neighbours = { [weak self] in
             guard let self else { return [] }
             return thumbnail.framesBesideEditor + annotator.toolbar.drawnFrames
