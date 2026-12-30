@@ -24,11 +24,9 @@ final class SentPinsTrip {
     private static let sparesARefresh = 2
     /// The longest the pins wait for their card to come up.
     private static let longestWait: CFTimeInterval = 1
-    /// How long after the flight the pins wait for a card that is not drawn.
-    private static let longestUndrawn: CFTimeInterval = 1
+    /// How long after the flight the pins wait for a card that is not drawn or does not stand still.
+    private static let longestAstir: CFTimeInterval = 1
     private static let fade: CFTimeInterval = 0.15
-    /// How long before the first pin touches the card the card may begin to draw it, so the panels' copy is all but gone by then.
-    private static let cardLead: Double = 0.1
     /// How long the pins take to turn round in the air.
     private static let turn: CFTimeInterval = 0.15
 
@@ -55,10 +53,10 @@ final class SentPinsTrip {
     private var released = false
     /// The card draws the pins, or is taking them over, in `out` and as they fade: a copy on a panel over the card would come apart from
     /// it as it moves.
-    private var isOnCard = false
-    /// The step of the `CopyCrossing` from the panels to the card, while the card has a copy. The panels take the pins back at once, as the card may
+    private var isOnCard = false { didSet { cards.pinsHold.set(request, crosses: isOnCard) } }
+    /// How far the pins have crossed from the panels to the card, while the card has a copy. The panels take the pins back at once, as the card may
     /// go, and the card's copy goes a refresh later: the display can show one window's commit a refresh after another's.
-    private var crossing: Int?
+    private var crossing: SentPinsCrossing?
     /// How strongly the copies show, but for the crossing.
     private var strength = SentPinsPanel.allButClear { didSet { showPanels() } }
     /// The send was taken back while the pins were not ready to leave their windows.
@@ -126,7 +124,7 @@ final class SentPinsTrip {
         let passed = min(last.map { max(now - $0, 0) } ?? 0, 0.05)
         last = now
         drawn += 1
-        if isOnCard { crossing = min((crossing ?? 0) + 1, CopyCrossing.steps) } else { hideOnCard() }
+        if !isOnCard { hideOnCard() }
         let speed = motion > 0 ? passed / motion : .infinity
         light(for: passed)
         switch phase {
@@ -137,6 +135,7 @@ final class SentPinsTrip {
             time = min(max(time + rate * speed, 0), flight.length)
             let left = 1 - (now - from) / max(Self.fade * Settings.shared.fadeScale, 0.001)
             strength = Float(min(max(left, 0), 1))
+            crossing?.step(for: passed, card: landing.card, isAwaited: cards.pinsHold.isAwaited)
             if left <= 0 { SentPinsClock.shared.afterStep(then) }
         case .landed, .over: return []
         }
@@ -155,24 +154,13 @@ final class SentPinsTrip {
         let (look, light) = moment()
         showPanels()
         guard isOnCard, let crossing else { return placeInPanels(look, light) }
-        let onCard = SentPinsCornerView.drawing(request)?.land(look, tip: flight.landing, light: light, strength: CopyCrossing(step: crossing).under) ?? []
-        return onCard + (crossing < CopyCrossing.steps ? placeInPanels(look, light) : [])
+        let onCard = SentPinsCornerView.drawing(request)?.land(look, tip: flight.landing, light: light, strength: crossing.onCard) ?? []
+        return onCard + (crossing.isOnPanel ? placeInPanels(look, light) : [])
     }
 
     private func showPanels() {
-        let share = isOnCard ? CopyCrossing(step: crossing ?? 0).over : 1
+        let share = isOnCard ? crossing?.onPanel ?? 1 : 1
         panels.forEach { $0.strength = max(strength * share, SentPinsPanel.allButClear) }
-    }
-
-    /// SwiftUI can move the card at any time in a refresh after its step, and the card's copy with it. The panels' copy follows until they
-    /// have crossed.
-    private func keepPanelsWithCard() {
-        AfterCommit.atOnce { [weak self] in
-            guard let self, case .out = phase, let crossing, isOnCard, crossing < CopyCrossing.steps else { return }
-            keepPanelsWithCard()
-            guard let card = SentPinsCornerView.drawing(request)?.tipOnScreen else { return }
-            panels.forEach { $0.move(by: CGVector(dx: card.x - self.landing.card.x, dy: card.y - self.landing.card.y)) }
-        }
     }
 
     private func hideOnCard() {
@@ -243,6 +231,8 @@ final class SentPinsTrip {
         let was = landing.place
         landing.move(with: SentPinsCornerView.drawing(request)?.tipOnScreen, rest: rest, for: passed)
         if isOnCard {
+            crossing?.step(for: passed, card: landing.card, isAwaited: cards.pinsHold.isAwaited)
+            if crossing?.isOver == true { SentPinsClock.shared.afterStep { [self] in cards.pinsHold.set(request, crosses: false) } }
             // The pins' ways go along whole, so a card that moves turns nothing in the landing.
             for index in flight.pins.indices { flight.pins[index].square = flight.pins[index].square.offsetBy(dx: landing.place.x - was.x, dy: landing.place.y - was.y) }
         }
@@ -250,23 +240,28 @@ final class SentPinsTrip {
             if past > -Self.fade { fade { [self] in land() } }
             return
         }
-        if !isOnCard, landing.isOnCard, past >= 0 || cardHasRoom {
-            (isOnCard, crossing) = (true, 0)
-            keepPanelsWithCard()
+        if !isOnCard {
+            // From the touch on, so no push takes the card from under the pins before they have crossed.
+            let keepsStill = cards.pinsHold.isKept(by: request) ? !landing.moves : cardIsStill
+            cards.pinsHold.set(request, crosses: keepsStill && time >= flight.allIn)
+            if canCross { (isOnCard, crossing) = (true, SentPinsCrossing(on: landing.card)) }
         }
         guard past >= 0 else { return }
-        if crossing == CopyCrossing.steps {
+        if crossing?.isOver == true {
             SentPinsClock.shared.afterStep { [self] in land() }
-        } else if !isOnCard, past > Self.longestUndrawn {
+        } else if !isOnCard, past > Self.longestAstir {
             fade { [self] in land() }
         }
     }
 
-    /// Whether the last of the pins has reached the card, the first is about to touch it, and the card's window has room for them all.
-    private var cardHasRoom: Bool {
-        guard time >= flight.times.lands[0] - Self.cardLead, let corner = SentPinsCornerView.drawing(request) else { return false }
-        return corner.hasRoom(for: moment().look)
+    /// Whether the panels' copy and the card's would look like one pin: the display can show the two windows refreshes apart, so
+    /// both the card and the pins stand still, or all but.
+    private var canCross: Bool {
+        guard cardIsStill, flight.isAllButStill(at: time), let corner = SentPinsCornerView.drawing(request) else { return false }
+        return time >= flight.length || corner.hasRoom(for: moment().look)
     }
+
+    private var cardIsStill: Bool { landing.isOnCard && landing.isStill && cards.sentPinsCardRests(request) }
 
     /// The panels draw every pin again, where the card has them now.
     private func takeFromCard() {
@@ -324,7 +319,7 @@ final class SentPinsTrip {
             lit = (corner.lit, 0)
             PinGel.draw(place())
             strength = areHidden ? 0 : 1
-            crossing = CopyCrossing.steps
+            crossing = .done(on: tip)
             CATransaction.flush()
         case .landed:
             return putBackAtOnce()
@@ -383,6 +378,7 @@ final class SentPinsTrip {
     private func end() {
         guard !isOver else { return }
         phase = .over
+        cards.pinsHold.set(request, crosses: false)
         SentPinsClock.shared.run(self, nil)
         for panel in panels {
             panel.orderOut(nil)

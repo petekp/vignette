@@ -118,6 +118,12 @@ extension ThumbnailController {
         sentPinsCard(request).map { CardState(of: $0, in: model).hidesPins } ?? true
     }
 
+    /// Nothing that the stack began carries the card a send's pins are on. A push that waits for pins to cross has given the card
+    /// a lift that does not go yet.
+    func sentPinsCardRests(_ request: String) -> Bool {
+        sentPinsCard(request).map { (pinsHold.isAwaited || abs(model.drawnLift($0.id).distance) < 0.5) && !model.offscreen.contains($0.id) } ?? false
+    }
+
     private func sentPinsCard(_ request: String) -> Card? {
         sentPinsFile(request).flatMap { file in model.cards.first { $0.shot.key == file } }
     }

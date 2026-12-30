@@ -183,6 +183,13 @@ struct SentPinsFlight: Equatable {
         return CGPoint(x: end.x + springs.body(from: was.from.dx, speed: was.speed.dx, after: after), y: end.y + springs.body(from: was.from.dy, speed: was.speed.dy, after: after))
     }
 
+    /// Whether every pin is in, and is less than a point from where it was 2 refreshes before.
+    func isAllButStill(at time: Double) -> Bool {
+        guard time >= allIn else { return false }
+        let paths = paths
+        return zip(middles(at: time, along: paths), middles(at: time - 2.0 / 60, along: paths)).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 1 }
+    }
+
     /// How near two pins in the air come before they give way, in sides of a pin.
     private static let keepsApart: CGFloat = 2.4
 

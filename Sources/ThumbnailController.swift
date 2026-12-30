@@ -56,6 +56,7 @@ final class ThumbnailController {
     let peels = PeelStage()
     var badgeWatch: AnyCancellable?
     let older = OlderShots()
+    let pinsHold = SentPinsHold()
     let pictures = CardPictures()
     private var hosting: NSHostingView<StackView>!
     private var leaveTimer: Timer?

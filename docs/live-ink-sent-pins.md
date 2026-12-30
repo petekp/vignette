@@ -73,16 +73,22 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   flight needs each refresh, or many pins would make the last of them in the air. The pictures of the pin on the card have room for the
   pins that melt into it from the start (`SentPinsLayer.makeRoom`).
 - A pin is never missing for a frame, and never brightens for one. Two windows' commits can reach the display a refresh apart in either order, so the
-  panel's copy and the card's cross in small steps (`CopyCrossing`), with strengths that together look close to one copy. A step that shows late costs
-  about as much as any other. While they cross, the panel's copy follows the card after each commit (`keepPanelsWithCard`), since SwiftUI can move it after the step.
+  panel's copy and the card's cross in small steps (`CopyCrossing`), with strengths that together look close to one copy (`SentPinsCrossing`). A step that shows late costs
+  about as much as any other.
+- The two copies cross only while they lie on each other, or a late commit shows two pins side by side. So the card stands still, and the pins are less than a
+  point from where they were two refreshes before (`SentPinsFlight.isAllButStill`). A busy Mac showed the panel two refreshes behind a card that a newer one pushed
+  up, 23 pt away. Following the card more exactly does not cure that. Up to 0.75 pt from where the crossing began is no move (`SentPinsCrossing`): a card's
+  spring ends with a last step of a pixel, and taking the pins whole at it flashed.
+- A push that comes from the touch on waits until the card has the pins (`SentPinsHold`), and the copies then cross at double speed. A card that moves otherwise, as
+  in a squeeze, a scroll or a delete, takes the pins whole at once. When a push began before the touch, the pins ride along on the panel
+  a refresh or two behind the card, and cross once it stands still.
 - From the window to the panel and back, and from the card when the send is taken back, the new copy shows first at its whole strength and the
   old one goes after it. Don't send can take the card away at once, so its copy has no time to cross.
 - Every gel that moves in one refresh is drawn in one GPU submission (`SentPinsClock`, `PinGel.draw`). The main
   thread waits for each submission, and five of them missed frames.
-- The card draws the landing itself, from just before the first pin touches it, so nothing can part the two
-  however the card moves. Drawn on a panel, the pins trailed a moving card: the two windows commit apart. Several pins are given to the card once
+- Once they have crossed the card draws the pins itself, so nothing can part the two however the card moves. Several pins are given to the card once
   the last has reached it and the card's window has room for all of them (`SentPinsCornerView.hasRoom`), or its edge would cut one that is still joining.
-- Until then the pins fly to the card's corner as the screen draws it (`SentPinsTrip.Landing`), so a card that slides in, or that a newer one moves
+- Until then the pins fly to the card's corner as the screen draws it (`SentPinsCardPlace`), so a card that slides in, or that a newer one moves
   up, carries them with it. A spring that followed the card let the pins lead it and then trail it by 45 pt. When a newer card makes the stack's window taller, SwiftUI
   lays the cards out up to two refreshes later, and until then the corner reads as if it had moved by the whole height. `tipOnScreen` keeps its last answer meanwhile.
 - Each pin's curve is planned on the first refresh in which the card has a place, and again if the window or the card moves

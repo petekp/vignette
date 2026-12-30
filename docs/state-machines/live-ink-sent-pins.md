@@ -43,7 +43,7 @@ Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPi
 
 Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests: none.
 
-**States**: `ready`, `out`, `landed`, `back`, `fading(from:then:)`, `over`. Beside the phase, `released`: the send can no longer be taken back, `turnsBackOnceReady`: it was taken back before the pins could leave, `isOnCard`: the card draws the pins or is taking them over, and `crossing`: the step of the `CopyCrossing` while the card has a copy, nil when only the panels do.
+**States**: `ready`, `out`, `landed`, `back`, `fading(from:then:)`, `over`. Beside the phase, `released`: the send can no longer be taken back, `turnsBackOnceReady`: it was taken back before the pins could leave, `isOnCard`: the card draws the pins or is taking them over, and `crossing` (`SentPinsCrossing`): the steps of the `CopyCrossing` that the card's copy and the panels' have taken, nil when only the panels draw the pins.
 
 **Transitions**
 
@@ -52,10 +52,13 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 | `ready`, not taken back | the copies were shown, the light faded and the card has a place | `out` | the copies show, then the windows' pins go |
 | `ready`, not taken back | no place after `longestWait` | `landed` | the windows' pins fade |
 | `ready` | `takeOff` at motion 0 | `landed` | the windows' pins fade out as the card's fade in |
-| `out`, `isOnCard` false | the first pin is about to touch the card, every other has reached it, and the card's window has room for them | `out`, `isOnCard` true | the two copies cross, a step a refresh, and then the panels stop |
+| `out`, `isOnCard` false | the last pin touches a card that stands still | unchanged | pushes of the column wait (`SentPinsHold`), 0.5 s at most |
+| `out`, `isOnCard` false | the card stands still, the pins all but do, and the card's window has room for them | `out`, `isOnCard` true | the two copies cross, a step a refresh or two while a push waits, and then the panels stop |
+| `out`, the copies crossing | the card is over 0.75 pt from where the crossing began | `out` | the card's copy takes the last step at once, and the panels' a refresh later |
+| `out` | the copies have crossed, and the display has had 0.05 s to drop the panels' | unchanged | a push that waits goes |
 | `out` | motion set to 0 | `fading`, then `landed` | — |
-| `out` | the flight is over and the copies have crossed | `landed` | the card's pins show at rest |
-| `out` | the card has no place, shows its controls near the end, or is not drawn after `longestUndrawn` | `fading`, then `landed` | — |
+| `out` | the flight is over, the copies have crossed, and the display has had 0.05 s to drop the panels' | `landed` | the card's pins show at rest |
+| `out` | the card has no place, shows its controls near the end, or is not drawn or does not stand still for `longestAstir` | `fading`, then `landed` | — |
 | `ready`, the copies not shown yet or the light still fading | `turnBack` | `ready` | `turnsBackOnceReady`: `turnBack` runs again once both are done |
 | `ready`, `out`, `landed`, `fading` | `turnBack` | `back` | the panels draw the pins, and a refresh later the card stops; `LiveInk.putBack`, held back on the windows |
 | any but `over` | `turnBack` that cannot fly: motion 0, screens that changed, a card out of sight, or from `ready` no pin in sight | `over` | `putBack`, shown at once |
@@ -66,7 +69,8 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 **Invariants**
 
 - Every frame shows each pin. Meant by `CopyCrossing` on the way to the card, by the card's copy staying a refresh longer in `turnBack`, and by the order of the two commits in `leaveWindows`, `land` and `flyBack`; only a film can check it.
-- Once `isOnCard`, the pins and the card move as one. Checked by: they are layers of one window, in the card's own view.
+- Once the copies have crossed, the pins and the card move as one. Checked by: they are layers of one window, in the card's own view.
+- No frame shows a pin twice in two places. Meant by `canCross`, `SentPinsHold` and the crossing's cut when the card moves; only a film can check it.
 - The flight's light is lit only while the pins' phase is `working` and they are on their way out. Checked by: `SentPinsTrip.light` asks `sentPinsAreLit` on each refresh.
 - Until `over`, the trip can be turned back. Checked by: `release` ends it only from `landed`.
 - The ask's marks leave once. Checked by: `LiveInk.flying` keeps them out of `finish`'s timer, and `finished` runs from the take-off.
