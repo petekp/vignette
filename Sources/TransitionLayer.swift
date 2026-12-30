@@ -15,9 +15,11 @@ final class TransitionLayer {
         let frame: CGRect      // top-left origin, in the layer's own coordinates
     }
 
+    @MainActor
     final class Model: ObservableObject {
         @Published var flights: [Flight] = []
         @Published var swallowRects: [SwallowRect] = []
+        let still = CardPress()
     }
 
     /// A press on a flying card, and the drag and release that follow it, with the flight it began
@@ -155,9 +157,9 @@ final class TransitionLayer {
     /// flight's start.
     ///
     /// A flight moves by `ui.flightTiming` over `ui.expandDuration`. With `spring`, it moves on
-    /// `FlightTiming.slideOut` over that many seconds instead.
+    /// `FlightTiming.slideOut` over that many seconds instead. `push` moves it down on top of its path.
     func fly(id: UUID, image: NSImage, marks: MarkLayers? = nil, caption: Caption? = nil, from: NSRect, to: NSRect,
-             leavingAnnotator: Bool = false, lookFrom: Look, lookTo: Look, spring: Double? = nil, on screen: NSScreen,
+             leavingAnnotator: Bool = false, lookFrom: Look, lookTo: Look, spring: Double? = nil, push: CardPress? = nil, on screen: NSScreen,
              covered: @escaping () -> Void = {}, arrived: @escaping () -> Void = {}, dropped: (() -> Void)? = nil) {
         let ui = Settings.shared.motionUI
         showPanel(on: screen)
@@ -167,7 +169,7 @@ final class TransitionLayer {
         let fade = min(ui.agentTitleFade, duration / 2)
         let caption = fade > 0 ? caption : nil
         let gen = start(id: id, image: image, marks: marks, caption: caption, leavingAnnotator: leavingAnnotator && caption != nil,
-                        from: from, to: to, look: lookFrom, ui: ui, dropped: dropped)
+                        from: from, to: to, look: lookFrom, push: push, ui: ui, dropped: dropped)
         marks?.growPins(image: image, from: (from, lookFrom), to: (to, lookTo))
         let travel = max(abs(to.minX - from.minX), abs(to.minY - from.minY),
                          abs(to.width - from.width), abs(to.height - from.height))
@@ -279,7 +281,7 @@ final class TransitionLayer {
     /// The curve is fixed when the path is, so a flight keeps the motion scale it started with.
     /// Aiming again keeps the old path and resets `blend`, which `fly` then animates back to 1.
     private func start(id: UUID, image: NSImage, marks: MarkLayers?, caption: Caption? = nil, leavingAnnotator: Bool = false,
-                       from: NSRect, to: NSRect, look: Look, ui: UITweaks, dropped: (() -> Void)? = nil) -> Int {
+                       from: NSRect, to: NSRect, look: Look, push: CardPress? = nil, ui: UITweaks, dropped: (() -> Void)? = nil) -> Int {
         let path = Path(from: center(local(from)), to: center(local(to)), curve: FlightCurve(ui: ui))
         // It is going somewhere else now, so it has not arrived and any lift waits for the new end.
         arrivedFlights.remove(id)
@@ -297,26 +299,14 @@ final class TransitionLayer {
             model.flights[i].previousPath = model.flights[i].path
             model.flights[i].path = path
             model.flights[i].blend = 0
+            model.flights[i].push = push
             model.flights[i].dropped = dropped
             return gen
         }
         model.flights.append(Flight(id: id, image: image, marks: marks, frame: local(from), look: look,
                                     aspect: look.aspect(of: image, in: from), caption: caption,
-                                    leavingAnnotator: leavingAnnotator, path: path, previousPath: path, generation: gen, dropped: dropped))
+                                    leavingAnnotator: leavingAnnotator, path: path, previousPath: path, push: push, generation: gen, dropped: dropped))
         return gen
-    }
-
-    /// Whether `id` has a flight in the air or resting on its target.
-    func isFlying(_ id: UUID) -> Bool {
-        model.flights.contains { $0.id == id }
-    }
-
-    func marks(of id: UUID) -> MarkLayers? {
-        model.flights.first { $0.id == id }?.marks
-    }
-
-    func restyle(_ style: TextStyle, markStyle: MarkStyle) {
-        for flight in model.flights { flight.marks?.restyle(style, markStyle: markStyle) }
     }
 
     /// The thing the flight stands in for is on screen now and draws the shadow itself. Called in
