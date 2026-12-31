@@ -65,4 +65,19 @@ final class DecisionSendButtonTests: XCTestCase {
         for _ in 0..<120 { title.step(1.0 / 120, motion: 0, fades: 1) }
         XCTAssertTrue(title.isAtRest)
     }
+
+    func testWithReduceMotionTheButtonIsNeverEmptyAndNeverHoldsTwoTitles() {
+        var title = SendTitleMotion(.title("Change to Dot"))
+        let before = title.width
+        title.show(.title("Send"))
+        for _ in 0..<120 {
+            title.step(1.0 / 120, motion: 0, fades: 1)
+            let shown = title.drawn.filter { $0.opacity > 0 }
+            let words = shown.map(\.item.text).joined()
+            XCTAssertTrue(["Change to Dot", "Send"].contains(words), words)
+            XCTAssertEqual(title.width, words == "Send" ? SendTitleMotion(.title("Send")).width : before)
+            XCTAssertGreaterThan(shown.map(\.opacity).min() ?? 0, 0.2)
+        }
+        XCTAssertTrue(title.isAtRest)
+    }
 }

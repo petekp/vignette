@@ -41,6 +41,7 @@ struct DecisionRailView: View {
     private static let footBottom: CGFloat = 14
 
     private var rail: DecisionRail { model.rail }
+    private var list: DecisionRailModel.Drawn { model.drawn }
     private var motion: Double { Settings.shared.motionScale }
     private var dark: Bool { colorScheme == .dark }
     private var quiet: Color { Self.quiet(dark: dark) }
@@ -61,6 +62,7 @@ struct DecisionRailView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     head.modifier(Slot(height: fit?.head) { parts.head = $0 })
                     options.padding(.top, 10).modifier(Slot(height: fit?.options) { parts.options = $0 })
+                        .coordinateSpace(.named(OpenArea.list))
                     answerFoot.padding(.bottom, 9).modifier(Slot(height: fit?.foot) { parts.foot = $0 })
                 }
                 .padding(.horizontal, 14)
@@ -90,7 +92,14 @@ struct DecisionRailView: View {
         .onChange(of: bar.messageAsks) { if bar.decides { focused = true } }
         .onChange(of: wanted, initial: true) {
             guard let wanted, wanted != fit else { return }
-            withAnimation(fit == nil ? nil : Anim.spring(Settings.shared.motionUI.relayoutDuration)) { fit = wanted }
+            if fit == nil {
+                fit = wanted
+            } else {
+                model.frames.start()
+                withAnimation(Anim.spring(Settings.shared.motionUI.relayoutDuration), completionCriteria: .removed) { fit = wanted } completion: { [frames = model.frames] in
+                    frames.end()
+                }
+            }
             model.naturalHeight = wanted.natural
         }
     }
@@ -102,33 +111,31 @@ struct DecisionRailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// With Reduce Motion the answer and the full list fade over each other in place of moving.
     private var options: some View {
-        ZStack(alignment: .top) {
-            DecisionOptions(rail: rail, pulses: model.pulses, age: rail.answer?.age(now: model.now), onStage: onStage, onPoint: onPoint)
-                .equatable()
-                .id(motion > 0 || !rail.isFolded)
-                .transition(.opacity)
-        }
-        .animation(foldAnimation, value: folding)
+        DecisionOptions(rail: list.rail, pulses: model.pulses, age: list.rail.answer?.age(now: model.now), onStage: onStage, onPoint: onPoint)
+            .equatable()
+            .animation(foldAnimation, value: folding)
+            .modifier(FaintWhileSwapping(isSwapping: model.isSwapping))
     }
 
     private var answerFoot: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if rail.answer != nil {
-                DecisionAnswerFoot(isChanging: rail.isChanging, progress: model.progress, onShow: onShow,
+            if list.rail.answer != nil {
+                DecisionAnswerFoot(isChanging: list.rail.isChanging, progress: list.progress, onShow: onShow,
                                    onChange: onChangeAnswer, onKeep: onKeepAnswer)
                     .transition(.opacity)
             }
         }
         .animation(foldAnimation, value: folding)
+        .modifier(FaintWhileSwapping(isSwapping: model.isSwapping))
     }
 
-    private var foldAnimation: Animation {
-        motion > 0 ? Anim.spring(Settings.shared.motionUI.relayoutDuration) : Anim.spring(0.2 * Settings.shared.fadeScale)
+    /// Nil with Reduce Motion, where the list changes at once while it is faint.
+    private var foldAnimation: Animation? {
+        motion > 0 ? Anim.spring(Settings.shared.motionUI.relayoutDuration) : nil
     }
 
-    private var folding: Folding { Folding(folded: rail.isFolded, answered: rail.answer != nil, progress: model.progress) }
+    private var folding: Folding { Folding(folded: list.rail.isFolded, answered: list.rail.answer != nil, progress: list.progress) }
 
     /// What the options' part opens, closes and changes its lines with.
     private struct Folding: Equatable {
@@ -253,6 +260,15 @@ private struct ScrollBarOverWords: NSViewRepresentable {
 
     func makeNSView(context: Context) -> Finder { Finder() }
     func updateNSView(_ view: Finder, context: Context) { view.enclosingScrollView?.scrollerStyle = .overlay }
+}
+
+private struct FaintWhileSwapping: ViewModifier {
+    let isSwapping: Bool
+
+    func body(content: Content) -> some View {
+        content.opacity(isSwapping ? SendTitleMotion.swap : 1)
+            .animation(Anim.spring((isSwapping ? DecisionRailModel.swapFade : 0.15) * Settings.shared.fadeScale), value: isSwapping)
+    }
 }
 
 /// Lays its content out again at each step of `height`'s way. SwiftUI's own `frame(height:)` is laid out once,

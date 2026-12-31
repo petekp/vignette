@@ -24,7 +24,8 @@ struct DecisionAnswerFoot: View {
                 line(progress).padding(.top, 8).padding(.horizontal, 2).padding(.bottom, 2)
                     .transition(.opacity)
             }
-            QuietLink(words: isChanging ? "Keep my answer" : "Change answer", action: isChanging ? onKeep : onChange)
+            ChangeLink(isChanging: isChanging, action: isChanging ? onKeep : onChange)
+                .padding(.top, progress == nil ? 6 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -48,22 +49,33 @@ struct DecisionAnswerFoot: View {
     }
 }
 
-private struct QuietLink: View {
-    let words: String
+private struct ChangeLink: View {
+    let isChanging: Bool
     let action: () -> Void
     @State private var pointed = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Button(action: action) {
-            Text(words).font(.system(size: 12))
-                .foregroundStyle(pointed ? .primary : DecisionRailView.quiet(dark: colorScheme == .dark))
-                .contentTransition(.opacity)
-                .padding(.vertical, 4).padding(.horizontal, 2)
-                .contentShape(Rectangle())
+            ZStack(alignment: .leading) {
+                words("Change answer", show: !isChanging)
+                words("Keep my answer", show: isChanging)
+            }
+            .font(.system(size: 12))
+            .foregroundStyle(pointed ? .primary : DecisionRailView.quiet(dark: colorScheme == .dark))
+            .padding(.vertical, 4).padding(.horizontal, 2)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(isChanging ? "Keep my answer" : "Change answer")
         .onHover { pointed = $0 }
+    }
+
+    /// The words that go are gone before the others come in, both while the list folds.
+    private func words(_ text: String, show: Bool) -> some View {
+        let fold = Settings.shared.motionUI.relayoutDuration
+        let fade = show ? Anim.spring(fold * 0.7).delay(fold * 0.3) : Anim.spring(fold * 0.4)
+        return Text(text).opacity(show ? 1 : 0).animation(fold > 0 ? fade : nil, value: show)
     }
 }
 

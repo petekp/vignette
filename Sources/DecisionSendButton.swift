@@ -57,6 +57,8 @@ struct SendTitleMotion {
     private static let widthDuration = 0.3, widthBounce = 0.12, inDuration = 0.22, outDuration = 0.1
     /// Words that are going hold back the ones after them until they are this faint.
     private static let faint: CGFloat = 0.1
+    /// How faint the words that go are when the next take their place at once, with Reduce Motion.
+    static let swap: CGFloat = 0.3
 
     private(set) var items: [Item]
     private(set) var width: CGFloat
@@ -94,12 +96,25 @@ struct SendTitleMotion {
 
     /// Moves everything on by `dt` seconds. `motion` scales the width's time and `fades` the words'; 0 is at once.
     mutating func step(_ dt: Double, motion: Double, fades: Double) {
+        guard motion > 0 else { return swap(dt, fades: fades) }
         (width, widthVelocity) = Self.step(width, widthVelocity, to: target, Self.widthDuration * motion, bounce: Self.widthBounce, dt)
         for index in items.indices where !items[index].stays { fade(index, to: 0, Self.outDuration * fades, dt) }
         items.removeAll { !$0.stays && $0.opacity < 0.004 }
         for index in items.indices where items[index].stays {
             let waits = items.contains { !$0.stays && $0.opacity > Self.faint && Self.overlap($0, items[index]) }
             fade(index, to: waits ? 0 : 1, (waits ? Self.outDuration : Self.inDuration) * fades, dt)
+        }
+    }
+
+    /// The words that go fade first. The width and the next words then change in one frame, so none is empty or holds two titles.
+    private mutating func swap(_ dt: Double, fades: Double) {
+        for index in items.indices where !items[index].stays { fade(index, to: 0, Self.outDuration * fades, dt) }
+        items.removeAll { !$0.stays && $0.opacity <= Self.swap }
+        let waits = items.contains { !$0.stays }
+        if !waits { (width, widthVelocity) = (target, 0) }
+        for index in items.indices where items[index].stays && !(waits && items[index].opacity == 0) {
+            items[index].opacity = max(Self.swap, items[index].opacity)
+            fade(index, to: 1, Self.inDuration * fades, dt)
         }
     }
 
@@ -275,19 +290,16 @@ struct DecisionSendButton: View {
         let stops: (CGFloat, CGFloat, CGFloat, CGFloat)?
         let width: CGFloat
 
+        /// A gradient the window server draws. A `Canvas` here had the words painted again at each step.
         var body: some View {
-            if let stops {
-                Canvas { context, size in
-                    let colors: [(CGFloat, Double)] = [(stops.0, 0), (stops.1, 1), (max(stops.1, stops.2), 1), (max(stops.1, stops.3), 0)]
-                    let ends = (start: -SendTitleMotion.padding, end: width + SendTitleMotion.padding), span = ends.end - ends.start
-                    let gradient = Gradient(stops: colors.map { place, alpha in
-                        .init(color: .black.opacity(alpha), location: min(1, max(0, (place - ends.start) / span)))
-                    })
-                    context.fill(Path(CGRect(origin: .zero, size: size)),
-                                 with: .linearGradient(gradient, startPoint: CGPoint(x: ends.start, y: 0), endPoint: CGPoint(x: ends.end, y: 0)))
-                }
-            } else {
-                Color.black.padding(-SendTitleMotion.padding)
+            LinearGradient(stops: gradient, startPoint: .leading, endPoint: .trailing).padding(-SendTitleMotion.padding)
+        }
+
+        private var gradient: [Gradient.Stop] {
+            guard let stops else { return [.init(color: .black, location: 0), .init(color: .black, location: 1)] }
+            let span = width + 2 * SendTitleMotion.padding
+            return [(stops.0, 0), (stops.1, 1), (max(stops.1, stops.2), 1), (max(stops.1, stops.3), 0)].map { place, alpha in
+                .init(color: .black.opacity(alpha), location: min(1, max(0, (place + SendTitleMotion.padding) / span)))
             }
         }
     }

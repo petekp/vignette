@@ -23,7 +23,9 @@ struct DecisionOptions: View, Equatable {
         FoldingRows(isFolded: rail.isFolded) {
             ForEach(Array(zip(rail.question.options, rail.labels)), id: \.0.id) { option, label in
                 let folded = rail.isFolded && !rail.isAnswer(option)
-                optionRow(option, label: label)
+                Uncovered(isWhole: rail.isAnswer(option)) { optionRow(option, label: label) }
+                    .coordinateSpace(.named(OpenArea.row))
+                    .clipped()
                     .opacity(folded ? 0 : 1)
                     .allowsHitTesting(!folded)
                     .accessibilityHidden(folded)
@@ -47,10 +49,10 @@ struct DecisionOptions: View, Equatable {
         let lit = rail.isLit(option), isAnswer = rail.isAnswer(option)
         let locked = rail.isLocked(option), still = locked || rail.isFolded
         let pointedAt = pointed == option.id && !still
-        let stepsBack = rail.isChanging && !lit && !isAnswer && !pointedAt
+        let stepsBack = rail.answer != nil && !lit && !isAnswer && !pointedAt
         let tint = option.isDestructive ? Color(nsColor: .systemRed) : Color.accentColor
         let words = Self.accentWords(dark: dark)
-        let letter = locked ? quiet : option.isDestructive ? tint : lit ? words : quiet
+        let letter = locked ? quiet : option.isDestructive ? tint : lit && rail.answer == nil ? words : quiet
         let title = locked && !isAnswer ? quiet : option.isDestructive ? tint : .primary
         let sentEarlier = locked && !isAnswer ? Self.quietJoin + "sent earlier" : ""
         let answers = rail.question.options.filter(rail.isAnswer)
@@ -65,7 +67,7 @@ struct DecisionOptions: View, Equatable {
                         .alignmentGuide(.optionTitle) { $0[.firstTextBaseline] }
                     VStack(alignment: .leading, spacing: 0) {
                         if let age, option.id == answers.first?.id {
-                            Text("Your answer · \(age)").font(.system(size: 12)).foregroundStyle(words)
+                            Text("Your answer · \(age)").font(.system(size: 12, weight: .semibold)).foregroundStyle(words)
                                 .padding(.bottom, 2)
                         } else if option.recommended, rail.answer == nil {
                             Text("Recommended").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(words)
@@ -74,6 +76,7 @@ struct DecisionOptions: View, Equatable {
                         (Text(label.title).font(.system(size: 13.5, weight: .medium)).foregroundColor(title)
                          + Text(sentEarlier).font(.system(size: 11.5)).foregroundColor(quiet))
                             .fixedSize(horizontal: false, vertical: true)
+                            .opacity(stepsBack && !locked ? 0.7 : 1)
                             .alignmentGuide(.optionTitle) { $0[.firstTextBaseline] }
                         if let said = rail.answer?.words, option.id == answers.last?.id {
                             Text("“\(said)”").font(.system(size: 13)).foregroundStyle(.primary.opacity(0.85))
@@ -85,23 +88,24 @@ struct DecisionOptions: View, Equatable {
                                 Text(detail).font(.system(size: 12)).foregroundStyle(quiet).lineSpacing(1.8)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .padding(.top, 4)
+                                    .modifier(FadesInUncovered(by: [OpenArea.card]))
                             }
-                            .clipped()
-                            .opacity(rail.isFolded && isAnswer ? 0 : 1)
                             .accessibilityHidden(rail.isFolded)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .alignmentGuide(.optionTitle) { $0[isAnswer ? .firstTextBaseline : .optionTitle] }
                 }
                 if let key = label.key, !locked, !isAnswer {
                     Text("\(key)").font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.primary.opacity(dark ? 0.35 : 0.4)).padding(.top, 2)
                 }
             }
+            .modifier(FadesInUncovered(by: [OpenArea.list, OpenArea.row]))
             .padding(.top, 10).padding(.bottom, 11).padding(.horizontal, 11.5)
-            .background(locked && !lit ? .clear : rowFill(lit: lit, pointed: pointedAt, tint: tint), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .coordinateSpace(.named(OpenArea.card))
+            .background((locked && !lit ? .clear : rowFill(lit: lit, pointed: pointedAt, tint: tint)).opacity(stepsBack ? 0.55 : 1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(edge, lineWidth: lit ? 1.5 : isAnswer ? 1 : 0.5))
-            .opacity(stepsBack ? 0.55 : 1)
+                .strokeBorder(edge.opacity(stepsBack ? 0.55 : 1), lineWidth: lit ? 1.5 : isAnswer ? 1 : 0.5))
             .padding(.vertical, DecisionRailView.optionGap / 2)
             .contentShape(Rectangle())
         }
@@ -198,10 +202,10 @@ private struct FoldingRows: Layout {
         let first = rows.firstIndex(where: \.isAnswer) ?? 0, last = rows.lastIndex(where: \.isAnswer) ?? rows.count
         var y = bounds.minY - fold * rows[..<first].reduce(0) { $0 + $1.full }
         for (index, row) in rows.enumerated() {
-            let height = row.isAnswer ? row.height(fold: fold) : row.full
-            subviews[index].place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: height))
             let isBetweenAnswers = first < index && index < last
-            y += isBetweenAnswers ? row.height(fold: fold) : height
+            let height = row.isAnswer || isBetweenAnswers ? row.height(fold: fold) : row.full
+            subviews[index].place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: height))
+            y += height
         }
     }
 
@@ -220,15 +224,49 @@ private struct FoldingRows: Layout {
     }
 }
 
-/// Takes from nothing to its content's whole height, as offered, with the content's top at its own.
+/// What uncovers an option's words, by the name of its coordinate space.
+enum OpenArea {
+    /// The part of the list that shows, which `DecisionRailView` opens and closes.
+    static let list = "decision-list"
+    fileprivate static let row = "decision-row"
+    fileprivate static let card = "decision-card"
+}
+
+/// Keeps words clear while an edge that opens over them is on them, and fades them in as it moves on, so no line shows cut
+/// through. At rest every edge is at least `room` past the words.
+private struct FadesInUncovered: ViewModifier {
+    let by: [String]
+    private static let room: CGFloat = 10
+    /// The list's top edge is this far over the first card.
+    private static let overFirstCard: CGFloat = 10
+
+    init(by areas: [String]) { by = areas }
+
+    func body(content: Content) -> some View {
+        content.visualEffect { [by] words, place in
+            let past = by.map { area in
+                guard let shown = place.bounds(of: .named(area)) else { return Self.room }
+                let below = shown.maxY - place.size.height
+                return area == OpenArea.list ? min(below, -shown.minY - Self.overFirstCard) : below
+            }
+            return words.opacity(min(1, max(0, (past.min() ?? Self.room) / Self.room)))
+        }
+    }
+}
+
+/// Takes from nothing to its content's whole height, as offered, with the content's top at its own. `isWhole` leaves the
+/// height to the content.
 private struct Uncovered: Layout {
+    var isWhole = false
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let whole = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        let whole = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: isWhole ? proposal.height : nil)) ?? .zero
+        guard !isWhole else { return whole }
         return CGSize(width: whole.width, height: max(0, min(whole.height, proposal.height ?? whole.height)))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: isWhole ? bounds.height : nil))
     }
 }
 

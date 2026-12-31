@@ -49,8 +49,15 @@ A decision is a question an agent asks about its card, with the options the pers
   reports turns. It is kept in memory, so after a relaunch the line is absent. A picture sent back on any send since the
   answer takes its place, and Show opens it.
 - The options fold as one list: the rows that go keep their places above and below the answer, outside what
-  shows (`FoldingRows`), and the rail's height follows on the same spring. With Reduce Motion the two fade over each other.
-  SwiftUI eases a changed `.frame(height:)` in each view by itself, so its parts drift apart. Every height that moves
+  shows (`FoldingRows`), and the rail's height follows on the same spring. `[frames] decision-rail` counts the
+  refreshes while the height moves.
+- Words never show cut through while the list opens: they stay clear until the edge that uncovers them is past them, and
+  fade in as it moves on (`FadesInUncovered`). "Change answer" and "Keep my answer" cross over with the fold (`ChangeLink`).
+- With Reduce Motion the list fades to faint, changes in one frame at its new height, and fades back in
+  (`DecisionRailModel.drawn`), so no frame shows both lists or a gap. Send's title does the same inside its button.
+- While an answer is changed, the other options' titles, fills and edges step back, and their descriptions keep the panel's quiet
+  grey, which has at least 4.5:1. The new pick's number stays grey: its card's fill and edge say it is picked.
+- SwiftUI eases a changed `.frame(height:)` in each view by itself, so its parts drift apart. Every height that moves
   with the fold is laid out again at each step instead (`MovingHeight`, `FoldingRows`, `Uncovered`). The question's
   scroll bar shows only when the options don't fit, or it would narrow the cards during a fold.
 - Send's title moves by `SendTitleMotion`, a step per refresh: "Send" stays one piece in its place, the rest comes in

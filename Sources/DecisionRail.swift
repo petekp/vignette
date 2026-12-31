@@ -10,6 +10,9 @@ struct DecisionRail: Equatable {
     /// The sends from this card that picked an option of this question and reached the session, oldest
     /// first. Read from the request records, so a send taken back with Don't send is not among them.
     let sent: [Sent]
+    /// The options' labels. When every title starts with a label of its own, "A. Lit from outside" or
+    /// "2) Pill", the agent's labels lead and leave the titles; otherwise each is numbered from 1.
+    let labels: [Label]
     /// The staged options' ids, in the order the card lists them.
     private(set) var staged: [String] = []
     /// The person asked to change their answer, so every option shows again.
@@ -32,6 +35,7 @@ struct DecisionRail: Equatable {
     /// an earlier question on the same file.
     init(card: DecisionCard, sent: [Sent]) {
         self.card = card
+        labels = Self.labels(of: card.decision.questions[0].options)
         let ids = Set(card.decision.questions[0].options.map(\.id))
         self.sent = sent.filter { $0.at >= card.asked && !ids.isDisjoint(with: $0.options) }
     }
@@ -98,11 +102,8 @@ struct DecisionRail: Equatable {
         let key: Int?
     }
 
-    /// The options' labels. When every title starts with a label of its own, "A. Lit from outside" or
-    /// "2) Pill", the agent's labels lead and leave the titles; otherwise each is numbered from 1.
-    var labels: [Label] {
-        let options = question.options
-        let lead = options.map { Self.leadingLabel(of: $0.title) }
+    private static func labels(of options: [Decision.Option]) -> [Label] {
+        let lead = options.map { leadingLabel(of: $0.title) }
         return options.indices.map { index in
             let digit = index + 1
             guard lead.allSatisfy({ $0 != nil }), let (label, title) = lead[index] else {
