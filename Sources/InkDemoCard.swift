@@ -86,7 +86,7 @@ final class InkDemoCard {
         let flying = SentPinsFlight.Pin(number: pin.number, square: square,
                                         tip: PinGel.Corner(right: pin.tip.x > square.midX, bottom: pin.tip.y > square.midY), area: pin.area, tint: tint)
         return SentPinsFlight([flying], landing: tip(on: rest), landingTint: tint, style: style.pin,
-                              in: .init(bounds: CGRect(origin: .zero, size: size), card: rest))
+                              in: .init(bounds: CGRect(origin: .zero, size: size), card: rest), leaving: .standard.straight)
     }
 
     /// Lays the card out at `frame` with the window's picture as it was sent, the page from `pageImage`.

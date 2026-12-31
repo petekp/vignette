@@ -41,7 +41,8 @@ A failed admission in `send` deletes the new request, or sets it `cleared` with 
 **Late and concurrent answers**
 
 - Quit before the client answers: `handOver` stores `uncertain` first; `releaseHeld` waits up to 1.5 s at quit.
-- A launch that replaces a running copy leaves its waiting sends alone (`load(clearingUnsent:)`).
+- Quit while a live ink note's request is not stored yet: `LiveNoteCards.storeForQuit` stores it as `prepared` with a wait, and `releaseHeld` hands it over with the others.
+- A launch that replaces a running copy leaves its waiting sends alone, and the files a request may still be stored with (`load(clearingUnsent:)`, `clearAhead`).
 
 ### SendGrace (explicit)
 

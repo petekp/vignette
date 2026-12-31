@@ -27,6 +27,8 @@ struct SentPinsLook: Equatable {
     var count: Count?
     /// How bright the thinking light is in the pin on the card, 0 to 1.
     var light: CGFloat = 0
+    /// The card in front of the first pin, while that is behind it.
+    var hiddenBy: SentPinsCardMask.Card?
     /// By their places in number order.
     var flyers: [Int: Flyer] = [:]
 
@@ -43,7 +45,7 @@ struct SentPinsLook: Equatable {
     /// What the card draws of it, moved from where the card was to `by` farther on.
     func onCard(movedBy by: CGVector) -> SentPinsLook {
         var look = self
-        (look.outlines, look.flyers) = ([], [:])
+        (look.outlines, look.flyers, look.hiddenBy) = ([], [:], nil)
         for index in look.melted.indices { look.melted[index].rect = look.melted[index].rect.offsetBy(dx: by.dx, dy: by.dy) }
         look.count?.centre.x += by.dx
         look.count?.centre.y += by.dy

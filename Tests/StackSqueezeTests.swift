@@ -79,6 +79,38 @@ final class StackSqueezeTests: XCTestCase {
         for (now, before) in zip(heights(), rest) { XCTAssertEqual(now, before, accuracy: 0.1) }
     }
 
+    func testWhatLandsOnAThumbnailAddsToItsMovementAndLeavesTheOthersAlone() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
+        controller.model.squeeze.isShiftDown = { false }
+        for shot in try shots(2) {
+            controller.show(shot)
+            run(0.8)
+        }
+        let cards = controller.model.cards.map(\.id), hit = cards[0], other = cards[1], squeeze = controller.model.squeeze
+        let knock = StackPush.Knock(CGVector(dx: 800, dy: 500), weight: 0.2, at: CGVector(dx: -80, dy: -50), on: controller.drawnFrame(of: controller.model.cards[0]).size)
+        func mostAside(after landings: Int) -> Double {
+            var most = 0.0
+            for _ in 0..<landings {
+                let before = squeeze.drawn[hit] ?? SqueezePose()
+                controller.landed(on: hit, knock)
+                XCTAssertEqual(squeeze.drawn[hit] ?? SqueezePose(), before)
+                run(0.02)
+                most = max(most, squeeze.drawn[hit]?.aside ?? 0)
+            }
+            for _ in 0..<30 {
+                run(0.01)
+                most = max(most, squeeze.drawn[hit]?.aside ?? 0)
+                XCTAssertEqual(squeeze.drawn[other]?.aside ?? 0, 0)
+            }
+            run(2.5)
+            XCTAssertNil(squeeze.drawn[hit])
+            return most
+        }
+        let once = mostAside(after: 1), twice = mostAside(after: 2)
+        XCTAssertGreaterThan(once, 1)
+        XCTAssertGreaterThan(twice, 1.4 * once)
+    }
+
     func testTheStackStaysDownWhileShiftIsAndComesUpWithNoKeyUp() throws {
         try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so no card moves")
         try open(4)

@@ -46,13 +46,22 @@ final class LiveInk {
     var cardFrames: (() -> [CGRect])?
     /// Sends a note to a session through Send, as the card it becomes, which calls the session `title`,
     /// and answers on the main thread with the request and the session it reached, or why it was refused.
-    var sendNote: ((NoteCard, AgentDestination, _ title: String, _ message: String,
+    /// `isSafe` comes first when its card, up and on disk, holds all its words: its pins can leave.
+    var sendNote: ((NoteCard, AgentDestination, _ title: String, _ message: String, _ request: String, _ isSafe: @escaping () -> Void,
                     @escaping (Result<SentNote, ScreenshotRequests.Refusal>) -> Void) -> Void)?
     typealias SentNote = (request: String, session: AgentDestination)
-    /// Withdraws a note sent to a session that is still in its grace (Don't send), by its request id.
-    var unsendNote: ((String) -> Void)?
-    /// Flies the pins sent with a request to its card. False when they are to fade instead.
-    var flyPins: ((_ request: String, [SentPin]) -> Bool)?
+    /// Don't send, on a note not stored yet or in its grace. Its pins stayed if its ask was stopped.
+    var unsendNote: ((_ request: String, _ pinsLeft: Bool) -> Void)?
+    /// Flies the pins sent with a request to its card, but those its picture leaves out. False when they fade instead.
+    var flyPins: ((_ request: String, [SentPin], _ leftOut: [SentPin]) -> Bool)?
+    /// Draws the copies that fly for a request, for pins sent at `since` or not sent yet. False when they do not fly.
+    var readyPins: ((_ request: String, [SentPin], _ since: CFTimeInterval?) -> Bool)?
+    var dropReadyPins: ((_ request: String) -> Void)?
+    /// The newest note whose pins left before it was stored.
+    var unstoredNote: (() -> UnstoredNote?)?
+    /// What each ask to a session sends, until it leaves.
+    var outgoing: [LiveAsks.Ask.ID: Outgoing] = [:]
+    var standingBy: StandBy?
     /// The × that dismisses an answer, shown while the pointer is over its note, and the ask it ends.
     var dismissButton: LiveDismissButton?
     var dismissing: LiveAsks.Ask.ID?
@@ -67,7 +76,12 @@ final class LiveInk {
     /// A key or another modifier cut the chord short, as the start of a shortcut.
     var chordInterrupted = false
     /// The comment field: on the pin `pins.open` names, or by the pointer for words heard before any pin.
-    var note: LiveNotePopover?
+    var note: LiveNotePopover? {
+        didSet {
+            // What closes the field may be Return, which takes the copies that stand by.
+            if note !== oldValue { DispatchQueue.main.async { [weak self] in self?.standBy() } }
+        }
+    }
     /// Where the note hangs, in global top-left points, from the mark its `anchor` names, or by the pointer.
     var notePlace: PopoverPlace?
     /// Listening to the person while the chord is held, with speech on, in the order the holds began. One can span several
@@ -204,6 +218,7 @@ final class LiveInk {
             checkResponder()
             LivePacket.warmUp()
             InkMarkLayer.warmUp(scale: NSScreen.main?.backingScaleFactor ?? 2)
+            SendOverlay.warmUp()
             NoteAhead.makeReady()
             chord = makeChord()
             let workspace = NSWorkspace.shared.notificationCenter
@@ -364,6 +379,7 @@ final class LiveInk {
             converse(trimmed, at: note.place, for: id)
         }
         let spot = note?.tag
+        if session != nil { prepareToLeave(asking, for: id) }
         showMarks()
         let started = Date()
         let ui = Settings.shared.data.ui
@@ -459,41 +475,6 @@ final class LiveInk {
         responders.check(clients) { [weak self] in
             guard let self else { return }
             note?.offer(responders.offers, conversing: responders.conversing)
-        }
-    }
-
-    /// Sends the note to a working session through Send, with the words and where the ink is in the
-    /// message, as a card: the window without the ink, with the person's ink on it and their words as
-    /// a note, which is what the session is sent. Once the request is stored the ink and the note leave
-    /// the window, and `LiveNoteCards` waits on the session's turn.
-    private func share(_ packet: LivePacket, words: String, pins: [Mark], with session: AgentDestination, titled title: String, from spot: CGRect?, for id: LiveAsks.Ask.ID) {
-        var shared: Set<Mark.ID>?
-        for case .share(let about) in asks.reduce(.arrived(.packetCame, for: id)) { shared = about }
-        guard let about = shared else { return }
-        guard let sendNote else { return letGoOfNote(of: id) }
-        let (card, message, person) = noteCard(packet, words: words, pins: pins.filter { about.contains($0.id) && $0.livePin != nil }, at: spot, for: id)
-        sendNote(card, session, title, message) { [weak self] result in
-            guard let self else { return }
-            switch result {
-            case .success(let (request, reached)):
-                Log.write("[live-ink] sent to a session request=\(request) marks=\(card.marks.count) pins=\(card.pins.count)")
-                // A row that starts a session is remembered as the session it started, so Return on the next note does not start another.
-                self.lastTarget?.replace(session, with: reached)
-                let effects = self.asks.reduce(.arrived(.sentToSession(ink: person), for: id))
-                if effects == [.withdraw] {
-                    Log.write("[live-ink] note withdrawn request=\(request)")
-                    DispatchQueue.main.async { self.unsendNote?(request) }
-                    return
-                }
-                guard !effects.isEmpty else { return }
-                self.sendOff(Set(card.pins.map(\.id)), with: request)
-                // The note leaves with its pins, before the ask's end lets it go.
-                let leaving = effects.lazy.compactMap { if case .finish(_, let how) = $0 { how } else { nil } }.first
-                self.letGoOfNote(of: id, as: leaving)
-                self.run(effects)
-            case .failure(let refusal):
-                self.failed(LiveResponder.Failure(reason: "Not sent. " + refusal.reason, detail: "send refused"), for: id)
-            }
         }
     }
 
@@ -656,6 +637,7 @@ final class LiveInk {
 
     /// Vignette says why in the conversation's row, or in a reply hung from the ink.
     func failed(_ failure: LiveResponder.Failure, for id: LiveAsks.Ask.ID) {
+        stayPut(id)
         if converseToSayWhy(failure, for: id) { return }
         let effects = asks.reduce(.arrived(.failed(reason: failure.reason, shown: shownIDs), for: id))
         guard !effects.isEmpty else { return }
@@ -704,6 +686,7 @@ final class LiveInk {
     private func release(_ id: LiveAsks.Ask.ID) {
         held[id] = nil
         answerers[id] = nil
+        stayPut(id)
         letGoOfNote(of: id)
         if dismissing == id { hideDismissButton() }
         letGoOfTour(of: id, because: "dismissed")
@@ -860,7 +843,7 @@ final class LiveInk {
     func draw(_ surface: Surface) {
         let ui = Settings.shared.data.ui
         surface.overlay.show(surface.marks, markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn, heldBack: flyingBack,
-                             pulsing: asks.pulsing, failed: asks.failed, finishing: finishing, overDark: overDark)
+                             pulsing: pulsing, failed: asks.failed, finishing: finishing, overDark: overDark)
     }
 
     func showMarks() {
@@ -868,9 +851,10 @@ final class LiveInk {
         overDark.formIntersection(asks.answerMarks)
         surfaces.forEach(draw)
         windows.show(markStyle: ui.markStyle, textStyle: ui.textStyle, drawingOn: drawingOn,
-                     heldBack: flyingBack.union(handOffs.map(\.pin)), pulsing: asks.pulsing, failed: asks.failed, finishing: finishing, overDark: overDark)
+                     heldBack: flyingBack.union(handOffs.map(\.pin)), pulsing: pulsing, failed: asks.failed, finishing: finishing, overDark: overDark)
         drawingOn = []
         keepNoteWithItsInk()
+        if note != nil { standBy() }
         // Watched while the reply is out of sight too, as when its window is minimized, so its × and
         // buttons come back when it fades back in.
         if hasReply {

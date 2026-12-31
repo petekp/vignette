@@ -15,6 +15,8 @@ extension AppDelegate {
         let deadline = DispatchTime.now() + 2
         func left() -> TimeInterval { max(0, Double(deadline.uptimeNanoseconds) - Double(DispatchTime.now().uptimeNanoseconds)) / 1e9 }
         folderWrites.finishMoves(by: .now() + 0.5)
+        // Before the sends are handed over, which then takes these with it.
+        noteCards.storeForQuit(waitingUpTo: 0.5)
         // Sends first: a held comment may edit or delete one that a Send still waiting carries.
         let forComments = commentDeliveries.holds.isEmpty ? 0 : 0.5
         requests.releaseHeld(waitingUpTo: min(1.5, left() - forComments))

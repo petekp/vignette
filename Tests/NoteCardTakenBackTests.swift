@@ -3,19 +3,19 @@ import XCTest
 
 @MainActor
 final class NoteCardTakenBackTests: XCTestCase {
-    private var base: URL!
-    private var folder: URL!
-    private var trash: URL!
+    private(set) var base: URL!
+    private(set) var folder: URL!
+    private(set) var trash: URL!
     private var writes: FolderWrites!
     private var drawings: Drawings!
-    private var requests: ScreenshotRequests!
-    private var controller: ThumbnailController!
-    private var liveInk: LiveInk!
-    private var trips: SentPinsTrips!
-    private var noteCards: LiveNoteCards!
+    private(set) var requests: ScreenshotRequests!
+    private(set) var controller: ThumbnailController!
+    private(set) var liveInk: LiveInk!
+    private(set) var trips: SentPinsTrips!
+    private(set) var noteCards: LiveNoteCards!
 
-    private let session = AgentDestination(id: "s", name: "A session", address: .claudeSession("session-1"))
-    private let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 20, y: 20)),
+    let session = AgentDestination(id: "s", name: "A session", address: .claudeSession("session-1"))
+    let pin = Pin(id: UUID(), number: 1, place: .point(CGPoint(x: 20, y: 20)),
                           comments: [Pin.Comment(id: UUID(), text: "Make this blue", agent: false)])
 
     override func setUp() async throws {
@@ -39,6 +39,7 @@ final class NoteCardTakenBackTests: XCTestCase {
         trips = SentPinsTrips(liveInk: liveInk, cards: controller)
         noteCards = LiveNoteCards(folder: writes, drawings: drawings, requests: requests, cards: controller, connections: [:],
                                   addMarks: { _, _, _, _ in })
+        noteCards.trips = trips
         writes.callbacks = FolderWrites.Callbacks(
             folder: { [unowned self] in folder },
             removeDrawings: { [unowned self] in drawings.remove($0, observedAt: $1) },
@@ -59,9 +60,9 @@ final class NoteCardTakenBackTests: XCTestCase {
         try? FileManager.default.removeItem(at: base)
     }
 
-    private func turnLiveInkOn() { liveInk.chord = ModifierChord([.control, .option], tag: "test", name: "the chord") { _ in } }
+    func turnLiveInkOn() { liveInk.chord = ModifierChord([.control, .option], tag: "test", name: "the chord") { _ in } }
 
-    private func names(in directory: URL) throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: directory.path) }
+    func names(in directory: URL) throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: directory.path) }
 
     private func sendNote(pins: [Pin]) throws -> (request: String, shot: Screenshot) {
         let context = try XCTUnwrap(CGContext(data: nil, width: 60, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
@@ -81,18 +82,19 @@ final class NoteCardTakenBackTests: XCTestCase {
         return (id, try XCTUnwrap(noteCards.card(of: id)))
     }
 
-    private func sentPin() -> LiveInk.SentPin {
+    func sentPin(_ id: Mark.ID? = nil, number: Int = 1, at tip: CGPoint = CGPoint(x: 200, y: 200), _ words: String = "Make this blue") -> LiveInk.SentPin {
         let style = Settings.shared.data.ui.markStyle
-        let mark = Mark(LivePin(number: 1, at: .point(CGPoint(x: 200, y: 200)), on: CGRect(x: 0, y: 0, width: 800, height: 600), markStyle: style),
-                        markStyle: style)
-        return LiveInk.SentPin(mark: mark, window: nil, origin: .zero, entry: LivePins.Entry(id: mark.id, number: 1, words: "Make this blue"), tint: nil)
+        var live = LivePin(number: number, at: .point(tip), on: CGRect(x: 0, y: 0, width: 800, height: 600), markStyle: style)
+        live.words = words
+        let mark = Mark(id: id ?? pin.id, live, markStyle: style)
+        return LiveInk.SentPin(mark: mark, window: nil, origin: .zero, entry: LivePins.Entry(id: mark.id, number: number, words: words), tint: nil)
     }
 
     private func givePins(to note: (request: String, shot: Screenshot)) {
         XCTAssertFalse(trips.send(note.request, [sentPin()], to: note.shot, canTakeBack: true))
     }
 
-    private func letTheMainRunLoopWait() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    func letTheMainRunLoopWait() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
 
     private func assertTheFieldIsOnThePinAndEscClosesItAndLeavesThePin(file: StaticString = #filePath, line: UInt = #line) throws {
         let pin = try XCTUnwrap(liveInk.pins.unsent.first, file: file, line: line)
@@ -108,7 +110,7 @@ final class NoteCardTakenBackTests: XCTestCase {
         XCTAssertEqual(liveInk.marks.map(\.id), [pin.id], file: file, line: line)
     }
 
-    private func drawing(of shot: Screenshot) -> Drawing? { drawings.saved(of: shot.key, style: Settings.shared.data.ui.textStyle)?.drawing }
+    func drawing(of shot: Screenshot) -> Drawing? { drawings.saved(of: shot.key, style: Settings.shared.data.ui.textStyle)?.drawing }
 
     private func assertUndoBringsBack(_ note: (request: String, shot: Screenshot), after takeBack: () -> Void,
                                       file: StaticString = #filePath, line: UInt = #line) throws {
@@ -161,10 +163,53 @@ final class NoteCardTakenBackTests: XCTestCase {
         try assertTheFieldIsOnThePinAndEscClosesItAndLeavesThePin()
     }
 
+    private func sendNoteThat(_ onceItsCardIsUp: @escaping (String) throws -> Void) throws -> Result<LiveInk.SentNote, ScreenshotRequests.Refusal>? {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 60, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let note = LiveInk.NoteCard(capture: try XCTUnwrap(context.makeImage()), picture: nil, marks: [], pins: [pin], nextPin: 2, pointScale: 1,
+                                    window: nil, ink: .zero, before: nil)
+        let isUp = expectation(description: "its card is up")
+        var answer: Result<LiveInk.SentNote, ScreenshotRequests.Refusal>?
+        noteCards.send(note, to: session, titled: "A session", message: "Make this blue", isSafe: { [unowned self] in
+            XCTAssertEqual((try? names(in: folder))?.count, 1)
+            do { try onceItsCardIsUp(try XCTUnwrap(noteCards.unstored?.request)) } catch { XCTFail("\(error)") }
+            isUp.fulfill()
+        }, done: { answer = $0 })
+        wait(for: [isUp], timeout: 5)
+        for _ in 0..<200 where noteCards.unstored != nil { letTheMainRunLoopWait() }
+        XCTAssertNil(noteCards.unstored)
+        XCTAssertEqual(try names(in: folder), [])
+        return answer
+    }
+
+    func testANoteTakenBackOnceItsCardIsUpIsNeverStored() throws {
+        turnLiveInkOn()
+        let answer = try sendNoteThat { [unowned self] request in
+            givePins(to: (request, try XCTUnwrap(noteCards.card(of: request))))
+            noteCards.unsend(request: request, pinsLeft: true)
+            XCTAssertEqual(liveInk.pins.unsent.map(\.words), ["Make this blue"])
+        }
+        for _ in 0..<10 { letTheMainRunLoopWait() }
+        XCTAssertNil(answer)
+        XCTAssertEqual((try? names(in: base.appendingPathComponent("requests"))) ?? [], [])
+    }
+
+    func testANoteThatCannotBeStoredOnceItsCardIsUpGivesItsPinsBack() throws {
+        turnLiveInkOn()
+        let store = base.appendingPathComponent("requests")
+        let answer = try sendNoteThat { [unowned self] request in
+            givePins(to: (request, try XCTUnwrap(noteCards.card(of: request))))
+            try? FileManager.default.removeItem(at: store)
+            try Data().write(to: store)
+        }
+        guard case .failure? = answer else { return XCTFail("the note was sent") }
+        XCTAssertEqual(liveInk.pins.unsent.map(\.words), ["Make this blue"])
+    }
+
     func testANoteStoppedBeforeItWasStoredLeavesNoFileWithLiveInkOn() throws {
         turnLiveInkOn()
         let note = try sendNote(pins: [pin])
-        noteCards.unsend(request: note.request)
+        noteCards.unsend(request: note.request, pinsLeft: false)
         XCTAssertNil(noteCards.card(of: note.request))
         XCTAssertEqual(try names(in: folder), [])
         XCTAssertEqual(try names(in: trash), [])

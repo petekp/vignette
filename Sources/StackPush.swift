@@ -2,7 +2,8 @@ import Foundation
 
 /// The springs under the thumbnails as Shift is pressed (`docs/rules/stack.md`). Each has its own place and speed, and is
 /// tied to the ones above and below it. A press adds speed to the lowest, and the ties carry it up the column, so a press
-/// adds to whatever is still moving. It reads no clock: `StackSqueeze` steps it once a frame.
+/// adds to whatever is still moving. What lands on a thumbnail adds speed to the same springs, and to two more that let it go
+/// aside and turn. It reads no clock: `StackSqueeze` steps it once a frame.
 struct StackPush {
     /// A thumbnail in the column, from the lowest up.
     struct Place {
@@ -24,6 +25,26 @@ struct StackPush {
 
     private struct Spring {
         var x = 0.0, speed = 0.0
+
+        func isStill(within least: Double) -> Bool { abs(x) < least && abs(speed) < 25 * least }
+    }
+
+    /// The speed a thumbnail takes from what lands on it: in points a second to the right and down, and in degrees a second clockwise.
+    struct Knock: Equatable {
+        var aside: Double
+        var down: Double
+        var turn: Double
+
+        /// How far a thumbnail turns, as a share of what a loose plate would: something under its edges holds it.
+        private static let turns = 0.3
+
+        /// For something that comes in at `velocity` with `weight` times the thumbnail's weight, at `place` from the middle of a
+        /// thumbnail of `size`, all with y down. One hit off its middle turns, as an even plate does.
+        init(_ velocity: CGVector, weight: Double, at place: CGVector, on size: CGSize) {
+            (aside, down) = (weight * velocity.dx, weight * velocity.dy)
+            let inertia = (size.width * size.width + size.height * size.height) / 12
+            turn = inertia > 0 ? Self.turns * (place.dx * down - place.dy * aside) / inertia * 180 / .pi : 0
+        }
     }
 
     private struct Arrival {
@@ -36,6 +57,8 @@ struct StackPush {
         var number: Int
         /// How far down it is, in points.
         var place = Spring()
+        /// How far to the right it is, in points, and how far round, in degrees clockwise. Only what lands on it moves these.
+        var aside = Spring(), turn = Spring()
         /// How hard it is pressed, which darkens and shrinks it.
         var press = Spring()
         var arrivals: [Arrival] = []
@@ -123,6 +146,16 @@ struct StackPush {
         capital = 0.45
         hush = 1
         kick(0.05)
+    }
+
+    // MARK: Landings
+
+    mutating func land(on id: UUID, _ knock: Knock) {
+        guard let index = thumbnails.firstIndex(where: { $0.id == id }) else { return }
+        isAtRest = false
+        thumbnails[index].place.speed += knock.down
+        thumbnails[index].aside.speed += knock.aside
+        thumbnails[index].turn.speed += knock.turn
     }
 
     mutating func stop() {
@@ -221,7 +254,7 @@ struct StackPush {
             off.append(thumbnail.place.x - target(thumbnails[index]))
         }
         guard moves else {
-            for index in 0..<count { thumbnails[index].place = Spring() }
+            for index in 0..<count { (thumbnails[index].place, thumbnails[index].aside, thumbnails[index].turn) = (Spring(), Spring(), Spring()) }
             return
         }
         let speeds = thumbnails.map(\.place.speed)
@@ -233,6 +266,12 @@ struct StackPush {
             }
             thumbnails[index].place.speed = (speeds[index] + force * dt) * quiet
             thumbnails[index].place.x += thumbnails[index].place.speed * dt
+            // Nothing beside a thumbnail ties it to the others.
+            for spring in [\Thumbnail.aside, \.turn] {
+                let now = thumbnails[index][keyPath: spring]
+                thumbnails[index][keyPath: spring].speed += (-own * own * now.x - 2 * Self.damping * own * now.speed) * dt
+                thumbnails[index][keyPath: spring].x += thumbnails[index][keyPath: spring].speed * dt
+            }
         }
     }
 
@@ -250,8 +289,8 @@ struct StackPush {
     /// Too small to see, so they stop.
     private mutating func settle() {
         isAtRest = !isDown && life < 0.005 && thumbnails.allSatisfy {
-            $0.arrivals.isEmpty && $0.level == 0 && $0.held < 0.002 && abs($0.place.x) < 0.02 && abs($0.place.speed) < 0.5
-                && abs($0.press.x) < 0.002 && abs($0.press.speed) < 0.05
+            $0.arrivals.isEmpty && $0.level == 0 && $0.held < 0.002 && $0.place.isStill(within: 0.02) && $0.aside.isStill(within: 0.02)
+                && $0.turn.isStill(within: 0.01) && abs($0.press.x) < 0.002 && abs($0.press.speed) < 0.05
         }
         if isAtRest { thumbnails = [] }
     }
@@ -265,9 +304,9 @@ struct StackPush {
             let drop = Self.drop(thumbnail.number), highest = below.map { $0.drop + Self.drop(thumbnail.number) - Self.drop($0.number) + 1 }
             let keep = min(1 - 0.6 * thumbnail.calm, (highest ?? drop) / drop)
             below = (thumbnail.number, drop * keep)
-            return (thumbnail.id, SqueezePose(drop: thumbnail.place.x * keep, press: moves ? thumbnail.press.x * depth * keep : 0,
+            return (thumbnail.id, SqueezePose(drop: thumbnail.place.x * keep, aside: thumbnail.aside.x * keep, press: moves ? thumbnail.press.x * depth * keep : 0,
                                               dark: 0.1 * min(depth, 1) * thumbnail.press.x,
-                                              tilt: -0.9 * leanNow * tanh(thumbnail.place.speed / 240) * keep))
+                                              tilt: (thumbnail.turn.x - 0.9 * leanNow * tanh(thumbnail.place.speed / 240)) * keep))
         })
     }
 

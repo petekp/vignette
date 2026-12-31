@@ -3,11 +3,14 @@ import Foundation
 
 /// How a sent comment's pins fly to its card: the first leads and the rest follow in a loose line, each round its own corner.
 enum SentPinsMotion {
-    /// How long one pin alone flies, and each of several, s.
+    /// How long the first pin's whole way takes unless it goes round the card, and the least and the most another's does, s.
     static let alone: Double = 0.56
-    static let air: Double = 0.4
+    static let air: ClosedRange<Double> = 0.25...1
+    /// How long after one pin the next leaves, and the most the last leaves after the first, s.
+    static let follows: Double = 0.045
+    static let lastFollows: Double = 0.2
     /// How long a pin gathers itself before it leaves, and the longest one that has to wait does, s.
-    static let gathers: Double = 0.05
+    static let gathers: Double = 0.02
     static let longestGather: Double = 0.2
     /// How far it draws back meanwhile, in sides of a pin, and how flat it goes.
     static let back: CGFloat = 0.05
@@ -21,12 +24,6 @@ enum SentPinsMotion {
     static let give: CGFloat = 0.07
     /// The furthest a pin goes round the card's pin before it comes in, in radians.
     private static let furthestRound: CGFloat = 2.1
-
-    /// The share of its way behind a pin after `time`, a share of its flight. It leaves from rest.
-    static func travelled(_ time: CGFloat) -> CGFloat {
-        let x = min(max(time, 0), 1), early = x * x * (6 - 8 * x + 3 * x * x), late = x * x * (3 - 2 * x)
-        return early + (late - early) * 0.3
-    }
 
     /// What the pins fly round: the screen, and the card with its tip at the pins' landing.
     struct Room: Equatable {
@@ -65,6 +62,11 @@ enum SentPinsMotion {
     private static func start(_ start: CGPoint, end: CGPoint, card: CGRect?, side: CGFloat) -> Start {
         guard let card, start.y > end.y + side / 2, start.x > card.minX - side / 2 else { return .clear }
         return start.x < card.maxX + side / 2 ? .under : .beyond
+    }
+
+    /// Whether a pin starts neither under the card nor past it.
+    static func isClear(_ start: CGPoint, end: CGPoint, card: CGRect, side: CGFloat) -> Bool {
+        if case .clear = Self.start(start, end: end, card: card, side: side) { true } else { false }
     }
 
     /// The direction each of the pins at `starts` comes in from, shared out round the free sides of the pin on the card.

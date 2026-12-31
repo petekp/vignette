@@ -90,6 +90,11 @@ extension ThumbnailController {
     /// Whether the thinking light runs in a send's pins, or is to once they are on the card.
     func sentPinsAreLit(_ request: String) -> Bool { sentPinsFile(request).flatMap { model.sentPins[$0]?.phase.isLit } ?? false }
 
+    /// A send was taken back, and its pins fly back while its card goes, which draws them no more.
+    func sentPinsLeave(_ request: String) {
+        change(request) { ($0.phase, $0.landsAt) = (.ended, .infinity) }
+    }
+
     func dropSentPins(_ request: String) {
         if let file = sentPinsFile(request) { model.sentPins[file] = nil }
     }
@@ -122,6 +127,25 @@ extension ThumbnailController {
     /// a lift that does not go yet.
     func sentPinsCardRests(_ request: String) -> Bool {
         sentPinsCard(request).map { (pinsHold.isAwaited || abs(model.drawnLift($0.id).distance) < 0.5) && !model.offscreen.contains($0.id) } ?? false
+    }
+
+    /// A pin of a send reached its card, which gives.
+    func sentPinHits(_ request: String, _ hit: SentPinsFlight.Hit) {
+        guard let card = sentPinsCard(request) else { return }
+        let size = restingFrame(of: card)?.size ?? card.size
+        landed(on: card.id, StackPush.Knock(hit.velocity, weight: hit.weight * ui.sentPinWeight, at: Self.pinTip(on: size), on: size))
+    }
+
+    /// How far the springs under the card move the pins' tip in the refresh that shows `time`. SwiftUI draws that at the end of this turn.
+    func sentPinsAhead(_ request: String, at time: TimeInterval) -> CGVector {
+        guard let card = sentPinsCard(request), let size = restingFrame(of: card)?.size else { return .zero }
+        model.squeeze.step(to: time)
+        return model.squeeze.press(on: card.id).ahead(at: Self.pinTip(on: size))
+    }
+
+    /// The pins' tip from the middle of a card of `size`, with y down.
+    private static func pinTip(on size: CGSize) -> CGVector {
+        CGVector(dx: SentPinsCornerView.tip.x - size.width / 2, dy: SentPinsCornerView.tip.y - size.height / 2)
     }
 
     private func sentPinsCard(_ request: String) -> Card? {

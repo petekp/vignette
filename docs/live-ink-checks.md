@@ -11,6 +11,7 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
   `Tests/LiveInkQuickHoldsTests.swift` holds what each hold's comment gets when the next hold follows at once.
   `Tests/LiveInkReturnForWordsTests.swift` holds how Return waits for words still on their way.
   `Tests/LivePacketPinsTests.swift` holds how pins are drawn and named in what an ask sends.
+  `Tests/SentPinsFlightTests.swift` holds how a sent comment's pin moves on its way, straight or round its card.
   `Tests/NoteCardWaitTests.swift` holds how a note card's wait ends, in any order of reply, turn end and delivery.
   `Tests/NoteCardGroups*.swift` hold how the notes one turn end answers end together.
   `Tests/LiveAsksTests.swift` holds the asks' sequences: asks waiting their turn, answers on the screen together, late
