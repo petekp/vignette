@@ -32,10 +32,10 @@ extension LiveInk {
     }
 
     /// What a new note knows before its window is read: when the note before was sent, which counts
-    /// for a responder only while its conversation is on the screen, and Send's kept pick.
+    /// for a responder only while its conversation is on the screen, what it passed over, and Send's kept pick.
     func noteFacts() -> DestinationChoice.NoteFacts {
         let beforeCounts = lastTarget?.target.session != nil || responders.conversing != nil
-        return DestinationChoice.NoteFacts(rememberedAt: beforeCounts ? lastTarget?.at : nil, kept: keptPick?())
+        return DestinationChoice.NoteFacts(rememberedAt: beforeCounts ? lastTarget?.at : nil, kept: keptPick?(), passedOver: lastTarget?.passedOver)
     }
 
     /// Tells `panel` about the window its pin, the mark `anchor`, is on: whether it is Herdr's, and

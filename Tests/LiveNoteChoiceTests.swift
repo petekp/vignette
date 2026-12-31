@@ -74,11 +74,37 @@ final class LiveNoteChoiceTests: XCTestCase {
         XCTAssertNil(note([a, b], .remembered(nil), herdr: herdr).pick, "ink on another window keeps the responder")
         XCTAssertEqual(note([a, b], .remembered(nil), facts: onHerdr, herdr: herdr).pick?.id, "b", "ink on Herdr's window")
         XCTAssertEqual(note([a, b], .remembered(nil), facts: onHerdr, herdr: herdr).noteStart, .herdr)
-        XCTAssertNil(note([a, b], .remembered(nil), facts: onHerdr, complete: false, herdr: herdr).pick,
-                     "not before every client has answered")
-        XCTAssertEqual(note([a, b], .remembered(a), facts: onHerdr, herdr: herdr).pick?.id, "a", "the session it was sent to comes first")
+        XCTAssertEqual(note([a, b], .remembered(nil), facts: onHerdr, complete: false, fresh: false, herdr: herdr).pick?.id, "b",
+                       "while another client has still to answer")
+        XCTAssertNil(note([a, b], .remembered(a), facts: onHerdr, fresh: false).pick, "not on the session before, while Herdr's focus is still to come")
+        XCTAssertEqual(note([a, b], .remembered(a), facts: onHerdr).pick?.id, "a", "without Herdr's focus, the session it was sent to")
         XCTAssertEqual(note([a, b], .remembered(nil), facts: onHerdr, herdr: herdr).list.map(\.focus), [nil, nil],
                        "the note's list carries no focus")
+    }
+
+    func testANoteOnHerdrStartsOnTheFocusedSessionUntilThePersonPicksOverIt() {
+        let a = Self.claude("a"), b = Self.claude("b"), c = Self.claude("c"), now = Date()
+        func focus(_ session: String) -> HerdrFocus { HerdrFocus(pane: session, tab: session, agents: [.init(pane: session, session: session, tab: session)]) }
+        func sent(to target: LiveNotePopover.Target, from session: String) -> String? {
+            var choice = LiveNotePopover.TargetChoice(starting: .session(a), facts: .init(onHerdr: true))
+            XCTAssertTrue(choice.take(.init(destinations: [a, b, c], complete: true, fresh: true, herdr: focus(session))))
+            return choice.passedOver(by: target)
+        }
+        let kept = DestinationChoice.KeptPick(session: a, sentAt: now)
+        XCTAssertEqual(note([a, b], .remembered(a), facts: .init(rememberedAt: now, onHerdr: true), herdr: focus("b")).pick?.id, "b",
+                       "before the session the note before went to")
+        XCTAssertEqual(note([a, b], .remembered(b), facts: .init(rememberedAt: now - 60, kept: kept, onHerdr: true), herdr: focus("b")).pick?.id, "b",
+                       "before a pick in Send's menu")
+        XCTAssertNil(sent(to: .session(b), from: "b"))
+        let passedOver = sent(to: .session(a), from: "b")
+        XCTAssertEqual(passedOver, "b")
+        let after = DestinationChoice.NoteFacts(rememberedAt: now, onHerdr: true, passedOver: passedOver)
+        XCTAssertEqual(note([a, b, c], .remembered(a), facts: after, herdr: focus("b")).pick?.id, "a", "a pick over the focused session holds")
+        XCTAssertEqual(note([a, b, c], .remembered(a), facts: after, herdr: focus("c")).pick?.id, "c", "until another pane has the focus")
+        XCTAssertEqual(note([b], .remembered(Self.claude("a", detail: "/x")), facts: after, herdr: focus("b")).pick?.id, "b", "or its session ends")
+        let conversing = note([a, b], .remembered(nil), facts: .init(rememberedAt: now, onHerdr: true), herdr: focus("b"))
+        XCTAssertNil(conversing.pick, "a conversation on the screen stays with its responder")
+        XCTAssertEqual(conversing.noteStart, .noteBefore)
     }
 
     func testALiveNoteStartsOnTheNewerOfTheNoteBeforesTargetAndTheKeptPick() {
@@ -181,10 +207,6 @@ final class LiveNoteChoiceTests: XCTestCase {
         XCTAssertNil(note([tree], .remembered(nil), facts: page, complete: false).pick, "not before every client has answered")
         XCTAssertEqual(note([main, tree], .remembered(main), facts: page).pick?.id, "m", "the session it was sent to comes first")
         XCTAssertNil(note([session("f", in: nil)], .remembered(nil), facts: page).pick, "a session in no checkout")
-        let herdr = HerdrFocus(pane: "p", tab: "t", agents: [.init(pane: "p", session: "m", tab: "t")])
-        var both = page
-        both.onHerdr = true
-        XCTAssertEqual(note([main, tree], .remembered(nil), facts: both, herdr: herdr).pick?.id, "t", "the page comes before herdr's focus")
     }
 
     func testTwoCheckoutsWhosePlacesReadAlikeAreNotOneCheckout() {

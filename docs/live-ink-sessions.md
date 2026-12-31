@@ -73,7 +73,14 @@ ADR 0037). The note logs which one, once, when it is sent or first picked by han
 
 1. The target picked by hand on this note (`hand`). A cached list cannot rule out that session.
    If every client has answered afresh and the session is still missing, the note falls back to the responder.
-2. A target the person chose lately. That is the session or responder the note before was sent to
+2. Herdr's focus (`herdr`), only when that pin is on the Herdr app's own window: the session in its
+   focused pane, else the one session in its focused tab, as Send reads it. Only Claude Code
+   sessions are read there (`DestinationChoice.markedByHerdr`). It is skipped while the note before,
+   on Herdr's window too, went to another target and the same session is still in front
+   (`NoteFacts.passedOver`), so a pick over it holds until another pane has the focus. It is also
+   skipped while a responder's conversation is on the screen. Until Claude Code has answered, the
+   note waits on the responder.
+3. A target the person chose lately. That is the session or responder the note before was sent to
    (`note-before`), or Send's kept pick (`kept`): the session picked by hand in Send's menu and sent
    to in the last 10 minutes (`DestinationChoice.KeptPick`). When both apply, the newer one wins.
    While the newer one's session may still be listed, the note waits for it on the responder.
@@ -82,7 +89,7 @@ ADR 0037). The note logs which one, once, when it is sent or first picked by han
    time of that turn (`LiveInk.respond`). A responder
    counts here only until the screen is cleared (`LiveResponders.conversing`), so a conversation still
    never moves to the other agent by itself.
-3. The session building the page the field's pin is on (`page`). The window's URL must be an `http` or
+4. The session building the page the field's pin is on (`page`). The window's URL must be an `http` or
    `https` page at `localhost`, `127.0.0.1` or `[::1]` that names a port. Vignette finds the
    process listening on that port and the folder it works in (`LivePageServer`, with libproc,
    off the main thread, from the glance the note reads as it opens). The note starts on the one
@@ -91,16 +98,13 @@ ADR 0037). The note logs which one, once, when it is sent or first picked by han
    repository, or two worktrees whose folders have the same name, are different checkouts. With
    two such sessions, or none, or a server in Docker or outside a repository, this rule does not
    apply.
-4. Herdr's focus (`herdr`), only when that pin is on the Herdr app's own window: the session in its
-   focused pane, else the one session in its focused tab, as Send reads it. Only Claude Code
-   sessions are read there (`DestinationChoice.markedByHerdr`).
 5. The responder (`responder`), or with none able to answer the first running session (`newest`),
    as `docs/live-ink-responders.md` says.
 
 The menu can show cached sessions immediately. An exact match for the newest choice applies at once.
-While that choice is missing, the note waits on the responder until every client has answered afresh.
-A replacement after `/clear` and rules 3 and 4 also wait for fresh answers, since another session
-could match. The note can therefore open on the responder and move to the
-page's session a moment later, before the person picks. The kept pick and the note before's
-session are asked for by id (`SessionListing.readByID`), since Codex and Antigravity list only the
-sessions used last.
+While that choice is missing, the note waits on the responder until every client has answered
+afresh. A replacement after `/clear` and rule 4 also wait for fresh answers, since another session
+could match. Herdr's focus is always read afresh and names one session, so it applies at once. The
+note can therefore open on the responder and move to the page's session a moment later, before the
+person picks. The kept pick and the note before's session are asked for by id
+(`SessionListing.readByID`), since Codex and Antigravity list only the sessions used last.
