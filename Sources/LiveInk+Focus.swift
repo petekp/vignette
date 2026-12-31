@@ -19,6 +19,18 @@ extension LiveInk {
         var origin: CGPoint?
     }
 
+    /// Lets go of the steps and the focus, whichever answer's they are.
+    func letGoOfTour(because reason: String) {
+        stopSteps()
+        letGoOfFocus(because: reason)
+    }
+
+    /// Lets go of the steps or the focus when they are ask `id`'s.
+    func letGoOfTour(of id: LiveAsks.Ask.ID, because reason: String) {
+        if stepsAsk == id { stopSteps() }
+        if focusRun?.ask == id { letGoOfFocus(because: reason) }
+    }
+
     /// Captures the window the answer is on and pulls focus to each of `stops` in turn, for as long as
     /// the reply's sentence about it takes to read (`Focus.holds`).
     func pullFocus(_ stops: [[Mark]], window: CGWindowID?, say: String, replies: [Mark.ID: PopoverPlace], for ask: LiveAsks.Ask.ID) {
