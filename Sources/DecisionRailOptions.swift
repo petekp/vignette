@@ -220,6 +220,7 @@ private struct DecisionOptionWords: View {
                 }
             }
             .padding(.top, DecisionRailPlaces.cardTop).padding(.bottom, DecisionRailPlaces.cardFoot).padding(.horizontal, 11.5)
+            .contentShape(.accessibility, Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityRemoveTraits(look.takesPresses ? [] : .isButton)
