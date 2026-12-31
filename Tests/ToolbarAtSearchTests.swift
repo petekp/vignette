@@ -42,7 +42,7 @@ final class ToolbarAtSearchTests: AtSearchTestCase {
         let options: [[String: Any]] = [["id": "yes", "title": "Approve", "recommended": true], ["id": "no", "title": "Don't"]]
         let decision = try Decision.parse(["id": "post", "prompt": "Post it?", "kind": "single", "options": options], marks: 0).decision
         toolbar.model.decides = true
-        rail.open(DecisionCard(decision: decision, say: nil, note: nil, areas: [], asked: Date(timeIntervalSince1970: 0)), sent: [])
+        rail.open(DecisionCard(decision: decision, areas: [], asked: Date(timeIntervalSince1970: 0)), sent: [])
         rail.place(beside: NSRect(x: -29900, y: -29900, width: 600, height: 300), in: NSRect(x: -30000, y: -30000, width: 1400, height: 420))
         rail.show()
         runTheMainQueue(within: 2) { rail.shownFrame != nil }

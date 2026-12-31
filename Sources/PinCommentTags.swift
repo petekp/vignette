@@ -39,6 +39,14 @@ extension CommentTarget {
 
     static func tagged(_ words: String, session: TagSession?) -> AgentClient? { tags(in: words, session: session).first?.client }
 
+    /// Whether `words` tag `session` and say nothing else. With no session an agent's name is posted, to say it was not sent.
+    static func isOnlyTag(_ words: String, session: TagSession?) -> Bool {
+        guard session != nil else { return false }
+        let tags = tags(in: words, session: session), rest = NSMutableString(string: words)
+        for tag in tags.reversed() { rest.deleteCharacters(in: tag.range) }
+        return !tags.isEmpty && (rest as String).allSatisfy(\.isWhitespace)
+    }
+
     /// Each tag in `words`: a bare `@` that starts or ends them (`isBareTag`), or `@` and a name of
     /// `session`, such as `@tw-fade` or `@Claude`, in any case, at the start of a word and not followed
     /// by more of one, so `pete@claude.ai` tags no one. No other session's name counts. With no session,

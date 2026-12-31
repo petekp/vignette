@@ -113,6 +113,30 @@ final class EditorCorePinsTests: XCTestCase {
         XCTAssertEqual(core.pin(first.id)?.comments.map(\.text), ["Too tight", "fix @Claude"])
     }
 
+    func testATagAloneIsNeverPostedAndLeavesAnEditedCommentAsItWas() throws {
+        let first = pin(1, 500, 300)
+        let tag = EditorCore.ComposerInput.changed("@Claude", isOnlyTag: true)
+        for leaving in [EditorCore.ComposerInput.close, .finish, .resolve, .edit(0), .delete(0)] {
+            var core = core(pins: [first], nextPin: 2)
+            core.click(512, 288)
+            _ = core.reduce(.composer(tag))
+            _ = core.reduce(.composer(.post))
+            XCTAssertEqual(core.composer?.draft, "@Claude", "\(leaving)")
+            _ = core.reduce(.composer(leaving))
+            XCTAssertEqual(core.pin(first.id)?.comments.map(\.text), leaving == .delete(0) ? nil : ["Too tight"], "\(leaving)")
+        }
+        var core = core(pins: [first], nextPin: 2)
+        core.click(512, 288)
+        _ = core.reduce(.composer(.edit(0)))
+        _ = core.reduce(.composer(tag))
+        _ = core.reduce(.composer(.close))
+        XCTAssertEqual(core.pin(first.id)?.comments.map(\.text), ["Too tight"])
+        core.click(100, 100)
+        _ = core.reduce(.composer(tag))
+        _ = core.reduce(.composer(.close))
+        XCTAssertEqual(core.drawing.pins.map(\.id), [first.id])
+    }
+
     func testANewPinClosedWithNothingPostedGoesAndTakesNoNumber() {
         var core = core()
         core.click(500, 300)

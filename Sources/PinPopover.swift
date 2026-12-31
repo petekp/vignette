@@ -178,7 +178,7 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         guard !window.isAway else {
             waitingKeys.append(event)
             waitingWords = wordsWithWaitingKeys
-            return send(.changed(waitingWords, offered: nil))
+            return send(.changed(waitingWords, offered: nil, isOnlyTag: CommentTarget.isOnlyTag(waitingWords, session: field.session)))
         }
         takeKeys()
         guard field.currentEditor() != nil else { return }
@@ -269,9 +269,9 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         window.panel.name(pin.number > 0 ? "Comments on pin \(pin.number)" : "Comment on new pin")
         let duration = Settings.shared.motionUI.pinPopoverDuration
         let sessionChanged = field.session != live.session
-        let offered = sessionChanged ? field.editor.wordsWithOffer : nil
+        let offered = sessionChanged ? field.editor.wordsWithOffer : nil, wasOnlyTag = sessionChanged && isOnlyTag
         field.session = live.session
-        if sessionChanged, field.editor.wordsWithOffer != offered { offerChanged() }
+        if sessionChanged, field.editor.wordsWithOffer != offered || isOnlyTag != wasOnlyTag { offerChanged() }
         // Keys wait for the words they were pressed over: once the core has posted those, it has posted the keys' too.
         if composer.draft != waitingWords { waitingKeys = [] }
         if waitingKeys.isEmpty, field.words != composer.draft { field.words = composer.draft }
@@ -302,7 +302,7 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         fit(over: duration)
     }
 
-    /// The sessions changed the offered name, with no key pressed. The core learns it a turn later, since
+    /// The sessions changed the offered name, or whether the words are only a tag, with no key pressed. The core learns it a turn later, since
     /// it is updating the popover now, unless it already has words the field has yet to take.
     private func offerChanged() {
         DispatchQueue.main.async { [weak self] in
@@ -311,14 +311,17 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         }
     }
 
-    /// The post button works only when the field holds words: an empty Return is how a comment is deleted or the popover closed.
+    /// The post button works only when the field holds words beside a tag: an empty Return is how a comment is deleted or the popover closed.
     func showPostable(over duration: Double) {
         post.isEnabled = replying
         post.contentTintColor = post.isEnabled ? .controlAccentColor : .tertiaryLabelColor
         firstRow?.show(resolve: resolveAction, over: duration)
     }
 
-    private var replying: Bool { !field.words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var replying: Bool { !isOnlyTag && !field.words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Whether the field tags a session and says nothing else, with the offered name accepted.
+    var isOnlyTag: Bool { CommentTarget.isOnlyTag(field.editor.wordsWithOffer ?? field.words, session: field.session) }
 
     /// What the ✓ does, which a new pin goes without.
     var resolveAction: ResolveAction? {

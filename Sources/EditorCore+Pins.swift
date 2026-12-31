@@ -12,6 +12,8 @@ extension EditorCore {
         /// `draft` with the agent's name the field offers after an `@` accepted, while it offers one.
         /// Posting takes these words, since the `@` is highlighted as one that sends.
         var offered: String?
+        /// The words tag a session and say nothing else, so nothing posts them.
+        var isOnlyTag = false
         /// The popover takes the keys as it opens. False for the one the editor opens on its own, which
         /// leaves them with the editor until the person clicks into it.
         var takesKeys = true
@@ -24,9 +26,10 @@ extension EditorCore {
 
     enum ComposerInput: Equatable {
         /// The words changed, or the name the field offers did: `offered` is the words with it accepted.
-        case changed(String, offered: String? = nil)
+        /// `isOnlyTag`: they tag a session and say nothing else.
+        case changed(String, offered: String? = nil, isOnlyTag: Bool = false)
         /// Return: posts the words, and the composer stays open on the pin for another comment. In an
-        /// empty new comment it closes.
+        /// empty new comment it closes. With only a tag it waits for the words.
         case post
         /// Esc, or the popover closing: posts the words and closes.
         case close
@@ -109,11 +112,12 @@ extension EditorCore {
 
     mutating func composerInput(_ input: ComposerInput) {
         switch input {
-        case .changed(let words, let offered):
+        case .changed(let words, let offered, let isOnlyTag):
             composer?.draft = Self.capped(words)
             composer?.offered = offered.map(Self.capped)
+            composer?.isOnlyTag = isOnlyTag
         case .post:
-            guard let composer else { return }
+            guard let composer, !composer.isOnlyTag || composer.draft.trimmingCharacters(in: .whitespacesAndNewlines) == wordsBefore(composer) else { return }
             if composer.editing == nil, Self.blank(composer.draft) { closeComposer() } else { post() }
         case .close:
             closeComposer()
@@ -140,7 +144,7 @@ extension EditorCore {
             composer = Composer(pin: first.id, draft: "", takesKeys: false)
         case .resolve:
             guard let composer, let pin = pin(composer.pin), pin.number > 0 else { return }
-            let words = !Self.blank(composer.draft) && composer.editing == nil
+            let words = !Self.blank(composer.draft) && !composer.isOnlyTag && composer.editing == nil
             guard words || !pin.isResolved else { return }
             post(resolving: true)
         case .reopen:
@@ -179,18 +183,19 @@ extension EditorCore {
     /// Before the selection is deleted: an open pin in it posts the words its popover holds, so Undo
     /// brings them back with the pin.
     mutating func postToSelectedPin() {
-        guard let open = composer, selection.contains(open.pin), !Self.blank(open.offered ?? open.draft) else { return }
+        guard let open = composer, selection.contains(open.pin), !open.isOnlyTag, !Self.blank(open.offered ?? open.draft) else { return }
         closeComposer()
     }
 
     /// Posts what the composer holds: a new comment on its pin, or the comment it edits, which goes
-    /// when emptied, and the pin with its last comment. A pin takes `nextPin` with its first comment.
+    /// when emptied, and the pin with its last comment. Words that are only a tag go nowhere, and the comment
+    /// they edit stays as it was. A pin takes `nextPin` with its first comment.
     /// A new comment asks again, so it reopens a resolved pin, unless `resolving`, which resolves the
     /// pin in the same step. Each post is one undo step. While the pin is there the composer stays open
     /// on it, empty, for another comment.
     private mutating func post(resolving: Bool = false) {
         guard let open = composer, let index = drawing.pins.firstIndex(where: { $0.id == open.pin }) else { return }
-        let words = (open.offered ?? open.draft).trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = open.isOnlyTag ? wordsBefore(open) : (open.offered ?? open.draft).trimmingCharacters(in: .whitespacesAndNewlines)
         var pin = drawing.pins[index]
         var name = StepName.comment
         if let editing = open.editing, pin.comments.indices.contains(editing) {
@@ -306,6 +311,12 @@ extension EditorCore {
         } else {
             edit = nil
         }
+    }
+
+    /// The words of the comment the composer edits, as posted, or none for a new one.
+    private func wordsBefore(_ open: Composer) -> String {
+        guard let editing = open.editing, let comments = pin(open.pin)?.comments, comments.indices.contains(editing) else { return "" }
+        return comments[editing].text
     }
 
     private static func blank(_ words: String) -> Bool { words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

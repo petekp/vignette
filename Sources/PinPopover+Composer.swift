@@ -127,7 +127,7 @@ extension PinPopover {
 
     func sendWords(_ input: EditorCore.ComposerInput) {
         if field.currentEditor() != nil {
-            field.editor.acceptOffer()
+            if input == .post, isOnlyTag { field.editor.completeTag() } else { field.editor.acceptOffer() }
             field.editor.settle()
         }
         column.showNewest()
@@ -137,7 +137,7 @@ extension PinPopover {
     /// Tells the core the field's words, and the words a press outside the popover posts while the field
     /// offers a name.
     func sendDraft() {
-        send(.changed(field.words, offered: field.currentEditor() == nil ? nil : field.editor.wordsWithOffer))
+        send(.changed(field.words, offered: field.currentEditor() == nil ? nil : field.editor.wordsWithOffer, isOnlyTag: isOnlyTag))
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {

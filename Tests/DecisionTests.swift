@@ -173,8 +173,7 @@ final class DecisionTests: XCTestCase {
         let file = dir.appendingPathComponent("Card.png")
         try Data("png".utf8).write(to: file)
         XCTAssertNil(Agent.decision(of: file))
-        let card = DecisionCard(decision: try Decision.parse(flip, marks: 2).decision, say: "Two ways.", note: "Your note",
-                                areas: [CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2), nil], asked: Date(timeIntervalSince1970: 1_800_000_000))
+        let card = DecisionCard(decision: try Decision.parse(flip, marks: 2).decision, areas: [CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2), nil], asked: Date(timeIntervalSince1970: 1_800_000_000))
         Agent.record(decision: card, on: file)
         XCTAssertEqual(Agent.decision(of: file), card)
         XCTAssertEqual(card.areas(of: card.decision.options[0]), [CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2)])

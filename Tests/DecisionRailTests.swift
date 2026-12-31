@@ -8,7 +8,7 @@ final class DecisionRailTests: XCTestCase {
     ], kind: String = "single") throws -> DecisionCard {
         let decision = try Decision.parse(["id": "flip-style", "prompt": "Which flip style?", "kind": kind, "options": options],
                                           marks: 0).decision
-        return DecisionCard(decision: decision, say: nil, note: nil, areas: [], asked: Date(timeIntervalSince1970: 0))
+        return DecisionCard(decision: decision, areas: [], asked: Date(timeIntervalSince1970: 0))
     }
 
     func testNothingIsStagedOnOpenAndADigitOrAClickStagesOne() throws {
@@ -186,8 +186,8 @@ final class DecisionRailTests: XCTestCase {
     }
 
     func testTheMessageBoxGrowsUntilTheRailFillsTheRoomAndThenItsWordsScroll() {
-        func fit(words: CGFloat, options: CGFloat = 400, noteOpen: Bool = false) -> DecisionRailFit {
-            DecisionRailFit(.init(head: 90, note: 70, options: options, words: words), noteOpen: noteOpen, fixed: 74, oneLine: 16, room: 782)
+        func fit(words: CGFloat, options: CGFloat = 400) -> DecisionRailFit {
+            DecisionRailFit(.init(head: 90, options: options, words: words), fixed: 74, oneLine: 16, room: 782)
         }
         let empty = fit(words: 16)
         XCTAssertEqual(empty.height, 580)
@@ -200,7 +200,6 @@ final class DecisionRailTests: XCTestCase {
         XCTAssertEqual(long.shownQuestion, 490, "no option is cut for the message")
         XCTAssertEqual(DecisionRailFit.top(height: long.height, pictureTop: 200, room: 782), 10)
         XCTAssertEqual(DecisionRailFit.top(height: empty.height, pictureTop: 200, room: 782), 200)
-        XCTAssertEqual(fit(words: 592, noteOpen: true).words, 144, "an open note takes its room from the words")
 
         let crowded = fit(words: 592, options: 900)
         XCTAssertEqual(crowded.height, 782)

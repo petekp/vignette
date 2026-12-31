@@ -27,8 +27,7 @@ extension LiveNoteCards {
                                        agent: note.destination.client.rawValue)
                 Log.write("[live-ink] result for request=\(request) marks=\(answer.marks.count) notFound=\(drawn.notDrawn.count)")
                 guard let self else { return done(nil) }
-                let asking = DecisionCard.asking(answer, id: DecisionCard.actionsID(request: request), targets: drawn.targets,
-                                                 note: record.message)
+                let asking = DecisionCard.asking(answer, id: DecisionCard.actionsID(request: request), targets: drawn.targets)
                 addResult(packet.capture, pointScale: packet.scale, marks: drawn.marks, answering: [request], from: destination,
                           asking: asking) { shot in
                     done(shot == nil ? nil : drawn.notDrawn)
@@ -60,8 +59,7 @@ extension LiveNoteCards {
             let drawn = card.marks(for: answer, about: note.ink, style: ui.textStyle, smallestText: ui.smallestNoteText, agent: agent)
             Log.write("[live-ink] result for request=\(request) marks=\(answer.marks.count) notFound=\(drawn.notDrawn.count) on \(file.key.name)")
             guard let self else { return done(nil) }
-            if let asking = DecisionCard.asking(answer, id: DecisionCard.actionsID(request: request), targets: drawn.targets,
-                                                note: record.message) {
+            if let asking = DecisionCard.asking(answer, id: DecisionCard.actionsID(request: request), targets: drawn.targets) {
                 Agent.record(decision: asking, on: file.url)
             }
             guard !drawn.marks.isEmpty else { return done(drawn.notDrawn) }

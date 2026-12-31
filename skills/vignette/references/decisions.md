@@ -31,7 +31,8 @@ Send brings it all back to you in one line.
   that says what to fix.
 - `"recommended": true` marks your pick; the user still picks. `"risk": "destructive"` is for an
   option that can't be undone: it shows red and goes only by a click, once.
-- Your `say`, in a live ink answer that asks, shows above the question instead of on the picture.
+- The panel shows only the question and its options. In a live ink answer that asks, your `say` is not
+  shown, so put what the user needs to choose in `prompt` or an option's `detail`.
 - `push add --decision` waits for the card, about a second, and prints one JSON line:
   `accepted` (exit 0), `refused` (exit 2), `unconfirmed` (exit 3) or `error` (exit 1, nothing sent).
 
