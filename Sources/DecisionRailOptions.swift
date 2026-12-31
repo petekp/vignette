@@ -236,9 +236,9 @@ enum OpenArea {
 /// through. At rest every edge is at least `room` past the words.
 private struct FadesInUncovered: ViewModifier {
     let by: [String]
-    private static let room: CGFloat = 10
+    private nonisolated static let room: CGFloat = 10
     /// The list's top edge is this far over the first card.
-    private static let overFirstCard: CGFloat = 10
+    private nonisolated static let overFirstCard: CGFloat = 10
 
     init(by areas: [String]) { by = areas }
 
