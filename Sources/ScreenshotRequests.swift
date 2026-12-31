@@ -590,7 +590,7 @@ final class ScreenshotRequests {
         publishedAt[reply.id] = ProcessInfo.processInfo.systemUptime
         if let client = requests[reply.requestID]?.address.client { Agent.record(agent: client.rawValue, origin: nil, on: url) }
         Agent.record(title: reply.title, on: url)
-        Agent.record(decision: reply.decisionCard(note: requests[reply.requestID]?.message), on: url)
+        Agent.record(decision: reply.decisionCard, on: url)
         let drawing = callbacks.storedDrawing(shot(at: url).key)
         Agent.record(sentDrawing: drawing, on: url)
         let pins = drawing?.pins.count ?? 0

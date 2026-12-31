@@ -1,12 +1,12 @@
 import XCTest
 
 final class DecisionRailPanelTests: XCTestCase {
-    private func card(note: String? = nil) throws -> DecisionCard {
+    private func card() throws -> DecisionCard {
         let options: [[String: Any]] = [["id": "pill", "title": "Pill", "recommended": true],
                                         ["id": "corner", "title": "Folded corner with a long shadow"],
                                         ["id": "none", "title": "Delete all 14", "risk": "destructive"]]
         let decision = try Decision.parse(["id": "flip-style", "prompt": "Which flip style?", "kind": "single", "options": options], marks: 0).decision
-        return DecisionCard(decision: decision, say: nil, note: note, areas: [], asked: Date(timeIntervalSince1970: 0))
+        return DecisionCard(decision: decision, areas: [], asked: Date(timeIntervalSince1970: 0))
     }
 
     @MainActor
@@ -39,12 +39,12 @@ final class DecisionRailPanelTests: XCTestCase {
     }
 
     @MainActor
-    func testACardOpenedAgainGetsARailAsTallAsTheFirstTimeWithItsNoteClosed() throws {
+    func testACardOpenedAgainGetsARailAsTallAsTheFirstTime() throws {
         let toolbar = AnnotatorToolbar()
         let rail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
         let panel = toolbar.railPanel
         func heightOnOpen() throws -> CGFloat {
-            rail.open(try card(note: "the corner looks flat, try a shadow under it"), sent: [])
+            rail.open(try card(), sent: [])
             rail.place(beside: NSRect(x: -29900, y: -29900, width: 600, height: 700), in: NSRect(x: -30000, y: -30000, width: 1400, height: 1000))
             panel.contentView?.layoutSubtreeIfNeeded()
             runTheMainQueue(within: 1) { (rail.model?.naturalHeight ?? 0) > 0 }
@@ -52,21 +52,6 @@ final class DecisionRailPanelTests: XCTestCase {
         }
         let first = try heightOnOpen()
         XCTAssertGreaterThan(first, 100)
-
-        panel.animationBehavior = .none
-        rail.show()
-        defer { panel.orderOut(nil) }
-        runTheMainQueueBlocksDue(within: 0.6)
-        let railTop = try XCTUnwrap(rail.model).place.pictureTop + DecisionRailView.padding
-        for down in stride(from: CGFloat(20), through: 80, by: 6) where rail.model?.naturalHeight == first {
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                let place = NSPoint(x: DecisionRailView.padding + 30, y: panel.frame.height - railTop - down)
-                panel.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                                 windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
-            }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        }
-        XCTAssertGreaterThan(try XCTUnwrap(rail.model).naturalHeight, first, "a press on the note's line opens it")
 
         rail.open(nil, sent: [])
         XCTAssertEqual(try heightOnOpen(), first)

@@ -1,17 +1,12 @@
 import CoreGraphics
 import Foundation
 
-/// A card's open question as the card keeps it: the decision, with what the rail shows beside it
-/// and where its marks were drawn. Stored on the image file as an agent attribute
+/// A card's open question as the card keeps it: the decision, and
+/// where its marks were drawn. Stored on the image file as an agent attribute
 /// (`Agent.record(decision:on:)`), so a later push onto the file replaces it, and the drawing file
 /// does not change (ADR 0040).
 struct DecisionCard: Codable, Equatable {
     var decision: Decision
-    /// The session's words, which the rail shows above the question. Nil when they are the question,
-    /// as for an answer whose `actions` became the decision.
-    var say: String?
-    /// The person's own words the card answers. Nil for a push.
-    var note: String?
     /// Where each mark that came with the decision was drawn, in fractions of the picture, by its
     /// index; nil for a mark the card could not draw.
     var areas: [CGRect?] = []
@@ -37,11 +32,10 @@ struct DecisionCard: Codable, Equatable {
     }
 
     /// The card an answer asks with, or nil when it asks nothing. `targets` are where its marks were
-    /// drawn. Its words leave the picture for the rail (`LiveAnswer.cardMarks`), so they are kept here.
-    static func asking(_ answer: LiveAnswer, id: String, targets: [CGRect?], note: String?, at: Date = Date()) -> DecisionCard? {
+    /// drawn.
+    static func asking(_ answer: LiveAnswer, id: String, targets: [CGRect?], at: Date = Date()) -> DecisionCard? {
         guard let decision = answer.asking(id: id) else { return nil }
-        return DecisionCard(decision: decision, say: answer.decision == nil ? nil : answer.say, note: note,
-                            areas: targets, asked: at)
+        return DecisionCard(decision: decision, areas: targets, asked: at)
     }
 
     /// The id a decision made from an answer's actions takes: the request's, which the session can

@@ -16,8 +16,6 @@ struct DecisionRailView: View {
     /// A press in the message box beside its words.
     let onFocusField: () -> Void
     @FocusState private var focused: Bool
-    @State private var sayOpen = false
-    @State private var noteOpen = false
     @State private var parts = DecisionRailFit.Parts()
     /// The heights drawn, which move to each new fit on a spring. Nil until every part is measured.
     @State private var fit: DecisionRailFit?
@@ -26,7 +24,6 @@ struct DecisionRailView: View {
     static let width: CGFloat = 320
     /// Room around the rail inside its panel for its shadow and its entrance.
     static let padding: CGFloat = 24
-    static let sayLines = 3
     /// The space between two options' cards. Each half belongs to the card beside it, so the pointer
     /// passing from one to the next is always on one of them.
     static let optionGap: CGFloat = 6
@@ -40,7 +37,6 @@ struct DecisionRailView: View {
     private static let footBottom: CGFloat = 14
 
     private var rail: DecisionRail { model.rail }
-    private var card: DecisionCard { rail.card }
     private var motion: Double { Settings.shared.motionScale }
     private var dark: Bool { colorScheme == .dark }
     private var quiet: Color { Self.quiet(dark: dark) }
@@ -51,7 +47,7 @@ struct DecisionRailView: View {
     /// The heights the parts are going to, nil until they are measured.
     private var wanted: DecisionRailFit? {
         guard parts.isMeasured else { return nil }
-        return DecisionRailFit(parts, noteOpen: noteOpen, fixed: Self.footTop + Self.wordsTop + Self.sendRowHeight + Self.footBottom,
+        return DecisionRailFit(parts, fixed: Self.footTop + Self.wordsTop + Self.sendRowHeight + Self.footBottom,
                                oneLine: Self.oneLine, room: model.room)
     }
 
@@ -60,11 +56,6 @@ struct DecisionRailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     head.modifier(Slot(height: fit?.head) { parts.head = $0 })
-                    if let note = card.note {
-                        quote(note).modifier(Slot(height: fit?.note ?? 0) { parts.note = $0 })
-                            .opacity(noteOpen ? 1 : 0)
-                            .accessibilityHidden(!noteOpen)
-                    }
                     options.padding(.top, 10).padding(.bottom, 9)
                         .modifier(Slot(height: fit?.options) { parts.options = $0 })
                 }
@@ -100,51 +91,10 @@ struct DecisionRailView: View {
     }
 
     private var head: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let say = card.say { sayText(say).padding(.bottom, 10) }
-            Text(rail.question.prompt).font(.system(size: 14.5, weight: .semibold)).lineSpacing(1.5)
-                .fixedSize(horizontal: false, vertical: true)
-            if card.note != nil { noteToggle.padding(.top, 7).padding(.bottom, 2) }
-        }
-        .padding(.top, 15)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func sayText(_ say: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(say).font(.system(size: 12)).foregroundStyle(quiet).lineSpacing(2)
-                .lineLimit(sayOpen ? nil : Self.sayLines)
-                .fixedSize(horizontal: false, vertical: true)
-            if !sayOpen, say.count > 140 {
-                Button("More") { sayOpen = true }.buttonStyle(.link).font(.system(size: 11.5))
-            }
-        }
-    }
-
-    private var noteToggle: some View {
-        Button { noteOpen.toggle() } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-                    .rotationEffect(.degrees(noteOpen ? 90 : 0))
-                    .frame(width: 7)
-                Text("Your note").font(.system(size: 12))
-            }
-            .padding(.vertical, 4).padding(.trailing, 8)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(QuietButtonStyle(quiet: quiet))
-        .padding(.vertical, -4)
-        .animation(Anim.spring(Settings.shared.motionUI.relayoutDuration), value: noteOpen)
-        .accessibilityValue(noteOpen ? "expanded" : "collapsed")
-    }
-
-    private func quote(_ note: String) -> some View {
-        Text(note).font(.system(size: 12)).foregroundStyle(quiet).lineSpacing(2)
+        Text(rail.question.prompt).font(.system(size: 14.5, weight: .semibold)).lineSpacing(1.5)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.leading, 11).padding(.vertical, 1)
-            .overlay(alignment: .leading) { Rectangle().fill(Color.primary.opacity(dark ? 0.1 : 0.12)).frame(width: 2) }
+            .padding(.top, 15)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 7)
     }
 
     private var options: some View {
@@ -315,17 +265,5 @@ private struct RailTop: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content.offset(y: DecisionRailFit.top(height: height, pictureTop: pictureTop, room: room))
-    }
-}
-
-/// Words that brighten under the pointer.
-private struct QuietButtonStyle: ButtonStyle {
-    let quiet: Color
-    @State private var pointed = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(pointed || configuration.isPressed ? .primary : quiet)
-            .onHover { pointed = $0 }
     }
 }
