@@ -62,7 +62,7 @@ extension LiveInk {
             let session = target.session.map { (destination: $0, title: title) }
             let note = panel.flatMap { panel in panel.shownPlace.map { (panel: panel, place: $0, tag: panel.tagFrame) } }
             if !(byThePointer && words.isEmpty),
-               case .failure = self.ask(words, to: target.agent, sendingTo: session, from: note, at: pointer) { panel?.fadeAway() }
+               case .failure = self.ask(words, to: target.agent, sendingTo: session, from: note, at: pointer) { panel?.close() }
             if byThePointer { self.closeEmpty(fade: LiveMarksLayer.removalFade) }
         }
         panel.onKeysBack = { [weak self, weak panel] in

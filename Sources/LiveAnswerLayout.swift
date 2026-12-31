@@ -437,7 +437,7 @@ enum LiveAnswerLayout {
 
     /// Each side of `frame`, in the order a popover is tried: under, over, right, left. The popover
     /// hangs from the whole of `frame`, `standOff` outside it, with its arrow at the middle of that
-    /// side. AppKit moves a popover with no room on its side to another side of the rect it hangs
+    /// side. A popover with no room left on its side moves to another side of the rect it hangs
     /// from, so hung from all of `frame` it never lands inside what was circled.
     static func sides(of frame: CGRect) -> [(at: CGRect, edge: PopoverPlace.Edge)] {
         let at = frame.insetBy(dx: -standOff, dy: -standOff)

@@ -174,12 +174,11 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
   dark appearance shows it. Its glow is two shadows, from the edge and from the face, fitted to a
   recording of the SwiftUI keys with `CARenderer`. The edge and the glow come and go by their
   layers' opacity, so the bouncing spring cannot take them below zero.
-- The field is drawn for the demo (`InkDemoField`). Live ink's field is a macOS popover, which cannot
-  be drawn smaller. The demo's field is 150 points wide, half `NoteLayout.width`, with words of
+- The field is drawn for the demo (`InkDemoField`). Its outline and its motion are live ink's own
+  (`PopoverOutline`, `PopoverMotion.shares`), at the demo's size. The demo's field is 150 points wide, half `NoteLayout.width`, with words of
   10.5 points. It has one row, the words with Return beside them, and no target, since the comments
-  go nowhere. It takes its placeholder (`NoteContent.sendPlaceholder`), the system's label colours
-  and the thinking light's lap
-  (`RimLight.beatsPerLap`, `LiveMarksLayer.thinkingPeriod`) from live ink. Change those in live ink,
+  go nowhere. It takes its placeholder (`NoteContent.sendPlaceholder`) and its words' colour (`NoteLayout.wordsColor`) from live ink.
+  It closes at Return, as a comment sent to a session does. Change those in live ink,
   and the demo follows.
 - The field hangs from its pin as live ink's field does (`LiveAnswerLayout.fieldHang`): beside the
   teardrop, right of it first, then left, above and below, on the first side where it stays on the

@@ -65,16 +65,10 @@ ALLOWED = {
     "LiveAnswerActions.swift": (2,
         "live ink's Core Animation layers: the buttons dropping into place on their layer; and the "
         "panel that holds an answer's buttons fading in with that drop"),
-    "HangingPopover.swift": (1, "live ink's popovers' fades: a popover fading with its mark"),
-    "LiveNotePopover.swift": (1, "live ink's popovers' fades: `fadeAway`, a closing popover (ADR 0027)"),
-    "LiveReplyPopover.swift": (1, "live ink's popovers' fades: `close`, a closing popover (ADR 0027)"),
     "PinPopoverColumn.swift": (4,
         "the comment field growing or losing a line eases the popover's last row out on whole points, "
         "so it starts at once, stops without a spring's slow settle, and the popover's edge stays with "
         "the field's"),
-    "LiveNoteContent.swift": (1,
-        "`layOut`: the note's target and its return key move to their row on an ease-out, inside "
-        "the note's popover, while `fit` springs the popover's height"),
 }
 
 

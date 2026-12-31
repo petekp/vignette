@@ -1,6 +1,7 @@
 # The pin popover is a panel of our own
 
-Status: accepted, 2026-12-23.
+Status: accepted, 2026-12-23. Superseded in part by ADR 0048, 2026-12-31: live ink's popovers are our own panels too, and
+all of them open and close on springs.
 
 A pin's comments opened in an `NSPopover`. It centres itself on its arrow, and no public API moves
 the two apart. So a popover beside the stack, the toolbar or the screen's edge had to give something

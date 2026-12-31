@@ -67,9 +67,11 @@ extension EditorView {
         let toView = toView
         func fromScreen(_ rect: NSRect) -> CGRect { convert(window.convertFromScreen(rect), from: nil) }
         let others = placement.drops.filter { $0.id != id }.map(\.square) + placement.clusters.map(\.frame)
+        let hasRing = core.selection.contains(id) && core.areaPinCorners?.pin.id != id
         return PinPopoverPlace.Surroundings(
             screen: (window.screen ?? NSScreen.main).map { fromScreen($0.visibleFrame) } ?? bounds, frame: bounds,
-            teardrop: drop.square.applying(toView), orientation: drop.orientation, pin: drop.tip.applying(toView), area: drop.area?.applying(toView),
+            teardrop: drop.square.applying(toView), orientation: drop.orientation, pin: drop.tip.applying(toView),
+            ring: hasRing ? core.markStyle.pin.gelRingReach : 0, area: drop.area?.applying(toView),
             blocks: (pinUI.neighbours?() ?? []).map(fromScreen),
             otherPins: others.map { $0.applying(toView).intersection(bounds) }.filter { !$0.isEmpty })
     }

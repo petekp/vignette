@@ -13,6 +13,8 @@ enum NoteLayout {
     /// container's line fragment padding.
     static let fieldTextInset: CGFloat = 2
     static var font: NSFont { .systemFont(ofSize: NSFont.systemFontSize) }
+    /// Full white or black, as a system popover blends its words. `labelColor` is 85 % of that.
+    static let wordsColor = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white : .black }
     static var lineHeight: CGFloat { ceil(font.ascender - font.descender + font.leading) }
     static var wordsWidth: CGFloat { width - inset * 2 }
     static var fieldWidth: CGFloat { wordsWidth + fieldTextInset * 2 }
@@ -40,7 +42,7 @@ enum NoteLayout {
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = font
-        field.textColor = .labelColor
+        field.textColor = wordsColor
         field.cell?.wraps = true
         field.cell?.isScrollable = false
         field.cell?.usesSingleLineMode = false

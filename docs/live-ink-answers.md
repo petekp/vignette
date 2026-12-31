@@ -29,7 +29,7 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   points at nothing, an answer in steps, and a reply that streams in hang it from the pins asked about.
   A reply already up, a conversation or a streamed reply, stays where it hangs as it grows
   (`LiveAnswerLayout.grown`). It grows and shrinks on a spring in the time AppKit takes for the same
-  change (`ReplyPopover.grow`). The answer's marks and words are drawn first, and its buttons are
+  change (`ReplyPopover.growTime`). The answer's marks and words are drawn first, and its buttons are
   made as the reply takes its first step (`isAboutToGrow`). It is tried below, above, right and left of what it hangs from, and
   may hang past the window onto the visible screen (`Scene.screen`). The reply is still a text
   `Mark`, with where it hangs in `Mark.popover`, so it follows its window, and
@@ -81,8 +81,7 @@ How an answer is read, streamed in and drawn, and how its focus mark pulls the e
   Each holds as long as the reply's sentence about it takes to read (`Focus.holds`), and the last
   then lets go. The reply moves to hang from each stop, with that stop's label
   put back beside it (`LiveAnswerLayout.placed`'s `tour`). It keeps its side when it can and
-  slides there on a spring over 0.45 s (`HangingPopover.slide`), since AppKit moves a popover in one
-  frame when its positioning rect changes; it stays at the last stop when the tour ends. While a
+  slides there on a spring over 0.45 s (`HangingPopover.slide`), and it stays at the last stop when the tour ends. While a
   stop shows, the window's other marks fade to 20% over 0.18 s (`LiveInk.lightStop`): all but the
   stop, the reply, and the person's pins on its target or round it. `LiveWindows` keeps each mark's strength,
   so a mark hidden with its minimised window comes back faint. They come back when the

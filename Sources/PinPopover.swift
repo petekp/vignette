@@ -136,9 +136,9 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         let wordsLine = layout.defaultLineHeight(for: ui.pinWordsFont), nameLine = layout.defaultLineHeight(for: ui.pinNameFont)
         let threeLineComment = max(ui.pinAvatarSize, (ui.pinAvatarSize + nameLine) / 2 + ui.pinWordsGap + 3 * wordsLine)
         let fieldOnly = 2 * inset + capsuleHeight, fullField = fieldOnly + (composerLines - 1) * wordsLine
-        return PinPopoverPlace.Metrics(width: width, arrow: ui.pinPopoverArrow, arrowHalf: ui.pinPopoverArrow * PinPopoverOutline.footShare,
+        return PinPopoverPlace.Metrics(width: width, arrow: ui.pinPopoverArrow, arrowHalf: ui.pinPopoverArrow * PopoverOutline.footShare,
                                        corner: ui.pinPopoverCorner, gap: ui.annotationToolbarGap, fieldOnly: fieldOnly.rounded(.up),
-                                       roomy: (fullField + ui.pinPopoverSpacing + threeLineComment).rounded(.up))
+                                       roomy: (fullField + ui.pinPopoverSpacing + threeLineComment).rounded(.up), standOff: PopoverOutline.standOff)
     }
 
     // MARK: The keys
@@ -331,6 +331,7 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
 
     private func showState(of pin: Pin, over duration: Double) {
         shownState = (pin.resolved, pin.number)
+        window.panel.glass.light.color = PinShading.color(of: pin.maker, resolved: pin.isResolved, markStyle: Settings.shared.data.ui.markStyle)
         resolveControls.show(pin, now: opened, over: duration)
     }
 

@@ -35,8 +35,8 @@ away, was not typing.
 
 - The panel is not key while away. Checked by: `EditorPinPopoverTests`.
 - Words typed while away are in the core's draft, and only closing the popover posts them. Checked by: `EditorPinPopoverTests`.
-- The arrow's tip is on the teardrop wherever the popover belongs. Checked by: `PinPopoverPlaceTests`. While it fades to
-  change sides the tip stays on the teardrop, from the step that changed them, or where it was once the frame has cut that
+- The arrow's tip is just clear of the teardrop wherever the popover belongs. Checked by: `PinPopoverPlaceTests`. While it fades to
+  change sides the tip stays there, from the step that changed them, or where it was once the frame has cut that
   side away. Checked by: `EditorPinPopoverTests` for the step that changes sides.
 - The panel takes no press while away or closing (`PinPopoverPanel.sendEvent`). Checked by: nothing.
 - While shown, the panel ignores the mouse (`ignoresMouseEvents`) exactly while the pointer is on its clear part, save during a

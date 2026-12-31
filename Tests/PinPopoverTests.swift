@@ -114,10 +114,10 @@ final class PinPopoverTests: XCTestCase {
             panel.mouseMoved(with: moved)
             return panel.ignoresMouseEvents
         }
-        let frame = panel.frame, bodyTop = frame.maxY - popover.column.cutTop
-        for x in stride(from: frame.minX + 40, through: frame.maxX - 40, by: 20) {
+        let frame = panel.frame, body = try XCTUnwrap(panel.bodyOnScreen), bodyTop = body.maxY
+        for x in stride(from: body.minX + 24, through: body.maxX - 24, by: 20) {
             for y in stride(from: bodyTop + 1, to: frame.maxY, by: 9) { XCTAssertTrue(passes(at: CGPoint(x: x, y: y)), "over it at \(x), \(y)") }
-            for y in stride(from: frame.minY + 1, to: bodyTop, by: 9) { XCTAssertFalse(passes(at: CGPoint(x: x, y: y)), "on it at \(x), \(y)") }
+            for y in stride(from: body.minY + 1, to: bodyTop, by: 9) { XCTAssertFalse(passes(at: CGPoint(x: x, y: y)), "on it at \(x), \(y)") }
         }
         XCTAssertFalse(passes(at: CGPoint(x: frame.midX, y: frame.maxY + 10)), "past the panel")
 

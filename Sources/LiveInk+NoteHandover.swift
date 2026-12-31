@@ -3,11 +3,10 @@ import AppKit
 /// What takes the place of the note an ask was sent in: the conversation, for an ask answered on the screen and
 /// for one that failed, or nothing, for one a session took.
 extension LiveInk {
-    /// Fades the note ask `id` was asked in, where it is, even partway through handing over. With
+    /// Closes the note ask `id` was asked in, even partway through handing over. With
     /// `how`, the ask finished with no conversation up, and the note leaves as its pins do.
     func letGoOfNote(of id: LiveAsks.Ask.ID, as how: LiveMarksLayer.Finish? = nil) {
-        let leave = how.map(LiveMarksLayer.popoverLeave)
-        handing.removeValue(forKey: id)?.fadeAway(after: leave?.after ?? 0, over: leave?.fade)
+        handing.removeValue(forKey: id)?.close(after: how.map(LiveMarksLayer.popoverStays) ?? 0)
         handingTo[id] = nil
     }
 
@@ -33,7 +32,8 @@ extension LiveInk {
     /// Ask `id`, to a session, failed with its note still up: the conversation takes the note's place first, so its
     /// row can say why under the words. Answers whether it does.
     func converseToSayWhy(_ failure: LiveResponder.Failure, for id: LiveAsks.Ask.ID) -> Bool {
-        guard let ask = asks.ask(id), ask.isUnderWay, ask.toSession, ask.say == nil, let note = handing[id], let place = note.shownPlace else { return false }
+        guard let ask = asks.ask(id), ask.isUnderWay, ask.toSession, ask.say == nil, let note = handing[id],
+              let place = note.closing ? note.place : note.shownPlace else { return false }
         let words = note.content.field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return false }
         converse(words, at: place, for: id) { [weak self] in

@@ -75,10 +75,7 @@ extension LiveMarksLayer {
         let motion = Settings.shared.motionScale
         let now = record.previewed.convertTime(CACurrentMediaTime(), from: nil)
         // A reply's popover stays while the marks it answered turn green, and leaves with them.
-        if let popover = record.mark.flatMap({ popovers[$0.id] }) {
-            let leave = Self.popoverLeave(how)
-            return popover.close(after: leave.after, fade: leave.fade)
-        }
+        if let popover = record.mark.flatMap({ popovers[$0.id] }) { return popover.close(after: Self.popoverStays(how)) }
         // A focus has nothing to turn green.
         guard motion > 0, let mark = record.mark, record.focus == nil else {
             let fade = CABasicAnimation(keyPath: "opacity")
@@ -259,11 +256,8 @@ extension LiveMarksLayer {
     static let doneAway: CFTimeInterval = 0.45
     static let doneFade: CFTimeInterval = 0.3
 
-    /// When a popover finishing `how` starts to leave, and how long it takes to fade.
-    static func popoverLeave(_ how: Finish) -> (after: CFTimeInterval, fade: CFTimeInterval) {
-        let motion = Settings.shared.motionScale
-        return (how == .done ? doneHold * motion : 0, motion > 0 ? doneAway * motion : doneFade)
-    }
+    /// How long a popover finishing `how` stays before it closes.
+    static func popoverStays(_ how: Finish) -> CFTimeInterval { how == .done ? doneHold * Settings.shared.motionScale : 0 }
 
     /// How long marks finishing `how` take to leave, before they may be removed.
     static func finishDuration(_ how: Finish) -> TimeInterval {

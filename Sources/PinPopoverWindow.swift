@@ -42,11 +42,11 @@ final class PinPopoverWindow {
     /// The content's height as it changes: where the change began, now, and where it ends.
     private var growth: (from: CGFloat, now: CGFloat, to: CGFloat) = (0, 0, 0)
     private lazy var slide = Tween(initial: 0) { [weak self] _ in self?.layOut() }
-    /// 0 for clear, 1 for shown.
-    private lazy var reveal = Tween(initial: 0) { [weak self] _ in self?.layOut() }
-    /// It is drawn in toward the arrow's tip while it is not shown whole. One that goes and comes back with its pin only fades.
-    private var grows = true
-    /// The arrow's tip on the screen as it closed, where it stays while it fades out.
+    /// Out of its marker and back. One that goes and comes back with its pin only fades.
+    private lazy var motion = PopoverMotion(name: "PinPopoverWindow.motion") { [weak self] _ in self?.layOut() }
+    /// How long it takes to go before it opens on another side, against a close.
+    private static let turnPace = 0.3
+    /// The arrow's tip on the screen as it closed, where it stays while it goes.
     private var closedTip: CGPoint?
     /// The arrow's tip, the body, its pin's area and what it avoids, on the screen, at the last step.
     private var stepped: Step?
@@ -72,7 +72,7 @@ final class PinPopoverWindow {
         isOpen = true
         panel.hold(content)
         place = rule(around).open(wanted)
-        if place == nil { panel.takesKeys = false } else { comeIn(growing: true) }
+        if place == nil { panel.takesKeys = false } else { comeIn(.grows) }
     }
 
     func close() {
@@ -84,13 +84,10 @@ final class PinPopoverWindow {
         place = nil
         panel.takesKeys = false
         panel.stopWatchingPointer()
-        panel.ignoresMouseEvents = true
+        panel.passesPresses = true
         slide.stop()
-        // Holds itself until it has faded out.
-        fade(to: 0, growing: true, over: openDuration) {
-            self.orderOut()
-            self.reveal.stop()
-        }
+        // Holds itself until it has gone.
+        motion.close(animated: animates) { self.orderOut() }
     }
 
     /// The editor's window takes the keys the comment had.
@@ -100,19 +97,12 @@ final class PinPopoverWindow {
         window.makeFirstResponder(host)
     }
 
-    private func comeIn(growing: Bool) {
+    private func comeIn(_ way: PopoverMotion.Way) {
         panel.takesKeys = true
-        fade(to: 1, growing: growing, over: openDuration)
+        motion.open(way, animated: animates)
         layOut()
         panel.watchPointer()
         if let window = host?.window, panel.parent == nil { window.addChildWindow(panel, ordered: .above) }
-    }
-
-    /// A fade that turns another round keeps to the way that one was drawn.
-    private func fade(to shown: CGFloat, growing: Bool, over duration: Double, then done: (() -> Void)? = nil) {
-        let isTurning = reveal.value > 0 && reveal.value < 1
-        if !isTurning { grows = growing }
-        reveal.animate(to: shown, duration: duration, completion: done)
     }
 
     private func orderOut() {
@@ -121,7 +111,6 @@ final class PinPopoverWindow {
         panel.orderOut(nil)
     }
 
-    private var openDuration: Double { animates ? Settings.shared.motionUI.pinPopoverOpenDuration : 0 }
     private var slideDuration: Double { animates ? Settings.shared.motionUI.relayoutDuration : 0 }
 
     // MARK: Its place
@@ -186,14 +175,14 @@ final class PinPopoverWindow {
             if leaving.side == next.side {
                 self.leaving = nil
                 slideFrom(leaving, to: next)
-                fade(to: 1, growing: true, over: openDuration)
+                motion.open(animated: animates)
             }
             return
         }
         if let was = place, was.side != next.side {
             leaving = drawn
             place = next
-            fade(to: 0, growing: true, over: openDuration / 2) { [weak self] in self?.openOnOtherSide() }
+            motion.close(pace: Self.turnPace, animated: animates) { [weak self] in self?.openOnOtherSide() }
             return
         }
         place = next
@@ -237,7 +226,7 @@ final class PinPopoverWindow {
         guard isOpen, place != nil else { return }
         leaving = nil
         rest()
-        fade(to: 1, growing: true, over: openDuration)
+        motion.open(animated: animates)
     }
 
     private func rest() {
@@ -255,7 +244,7 @@ final class PinPopoverWindow {
         rest()
         onAway?()
         panel.takesKeys = false
-        fade(to: 0, growing: false, over: openDuration) { [weak self] in
+        motion.close(.fades, animated: animates) { [weak self] in
             guard let self, isAway else { return }
             leaving = nil
             orderOut()
@@ -275,8 +264,7 @@ final class PinPopoverWindow {
         there.teardrop = around.teardrop.offsetBy(dx: dx, dy: dy)
         there.area = around.area?.offsetBy(dx: dx, dy: dy)
         if let next = rule(there).follow(wanted, from: placeBefore), let tip = onScreen(next)?.tip {
-            grows = false
-            draw(next, tip: tip)
+            draw(next, tip: tip, shares: .faded(0))
         }
     }
 
@@ -286,11 +274,13 @@ final class PinPopoverWindow {
         placeBefore = nil
         place = next
         if let faded, faded.side == next.side { slideFrom(faded, to: next) }
-        comeIn(growing: !wasShown)
+        comeIn(wasShown ? .fades : .grows)
         onBack?(wasShown)
     }
 
     // MARK: Drawing
+
+    private var standOff: CGFloat { metrics.clear(of: around?.ring ?? 0).standOff }
 
     private var growingNow: Offset {
         // The content's height comes in whole points, so it may end a part of a point off.
@@ -310,33 +300,43 @@ final class PinPopoverWindow {
     private func onScreen(_ place: PinPopoverPlace) -> Step? {
         guard let host, let window = host.window else { return nil }
         func convert(_ rect: CGRect) -> CGRect { window.convertToScreen(host.convert(rect, to: nil)) }
-        return Step(tip: convert(CGRect(origin: place.tip, size: .zero)).origin, body: convert(place.body(metrics)),
+        return Step(tip: convert(CGRect(origin: place.tip, size: .zero)).origin, body: convert(place.body(metrics.clear(of: around?.ring ?? 0))),
                     area: around?.area.map(convert), blocks: (around?.blocks ?? []).map(convert))
     }
 
     private func layOut() {
         guard let drawn = drawnPlace, let tip = closedTip ?? onScreen(drawn)?.tip else { return }
         if let place { stepped = onScreen(place) }
-        draw(drawn, tip: tip)
+        draw(drawn, tip: tip, shares: motion.shares)
     }
 
-    private func draw(_ drawn: PinPopoverPlace, tip: CGPoint) {
-        let shown = min(max(reveal.value, 0), 1), from = grows ? min(max(Settings.shared.data.ui.pinPopoverOpenFrom, 0), 1) : 1, scale = from + (1 - from) * shown
-        let whole = PinPopoverOutline(side: drawn.side, body: CGSize(width: metrics.width, height: drawn.height.rounded()), along: drawn.along.rounded(),
-                                      arrow: metrics.arrow, corner: metrics.corner)
-        // It opens out from the arrow's tip, over content that stays still.
-        var outline = whole
-        outline.body = CGSize(width: (whole.body.width * scale).rounded(), height: (whole.body.height * scale).rounded())
-        outline.along = (whole.along * scale).rounded()
+    private func draw(_ drawn: PinPopoverPlace, tip: CGPoint, shares: PopoverShares) {
+        let outline = PopoverOutline(side: drawn.side, body: CGSize(width: metrics.width, height: drawn.height.rounded()), along: drawn.along.rounded(),
+                                     arrow: metrics.arrow, corner: metrics.corner)
         // As tall as its rows, or as the screen, so a place with less room for it changes neither its size nor the panel's.
-        let height = max(whole.body.height, min(growth.now, around?.screen.height ?? growth.now).rounded())
-        var next = PinPopoverPanel.Drawn(outline: outline, whole: whole, height: height, tip: CGPoint(x: tip.x.rounded(), y: tip.y.rounded()))
-        // macOS may show a window that reaches onto another screen on that one alone.
-        if next.cut > 0, let screen = host?.window?.screen, NSScreen.screens.contains(where: { $0 != screen && $0.frame.intersects(next.frame) }) {
-            next.height = whole.body.height
+        let height = max(outline.body.height, min(growth.now, around?.screen.height ?? growth.now).rounded())
+        var cut = height - outline.body.height
+        let tip = CGPoint(x: tip.x.rounded(), y: tip.y.rounded())
+        func next() -> PopoverPanel.Drawn {
+            // Its rows end where the body does, so what does not fit is cut away at the top.
+            PopoverPanel.Drawn(outline: outline, shares: shares, thickness: Settings.shared.data.ui.popoverThickness,
+                               content: CGRect(x: 0, y: -cut, width: outline.body.width, height: outline.body.height + cut), tip: away(from: tip, on: drawn.side))
         }
-        panel.draw(next)
-        onCut?(next.cut)
-        if panel.alphaValue != shown { panel.alphaValue = shown }
+        // macOS may show a window that reaches onto another screen on that one alone.
+        if cut > 0, let screen = host?.window?.screen, NSScreen.screens.contains(where: { $0 != screen && $0.frame.intersects(next().contentOnScreen) }) { cut = 0 }
+        panel.draw(next())
+        onCut?(cut)
+        let seen = min(max(shares.seen, 0), 1)
+        if panel.alphaValue != seen { panel.alphaValue = seen }
+    }
+
+    /// The arrow's tip, clear of the teardrop and its ring, y up.
+    private func away(from teardrop: CGPoint, on side: PinPopoverPlace.Side) -> CGPoint {
+        switch side {
+        case .right: CGPoint(x: teardrop.x + standOff, y: teardrop.y)
+        case .left: CGPoint(x: teardrop.x - standOff, y: teardrop.y)
+        case .under: CGPoint(x: teardrop.x, y: teardrop.y - standOff)
+        case .over: CGPoint(x: teardrop.x, y: teardrop.y + standOff)
+        }
     }
 }

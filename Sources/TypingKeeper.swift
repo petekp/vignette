@@ -49,8 +49,6 @@ final class TypingKeeper {
     private var awaitsApp = false
     /// An app was let have the keys, so the field's end of typing waits for nothing.
     private var letGo = false
-    /// The window that lost the keys in this turn of the main thread, to another window of Vignette's.
-    private(set) weak var justLeft: (any TypingWindow)?
     private var loggedRefusals = 0
     private var lastPress: TimeInterval = 0
     private var tap: TypingKeyTap?
@@ -296,10 +294,6 @@ final class TypingKeeper {
     // MARK: The field loses the keys
 
     private func lostKeys(_ window: any TypingWindow) {
-        if NSApp.isActive {
-            justLeft = window
-            DispatchQueue.main.async { [weak self] in self?.justLeft = nil }
-        }
         guard isWatching, window === self.window else { return window.typingEnded() }
         if keeping != nil || awaitsApp { return }
         let mayBeAnApp = !NSApp.isActive && !letGo && hold.keepsUntil(.init(hasKeys: true, holdsWords: fieldNow.holdsWords), at: now) != nil

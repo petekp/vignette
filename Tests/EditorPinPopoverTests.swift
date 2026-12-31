@@ -8,6 +8,7 @@ final class EditorPinPopoverTests: XCTestCase {
     private var window: EditorWindow!
     private var view: EditorView!
     private var heard: [String] = []
+    private let clear = PopoverOutline.standOff + MarkStyle.standard.pin.gelRingReach
 
     override func setUp() async throws {
         KeyWindows.begin()
@@ -76,11 +77,11 @@ final class EditorPinPopoverTests: XCTestCase {
         Settings.shared.update { $0.ui.motion = 0 }
         defer { Settings.shared.update { $0.ui.motion = 1 } }
         let popover = try openPin(comments: ["First"])
-        func height() -> CGFloat { popover.window.panel.frame.height }
+        func height() -> CGFloat { popover.window.panel.bodyOnScreen?.height ?? 0 }
         func assertOnItsPin(_ named: String) throws {
             let drop = try XCTUnwrap(view.core.pinPlacement.drops.first { $0.id == popover.pin })
             let teardrop = window.convertToScreen(view.convert(drop.square.applying(view.toView), to: nil)), panel = popover.window.panel.frame
-            XCTAssertEqual(panel.minX, teardrop.maxX, accuracy: 1, named)
+            XCTAssertEqual(try XCTUnwrap(popover.window.panel.drawn).tip.x, teardrop.maxX + clear, accuracy: 1, named)
             XCTAssertTrue(panel.minY < teardrop.midY && teardrop.midY < panel.maxY, named)
         }
         let plain = height()
@@ -109,10 +110,10 @@ final class EditorPinPopoverTests: XCTestCase {
             let drop = try XCTUnwrap(view.core.pinPlacement.drops.first { $0.id == popover.pin })
             return window.convertToScreen(view.convert(drop.square.applying(view.toView), to: nil))
         }
-        XCTAssertEqual(popover.window.panel.frame.minX, try teardrop().maxX, accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(popover.window.panel.drawn).tip.x, try teardrop().maxX + clear, accuracy: 1)
         block = NSRect(x: try teardrop().maxX + 60, y: -2000, width: 4000, height: 6000)
         view.pictureRect = home.offsetBy(dx: 40, dy: 0)
-        XCTAssertEqual(popover.window.panel.frame.minX, try teardrop().maxX, accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(popover.window.panel.drawn).tip.x, try teardrop().maxX + clear, accuracy: 1)
     }
 
     func testAnUnsentReplyComesBackWithItsPinAndNoKeyReachesItWhileItIsOutOfView() throws {

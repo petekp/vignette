@@ -44,6 +44,7 @@ extension LiveNotePopover: AtSearchHost {
     func searchChanged(isOpen: Bool) {
         listFollowing.forEach(NotificationCenter.default.removeObserver)
         listFollowing = []
+        hanging.onChange = isOpen ? { [weak self] in self?.search.placeList() } : nil
         spellingWhileSearching?.restore()
         spellingWhileSearching = nil
         if !isOpen { keepWordsAfterWaitingReturn() }
@@ -54,11 +55,9 @@ extension LiveNotePopover: AtSearchHost {
             guard let self, self.search.open != nil else { return }
             self.search.list.panel.passOverInWindowScreenshots()
         }
-        listFollowing = [NSWindow.didMoveNotification, NSWindow.didResizeNotification].map { name in
-            NotificationCenter.default.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
-                MainActor.assumeIsolated { self?.search.placeList() }
-            }
-        }
+        listFollowing = [NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: window, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.search.placeList() }
+        }]
     }
 
     func messageTypingEnded() { messageText?.breakUndoCoalescing() }

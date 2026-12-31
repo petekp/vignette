@@ -20,8 +20,8 @@
   its words dim less than in dark appearance. They read at 5.1:1 or better. The cover comes and goes in the turn of
   `fadeGlass`, so the cross-fade carries it. A reply never has the keys, so its cover stays, and a sent comment has it
   too: the reply takes its place in one frame, so the two must look the same.
-- A label on glass blends with it only while `allowsVibrancy` is true. AppKit leaves an editable field and the ↩ out,
-  which then draw as one flat grey whatever is behind them (`VibrantField`, `ReturnSign`).
+- macOS blends words with the glass under them only in its own popovers. On a comment's glass, words are flat colours
+  (`NoteLayout.wordsColor`, `comment-popovers.md`).
 - A capture of chosen windows draws `.behindWindow` blending as flat grey, so it says nothing about the contrast of
   the grown message field or a tooltip. Set the effect view to `.withinWindow` over a page in its own
   window to measure one.

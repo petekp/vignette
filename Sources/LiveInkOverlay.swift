@@ -141,9 +141,9 @@ final class LiveInkOverlay: NSPanel {
 }
 
 extension NSWindow {
-    /// How long a popover that hangs from this window may take to fade as its ask ends, or 0 with none up. AppKit
-    /// closes a popover in one frame when its host window closes.
+    /// How long a popover that hangs from this window may take to close as its ask ends, or 0 with none up. macOS
+    /// takes a window's children off the screen with it.
     var popoverLeave: CFTimeInterval {
-        childWindows?.contains(where: \.isVisible) == true ? LiveMarksLayer.popoverLeave(.dismissed).fade : 0
+        childWindows?.contains(where: \.isVisible) == true ? PopoverMotion.closeTime : 0
     }
 }

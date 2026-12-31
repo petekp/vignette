@@ -84,7 +84,7 @@ enum ReplyContent {
     }
 
     static func words(_ text: String) -> NSAttributedString {
-        NSAttributedString(string: text, attributes: [.font: wordsFont, .foregroundColor: NSColor.labelColor])
+        NSAttributedString(string: text, attributes: [.font: wordsFont, .foregroundColor: NoteLayout.wordsColor])
     }
 
     static func wordsSize(_ text: String, wrap: CGFloat) -> CGSize {
@@ -148,7 +148,7 @@ final class ReplyView: NSView {
             if question.stringValue != quote ?? "" { question.stringValue = quote ?? "" }
             question.frame = frame
         }
-        let questionColor: NSColor = text.isEmpty ? .labelColor : .secondaryLabelColor
+        let questionColor: NSColor = text.isEmpty ? NoteLayout.wordsColor : .secondaryLabelColor
         if question.textColor != questionColor {
             if fade > 0 { question.layer?.add(Self.crossFade(fade), forKey: "colour") }
             question.textColor = questionColor
@@ -194,9 +194,6 @@ final class ReplyView: NSView {
     private final class Drawn: NSView {
         var text: NSAttributedString? { didSet { needsDisplay = true } }
         override var isFlipped: Bool { true }
-        /// Blended with the glass as the question's label is, or over a dark window the answer drew
-        /// lighter than the greyed question above it.
-        override var allowsVibrancy: Bool { true }
         override func draw(_ dirtyRect: NSRect) { text?.draw(with: bounds, options: ReplyContent.measuring) }
     }
 }

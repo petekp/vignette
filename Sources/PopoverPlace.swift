@@ -1,22 +1,11 @@
 import AppKit
 
 /// Where a live ink popover hangs, in the coordinates of the marks: the rect its
-/// arrow points at, the edge of that rect it hangs from, and where its body is expected. AppKit
-/// places the popover itself, centred on its arrow, so `body` is the layout's estimate, which the
+/// arrow points at, the edge of that rect it hangs from, and its body, which the
 /// answer's other marks keep clear of.
 struct PopoverPlace: Equatable {
     enum Edge: CaseIterable {
         case below, above, right, left
-
-        /// AppKit's edge in a view's coordinates: a flipped view's bottom is its max y.
-        func rectEdge(flipped: Bool = false) -> NSRectEdge {
-            switch self {
-            case .below: flipped ? .maxY : .minY
-            case .above: flipped ? .minY : .maxY
-            case .right: .maxX
-            case .left: .minX
-            }
-        }
     }
 
     /// The mark it hangs from, which it follows on its window, or nil for the person's ink.
@@ -27,12 +16,11 @@ struct PopoverPlace: Equatable {
     /// Room kept at the foot of its body for the answer's buttons, in points: as wide as their row,
     /// which the body is never narrower than, and as tall.
     var foot: CGSize
-    /// The visible screen it hangs on, in global top-left points, which AppKit keeps its window
+    /// The visible screen it hangs on, in global top-left points, which its body stays
     /// inside. Nil leaves the body centred on its arrow.
     var screen: CGRect? = nil
 
-    /// How far a popover's window reaches past its body on every side, holding the arrow and the
-    /// shadow (measured on macOS 15).
+    /// How far a body stays from the edge of the visible screen, as a system popover does (measured on macOS 15).
     static let windowMargin: CGFloat = 13
 
     func offsetBy(dx: CGFloat, dy: CGFloat) -> PopoverPlace {
@@ -42,8 +30,8 @@ struct PopoverPlace: Equatable {
         return moved
     }
 
-    /// A body of `size` hung from `at` on `edge`, centred on it, as AppKit centres a popover on its
-    /// arrow, then slid along that edge, as AppKit slides it, until its window is on `screen`.
+    /// A body of `size` hung from `at` on `edge`, centred on it, then slid along
+    /// that edge until it is on `screen`.
     static func body(_ size: CGSize, hungFrom at: CGRect, edge: Edge, on screen: CGRect?) -> CGRect {
         let gap = ReplyContent.arrowLength
         let origin: CGPoint
@@ -62,7 +50,7 @@ struct PopoverPlace: Equatable {
         return body
     }
 
-    /// How near a body's corner macOS still draws the arrow whole, in points (measured on macOS 27.2).
+    /// How near a body's corner a popover's arrow may come before another side is better, in points.
     static let arrowRoom: CGFloat = 28
     /// Nearer than this, the arrow no longer reaches what it points at.
     private static let arrowReach: CGFloat = 12
@@ -110,8 +98,7 @@ struct PopoverPlace: Equatable {
     }
 
     /// A body of `size` hung from `at` on `edge`, slid along that edge to stay in `room`, and the part
-    /// of `at` its arrow then points at. AppKit slides a popover only onto the screen, and otherwise
-    /// centres it on its arrow, so the body slides by moving the arrow along `at`, as far as `at` reaches.
+    /// of `at` its arrow then points at. `body` slides one only onto the screen, so the body slides by moving the arrow along `at`, as far as `at` reaches.
     static func hung(_ size: CGSize, from at: CGRect, edge: Edge, inside room: CGRect) -> (at: CGRect, body: CGRect) {
         func clamped(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat { low <= high ? min(max(value, low), high) : value }
         var arrow = at

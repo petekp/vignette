@@ -184,10 +184,8 @@
   flight's are click-through. All of this holds for the annotator and the flight layer only while
   `ignoresMouseEvents` is never set on either: set either way, the window takes or passes every
   press, whatever its pixels.
-- Every animation springs, except those that ease on purpose: live ink's Core Animation layers and
-  its popovers' fades (ADR 0027 says why for a closing popover), the fade-in of the panel that holds
-  an answer's buttons (`LiveAnswerActions`), the note's target and return key moving to their row
-  (`NoteContent.layOut`), the toolbar's words giving way (`ToolbarView.words`,
+- Every animation springs, except those that ease on purpose: live ink's Core Animation layers, the fade-in of the panel that holds
+  an answer's buttons (`LiveAnswerActions`), the toolbar's words giving way (`ToolbarView.words`,
   `nameSwap`), a mark's draw-on (`ShapeMarkLayer.drawOn`), the pin popover's field growing or losing
   a line (`PinPopoverColumn`), the menu bar intro, the menu bar icon's crossfade when the update dot
   comes or goes (`setIcon`), and the card slide-in's eased choices for `ui.slideInCurve`

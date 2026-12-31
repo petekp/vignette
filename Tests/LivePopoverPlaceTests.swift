@@ -48,14 +48,14 @@ final class LivePopoverPlaceTests: XCTestCase {
         let window = NSPanel(contentRect: CGRect(x: visible.maxX - 500, y: visible.midY, width: 300, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.orderFrontRegardless()
-        let popover = HangingPopover(), controller = NSViewController()
-        controller.view = NSView(frame: CGRect(x: 0, y: 0, width: 200, height: 80))
-        popover.popover.contentViewController = controller
-        popover.popover.animates = false
-        defer { popover.stop(); popover.popover.close(); window.close() }
+        let popover = HangingPopover()
+        popover.content = NSView()
+        popover.resize(to: CGSize(width: 200, height: 80))
+        popover.open(animated: false)
+        defer { popover.close(animated: false); window.close() }
         let at = CGRect(x: 140.5, y: 90, width: 20, height: 20)
         popover.hang(from: window.contentView ?? NSView(), at: at, place: PopoverPlace(at: at, edge: .right, body: .zero, foot: .zero), animated: false)
-        let shown = try XCTUnwrap(popover.window), size = popover.popover.contentSize
+        let shown = try XCTUnwrap(popover.window), size = popover.size
         let lastRight = visible.maxX - PopoverPlace.windowMargin - size.width - ReplyContent.arrowLength - at.maxX
 
         window.setFrameOrigin(CGPoint(x: lastRight.rounded(.up), y: visible.midY))
@@ -73,7 +73,7 @@ final class LivePopoverPlaceTests: XCTestCase {
         let end = Date(timeIntervalSinceNow: 2)
         while popover.side == .right, Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
         XCTAssertEqual(popover.side, .left)
-        XCTAssertEqual(popover.popover.contentSize.height, size.height + 40)
+        XCTAssertEqual(popover.size.height, size.height + 40)
         XCTAssertLessThanOrEqual(try XCTUnwrap(popover.window).frame.maxX, visible.maxX)
     }
 
@@ -82,11 +82,11 @@ final class LivePopoverPlaceTests: XCTestCase {
         let window = NSPanel(contentRect: CGRect(x: 300, y: 300, width: 300, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.orderFrontRegardless()
-        let popover = HangingPopover(), controller = NSViewController()
-        controller.view = NSView(frame: CGRect(x: 0, y: 0, width: 200, height: 80))
-        popover.popover.contentViewController = controller
-        popover.popover.animates = false
-        defer { popover.stop(); popover.popover.close(); window.close() }
+        let popover = HangingPopover()
+        popover.content = NSView()
+        popover.resize(to: CGSize(width: 200, height: 80))
+        popover.open(animated: false)
+        defer { popover.close(animated: false); window.close() }
         let at = CGRect(x: 140, y: 90, width: 20, height: 20)
         popover.hang(from: window.contentView ?? NSView(), at: at, place: PopoverPlace(at: at, edge: .right, body: .zero, foot: .zero), animated: false)
         let sheet = HangingPopover.Over(frames: [CGRect(x: -5000, y: -5000, width: 10_000, height: 10_000)])
