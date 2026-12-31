@@ -20,9 +20,6 @@ extension LiveAsks {
         /// The marks of `about` that were new ink when the ask began, which stopping the ask makes new again.
         var fresh: Set<Mark.ID> = []
         var toSession = false
-        /// It went by itself when the person stopped talking (`liveInkSendWhenQuiet`), so Esc takes its
-        /// ink and words away rather than opening the note on them again.
-        var sentOnRelease = false
         /// Where the pointer was, for an ask with no ink: it is about the window under that point, and
         /// so is an ask that follows its answer.
         var spot: CGPoint?

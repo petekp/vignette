@@ -32,9 +32,6 @@ enum LiveEscape {
         case closeReplyField = "close-reply-field"
         /// The newest ask under way or waiting its turn is stopped, and its ink can be asked about again.
         case cancelAsk = "cancel-ask"
-        /// The newest ask under way, which went by itself when the person stopped talking, is stopped,
-        /// and its ink and words go with it.
-        case discardAsk = "discard-ask"
         /// The focus run or the steps still to show are let go.
         case endTour = "end-tour"
         /// The newest answer in sight closes as its × closes it: its reply, buttons and the agent's marks leave,
@@ -81,8 +78,6 @@ enum LiveEscape {
         /// an ask to a session until its send has been stored, since only a send still in its grace can
         /// be withdrawn.
         var askCanBeCancelled = false
-        /// The ask Esc would stop went by itself when the person stopped talking.
-        var askSentOnRelease = false
         var tourRunning = false
         /// A reply or an agent's mark of an answer that has come, or a failure, shows that is not
         /// already leaving.
@@ -124,7 +119,7 @@ enum LiveEscape {
         guard state.note == .none else { return nil }
         if state.replyFieldOpen { return .closeReplyField }
         if state.askCanBeCancelled, state.pointerOnInk || state.justLetGo {
-            return state.askSentOnRelease ? .discardAsk : .cancelAsk
+            return .cancelAsk
         }
         guard state.pointerOnInk else { return nil }
         if state.tourRunning { return .endTour }

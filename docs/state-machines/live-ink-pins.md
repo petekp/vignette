@@ -102,12 +102,10 @@ Pins out of sight (`waitingPins`: on a minimized or covered window or another Sp
 **Who owns a pin's words**
 
 `LivePins` owns them from the first letter, in the pin's entry, first in `unsent` and then in `sent`. The copy on
-the mark (`LivePin.words`) and the one in the ask's message are never read back. Three things end that:
+the mark (`LivePin.words`) and the one in the ask's message are never read back. Two things end that:
 
 1. The person takes the pin away: Esc or Return on it once they emptied it, or clearing the screen.
 2. Its ask is answered, or a session takes it. Its window closing then takes the pin.
-3. Its ask went by itself as the person stopped talking, and they stop it.
-
 Nothing else does. A window that closes, a display that goes and an ask that fails or is stopped leave the words
 in their entry, so `staying(of:asking:owed:)` keeps the pins each ask under way was the first to be about
 (`LiveAsks.askingFirst`). A pin in an ask under way belongs to that ask alone: a follow-up on another answer is not

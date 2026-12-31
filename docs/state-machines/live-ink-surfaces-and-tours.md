@@ -79,7 +79,7 @@ Esc backs out of live ink a step per press. `LiveEscape.next(Snapshot)` is pure:
 | inking (chord held, or a press outliving it), none of the above | Esc | step `cancelHold` | inking and listening stop; a note by the pointer closes; nothing sent |
 | note without keys, not `justLetGo` | any | no step | Esc goes to the app |
 | Reply field open | Esc | step `closeReplyField` | field closed |
-| the pointer is on a mark or `justLetGo`, and an ask is out | Esc | step `cancelAsk`, or `discardAsk` when that ask was sent on release | ask stopped, its pins unsent again with their words; `discardAsk` takes its new pins away and opens no note, as stopping an ask with no pin does |
+| the pointer is on a mark or `justLetGo`, and an ask is out | Esc | step `cancelAsk` | ask stopped, its pins unsent again with their words; stopping an ask with no pin opens no note |
 | the pointer is on a mark, a tour is running | Esc | step `endTour` | tour let go |
 | the pointer is on a mark, an answer is up | Esc | step `closeAnswer` | answer closed |
 | the pointer is on a mark, and no pin is unsent, in sight or not | Esc | step `clearInk` | the screen is cleared |

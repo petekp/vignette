@@ -22,11 +22,11 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   7. End the hold (`cancel-hold`), while the chord is held or a press outlives it. Listening stops and
      words heard for no pin go.
   8. Close Reply's field, keeping its draft (`close-reply-field`).
-  9. Stop the newest ask under way or waiting its turn (`LiveInk.cancelAsk`, `LiveAsks.cancellable`),
-     one per press, with its note and any reply. The × on an ask under way stops that one the same way. After an ask sent with Return (`cancel-ask`) its pins are
-     unsent again with their words, and the field opens on the newest. An ask `liveInkSendWhenQuiet` sent
-     (`discard-ask`, `LiveAsks.Ask.sentOnRelease`) takes its pins and words with it, and no field opens. A
-     follow-up from a button puts the earlier answer back, even once its reply streams.
+  9. Stop the newest ask under way or waiting its turn (`cancel-ask`, `LiveInk.cancelAsk`,
+     `LiveAsks.cancellable`), one per press, with its note and any reply. The × on an ask under way stops that one
+     the same way. Its pins are unsent again with their words, and the field opens on the newest, also when the ask
+     went by itself as the person stopped talking (`liveInkSendWhenQuiet`). A follow-up from a button puts the earlier
+     answer back, even once its reply streams.
      Nothing says it failed. Stopping the ask the responder is answering interrupts its turn
      (`LiveResponder.cancel`), and the next ask waiting goes. An ask to a session is a step only with a
      send grace, until its send is stored: one stored after all is withdrawn

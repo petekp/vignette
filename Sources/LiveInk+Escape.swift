@@ -48,7 +48,6 @@ extension LiveInk {
             note: note.map { $0.hasKeys ? .hasKeys : .withoutKeys } ?? LiveEscape.Note.none,
             replyFieldOpen: actionsPanels.values.contains(where: \.isTyping),
             askCanBeCancelled: cancellable != nil,
-            askSentOnRelease: cancellable.flatMap(asks.ask)?.sentOnRelease == true,
             tourRunning: tourRunning,
             answerShown: shows(asks.isSettledAnswer),
             marksShown: shows { _ in true })
@@ -135,7 +134,7 @@ extension LiveInk {
             cancelHold()
         case .closeReplyField:
             actionsPanels.values.first(where: \.isTyping)?.closeField()
-        case .cancelAsk, .discardAsk:
+        case .cancelAsk:
             if let id = asks.cancellable(sendsWait: sendsWait) { cancelAsk(id) }
         case .endTour:
             letGoOfTour(because: "escape")
@@ -150,8 +149,8 @@ extension LiveInk {
     var sendsWait: Bool { Settings.shared.data.ui.sendGraceSeconds > 0 }
 
     /// Esc or the × on ask `id`, under way: its sent note and any reply leave, the follow-up from a button
-    /// puts its answer back, and its ink can be asked about again, or goes when the ask was sent on
-    /// release. The responder's turn is stopped when it was this ask's, and the next ask waiting goes.
+    /// puts its answer back, and its ink can be asked about again.
+    /// The responder's turn is stopped when it was this ask's, and the next ask waiting goes.
     /// A session's note is withdrawn if its send is stored before the answer to this comes.
     func cancelAsk(_ id: LiveAsks.Ask.ID) {
         Log.write("[live-ink] stopping id=\(id)")
