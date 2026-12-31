@@ -27,7 +27,7 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 
 - The native toolbar shows the five tools, then one of four offers: Copy alone when there is no
   session to send to and none can be started; Copy and the target with nothing chosen when none runs
-  but some can be started, or when the card's unsent words were for a Codex session and Codex lists none; Copy, the target session, a message field and Send; or a message field
+  but some can be started; Copy, the target session, a message field and Send; or a message field
   and Reply on a card that names the session it came from. Copy copies the drawing and closes the
   editor.
   `docs/send-and-reply-2026-09-24.md` has the rules.
@@ -104,7 +104,7 @@ Part of [the drawing editor](../editor.md), which lists its parts.
 - Copy puts its rendering file's path on the clipboard at once as text, promises the PNG, a TIFF and
   the file, and sends the card home. The rendering fills the promise, and a paste that comes before
   it finishes waits for it, for up to 5 seconds. The `<name>-<result-id>-annotated.png` file is
-  written when the rendering finishes. Copy's rendering goes ahead of any that has not started, a Copy on a card's too.
+  written when the rendering finishes. Copy's rendering goes ahead of any that has not started.
 - Every rendering but Send's is written as its own file beside its screenshot, and kept until the
   person deletes it. Copying again, deleting the source, or restarting Vignette leaves the completed
   result unchanged. The completion log gives its absolute path in a JSON `files=` array. Long source
