@@ -27,8 +27,8 @@ A decision is a question an agent asks about its card, with the options the pers
   marks' own fractions (`DecisionCard.areas(of:)`). A mark that was not drawn has no area. What an
   option lights is its own `area` with its marks' areas (`DecisionCard.lit`), and an option with
   neither lights nothing.
-- A card that asks leaves the answer's `say` off the picture (`LiveAnswer.cardMarks`), since the rail
-  shows it.
+- A card that asks shows neither the answer's `say` nor the person's own note, on the picture (`LiveAnswer.cardMarks`) or in the
+  rail: both are noise beside a choice. What choosing needs is in the question and the options' details.
 
 ## The rail
 
@@ -61,8 +61,6 @@ A decision is a question an agent asks about its card, with the options the pers
   (`AnnotationController.moveFrame`), its top at the picture's.
 - With no session to send to, the message box offers "Choose a session" at the left of Send, which
   opens the bar's session menu, or says "No session to send to" when there is none to choose.
-- "Your note", the line under the question, opens and closes the person's note. It is closed each time
-  a card opens.
 - The message box holds its words over a row of their own for Send, so no word runs under it. The rail
   grows with the message, down to the screen's margin and then up, until it fills the room between the
   margins. Then the box shows as many whole lines as fit and the words scroll in it, and the options and

@@ -164,14 +164,14 @@ extension ScreenshotRequests {
             return answer.cardMarks(targets: answer.marks.map(\.box), on: canvas)
         }
 
-        /// The question the reply's card asks, or nil. `note` is the person's words the request carried.
+        /// The question the reply's card asks, or nil.
         /// An answer's marks without a box were not drawn on this card, so they have no place.
-        func decisionCard(note: String?) -> DecisionCard? {
+        var decisionCard: DecisionCard? {
             if let answer {
                 return DecisionCard.asking(answer, id: DecisionCard.actionsID(request: requestID),
-                                           targets: answer.marks.map(\.box), note: note, at: accepted ?? Date())
+                                           targets: answer.marks.map(\.box), at: accepted ?? Date())
             }
-            return decision.map { DecisionCard(decision: $0, note: note, areas: DecisionCard.areas(of: marks), asked: accepted ?? Date()) }
+            return decision.map { DecisionCard(decision: $0, areas: DecisionCard.areas(of: marks), asked: accepted ?? Date()) }
         }
 
         var undrawnOnCard: [Int] {

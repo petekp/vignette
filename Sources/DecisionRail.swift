@@ -166,10 +166,8 @@ struct DecisionRail: Equatable {
 struct DecisionRailFit: Equatable {
     /// The height each part takes by itself.
     struct Parts: Equatable {
-        /// The session's words, the question and the line that opens the note.
+        /// The question.
         var head: CGFloat = 0
-        /// The person's note, 0 on a card without one.
-        var note: CGFloat = 0
         var options: CGFloat = 0
         var words: CGFloat = 0
         /// The words under the message box, 0 with none.
@@ -179,11 +177,9 @@ struct DecisionRailFit: Equatable {
     }
 
     let head: CGFloat
-    /// The note's height, 0 while it is closed.
-    let note: CGFloat
     let options: CGFloat
     let under: CGFloat
-    /// How much of the head, the note and the options shows.
+    /// How much of the head and the options shows.
     let shownQuestion: CGFloat
     /// How much of the message's words shows.
     let words: CGFloat
@@ -193,12 +189,11 @@ struct DecisionRailFit: Equatable {
 
     /// `fixed` is what the rail holds besides its parts. `oneLine` is the least of the words that shows,
     /// and words that scroll show in whole lines.
-    init(_ parts: Parts, noteOpen: Bool, fixed: CGFloat, oneLine: CGFloat, room: CGFloat) {
+    init(_ parts: Parts, fixed: CGFloat, oneLine: CGFloat, room: CGFloat) {
         head = parts.head
-        note = noteOpen ? parts.note : 0
         options = parts.options
         under = parts.under
-        let question = head + note + options
+        let question = head + options
         let left = room - fixed - under
         shownQuestion = max(0, min(question, left - oneLine))
         let leftForWords = left - shownQuestion
