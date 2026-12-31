@@ -34,6 +34,8 @@ extension LiveNotePopover {
     struct Sent {
         var target: Target
         let at: Date
+        /// `DestinationChoice.NoteFacts.passedOver`, for the next note.
+        var passedOver: String?
 
         /// `row` started `session`: a note sent to the row is remembered as the session.
         mutating func replace(_ row: AgentDestination, with session: AgentDestination) {
@@ -80,6 +82,13 @@ extension LiveNotePopover {
             remembered = target.session
             self.facts = facts
             reason = target.session == nil && facts.rememberedAt == nil ? .responder : .noteBefore
+        }
+
+        /// The session in Herdr's focused pane, when the note is on Herdr's window and goes to `target` instead.
+        func passedOver(by target: Target) -> String? {
+            guard facts.onHerdr, let candidates,
+                  let focused = DestinationChoice.herdrFocused(in: candidates.destinations, herdr: candidates.herdr) else { return nil }
+            return focused.id == target.session?.id ? nil : focused.id
         }
 
         /// Takes `candidates` when they may replace the list (`DestinationChoice.replacesList`).

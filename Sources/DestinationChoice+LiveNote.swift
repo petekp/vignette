@@ -28,6 +28,9 @@ extension DestinationChoice {
         /// The ink is on the Herdr app's own window. Herdr keeps its focused pane while its window is
         /// behind, so its focus says where the person works only then.
         var onHerdr = false
+        /// The session in Herdr's focused pane that the note before, on Herdr's window too, did not go to.
+        /// While that pane keeps the focus, the person's pick over it holds.
+        var passedOver: String?
     }
 
     /// The rule a live ink note's target starts on, as `[live-ink] note target … reason=` names it.
@@ -92,6 +95,12 @@ extension DestinationChoice {
         let kept = (session: keptSession, applies: keptSession != nil, waits: waiting && facts.kept != nil && keptSession == nil,
                     reason: NoteStart.kept)
         let keptIsNewer = facts.kept.map { $0.sentAt > (facts.rememberedAt ?? .distantPast) } ?? false
+        let continuesConversation = remembered == nil && facts.rememberedAt != nil && !keptIsNewer
+        let focused = facts.onHerdr ? herdrFocused(in: list, herdr: candidates.herdr) : nil
+        if facts.onHerdr, !continuesConversation {
+            if let focused, focused.id != facts.passedOver { return (focused, .herdr) }
+            if waiting, candidates.herdr == nil { return (nil, nil) }
+        }
         for recent in keptIsNewer ? [kept, noteBefore] : [noteBefore, kept] {
             if recent.applies { return (recent.session, recent.reason) }
             if recent.waits { return (nil, nil) }
@@ -101,12 +110,11 @@ extension DestinationChoice {
             let serving = list.filter { $0.checkoutFolder == page }
             if serving.count == 1 { return (serving[0], .page) }
         }
-        if facts.onHerdr, let focused = herdrFocused(in: list, herdr: candidates.herdr) { return (focused, .herdr) }
-        return (nil, nil)
+        return focused.map { ($0, .herdr) } ?? (nil, nil)
     }
 
     /// The session in herdr's focused pane, else the one session in that pane's tab, as Send marks them.
-    private static func herdrFocused(in list: [AgentDestination], herdr: HerdrFocus?) -> AgentDestination? {
+    static func herdrFocused(in list: [AgentDestination], herdr: HerdrFocus?) -> AgentDestination? {
         guard let herdr else { return nil }
         let marked = marked(list, herdr: herdr)
         guard let focused = marked.first(where: { $0.focus == .pane }) ?? marked.first(where: { $0.focus == .tab }) else { return nil }

@@ -1,6 +1,8 @@
 # A live ink note starts where the person is working
 
-Status: accepted, 2026-12-12. Pete asked for it ("with live ink, we should implement more nuanced
+Status: accepted, 2026-12-12. Changed 2026-12-30: on Herdr's own window, rule 4 comes before rule 2,
+because comments about one tab's session went to the session of the comment before. A session the
+person picks over the one in front still holds while that one stays in front. Pete asked for it ("with live ink, we should implement more nuanced
 logic around what session we show my default in the popover session menu. right not it always
 defaults to claude") and chose the order below.
 

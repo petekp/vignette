@@ -58,7 +58,7 @@ extension LiveInk {
             let pointer = byThePointer ? self.notePlace.map(LiveNotePopover.pointer(hungFrom:)) : nil
             self.stopListeningInField()
             self.letGoOfNotePanel()
-            self.lastTarget = LiveNotePopover.Sent(target: target, at: Date())
+            self.lastTarget = LiveNotePopover.Sent(target: target, at: Date(), passedOver: panel?.choice.passedOver(by: target))
             let session = target.session.map { (destination: $0, title: title) }
             let note = panel.flatMap { panel in panel.shownPlace.map { (panel: panel, place: $0, tag: panel.tagFrame) } }
             if !(byThePointer && words.isEmpty),
