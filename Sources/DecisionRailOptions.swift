@@ -173,10 +173,9 @@ private struct DecisionOptionWords: View {
 
     var body: some View {
         let look = state.value
-        let tint = option.isDestructive ? Color(nsColor: .systemRed) : Color.accentColor
-        let words = DecisionRailView.accentWords(dark: dark)
-        let letter = look.isLocked ? quiet : option.isDestructive ? tint : look.isLit && !look.isAnswered ? words : quiet
-        let title = look.isLocked && !look.isAnswer ? quiet : option.isDestructive ? tint : .primary
+        let words = DecisionRailView.accentWords(dark: dark), red = DecisionRailView.destructiveWords(dark: dark)
+        let letter = look.isLocked ? quiet : option.isDestructive ? red : look.isLit && !look.isAnswered ? words : quiet
+        let title = look.isLocked && !look.isAnswer ? quiet : option.isDestructive ? red : .primary
         let sentEarlier = look.isLocked && !look.isAnswer ? Self.quietJoin + "sent earlier" : ""
         Button(action: onPress) {
             HStack(alignment: .top, spacing: 10) {
@@ -184,7 +183,7 @@ private struct DecisionOptionWords: View {
                     Text(label.label).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(letter)
                         .fixedSize().frame(minWidth: 14).frame(height: look.isAnswer ? 0 : nil)
                         .opacity(look.isAnswer ? 0 : 1)
-                        .overlay { if look.isAnswer { Check(color: option.isDestructive ? tint : words) } }
+                        .overlay { if look.isAnswer { Check(color: option.isDestructive ? red : words) } }
                         .alignmentGuide(.optionTitle) { $0[.firstTextBaseline] }
                     VStack(alignment: .leading, spacing: 0) {
                         if let age = look.age {

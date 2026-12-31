@@ -89,6 +89,9 @@ A decision is a question an agent asks about its card, with the options the pers
   fill and no number, since its key does nothing.
 - The panel's small words share one grey, `DecisionRailView.quiet`. In light it is darker than the
   system's secondary grey, which is under 4.5:1 on white. The message box's hint keeps the system's.
+- An option that can't be undone has its title, number and check in a red that reads at 4.5:1 or better on its own picked fill
+  (`DecisionRailView.destructiveWords`): darker than the system's in light, lighter in dark, as `accentWords` does the blue. Its edge
+  and fill, and Send, keep the system's red.
 - The rail has no close button. Esc and a click outside close the card and leave its question open.
 - A card whose question is open wears "Asks" on its tab until a send from it reaches a session
   (`Card.asks`, `DecisionCard.asks(at:)`). `ThumbnailController.refreshAsks` reads it again after each send.

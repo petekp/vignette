@@ -48,9 +48,14 @@ final class DecisionRailView: NSView {
     static func quiet(dark: Bool) -> Color { dark ? .secondary : .primary.opacity(0.7) }
 
     /// The accent colour for words, lighter in dark and darker in light so small ones read well.
-    static func accentWords(dark: Bool) -> Color {
-        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor
-        return Color(nsColor: accent.blended(withFraction: dark ? 0.4 : 0.2, of: dark ? .white : .black) ?? accent)
+    static func accentWords(dark: Bool) -> Color { words(.controlAccentColor, dark: dark, darker: 0.2) }
+
+    /// The red for the words of an option that can't be undone.
+    static func destructiveWords(dark: Bool) -> Color { words(.systemRed, dark: dark, darker: 0.5) }
+
+    private static func words(_ color: NSColor, dark: Bool, darker: CGFloat) -> Color {
+        let color = color.usingColorSpace(.sRGB) ?? color
+        return Color(nsColor: color.blended(withFraction: dark ? 0.4 : darker, of: dark ? .white : .black) ?? color)
     }
 
     let model: DecisionRailModel
