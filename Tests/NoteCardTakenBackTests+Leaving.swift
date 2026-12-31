@@ -140,10 +140,48 @@ extension NoteCardTakenBackTests {
         XCTAssertEqual(requests.requests.count, 1)
     }
 
+    private func sendUntilItsFilesAreWrittenAhead(_ request: String) throws {
+        requests.aheadQueue.suspend()
+        noteCards.send(try note(ask: 1, [pin]), as: request, to: session, titled: "A session", message: "", isSafe: {}, done: { _ in })
+        waitUntil { requests.ahead[request] != nil }
+        requests.aheadQueue.resume()
+        requests.aheadQueue.sync {}
+        XCTAssertNil(requests.requests[request])
+        XCTAssertTrue(try names(in: base.appendingPathComponent("requests/ahead/\(request)")).contains("request.json"))
+    }
+
+    func testAQuitOnceTheFilesAreWrittenAheadStoresTheRequestOnce() throws {
+        turnLiveInkOn()
+        let request = ReplyProtocol.newID(), store = base.appendingPathComponent("requests")
+        try sendUntilItsFilesAreWrittenAhead(request)
+        noteCards.storeForQuit(waitingUpTo: 5)
+        XCTAssertNotNil(requests.grace(of: request))
+        for _ in 0..<10 { letTheMainRunLoopWait() }
+        XCTAssertEqual(requests.requestsInGrace, [request])
+        let relaunched = ScreenshotRequests(root: store)
+        relaunched.load(clearingUnsent: false)
+        XCTAssertEqual(Array(relaunched.requests.keys), [request])
+        XCTAssertEqual(try names(in: store.appendingPathComponent("ahead")), [])
+    }
+
+    func testDontSendOnceTheFilesAreWrittenAheadLeavesNoRequest() throws {
+        turnLiveInkOn()
+        let request = ReplyProtocol.newID()
+        try sendUntilItsFilesAreWrittenAhead(request)
+        noteCards.unsend(request: request, pinsLeft: true)
+        for _ in 0..<10 { letTheMainRunLoopWait() }
+        XCTAssertTrue(requests.requests.isEmpty)
+        XCTAssertTrue(requests.ahead.isEmpty)
+        XCTAssertEqual(try names(in: base.appendingPathComponent("requests")), ["ahead"])
+        XCTAssertEqual(try names(in: base.appendingPathComponent("requests/ahead")), [])
+        XCTAssertNil(noteCards.card(of: request))
+    }
+
     func testWhatWasWrittenForARequestNeverStoredGoesAtTheNextLaunch() throws {
         let store = base.appendingPathComponent("requests")
         var isWritten = false
-        requests.storeAhead(.drawing(png: Data([1]), pins: [pin]), of: ReplyProtocol.newID()) {
+        requests.storeAhead(.drawing(png: Data([1]), pins: [pin]), as: ReplyProtocol.newID(), source: ScreenshotKey(asGiven: "Shot.png"), to: session,
+                            message: nil, cardTitle: nil) {
             XCTAssertNil($0)
             isWritten = true
         }

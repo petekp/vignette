@@ -13,6 +13,19 @@ extension CommentPickTests {
         return (deliveries, posted)
     }
 
+    func testWhatAHeldSendCarriesIsReadBackOnceItsSavesAreFinishedAndNotAfterItIsTakenBack() {
+        let store = FileManager.default.temporaryDirectory.appendingPathComponent("comment-deliveries-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: store) }
+        let deliveries = CommentDeliveries(store: store, connections: [:])
+        let carried = (1...20).map { pin([Pin.Comment(text: "Comment \($0)")], id: UUID()) }
+        for (index, pin) in carried.enumerated() { deliveries.sendCarried([pin], on: file, request: "\(index)", to: both[0], isHeld: true) }
+        deliveries.finishSaves()
+        XCTAssertEqual(CommentDeliveries(store: store, connections: [:]).sends.map(\.id), carried.indices.map(String.init))
+        deliveries.sendCarried([carried[0]], on: file, request: "last", to: both[0], isHeld: true)
+        deliveries.sendTakenBack("last")
+        XCTAssertEqual(CommentDeliveries(store: store, connections: [:]).sends.map(\.id), carried.indices.map(String.init))
+    }
+
     func testSendTakesTheCommentsWaitingForItsSessionAndLeavesThemToGoWhenItGoesToAnother() {
         for (index, expected) in [[], [claude]].enumerated() {
             var timers: [@MainActor @Sendable () -> Void] = []

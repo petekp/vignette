@@ -87,7 +87,7 @@ final class LiveNoteCards {
                 guard let picture else { return refuse(leaving, ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason)) }
                 // The files put ahead go at the next launch if this one ends first, so they are never the only copy.
                 guard isOnDisk else { return store(picture, of: leaving, isStoredAhead: false) }
-                requests.storeAhead(picture, of: request) { [weak self] refusal in
+                storeAhead(picture, of: leaving) { [weak self] refusal in
                     guard let self else { return }
                     guard stillLeaves(request) else { return requests.discardAhead(request) }
                     if let refusal { return refuse(leaving, refusal) }

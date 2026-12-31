@@ -4,13 +4,13 @@ import Foundation
 
 extension CommentDeliveries {
     /// Send or Reply took `pins` on `file`, so none of their comments says "Not sent" any more, and those
-    /// waiting for the same session go in its line alone.
-    func sendCarried(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {
+    /// waiting for the same session go in its line alone. `isHeld`: the line has not left, and does not before `finishSaves`.
+    func sendCarried(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination, isHeld: Bool = false) {
         let refused = refusals.count
         for comment in pins.flatMap(\.comments) { refusals[comment.id] = nil }
         let joined = joinSend(pins, on: file, request: request, to: destination.address)
         if joined || refusals.count < refused { changed(file) }
-        remember(pins, on: file, request: request, to: destination)
+        remember(pins, on: file, request: request, to: destination, savesLater: isHeld)
     }
 
     /// Moves the comments of `pins` that wait for `session` into a delivery with the id of Send's

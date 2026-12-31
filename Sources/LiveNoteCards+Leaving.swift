@@ -42,7 +42,13 @@ extension LiveNoteCards {
         return isThere
     }
 
-    /// Stores the request that sends `picture`, whose files are in place already when `isStoredAhead`. Answers the session it goes to.
+    /// Writes the files of the request that sends `picture` off the main thread.
+    func storeAhead(_ picture: ScreenshotRequests.Picture, of leaving: Leaving, done: @escaping (ScreenshotRequests.Refusal?) -> Void) {
+        requests.storeAhead(picture, as: leaving.request, source: notes[leaving.request]?.shot.key ?? leaving.shot.key, to: leaving.destination,
+                            message: leaving.message, cardTitle: leaving.title, done: done)
+    }
+
+    /// Stores the request that sends `picture`, whose files are written already when `isStoredAhead`. Answers the session it goes to.
     func storeRequest(_ picture: ScreenshotRequests.Picture, of leaving: Leaving, grace: TimeInterval, isStoredAhead: Bool) throws -> AgentDestination {
         let source = notes[leaving.request]?.shot.key ?? leaving.shot.key
         let record = try requests.send(picture, as: leaving.request, source: source, to: leaving.destination, message: leaving.message,

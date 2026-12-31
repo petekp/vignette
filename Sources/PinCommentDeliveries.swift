@@ -23,6 +23,8 @@ final class CommentDeliveries {
 
     /// The store's file, nil for a test that keeps nothing on disk.
     let store: URL?
+    /// Writes the store, one write after another, so the newest is the one that stays.
+    let saves = DispatchQueue(label: "vignette.comment-deliveries", qos: .userInitiated)
     let connections: [AgentClient: any AgentConnection]
     let now: () -> TimeInterval
     let schedule: (TimeInterval, @escaping @MainActor @Sendable () -> Void) -> Void
