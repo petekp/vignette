@@ -41,15 +41,19 @@ Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPi
 
 ### SentPinsTrip, the flight (explicit)
 
-Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests: none.
+Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests: `SentPinsFlightTests` covers the way there, `NoteCardTakenBackTests` a comment taken back or refused before it is stored.
 
-**States**: `ready`, `out`, `landed`, `back`, `fading(from:then:)`, `over`. Beside the phase, `released`: the send can no longer be taken back, `turnsBackOnceReady`: it was taken back before the pins could leave, `isOnCard`: the card draws the pins or is taking them over, and `crossing` (`SentPinsCrossing`): the steps of the `CopyCrossing` that the card's copy and the panels' have taken, nil when only the panels draw the pins.
+**States**: `ready`, `out`, `landed`, `back`, `fading(from:then:)`, `over`. Beside the phase, `released`: the send can no longer be taken back, `turnsBackOnceReady`: it was taken back before the pins could leave, `isOnCard`: the card draws the pins or is taking them over, `since`: when the person sent the comment, nil while they still write it, `mayLeaveSince`: since when the comment is on disk, and `crossing` (`SentPinsCrossing`): the steps of the `CopyCrossing` that the card's copy and the panels' have taken, nil when only the panels draw the pins.
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| `ready`, not taken back | the copies were shown, the light faded and the card has a place | `out` | the copies show, then the windows' pins go |
+| none | the field is open on unsent pins (`LiveInk.standBy`) | `ready`, `since` nil | the copies are drawn, all but clear, and once they were shown the clock stops |
+| `ready`, `since` nil | the person's pins change | `ready` | the copies are drawn again |
+| `ready`, `since` nil | the field closes with nothing sent | `over` | the copies go |
+| `ready`, `since` nil | `change`: the comment was sent | `ready`, `since` set | the clock runs |
+| `ready`, not taken back | the comment is on disk, the copies were shown and the card has a place | `out` | the copies show, then the windows' pins go |
 | `ready`, not taken back | no place after `longestWait` | `landed` | the windows' pins fade |
 | `ready` | `takeOff` at motion 0 | `landed` | the windows' pins fade out as the card's fade in |
 | `out`, `isOnCard` false | the last pin touches a card that stands still | unchanged | pushes of the column wait (`SentPinsHold`), 0.5 s at most |
@@ -59,7 +63,7 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 | `out` | motion set to 0 | `fading`, then `landed` | — |
 | `out` | the flight is over, the copies have crossed, and the display has had 0.05 s to drop the panels' | `landed` | the card's pins show at rest |
 | `out` | the card has no place, shows its controls near the end, or is not drawn or does not stand still for `longestAstir` | `fading`, then `landed` | — |
-| `ready`, the copies not shown yet or the light still fading | `turnBack` | `ready` | `turnsBackOnceReady`: `turnBack` runs again once both are done |
+| `ready`, the copies not shown yet | `turnBack` | `ready` | `turnsBackOnceReady`: `turnBack` runs again once both are done |
 | `ready`, `out`, `landed`, `fading` | `turnBack` | `back` | the panels draw the pins, and a refresh later the card stops; `LiveInk.putBack`, held back on the windows |
 | any but `over` | `turnBack` that cannot fly: motion 0, screens that changed, a card out of sight, or from `ready` no pin in sight | `over` | `putBack`, shown at once |
 | `back` | the pins are home and their drawings on the windows were shown | `over` | the windows' pins show, then the copies go; before the main run loop next waits, the field opens (`openFieldOnPutBack`) |

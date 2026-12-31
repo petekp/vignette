@@ -23,12 +23,11 @@ extension UITweaks {
         var sentPinSpeed = 3.0            // how many times its even speed one leaves at; it slows down from there
         var sentPinCircles = 0.5          // the share of the comments left near their card whose first pin goes round it
         var sentPinCirclesWithin = 320.0  // how near the card those are, in points of the screen
-        var sentPinCircle = 0.0           // 0 round the card's corner, 1 behind the whole card, 2 twice round the corner
         // How the first pin of a sent comment lands on its card (`SentPinsLanding`)
         var sentPinPull = 14.0            // how fast the spring that lands it pulls, in radians a second
         var sentPinBounce = 0.18          // 0 to 0.9: how far it goes past its place before it is still
         var sentPinReach = 2.05           // how many times as fast its tip's spring pulls
-        var sentPinWeight = 0.1           // how much it weighs beside the card, which takes that share of its speed
+        var sentPinWeight = 0.2           // how much it weighs beside the card, which takes that share of its speed
         var sentPinLightLead = 0.13       // seconds before its tip touches the card that the thinking light starts in it
         // The thinking light while an ask waits for its answer (`LiveMarksLayer.think`, `LivePinLight`, `RimLight`)
         var thinkingPinBrightness = 1.0   // 0 to 1: the light that goes round inside a pin (`LivePinTide`)

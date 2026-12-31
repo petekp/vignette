@@ -3,27 +3,13 @@ import Foundation
 
 /// How a sent comment's pins leave, and which of them go round their card before they land.
 struct SentPinsLeaving: Equatable {
-    /// How a pin that goes round its card does.
-    enum Circle: Int {
-        /// Behind the card's corner, out past its edge, and back to the corner.
-        case corner
-        /// Behind the whole card and back along its edge.
-        case card
-        /// Round the corner twice.
-        case twice
-    }
-
     /// How many times its even speed a pin leaves at. It slows down all the way from there.
     var speed: Double
     /// The furthest from the card a pin may start and still go round it, in pt, and the share of those that do.
     var circlesWithin: Double
     var circles: Double
-    var circle: Circle
 
-    init(_ ui: UITweaks) {
-        (speed, circlesWithin, circles) = (ui.sentPinSpeed, ui.sentPinCirclesWithin, ui.sentPinCircles)
-        circle = Circle(rawValue: Int(ui.sentPinCircle)) ?? .corner
-    }
+    init(_ ui: UITweaks) { (speed, circlesWithin, circles) = (ui.sentPinSpeed, ui.sentPinCirclesWithin, ui.sentPinCircles) }
 
     static let standard = SentPinsLeaving(UITweaks())
 

@@ -64,7 +64,6 @@ extension TweakCatalog {
                 .number("sentPinSpeed", "Speed at the start", \.sentPinSpeed, 1.5...5, step: 0.1, safe: 1...8),
                 .number("sentPinCircles", "Go round the card", \.sentPinCircles, 0...1, step: 0.05, safe: 0...1),
                 .number("sentPinCirclesWithin", "Go round within", \.sentPinCirclesWithin, 0...600, step: 10, unit: "pt", safe: 0...4000),
-                .number("sentPinCircle", "Way round", \.sentPinCircle, 0...2, step: 1, safe: 0...2),
             ], caption: { _ in "A sent comment's pin is fastest as it leaves and slows down all the way to its card. Speed at the start is how many times its even speed that is. Some comments left near the card go behind it and round before they land: Go round the card is the share that do, and Go round within is how near they are." }),
             TweakGroup("Landing on the card", [
                 .number("sentPinPull", "Pull", \.sentPinPull, 8...30, step: 0.5, safe: 2...60),
