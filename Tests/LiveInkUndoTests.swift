@@ -99,7 +99,7 @@ final class LiveInkUndoTests: LiveInkListeningCase {
 
     func testWordsThatBringACommentBackSendNoneByThemselves() throws {
         for clicked in [a, b] {
-            let note = openNote(on: a)
+            _ = openNote(on: a)
             liveInk.chord = ModifierChord([.control, .option], tag: "test", name: "the chord") { _ in }
             putInSight([a, b])
             liveInk.pins.write("blue", on: a)
@@ -114,10 +114,13 @@ final class LiveInkUndoTests: LiveInkListeningCase {
 
             liveInk.turnedAt = Date()
             liveInk.pins.open(clicked)
+            let note = LiveNotePopover(at: place(on: clicked))
             liveInk.note = note
             liveInk.notePlace = place(on: clicked)
             liveInk.showWords(of: clicked, in: note)
+            XCTAssertEqual(note.content.field.stringValue, clicked == a ? "blue" : "wider")
             liveInk.isInking = false
+            liveInk.keepWords()
             endListening()
             XCTAssertEqual(words, ["blue", "wider"])
             XCTAssertEqual(liveInk.pins.sent.map(\.id), [])
