@@ -182,8 +182,6 @@ final class LiveEscapeTests: XCTestCase {
         state.note = .none
         XCTAssertEqual(LiveEscape.next(state), .cancelAsk)
         XCTAssertFalse(LiveEscape.needsPointer(state))
-        state.askSentOnRelease = true
-        XCTAssertEqual(LiveEscape.next(state), .discardAsk)
         state.askCanBeCancelled = false
         XCTAssertNil(LiveEscape.next(state), "the tour, an answer and the ink keep the pointer rule")
         XCTAssertTrue(LiveEscape.needsPointer(state))
@@ -202,10 +200,10 @@ final class LiveEscapeTests: XCTestCase {
         XCTAssertNil(LiveEscape.next(state))
     }
 
-    func testAnAskSentOnReleaseIsDiscardedOnlyFromTheInk() {
-        var state = LiveEscape.Snapshot(isOn: true, askCanBeCancelled: true, askSentOnRelease: true)
+    func testLaterAnAskIsStoppedOnlyFromTheInk() {
+        var state = LiveEscape.Snapshot(isOn: true, askCanBeCancelled: true)
         XCTAssertNil(LiveEscape.next(state), "once the person has gone elsewhere, Esc is that app's")
         state.pointerOnInk = true
-        XCTAssertEqual(LiveEscape.next(state), .discardAsk)
+        XCTAssertEqual(LiveEscape.next(state), .cancelAsk)
     }
 }

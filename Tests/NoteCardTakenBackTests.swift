@@ -94,7 +94,7 @@ final class NoteCardTakenBackTests: XCTestCase {
 
     private func letTheMainRunLoopWait() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
 
-    private func assertTheFieldIsOnThePinAndEscClosesItThenTakesThePin(file: StaticString = #filePath, line: UInt = #line) throws {
+    private func assertTheFieldIsOnThePinAndEscClosesItAndLeavesThePin(file: StaticString = #filePath, line: UInt = #line) throws {
         let pin = try XCTUnwrap(liveInk.pins.unsent.first, file: file, line: line)
         XCTAssertEqual(liveInk.pins.open, pin.id, file: file, line: line)
         XCTAssertEqual(liveInk.note?.content.field.stringValue, "Make this blue", file: file, line: line)
@@ -104,8 +104,8 @@ final class NoteCardTakenBackTests: XCTestCase {
         letTheMainRunLoopWait()
         XCTAssertNil(liveInk.note, "the field stays closed", file: file, line: line)
         liveInk.escape()
-        XCTAssertEqual(liveInk.pins.unsent, [], file: file, line: line)
-        XCTAssertEqual(liveInk.marks.map(\.id), [], file: file, line: line)
+        XCTAssertEqual(liveInk.pins.unsent.map(\.words), ["Make this blue"], file: file, line: line)
+        XCTAssertEqual(liveInk.marks.map(\.id), [pin.id], file: file, line: line)
     }
 
     private func drawing(of shot: Screenshot) -> Drawing? { drawings.saved(of: shot.key, style: Settings.shared.data.ui.textStyle)?.drawing }
@@ -150,14 +150,15 @@ final class NoteCardTakenBackTests: XCTestCase {
         givePins(to: note)
         _ = requests.unsend(file: note.shot.key)
         letTheMainRunLoopWait()
-        try assertTheFieldIsOnThePinAndEscClosesItThenTakesThePin()
+        try assertTheFieldIsOnThePinAndEscClosesItAndLeavesThePin()
 
+        liveInk.clear()
         let flying = liveInk.putBack([sentPin()], held: true)
         letTheMainRunLoopWait()
         XCTAssertNil(liveInk.note)
         liveInk.showPutBack(Set(flying.map(\.entry.id)))
         letTheMainRunLoopWait()
-        try assertTheFieldIsOnThePinAndEscClosesItThenTakesThePin()
+        try assertTheFieldIsOnThePinAndEscClosesItAndLeavesThePin()
     }
 
     func testANoteStoppedBeforeItWasStoredLeavesNoFileWithLiveInkOn() throws {

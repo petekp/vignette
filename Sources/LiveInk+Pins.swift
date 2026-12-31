@@ -282,9 +282,7 @@ extension LiveInk {
 
     /// Sends every pin but `passedOver`, as the person stopped talking.
     func sendSaidPins(passingOver passedOver: Set<Mark.ID>) {
-        sendingOnRelease = true
         take(pins.pressCommandReturn(waiting: passedOver))
-        sendingOnRelease = false
     }
 
     private func follow(_ step: LivePins.Step) {
