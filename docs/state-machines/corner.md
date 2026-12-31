@@ -143,6 +143,7 @@ Takes lone thumbnails off screen after a delay.
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | any | `leaveCorner(after:)` from `show`, a `show` call's `place`, `post`, `cancelled`, `awaitingPerson`, `returnCard`'s arrival | newest call sets the time | — |
+| armed | `show` of a card that is up and shows a notice, such as the folder's report of a sent comment's card | armed, the notice's time stands | — |
 | `!leavesOnItsOwn` | `leaveCorner(after:)` | — | not armed (guard) |
 | armed | fires, `hoveredCard != nil` or `run.isActive` or a card flies home or a send awaits an answer or a card's sent pins fold back (`SentPins.isFolding`) | re-armed for 1.5 s | — |
 | armed | fires, none of those | — | `dismiss(.timeout)` (no-op when `!visible`) |
