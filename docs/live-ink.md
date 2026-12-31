@@ -28,6 +28,7 @@ The names in brackets are `// MARK:` sections.
 | Speaking while the chord is held | `LiveInk+Listening.swift`, `SpokenTurns.swift` (which pin each word goes to), `LiveListening.swift`, `Microphone.swift`, `Transcriber.swift`, `AppleTranscriber.swift` |
 | Claude and Codex on the screen (`docs/live-ink-responders.md`) | `LiveResponders.swift`, `LiveResponder.swift`, `ClaudeDriver.swift`, `CodexDriver.swift`, `CodexIsolation.swift`, `CodexSignIn.swift` |
 | Esc: which step is next, the hotkey that holds it | `LiveEscape.swift`, `LiveInk+Escape.swift`, `HotKey.swift` |
+| Undo: which changes to an unsent comment are steps, taking one back, the hotkey that holds Z (`docs/live-ink-undo.md`) | `LiveCommentHistory.swift`, `LiveInk+Undo.swift`, `LiveInk+UndoKey.swift` |
 | The answer: reading it, drawing it, steps | `LiveAnswer.swift`, `LiveInk.swift` (Answering) |
 | The reply's popover, the conversation: its question, its row, its words, what it is laid over | `LiveReplyPopover.swift`, `LiveReplyView.swift`, `LiveMarksLayer.swift` (`showPopover`) |
 | The thinking light on the pins, the note and a popover's rim (`docs/live-ink-thinking-light.md`) | `LivePinLight.swift`, `LiveThinkingLight.swift`, `LiveRimLight.swift`, `LiveMarksLayer+Finish.swift` (`think`) |
@@ -54,6 +55,7 @@ Live ink's rules are one file per topic. Read the ones for the part you change:
 - `docs/live-ink-pins.md`: a person's numbered pins on the live screen: placing them, what a click and Return do, and how they are drawn.
 - `docs/live-ink-veil.md`: the display dimming round the boxes a person draws: when it lifts, its window, and how it is drawn.
 - `docs/live-ink-esc.md`: how Esc backs out of live ink, one step per press.
+- `docs/live-ink-undo.md`: taking back a change to an unsent comment.
 - `docs/live-ink-note.md`: the comment field on a pin: where it hangs, its target, how it is sent, and speaking into it.
 - `docs/live-ink-typing.md`: typing in the field while the chord is held, and the tap on the keys that allows it.
 - `docs/live-ink-sessions.md`: a note sent to an agent session: its card, its turn, the session's answer and the result card.

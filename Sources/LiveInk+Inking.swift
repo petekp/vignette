@@ -37,6 +37,7 @@ extension LiveInk {
         // Pressed again before the button came up, the hold goes on.
         if !isInking {
             holdUsesNote = false
+            undo.undone = nil
             menusStayOpen = false
             menuLook = LiveMenus.Look()
         }
@@ -114,6 +115,7 @@ extension LiveInk {
         stopInking(because: chordInterrupted ? "a key cut the chord short" : "the chord was let go", keepingInkAboveMenus: true)
         // The field opens once the menu under its pin has closed.
         guard menusWaiting == nil else { return }
+        let undone = openFieldOnUndone()
         let fieldGetsItsKeysBack = note?.isShown == true && !chordInterrupted
         let opensNote = pins.open == nil ? noteHangsAtPointer || heardWordsForNoPin : holdUsesNote || fieldGetsItsKeysBack
         let overApps = opensNote ? LiveMenus.windowsOverApps() : []
@@ -121,6 +123,7 @@ extension LiveInk {
         guard menus.isEmpty || menusStayOpen else { return openNoteOnceClosed(menus) }
         pinOverMenus()
         settleInking(opensNote: opensNote, takingKeys: menus.isEmpty, listensOn: pins.open == nil && !chordInterrupted)
+        putCaret(back: undone)
     }
 
     /// The windows over every app's that the field waits for before it takes the keys (`LiveMenus.awaited`).
@@ -183,6 +186,7 @@ extension LiveInk {
     func dropWaitingPin() {
         menusWaiting = nil
         menusStayOpen = true
+        if let open = pins.open { rememberOwedWords(on: [open]) }
         let gone = pins.closeField()
         pins.open(notePlace?.anchor)
         drop(gone.map { [$0] } ?? [])
