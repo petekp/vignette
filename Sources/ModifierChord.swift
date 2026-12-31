@@ -73,13 +73,13 @@ struct HeldChord {
 /// 2026-11-16: with Vignette's status menu open, ⌃⌥ began no chord, while another process's monitor
 /// and tap both heard it.
 ///
-/// A key the tap hears ends the chord at once, but for Esc: the tap hears Esc before the hotkey live ink holds it
-/// with has had its press.
+/// A key the tap hears ends the chord at once, but for Esc and the key of live ink's Undo: the tap hears them before
+/// the hotkeys live ink holds them with have had their press.
 ///
 /// While the chord is held, the HID state is asked every 50 ms whether a key has gone down that the tap did not
 /// hear (`keyWentDown`), and whether the chord's modifiers are still down: a release nothing heard, with
 /// Accessibility taken away or Secure Event Input on, would leave inking taking every click. The poll cannot tell
-/// which key went down, so a key it reads ends the chord one poll later, when the hotkey on Esc has had its press.
+/// which key went down, so a key it reads ends the chord one poll later, when the hotkey on Esc or Undo has had its press.
 /// A key read as the chord's modifiers change was a shortcut's, so the chord ends then, as cut short.
 ///
 /// A key typed into live ink's note with the chord held is not a shortcut's (`lastFieldKey`).
@@ -106,6 +106,9 @@ final class ModifierChord {
     var lastFieldKey: (() -> TimeInterval)? {
         didSet { if let last = oldValue?() { beganAt = max(beganAt, last) } }
     }
+
+    /// The key live ink's Undo is held on, while it is (`LiveInk.holdUndo`). As with Esc, a press of it does not end the hold.
+    var undoKeyCode: UInt32?
 
     /// Shift may join the chord, while the note's field has the keys or keys wait for it.
     var shiftMayJoin: Bool {
@@ -157,8 +160,8 @@ final class ModifierChord {
 
     func heard(_ event: NSEvent) {
         guard event.type == .keyDown else { return flagsChanged(event) }
-        let isEscape = event.keyCode == LiveEscape.keyCode
-        if !isEscape, keyWentDown(heard: event) { cutShort() }
+        let isEscape = event.keyCode == LiveEscape.keyCode, isUndo = undoKeyCode.map { event.keyCode == $0 } ?? false
+        if !isEscape, !isUndo, keyWentDown(heard: event) { cutShort() }
     }
 
     private func flagsChanged(_ event: NSEvent) {
@@ -192,7 +195,7 @@ final class ModifierChord {
         if let change = chord.keyDown() { apply(change) }
     }
 
-    /// The keys pressed so far were live ink's Esc, which does not end the chord as a shortcut's key does.
+    /// The keys pressed so far were live ink's Esc or Undo, which does not end the chord as a shortcut's key does.
     func ignoreKeysUntilNow() {
         beganAt = max(beganAt, ProcessInfo.processInfo.systemUptime)
         keyRead = false

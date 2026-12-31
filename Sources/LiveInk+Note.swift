@@ -185,6 +185,7 @@ extension LiveInk {
     func closeField() {
         keepWords()
         let isOnPin = pins.open != nil
+        if let open = pins.open { rememberOwedWords(on: [open]) }
         let gone = pins.closeField()
         if isOnPin { stopListeningInField() } else { stopListening() }
         closeNote()

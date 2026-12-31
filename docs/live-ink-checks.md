@@ -10,6 +10,8 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
   `Tests/LiveInkListeningTests.swift` holds which comments speech fills, with a stand-in transcriber and no microphone.
   `Tests/LiveInkQuickHoldsTests.swift` holds what each hold's comment gets when the next hold follows at once.
   `Tests/LiveInkReturnForWordsTests.swift` holds how Return waits for words still on their way.
+  `Tests/LiveCommentHistoryTests.swift` holds which changes to unsent comments are steps, and
+  `Tests/LiveInkUndoTests.swift` what an Undo does to the pins, their marks and the field.
   `Tests/LivePacketPinsTests.swift` holds how pins are drawn and named in what an ask sends.
   `Tests/SentPinsFlightTests.swift` holds how a sent comment's pin moves on its way, straight or round its card.
   `Tests/NoteCardWaitTests.swift` holds how a note card's wait ends, in any order of reply, turn end and delivery.

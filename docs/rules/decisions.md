@@ -37,6 +37,32 @@ A decision is a question an agent asks about its card, with the options the pers
   `AnnotatorToolbar.Model.decides` is true, the message field moves from the bar to the rail, and
   `AnnotatorToolbar.fieldPanel` names the panel that holds it. So typing on open, Esc, the Command
   keys and undo work in the rail's field as they do on the bar's.
+- Once a send that picked reached its client, the rail opens folded to that answer: the options picked,
+  how long ago, and the person's own words with it (`Record.typed`), none of Vignette's. The newest such send is the answer.
+  It is read from the card's sends each time, never stored apart (`ScreenshotRequests.picks(of:)`).
+- "Change answer" brings the options back with the earlier pick marked, and "Keep my answer" folds them again.
+  A question that takes several starts from the picks sent. Only a pick that differs from the answer goes with a
+  send (`DecisionRail.picked`), so a follow-up in words or a drawing names no answer.
+- With an answer, Send is grey until there is something new: words, another pick, or a drawing the card's newest
+  send did not carry (`AppDelegate.isNew`). Return then pulses the card. Folded, digits and arrows are the field's.
+- "*Agent* is working on it" shows only while Vignette sees the answer's turn run (`DecisionTurns`), for a client that
+  reports turns. It is kept in memory, so after a relaunch the line is absent. A picture sent back on any send since the
+  answer takes its place, and Show opens it.
+- The options fold as one list: the rows that go keep their places above and below the answer, outside what
+  shows (`FoldingRows`), and the rail's height follows on the same spring. `[frames] decision-rail` counts the
+  refreshes while the height moves.
+- Words never show cut through while the list opens: they stay clear until the edge that uncovers them is past them, and
+  fade in as it moves on (`FadesInUncovered`). "Change answer" and "Keep my answer" cross over with the fold (`ChangeLink`).
+- With Reduce Motion the list fades to faint, changes in one frame at its new height, and fades back in
+  (`DecisionRailModel.drawn`), so no frame shows both lists or a gap. Send's title does the same inside its button.
+- While an answer is changed, the other options' titles, fills and edges step back, and their descriptions keep the panel's quiet
+  grey, which has at least 4.5:1. The new pick's number stays grey: its card's fill and edge say it is picked.
+- SwiftUI eases a changed `.frame(height:)` in each view by itself, so its parts drift apart. Every height that moves
+  with the fold is laid out again at each step instead (`MovingHeight`, `FoldingRows`, `Uncovered`). The question's
+  scroll bar shows only when the options don't fit, or it would narrow the cards during a fold.
+- Send's title moves by `SendTitleMotion`, a step per refresh: "Send" stays one piece in its place, the rest comes in
+  and goes out at the button's edge, and the width springs from where it is. "Change to" shares no word
+  with "Send", so it waits for "Send" to fade, and then stays in place from one new pick to the next. No letter shows outside the button in any frame (`DecisionSendButtonTests`).
 - The rules for staging, Send's words and Return live in `DecisionRail`, which has no AppKit and is
   tested in `DecisionRailTests`. The rail shows the decision's first question. Nothing is staged
   when it opens, the recommended option included.
@@ -46,7 +72,7 @@ A decision is a question an agent asks about its card, with the options the pers
   be undone goes only by a click (ADR 0041): Return and ⌘Return show "Click <title> to send it".
   `AnnotationController.allowsSend` applies these to every send from the card, the bar's and a
   comment popover's ⌘Return included.
-- An option that can't be undone and was already sent is locked (`DecisionRail.isLocked`). It reads as
+- An option that can't be undone and was already sent is locked (`DecisionRail.isLocked`), also after "Change answer". It reads as
   unavailable without fading: its title is in the grey of the details, and its card has no fill, no hover
   fill and no number, since its key does nothing.
 - The panel's small words share one grey, `DecisionRailView.quiet`. In light it is darker than the

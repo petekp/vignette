@@ -52,7 +52,7 @@ Owns a `HeldChord`, the tap that hears the modifiers and the keys (`LiveListenin
 |---|---|---|---|
 | not held | tap or monitor `flagsChanged` giving `.began` | held | `keyWatch` created (`apply`), `beganAt` set |
 | held | tap or monitor `flagsChanged` giving `.ended` or `.interrupted` | not held | `keyWatch` invalidated first |
-| held | the tap hears a key other than Esc, after `beganAt` and `lastFieldKey` | waiting | `cutShort()`: `.interrupted` |
+| held | the tap hears a key but Esc or Undo's, after `beganAt` and `lastFieldKey` | waiting | `cutShort()`: `.interrupted` |
 | held | 50 ms `checkKeys` reads a key down, first time | held | `keyRead` set; the chord ends one poll later, so a hotkey on the chord's own modifiers has had its press |
 | held | `checkKeys` reads a key down with `keyRead` set or with other modifiers, or a `flagsChanged` event with `keyRead` set, or with other modifiers after a key went down | not held | `HeldChord.keyDown()` ends the chord as cut short; changes go to `apply` |
 | held | 50 ms `checkKeys` reads only flags | not held or held | `keyRead` cleared; `HeldChord.flagsChanged`; changes go to `apply` |

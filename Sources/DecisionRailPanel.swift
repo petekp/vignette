@@ -31,6 +31,9 @@ final class DecisionRailPanel {
     var shownFrame: NSRect? { model?.shown == true ? railFrame : nil }
 
     var onStage: ((String) -> Void)?
+    var onChangeAnswer: (() -> Void)?
+    var onKeepAnswer: (() -> Void)?
+    var onShow: ((URL) -> Void)?
     var onPoint: ((String?) -> Void)?
     var onType: (() -> Void)?
     var onChooseSession: (() -> Void)?
@@ -78,9 +81,13 @@ final class DecisionRailPanel {
         }
         let model = DecisionRailModel(rail: DecisionRail(card: card, sent: sent))
         model.shown = self.model?.shown ?? false
+        model.frames.screen = { [weak panel] in panel?.screen ?? NSScreen.main }
         self.model = model
         let rail = DecisionRailView(model: model, bar: bar,
                                     onStage: { [weak self] in self?.onStage?($0) },
+                                    onChangeAnswer: { [weak self] in self?.onChangeAnswer?() },
+                                    onKeepAnswer: { [weak self] in self?.onKeepAnswer?() },
+                                    onShow: { [weak self] in self?.onShow?($0) },
                                     onPoint: { [weak self] in self?.onPoint?($0) },
                                     onSend: { [weak self] in self?.onSend?() },
                                     onReturn: { [weak self] in self?.onReturn?() },
@@ -255,7 +262,11 @@ private extension NSTextView {
 /// drew, and the moment's feedback on Return.
 @MainActor
 final class DecisionRailModel: ObservableObject {
-    @Published var rail: DecisionRail
+    @Published var rail: DecisionRail { didSet { draw() } }
+    /// The question and what came of its answer as the list draws them.
+    @Published private(set) var drawn: Drawn
+    /// The list's words are fading before the next ones take their place, with Reduce Motion.
+    @Published private(set) var isSwapping = false
     /// Drives the entrance and exit.
     @Published var shown = false
     /// Whether Send has a session to go to.
@@ -263,6 +274,14 @@ final class DecisionRailModel: ObservableObject {
     /// The person's own marks and comments on the picture, which go with Send.
     @Published var marks = 0
     @Published var comments = 0
+    /// Whether the picture holds something of the person's that the answer's session has not got. Only for an
+    /// answered question.
+    @Published var drawingIsNew = false
+    @Published var progress: DecisionProgress? { didSet { draw() } }
+    /// The time the answer's age is said at.
+    @Published var now = Date()
+    /// The person's part of the drawing as the card opened, and whether that was new already.
+    var opened: (drawing: DecisionDrawing, isNew: Bool)?
     /// Counts the presses of Return with nothing to send: each one pulses the options.
     @Published private(set) var pulses = 0
     /// Words under the message box for a moment, such as Return on an option that can't be undone.
@@ -272,9 +291,50 @@ final class DecisionRailModel: ObservableObject {
     /// The most the rail may be: the screen's height between its margins.
     @Published var room: CGFloat = .greatestFiniteMagnitude
     let place = DecisionRailPlace()
+    let frames = DecisionRailFrames()
     private var hintGeneration = 0
+    private var swap: Task<Void, Never>?
 
-    init(rail: DecisionRail) { self.rail = rail }
+    init(rail: DecisionRail) {
+        self.rail = rail
+        drawn = Drawn(rail: rail)
+    }
+
+    struct Drawn: Equatable {
+        var rail: DecisionRail
+        var progress: DecisionProgress?
+
+        /// Whether drawing `other` moves nothing.
+        func isLaidOut(as other: Drawn) -> Bool {
+            rail.isFolded == other.rail.isFolded && rail.answer == other.rail.answer && progress == other.progress
+        }
+    }
+
+    static let swapFade = 0.1
+
+    /// Draws what the list holds now. With Reduce Motion a list laid out differently takes the place of the one before it once
+    /// that one's words have faded, so no frame shows both.
+    private func draw() {
+        let next = Drawn(rail: rail, progress: progress), settings = Settings.shared
+        let isSeen = shown && naturalHeight > 0
+        let fades = settings.motionScale == 0 && settings.fadeScale > 0 && isSeen && !drawn.isLaidOut(as: next)
+        guard fades else {
+            swap?.cancel()
+            swap = nil
+            if isSwapping { isSwapping = false }
+            if drawn != next { drawn = next }
+            return
+        }
+        guard swap == nil else { return }
+        isSwapping = true
+        swap = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.swapFade * settings.fadeScale))
+            guard !Task.isCancelled, let self else { return }
+            swap = nil
+            isSwapping = false
+            drawn = Drawn(rail: rail, progress: progress)
+        }
+    }
 
     func pulse() { pulses += 1 }
 
@@ -289,6 +349,30 @@ final class DecisionRailModel: ObservableObject {
             hint = nil
         }
     }
+}
+
+/// Counts the screen's refreshes while the rail's height moves, for its `[frames]` line (`FrameMeter`). SwiftUI can draw
+/// more than one step in a refresh, which would hide a late one.
+@MainActor
+final class DecisionRailFrames {
+    private var link: ScreenLink?
+    private var moves = 0
+    var screen: @MainActor () -> NSScreen? = { NSScreen.main }
+
+    func start() {
+        moves += 1
+        guard link == nil else { return }
+        link = ScreenLink(self, #selector(refreshed), name: "decision-rail", fullRate: true, screen: screen)
+    }
+
+    func end() {
+        moves -= 1
+        guard moves == 0 else { return }
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func refreshed(_ link: CADisplayLink) {}
 }
 
 /// How far under the top of the rail's panel the picture's top is. Apart from the model, since it

@@ -118,6 +118,7 @@ final class LiveInk {
     var escapeKey: (key: HotKey, modifiers: UInt32)?
     /// Watches for the Esc that cancelled the hold to come up. Until it does, its repeats go nowhere.
     var escapeRepeats: Timer?
+    var undo = CommentUndo()
     /// Takes the repeats of the Return that sent.
     let heldReturn = LiveHeldReturn()
     /// Keeps Esc live ink's from the chord's release until the person goes elsewhere.
@@ -143,7 +144,7 @@ final class LiveInk {
     /// An answer's steps still to show, each a mark and its label, and the window they go on. One is
     /// on the screen, and a click on it shows the next, while `stepClicks` listens.
     private var steps: [[Mark]] = []
-    private var stepsAsk: LiveAsks.Ask.ID?
+    private(set) var stepsAsk: LiveAsks.Ask.ID?
     private var stepsWindow: CGWindowID?
     /// The steps answer a picture of an area, so each goes on the window under it.
     private var stepsOnTheirWindows = false
@@ -206,6 +207,7 @@ final class LiveInk {
                 self?.followPinsInSight()
                 self?.openFieldOnPutBack()
                 self?.holdEscape()
+                self?.followChanges()
                 self?.holdKeyTap()
             }
         }
@@ -239,6 +241,7 @@ final class LiveInk {
         } else {
             if isInking { stopInking(because: "live ink turned off") }
             endConversation()
+            undo.history = LiveCommentHistory()
             chord = nil
             for (center, observer) in observers { center.removeObserver(observer) }
             observers = []
@@ -595,7 +598,7 @@ final class LiveInk {
         }
     }
 
-    private func stopSteps() {
+    func stopSteps() {
         steps = []
         stepsWindow = nil
         stepsOnTheirWindows = false
@@ -777,18 +780,6 @@ final class LiveInk {
         if !gone.isEmpty { remove(gone) }
     }
 
-    /// Lets go of the steps and the focus, whichever answer's they are.
-    func letGoOfTour(because reason: String) {
-        stopSteps()
-        letGoOfFocus(because: reason)
-    }
-
-    /// Lets go of the steps or the focus when they are ask `id`'s.
-    private func letGoOfTour(of id: LiveAsks.Ask.ID, because reason: String) {
-        if stepsAsk == id { stopSteps() }
-        if focusRun?.ask == id { letGoOfFocus(because: reason) }
-    }
-
     /// Hides the answer a picked button's ask `id` follows, while that ask's reply streams
     /// (`LiveAsks.Effect.setAside`), once its steps, its focus and its buttons are let go. A mark on a
     /// window stays on it, hidden, and one on no window is kept here.
@@ -819,6 +810,8 @@ final class LiveInk {
     private func endConversation() {
         veil.lift(because: "the pins were cleared")
         pins = LivePins()
+        undo.goneOwedWords = [:]
+        undo.backByWords = []
         press = nil
         closeNote()
         stopListening()

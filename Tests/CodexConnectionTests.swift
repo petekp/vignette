@@ -130,13 +130,13 @@ final class CodexConnectionTests: XCTestCase {
         XCTAssertNil(connection.turn(of: destination))
 
         order.withLock { $0 = [] }
-        guard case .accepted = connection.submit("look", to: destination, watchingTurn: true) else { return XCTFail("a loaded thread takes it") }
+        guard case .accepted = connection.submit("look", to: destination, watching: .turn) else { return XCTFail("a loaded thread takes it") }
         XCTAssertEqual(order.withLock { $0 },
                        [#"app-server {"id":3,"method":"thread\/read","params":{"threadId":"\#(thread)"}}"#, "queue"])
         XCTAssertEqual(connection.turn(of: destination), .waiting)
 
         connection.run = { _, _, _ in (1, "Error: invalid message", false) }
-        guard case .notSubmitted = connection.submit("again", to: destination, watchingTurn: true) else { return XCTFail("the queue refused it") }
+        guard case .notSubmitted = connection.submit("again", to: destination, watching: .turn) else { return XCTFail("the queue refused it") }
         XCTAssertEqual(connection.turn(of: destination), .waiting)
         let handle = try FileHandle(forWritingTo: rollout)
         try handle.seekToEnd()
@@ -144,6 +144,26 @@ final class CodexConnectionTests: XCTestCase {
             + #"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"look"}]}}"# + "\n").utf8))
         try handle.close()
         XCTAssertEqual(connection.turn(of: destination), .busy, "the refused line does not wait")
+    }
+
+    func testAPicksSendWatchesTheQueueAndTheTurnUntilItsLineIsTakenBack() throws {
+        let thread = "01a18b9f-6a44-7ad0-94b5-5e381edcb089"
+        let file = try rollout([RolloutLines.started])
+        let destination = AgentDestination(id: thread, name: "t", address: .codexThread(uuid: thread))
+        var connection = CodexConnection()
+        connection.binary = { "/bin/codex" }
+        connection.isLoaded = { _ in true }
+        connection.run = { _, _, _ in (0, "Queued message 7 for thread \(thread).", false) }
+        connection.converse = { _, _, _ in
+            [#"{"id":2,"result":{"data":[{"id":"7","input":[]}],"nextCursor":null}}"#,
+             #"{"id":3,"result":{"thread":{"id":"\#(thread)","cwd":"/x","path":"\#(file.path)"}}}"#]
+        }
+        guard case .queued(_, _, let line?) = connection.submit("look", to: destination, watching: .queueAndTurn) else {
+            return XCTFail("a running turn holds the line, and its queue is watched")
+        }
+        XCTAssertEqual(connection.turn(of: destination), .waiting)
+        connection.turns.removed(line)
+        XCTAssertEqual(connection.turn(of: destination), .idle, "a line taken back starts no turn")
     }
 
     private func rollout(_ events: [String]) throws -> URL {

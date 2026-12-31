@@ -4,6 +4,10 @@ struct DecisionRailView: View {
     @ObservedObject var model: DecisionRailModel
     @ObservedObject var bar: AnnotatorToolbar.Model
     let onStage: (String) -> Void
+    let onChangeAnswer: () -> Void
+    let onKeepAnswer: () -> Void
+    /// Opens the picture the agent sent back.
+    let onShow: (URL) -> Void
     /// The option the pointer is on, or nil once it is on none of them.
     let onPoint: (String?) -> Void
     let onSend: () -> Void
@@ -37,6 +41,7 @@ struct DecisionRailView: View {
     private static let footBottom: CGFloat = 14
 
     private var rail: DecisionRail { model.rail }
+    private var list: DecisionRailModel.Drawn { model.drawn }
     private var motion: Double { Settings.shared.motionScale }
     private var dark: Bool { colorScheme == .dark }
     private var quiet: Color { Self.quiet(dark: dark) }
@@ -56,13 +61,15 @@ struct DecisionRailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     head.modifier(Slot(height: fit?.head) { parts.head = $0 })
-                    options.padding(.top, 10).padding(.bottom, 9)
-                        .modifier(Slot(height: fit?.options) { parts.options = $0 })
+                    options.padding(.top, 10).modifier(Slot(height: fit?.options) { parts.options = $0 })
+                        .coordinateSpace(.named(OpenArea.list))
+                    answerFoot.padding(.bottom, 9).modifier(Slot(height: fit?.foot) { parts.foot = $0 })
                 }
                 .padding(.horizontal, 14)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: fit?.shownQuestion)
+            .scrollIndicators(fit?.questionScrolls == true ? .automatic : .never)
+            .modifier(MovingHeight(height: fit?.shownQuestion))
             VStack(alignment: .leading, spacing: 0) {
                 messageBox
                 underBox.modifier(Slot(height: fit?.under) { parts.under = $0 })
@@ -85,7 +92,14 @@ struct DecisionRailView: View {
         .onChange(of: bar.messageAsks) { if bar.decides { focused = true } }
         .onChange(of: wanted, initial: true) {
             guard let wanted, wanted != fit else { return }
-            withAnimation(fit == nil ? nil : Anim.spring(Settings.shared.motionUI.relayoutDuration)) { fit = wanted }
+            if fit == nil {
+                fit = wanted
+            } else {
+                model.frames.start()
+                withAnimation(Anim.spring(Settings.shared.motionUI.relayoutDuration), completionCriteria: .removed) { fit = wanted } completion: { [frames = model.frames] in
+                    frames.end()
+                }
+            }
             model.naturalHeight = wanted.natural
         }
     }
@@ -98,7 +112,36 @@ struct DecisionRailView: View {
     }
 
     private var options: some View {
-        DecisionOptions(rail: rail, pulses: model.pulses, onStage: onStage, onPoint: onPoint).equatable()
+        DecisionOptions(rail: list.rail, pulses: model.pulses, age: list.rail.answer?.age(now: model.now), onStage: onStage, onPoint: onPoint)
+            .equatable()
+            .animation(foldAnimation, value: folding)
+            .modifier(FaintWhileSwapping(isSwapping: model.isSwapping))
+    }
+
+    private var answerFoot: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if list.rail.answer != nil {
+                DecisionAnswerFoot(isChanging: list.rail.isChanging, progress: list.progress, onShow: onShow,
+                                   onChange: onChangeAnswer, onKeep: onKeepAnswer)
+                    .transition(.opacity)
+            }
+        }
+        .animation(foldAnimation, value: folding)
+        .modifier(FaintWhileSwapping(isSwapping: model.isSwapping))
+    }
+
+    /// Nil with Reduce Motion, where the list changes at once while it is faint.
+    private var foldAnimation: Animation? {
+        motion > 0 ? Anim.spring(Settings.shared.motionUI.relayoutDuration) : nil
+    }
+
+    private var folding: Folding { Folding(folded: list.rail.isFolded, answered: list.rail.answer != nil, progress: list.progress) }
+
+    /// What the options' part opens, closes and changes its lines with.
+    private struct Folding: Equatable {
+        let folded: Bool
+        let answered: Bool
+        let progress: DecisionProgress?
     }
 
     /// The words over a row that holds Send, so no word runs under it. The words are laid out at the
@@ -107,7 +150,7 @@ struct DecisionRailView: View {
     private var messageBox: some View {
         VStack(spacing: 0) {
             ScrollView {
-                MessageTextField(placeholder: "Add a message (optional)", text: $bar.message, font: .system(size: 13.5), focused: focused,
+                MessageTextField(placeholder: rail.answer == nil ? "Add a message (optional)" : "Add a follow-up", text: $bar.message, font: .system(size: 13.5), focused: focused,
                                  leaves: bar.messageLeaves)
                     .focused($focused)
                     .onSubmit { onReturn() }
@@ -125,7 +168,7 @@ struct DecisionRailView: View {
             .scrollTargetBehavior(WholeLines())
             .frame(height: fit?.words ?? Self.oneLine)
             .transaction { $0.animation = nil }
-            .frame(height: fit?.words ?? Self.oneLine, alignment: .top)
+            .modifier(MovingHeight(height: fit?.words ?? Self.oneLine))
             .clipped()
             .padding(.top, Self.wordsTop)
             sendRow
@@ -159,30 +202,23 @@ struct DecisionRailView: View {
     }
 
     private var sendButton: some View {
-        let canSend = model.hasSession && !bar.sending
-        let fill = bar.notSent || rail.stagesDestructive ? Color(nsColor: .systemRed) : Color.accentColor
-        return Button(action: onSend) {
-            Group {
-                if bar.sending { ProgressView().controlSize(.small).tint(.white) }
-                else { Text(bar.notSent ? "Not sent" : rail.sendTitle).font(.system(size: 13, weight: .semibold)).lineLimit(1) }
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 12).frame(height: 28)
-            .background(canSend ? fill : Color.secondary.opacity(0.4), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!canSend)
+        let isWarning = bar.notSent || rail.stagesDestructive
+        let hasNew = bar.sending || bar.notSent || rail.answer == nil
+            || rail.returnPress(hasWords: bar.sentMessage != nil, hasDrawing: model.drawingIsNew) != .nothing
+        let isReady = model.hasSession && hasNew
+        return DecisionSendButton(face: bar.sending ? .sending : .title(bar.notSent ? "Not sent" : rail.sendTitle),
+                                  look: !isReady ? .quiet : isWarning ? .warning : .ready,
+                                  enabled: isReady && !bar.sending, action: onSend)
         .popover(isPresented: Binding(get: { bar.failure != nil }, set: { if !$0 { bar.failure = nil } }), arrowEdge: .bottom) {
             FailureReason(text: bar.failure ?? "")
         }
-        .animation(Anim.spring(0.25 * motion), value: rail.sendTitle)
     }
 
     /// What goes with Send, and why Return did not send.
     private var underBox: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let chip = DecisionRail.chip(marks: model.marks, comments: model.comments) {
+            let goesWithSend = rail.answer == nil || model.drawingIsNew
+            if goesWithSend, let chip = DecisionRail.chip(marks: model.marks, comments: model.comments) {
                 Text(chip).foregroundStyle(quiet).padding(.top, 8)
             }
             if let hint = model.hint {
@@ -226,6 +262,36 @@ private struct ScrollBarOverWords: NSViewRepresentable {
     func updateNSView(_ view: Finder, context: Context) { view.enclosingScrollView?.scrollerStyle = .overlay }
 }
 
+private struct FaintWhileSwapping: ViewModifier {
+    let isSwapping: Bool
+
+    func body(content: Content) -> some View {
+        content.opacity(isSwapping ? SendTitleMotion.swap : 1)
+            .animation(Anim.spring((isSwapping ? DecisionRailModel.swapFade : 0.15) * Settings.shared.fadeScale), value: isSwapping)
+    }
+}
+
+/// Lays its content out again at each step of `height`'s way. SwiftUI's own `frame(height:)` is laid out once,
+/// and each piece in it then moves by itself, a text field at once.
+private struct MovingHeight: ViewModifier, Animatable {
+    let isSet: Bool
+    var height: CGFloat
+
+    init(height: CGFloat?) {
+        isSet = height != nil
+        self.height = height ?? 0
+    }
+
+    nonisolated var animatableData: CGFloat {
+        get { height }
+        set { height = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.frame(height: isSet ? max(0, height) : nil, alignment: .top)
+    }
+}
+
 /// Gives a part of the rail `height`, which SwiftUI animates, and reports the height it takes by
 /// itself. The part never changes size on the way: the slot uncovers it.
 private struct Slot: ViewModifier {
@@ -236,7 +302,7 @@ private struct Slot: ViewModifier {
         content
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onNatural($0) }
-            .frame(height: height, alignment: .top)
+            .modifier(MovingHeight(height: height))
             .clipped()
     }
 }

@@ -131,6 +131,8 @@ final class CodexTurns: Sendable {
 
     private struct Watch {
         var turns = RolloutTurns()
+        /// The words of the lines in the thread's queue, by their ids there.
+        var queued: [String: String] = [:]
         var path: String?
         var offset: UInt64 = 0
         /// The end of a line the writer had not finished when the file was last read.
@@ -259,6 +261,19 @@ final class CodexTurns: Sendable {
     /// A line that did not reach the thread.
     func unsent(_ line: String, to thread: String) {
         watches.withLock { $0[thread]?.turns.unsent(line) }
+    }
+
+    /// `line` waits in its thread's queue as `queued`.
+    func queued(_ line: String, as queued: QueuedLine) {
+        watches.withLock { $0[queued.thread]?.queued[queued.id] = line }
+    }
+
+    /// A line taken back out of its thread's queue, which starts no turn.
+    func removed(_ queued: QueuedLine) {
+        watches.withLock { watches in
+            guard let line = watches[queued.thread]?.queued.removeValue(forKey: queued.id) else { return }
+            watches[queued.thread]?.turns.unsent(line)
+        }
     }
 
     /// Where `thread` is in its turns, or nil when no line went to it this launch or its rollout

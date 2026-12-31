@@ -329,6 +329,7 @@ extension LiveInk {
 
     /// Esc with the field closed: the unsent pins in sight without words go.
     func discardPins() {
+        rememberOwedWords(on: pinsEscTakes)
         drop(pins.discardTakenByEsc(waiting: waitingPins))
     }
 

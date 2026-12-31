@@ -90,22 +90,28 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | open, with words | `pressReturn`, no pin is without words | all sent, none open | `.send(ids)` |
 | open, without words | `pressReturn` | gone; the first without words, else the newest, open | `.open`, or `.close` with none left |
 | unsent | `pressCommandReturn`, some pin has words | those with words sent, the rest gone | `.send(ids)` |
-| open | `closeField` | with words: unsent, not open. Without: gone | `taken` comes back |
+| open | `closeField` | with words: unsent, not open. Without: gone | `taken` comes back. One still owed its spoken words is kept in `LiveInk.undo.goneOwedWords` |
+| gone, in `goneOwedWords` | its words arrive | unsent with them, not open, in `givenBack` | `bringBackPins`; `type` once its last words are in |
+| gone | `undoLastChange` takes back its removal | unsent with its words, not open | `bringBack`; `taken` leaves the answer again |
+| unsent with words | `undoLastChange` takes back a sitting | with the words before it | `type` |
+| unsent with words | `undoLastChange` takes back its placing | gone | `drop`; `taken` comes back |
 | unsent without words | `discardTakenByEsc` | gone | `taken` comes back |
 | unsent, sent | `left`: it was cleared or finished, or its window closed and it is not in `staying(of:asking:owed:)` (unsent with words, open, owed its final words, or in an ask under way), or it stayed for words that never came (`keptForWords`) | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
 | unsent, sent | `forgetTaken`: its window closed and it stays | unchanged | `taken` leaves its answer for good |
 | sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
 | sent | `giveBack`: its ask failed, or its × stopped it while the field could not open | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
 
-Pins out of sight (`waitingPins`: on a minimized or covered window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardTakenByEsc`, `button`, `isAllSaid` and `nextNumber`. The ask that sends itself as the person stops talking (`sendSaidPins`) passes over those in `givenBack` as well.
+Pins out of sight (`waitingPins`: on a minimized or covered window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardTakenByEsc`, `button`, `isAllSaid` and `nextNumber`, and by Undo. The ask that sends itself as the person stops talking (`sendSaidPins`) passes over those in `givenBack` as well, and words heard on them do not start it.
 
 **Who owns a pin's words**
 
 `LivePins` owns them from the first letter, in the pin's entry, first in `unsent` and then in `sent`. The copy on
-the mark (`LivePin.words`) and the one in the ask's message are never read back. Two things end that:
+the mark (`LivePin.words`) and the one in the ask's message are never read back. Three things end that:
 
 1. The person takes the pin away: Esc or Return on it once they emptied it, or clearing the screen.
 2. Its ask is answered, or a session takes it. Its window closing then takes the pin.
+3. An Undo takes back its placing.
+
 Nothing else does. A window that closes, a display that goes and an ask that fails or is stopped leave the words
 in their entry, so `staying(of:asking:owed:)` keeps the pins each ask under way was the first to be about
 (`LiveAsks.askingFirst`). A pin in an ask under way belongs to that ask alone: a follow-up on another answer is not
@@ -137,6 +143,35 @@ unsent pins, so a pin placed after another pin's window closed starts a new one,
 - An answer that ended while a pin held its mark: `drop` puts the mark back only while `asks.isAnswer` still holds.
 - Return while a pin it reaches (`LivePins.reached`) is owed its final words (`LiveInk.pinsOwedWords`): `returnForWords` keeps it, and `wordsCame` presses it again once they are in, at most 2 s later for each hold still getting its words. `typedInNote`, `fieldLeavesPin`, `letGoOfNotePanel` and `stopListening` drop it. Esc sets `takenBack`, so those words are not sent by themselves either. Checked by: `LiveInkReturnForWordsTests`.
 - Return while the field has not moved to the newest pin yet, as a menu closes: `pressReturn` does nothing (`notePlace?.anchor == open`).
+
+### LiveCommentHistory (explicit)
+
+Owner: `LiveCommentHistory.swift`, held as `LiveInk.undo.history` and driven by `LiveInk+Undo.swift`. Tests: `LiveCommentHistoryTests`, `LiveInkUndoTests`. Rules: `docs/live-ink-undo.md`.
+
+A pure value: the changes to unsent comments that an Undo can take back.
+
+**States**: `steps`, oldest first, each with how its comments were before it; `settled`, each comment as its last step left it; `sitting`, the comment the field is on with the keys; `sent`, the pins an ask took.
+
+**Transitions**
+
+| State | Event, found by `record` | Next state | Effects |
+|---|---|---|---|
+| no sitting | the field has the keys on an unsent pin | sitting | — |
+| sitting | its words change | sitting | `beforeDeleting` follows, but for a deletion |
+| sitting | the field leaves its pin | no sitting | a step when the words differ from `settled` |
+| sitting | the same, with its words deleted | no sitting | a step for what changed before the deletion, then one for the deletion |
+| any | a pin's words change with no field on it | unchanged | `settled` follows; a first one makes the placing's step |
+| any | pins with words are gone, unsent | unchanged | one step for all of them |
+| any | an ask takes a pin, or gives it back | unchanged | `sent`: its steps are passed over, or count again |
+| a step that counts | `undo` | that step gone, but for its comments out of sight | `settled` is how the comments were before it, so applying it makes no step |
+
+**Invariants**
+
+- Taking back a step makes no step. Checked by: `LiveInkUndoTests`.
+- A step holds only comments that had words. Checked by: `LiveCommentHistoryTests`.
+- A sent comment is never taken for a deleted one, also once its steps went past the limit. Checked by: `LiveCommentHistoryTests`.
+- An Undo changes no comment out of sight, nor brings one back there. Checked by: `LiveInkUndoTests`.
+- The key is held only while a step counts and no field is up. Checked by: `holdUndo`, nothing tests it.
 
 ### PinHandOff, a pin going from a surface to its window (implicit)
 

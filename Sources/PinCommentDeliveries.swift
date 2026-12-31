@@ -216,7 +216,7 @@ final class CommentDeliveries {
         deliveries.append(sending(id, hold))
         destinations[id] = hold.destination
         let line = hold.changes.line(file: hold.file.url.path)
-        connection.submit(line, to: hold.destination, watchingTurn: false) { outcome in
+        connection.submit(line, to: hold.destination, watching: .queue) { outcome in
             DispatchQueue.main.async { MainActor.assumeIsolated { self.finish(id, outcome) } }
         }
         changed(hold.file)
@@ -267,7 +267,7 @@ final class CommentDeliveries {
             guard let connection = connections[hold.destination.address.client] else { continue }
             deliveries.append(sending(id, hold))
             group.enter()
-            connection.submit(hold.changes.line(file: hold.file.url.path), to: hold.destination, watchingTurn: false) { outcome in
+            connection.submit(hold.changes.line(file: hold.file.url.path), to: hold.destination, watching: .queue) { outcome in
                 answers.set(id, outcome)
                 group.leave()
             }

@@ -141,8 +141,8 @@ class LiveInkListeningCase: XCTestCase {
 
     var isListening: Bool { liveInk.listening != nil }
 
-    func putInSight(_ pins: [Mark.ID]) {
-        let window = LiveWindows.Tracked(id: 7, pid: 0, app: nil, frame: CGRect(x: 0, y: 0, width: 400, height: 300), host: nil)
+    func putInSight(_ pins: [Mark.ID], onWindow id: CGWindowID = 7) {
+        let window = LiveWindows.Tracked(id: id, pid: 0, app: nil, frame: CGRect(x: 0, y: 0, width: 400, height: 300), host: nil)
         window.pins = pins.map { LiveWindows.Placed(mark: Mark(id: $0, geometry: .ellipse(CGRect(x: 10, y: 10, width: 40, height: 20)))) }
         liveInk.windows.windows[window.id] = window
     }

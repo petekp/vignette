@@ -8,6 +8,9 @@ extension AnnotationController {
 
     func wireDecisionRail() {
         decisionRail.onStage = { [weak self] id in self?.stage { $0.stage(id) } }
+        decisionRail.onChangeAnswer = { [weak self] in self?.changeRail { $0.changeAnswer() } }
+        decisionRail.onKeepAnswer = { [weak self] in self?.changeRail { $0.keepAnswer() } }
+        decisionRail.onShow = { [weak self] in self?.decisionReads.show($0) }
         decisionRail.onPoint = { [weak self] id in self?.point(at: id) }
         decisionRail.onType = { [weak self] in self?.decisionLight.clearKeyLight() }
         decisionRail.onChooseSession = { [weak self] in self?.toolbar.showTargetMenu() }
@@ -45,8 +48,32 @@ extension AnnotationController {
         let card = Agent.decision(of: shot.url)
         decisionLight.reset()
         toolbar.model.decides = card != nil
-        decisionRail.open(card, sent: card == nil ? [] : decisionPicks?(shot.key) ?? [])
+        decisionRail.open(card, sent: card == nil ? [] : decisionReads.sent(shot.key))
         decisionOfferChanged(toolbar.model.offer)
+        guard decision != nil else { return }
+        refreshDecision(of: shot.key)
+        refreshDecisionAge(of: shot.key)
+    }
+
+    /// Reads the open card's sends again when `key` is its file. A send under way takes the picture home, so
+    /// its rail stays as it was pressed.
+    func refreshDecision(of key: ScreenshotKey) {
+        guard let decision, current?.key == key, !toolbar.model.sending else { return }
+        var rail = decision.rail
+        rail.refresh(decisionReads.sent(key))
+        if decision.rail != rail { decision.rail = rail }
+        let progress = rail.answer.flatMap { decisionReads.progress(key, $0.at) }
+        if decision.progress != progress { decision.progress = progress }
+    }
+
+    /// Says the answer's age anew while the card stays open.
+    private func refreshDecisionAge(of key: ScreenshotKey) {
+        let opened = decision
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, let opened, decision === opened, current?.key == key else { return }
+            opened.now = Date()
+            refreshDecisionAge(of: key)
+        }
     }
 
     func placeDecision(beside frame: NSRect) {
@@ -72,30 +99,56 @@ extension AnnotationController {
         guard let decision else { return }
         decision.marks = drawing.marks.filter { !$0.agent }.count
         decision.comments = drawing.pins.flatMap(\.comments).filter { !$0.agent }.count
+        lookForNewDrawing(drawing, decision)
+    }
+
+    /// Whether an answered card's drawing holds something to send: anything the person changed since it opened,
+    /// or something they left there after their last send.
+    private func lookForNewDrawing(_ drawing: Drawing, _ decision: DecisionRailModel) {
+        guard decision.rail.answer != nil, let key = current?.key else { return }
+        let part = DecisionDrawing(drawing)
+        if let opened = decision.opened {
+            decision.drawingIsNew = opened.isNew || opened.drawing != part
+            return
+        }
+        decision.opened = (part, false)
+        decisionReads.isNew(key, drawing) { [weak decision] isNew in
+            guard isNew, let decision else { return }
+            decision.opened?.isNew = true
+            decision.drawingIsNew = true
+        }
     }
 
     /// A digit stages its option; Up and Down move the staged one, except on the picture while a
     /// mark is selected, which they nudge. A digit typed on a box or arrow just drawn starts its
     /// note. True when the key was taken.
     func decisionKey(_ key: EditorCore.Key, _ modifiers: EditorCore.Modifiers = [], onPicture: Bool = false) -> Bool {
-        guard decision != nil, modifiers.isEmpty else { return false }
+        guard let decision, modifiers.isEmpty else { return false }
+        // With only the answer showing there is nothing to stage, and a digit can start the follow-up.
+        guard !decision.rail.isFolded else { return false }
         switch key {
         case .character(let character):
             guard let number = character.wholeNumberValue, number >= 1 else { return false }
             if onPicture, let note = editor.core.noteMark, editor.core.selection == [note.id] { return false }
-            if stage({ $0.stage(number: number) }), let options = decision?.rail.question.options, options.indices.contains(number - 1) {
+            if stage({ $0.stage(number: number) }), case let options = decision.rail.question.options, options.indices.contains(number - 1) {
                 light(options[number - 1], by: .key)
             }
             return true
         case .up, .down:
             if onPicture, !editor.core.selection.isEmpty { return false }
-            if stage({ $0.move(by: key == .down ? 1 : -1) }), let staged = decision?.rail.stagedOptions.first {
-                light(staged, by: .key)
+            if stage({ $0.move(by: key == .down ? 1 : -1) }), let marked = decision.rail.marked {
+                light(marked, by: .key)
             }
             return true
         default:
             return false
         }
+    }
+
+    private func changeRail(_ change: (inout DecisionRail) -> Void) {
+        guard let decision else { return }
+        change(&decision.rail)
+        Log.write("[decision] answer \(decision.rail.isFolded ? "folded" : "opened")")
     }
 
     @discardableResult
@@ -155,7 +208,8 @@ extension AnnotationController {
             decision.show(hint: "⌘Return sends to the session you pick")
             return false
         }
-        switch decision.rail.returnPress(hasWords: toolbar.model.sentMessage != nil, hasDrawing: !toolbar.model.drawingAsSent) {
+        let hasDrawing = decision.rail.answer == nil ? !toolbar.model.drawingAsSent : decision.drawingIsNew
+        switch decision.rail.returnPress(hasWords: toolbar.model.sentMessage != nil, hasDrawing: hasDrawing) {
         case .send: return true
         case .clickToSend where press == .click: return true
         case .clickToSend(let title):

@@ -22,8 +22,10 @@ struct SentMessage: Equatable {
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
 
-    func age(now: Date) -> String {
-        let age = SessionMenu.Filer.age(since: at, now: now)
+    func age(now: Date) -> String { Self.age(since: at, now: now) }
+
+    static func age(since date: Date, now: Date) -> String {
+        let age = SessionMenu.Filer.age(since: date, now: now)
         return age == "now" ? "just now" : age
     }
 }

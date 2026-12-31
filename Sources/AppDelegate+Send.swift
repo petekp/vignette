@@ -17,7 +17,6 @@ extension AppDelegate {
             self?.sendDrawing(drawing, of: shot, to: destination, titled: title, message: message, picked: picked)
         }
         annotator.onPick = { [weak self] key, pick in self?.requests.repick(key, to: pick) }
-        annotator.decisionPicks = { [weak self] key in self?.requests.picks(of: key) ?? [] }
         annotator.sends = AnnotationController.Sends(
             has: { [unowned self] in requests.hasSent($0) },
             messages: { [unowned self] in requests.sentMessages(of: $0) },
@@ -200,6 +199,7 @@ extension AppDelegate {
             commentDeliveries.sendChanged(record.id, to: .failed, reason: reason)
             thumbnail.endSentPins(record.id, says: says)
         }
+        connectDecisionRail()
     }
 
     func storedDrawing(_ key: ScreenshotKey) -> Drawing? {

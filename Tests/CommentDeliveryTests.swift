@@ -283,7 +283,7 @@ final class CommentLineCatcher: AgentConnection, @unchecked Sendable {
         return answer
     }
 
-    func submit(_ line: String, to destination: AgentDestination, watchingTurn: Bool,
+    func submit(_ line: String, to destination: AgentDestination, watching: LineWatch,
                 completion: @escaping @Sendable (SubmissionOutcome) -> Void) {
         completion(submit(line, to: destination))
     }
