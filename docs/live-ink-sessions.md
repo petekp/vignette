@@ -13,7 +13,7 @@ A note sent to an agent session: its card, its turn, the session's answer and th
   (`ThumbnailController.show(_:drawing:)`), and the pins fly from the window to its corner
   (`docs/live-ink-sent-pins.md`). The card itself does not fly from
   the window: a flight from a whole window moves most of the screen at once, which disorients.
-  A note with no pin gets its card once its request is stored.
+  A note with no pin, or with one its picture does not show, gets its card once its request is stored.
   A send that cannot be stored takes the card and its file back, and the pins fly back or stay, with the reason beside them.
 - Each note's turn is read twice a second, once per session per tick (`LiveNoteCards`), off the main
   thread. A Claude Code session's comes from the `turn` file the plugin's hooks write in the inbox it

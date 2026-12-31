@@ -103,6 +103,7 @@ final class ScreenshotRequests {
             do { try clear(record.id) }
             catch { Log.write("[requests] error cleanup \(record.id): \(error.localizedDescription)") }
         }
+        if clearingUnsent { clearAhead() }
         prune()
         Log.write("[requests] loaded \(loadedRequests) requests \(loadedReplies) replies pending=\(pendingImports.count)\(unreadable > 0 ? " unreadable=\(unreadable)" : "") dir=\(root.path)")
         importNext()
@@ -182,9 +183,8 @@ final class ScreenshotRequests {
     /// the annotator may close. The client gets the line `grace` seconds later, or at once when that
     /// is 0 (`SendGrace`); the submission then runs off the main thread and reports through `[send]`
     /// and `callbacks.delivered`. Throws a `Refusal` when no live request was admitted. `watchingTurn`
-    /// says a live ink note will read the session's turn once the line is in. `cardTitle` is what the
-    /// card calls the session, recorded on the screenshot once the send reaches its client. `isStored` says `picture` is in the
-    /// request's folder already (`storeAhead`).
+    /// says a live ink note will read the session's turn. `cardTitle` is what the card calls the session,
+    /// recorded on the screenshot once the send reaches its client. `isStored`: by `storeAhead`.
     @discardableResult
     func send(_ picture: Picture, as id: String = ReplyProtocol.newID(), source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
               instructions: String = SettingsData.defaultSendInstructions, grace: TimeInterval = 0,
@@ -214,7 +214,7 @@ final class ScreenshotRequests {
                                           requestDirectory: directory.path, app: Bundle.main.bundlePath)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            if !isStored { try picture.store(in: directory) }
+            try isStored ? takeAhead(id, into: directory) : picture.store(in: directory)
             try encode(ticket, to: directory.appendingPathComponent("ticket.json"))
             try write(record)
         } catch {

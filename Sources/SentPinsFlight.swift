@@ -15,6 +15,8 @@ struct SentPinsFlight: Equatable {
         var middle: CGPoint { CGPoint(x: square.midX, y: square.midY) }
         /// From its middle to its tip.
         var toTip: CGVector { SentPinsFlight.toTip(tip, side: square.width) }
+
+        mutating func move(from: CGPoint, to: CGPoint) { square = square.offsetBy(dx: to.x - from.x, dy: to.y - from.y) }
     }
 
     static func toTip(_ corner: PinGel.Corner, side: CGFloat) -> CGVector {

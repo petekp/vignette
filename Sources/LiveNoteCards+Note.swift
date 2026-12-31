@@ -8,10 +8,14 @@ extension LiveNoteCards {
         var destination: AgentDestination
         /// What its card calls the session, as the note's target showed it at Send.
         let title: String
+        /// The ask it was sent with, higher for each than for the one before.
+        let ask: LiveAsks.Ask.ID
+        /// The pins its card shows.
+        let pins: Set<Mark.ID>
         let window: CGWindowID?
         let ink: CGRect
         var before: Before?
-        /// The person stopped the ask before its request was stored: the ask has settled what its comments and words do.
+        /// The person stopped the ask before its pins left: the ask has settled what its comments and words do.
         var stoppedEarly = false
         /// Its request is stored. Before that its card is up, with its pins on their way, and nothing is sent.
         var isStored = false

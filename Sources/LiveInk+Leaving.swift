@@ -103,12 +103,13 @@ extension LiveInk {
         let effects = asks.reduce(.arrived(.sentToSession(ink: ink), for: id))
         if effects == [.withdraw] {
             Log.write("[live-ink] note withdrawn request=\(request)")
-            DispatchQueue.main.async { self.unsendNote?(request) }
+            DispatchQueue.main.async { self.unsendNote?(request, false) }
             return
         }
         guard !effects.isEmpty else { return }
         outgoing[id] = nil
-        sendOff(Set(card.pins.map(\.id)), with: request)
+        let shown = Set(card.pins.map(\.id))
+        sendOff(shown, leavingOut: ink.subtracting(shown), with: request)
         // The note leaves with its pins, before the ask's end lets it go.
         let leaving = effects.lazy.compactMap { if case .finish(_, let how) = $0 { how } else { nil } }.first
         letGoOfNote(of: id, as: leaving)
@@ -124,11 +125,27 @@ extension LiveInk {
         DispatchQueue.main.asyncAfter(deadline: .now() + LiveNotice.duration + 1) { [weak self] in self?.closeEmpty(fade: 0) }
     }
 
-    /// Esc or the × while a note has left and its request is not stored: its pins come back, and it is not sent.
-    func takeBackUnstoredNote() -> Bool {
-        guard sendsWait, let request = unstoredNote?() else { return false }
-        Log.write("[live-ink] note taken back before it was stored request=\(request)")
-        unsendNote?(request)
-        return true
+    typealias UnstoredNote = (request: String, ask: LiveAsks.Ask.ID)
+
+    /// What Esc stops: an ask, or a note that has left and whose request is not stored, whose ask is over.
+    enum Stoppable: Equatable {
+        case ask(LiveAsks.Ask.ID)
+        case note(request: String)
+    }
+
+    /// The one the person sent last, after ask `first`.
+    func newestToStop(after first: LiveAsks.Ask.ID = 0) -> Stoppable? {
+        let ask = asks.cancellable(sendsWait: sendsWait, after: first)
+        if sendsWait, let note = unstoredNote?(), note.ask > ask ?? first { return .note(request: note.request) }
+        return ask.map(Stoppable.ask)
+    }
+
+    func stop(_ stoppable: Stoppable) {
+        switch stoppable {
+        case .ask(let id): cancelAsk(id)
+        case .note(let request):
+            Log.write("[live-ink] note taken back before it was stored request=\(request)")
+            unsendNote?(request, true)
+        }
     }
 }

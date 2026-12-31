@@ -41,7 +41,7 @@ Owner: `SentPins.swift` (`Phase`), held by the card's file in `StackModel.sentPi
 
 ### SentPinsTrip, the flight (explicit)
 
-Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests: `SentPinsFlightTests` covers the way there, `NoteCardTakenBackTests` a comment taken back or refused before it is stored.
+Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests: `SentPinsFlightTests` covers the way there, `NoteCardTakenBackTests` a comment taken back, refused or quit on before it is stored.
 
 **States**: `ready`, `out`, `landed`, `back`, `fading(from:then:)`, `over`. Beside the phase, `released`: the send can no longer be taken back, `turnsBackOnceReady`: it was taken back before the pins could leave, `isOnCard`: the card draws the pins or is taking them over, `since`: when the person sent the comment, nil while they still write it, `mayLeaveSince`: since when the comment is on disk, and `crossing` (`SentPinsCrossing`): the steps of the `CopyCrossing` that the card's copy and the panels' have taken, nil when only the panels draw the pins.
 
@@ -76,5 +76,6 @@ Owner: `SentPinsTrip.swift` (`Phase`), one per request in `SentPinsTrips`. Tests
 - Once the copies have crossed, the pins and the card move as one. Checked by: they are layers of one window, in the card's own view.
 - No frame shows a pin twice in two places. Meant by `canCross`, `SentPinsHold` and the crossing's cut when the card moves; only a film can check it.
 - The flight's light is lit only while the pins' phase is `working` and they are on their way out. Checked by: `SentPinsTrip.light` asks `sentPinsAreLit` on each refresh.
+- The note's file is deleted only when every comment on its card is back on a window. Checked by: `SentPinsTrips.turnBack` compares the card's pins with those it puts back.
 - Until `over`, the trip can be turned back. Checked by: `release` ends it only from `landed`.
 - The ask's marks leave once. Checked by: `LiveInk.flying` keeps them out of `finish`'s timer, and `finished` runs from the take-off.

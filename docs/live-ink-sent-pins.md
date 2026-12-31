@@ -32,12 +32,16 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 ## Leaving the window
 
 - The pins leave as soon as the card's picture and its drawing, which holds the words, are on disk (`LiveNoteCards.send`). The
-  request is stored while they fly. When it cannot be, the card goes and the pins fly back with their words
+  request is stored while they fly. A picture can leave out a pin, as one on another window, whose words are then only in the
+  message: that comment leaves once its request is stored (`NoteCard.holdsEveryWord`). When it cannot be, the card goes and the pins fly back with their words
   (`LiveNoteCards.refuse`). Esc in that time takes the comment back (`docs/live-ink-esc.md`).
 - Nothing slow runs on the main thread once the pins may leave. The request's picture is written on a background queue
-  (`ScreenshotRequests.storeAhead`), and the folder it makes goes again when the request is not stored
-  (`discardAhead`). The card's sending notice is built once, out of sight, when live ink turns on (`SendOverlay.warmUp`), since
+  (`ScreenshotRequests.storeAhead`) in a folder of its own, `requests/ahead`, and moved to the request's as that is stored. A request
+  that is not stored has it removed (`discardAhead`). One left by a launch that ended goes at the next (`clearAhead`). It is never
+  the only copy: when the card's drawing could not be written, the request is stored without it. The card's sending notice is built once, out of sight, when live ink turns on (`SendOverlay.warmUp`), since
   the first one takes about four refreshes.
+- A quit while a note is on its way stores its request first (`LiveNoteCards.storeForQuit`), so the line goes with the other
+  sends in their wait. When that fails, the card's file stays in the watch folder with its comments, and the log says it was not sent.
 - The window is captured before anything moves, so no pin in the air is in the picture.
 - The copies that fly are drawn while the person still writes (`LiveInk.standBy`, `SentPinsCopies`): on clear panels over the
   screens, all but clear, from 0.4 s after the field opens. Drawing them takes several refreshes, which would be a wait after
@@ -124,7 +128,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 
 ## Don't send
 
-- The pins are back on their windows, unsent, with their words. When one of their numbers was used meanwhile, they all take
+- The pins are back on their windows, unsent, with their words, those the picture leaves out too (`SentPinsTrips.leftOut`). None of
+  these flies: they show where they were. When one of their numbers was used meanwhile, they all take
   new ones (`LivePins.restore`).
 - The field opens on the newest one in sight, with its words and the caret after them, as when the × stops an ask
   (`LiveInk.openFieldOnPutBack`). It waits until the pins have landed: showing it takes about 20 ms, which would drop
@@ -139,9 +144,9 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - The ask holds the pins until the send's grace is over (`SentPinsTrip.release`).
 - Deleting the note's card while its send waits is Don't send too (`FolderWrites.Callbacks.cancelHeld`). The note's file is
   deleted with it, not moved to the Trash, so Undo of that delete has nothing to put back: the comments are on their windows.
-- When no comment goes back, the note's file holds the only copy of the words: words sent with no pin, or live ink turned off
-  during the wait. The file then goes to the Trash as a deleted card's does, by Don't send and by deleting the card, and Undo
-  brings it back (`LiveNoteCards.cancelled`). An ask stopped with Esc or its × before its send was stored makes no such file:
+- The file is deleted only when every comment on the card goes back (`SentPinsTrips.turnBack`). Otherwise it can hold the only copy
+  of the words, as for words sent with no pin, or live ink turned off during the wait. The file then goes to the Trash as a deleted card's does, by Don't send and by deleting the card, and Undo
+  brings it back (`LiveNoteCards.cancelled`). An ask stopped with Esc or its × before its pins left makes no such file:
   what happens to its words is in `docs/live-ink-esc.md`.
 
 ADR 0023 still holds: the note leaves the window as a card, and the card, not the window, says what happened.

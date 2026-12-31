@@ -6,6 +6,8 @@ final class SentPinsTrips {
     private let liveInk: LiveInk
     private let cards: ThumbnailController
     private var trips: [String: SentPinsTrip] = [:]
+    /// The pins of a send that its picture does not show, while it can be taken back. None fly.
+    private var leftOut: [String: [LiveInk.SentPin]] = [:]
 
     init(liveInk: LiveInk, cards: ThumbnailController) {
         self.liveInk = liveInk
@@ -35,9 +37,11 @@ final class SentPinsTrips {
         }
     }
 
-    /// The comment's pins go on `shot`'s card, which is up or coming up. False when they do not fly there, and are to
-    /// fade where they are.
-    func send(_ request: String, _ sent: [LiveInk.SentPin], to shot: Screenshot, canTakeBack: Bool) -> Bool {
+    /// The comment's pins go on `shot`'s card, which is up or coming up, but for `hidden`, which its picture does not show. False when they
+    /// do not fly there, and are to fade where they are.
+    func send(_ request: String, _ sent: [LiveInk.SentPin], leavingOut hidden: [LiveInk.SentPin] = [], to shot: Screenshot, canTakeBack: Bool) -> Bool {
+        if canTakeBack, !hidden.isEmpty { leftOut[request] = hidden }
+        guard !sent.isEmpty else { return false }
         var pins = SentPins(request: request, numbers: sent.map(\.entry.number), tint: landingTint(on: shot))
         cards.carry(pins, on: shot)
         if let ready = trips[request], ready.ids != Set(sent.map(\.entry.id)) { ready.stay() }
@@ -62,13 +66,18 @@ final class SentPinsTrips {
         return .pin(.person, resolved: false, over: square, backdrop: InkBackdrop.shared.brightness(around: tip, reading: tip), markStyle: style)
     }
 
-    func release(_ request: String) { trips[request]?.release() }
+    func release(_ request: String) {
+        leftOut[request] = nil
+        trips[request]?.release()
+    }
 
-    /// Called before the card of `request` goes. Answers whether its comments are then on their windows. Words sent with
-    /// no pin have no trip and no window, and an ask stopped early has no trip since its pins never left.
-    func turnBack(_ request: String, stoppedEarly: Bool) -> Bool {
-        let hasPlaces = trips[request] != nil || stoppedEarly
-        trips[request]?.turnBack()
+    /// Called before the card of `request` goes, which shows `pins`. Answers whether all its comments are then on their windows. Words
+    /// sent with no pin have no trip and no window, and an ask stopped early has no trip since its pins never left.
+    func turnBack(_ request: String, of pins: Set<Mark.ID>, stoppedEarly: Bool) -> Bool {
+        let hidden = leftOut.removeValue(forKey: request) ?? [], trip = trips[request]
+        let comeBack = (trip?.ids ?? []).union(hidden.map(\.entry.id))
+        let hasPlaces = stoppedEarly || !comeBack.isEmpty && pins.isSubset(of: comeBack)
+        if let trip { trip.turnBack(with: hidden) } else if !hidden.isEmpty { _ = liveInk.putBack(hidden, held: false) }
         // A pin that goes back behind its card needs to know where the card is as it leaves.
         if trips[request]?.isTakenBack == true { cards.sentPinsLeave(request) } else { cards.dropSentPins(request) }
         return hasPlaces && liveInk.isOn

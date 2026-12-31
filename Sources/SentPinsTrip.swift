@@ -65,6 +65,8 @@ final class SentPinsTrip {
     private var strength = SentPinsPanel.allButClear { didSet { showPanels() } }
     /// The send was taken back while the pins were not ready to leave their windows.
     private var turnsBackOnceReady = false
+    /// The pins the send's picture leaves out, which go back too.
+    private var leftOut: [LiveInk.SentPin] = []
 
     init(_ request: String, _ sent: [LiveInk.SentPin], landingTint: PinGel.Tint, liveInk: LiveInk, cards: ThumbnailController,
          since: CFTimeInterval?, over: @escaping (SentPinsTrip) -> Void) {
@@ -83,6 +85,7 @@ final class SentPinsTrip {
     }
 
     var ids: Set<Mark.ID> { Set(sent.map(\.entry.id)) }
+    private var pinsNow: [SentPinsFlight.Pin] { SentPinsFlight.Pin.of(sent, tint: flight.landingTint, style: markStyle.pin) }
     private var motion: Double { Settings.shared.motionScale }
 
     /// Draws the copies over the pins, all but clear. False when they do not fly.
@@ -208,7 +211,7 @@ final class SentPinsTrip {
         if let tip { landing = SentPinsCardPlace(tip) }
         let card = cards.sentPinsCardFrame(request)
         cardSize = card?.size
-        let pins = SentPinsFlight.Pin.of(sent, tint: flight.landingTint, style: markStyle.pin), room = SentPinsMotion.Room(round: landing.place, card: card)
+        let pins = pinsNow, room = SentPinsMotion.Room(round: landing.place, card: card)
         if pins != flight.pins || landing.place != flight.landing || room != flight.room {
             flight = SentPinsFlight(pins, landing: landing.place, landingTint: flight.landingTint, style: markStyle.pin, in: room,
                                     springs: flight.springs, leaving: flight.leaving)
@@ -260,7 +263,7 @@ final class SentPinsTrip {
             crossing?.step(for: passed, apart: landing.lag, isAwaited: cards.pinsHold.isAwaited)
             if crossing?.isOver == true { SentPinsClock.shared.afterStep { [self] in cards.pinsHold.set(request, crosses: false) } }
             // The pins' ways go along whole, so a card that moves turns nothing in the landing.
-            for index in flight.pins.indices { flight.pins[index].square = flight.pins[index].square.offsetBy(dx: landing.place.x - was.x, dy: landing.place.y - was.y) }
+            for index in flight.pins.indices { flight.pins[index].move(from: was, to: landing.place) }
         }
         if cards.sentPinsStandAside(request) {
             if past > -Self.fade { fade { [self] in land() } }
@@ -318,8 +321,13 @@ final class SentPinsTrip {
 
     /// Don't send: the pins fly back to where they were on their windows, from wherever they are. Called before the card goes.
     /// Those still on their windows stay there, and are unsent once the copies can cover the change.
-    func turnBack() {
+    func turnBack(with leftOut: [LiveInk.SentPin]) {
         guard !isOver else { return }
+        self.leftOut = leftOut
+        turnBack()
+    }
+
+    private func turnBack() {
         released = true
         let canFly = motion > 0 && copies?.coverTheScreens == true
         switch phase {
@@ -354,10 +362,9 @@ final class SentPinsTrip {
         }
         guard canFly else { return putBackAtOnce() }
         let left = flight.pins.map(\.square.origin)
-        sent = liveInk.putBack(sent, held: true)
+        sent = liveInk.putBack(sent, held: true, with: leftOut)
         guard !sent.isEmpty else { return fadeAway() }
-        let pins = SentPinsFlight.Pin.of(sent, tint: flight.landingTint, style: markStyle.pin)
-        flight.pins = pins
+        flight.pins = pinsNow
         strays = zip(left, flight.pins).map { SentPinsFollower(CGPoint(x: $0.x - $1.square.minX, y: $0.y - $1.square.minY)) }
         copies?.drawAgain()
         isTakenBack = true
@@ -366,7 +373,7 @@ final class SentPinsTrip {
     }
 
     private func putBackAtOnce() {
-        _ = liveInk.putBack(sent, held: false)
+        _ = liveInk.putBack(sent, held: false, with: leftOut)
         end()
     }
 
@@ -379,10 +386,10 @@ final class SentPinsTrip {
             guard let shown = liveInk.shown(pin) else { return fadeAway() }
             sent[index] = shown
         }
-        var pins = SentPinsFlight.Pin.of(sent, tint: flight.landingTint, style: markStyle.pin)
+        var pins = pinsNow
         for index in pins.indices {
             strays[index].follow(.zero, for: passed)
-            pins[index].square = pins[index].square.offsetBy(dx: strays[index].place.x, dy: strays[index].place.y)
+            pins[index].move(from: .zero, to: strays[index].place)
         }
         flight.pins = pins
         guard time <= 0, areDrawn, strays.allSatisfy({ hypot($0.place.x, $0.place.y) < 0.5 }) else { return }

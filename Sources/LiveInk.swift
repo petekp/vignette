@@ -46,20 +46,19 @@ final class LiveInk {
     var cardFrames: (() -> [CGRect])?
     /// Sends a note to a session through Send, as the card it becomes, which calls the session `title`,
     /// and answers on the main thread with the request and the session it reached, or why it was refused.
-    /// `isSafe` comes first, for a note with pins: its card is up and on disk, so its pins can leave for it.
+    /// `isSafe` comes first when its card, up and on disk, holds all its words: its pins can leave.
     var sendNote: ((NoteCard, AgentDestination, _ title: String, _ message: String, _ request: String, _ isSafe: @escaping () -> Void,
                     @escaping (Result<SentNote, ScreenshotRequests.Refusal>) -> Void) -> Void)?
     typealias SentNote = (request: String, session: AgentDestination)
-    /// Withdraws a note sent to a session that is still in its grace (Don't send), by its request id.
-    var unsendNote: ((String) -> Void)?
-    /// Flies the pins sent with a request to its card. False when they are to fade instead.
-    var flyPins: ((_ request: String, [SentPin]) -> Bool)?
-    /// Draws the copies that are to fly for a request, before its card is up, for pins sent at `since` or not sent yet, or lets them go.
-    /// False when they do not fly.
+    /// Don't send, on a note not stored yet or in its grace. Its pins stayed if its ask was stopped.
+    var unsendNote: ((_ request: String, _ pinsLeft: Bool) -> Void)?
+    /// Flies the pins sent with a request to its card, but those its picture leaves out. False when they fade instead.
+    var flyPins: ((_ request: String, [SentPin], _ leftOut: [SentPin]) -> Bool)?
+    /// Draws the copies that fly for a request, for pins sent at `since` or not sent yet. False when they do not fly.
     var readyPins: ((_ request: String, [SentPin], _ since: CFTimeInterval?) -> Bool)?
     var dropReadyPins: ((_ request: String) -> Void)?
-    /// The note that is on its way to its card and whose request is not stored yet.
-    var unstoredNote: (() -> String?)?
+    /// The newest note whose pins left before it was stored.
+    var unstoredNote: (() -> UnstoredNote?)?
     /// What each ask to a session sends, until it leaves.
     var outgoing: [LiveAsks.Ask.ID: Outgoing] = [:]
     var standingBy: StandBy?

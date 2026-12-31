@@ -16,10 +16,11 @@ extension LiveInk {
         var tint: PinGel.Tint?
     }
 
-    /// The pins `ids` left with `request`: those that fly to its card stay as they are until their copies take off.
-    func sendOff(_ ids: Set<Mark.ID>, with request: String) {
-        let sent = sentPins(ids)
-        guard !sent.isEmpty, flyPins?(request, sent) == true else { return }
+    /// The pins `ids` left with `request`: those that fly to its card stay as they are until their copies take off. The pins `hidden`, which
+    /// its picture does not show, fade where they are.
+    func sendOff(_ ids: Set<Mark.ID>, leavingOut hidden: Set<Mark.ID>, with request: String) {
+        let sent = sentPins(ids), leftOut = sentPins(hidden)
+        guard !(sent + leftOut).isEmpty, flyPins?(request, sent, leftOut) == true else { return }
         flying.formUnion(sent.map(\.mark.id).filter(asks.isFinishing))
     }
 
@@ -75,18 +76,20 @@ extension LiveInk {
 
     /// Don't send: the pins are the person's unsent ones again, with their words, where they were on their windows, or on the
     /// screen when their window is gone. With `held` a copy still flies there, and they stay out of sight until
-    /// `showPutBack`. Answers them with the numbers they have now, or nothing when live ink is off.
-    func putBack(_ sent: [SentPin], held: Bool) -> [SentPin] {
+    /// `showPutBack`. No copy flies for `leftOut`, sent with them. Answers `sent` with the numbers they have now, or nothing when live
+    /// ink is off.
+    func putBack(_ sent: [SentPin], held: Bool, with leftOut: [SentPin] = []) -> [SentPin] {
         guard isOn else { return [] }
+        let all = (sent + leftOut).sorted { $0.entry.number < $1.entry.number }, flown = Set(sent.map(\.entry.id))
         // Those still fading out go now, or they would take the pins put back with them.
-        finished(Set(sent.map(\.mark.id).filter(asks.isFinishing)))
-        let entries = pins.restore(sent.map(\.entry)), among = inking.isEmpty ? activeSurfaces() : inking
-        let back = zip(sent, entries).map { pin, entry in
+        finished(Set(all.map(\.mark.id).filter(asks.isFinishing)))
+        let entries = pins.restore(all.map(\.entry)), among = inking.isEmpty ? activeSurfaces() : inking
+        let back = zip(all, entries).map { pin, entry in
             var pin = pin
             pin.entry = entry
             pin.mark.livePin?.number = entry.number
             _ = asks.reduce(.drew(entry.id))
-            if held { flyingBack.insert(entry.id) } else { drawingOn.insert(entry.id) }
+            if held, flown.contains(entry.id) { flyingBack.insert(entry.id) } else { drawingOn.insert(entry.id) }
             if let target = pin.window.flatMap(windows.existing(id:)) {
                 pin.mark = LiveWindows.translated(pin.mark, by: CGVector(dx: target.frame.minX - pin.origin.x, dy: target.frame.minY - pin.origin.y))
                 pin.origin = target.frame.origin
@@ -105,7 +108,7 @@ extension LiveInk {
         closeEmpty(fade: 0)
         awaitingField = Set(back.map(\.entry.id))
         keepEscapeAfterRelease()
-        return back
+        return back.filter { flown.contains($0.entry.id) }
     }
 
     /// The field opens on the pins put back, unless the person went elsewhere meanwhile. It waits until they have landed in

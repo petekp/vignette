@@ -31,7 +31,8 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
      (`LiveResponder.cancel`), and the next ask waiting goes. An ask to a session is a step only with a
      send grace, until its send is stored: one stored after all is withdrawn
      (`LiveNoteCards.unsend`). Once stored, the card's Don't send takes it back.
-     A comment with pins leaves before its send is stored, and Esc still takes it back until then (`LiveInk.takeBackUnstoredNote`).
+     A comment with pins leaves before its send is stored, and Esc still takes it back until then. Of these and the
+     asks under way, Esc stops the one the person sent last (`LiveInk.newestToStop`).
   10. End the tour (`end-tour`): the focus run, and the steps still to show.
   11. Close the newest answer in sight (`close-answer`), one per press, as the × on an answer does
      (`LiveAsks.newestAnswerToClose(inSight:)`, then `dismissed`): its reply, buttons, marks and the

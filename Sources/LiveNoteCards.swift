@@ -24,6 +24,8 @@ final class LiveNoteCards {
     var notes: [String: Note] = [:] {
         didSet { windowUse.follow(notes.compactMapValues { $0.before?.windowID }) }
     }
+    /// Those of them, and those with no card up yet, whose request is not stored.
+    var leaving: [String: Leaving] = [:]
     private let windowUse = LiveNoteWindowUseWatch()
     private var waits = NoteCardGroups()
     private var timer: Timer?
@@ -55,62 +57,62 @@ final class LiveNoteCards {
     /// A live ink note sent to a session (`LiveInk.share`): the window without the ink lands in the
     /// watch folder with the ink and the words as its drawing, the request names that file, and its
     /// card shows the send as a send from the editor does. Pins are drawn on that file for the session,
-    /// as the editor's Send draws them, so an answer to one goes on the window without them. The card of a note with pins is up as soon
-    /// as it is on disk, and `isSafe` says so. A send refused before it is stored takes the file and its drawing back, and the ink stays
+    /// as the editor's Send draws them, so an answer to one goes on the window without them. The card of a note whose words it all
+    /// holds is up as soon as it is on disk, and `isSafe` says so. A send refused before it is stored takes the file and its drawing back, and the ink stays
     /// on the window or comes back to it, saying why.
     func send(_ note: LiveInk.NoteCard, as request: String = ReplyProtocol.newID(), to destination: AgentDestination, titled title: String, message: String,
               isSafe: @escaping () -> Void = {}, done: @escaping (Result<LiveInk.SentNote, ScreenshotRequests.Refusal>) -> Void) {
-        let refused = ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason)
         let (capture, scale) = (note.capture, note.pointScale)
         folder.writeCard(named: "Live ink note", png: { LivePacket.screenshotPNG(capture, pointScale: scale) }, from: nil) { [weak self] shot in
-            guard let self, let shot else { return done(.failure(refused)) }
+            guard let self, let shot else { return done(.failure(ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason))) }
             let pixels = PixelSize(width: note.capture.width, height: note.capture.height)
             let pointScale = min(max(note.pointScale, Drawing.pointScales.lowerBound), Drawing.pointScales.upperBound)
             let ui = Settings.shared.data.ui
             let marks = note.marks.compactMap { $0.placed(in: pixels, pointScale: pointScale, style: ui.textStyle) }
             let drawing = Drawing(key: shot.key.path, pixels: pixels, pointScale: pointScale, marks: marks, pins: note.pins,
                                   nextPin: note.nextPin)
-            let isOnDisk = drawings.write(drawing, reason: "built"), leavesNow = isOnDisk && !note.pins.isEmpty
-            if leavesNow {
-                putUp(shot, drawing, note, as: request, to: destination, titled: title)
+            let isOnDisk = drawings.write(drawing, reason: "built")
+            var leaving = Leaving(request: request, note: note, shot: shot, drawing: drawing, destination: destination, title: title,
+                                  message: message, done: done)
+            self.leaving[request] = leaving
+            if isOnDisk, note.holdsEveryWord {
+                putUp(leaving, to: destination)
                 isSafe()
             }
-            picture(of: drawing, note, at: shot.url) { [weak self] picture in
-                guard let self else { return }
-                if leavesNow, !stillLeaves(request) { return }
-                guard let picture else { return refuse(request, shot, refused, done: done) }
+            guard self.leaving[request] != nil else { return }
+            leaving.rendering = render(drawing, of: note, at: shot.url)
+            self.leaving[request] = leaving
+            picture(of: leaving) { [weak self] picture in
+                guard let self, stillLeaves(request) else { return }
+                guard let picture else { return refuse(leaving, ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason)) }
+                // The files put ahead go at the next launch if this one ends first, so they are never the only copy.
+                guard isOnDisk else { return store(picture, of: leaving, isStoredAhead: false) }
                 requests.storeAhead(picture, of: request) { [weak self] refusal in
                     guard let self else { return }
-                    if leavesNow, !stillLeaves(request) { return requests.discardAhead(request) }
-                    if let refusal { return refuse(request, shot, refusal, done: done) }
-                    store(picture, of: drawing, note, as: request, on: shot, to: destination, titled: title, message: message, done: done)
+                    guard stillLeaves(request) else { return requests.discardAhead(request) }
+                    if let refusal { return refuse(leaving, refusal) }
+                    store(picture, of: leaving, isStoredAhead: true)
                 }
             }
         }
     }
 
     /// Stores the request that sends `picture`, and shows its card.
-    private func store(_ picture: ScreenshotRequests.Picture, of drawing: Drawing, _ note: LiveInk.NoteCard, as request: String, on shot: Screenshot,
-                       to destination: AgentDestination, titled title: String, message: String,
-                       done: @escaping (Result<LiveInk.SentNote, ScreenshotRequests.Refusal>) -> Void) {
-        let record: ScreenshotRequests.Record
+    private func store(_ picture: ScreenshotRequests.Picture, of leaving: Leaving, isStoredAhead: Bool) {
+        let request = leaving.request, sent: AgentDestination
         do {
-            record = try requests.send(picture, as: request, source: shot.key, to: destination, message: message,
-                                       instructions: Settings.shared.data.sendInstructions, grace: Settings.shared.data.ui.sendGraceSeconds,
-                                       watchingTurn: true, cardTitle: title, isStored: true)
+            sent = try storeRequest(picture, of: leaving, grace: Settings.shared.data.ui.sendGraceSeconds, isStoredAhead: isStoredAhead)
         } catch {
-            return refuse(request, shot, (error as? ScreenshotRequests.Refusal) ?? ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason), done: done)
+            return refuse(leaving, error)
         }
-        let sent = destination.sent(as: record)
-        if !picture.pins.isEmpty { onPinsSent(picture.pins, shot.key, record.id, sent) }
-        if notes[request] == nil { putUp(shot, drawing, note, as: request, to: sent, titled: title) }
+        if notes[request] == nil { putUp(leaving, to: sent) }
         notes[request]?.destination = sent
         notes[request]?.isStored = true
-        let grace = requests.grace(of: record.id)
-        cards.showSending(shot, request: record.id, to: sent, titled: title, grace: grace)
-        if grace == nil { trips?.release(record.id) }
-        done(.success((record.id, sent)))
-        registerWait(record.id, held: grace != nil)
+        let grace = requests.grace(of: request)
+        cards.showSending(notes[request]?.shot ?? leaving.shot, request: request, to: sent, titled: leaving.title, grace: grace)
+        if grace == nil { trips?.release(request) }
+        leaving.done(.success((request, sent)))
+        registerWait(request, held: grace != nil)
     }
 
     /// Starts the note's wait on its session's turn, or holds it until the line is handed over: a
@@ -145,21 +147,22 @@ final class LiveNoteCards {
         return note.shot
     }
 
-    /// Don't send on the note card of `request`, when its ask was stopped before it was stored. Does
-    /// nothing once the line has gone.
-    func unsend(request: String) {
+    /// Don't send on the note card of `request`. `pinsLeft` is false when its ask was stopped before they did. Does nothing once the
+    /// line has gone.
+    func unsend(request: String, pinsLeft: Bool) {
         guard notes[request] != nil else { return }
-        notes[request]?.stoppedEarly = true
+        notes[request]?.stoppedEarly = !pinsLeft
         if notes[request]?.isStored == true { requests.unsend(request: request) } else { cancelled(request, trips: trips) }
     }
 
     /// `ScreenshotRequests.Callbacks.cancelled`: Don't send on a note card, or its card was deleted during the
-    /// send's wait. The note card is Vignette's own, so its file goes with it when its comments are on their
-    /// windows. When they are not, as with live ink off or words sent with no pin, the file is the only copy of the
+    /// send's wait. The note card is Vignette's own, so its file goes with it when all its comments are on their
+    /// windows. When one is not, as with live ink off or words sent with no pin, the file is the only copy of the
     /// words: it goes to the Trash as a deleted card's does, where Undo finds it.
     func cancelled(_ request: String, trips: SentPinsTrips?) {
         guard let note = notes.removeValue(forKey: request) else { return }
-        let commentsAreBack = trips?.turnBack(request, stoppedEarly: note.stoppedEarly) ?? false
+        leaving[request] = nil
+        let commentsAreBack = trips?.turnBack(request, of: note.pins, stoppedEarly: note.stoppedEarly) ?? false
         Log.write("[live-ink] note card cancelled request=\(request) before it was sent")
         hold.send(.event(.cancelled(request), at: Date())) { handle($0) }
         cards.cancelled(note.shot, request: request)
