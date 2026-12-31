@@ -28,7 +28,6 @@ extension LiveInk {
             func staying(_ id: Mark.ID) -> Bool { !asks.isFinishing(id) && test(id) }
             return windows.containsShown(where: staying) || surfacesInSight.contains { $0.marks.contains { staying($0.id) } }
         }
-        let cancellable = asks.cancellable(sendsWait: sendsWait)
         let taken = pinsEscTakes
         var snapshot = LiveEscape.Snapshot(
             isOn: isOn,
@@ -47,7 +46,7 @@ extension LiveInk {
             listeningAfterRelease: tailMayOpenNote && heardWordsForNoPin,
             note: note.map { $0.hasKeys ? .hasKeys : .withoutKeys } ?? LiveEscape.Note.none,
             replyFieldOpen: actionsPanels.values.contains(where: \.isTyping),
-            askCanBeCancelled: cancellable != nil,
+            askCanBeCancelled: newestToStop() != nil,
             tourRunning: tourRunning,
             answerShown: shows(asks.isSettledAnswer),
             marksShown: shows { _ in true })
@@ -135,7 +134,7 @@ extension LiveInk {
         case .closeReplyField:
             actionsPanels.values.first(where: \.isTyping)?.closeField()
         case .cancelAsk:
-            if let id = asks.cancellable(sendsWait: sendsWait) { cancelAsk(id) }
+            newestToStop().map(stop)
         case .endTour:
             letGoOfTour(because: "escape")
         case .closeAnswer:
@@ -211,7 +210,7 @@ extension LiveInk {
     /// An ask from before the release does not keep Esc.
     private func endEscapeAfterReleaseWhenDone() {
         guard let window = escapeAfterRelease, note == nil, awaitingField.isEmpty, pins.unsent.allSatisfy(\.hasWords),
-              asks.cancellable(sendsWait: sendsWait, after: window.asksBefore) == nil else { return }
+              newestToStop(after: window.asksBefore) == nil else { return }
         endEscapeAfterRelease(because: "nothing left to stop")
     }
 }

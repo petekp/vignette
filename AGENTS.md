@@ -82,7 +82,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before changing Send, a send's notice on its card, or a session list (`CardNotices.swift`,
   `AgentAddress.swift`, `*Connection*.swift`, `AntigravityServer.swift`, `ClaudeInbox.swift`, `ClaudeReadRule.swift`,
   `ClaudeSessionStart.swift`, `AppServer*.swift`, `HerdrFocus.swift`, `SessionListing.swift`,
-  `SessionStarts.swift`, `SessionPlaces.swift`, `SessionShowing.swift`, `SendGrace.swift`, `GraceRing.swift`, `SendOverlay.swift`, `CodexQueue.swift`,
+  `SessionStarts.swift`, `SessionPlaces.swift`, `SessionShowing.swift`, `SendGrace.swift`, `GraceRing.swift`, `SendOverlay*.swift`, `CodexQueue.swift`,
   `SubmissionOutcome*.swift`, `Subprocess.swift`), read `docs/rules/send.md`.
 - `docs/codex-issues.md` tracks the open problems with Codex and the Codex app, and how Codex works.
   Read it before changing anything that talks to Codex, add to it what you find, and delete an entry

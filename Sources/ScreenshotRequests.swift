@@ -103,6 +103,7 @@ final class ScreenshotRequests {
             do { try clear(record.id) }
             catch { Log.write("[requests] error cleanup \(record.id): \(error.localizedDescription)") }
         }
+        if clearingUnsent { clearAhead() }
         prune()
         Log.write("[requests] loaded \(loadedRequests) requests \(loadedReplies) replies pending=\(pendingImports.count)\(unreadable > 0 ? " unreadable=\(unreadable)" : "") dir=\(root.path)")
         importNext()
@@ -177,27 +178,23 @@ final class ScreenshotRequests {
 
     // MARK: Sending
 
-    /// A send refused before the client was invoked, with what the person reads about it.
-    struct Refusal: Error { let reason: String }
-
     /// Stores the drawing and the request, then hands it to the client. The store happens first and
     /// on the main thread: once this answers, the request exists whatever the client does next, and
     /// the annotator may close. The client gets the line `grace` seconds later, or at once when that
     /// is 0 (`SendGrace`); the submission then runs off the main thread and reports through `[send]`
     /// and `callbacks.delivered`. Throws a `Refusal` when no live request was admitted. `watchingTurn`
-    /// says a live ink note will read the session's turn once the line is in. `cardTitle` is what the
-    /// card calls the session, recorded on the screenshot once the send reaches its client.
+    /// says a live ink note will read the session's turn. `cardTitle` is what the card calls the session,
+    /// recorded on the screenshot once the send reaches its client. `isStored`: by `storeAhead`.
     @discardableResult
-    func send(_ picture: Picture, source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
+    func send(_ picture: Picture, as id: String = ReplyProtocol.newID(), source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
               instructions: String = SettingsData.defaultSendInstructions, grace: TimeInterval = 0,
               watchingTurn: Bool = false, cardTitle: String? = nil, picked: Decision.Picked? = nil,
-              handPicked: Bool = false, typed: String? = nil) throws -> Record {
+              handPicked: Bool = false, typed: String? = nil, isStored: Bool = false) throws -> Record {
         let open = requests.values.filter { $0.status != .cleared }.sorted { $0.created < $1.created }
         guard open.count <= Self.maxLiveRequests else {
             Log.write("[send] error \(CommandError.writeFailed.rawValue) too many open requests: \(open.count)")
             throw Refusal(reason: SubmissionOutcome.internalReason)
         }
-        let id = ReplyProtocol.newID()
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: id)
         // A New session row names no session yet. The one Vignette starts gets its id now, so the
         // start, the inbox check and a reply's card all name that session.
@@ -217,7 +214,7 @@ final class ScreenshotRequests {
                                           requestDirectory: directory.path, app: Bundle.main.bundlePath)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try picture.store(in: directory)
+            try isStored ? takeAhead(id, into: directory) : picture.store(in: directory)
             try encode(ticket, to: directory.appendingPathComponent("ticket.json"))
             try write(record)
         } catch {

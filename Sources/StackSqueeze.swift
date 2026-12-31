@@ -122,25 +122,43 @@ final class StackSqueeze: NSObject {
         guard Settings.shared.fadeScale > 0, tuning.depth > 0 else { return }
         let now = CACurrentMediaTime()
         self.column = column
-        if link == nil {
-            push.rest(for: now - steppedTo)
-            steppedTo = now
-            pointer = NSEvent.mouseLocation
-            viewPlace = nil
-        } else if push.isDown, press.isRight == isRight {
-            // It came up since the last frame.
-            push.release(tuning)
-        }
+        wake(at: now)
+        // It came up since the last frame.
+        if push.isDown, press.isRight == isRight { push.release(tuning) }
         follow()
         push.press(isRight: press.isRight, letters: column.mayType() ? lettersBefore : 0, tuning)
         keyPresses = KeyQuiet.presses
         pressedAt = now
         isRight = press.isRight
         column.holdHover(Self.settle)
-        if link == nil {
-            link = ScreenLink(refreshes, #selector(Refreshes.refreshed), name: "StackSqueeze", fullRate: true, thread: Refreshes.thread) { [weak self] in
-                self?.screen()
-            }
+        run()
+    }
+
+    /// Something landed on `card`. It adds to a press under way, and to the landings before it.
+    func land(on card: UUID, _ knock: StackPush.Knock, in column: Column) {
+        guard Settings.shared.motionScale > 0 else { return }
+        // A press asks more of its column than a landing does.
+        self.column = self.column ?? column
+        wake(at: CACurrentMediaTime())
+        follow()
+        push.land(on: card, knock)
+        column.holdHover(Self.settle)
+        run()
+    }
+
+    /// Time went by with everything at rest, if it was.
+    private func wake(at now: TimeInterval) {
+        guard link == nil else { return }
+        push.rest(for: now - steppedTo)
+        steppedTo = now
+        pointer = NSEvent.mouseLocation
+        viewPlace = nil
+    }
+
+    private func run() {
+        guard link == nil else { return }
+        link = ScreenLink(refreshes, #selector(Refreshes.refreshed), name: "StackSqueeze", fullRate: true, thread: Refreshes.thread) { [weak self] in
+            self?.screen()
         }
     }
 
@@ -249,14 +267,23 @@ private final class Refreshes: NSObject, @unchecked Sendable {
 @MainActor
 final class CardPress: ObservableObject {
     @Published fileprivate(set) var pose: SqueezePose
+    /// The pose SwiftUI last laid the card out with, a turn behind `pose` as the springs step.
+    fileprivate(set) var laidOut: SqueezePose
 
-    init(_ pose: SqueezePose = SqueezePose()) { self.pose = pose }
+    init(_ pose: SqueezePose = SqueezePose()) { (self.pose, laidOut) = (pose, pose) }
+
+    /// How far the point at `place`, from the card's middle with y down, is about to move.
+    func ahead(at place: CGVector) -> CGVector {
+        let now = pose.moved(place), was = laidOut.moved(place)
+        return CGVector(dx: now.dx - was.dx, dy: now.dy - was.dy)
+    }
 }
 
-/// How far down a card is drawn: its drop in points, how hard it is pressed (1 at the depth it was tuned
+/// How a card is drawn: its drop and how far to the right it is, in points, how hard it is pressed (1 at the depth it was tuned
 /// at), which shrinks it and tightens its shadow, how dark it is, and how it leans, in degrees.
 struct SqueezePose: Equatable {
     var drop = 0.0
+    var aside = 0.0
     var press = 0.0
     var dark = 0.0
     var tilt = 0.0
@@ -267,9 +294,15 @@ struct SqueezePose: Equatable {
     var shadowY: Double { 1 - 0.7 * tightness }
     var shade: Double { min(max(dark, 0), 1) }
 
+    /// Where the point at `place` is drawn, both from the middle of the card at rest with y down.
+    func moved(_ place: CGVector) -> CGVector {
+        let turn = tilt * .pi / 180
+        return CGVector(dx: scale * (place.dx * cos(turn) - place.dy * sin(turn)) + aside, dy: scale * (place.dx * sin(turn) + place.dy * cos(turn)) + drop)
+    }
+
     /// `slot` as a card in it is drawn, in screen coordinates, but for its lean.
     func frame(in slot: NSRect) -> NSRect {
-        slot.insetBy(dx: slot.width * (1 - scale) / 2, dy: slot.height * (1 - scale) / 2).offsetBy(dx: 0, dy: -drop)
+        slot.insetBy(dx: slot.width * (1 - scale) / 2, dy: slot.height * (1 - scale) / 2).offsetBy(dx: aside, dy: -drop)
     }
 }
 
@@ -277,7 +310,7 @@ extension View {
     /// The card's picture, clipped, with the shadow it casts and the shade a press puts on it.
     func squeezedPicture(_ press: CardPress, ui: UITweaks) -> some View { modifier(SqueezedPicture(press: press, ui: ui)) }
 
-    /// The whole card, dropped, shrunk and leaning.
+    /// The whole card, moved, shrunk and leaning.
     func squeezedPlace(_ press: CardPress) -> some View { modifier(SqueezedPlace(press: press)) }
 }
 
@@ -301,8 +334,9 @@ private struct SqueezedPlace: ViewModifier {
 
     func body(content: Content) -> some View {
         let pose = press.pose
-        content.transaction { $0.animation = nil } body: {
-            $0.scaleEffect(pose.scale).rotationEffect(.degrees(pose.tilt)).offset(y: pose.drop)
+        press.laidOut = pose
+        return content.transaction { $0.animation = nil } body: {
+            $0.scaleEffect(pose.scale).rotationEffect(.degrees(pose.tilt)).offset(x: pose.aside, y: pose.drop)
         }
     }
 }
@@ -313,18 +347,26 @@ extension ThumbnailController {
     func shiftPressed(_ press: StackSqueeze.Press) {
         guard press.time > keyedAt, answersShift(withCommand: press.isWithCommand) else { return }
         let hadKeys = keys.isKeyed
-        model.squeeze.press(press, on: StackSqueeze.Column(
+        model.squeeze.press(press, on: pushedColumn { [weak self] in
+            self?.answersShift(withCommand: !hadKeys && NSEvent.modifierFlags.contains(.command)) == true
+        })
+    }
+
+    func landed(on card: UUID, _ knock: StackPush.Knock) { model.squeeze.land(on: card, knock, in: pushedColumn { false }) }
+
+    private func pushedColumn(mayStayDown: @escaping () -> Bool) -> StackSqueeze.Column {
+        StackSqueeze.Column(
             slots: { [weak self] in self?.slotsToPush ?? [] },
             viewPlace: { [model, flights] in
                 StackSqueeze.ViewPlace(scroll: model.scroll, widthScale: model.widthScale, slots: model.slots.map(\.id),
                                        out: model.outCards.subtracting(flights.pushed))
             },
             isInSight: { [weak self] in self?.thumbnailsAreInSight == true },
-            mayStayDown: { [weak self] in self?.answersShift(withCommand: !hadKeys && NSEvent.modifierFlags.contains(.command)) == true },
+            mayStayDown: mayStayDown,
             mayType: { [weak self] in self?.keys.isKeyed == false },
             holdHover: { [weak self] in self?.holdHover(for: $0, keepsFocus: true) },
             followPointer: { [weak self] in self?.hoverAtRest() },
-            pushSheets: { [weak self] in self?.peels.push($0) }))
+            pushSheets: { [weak self] in self?.peels.push($0) })
     }
 
     /// Shift with Command is a shortcut, and Command-Shift-3 takes a picture of the screen, so the thumbnails stay still

@@ -11,6 +11,10 @@ final class SentPinsLayer {
     private static let mostPieces = 64
     private let outlines: PinGel, melted: PinGel
     private let counts = CALayer(), air = CALayer()
+    /// The pin on the card with its light and its number, which go behind the card together.
+    private let first = CALayer()
+    /// Everything round the card but the card, while the first pin is behind it.
+    private lazy var besideCard = SentPinsCardMask()
     private var flyers: [Int: Flyer] = [:]
     /// The thinking light in the pin on the card, over its gel and under its number.
     private(set) var light: LivePinLight?
@@ -42,14 +46,15 @@ final class SentPinsLayer {
         self.host = host
         outlines = PinGel(scale: scale, name: "sent areas", mostLayers: Self.mostPieces)
         melted = PinGel(scale: scale, name: "sent pins")
-        for layer in [root, counts, air] { layer.anchorPoint = .zero }
+        for layer in [root, first, counts, air] { layer.anchorPoint = .zero }
         // A press on a pin is for what is under it, the card or, where a lone card's pin hangs over it, another app. macOS
         // gives a window every press on what it draws, and the window cannot ignore the mouse there alone
         // (`TransitionLayer`). This property is not in the public headers. A layer keeps a value for any key, so on a
         // macOS without the property nothing changes, and a press on the part outside the card goes to Vignette.
         root.setValue(false, forKey: "allowsHitTesting")
         for gel in [outlines, melted] { gel.host = host }
-        for layer in [outlines, melted, counts, air] { root.addSublayer(layer) }
+        for layer in [melted, counts] { first.addSublayer(layer) }
+        for layer in [outlines, first, air] { root.addSublayer(layer) }
     }
 
     /// The thinking light, made when it is first asked for.
@@ -61,7 +66,7 @@ final class SentPinsLayer {
             guard let self, melted.place(litOnCard, within: nil, moving: false) else { return }
             PinGel.draw([melted])
         }
-        root.insertSublayer(made.root, above: melted)
+        first.insertSublayer(made.root, above: melted)
         _ = made.place(on: onCard, moving: false)
         light = made
         return made
@@ -108,6 +113,7 @@ final class SentPinsLayer {
             layer.opacity = Float(count.opacity)
             layer.setAffineTransform(CGAffineTransform(scaleX: count.size, y: count.size))
         }
+        first.mask = look.hiddenBy.flatMap { $0.isNear(look.melted) ? besideCard.beside($0, scale: scale) : nil }
         outlines.opacity = Float(look.outlined)
         onCard = look.melted
         melted.tide = held.map(PinGel.Tide.init)

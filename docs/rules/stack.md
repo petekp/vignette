@@ -88,6 +88,9 @@
   - Each card has its own place and speed (`StackPush`), on a spring tied to the cards above and below it. A press adds
     speed to the lowest card, and never sets a place or restarts a motion. The push is added to the slide in or out, the
     scroll, a layout change and an earlier press, so none of them stops it or waits for it.
+  - What lands on a card adds speed to the same springs (`ThumbnailController.landed(on:_:)`), and to two more that let it go aside and turn
+    (`StackPush.Knock`). It adds to a press or a landing under way, and with Reduce Motion on it adds nothing. A comment's pins do this
+    (`docs/live-ink-sent-pins.md`).
   - One display link steps every spring, on the stack's screen, from the press until they rest, and none runs at rest.
     It calls on a thread of its own (`Refreshes`), since macOS's part of each call can wait longer than a frame for the window server.
     `StackPush` reads no clock, so a test steps it.
