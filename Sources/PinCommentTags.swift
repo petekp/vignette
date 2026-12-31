@@ -39,8 +39,9 @@ extension CommentTarget {
 
     static func tagged(_ words: String, session: TagSession?) -> AgentClient? { tags(in: words, session: session).first?.client }
 
-    /// Whether `words` tag a session and say nothing else.
+    /// Whether `words` tag `session` and say nothing else. With no session an agent's name is posted, to say it was not sent.
     static func isOnlyTag(_ words: String, session: TagSession?) -> Bool {
+        guard session != nil else { return false }
         let tags = tags(in: words, session: session), rest = NSMutableString(string: words)
         for tag in tags.reversed() { rest.deleteCharacters(in: tag.range) }
         return !tags.isEmpty && (rest as String).allSatisfy(\.isWhitespace)

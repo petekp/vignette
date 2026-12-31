@@ -31,7 +31,7 @@ final class CommentTagTests: XCTestCase {
         for words in ["", "  ", "@tw-fade?", "@inbox", "@ fix", "fix @"] {
             XCTAssertFalse(CommentTarget.isOnlyTag(words, session: session), words)
         }
-        XCTAssertFalse(CommentTarget.isOnlyTag("@", session: nil))
+        for words in ["@", "@Claude"] { XCTAssertFalse(CommentTarget.isOnlyTag(words, session: nil), words) }
     }
 
     func testEveryTagInACommentIsFoundWhereItStands() {

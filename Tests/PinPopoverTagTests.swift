@@ -45,6 +45,7 @@ final class PinPopoverTagTests: XCTestCase {
             let field = try TypedField(session: .twFade)
             defer { field.close() }
             field.type(typed)
+            if typed == "@tw-fade" { field.editor.setSelectedRange(NSRange(location: 0, length: 0)) }
             XCTAssertFalse(field.popover.post.isEnabled, typed)
             field.editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
             XCTAssertEqual(field.editor.string.lowercased(), "@tw-fade ", typed)
