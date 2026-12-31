@@ -29,7 +29,7 @@ extension LiveInk {
             return windows.containsShown(where: staying) || surfacesInSight.contains { $0.marks.contains { staying($0.id) } }
         }
         let cancellable = asks.cancellable(sendsWait: sendsWait)
-        let passedOver = pinsEscPassesOver
+        let taken = pinsEscTakes
         var snapshot = LiveEscape.Snapshot(
             isOn: isOn,
             screenIsFree: mayInk(),
@@ -41,14 +41,13 @@ extension LiveInk {
             escapeKeepsChord: chord?.isHeld == true && keyTap?.fieldTakesKeys != true,
             sessionListOpen: note?.search.open != nil,
             returnWaits: returnForWords?.takenBack == false,
-            pinsUnsent: pins.unsent.contains { !passedOver.contains($0.id) },
-            pinsPassedOver: !passedOver.isEmpty,
+            pinsUnsent: !taken.isEmpty,
+            pinsPassedOver: pins.unsent.count > taken.count,
             justLetGo: escapeAfterRelease != nil,
             listeningAfterRelease: tailMayOpenNote && heardWordsForNoPin,
             note: note.map { $0.hasKeys ? .hasKeys : .withoutKeys } ?? LiveEscape.Note.none,
             replyFieldOpen: actionsPanels.values.contains(where: \.isTyping),
             askCanBeCancelled: cancellable != nil || sendsWait && unstoredNote?() != nil,
-            askSentOnRelease: cancellable.flatMap(asks.ask)?.sentOnRelease == true,
             tourRunning: tourRunning,
             answerShown: shows(asks.isSettledAnswer),
             marksShown: shows { _ in true })
@@ -61,9 +60,8 @@ extension LiveInk {
 
     /// Whether the pointer is on an unsent pin that Esc may take.
     private func pointerIsOnUnsentPin() -> Bool {
-        let passedOver = pinsEscPassesOver
-        let unsent = shownMarks.filter { pins.entry($0.id) != nil && !passedOver.contains($0.id) }
-        return Self.pinHit(at: Self.pointer, in: unsent, markStyle: Settings.shared.data.ui.markStyle) != nil
+        let taken = pinsEscTakes
+        return Self.pinHit(at: Self.pointer, in: shownMarks.filter { taken.contains($0.id) }, markStyle: Settings.shared.data.ui.markStyle) != nil
     }
 
     /// Whether the pointer is within `reach` of a mark, or on a reply, that shows on the active Space.
@@ -136,7 +134,7 @@ extension LiveInk {
             cancelHold()
         case .closeReplyField:
             actionsPanels.values.first(where: \.isTyping)?.closeField()
-        case .cancelAsk, .discardAsk:
+        case .cancelAsk:
             if let id = asks.cancellable(sendsWait: sendsWait) { cancelAsk(id) } else { _ = takeBackUnstoredNote() }
         case .endTour:
             letGoOfTour(because: "escape")
@@ -151,8 +149,8 @@ extension LiveInk {
     var sendsWait: Bool { Settings.shared.data.ui.sendGraceSeconds > 0 }
 
     /// Esc or the × on ask `id`, under way: its sent note and any reply leave, the follow-up from a button
-    /// puts its answer back, and its ink can be asked about again, or goes when the ask was sent on
-    /// release. The responder's turn is stopped when it was this ask's, and the next ask waiting goes.
+    /// puts its answer back, and its ink can be asked about again.
+    /// The responder's turn is stopped when it was this ask's, and the next ask waiting goes.
     /// A session's note is withdrawn if its send is stored before the answer to this comes.
     func cancelAsk(_ id: LiveAsks.Ask.ID) {
         Log.write("[live-ink] stopping id=\(id)")
@@ -161,7 +159,7 @@ extension LiveInk {
         closeEmpty(fade: LiveMarksLayer.removalFade)
     }
 
-    /// Esc while the chord is held, with no field and no unsent pin left to back out of: inking stops, and
+    /// Esc while the chord is held, with no field and no unsent pin for Esc to take: inking stops, and
     /// words heard before any pin go, with the note by the pointer that shows them.
     func cancelHold() {
         stopListening()
@@ -192,8 +190,8 @@ extension LiveInk {
 
     /// The chord was let go and the note opened or stayed for this hold, or a send was taken back and its pins are
     /// unsent again: while the note, an unsent pin or an ask sent from it is there, Esc is live ink's wherever the
-    /// pointer is, until the person presses off the marks, another app becomes active, an ask fails and gives its
-    /// pins back, or nothing is left for Esc to stop.
+    /// pointer is, until the person presses off the marks, another app becomes active, a window outside Vignette takes
+    /// the keys from the note, an ask fails and gives its pins back, or nothing is left for Esc to stop.
     func keepEscapeAfterRelease() {
         guard note != nil || !pins.unsent.isEmpty else { return }
         escapeAfterRelease = LiveEscapeAfterRelease(
@@ -208,11 +206,11 @@ extension LiveInk {
         Log.write("[live-ink] esc after release ended: \(reason)")
     }
 
-    /// The answer came, the note was sent to a session and stored, or the note, the unsent pins and its
-    /// ask are gone.
+    /// The answer came, the note was sent to a session and stored, or the note, the unsent pins without words and its
+    /// ask are gone. Pins put back keep it until the field opens on them (`openFieldOnPutBack`).
     /// An ask from before the release does not keep Esc.
     private func endEscapeAfterReleaseWhenDone() {
-        guard let window = escapeAfterRelease, note == nil, pins.unsent.isEmpty,
+        guard let window = escapeAfterRelease, note == nil, awaitingField.isEmpty, pins.unsent.allSatisfy(\.hasWords),
               asks.cancellable(sendsWait: sendsWait, after: window.asksBefore) == nil, unstoredNote?() == nil else { return }
         endEscapeAfterRelease(because: "nothing left to stop")
     }

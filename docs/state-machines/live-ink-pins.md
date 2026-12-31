@@ -91,23 +91,21 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | open, without words | `pressReturn` | gone; the first without words, else the newest, open | `.open`, or `.close` with none left |
 | unsent | `pressCommandReturn`, some pin has words | those with words sent, the rest gone | `.send(ids)` |
 | open | `closeField` | with words: unsent, not open. Without: gone | `taken` comes back |
-| unsent | `discardUnsent` | gone | `taken` comes back |
+| unsent without words | `discardTakenByEsc` | gone | `taken` comes back |
 | unsent, sent | `left`: it was cleared or finished, or its window closed and it is not in `staying(of:asking:owed:)` (unsent with words, open, owed its final words, or in an ask under way), or it stayed for words that never came (`keptForWords`) | gone | the field goes to the newest left, or closes; `taken` leaves its answer for good |
 | unsent, sent | `forgetTaken`: its window closed and it stays | unchanged | `taken` leaves its answer for good |
 | sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
 | sent | `giveBack`: its ask failed, or its × stopped it while the field could not open | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
 
-Pins out of sight (`waitingPins`: on a minimized or covered window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardUnsent`, `button`, `isAllSaid` and `nextNumber`. With the chord up, `discardUnsent` passes over those in `givenBack` as well (`LiveInk.pinsEscPassesOver`), and so does the ask that sends itself as the person stops talking (`sendSaidPins`).
+Pins out of sight (`waitingPins`: on a minimized or covered window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardTakenByEsc`, `button`, `isAllSaid` and `nextNumber`. The ask that sends itself as the person stops talking (`sendSaidPins`) passes over those in `givenBack` as well.
 
 **Who owns a pin's words**
 
 `LivePins` owns them from the first letter, in the pin's entry, first in `unsent` and then in `sent`. The copy on
-the mark (`LivePin.words`) and the one in the ask's message are never read back. Three things end that:
+the mark (`LivePin.words`) and the one in the ask's message are never read back. Two things end that:
 
-1. The person takes the pin away: Esc, Return on it with no words, or clearing the screen.
+1. The person takes the pin away: Esc or Return on it once they emptied it, or clearing the screen.
 2. Its ask is answered, or a session takes it. Its window closing then takes the pin.
-3. Its ask went by itself as the person stopped talking, and they stop it.
-
 Nothing else does. A window that closes, a display that goes and an ask that fails or is stopped leave the words
 in their entry, so `staying(of:asking:owed:)` keeps the pins each ask under way was the first to be about
 (`LiveAsks.askingFirst`). A pin in an ask under way belongs to that ask alone: a follow-up on another answer is not

@@ -137,8 +137,6 @@ final class LiveInk {
     var turnedAt = Date()
     /// This hold placed a pin or opened one, or the person pressed on the field, so its keys are the field's.
     var holdUsesNote = false
-    /// The note is sent because the person stopped talking (`liveInkSendWhenQuiet`).
-    var sendingOnRelease = false
     /// The target the note before was sent to, and when, which the next note starts from.
     var lastTarget: LiveNotePopover.Sent?
     /// The asks since the screen was last cleared, and each mark's part in them.
@@ -363,8 +361,7 @@ final class LiveInk {
         let id: LiveAsks.Ask.ID
         let about: [Mark]
         let point: CGPoint
-        switch asks.begin(among: shown, following: following, toSession: session != nil, sentOnRelease: sendingOnRelease,
-                          at: pointer) {
+        switch asks.begin(among: shown, following: following, toSession: session != nil, at: pointer) {
         case .refused(let refusal, let effects):
             run(effects)
             return .failure(LiveResponder.Failure(reason: refusal.rawValue, detail: refusal.detail))

@@ -14,7 +14,7 @@ Tracks every ask from the moment pins are sent until its answer is closed. `Live
 - `asking`: with the responder, or pending in it.
 - `answered`, `failed`: settled. They stay until closed. `isUnderWay` is the first three.
 
-Per ask also: `toSession` (never waits and is never sent to the responder; its phase stays `looking` from `begin` until `sentToSession`, `failed`, `cancelled`, `dismissed` or `cleared`), `fresh`, `sentOnRelease` (sent by `liveInkSendWhenQuiet`; never on a follow-up), `spot` (the pointer, for an ask with no pin; `[state]` `atPointer`), `about`, `say`, `leader`, `actions`, `picked`, `draft`, `findings`, `reason`, `picture`.
+Per ask also: `toSession` (never waits and is never sent to the responder; its phase stays `looking` from `begin` until `sentToSession`, `failed`, `cancelled`, `dismissed` or `cleared`), `fresh`, `spot` (the pointer, for an ask with no pin; `[state]` `atPointer`), `about`, `say`, `leader`, `actions`, `picked`, `draft`, `findings`, `reason`, `picture`.
 Per mark (`Record`): `roles` (`asked`, `noteInk`), `answer: Ask.ID?`, `finishing`. A record with no roles, answer or finish is deleted.
 Side tables: `picks[askID]` (the answer a picked button was picked under, plus `aside`), `withdrawn` (session asks Esc stopped before their send was stored), `lastID` (never reset, so ids are never reused, not even after `cleared`; above every ask's id, though a stopped follow-up puts its answer back after newer asks, so `newest` can have a lower id. Checked by: `testAStoppedFollowUpPutsItsAnswerLastAndNoEarlierAskIsAfterTheLastIdGiven` and the random-sequence test).
 
@@ -43,7 +43,7 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 | under way, not a follow-up | `failed` | `failed`, about the pins of other asks alone | `removeAnswer`, `notice` or `say`; `returnPins` if its pins are given back |
 | session `looking` | `sentToSession` | ended | `finish(about ∪ ink − otherAsks ∪ answer, .dismissed)` |
 | settled, or under way to a session with no send grace | `dismissed` | ended | `finish(answer ∪ about − others)` |
-| under way | `cancelled` | ended, or restored | `interrupt` only if `asking`; `removeAnswer`; `reopenNote` if its pins are given back, or `remove` of those pins when `sentOnRelease`; session ask: id into `withdrawn` |
+| under way | `cancelled` | ended, or restored | `interrupt` only if `asking`; `removeAnswer`; `reopenNote` if its pins are given back; session ask: id into `withdrawn` |
 | settled | `cancelled`, `failed`, `replyCame`, `answerCame`, `packetCame` | — (ignored) | — |
 | any | `removed`, `windowGone`, `finished` | marks lose roles; settled asks with no answer mark left end (`endAnswersWithNoMarks`); asks under way stay | `finished`: `remove(ids)` |
 | any | `cleared` | every ask ended | `ended(id)` for each; `picks` emptied; roles, answers, finishing dropped; `withdrawn` and `lastID` kept; no `interrupt` |
@@ -54,7 +54,7 @@ Side tables: `picks[askID]` (the answer a picked button was picked under, plus `
 - Asks go to the responder one at a time, in order, each only when `waiting`. Checked by: the same test.
 - What comes back for an ask no longer under way changes nothing. Checked by: the same test, `testAReplyAndAnAnswerFromAStoppedAskAreDropped`, `testAPacketFromAClearedAskIsDroppedAndTheNextAskTakesItsOwn`.
 - `interrupt` is emitted only for the ask the responder has. Checked by: the same test, `testEscStopsTheNewestAskFirstAndTheResponderOnlyForTheOneItHas`.
-- Esc on an ask sent on release gives no pins back: its new pins are removed. Checked by: `LiveAsksSentOnReleaseTests`.
+- Esc on an ask gives its new pins back, also when it went by itself as the person stopped talking. Checked by: `testStoppingAnAskGivesItsNewInkBackToTheNote`, `testStoppingTheAskThatWentAsTheTalkingEndedGivesTheCommentBackWithItsWords`.
 - An ask with no pin has a `spot`, the point its picture is taken under, and an ask following its answer keeps it and takes no pins, even with other pins asked about on screen. `drawnInk` gives its picture and message none of the person's pins, which `LiveInk.ask`, `send` and `share` all go through. Esc on it opens no note. Without a pointer, an ask with no pin is still refused. Checked by: `LiveAsksWithoutInkTests`.
 - A session ask Esc stopped has its first arrival swallowed and a stored note withdrawn. Checked by: `testStoppingASessionAskWithdrawsItsNoteIfItIsStoredAfterAll`, `testStoppingASessionAskBeforeItsPacketSendsNothing`.
 - A removed mark loses its roles and its finish; asks under way are unchanged. Checked by: `testAnErasedMarkLosesItsRolesAndItsFinish`.

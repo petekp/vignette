@@ -24,7 +24,7 @@ enum LiveEscape {
         /// The comment field closes, and a pin without words goes with it. While the field has the keys, or
         /// right after the chord is let go. Words heard after the release for no pin go too.
         case closeField = "close-field"
-        /// Every unsent pin goes but those Esc passes over, and an answer's marks they took come back.
+        /// The unsent pins in sight without words go, and an answer's marks they took come back.
         case discardPins = "discard-pins"
         /// The chord is held, or a press outlives it: inking stops, and words heard for no pin go.
         case cancelHold = "cancel-hold"
@@ -32,9 +32,6 @@ enum LiveEscape {
         case closeReplyField = "close-reply-field"
         /// The newest ask under way or waiting its turn is stopped, and its ink can be asked about again.
         case cancelAsk = "cancel-ask"
-        /// The newest ask under way, which went by itself when the person stopped talking, is stopped,
-        /// and its ink and words go with it.
-        case discardAsk = "discard-ask"
         /// The focus run or the steps still to show are let go.
         case endTour = "end-tour"
         /// The newest answer in sight closes as its × closes it: its reply, buttons and the agent's marks leave,
@@ -66,9 +63,9 @@ enum LiveEscape {
         var sessionListOpen = false
         /// A Return in the field waits for the last words heard (`LiveInk.returnForWords`).
         var returnWaits = false
-        /// An unsent pin is there that Esc may take.
+        /// An unsent pin is there that Esc may take: in sight, without words (`LiveInk.pinsEscTakes`).
         var pinsUnsent = false
-        /// An unsent pin is there that Esc passes over (`LiveInk.pinsEscPassesOver`).
+        /// An unsent pin is there that Esc passes over: one with words, or out of sight.
         var pinsPassedOver = false
         /// The chord was let go, and nothing `LiveInk.keepEscapeAfterRelease` lists has ended that since.
         var justLetGo = false
@@ -81,8 +78,6 @@ enum LiveEscape {
         /// an ask to a session until its send has been stored, since only a send still in its grace can
         /// be withdrawn.
         var askCanBeCancelled = false
-        /// The ask Esc would stop went by itself when the person stopped talking.
-        var askSentOnRelease = false
         var tourRunning = false
         /// A reply or an agent's mark of an answer that has come, or a failure, shows that is not
         /// already leaving.
@@ -124,7 +119,7 @@ enum LiveEscape {
         guard state.note == .none else { return nil }
         if state.replyFieldOpen { return .closeReplyField }
         if state.askCanBeCancelled, state.pointerOnInk || state.justLetGo {
-            return state.askSentOnRelease ? .discardAsk : .cancelAsk
+            return .cancelAsk
         }
         guard state.pointerOnInk else { return nil }
         if state.tourRunning { return .endTour }

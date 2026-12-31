@@ -152,7 +152,7 @@ struct LiveAsks: Equatable {
     /// `following` is the reply whose button the person picked: the ask takes that answer's place and
     /// is about its marks and that answer's ink, or its ask's window, never the new ink.
     mutating func begin(among shown: [Mark], following: Following?, toSession: Bool = false,
-                        sentOnRelease: Bool = false, at pointer: CGPoint? = nil) -> Begun {
+                        at pointer: CGPoint? = nil) -> Begun {
         let before = asks.map(\.id)
         let answered = following.flatMap { ask(withReply: $0.reply.id) }
         let about = following == nil ? (pointer == nil ? about(among: shown) : [])
@@ -168,7 +168,7 @@ struct LiveAsks: Equatable {
         lastID += 1
         let leader = Self.leader(of: about)
         var new = Ask(id: lastID, phase: .looking, about: ids, fresh: fresh, toSession: toSession,
-                      sentOnRelease: sentOnRelease && following == nil, spot: spot, leader: leader)
+                      spot: spot, leader: leader)
         if let following {
             new.say = following.reply
             new.picked = following.pick
@@ -279,12 +279,12 @@ struct LiveAsks: Equatable {
             guard let current = ask(id), current.isUnderWay else { break }
             if current.toSession { withdrawn.insert(id) }
             let present = unask(current)
-            if !current.sentOnRelease { add(.noteInk, to: present) }
+            add(.noteInk, to: present)
             let interrupt: [Effect] = current.phase == .asking ? [.interrupt] : []
             if let restored = restore(id, saying: nil, shown: shown) { return interrupt + [restored] }
             let removal = removeAnswer(of: id)
             end(id)
-            let ink: [Effect] = present.isEmpty ? [] : [current.sentOnRelease ? .remove(present) : .reopenNote]
+            let ink: [Effect] = present.isEmpty ? [] : [.reopenNote]
             return interrupt + [removal] + ink
         case .finished(let ids):
             // A clear, or an earlier timer for the same marks, has ended it already.

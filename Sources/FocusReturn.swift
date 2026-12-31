@@ -8,7 +8,7 @@ final class FocusReturn {
     private(set) var previousApp: NSRunningApplication?
     /// When `previousApp` last became the active app, for the hand-back's log line. Nil for the app
     /// that was in front when Vignette launched.
-    private var previousAppSince: Date?
+    private(set) var previousAppSince: Date?
     /// When `restore` last handed the keys to `previousApp`, in seconds of system uptime. The app's
     /// activation follows, and tells nobody it was not the person's.
     private(set) var handedBackAt: TimeInterval?

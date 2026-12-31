@@ -200,4 +200,19 @@ final class LiveInkQuickHoldsTests: LiveInkListeningCase {
         try hear(3)
         XCTAssertEqual(transcriber.framesHeard, [1, 2, 3])
     }
+
+    func testStoppingTheAskThatWentAsTheTalkingEndedGivesTheCommentBackWithItsWords() throws {
+        _ = openNote(on: a)
+        putInSight([a])
+        try listen()
+        try say("wider")
+        liveInk.isInking = false
+        endListening()
+        XCTAssertEqual(sent, ["wider"])
+        _ = liveInk.asks.reduce(.drew(a))
+        guard case .began(let ask, _, _, _) = liveInk.asks.begin(among: liveInk.shownMarks, following: nil) else { return XCTFail("no ask began") }
+        liveInk.cancelAsk(ask)
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(liveInk.pins.unsent.map(\.words), ["wider"])
+    }
 }

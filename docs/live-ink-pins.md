@@ -59,9 +59,7 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - Stopping an ask, with Esc or its ×, gives its pins back with their words, and the field opens on the newest
   (`LiveInk.takeBackPins`). A field up already, as when the × is clicked while typing, stays where it is
   (`LiveInk.fieldMayOpen`). Until the field opens on a pin that came back without it, the ask that goes as
-  the person stops talking passes over that pin (`LiveInk.doneListening`). An ask that went by itself as the person stopped talking takes its pins with it
-  (`docs/live-ink-esc.md`).
-- An ask that fails gives its pins back too, and its failure hangs beside them. The field stays where it is and
+  the person stops talking passes over that pin (`LiveInk.doneListening`).- An ask that fails gives its pins back too, and its failure hangs beside them. The field stays where it is and
   takes no keys, since the person may be typing elsewhere by then. A click on a pin opens it, and closing the
   failure leaves the pins.
 - When a window closes or its display goes, an unsent pin with words stays where it stood on the screen, or
