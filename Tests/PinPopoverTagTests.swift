@@ -195,7 +195,7 @@ final class PinPopoverTagTests: XCTestCase {
         defer { field.close() }
         field.type("@fix ")
         XCTAssertEqual(field.editor.string, "@fix comments")
-        XCTAssertEqual(field.sent.last, .changed("@fix ", offered: "@fix comments"))
+        XCTAssertEqual(field.sent.last, .changed("@fix ", offered: "@fix comments", isOnlyTag: true))
         field.type("comments why?")
         XCTAssertEqual(field.sent.last, .changed("@fix comments why?"))
     }
