@@ -12,25 +12,28 @@ extension ThumbnailController {
         return bottoms
     }
 
-    /// Lifts the cards whose slots were at `before` back there, in the update that moved them.
+    /// Lifts the cards whose slots were at `before` back there, in the update that moved them. The empty slot of a
+    /// card in the annotator or in flight goes at once to where the flight lands.
     func lift(from before: [UUID: CGFloat], over duration: Double) {
         let now = slotBottoms(), lifts = before.reduce(into: [UUID: CGFloat]()) { lifts, was in
-            if let bottom = now[was.key], abs(bottom - was.value) > 0.5 { lifts[was.key] = bottom - was.value }
+            if !model.outCards.contains(was.key), let bottom = now[was.key], abs(bottom - was.value) > 0.5 { lifts[was.key] = bottom - was.value }
         }
         model.addLifts(lifts, over: duration)
     }
 
-    /// The lifts spring to nothing on the next turn. `first` runs before the spring starts and
-    /// `alongside` inside it.
+    /// The lifts spring to nothing on the next turn, or once no sent pins cross to a card. `first` runs before the spring
+    /// starts, unless the column was dismissed meanwhile, and `alongside` inside it.
     func springLifts(over duration: Double, first: @escaping () -> Void = {}, alongside: @escaping () -> Void = {}) {
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            first()
-            withAnimation(Anim.spring(duration)) {
-                self.model.liftLeft = .zero
-                alongside()
+            self?.pinsHold.whenClear { [weak self] in
+                guard let self else { return }
+                if visible { first() }
+                withAnimation(Anim.spring(duration)) {
+                    self.model.liftLeft = .zero
+                    alongside()
+                }
+                followSlots(over: duration)
             }
-            self.followSlots(over: duration)
         }
     }
 
@@ -48,7 +51,7 @@ extension ThumbnailController {
     func shiftUp(for card: Card) { shiftUp(to: [card] + model.cards, entering: [card.id], scrollsHome: true) }
 
     /// `entering` join the column as `next`; with `scrollsHome` the column drops back from its scroll too.
-    private func shiftUp(to next: [Card], entering ids: [UUID], scrollsHome: Bool) {
+    func shiftUp(to next: [Card], entering ids: [UUID], scrollsHome: Bool) {
         let before = slotBottoms().mapValues { $0 - (scrollsHome ? model.scroll : 0) }
         layoutPanel(shrinkLater: false, animated: false, followsSlots: false) {
             model.slidingOut = false
@@ -63,11 +66,11 @@ extension ThumbnailController {
             // The oldest card leaves the top with its transition, once the column is moving.
             guard let self else { return }
             if self.removeOverflow() { self.relayout() }
-        }
-        // The card's slide reads `entering` when it starts, on the next turn.
-        DispatchQueue.main.asyncAfter(deadline: .now() + ui.shiftUpDuration) { [weak self] in
-            guard let self, let entering = self.model.entering, ids.contains(entering) else { return }
-            self.model.entering = nil
+            // The card's slide reads `entering` when it starts, with this.
+            DispatchQueue.main.asyncAfter(deadline: .now() + ui.shiftUpDuration) { [weak self] in
+                guard let self, let entering = model.entering, ids.contains(entering) else { return }
+                model.entering = nil
+            }
         }
     }
 

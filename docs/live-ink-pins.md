@@ -112,5 +112,5 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - A press on an unsent pin or an answer's mark takes nothing off the pointer until it is a drag. A press before the Comment cursor
   shows finds no marker there, so the pin blooms out of its tip as a new one does in the editor. With Reduce Motion the pointer
   keeps its marker and the pin shows at its size.
-- The thinking light goes round inside the teardrop, not the area. When its ask is done, a flat green copy of the pin
+- The thinking light moves inside the teardrop, not the area. When its ask is done, a flat green copy of the pin
   fades in over it, and both fade away.

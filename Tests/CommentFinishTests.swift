@@ -1,7 +1,7 @@
 import XCTest
 
 final class CommentFinishTests: XCTestCase {
-    private let start = CommentFinish.Start(light: CommentPinLook.Light(turned: 0.3, brightness: 0.8), bloom: 0.35)
+    private let start = CommentFinish.Start(light: CommentPinLook.Light(time: 0.3, brightness: 0.8), bloom: 0.35)
 
     func testEveryFinishBeginsAsTheThinkingPinLooked() {
         for finish in CommentFinish.allCases {

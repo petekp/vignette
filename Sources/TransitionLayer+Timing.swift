@@ -27,6 +27,10 @@ struct FlightTiming {
     /// column follows (`TransitionLayer.fly`'s `spring`). It covers its target only once it is within
     /// half a point.
     static let slideOut = FlightTiming(bounce: 0, durationShare: 1)
+    /// A picture leaving level with a slot comes to the slot's height and size on `leveling`, while `across` carries it
+    /// sideways. With these shares it is within 5 points of the slot's height before it touches the screen's edge.
+    static let leveling = FlightTiming(bounce: Anim.flightBounce, durationShare: 0.4)
+    static let across = FlightTiming(bounce: 0, durationShare: 0.8)
 
     private let bounce: Double
     /// The spring's own duration as a share of the flight's.

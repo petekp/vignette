@@ -29,6 +29,12 @@ final class SentPinsCornerView: NSView {
 
     private var layers: SentPinsLayer?
     private var shown: (pins: SentPins, markStyle: MarkStyle, still: Bool, landed: SentPinsFlight)?
+    /// What `tipOnScreen` last read. SwiftUI lays the cards out up to two refreshes after their panel grows for a new one. Until
+    /// then they are where they were, and their places in the panel read as if they had moved with its top.
+    private var read: (place: CGPoint, inside: CGPoint, size: CGSize, at: CFTimeInterval)?
+    private static let laidOutIn: CFTimeInterval = 0.1
+    /// The pins are landing, and the flight places them here (`land`).
+    private(set) var isLanding = false
     /// The fold under way: when it began, and the light it began with.
     private var fold: (from: TimeInterval, start: CommentFinish.Start)?
 
@@ -41,16 +47,60 @@ final class SentPinsCornerView: NSView {
 
     /// Where the tip is drawn now, in global top-left points.
     var tipOnScreen: CGPoint? {
-        guard let window else { return nil }
-        return StateReport.flipped(window.convertToScreen(convert(CGRect(origin: Self.tip, size: .zero), to: nil))).origin
+        guard let window, let content = window.contentView else { return nil }
+        let inside = convert(Self.tip, to: content), size = window.frame.size, now = CACurrentMediaTime()
+        if let read, read.size != size, read.inside == inside, now - read.at < Self.laidOutIn { return read.place }
+        let place = StateReport.flipped(window.convertToScreen(convert(CGRect(origin: Self.tip, size: .zero), to: nil))).origin
+        read = (place, inside, size, now)
+        return place
     }
 
-    /// Shows the pins, or hides them, in the frame their flight's copy goes or comes.
+    /// The share of the thinking light the pins have now.
+    var lit: CGFloat {
+        let full = Settings.shared.data.ui.thinkingPinBrightness
+        return full > 0 ? (layers?.light?.shines ?? 0) / CGFloat(full) : 0
+    }
+
+    /// Shows the pins at rest, or hides them, in the frame their flight's copy goes or comes.
     func showInFlightsPlace(_ on: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         layers?.root.opacity = on ? 1 : Self.allButClear
-        CATransaction.commit()
+        guard isLanding else { return }
+        isLanding = false
+        layers?.hold(nil)
+        PinGel.draw(placeAtRest())
+    }
+
+    /// Whether every pin of `look` has reached the card and the window can show them all.
+    func hasRoom(for look: SentPinsLook) -> Bool {
+        guard let window else { return false }
+        // Past half its way the light is too faint for its cut edge to show.
+        let ui = Settings.shared.data.ui, light = GlassLook.reach(at: ui.pinElevation, softness: ui.pinShadowSoftness, share: 0.5)
+        let room = StateReport.flipped(window.frame).insetBy(dx: light, dy: light)
+        return look.flyers.isEmpty && look.melted.allSatisfy { room.contains($0.filledNow) }
+    }
+
+    /// Places the pins as they are at one moment of their landing, with their tip's place at rest at `tip`, and answers the gels left to
+    /// draw. Drawn here, they are a part of the card, however it moves.
+    func land(_ look: SentPinsLook, tip: CGPoint, light: CommentPinLook.Light, strength: Float) -> [PinGel] {
+        guard let shown, let layers else { return [] }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        isLanding = true
+        layers.root.opacity = max(strength, Self.allButClear)
+        layers.hold(light)
+        return layers.place(look.onCard(movedBy: CGVector(dx: Self.tip.x - tip.x, dy: Self.tip.y - tip.y)), own: shown.pins.numbers, markStyle: shown.markStyle, moving: true)
+    }
+
+    /// Makes one of the pictures the landing needs, before it begins.
+    func makeSpare() { _ = layers?.makeSpare() }
+
+    private func placeAtRest() -> [PinGel] {
+        guard let shown, let layers else { return [] }
+        return layers.place(shown.landed.look(), own: shown.pins.numbers, markStyle: shown.markStyle, moving: false)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -88,7 +138,10 @@ final class SentPinsCornerView: NSView {
             self.layers = made
             return made
         }()
+        guard !isLanding else { return think(shown.pins.phase.isLit) }
+        if shown.pins.landsAt != nil, shown.pins.numbers.count > 1 { layers.makeRoom() }
         layers.root.opacity = shown.pins.landsAt == nil ? 1 : Self.allButClear
+        if let from = shown.pins.fadesInFrom { fadeIn(layers.root, from: from) }
         if case .folding(let from) = shown.pins.phase, shown.pins.landsAt == nil {
             // Until it begins, the pins are as they were.
             SentPinsClock.shared.run(self) { [weak self] in self?.step(at: $0, from: from) ?? [] }
@@ -98,8 +151,21 @@ final class SentPinsCornerView: NSView {
             fold = nil
         }
         guard fold == nil else { return }
-        PinGel.draw(layers.place(shown.landed.look(), own: shown.pins.numbers, markStyle: shown.markStyle, moving: false))
-        think(shown.pins.phase.isLit && shown.pins.landsAt == nil)
+        PinGel.draw(placeAtRest())
+        // Out of sight while the flight draws the pins, so it looks the same as the flight's when these take over.
+        think(shown.pins.phase.isLit)
+    }
+
+    /// Takes as long as the pins on the windows take to fade out, so one goes as the other comes.
+    private func fadeIn(_ root: CALayer, from: TimeInterval) {
+        guard CACurrentMediaTime() < from + LiveMarksLayer.doneFade else { return }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.beginTime = root.convertTime(from, from: nil)
+        fade.duration = LiveMarksLayer.doneFade
+        fade.fillMode = .backwards
+        root.add(fade, forKey: "fades in")
     }
 
     // MARK: The thinking light

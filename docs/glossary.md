@@ -33,7 +33,7 @@ _Avoid_: Toast, preview, popup
 **Recent stack**:
 The column of the newest cards that the shortcut opens, and that stays until it is dismissed. Lone
 thumbnails become a recent stack of their own cards when a person selects one, or presses Esc in
-the editor while other cards are in the corner.
+the editor and the picture comes back to other cards in the corner.
 _Avoid_: Gallery, history, list
 
 **Keyed**:

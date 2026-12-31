@@ -23,6 +23,9 @@ final class SentPinsTrips {
         if flies {
             pins.landsAt = CACurrentMediaTime() + (LiveMarksLayer.thinkingFade + SentPinsMotion.alone) * Settings.shared.motionScale
             cards.carry(pins, on: shot)
+        } else if Settings.shared.motionScale == 0 {
+            pins.fadesInFrom = CACurrentMediaTime()
+            cards.carry(pins, on: shot)
         }
         if !canTakeBack { trip.release() }
         return flies

@@ -129,6 +129,16 @@ final class StackModelTests: XCTestCase {
         XCTAssertNil(model.neighbor(of: URL(fileURLWithPath: "/tmp/elsewhere.png").screenshotKey, .older), "not in the column")
     }
 
+    func testLeftAndRightKeepTheOrderTheThumbnailsCameInWhenOneMovesBehindTheFirst() {
+        let model = model(cards: 3)
+        let keys = model.cards.map(\.shot.key)
+        model.arrivals = model.cards.map(\.id)
+        model.cards.swapAt(0, 1)
+        XCTAssertEqual(model.neighbor(of: keys[0], .older)?.shot.key, keys[1])
+        XCTAssertNil(model.neighbor(of: keys[0], .newer))
+        XCTAssertEqual(model.neighbor(of: keys[1], .older)?.shot.key, keys[2])
+    }
+
     func testEveryCardOnScreenThatTheStackShowsStaysAndOnlyTheOthersEnter() {
         let model = model(cards: 3)
         let onScreen = model.cards.map { ($0.shot.key, $0.id) }

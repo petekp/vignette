@@ -51,8 +51,8 @@ struct CornerPresentation: Equatable {
         case selected
         /// The editor took the keys.
         case editorOpened
-        /// The annotation run is over.
-        case editorClosed(RunEnding?)
+        /// The annotation run is over. `lands` unless its picture leaves the screen.
+        case editorClosed(RunEnding?, lands: Bool = true)
         /// A card came home from the editor and is in its slot; `others` when other cards share the column.
         case cardLanded(UUID, others: Bool)
         case dismiss(DismissReason)
@@ -124,9 +124,9 @@ struct CornerPresentation: Equatable {
             editorOpen = true
             stackOnLanding = false
             return [.releaseKeys]
-        case .editorClosed(let ending):
+        case .editorClosed(let ending, let lands):
             editorOpen = false
-            stackOnLanding = ending == .back && mode == .thumbnails
+            stackOnLanding = lands && ending == .back && mode == .thumbnails
             // The shortcut's stack takes the keys from the editor; any other hand hands them back,
             // and the stack, or the corner Esc made the stack, takes them again when the card lands.
             guard let ending, ending != .shortcut else { return [] }
@@ -187,7 +187,7 @@ extension CornerPresentation.Event: CustomStringConvertible {
         case .listed(let found): return found ? "listed" : "listed(nothing)"
         case .selected: return "selected"
         case .editorOpened: return "editorOpened"
-        case .editorClosed(let ending): return "editorClosed(\(ending.map { "\($0)" } ?? "no hand"))"
+        case .editorClosed(let ending, _): return "editorClosed(\(ending.map { "\($0)" } ?? "no hand"))"
         case .cardLanded: return "cardLanded"
         case .dismiss(let reason): return "dismiss(\(reason.rawValue))"
         case .slidOut: return "slidOut"

@@ -121,9 +121,9 @@ final class MotionTests: XCTestCase {
         let now = leg.placement(at: CGPoint(x: 300, y: 400), from: .zero, to: CGPoint(x: 300, y: 400))
         XCTAssertNotEqual(was.offset, .zero, "the old path still bows where the new one ends")
         XCTAssertEqual(now, FlightCurve.Placement(offset: .zero, scale: 1), "a path's own end is flat")
-        XCTAssertEqual(FlightCurve.blend(was, now, 1), now, "settled, only the new path counts")
-        XCTAssertEqual(FlightCurve.blend(was, now, 0), was, "the frame it is aimed again, only the old one")
-        let half = FlightCurve.blend(was, now, 0.5)
+        XCTAssertEqual(FlightCurve.mixed([(was, 0), (now, 1)]), now, "settled, only the new path counts")
+        XCTAssertEqual(FlightCurve.mixed([(was, 1), (now, 0)]), was, "the frame it is aimed again, only the old one")
+        let half = FlightCurve.mixed([(was, 0.5), (now, 0.5)])
         XCTAssertEqual(half.offset.width, was.offset.width / 2, accuracy: 0.001)
         XCTAssertEqual(half.offset.height, was.offset.height / 2, accuracy: 0.001)
     }

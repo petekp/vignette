@@ -107,6 +107,13 @@ final class CornerPresentationTests: XCTestCase {
         }
     }
 
+    func testEscWithAPictureThatLeavesTheScreenKeepsTheOthersLoneThumbnails() {
+        var p = after(.cardsShown, .editorOpened)
+        XCTAssertEqual(p.reduce(.editorClosed(.back, lands: false)), [.restoreFocus(reason: "annotator closed")])
+        XCTAssertFalse(p.becomesStack)
+        XCTAssertTrue(p.leavesOnItsOwn)
+    }
+
     func testTheStackTakesTheKeysBackWhenTheCardLandsFromTheEditor() {
         var p = after(.shortcut(.shortcut), .listed(found: true))
         XCTAssertEqual(p.reduce(.editorOpened), [.releaseKeys])

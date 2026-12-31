@@ -51,14 +51,15 @@ struct FlightCurve: Equatable {
         return Placement(offset: CGSize(width: nx * bow, height: ny * bow), scale: 1 + depth * peak)
     }
 
-    /// Two placements read at the same point, mixed: `t` 0 is all of `was`, 1 all of `now`. A
-    /// flight aimed down a new path in mid-air crosses from the old bow to the new one over the
-    /// rest of its animation instead of stepping sideways in a frame. At 1 only the new path
-    /// counts, and its placement at its own target is nothing, so the card still lands there.
-    static func blend(_ was: Placement, _ now: Placement, _ t: CGFloat) -> Placement {
-        let t = min(1, max(0, t))
-        return Placement(offset: CGSize(width: was.offset.width + (now.offset.width - was.offset.width) * t,
-                                        height: was.offset.height + (now.offset.height - was.offset.height) * t),
-                         scale: was.scale + (now.scale - was.scale) * t)
+    /// The placements of a flight's paths, read at the same point, added up by the share of each. A flight aimed down a
+    /// new path in mid-air crosses from the old bow to the new one over the rest of its animation instead of stepping
+    /// sideways in a frame. Settled, only the new path counts, and its placement at its own target is nothing, so the
+    /// card still lands there.
+    static func mixed(_ placements: [(placement: Placement, share: Double)]) -> Placement {
+        placements.reduce(into: Placement(offset: .zero, scale: 1)) { sum, part in
+            sum.offset.width += part.placement.offset.width * part.share
+            sum.offset.height += part.placement.offset.height * part.share
+            sum.scale += (part.placement.scale - 1) * part.share
+        }
     }
 }

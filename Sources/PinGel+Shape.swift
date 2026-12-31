@@ -67,6 +67,14 @@ extension PinGel {
             return rect.insetBy(dx: -past, dy: -past)
         }
 
+        /// The box it fills as it is stretched now, without its light.
+        var filledNow: CGRect {
+            guard let drop else { return rect }
+            let half = rect.width / 2, wide = half * drop.stretch.longer(along: CGVector(dx: 1, dy: 0)), high = half * drop.stretch.longer(along: CGVector(dx: 0, dy: 1))
+            let end = CGRect(x: rect.midX + drop.tail.dx, y: rect.midY + drop.tail.dy, width: 0, height: 0).insetBy(dx: -sharpRadius, dy: -sharpRadius)
+            return rect.insetBy(dx: half - wide, dy: half - high).union(end)
+        }
+
         static func body(of teardrop: PinTeardrop, tint: Tint, height: CGFloat) -> Shape {
             let square = teardrop.square, radius = min(square.width, square.height) / 2
             let tip = Corner(right: teardrop.tip.x > square.midX, bottom: teardrop.tip.y > square.midY)

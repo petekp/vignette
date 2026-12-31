@@ -19,8 +19,6 @@ enum SentPinsMotion {
     /// How far the pin on the card reaches for one that comes, and how far one pushes it, in sides of a pin.
     static let reach: CGFloat = 0.09
     static let give: CGFloat = 0.07
-    /// How fast the first pin comes in, pt a second.
-    static let lands: CGFloat = 330
     /// The furthest a pin goes round the card's pin before it comes in, in radians.
     private static let furthestRound: CGFloat = 2.1
 

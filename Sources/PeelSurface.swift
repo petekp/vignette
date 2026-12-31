@@ -29,8 +29,6 @@ final class PeelSurface {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        // Above the stack's own level: a click on the stack orders its window to the front of that level.
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
@@ -58,13 +56,20 @@ final class PeelSurface {
     }
 
     /// Puts the window over `stack`, on its screen.
-    func orderIn(over stack: NSWindow, on screen: NSScreen) {
+    func orderIn(over stack: NSWindow, on screen: NSScreen, mayGoDown: Bool) {
         self.screen = screen.frame
         scale = screen.backingScaleFactor
         screenRate = screen.maximumFramesPerSecond
         player.metal.contentsScale = scale
+        takeLevel(over: stack, mayGoDown: mayGoDown)
         if panel.frame != screen.frame { panel.setFrame(screen.frame, display: false) }
         if stack.isVisible { panel.order(.above, relativeTo: stack.windowNumber) }
+    }
+
+    /// Above the stack's own level: a click on the stack orders its window to the front of that level.
+    func takeLevel(over stack: NSWindow, mayGoDown: Bool) {
+        let level = NSWindow.Level(rawValue: stack.level.rawValue + 1)
+        if level > panel.level || mayGoDown && level < panel.level { panel.level = level }
     }
 
     /// Counts the frames from here on their own, unless sheets are still in the air.
