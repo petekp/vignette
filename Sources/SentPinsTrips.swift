@@ -12,16 +12,33 @@ final class SentPinsTrips {
         self.cards = cards
     }
 
+    /// Draws the copies of a comment's pins over them, so they can leave the moment their card is up. The person sent it at `since`.
+    func getReady(_ request: String, _ sent: [LiveInk.SentPin], since: CFTimeInterval) {
+        let trip = trip(request, sent, landingTint: .pin(.person, resolved: false, over: .zero, backdrop: nil, markStyle: Settings.shared.data.ui.markStyle), since: since)
+        if trip.getReady() { trips[request] = trip }
+    }
+
+    /// The pins of a comment that was not sent after all stay where they are.
+    func stay(_ request: String) { trips[request]?.stay() }
+
+    private func trip(_ request: String, _ sent: [LiveInk.SentPin], landingTint: PinGel.Tint, since: CFTimeInterval) -> SentPinsTrip {
+        SentPinsTrip(request, sent, landingTint: landingTint, liveInk: liveInk, cards: cards, since: since) { [weak self] trip in
+            self?.trips[trip.request] = nil
+            if trip.isTakenBack { self?.cards.dropSentPins(trip.request) }
+        }
+    }
+
     /// The comment's pins go on `shot`'s card, which is up or coming up. False when they do not fly there, and are to
     /// fade where they are.
     func send(_ request: String, _ sent: [LiveInk.SentPin], to shot: Screenshot, canTakeBack: Bool) -> Bool {
         var pins = SentPins(request: request, numbers: sent.map(\.entry.number), tint: landingTint(on: shot))
         cards.carry(pins, on: shot)
-        let trip = SentPinsTrip(request, sent, landingTint: pins.tint, liveInk: liveInk, cards: cards) { [weak self] in self?.trips[$0.request] = nil }
+        if let ready = trips[request], ready.ids != Set(sent.map(\.entry.id)) { ready.stay() }
+        let trip = trips[request] ?? trip(request, sent, landingTint: pins.tint, since: CACurrentMediaTime())
         trips[request] = trip
-        let flies = trip.takeOff()
+        let flies = trip.takeOff(landingTint: pins.tint)
         if flies {
-            pins.landsAt = CACurrentMediaTime() + (LiveMarksLayer.thinkingFade + SentPinsMotion.alone) * Settings.shared.motionScale
+            pins.landsAt = CACurrentMediaTime() + SentPinsMotion.alone * Settings.shared.motionScale
             cards.carry(pins, on: shot)
         } else if Settings.shared.motionScale == 0 {
             pins.fadesInFrom = CACurrentMediaTime()
@@ -45,7 +62,8 @@ final class SentPinsTrips {
     func turnBack(_ request: String, stoppedEarly: Bool) -> Bool {
         let hasPlaces = trips[request] != nil || stoppedEarly
         trips[request]?.turnBack()
-        cards.dropSentPins(request)
+        // A pin that goes back behind its card needs to know where the card is as it leaves.
+        if trips[request]?.isTakenBack == true { cards.sentPinsLeave(request) } else { cards.dropSentPins(request) }
         return hasPlaces && liveInk.isOn
     }
 }

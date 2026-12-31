@@ -30,9 +30,10 @@ struct SentPinsTimes: Equatable {
 
     /// How a pin's last stretch runs once the pin on the card draws it in.
     struct Stretch: Equatable {
-        /// When it starts to slow down, and the share of its flight behind it then, as if it flew all the way.
+        /// How it flies until it starts to slow down, when that is, and how far it still has to go then.
+        var pace: SentPinsLeaving.Pace
         var slows: Double
-        var share: CGFloat
+        var from: CGFloat
         /// When it is near enough that the surfaces reach, when they touch, when it is drawn in and when it is all the way in.
         var near: Double
         var touches: Double
@@ -57,6 +58,8 @@ struct SentPinsTimes: Equatable {
     }
 
     let leaves: [Double]
+    /// How the first one flies.
+    let pace: SentPinsLeaving.Pace
     /// When the first one's tip touches the card's corner, and each other is all the way in.
     let lands: [Double]
     /// Nil with no pins.
@@ -75,14 +78,15 @@ struct SentPinsTimes: Equatable {
     func near(_ place: Int, melt: SentPinsMelt, side: CGFloat) -> CGFloat { (stretches[place]?.room ?? 1) * Self.away(melt.near, size: size, side: side) }
 
     /// For `paths` in number order, which come in from `sides`, to a pin `side` wide.
-    init(_ paths: [SentPinsPath], sides: [CGFloat], melt: SentPinsMelt, landing: SentPinsLanding, side: CGFloat) {
+    init(_ paths: [SentPinsPath], sides: [CGFloat], leaving: SentPinsLeaving, melt: SentPinsMelt, landing: SentPinsLanding, side: CGFloat) {
         let size = 1 - (1 - Self.smallest) * min(CGFloat(max(paths.count - 3, 0)) / 8, 1)
         self.size = size
         guard let leader = paths.first else {
-            (leaves, lands, caught, stretches) = ([], [], nil, [:])
+            (leaves, pace, lands, caught, stretches) = ([], .init(takes: SentPinsMotion.alone, power: leaving.speed), [], nil, [:])
             return
         }
-        var taken = Self.taken(by: landing, in: paths.count > 1 ? SentPinsMotion.air : SentPinsMotion.alone)
+        pace = leaving.first(along: leader)
+        var taken = Self.taken(by: landing, at: pace)
         let touch = taken.at + Self.touches(taken, along: leader, by: landing, side: side)
         guard paths.count > 1 else {
             taken.at += SentPinsMotion.gathers
@@ -99,6 +103,7 @@ struct SentPinsTimes: Equatable {
         // One that comes in behind the first waits until that is there, and those after it make up for it.
         let waits = Self.waits * Double(max(1 - abs(sides[1] - sides[0]) / 0.8, 0))
         let even = joining > 1 ? (apart * Double(joining - 1) - waits) / beats.reduce(0, +) : 0
+        let apartInTime = min(SentPinsMotion.follows, SentPinsMotion.lastFollows / Double(joining))
         let touching = Double(SentPinsPath.least(from: 0, to: 1) { Self.reached($0) >= (melt.near - melt.touches) / (melt.near - melt.held) })
         var leaves = [0.0], lands = [touch], stretches: [Int: Stretch] = [:], near = touch - Self.early + waits
         for place in 1...joining {
@@ -106,13 +111,21 @@ struct SentPinsTimes: Equatable {
             let path = paths[place], length = path.length, reaches = Self.away(melt.near, size: size, side: side), held = Self.away(melt.held, size: size, side: side)
             let room = min(1, 0.45 * length / (reaches + Self.slowing * side)), comes = (melt.reaches + melt.holds) * quick
             let start = room * (reaches + Self.slowing * side), end = room * reaches
-            let share = SentPinsPath.least(from: 0, to: 1) { length * (1 - SentPinsMotion.travelled($0)) <= start }, drawn = near + comes
-            let speed = Self.speed(share, along: path, in: SentPinsMotion.air) + Self.reaching * room * (reaches - held) / CGFloat(comes)
-            let slows = near - Double(2 * (start - end) / max(speed, 1))
+            let drawn = near + comes, left = length > 0 ? min(start / length, 1) : 0
+            /// When it starts to slow down with a whole way that takes `takes`, and when it leaves for that.
+            func flies(_ takes: Double) -> (pace: SentPinsLeaving.Pace, slows: Double, leaves: Double) {
+                let pace = SentPinsLeaving.Pace(takes: takes, power: leaving.speed)
+                let speed = length * pace.speed(left: left) + Self.reaching * room * (reaches - held) / CGFloat(comes)
+                let slows = near - Double(2 * (start - end) / max(speed, 1))
+                return (pace, slows, slows - pace.time(left: left))
+            }
+            // It leaves soon after the one before it, and takes as long as is left for its way.
+            let follows = apartInTime * Double(place), air = SentPinsMotion.air
+            let (pace, slows, leave) = flies(Double(SentPinsPath.least(from: air.lowerBound, to: air.upperBound) { flies(Double($0)).leaves <= follows }))
             let touches = near + comes * touching
             let isIn = drawn + (place == joining ? Self.lastPulls : max(melt.pulls * quick, Self.leastPull))
-            stretches[place] = Stretch(slows: slows, share: share, near: near, touches: touches, drawn: drawn, isIn: isIn, room: room)
-            leaves.append(slows - Double(share) * SentPinsMotion.air)
+            stretches[place] = Stretch(pace: pace, slows: slows, from: start, near: near, touches: touches, drawn: drawn, isIn: isIn, room: room)
+            leaves.append(leave)
             lands.append(isIn)
         }
         let first = (leaves.min() ?? 0) - SentPinsMotion.gathers
@@ -134,6 +147,12 @@ struct SentPinsTimes: Equatable {
     /// How long the pin at `place` gathers itself. One that has to wait begins early, so it is not still until it goes.
     func gathers(_ place: Int) -> Double { min(max(leaves[place], SentPinsMotion.gathers), SentPinsMotion.longestGather) }
 
+    /// When the pin at `place` touches the card, or the pin on it.
+    func touches(_ place: Int) -> Double { stretches[place]?.touches ?? lands[place] }
+
+    /// The last moment the pin at `place` flies freely: its landing slows it from then on.
+    func comesIn(_ place: Int) -> Double { stretches[place]?.near ?? caught?.at ?? lands[place] }
+
     /// When the pin on the card begins to swell with the one at `place`.
     func swells(_ place: Int) -> Double { stretches[place].map { $0.drawn + Self.swellsAfter } ?? lands[place] }
 
@@ -142,21 +161,12 @@ struct SentPinsTimes: Equatable {
     /// The share of the way from where the surfaces begin to reach to where it is drawn in, after a share `t` of the time.
     private static func reached(_ t: CGFloat) -> CGFloat { 1 - between(1, reaching, 0, sinking, t, takes: 1) }
 
-    /// How fast a pin flies after `share` of a flight that takes `takes`, in shares of its way a second.
-    private static func pace(_ share: CGFloat, in takes: Double) -> CGFloat {
-        let step: CGFloat = 0.004
-        return (SentPinsMotion.travelled(share + step) - SentPinsMotion.travelled(share - step)) / (2 * step) / CGFloat(takes)
-    }
-
-    /// The same in pt a second.
-    private static func speed(_ share: CGFloat, along path: SentPinsPath, in takes: Double) -> CGFloat { path.length * pace(share, in: takes) }
-
-    /// Where the springs of `landing` take over a pin whose whole flight would take `takes`, counted from when it leaves.
-    private static func taken(by landing: SentPinsLanding, in takes: Double) -> Caught {
-        let share = SentPinsPath.least(from: 0.1, to: 0.98) {
-            pace($0, in: takes) >= CGFloat(SentPinsLanding.takesOver * landing.pull) * (1 - SentPinsMotion.travelled($0))
-        }
-        return Caught(at: Double(share) * takes, left: 1 - SentPinsMotion.travelled(share), speed: pace(share, in: takes))
+    /// Where the springs of `landing` take over a pin that flies at `pace`, counted from when it leaves: its speed grows against the way it
+    /// has left until they would pull it as fast.
+    private static func taken(by landing: SentPinsLanding, at pace: SentPinsLeaving.Pace) -> Caught {
+        let share = min(max(1 - pace.power / (pace.takes * SentPinsLanding.takesOver * landing.pull), 0.1), 0.98), time = share * pace.takes
+        let left = 1 - pace.travelled(time)
+        return Caught(at: time, left: left, speed: pace.speed(left: left))
     }
 
     /// How long after that the pin's tip touches the card's corner.
@@ -184,17 +194,16 @@ struct SentPinsTimes: Equatable {
         guard let stretch = stretches[place] else {
             guard let caught else { return 0 }
             guard time < caught.at else { return landing.body(from: length * caught.left, speed: -length * caught.speed, after: time - caught.at) }
-            let takes = stretches.isEmpty ? SentPinsMotion.alone : SentPinsMotion.air
-            return length * (1 - SentPinsMotion.travelled(CGFloat((time - leaves[place]) / takes)))
+            return length * (1 - pace.travelled(time - leaves[place]))
         }
         guard time > leaves[place] else { return length }
         guard time < stretch.isIn else { return 0 }
-        if time < stretch.slows { return length * (1 - SentPinsMotion.travelled(CGFloat((time - leaves[place]) / SentPinsMotion.air))) }
+        if time < stretch.slows { return length * (1 - stretch.pace.travelled(time - leaves[place])) }
         let near = near(place, melt: melt, side: side), drawn = stretch.room * Self.away(melt.held, size: size, side: side)
         let speed = (near - drawn) / CGFloat(stretch.drawn - stretch.near)
         if time < stretch.near {
             // From its place and speed in flight to those it is drawn in from.
-            return Self.between(length * (1 - SentPinsMotion.travelled(stretch.share)), Self.speed(stretch.share, along: path, in: SentPinsMotion.air), near,
+            return Self.between(stretch.from, length * stretch.pace.speed(left: length > 0 ? min(stretch.from / length, 1) : 0), near,
                                 Self.reaching * speed, CGFloat((time - stretch.slows) / (stretch.near - stretch.slows)), takes: CGFloat(stretch.near - stretch.slows))
         }
         if time < stretch.drawn { return near - (near - drawn) * Self.reached(CGFloat((time - stretch.near) / (stretch.drawn - stretch.near))) }

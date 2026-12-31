@@ -35,6 +35,7 @@ struct SentPinsFlight: Equatable {
     let style: PinStyle
     let melt: SentPinsMelt
     let springs: SentPinsLanding
+    let leaving: SentPinsLeaving
     /// The screen and the card the pins fly round.
     let room: SentPinsMotion.Room
     /// Each pin's way from where it was as the flight was planned to where the card was.
@@ -46,7 +47,7 @@ struct SentPinsFlight: Equatable {
     private(set) var length: Double = 0
 
     init(_ pins: [Pin], landing: CGPoint, landingTint: PinGel.Tint, style: PinStyle, in room: SentPinsMotion.Room = .init(), melt: SentPinsMelt = .springy,
-         springs: SentPinsLanding = .standard) {
+         springs: SentPinsLanding = .standard, leaving: SentPinsLeaving = .standard) {
         let pins = pins.sorted { $0.number < $1.number }
         self.pins = pins
         self.landing = landing
@@ -54,16 +55,22 @@ struct SentPinsFlight: Equatable {
         self.style = style
         self.melt = melt
         self.springs = springs
+        self.leaving = leaving
         self.room = room
         let end = CGPoint(x: landing.x + style.side / 2, y: landing.y - style.side / 2)
-        let sides = SentPinsMotion.sides(of: pins.map(\.middle), to: end, in: room, side: style.side)
+        var sides = SentPinsMotion.sides(of: pins.map(\.middle), to: end, in: room, side: style.side)
         let count = CGFloat(max(pins.count, 1))
         let company = CGPoint(x: pins.reduce(0) { $0 + $1.square.midX } / count, y: pins.reduce(0) { $0 + $1.square.midY } / count)
+        // Only the first may go round the card, so no two are behind it at once.
+        let round = SentPinsMotion.circle(from: pins.first?.middle, to: end, in: room, leaving, pin: style.side)
+        if let round { sides[0] = atan2(-round.lands.dy, -round.lands.dx) }
+        let comesFrom = sides
         func way(_ place: Int, bow: CGFloat) -> SentPinsPath {
-            SentPinsMotion.path(from: pins[place].middle, to: end, side: sides[place], bow: bow, leads: place == 0, company: company, in: room, pin: style.side)
+            if place == 0, let round { return round }
+            return SentPinsMotion.path(from: pins[place].middle, to: end, side: comesFrom[place], bow: bow, leads: place == 0, company: company, in: room, pin: style.side)
         }
         planned = pins.indices.map { way($0, bow: 0) }
-        times = SentPinsTimes(planned, sides: sides, melt: melt, landing: springs, side: style.side)
+        times = SentPinsTimes(planned, sides: sides, leaving: leaving, melt: melt, landing: springs, side: style.side)
         // They leave only for a card that has a place, so they are not kept clear of each other before that.
         let canLeave = room.card != nil && pins.contains { $0.square != .zero }
         if canLeave { keepClear(sides, way) }
@@ -74,7 +81,7 @@ struct SentPinsFlight: Equatable {
 
     /// Each pin takes the curve on which it stays clearest of the others, those that still wait at their own places too.
     private mutating func keepClear(_ sides: [CGFloat], _ way: (_ place: Int, _ bow: CGFloat) -> SentPinsPath) {
-        let step = 1.0 / 90, side = style.side, near = 1.6 * side, melts = 1.5 * side, dear: CGFloat = 0.03, melt = melt, springs = springs
+        let step = 1.0 / 90, side = style.side, near = 1.6 * side, melts = 1.5 * side, dear: CGFloat = 0.03, melt = melt, springs = springs, leaving = leaving
         // Counted from the first pin's landing. Another curve changes when its own pin leaves and nothing else.
         let from = Int(-0.8 / step), to = Int(0.45 / step)
         // Where a pin is once it is near the pin on the card, so that no distance to it counts.
@@ -91,12 +98,12 @@ struct SentPinsFlight: Equatable {
         var all = pins.indices.map { places($0, planned[$0], times) }
         for place in pins.indices {
             var best: (cost: CGFloat, path: SentPinsPath, times: SentPinsTimes, places: [CGPoint])?
-            for bow in SentPinsMotion.bows {
+            for bow in place == 0 && planned[0].front > 0 ? [0] : SentPinsMotion.bows {
                 let least = dear * abs(bow), most = best?.cost ?? .infinity
                 if least >= most { break }
                 let path = way(place, bow)
                 planned[place] = path
-                let times = SentPinsTimes(planned, sides: sides, melt: melt, landing: springs, side: side), own = places(place, path, times)
+                let times = SentPinsTimes(planned, sides: sides, leaving: leaving, melt: melt, landing: springs, side: side), own = places(place, path, times)
                 var cost = least
                 for other in pins.indices where other != place && cost < most {
                     for (one, two) in zip(own, all[other]) {
@@ -135,6 +142,13 @@ struct SentPinsFlight: Equatable {
     /// How far the pin at `place` still has to go at `time` along its `path`.
     func left(_ place: Int, at time: Double, along path: SentPinsPath) -> CGFloat {
         times.left(place, at: time, along: path, melt: melt, landing: springs, side: style.side)
+    }
+
+    /// Whether the first pin is behind the card's plane at `time`, on a way round the card.
+    func isBehind(at time: Double) -> Bool {
+        let path = paths.first
+        guard let path, path.front > 0, path.length > 0 else { return false }
+        return 1 - left(0, at: time, along: path) / path.length < path.front
     }
 
     /// How drawn together the pin at `place` is before it leaves, 0 to 1.
@@ -212,6 +226,31 @@ struct SentPinsFlight: Equatable {
                 $0.dy += shares[$1] * (past[$1 + 1][place].y - now.y)
             }
             return Going(middle: now, speed: CGVector(dx: (now.x - one.x) / second, dy: (now.y - one.y) / second), trail: trail)
+        }
+    }
+
+    /// A pin reaching the card, or the pin on it.
+    struct Hit: Equatable {
+        /// How fast it came in, before the landing slowed it, in pt a second at full motion, with y down.
+        var velocity: CGVector
+        /// As a share of a whole pin's. One that comes smaller weighs less.
+        var weight: Double
+    }
+
+    /// The most speed a pin brings, in pt a second, so one from across the screen doesn't throw the card.
+    private static let fastest: CGFloat = 1500
+
+    /// The pins that touch the card, or the pin on it, after `before` and no later than `now`.
+    func hits(after before: Double, by now: Double) -> [Hit] {
+        let touching = pins.indices.filter { place in
+            let touches = times.touches(place)
+            return touches > before && touches <= now
+        }
+        guard !touching.isEmpty else { return [] }
+        let paths = paths
+        return touching.map { place in
+            let velocity = going(at: times.comesIn(place), along: paths)[place].speed
+            return Hit(velocity: Self.eased(velocity, from: 0, to: Self.fastest), weight: place == 0 ? 1 : Double(times.size * times.size))
         }
     }
 
