@@ -28,6 +28,10 @@ final class PinLiftTests: XCTestCase {
         }
     }
 
+    private func skipWithoutMotion() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so the marker is in its place at once")
+    }
+
     private func assertClose(_ a: CGPoint, _ b: CGPoint, within distance: CGFloat = 0.001, line: UInt = #line) {
         XCTAssertLessThanOrEqual(hypot(a.x - b.x, a.y - b.y), distance, line: line)
     }
@@ -80,7 +84,8 @@ final class PinLiftTests: XCTestCase {
         XCTAssertNil(PinLift.of(id))
     }
 
-    func testHalfATurnAtTheScreensEdgeGoesOverTheBox() {
+    func testHalfATurnAtTheScreensEdgeGoesOverTheBox() throws {
+        try skipWithoutMotion()
         for (first, last, start) in [(PinTeardrop.Orientation.upRight, PinTeardrop.Orientation.downLeft, CGPoint(x: 100, y: 120)),
                                      (.downRight, .upLeft, CGPoint(x: 300, y: 120)), (.upRight, .downLeft, CGPoint(x: 300, y: 280))] {
             let lift = offPointer(), inward = CGVector(dx: start.x - tip.x, dy: start.y - tip.y)
@@ -101,7 +106,8 @@ final class PinLiftTests: XCTestCase {
         }
     }
 
-    func testALateFrameMovesTheMarkerNoFurtherThanASixtiethOfASecondDoes() {
+    func testALateFrameMovesTheMarkerNoFurtherThanASixtiethOfASecondDoes() throws {
+        try skipWithoutMotion()
         let lift = offPointer(), start = CGPoint(x: 200, y: 200), pointer = CGPoint(x: 500, y: 202)
         move(lift, to: pointer, pointer: pointer)
         lift.grow()
@@ -115,7 +121,8 @@ final class PinLiftTests: XCTestCase {
         assertClose(drawnTip(lift), start)
     }
 
-    func testAClicksMarkerCountsAsGrowingUntilItIsNearlyWhole() {
+    func testAClicksMarkerCountsAsGrowingUntilItIsNearlyWhole() throws {
+        try skipWithoutMotion()
         let lift = offPointer()
         lift.letGo()
         step(lift, frames: 6)
