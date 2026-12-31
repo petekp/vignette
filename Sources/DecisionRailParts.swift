@@ -88,27 +88,34 @@ final class RailFace: RailBox {
 
     private func draw(duration: Double) {
         guard let look, let layer else { return }
-        let drawn = layer.presentation() ?? layer
-        let from: [(String, Any?)] = [("backgroundColor", drawn.backgroundColor), ("borderColor", drawn.borderColor), ("borderWidth", drawn.borderWidth)]
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer.backgroundColor = NSColor(look.fill.opacity(look.opacity)).cgColor
-            layer.borderColor = NSColor(look.edge.opacity(look.opacity)).cgColor
+            layer.fade("backgroundColor", to: NSColor(look.fill.opacity(look.opacity)).cgColor, duration: duration)
+            layer.fade("borderColor", to: NSColor(look.edge.opacity(look.opacity)).cgColor, duration: duration)
         }
-        layer.borderWidth = look.lineWidth
-        for (keyPath, value) in from {
-            layer.removeAnimation(forKey: keyPath)
-            guard duration > 0, let value else { continue }
-            let spring = CASpringAnimation(perceptualDuration: duration, bounce: 0)
-            spring.keyPath = keyPath
-            spring.fromValue = value
-            spring.duration = spring.settlingDuration
-            layer.add(spring, forKey: keyPath)
-        }
+        layer.fade("borderWidth", to: look.lineWidth, duration: duration)
     }
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         draw(duration: 0)
+    }
+}
+
+extension CALayer {
+    /// Goes to `value` over `duration` from how it is drawn now.
+    func fade(_ key: String, to value: Any, duration: Double) {
+        let drawn = (presentation() ?? self).value(forKey: key)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        setValue(value, forKey: key)
+        removeAnimation(forKey: key)
+        guard duration > 0, let drawn else { return }
+        let spring = CASpringAnimation(perceptualDuration: duration, bounce: 0)
+        spring.keyPath = key
+        spring.fromValue = drawn
+        spring.duration = spring.settlingDuration
+        add(spring, forKey: key)
     }
 }
 

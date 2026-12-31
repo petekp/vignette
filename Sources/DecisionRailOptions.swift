@@ -49,7 +49,9 @@ final class DecisionOptionCard: RailBox {
     let detail = CALayer()
     private(set) var size = DecisionRailPlaces.RowSize()
     private let label: DecisionRail.Label
+    /// What the words show, which can be behind `look` while the card folds away.
     private let state: RailPartState<DecisionOptionLook>
+    private var look: DecisionOptionLook
     private let onPress: () -> Void
     private let onSize: () -> Void
     private var cardHeight: CGFloat = 0
@@ -62,6 +64,7 @@ final class DecisionOptionCard: RailBox {
         self.label = label
         self.onPress = onPress
         self.onSize = onSize
+        self.look = look
         state = RailPartState(look)
         super.init(clips: true)
         addSubview(face)
@@ -89,7 +92,7 @@ final class DecisionOptionCard: RailBox {
     private func measured() {
         guard isMeasured else { return }
         let full = cardHeight + DecisionRailView.optionGap
-        let next = DecisionRailPlaces.RowSize(isAnswer: state.value.isAnswer, full: full, folded: full - detailHeight)
+        let next = DecisionRailPlaces.RowSize(isAnswer: look.isAnswer, full: full, folded: full - detailHeight)
         guard next != size else { return }
         size = next
         fitMask()
@@ -108,9 +111,11 @@ final class DecisionOptionCard: RailBox {
         CATransaction.commit()
     }
 
-    func show(_ look: DecisionOptionLook) {
-        let before = state.value
-        state.show(look)
+    /// With `wordsWait` the words stay as they are until the next call without it.
+    func show(_ look: DecisionOptionLook, wordsWait: Bool = false) {
+        let before = self.look
+        self.look = look
+        if !wordsWait { state.show(look) }
         if look.isAnswer != size.isAnswer { measured() }
         let settings = Settings.shared, isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let duration = before.isLit != look.isLit ? 0.2 * settings.motionScale : before.stepsBack != look.stepsBack ? 0.2 * settings.fadeScale : 0
@@ -121,7 +126,7 @@ final class DecisionOptionCard: RailBox {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        show(state.value)
+        show(look)
     }
 
     /// How much of the card shows as the list folds.
@@ -134,7 +139,7 @@ final class DecisionOptionCard: RailBox {
     private var isPressed = false { didSet { fade() } }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        state.value.takesPresses && frame.contains(point) ? self : nil
+        look.takesPresses && frame.contains(point) ? self : nil
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -143,7 +148,7 @@ final class DecisionOptionCard: RailBox {
 
     override func mouseUp(with event: NSEvent) {
         isPressed = false
-        if holds(event), state.value.takesPresses { onPress() }
+        if holds(event), look.takesPresses { onPress() }
     }
 
     private func holds(_ event: NSEvent) -> Bool { bounds.contains(convert(event.locationInWindow, from: nil)) }

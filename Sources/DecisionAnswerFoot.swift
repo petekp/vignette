@@ -61,8 +61,6 @@ private struct ChangeLink: View {
                 words("Change answer", show: !isChanging)
                 words("Keep my answer", show: isChanging)
             }
-            .font(.system(size: 12))
-            .foregroundStyle(pointed ? .primary : DecisionRailView.quiet(dark: colorScheme == .dark))
             .padding(.vertical, 4).padding(.horizontal, 2)
             .contentShape(Rectangle())
         }
@@ -71,12 +69,49 @@ private struct ChangeLink: View {
         .onHover { pointed = $0 }
     }
 
-    /// The words that go are gone before the others come in, both while the list folds.
     private func words(_ text: String, show: Bool) -> some View {
-        let fold = Settings.shared.motionUI.relayoutDuration
-        let fade = show ? Anim.spring(fold * 0.7).delay(fold * 0.3) : Anim.spring(fold * 0.4)
-        return Text(text).opacity(show ? 1 : 0).animation(fold > 0 ? fade : nil, value: show)
+        FadingWords(text: text, colour: pointed ? .primary : DecisionRailView.quiet(dark: colorScheme == .dark), show: show)
     }
+}
+
+/// The words that go are gone before the others come in, both while the list folds. The window server fades them.
+private struct FadingWords: NSViewRepresentable {
+    let text: String
+    let colour: Color
+    let show: Bool
+
+    struct Words: View {
+        let text: String
+        let colour: Color
+
+        var body: some View { Text(text).font(.system(size: 12)).foregroundStyle(colour).fixedSize() }
+    }
+
+    final class Host: NSHostingView<Words> {
+        var show = true
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    func makeNSView(context: Context) -> Host {
+        let view = Host(rootView: Words(text: text, colour: colour))
+        view.wantsLayer = true
+        view.show = show
+        view.layer?.opacity = show ? 1 : 0
+        return view
+    }
+
+    func updateNSView(_ view: Host, context: Context) {
+        view.rootView = Words(text: text, colour: colour)
+        guard view.show != show, let layer = view.layer else { return }
+        view.show = show
+        let fold = Settings.shared.motionUI.relayoutDuration
+        RailFade.play(layer, "opacity", from: show ? 0 : 1, to: show ? 1 : 0, duration: fold * (show ? 0.7 : 0.4), delay: show ? fold * 0.3 : 0) {
+            layer.opacity = Float($0)
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Host, context: Context) -> CGSize? { nsView.fittingSize }
 }
 
 private struct SentBackThumbnail: View {

@@ -67,9 +67,14 @@ A decision is a question an agent asks about its card, with the options the pers
 - An answered question's other options get their words after the rail's first frame, one a turn (`addWordsInTurns`), so it opens
   no later for them. The view of the card before it is taken down after that frame too.
 - The question's scroll bar shows only when the options don't fit, or it would narrow the cards during a fold.
-- Send's title moves by `SendTitleMotion`, a step per refresh: "Send" stays one piece in its place, the rest comes in
+- Send's title moves by `SendTitleMotion`: "Send" stays one piece in its place, the rest comes in
   and goes out at the button's edge, and the width springs from where it is. "Change to" shares no word
-  with "Send", so it waits for "Send" to fade, and then stays in place from one new pick to the next. No letter shows outside the button in any frame (`DecisionSendButtonTests`).
+  with "Send", so it waits for "Send" to fade, and then stays in place from one new pick to the next.
+- The whole way of a title is worked out when it changes (`SendTitleRun`), and the window server plays it (`SendButtonView`). A title
+  that changes again on the way starts from where the last one is, at its speed. The button's edge masks the words, so no letter shows outside it.
+  Send is disabled with SwiftUI's `disabled`, since SwiftUI sets `isEnabled` on a control it hosts.
+- "Change answer" and "Keep my answer" fade in the window server too (`FadingWords`). The words of a card that folds away
+  change once the fold is over (`DecisionRailView.show`), as SwiftUI would draw a fade in them on the main thread at each refresh.
 - The rules for staging, Send's words and Return live in `DecisionRail`, which has no AppKit and is
   tested in `DecisionRailTests`. The rail shows the decision's first question. Nothing is staged
   when it opens, the recommended option included.

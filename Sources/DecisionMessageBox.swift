@@ -79,7 +79,10 @@ struct DecisionSendRow: View {
                 .font(.system(size: 12)).fixedSize().padding(.leading, 4)
             }
             Spacer(minLength: 0)
-            DecisionSendButton(face: look.face, look: look.button, enabled: look.enabled, action: onSend)
+            DecisionSendButton(face: look.face, look: look.button, action: onSend)
+                .disabled(!look.enabled)
+                // A press on a grey Send does nothing.
+                .background { PressToType {} }
                 .popover(isPresented: Binding(get: { look.failure != nil }, set: { if !$0 { onFailureRead() } }), arrowEdge: .bottom) {
                     FailureReason(text: look.failure ?? "")
                 }

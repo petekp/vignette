@@ -210,7 +210,11 @@ final class DecisionRailView: NSView {
         DecisionOptionLook(option, in: list.rail, now: model.now, isPointedAt: pointedAt == option.id)
     }
 
-    func show(_ card: DecisionOptionCard) { card.show(look(of: card.option)) }
+    /// The words of a card that folds away change once it is gone, or SwiftUI would draw them at each step of the fold.
+    func show(_ card: DecisionOptionCard) {
+        let look = look(of: card.option), isMoving = motion?.isMoving(at: CACurrentMediaTime()) == true
+        card.show(look, wordsWait: isMoving && look.isFolded && !look.isAnswer)
+    }
 
     private func showFoot() { footState.show(RailFoot.Look(list)) }
 

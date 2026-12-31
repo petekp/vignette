@@ -45,11 +45,13 @@ extension DecisionRailView {
         actions.onPoint(id)
     }
 
-    func pointAgainAtRest() {
+    /// Once the rail is at rest, the words that waited for that change, and the pointer is on what came to rest under it.
+    func lookAgainAtRest() {
         guard let motion, motion.isMoving(at: CACurrentMediaTime()) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + motion.end - CACurrentMediaTime()) { [weak self] in
-            guard let self, pointer != nil, self.motion?.isMoving(at: CACurrentMediaTime()) == false else { return }
-            point(at: pointer)
+            guard let self, self.motion?.isMoving(at: CACurrentMediaTime()) == false else { return }
+            cards.forEach(show)
+            if pointer != nil { point(at: pointer) }
         }
     }
 }

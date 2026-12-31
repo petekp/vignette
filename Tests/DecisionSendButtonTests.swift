@@ -1,30 +1,24 @@
 import XCTest
 
 final class DecisionSendButtonTests: XCTestCase {
-    private func letters(_ drawn: SendTitleMotion.Drawn) -> ClosedRange<CGFloat>? {
-        let from = max(0, drawn.fade?.0 ?? 0), to = min(drawn.item.width, drawn.fade?.3 ?? drawn.item.width)
-        return drawn.opacity > 0.004 && from < to ? drawn.x + from ... drawn.x + to : nil
-    }
-
-    func testNoLetterLeavesTheButtonHoweverFastTheTitleChanges() {
-        let faces: [SendTitleMotion.Face] = [.title("Send"), .title("Send Start now"), .title("Send again"), .title("Change to Folded corner"), .title("Change to Dot"),
-                                             .title("Not sent"), .sending, .title("Delete all 14"), .title("Send 3 choices")]
-        for framesPerTitle in [1, 4, 9, 17, 60] {
-            for first in faces {
-                for second in faces where second != first {
-                    var title = SendTitleMotion(first)
-                    for face in [second, first, second] {
-                        title.show(face)
-                        for _ in 0..<framesPerTitle {
-                            title.step(1.0 / 120, motion: 1, fades: 1)
-                            for drawn in title.drawn {
-                                if drawn.item.role == .lead { XCTAssertEqual(drawn.x, SendTitleMotion.padding, "the first words stay in their place") }
-                                guard let letters = letters(drawn) else { continue }
-                                XCTAssertGreaterThanOrEqual(letters.lowerBound, 0, "\(first) to \(second): \(drawn.item.text)")
-                                XCTAssertLessThanOrEqual(letters.upperBound, title.width, "\(first) to \(second): \(drawn.item.text)")
-                            }
-                        }
-                    }
+    func testTheFirstWordsStayInPlaceAndATitleTurnedBackGoesOnFromWhereItIs() {
+        let faces: [SendTitleMotion.Face] = [.title("Send"), .title("Send Start now"), .title("Change to Folded corner"), .title("Not sent"), .sending]
+        for (first, second) in faces.flatMap({ first in faces.filter { $0 != first }.map { (first, $0) } }) {
+            for passed in [0.004, 0.03, 0.075, 0.15, 0.6] {
+                var title = SendTitleMotion(first)
+                title.show(second)
+                let before = SendTitleRun(title, from: 0, motion: 1, fades: 1)
+                var turned = before.title(at: passed)
+                turned.show(first)
+                let after = SendTitleRun(turned, from: passed, motion: 1, fades: 1)
+                let step = SendTitleRun.step
+                XCTAssertEqual(after.title(at: passed).width, before.title(at: passed).width, accuracy: 0.001)
+                let speed = before.title(at: passed + step / 10).width - before.title(at: passed).width
+                XCTAssertEqual(after.title(at: passed + step / 10).width - after.title(at: passed).width, speed, accuracy: 0.15, "\(first) to \(second) at \(passed)")
+                XCTAssertEqual(after.rest.items.map(\.text), SendTitleMotion(first).items.map(\.text))
+                XCTAssertEqual(after.title(at: passed + 5).width, SendTitleMotion(first).width)
+                for title in before.steps + after.steps {
+                    for item in title.items where item.role == .lead { XCTAssertEqual(title.x(of: item), SendTitleMotion.padding) }
                 }
             }
         }
@@ -36,7 +30,7 @@ final class DecisionSendButtonTests: XCTestCase {
         var together = 0
         for _ in 0..<60 {
             title.step(1.0 / 120, motion: 1, fades: 1)
-            let words = title.drawn.filter { $0.opacity > 0.1 }.map(\.item.text)
+            let words = title.items.filter { $0.opacity > 0.1 }.map(\.text)
             if words.contains("Send"), words.count > 1 { together += 1 }
         }
         XCTAssertEqual(together, 0)
@@ -51,7 +45,7 @@ final class DecisionSendButtonTests: XCTestCase {
         var least: CGFloat = 1
         for _ in 0..<60 {
             title.step(1.0 / 120, motion: 1, fades: 1)
-            least = min(least, title.drawn.filter { $0.item.text != " Dot" }.map(\.opacity).min() ?? 0)
+            least = min(least, title.items.filter { $0.text != " Dot" }.map(\.opacity).min() ?? 0)
         }
         XCTAssertGreaterThan(least, 0.5)
     }
@@ -72,8 +66,8 @@ final class DecisionSendButtonTests: XCTestCase {
         title.show(.title("Send"))
         for _ in 0..<120 {
             title.step(1.0 / 120, motion: 0, fades: 1)
-            let shown = title.drawn.filter { $0.opacity > 0 }
-            let words = shown.map(\.item.text).joined()
+            let shown = title.items.filter { $0.opacity > 0 }
+            let words = shown.map(\.text).joined()
             XCTAssertTrue(["Change to Dot", "Send"].contains(words), words)
             XCTAssertEqual(title.width, words == "Send" ? SendTitleMotion(.title("Send")).width : before)
             XCTAssertGreaterThan(shown.map(\.opacity).min() ?? 0, 0.2)

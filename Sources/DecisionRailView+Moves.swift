@@ -28,7 +28,7 @@ extension DecisionRailView {
         place(pictureTop: model.place.pictureTop, at: now)
         question.contentView.scroll(to: NSPoint(x: 0, y: next.scroll))
         if model.naturalHeight != fit.natural { model.naturalHeight = fit.natural }
-        pointAgainAtRest()
+        lookAgainAtRest()
     }
 
     func places(_ pose: DecisionRailPose, pictureTop: CGFloat? = nil) -> DecisionRailPlaces {
@@ -78,8 +78,8 @@ extension DecisionRailView {
         under.frame = NSRect(x: side, y: box.frame.maxY, width: card, height: pose.under)
     }
 
-    private func pieces() -> [RailMove] {
-        var pieces = [RailMove(shade.layer, .y) { $0.top }, RailMove(body.layer, .y) { $0.top }, RailMove(edge.layer, .y) { $0.top },
+    private func pieces() -> [RailMove<DecisionRailPlaces>] {
+        var pieces: [RailMove<DecisionRailPlaces>] = [RailMove(shade.layer, .y) { $0.top }, RailMove(body.layer, .y) { $0.top }, RailMove(edge.layer, .y) { $0.top },
                       RailMove(shade.lower, .height) { $0.pose.height }, RailMove(shade.lowerShape, .y) { $0.pose.height },
                       RailMove(body.layer, .height) { $0.pose.height }, RailMove(edge.layer, .height) { $0.pose.height },
                       RailMove(question.layer, .height) { $0.pose.shownQuestion }, RailMove(question.contentView.layer, .height) { $0.pose.shownQuestion },
@@ -137,26 +137,28 @@ extension DecisionRailView {
     }
 }
 
-/// One property of one layer during a move of the rail.
-private struct RailMove {
+/// One property of one layer during a move of the rail, or of Send's title.
+struct RailMove<Step> {
     enum Property: String {
+        case x = "position.x"
         case y = "position.y"
+        case width = "bounds.size.width"
         case height = "bounds.size.height"
         case opacity
     }
 
     let layer: CALayer?
     let property: Property
-    let value: (DecisionRailPlaces) -> CGFloat
+    let value: (Step) -> CGFloat
 
-    init(_ layer: CALayer?, _ property: Property, _ value: @escaping (DecisionRailPlaces) -> CGFloat) {
+    init(_ layer: CALayer?, _ property: Property, _ value: @escaping (Step) -> CGFloat) {
         self.layer = layer
         self.property = property
         self.value = value
     }
 
     /// Plays `way`, a step each `step` seconds from `start`, as what is added to the property at rest.
-    func play(_ way: [DecisionRailPlaces], to rest: DecisionRailPlaces, from start: CFTimeInterval, step: Double) {
+    func play(_ way: [Step], to rest: Step, from start: CFTimeInterval, step: Double, mode: CAAnimationCalculationMode = .cubic) {
         guard let layer else { return }
         let key = "rail \(property.rawValue)", last = value(rest)
         var offsets = way.map { value($0) - last }
@@ -164,7 +166,7 @@ private struct RailMove {
         offsets.append(0)
         let animation = CAKeyframeAnimation(keyPath: property.rawValue)
         animation.values = offsets
-        animation.calculationMode = .cubic
+        animation.calculationMode = mode
         animation.isAdditive = true
         animation.beginTime = layer.convertTime(start, from: nil)
         animation.duration = Double(way.count) * step
@@ -175,8 +177,9 @@ private struct RailMove {
 
 /// A spring to a new value, added to the ones still on their way, so one that turns around keeps its speed.
 @MainActor
-private enum RailFade {
-    static func play(_ layer: CALayer, _ keyPath: String, from: CGFloat, to target: CGFloat, duration: Double, bounce: Double = 0, set: (CGFloat) -> Void) {
+enum RailFade {
+    static func play(_ layer: CALayer, _ keyPath: String, from: CGFloat, to target: CGFloat, duration: Double, bounce: Double = 0, delay: Double = 0,
+                     set: (CGFloat) -> Void) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -188,6 +191,10 @@ private enum RailFade {
         spring.fromValue = from - target
         spring.toValue = 0
         spring.duration = spring.settlingDuration
+        if delay > 0 {
+            spring.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + delay
+            spring.fillMode = .backwards
+        }
         layer.add(spring, forKey: nil)
     }
 }
