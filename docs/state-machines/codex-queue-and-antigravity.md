@@ -119,7 +119,7 @@ The answer then drops archived conversations and those with a `parentID`, and ma
 
 Owner: `AntigravityConnection.submit(_:to:)` and `turn(of:)`; `AntigravityServer.agentapi`, `sendArguments` and `environment`. Tests: `AntigravityConnectionTests.testASendChecksTheConversationThenRunsAgentapiWithTheLineAsOneArgument`, `testASendSaysWhyOnTheCardWhenItCannotReachTheConversation`, `testAgentapiFailingOrTakingTooLongIsSaidOnTheCard`, `testTheTurnIsTheConversationsRunState`.
 
-Takes one line for a conversation, on a pool thread through the protocol's default `submit(_:to:watchingTurn:completion:)`. It is linear and holds no state between sends.
+Takes one line for a conversation, on a pool thread through the protocol's default `submit(_:to:watching:completion:)`. It is linear and holds no state between sends.
 
 **States**: hub looked for; conversation checked (`GetConversation`, `AddressGuard.preflight`); `agentapi send-message` running (`sendTimeout`, 15 s); an outcome.
 

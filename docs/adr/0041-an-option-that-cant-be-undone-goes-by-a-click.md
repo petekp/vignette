@@ -12,8 +12,8 @@ title in red. Staging it turns Send red and names it, "Delete all 14". Only a cl
 Tab to it and Space, sends it. Return and ⌘Return show "Click Delete all 14 to send it" and send
 nothing.
 
-Once the option has been sent from a card, it can't be staged again there, and its row says "sent
-earlier". Other options and words can still be sent. The lock is read from the send's request
+Once the option has been sent from a card, it can't be staged again there, and its row says "Your
+answer", or "sent earlier" once a later answer took its place. Other options and words can still be sent. The lock is read from the send's request
 record, so a send taken back with Don't send, or one that
 failed, leaves no lock.
 

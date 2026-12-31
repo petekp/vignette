@@ -51,8 +51,7 @@ final class AnnotationController {
     var onCopyDrawing: ((Screenshot, Drawing) -> Void)?
     /// Left or Right asked for the screenshot beside this one.
     var onPage: ((EditorCore.Page, _ isRepeat: Bool) -> Void)?
-    /// The sends of a file that picked an option and reached their client (`ScreenshotRequests.picks(of:)`).
-    var decisionPicks: ((ScreenshotKey) -> [DecisionRail.Sent])?
+    var decisionReads = DecisionReads()
     lazy var decisionRail = DecisionRailPanel(panel: toolbar.railPanel, bar: toolbar.model)
     /// The light on the picture while an option is pointed at (`DecisionLight`).
     lazy var decisionLight = DecisionLightLayer { [weak self] in self?.editor.zoom ?? 1 }

@@ -3,6 +3,13 @@ import Foundation
 // MARK: A line in a session's queue
 
 extension ScreenshotRequests {
+    /// What is read of `record`'s line once it is in. A pick's turn is read too, except when quitting: finding
+    /// a thread's rollout first takes time that a quit doesn't have.
+    static func watching(_ record: Record, turnAlone: Bool, quitting: Bool) -> LineWatch {
+        if turnAlone { return .turn }
+        return record.picked != nil && !quitting ? .queueAndTurn : .queue
+    }
+
     func lookAgain(_ id: String) {
         guard let watch = queueWatches[id] else { return }
         schedule(watch.nextLook(at: now())) { [weak self] in self?.look(id, at: watch.line) }

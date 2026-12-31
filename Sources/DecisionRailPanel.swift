@@ -31,6 +31,9 @@ final class DecisionRailPanel {
     var shownFrame: NSRect? { model?.shown == true ? railFrame : nil }
 
     var onStage: ((String) -> Void)?
+    var onChangeAnswer: (() -> Void)?
+    var onKeepAnswer: (() -> Void)?
+    var onShow: ((URL) -> Void)?
     var onPoint: ((String?) -> Void)?
     var onType: (() -> Void)?
     var onChooseSession: (() -> Void)?
@@ -81,6 +84,9 @@ final class DecisionRailPanel {
         self.model = model
         let rail = DecisionRailView(model: model, bar: bar,
                                     onStage: { [weak self] in self?.onStage?($0) },
+                                    onChangeAnswer: { [weak self] in self?.onChangeAnswer?() },
+                                    onKeepAnswer: { [weak self] in self?.onKeepAnswer?() },
+                                    onShow: { [weak self] in self?.onShow?($0) },
                                     onPoint: { [weak self] in self?.onPoint?($0) },
                                     onSend: { [weak self] in self?.onSend?() },
                                     onReturn: { [weak self] in self?.onReturn?() },
@@ -263,6 +269,14 @@ final class DecisionRailModel: ObservableObject {
     /// The person's own marks and comments on the picture, which go with Send.
     @Published var marks = 0
     @Published var comments = 0
+    /// Whether the picture holds something of the person's that the answer's session has not got. Only for an
+    /// answered question.
+    @Published var drawingIsNew = false
+    @Published var progress: DecisionProgress?
+    /// The time the answer's age is said at.
+    @Published var now = Date()
+    /// The person's part of the drawing as the card opened, and whether that was new already.
+    var opened: (drawing: DecisionDrawing, isNew: Bool)?
     /// Counts the presses of Return with nothing to send: each one pulses the options.
     @Published private(set) var pulses = 0
     /// Words under the message box for a moment, such as Return on an option that can't be undone.

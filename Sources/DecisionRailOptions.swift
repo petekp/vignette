@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// The options' cards. Equal while the question's state is, so a longer message or an opened note does not
-/// lay them out again.
+/// lay them out again. Folded to the answer, the other cards keep their places above and below it, outside
+/// the area shown, so the whole list moves as one piece.
 struct DecisionOptions: View, Equatable {
     let rail: DecisionRail
     let pulses: Int
+    /// How long ago the answer was given, "13 min ago". Nil while the question has none.
+    let age: String?
     let onStage: (String) -> Void
     let onPoint: (String?) -> Void
     @State private var pointed: String?
@@ -14,14 +17,20 @@ struct DecisionOptions: View, Equatable {
     private var dark: Bool { colorScheme == .dark }
     private var quiet: Color { DecisionRailView.quiet(dark: dark) }
 
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.rail == b.rail && a.pulses == b.pulses }
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.rail == b.rail && a.pulses == b.pulses && a.age == b.age }
 
     var body: some View {
-        VStack(spacing: 0) {
+        FoldingRows(isFolded: rail.isFolded) {
             ForEach(Array(zip(rail.question.options, rail.labels)), id: \.0.id) { option, label in
+                let folded = rail.isFolded && !rail.isAnswer(option)
                 optionRow(option, label: label)
+                    .opacity(folded ? 0 : 1)
+                    .allowsHitTesting(!folded)
+                    .accessibilityHidden(folded)
+                    .layoutValue(key: FoldingRows.IsAnswer.self, value: rail.isAnswer(option))
             }
         }
+        .clipShape(Sides())
         .padding(.vertical, -DecisionRailView.optionGap / 2)
         .keyframeAnimator(initialValue: CGFloat(1), trigger: pulses) { content, scale in
             content.scaleEffect(scale, anchor: .leading)
@@ -35,22 +44,30 @@ struct DecisionOptions: View, Equatable {
     private static let quietJoin = "\u{00A0}\u{00A0}"
 
     private func optionRow(_ option: Decision.Option, label: DecisionRail.Label) -> some View {
-        let staged = rail.staged.contains(option.id)
-        let locked = rail.isLocked(option)
-        let pointedAt = pointed == option.id && !locked
+        let lit = rail.isLit(option), isAnswer = rail.isAnswer(option)
+        let locked = rail.isLocked(option), still = locked || rail.isFolded
+        let pointedAt = pointed == option.id && !still
+        let stepsBack = rail.isChanging && !lit && !isAnswer && !pointedAt
         let tint = option.isDestructive ? Color(nsColor: .systemRed) : Color.accentColor
         let words = Self.accentWords(dark: dark)
-        let letter = locked ? quiet : option.isDestructive ? tint : staged ? words : quiet
-        let title = locked ? quiet : option.isDestructive ? tint : .primary
-        let sentEarlier = rail.sentAt(option) == nil ? "" : Self.quietJoin + "sent earlier"
+        let letter = locked ? quiet : option.isDestructive ? tint : lit ? words : quiet
+        let title = locked && !isAnswer ? quiet : option.isDestructive ? tint : .primary
+        let sentEarlier = locked && !isAnswer ? Self.quietJoin + "sent earlier" : ""
+        let answers = rail.question.options.filter(rail.isAnswer)
+        let edge = lit ? tint : isAnswer ? tint.opacity(0.55) : Color.primary.opacity(dark ? 0.09 : 0.1)
         let button = Button { onStage(option.id) } label: {
             HStack(alignment: .top, spacing: 10) {
                 HStack(alignment: .optionTitle, spacing: 10) {
                     Text(label.label).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(letter)
                         .fixedSize().frame(minWidth: 14)
+                        .opacity(isAnswer ? 0 : 1)
+                        .overlay { if isAnswer { Check(color: option.isDestructive ? tint : words) } }
                         .alignmentGuide(.optionTitle) { $0[.firstTextBaseline] }
                     VStack(alignment: .leading, spacing: 0) {
-                        if option.recommended {
+                        if let age, option.id == answers.first?.id {
+                            Text("Your answer · \(age)").font(.system(size: 12)).foregroundStyle(words)
+                                .padding(.bottom, 2)
+                        } else if option.recommended, rail.answer == nil {
                             Text("Recommended").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(words)
                                 .padding(.top, 1).padding(.bottom, 2)
                         }
@@ -58,28 +75,41 @@ struct DecisionOptions: View, Equatable {
                          + Text(sentEarlier).font(.system(size: 11.5)).foregroundColor(quiet))
                             .fixedSize(horizontal: false, vertical: true)
                             .alignmentGuide(.optionTitle) { $0[.firstTextBaseline] }
+                        if let said = rail.answer?.words, option.id == answers.last?.id {
+                            Text("“\(said)”").font(.system(size: 13)).foregroundStyle(.primary.opacity(0.85))
+                                .lineLimit(Self.answerLines).fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, 6)
+                        }
                         if let detail = option.detail {
-                            Text(detail).font(.system(size: 12)).foregroundStyle(quiet).lineSpacing(1.8)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.top, 4)
+                            Uncovered {
+                                Text(detail).font(.system(size: 12)).foregroundStyle(quiet).lineSpacing(1.8)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.top, 4)
+                            }
+                            .clipped()
+                            .opacity(rail.isFolded && isAnswer ? 0 : 1)
+                            .accessibilityHidden(rail.isFolded)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if let key = label.key, !locked {
+                if let key = label.key, !locked, !isAnswer {
                     Text("\(key)").font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.primary.opacity(dark ? 0.35 : 0.4)).padding(.top, 2)
                 }
             }
             .padding(.top, 10).padding(.bottom, 11).padding(.horizontal, 11.5)
-            .background(locked ? .clear : rowFill(staged: staged, pointed: pointedAt, tint: tint), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(locked && !lit ? .clear : rowFill(lit: lit, pointed: pointedAt, tint: tint), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(staged ? tint : Color.primary.opacity(dark ? 0.09 : 0.1), lineWidth: staged ? 1.5 : 0.5))
+                .strokeBorder(edge, lineWidth: lit ? 1.5 : isAnswer ? 1 : 0.5))
+            .opacity(stepsBack ? 0.55 : 1)
             .padding(.vertical, DecisionRailView.optionGap / 2)
             .contentShape(Rectangle())
         }
         return Group {
-            if locked { button.buttonStyle(LockedOptionStyle()).disabled(true) } else { button.buttonStyle(.plain) }
+            button.buttonStyle(OptionStyle(presses: !still)).allowsHitTesting(!still)
+                .accessibilityRemoveTraits(still ? .isButton : [])
         }
+        .contentShape(Rectangle())
         .onHover { inside in
             if inside {
                 pointed = option.id
@@ -89,25 +119,117 @@ struct DecisionOptions: View, Equatable {
                 onPoint(nil)
             }
         }
-        .animation(Anim.spring(0.2 * motion), value: staged)
+        .animation(Anim.spring(0.2 * motion), value: lit)
+        .animation(Anim.spring(0.2 * Settings.shared.fadeScale), value: stepsBack)
     }
 
-    private func rowFill(staged: Bool, pointed: Bool, tint: Color) -> Color {
-        if staged { return tint.opacity(0.2) }
+    /// The most lines of the answer's words the card shows.
+    private static let answerLines = 6
+
+    private func rowFill(lit: Bool, pointed: Bool, tint: Color) -> Color {
+        if lit { return tint.opacity(0.2) }
         if pointed { return dark ? Color.white.opacity(0.09) : Color(white: 0.945) }
         return dark ? Color.white.opacity(0.055) : .white
     }
 
     /// The accent colour for words, lighter in dark and darker in light so small ones read well.
-    private static func accentWords(dark: Bool) -> Color {
+    static func accentWords(dark: Bool) -> Color {
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor
         return Color(nsColor: accent.blended(withFraction: dark ? 0.4 : 0.2, of: dark ? .white : .black) ?? accent)
     }
 }
 
-/// Keeps a locked option's words as strong as the other options' details. The plain style dims a disabled button.
-private struct LockedOptionStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
+/// One style for a card that takes a press and one that doesn't, so a card stays the same view as it becomes
+/// the answer.
+private struct OptionStyle: ButtonStyle {
+    let presses: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(presses && configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// The check in place of the answer's label.
+private struct Check: View {
+    let color: Color
+
+    var body: some View {
+        Path { path in
+            path.move(to: CGPoint(x: 3, y: 8))
+            path.addLine(to: CGPoint(x: 6.2, y: 11.2))
+            path.addLine(to: CGPoint(x: 12, y: 4.6))
+        }
+        .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        .frame(width: 15, height: 15)
+        .accessibilityLabel("Picked")
+    }
+}
+
+/// Everything between the cards' top and foot, with room at the sides.
+private struct Sides: Shape {
+    func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: -12, dy: 0)) }
+}
+
+/// Rows one under the other. Folded, only the answers' rows show, as short as they go, and the others are
+/// above and below the area this takes. The size is the one it is going to, so the rail's own spring starts
+/// with this one, and the places are laid out again at each step of the way.
+private struct FoldingRows: Layout {
+    struct IsAnswer: LayoutValueKey { static let defaultValue = false }
+
+    let isFolded: Bool
+    private var fold: CGFloat
+
+    init(isFolded: Bool) {
+        self.isFolded = isFolded
+        fold = isFolded ? 1 : 0
+    }
+
+    var animatableData: CGFloat {
+        get { fold }
+        set { fold = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = subviews.map { Row($0, width: proposal.width) }
+        return CGSize(width: proposal.width ?? 0, height: rows.reduce(0) { $0 + $1.height(fold: isFolded ? 1 : 0) })
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = subviews.map { Row($0, width: bounds.width) }
+        let first = rows.firstIndex(where: \.isAnswer) ?? 0, last = rows.lastIndex(where: \.isAnswer) ?? rows.count
+        var y = bounds.minY - fold * rows[..<first].reduce(0) { $0 + $1.full }
+        for (index, row) in rows.enumerated() {
+            let height = row.isAnswer ? row.height(fold: fold) : row.full
+            subviews[index].place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: height))
+            let isBetweenAnswers = first < index && index < last
+            y += isBetweenAnswers ? row.height(fold: fold) : height
+        }
+    }
+
+    private struct Row {
+        let isAnswer: Bool
+        let full: CGFloat
+        let folded: CGFloat
+
+        init(_ row: LayoutSubview, width: CGFloat?) {
+            isAnswer = row[IsAnswer.self]
+            full = row.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+            folded = isAnswer ? row.sizeThatFits(ProposedViewSize(width: width, height: 0)).height : 0
+        }
+
+        func height(fold: CGFloat) -> CGFloat { full + (folded - full) * fold }
+    }
+}
+
+/// Takes from nothing to its content's whole height, as offered, with the content's top at its own.
+private struct Uncovered: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let whole = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        return CGSize(width: whole.width, height: max(0, min(whole.height, proposal.height ?? whole.height)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
 }
 
 private extension VerticalAlignment {

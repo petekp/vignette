@@ -299,9 +299,9 @@ final class ScreenshotRequests {
 
     /// Hands `line` to the record's client off the main thread, where `completion` runs, or returns
     /// why it did not go.
-    private func handOver(_ record: Record, line: String, detail: String,
+    private func handOver(_ record: Record, line: String, detail: String, quitting: Bool = false,
                           completion: @escaping @Sendable (SubmissionOutcome) -> Void) -> SubmissionOutcome? {
-        let watchingTurn = watchedTurns.remove(record.id) != nil
+        let watching = Self.watching(record, turnAlone: watchedTurns.remove(record.id) != nil, quitting: quitting)
         guard let connection = connections[record.address.client] else {
             return .notSubmitted(code: .noAgent, detail: "no connection for \(record.address.client.rawValue)",
                                  reason: SubmissionOutcome.internalReason)
@@ -318,7 +318,7 @@ final class ScreenshotRequests {
         requests[record.id] = going
         awaitingAnswer.insert(record.id)
         let destination = AgentDestination(id: record.destinationID, name: record.destinationName, address: record.address, start: record.start)
-        connection.submit(line, to: destination, watchingTurn: watchingTurn, completion: completion)
+        connection.submit(line, to: destination, watching: watching, completion: completion)
         return nil
     }
 
@@ -358,7 +358,7 @@ final class ScreenshotRequests {
             guard let record = requests[id], record.status == .prepared else { continue }
             handedOver.append(id)
             group.enter()
-            if let noClient = handOver(record, line: line, detail: "Vignette quit while the line was going",
+            if let noClient = handOver(record, line: line, detail: "Vignette quit while the line was going", quitting: true,
                                        completion: { outcomes.set(id, $0); group.leave() }) {
                 outcomes.set(id, noClient)
                 group.leave()
@@ -597,10 +597,6 @@ final class ScreenshotRequests {
         Log.write("[reply] published \(reply.fileName) marks=\(reply.cardMarks(on: nil).count)\(pins == 0 ? "" : " pins=\(pins)")")
         callbacks.present(shot(at: url))
         done()
-    }
-
-    private func shot(at destination: URL) -> Screenshot {
-        Screenshot(key: ScreenshotKey(naming: destination, in: callbacks.watchFolder()))
     }
 
     /// Whether the import may go on. The record may have moved since it started: its marks are
