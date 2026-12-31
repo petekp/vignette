@@ -13,7 +13,7 @@ final class LiveNoteCards {
 
     let folder: FolderWrites
     private let drawings: Drawings
-    private let requests: ScreenshotRequests
+    let requests: ScreenshotRequests
     let cards: ThumbnailController
     private let connections: [AgentClient: any AgentConnection]
     /// Pins went to a session with a note, on its card's file, as the request named.
@@ -79,7 +79,12 @@ final class LiveNoteCards {
                 guard let self else { return }
                 if leavesNow, !stillLeaves(request) { return }
                 guard let picture else { return refuse(request, shot, refused, done: done) }
-                store(picture, of: drawing, note, as: request, on: shot, to: destination, titled: title, message: message, done: done)
+                requests.storeAhead(picture, of: request) { [weak self] refusal in
+                    guard let self else { return }
+                    if leavesNow, !stillLeaves(request) { return requests.discardAhead(request) }
+                    if let refusal { return refuse(request, shot, refusal, done: done) }
+                    store(picture, of: drawing, note, as: request, on: shot, to: destination, titled: title, message: message, done: done)
+                }
             }
         }
     }
@@ -92,7 +97,7 @@ final class LiveNoteCards {
         do {
             record = try requests.send(picture, as: request, source: shot.key, to: destination, message: message,
                                        instructions: Settings.shared.data.sendInstructions, grace: Settings.shared.data.ui.sendGraceSeconds,
-                                       watchingTurn: true, cardTitle: title)
+                                       watchingTurn: true, cardTitle: title, isStored: true)
         } catch {
             return refuse(request, shot, (error as? ScreenshotRequests.Refusal) ?? ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason), done: done)
         }

@@ -24,6 +24,7 @@ extension LiveNoteCards {
     /// The note is not sent: its card goes, and its pins come back if they had left.
     func refuse(_ request: String, _ shot: Screenshot, _ refusal: ScreenshotRequests.Refusal,
                 done: (Result<LiveInk.SentNote, ScreenshotRequests.Refusal>) -> Void) {
+        requests.discardAhead(request)
         if notes[request] == nil { folder.takeBack(shot) } else { cancelled(request, trips: trips) }
         done(.failure(refusal))
     }

@@ -39,6 +39,7 @@ final class NoteCardTakenBackTests: XCTestCase {
         trips = SentPinsTrips(liveInk: liveInk, cards: controller)
         noteCards = LiveNoteCards(folder: writes, drawings: drawings, requests: requests, cards: controller, connections: [:],
                                   addMarks: { _, _, _, _ in })
+        noteCards.trips = trips
         writes.callbacks = FolderWrites.Callbacks(
             folder: { [unowned self] in folder },
             removeDrawings: { [unowned self] in drawings.remove($0, observedAt: $1) },
@@ -158,6 +159,49 @@ final class NoteCardTakenBackTests: XCTestCase {
         liveInk.showPutBack(Set(flying.map(\.entry.id)))
         letTheMainRunLoopWait()
         try assertTheFieldIsOnThePinAndEscClosesItThenTakesThePin()
+    }
+
+    private func sendNoteThat(_ onceItsCardIsUp: @escaping (String) throws -> Void) throws -> Result<LiveInk.SentNote, ScreenshotRequests.Refusal>? {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 60, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let note = LiveInk.NoteCard(capture: try XCTUnwrap(context.makeImage()), picture: nil, marks: [], pins: [pin], nextPin: 2, pointScale: 1,
+                                    window: nil, ink: .zero, before: nil)
+        let isUp = expectation(description: "its card is up")
+        var answer: Result<LiveInk.SentNote, ScreenshotRequests.Refusal>?
+        noteCards.send(note, to: session, titled: "A session", message: "Make this blue", isSafe: { [unowned self] in
+            XCTAssertEqual((try? names(in: folder))?.count, 1)
+            do { try onceItsCardIsUp(try XCTUnwrap(noteCards.unstored)) } catch { XCTFail("\(error)") }
+            isUp.fulfill()
+        }, done: { answer = $0 })
+        wait(for: [isUp], timeout: 5)
+        for _ in 0..<200 where noteCards.unstored != nil { letTheMainRunLoopWait() }
+        XCTAssertNil(noteCards.unstored)
+        XCTAssertEqual(try names(in: folder), [])
+        return answer
+    }
+
+    func testANoteTakenBackOnceItsCardIsUpIsNeverStored() throws {
+        turnLiveInkOn()
+        let answer = try sendNoteThat { [unowned self] request in
+            givePins(to: (request, try XCTUnwrap(noteCards.card(of: request))))
+            noteCards.unsend(request: request)
+            XCTAssertEqual(liveInk.pins.unsent.map(\.words), ["Make this blue"])
+        }
+        for _ in 0..<10 { letTheMainRunLoopWait() }
+        XCTAssertNil(answer)
+        XCTAssertEqual((try? names(in: base.appendingPathComponent("requests"))) ?? [], [])
+    }
+
+    func testANoteThatCannotBeStoredOnceItsCardIsUpGivesItsPinsBack() throws {
+        turnLiveInkOn()
+        let store = base.appendingPathComponent("requests")
+        let answer = try sendNoteThat { [unowned self] request in
+            givePins(to: (request, try XCTUnwrap(noteCards.card(of: request))))
+            try? FileManager.default.removeItem(at: store)
+            try Data().write(to: store)
+        }
+        guard case .failure? = answer else { return XCTFail("the note was sent") }
+        XCTAssertEqual(liveInk.pins.unsent.map(\.words), ["Make this blue"])
     }
 
     func testANoteStoppedBeforeItWasStoredLeavesNoFileWithLiveInkOn() throws {

@@ -1,6 +1,9 @@
 import Foundation
 
 extension ScreenshotRequests {
+    /// A send refused before the client was invoked, with what the person reads about it.
+    struct Refusal: Error { let reason: String }
+
     /// Writes what the client answered into the request's record, and a send that reached the client
     /// on the screenshot, cleared since or not, and logs it. Answers the record.
     func recordOutcome(_ outcome: SubmissionOutcome, for id: String) -> Record? {

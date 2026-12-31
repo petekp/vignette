@@ -177,21 +177,19 @@ final class ScreenshotRequests {
 
     // MARK: Sending
 
-    /// A send refused before the client was invoked, with what the person reads about it.
-    struct Refusal: Error { let reason: String }
-
     /// Stores the drawing and the request, then hands it to the client. The store happens first and
     /// on the main thread: once this answers, the request exists whatever the client does next, and
     /// the annotator may close. The client gets the line `grace` seconds later, or at once when that
     /// is 0 (`SendGrace`); the submission then runs off the main thread and reports through `[send]`
     /// and `callbacks.delivered`. Throws a `Refusal` when no live request was admitted. `watchingTurn`
     /// says a live ink note will read the session's turn once the line is in. `cardTitle` is what the
-    /// card calls the session, recorded on the screenshot once the send reaches its client.
+    /// card calls the session, recorded on the screenshot once the send reaches its client. `isStored` says `picture` is in the
+    /// request's folder already (`storeAhead`).
     @discardableResult
     func send(_ picture: Picture, as id: String = ReplyProtocol.newID(), source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
               instructions: String = SettingsData.defaultSendInstructions, grace: TimeInterval = 0,
               watchingTurn: Bool = false, cardTitle: String? = nil, picked: Decision.Picked? = nil,
-              handPicked: Bool = false, typed: String? = nil) throws -> Record {
+              handPicked: Bool = false, typed: String? = nil, isStored: Bool = false) throws -> Record {
         let open = requests.values.filter { $0.status != .cleared }.sorted { $0.created < $1.created }
         guard open.count <= Self.maxLiveRequests else {
             Log.write("[send] error \(CommandError.writeFailed.rawValue) too many open requests: \(open.count)")
@@ -216,7 +214,7 @@ final class ScreenshotRequests {
                                           requestDirectory: directory.path, app: Bundle.main.bundlePath)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try picture.store(in: directory)
+            if !isStored { try picture.store(in: directory) }
             try encode(ticket, to: directory.appendingPathComponent("ticket.json"))
             try write(record)
         } catch {

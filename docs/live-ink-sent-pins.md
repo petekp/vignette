@@ -29,10 +29,26 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - They are kept by the card's file (`StackModel.sentPins`), so a card that leaves and comes back still has them, a
   renamed one too. They are in memory only: after a relaunch no card has any.
 
+## Leaving the window
+
+- The pins leave as soon as the card's picture and its drawing, which holds the words, are on disk (`LiveNoteCards.send`). The
+  request is stored while they fly. When it cannot be, the card goes and the pins fly back with their words
+  (`LiveNoteCards.refuse`). Esc in that time takes the comment back (`docs/live-ink-esc.md`).
+- Nothing slow runs on the main thread once the pins may leave. The request's picture is written on a background queue
+  (`ScreenshotRequests.storeAhead`), and the folder it makes goes again when the request is not stored
+  (`discardAhead`). The card's sending notice is built once, out of sight, when live ink turns on (`SendOverlay.warmUp`), since
+  the first one takes about four refreshes.
+- The window is captured before anything moves, so no pin in the air is in the picture.
+- The copies that fly are drawn while the person still writes (`LiveInk.standBy`, `SentPinsCopies`): on clear panels over the
+  screens, all but clear, from 0.4 s after the field opens. Drawing them takes several refreshes, which would be a wait after
+  Return. They are drawn again when a pin comes or goes, no display link runs once they are shown, and they go with the field. The
+  request's id is made with them.
+- Pins that were just sent have no thinking light on their window, or they would wait for it to fade (`LiveInk.pulsing`).
+
 ## The flight
 
 - Each pin flies its own way from its own place on its window, along one curve with no turn back
-  (`SentPinsPath`). In number order, each is given a free side of the card's pin that is near its own direction and
+  (`SentPinsPath`), unless it goes round the card. In number order, each is given a free side of the card's pin that is near its own direction and
   away from the sides of those just before it (`SentPinsMotion.sides`). Of a few curves to its side, each
   takes the one that stays clearest of the other pins, those that still wait at their own places too
   (`SentPinsFlight.keepClear`), since a pin with a higher number is drawn over one with a lower. Nothing is random: the same
@@ -41,6 +57,14 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   its top right corner. So it stays off the card's words, and it stays on the screen.
 - They land in number order, and a pin near the card leaves later, so the flight of 12 takes little longer than the
   flight of one (`SentPinsTimes`), 1.1 s at most.
+- A pin is fastest as it leaves and slows all the way to its landing (`SentPinsLeaving.Pace`, `ui.sentPinSpeed`).
+- Some go round the card's corner before they land (`SentPinsMotion.circling`): in behind the card, out over its edge, and back down
+  onto the corner. Only the first pin of a comment that was left near the card does (`ui.sentPinCirclesWithin`), so no two are behind it at once.
+  Its place alone decides whether it does (`SentPinsLeaving.goesRound`, `ui.sentPinCircles`), so a send that is taken back goes back the same way. A pin that
+  starts under the card or past it goes its own way round, as below. In live ink's demo none goes round.
+- A pin that is behind the card is hidden there by a mask with a hole the shape of the card (`SentPinsCardMask`), as the panels are in front of the card's window. The pin comes
+  to the front only where all of it is clear of the card. The mask is on only while the pin is near the card, since the mask's own outer edge would cut a pin that is farther off.
+  The card slides away while a pin flies back behind it, so the mask goes with it, a refresh ahead (`Leaving`).
 - A pin gathers before it leaves and stretches with its speed (`PinStretch`, which keeps its
   area). One that waits longer gathers for longer, so it never sits still and then jumps.
 - The first pin lands on two springs that take it over from its curve with the speed it has (`SentPinsLanding`). Its tip's spring is
@@ -48,6 +72,9 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   comes back. Both are measured from the card, so a card that moves takes the landing with it. The take-over is at a fixed share of the flight,
   the last moment from which the body stops without hurrying on. The springs are the tweak panel's "Landing on the card" rows
   (`ui.sentPinPull`, `sentPinBounce`, `sentPinReach`).
+- The card gives as a pin touches it (`ThumbnailController.sentPinHits`): the pin's speed and its weight (`ui.sentPinWeight`) add speed to the springs a
+  press of Shift moves (`docs/rules/stack.md`), once for each pin. The pins' tip follows those springs, a refresh ahead, so it stays on the
+  corner (`sentPinsAhead`).
 - The thinking light starts in the first pin just before its tip touches (`ui.sentPinLightLead`), on the same spring, and is
   a part of the flight's look (`SentPinsLook.light`). The panel shows it only while the session works on the comment, so a send that failed, waits or was
   taken back meanwhile stays unlit. The card's own copy runs its light out of sight from the start, so nothing changes in the frame it takes over.
@@ -68,9 +95,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   a filled gap is a lump for one frame.
 - `SentPinsFlight.look(at:)` is the whole flight as a function of time. Don't send plays it backwards from where it is.
 - The flight is drawn on a clear panel over each screen that passes every press through (`SentPinsPanel`). Vignette's own captures leave it out.
-- The pins on the window wait for their thinking light to fade, and meanwhile the panels draw the flying copies all
-  but clear, one more pin each refresh, since a gel's first drawing is the dear one. They also make two of the pictures the
-  flight needs each refresh, or many pins would make the last of them in the air. The pictures of the pin on the card have room for the
+- The panels draw the flying copies all but clear, one more pin each refresh, since a gel's first drawing is the dear one. They also make two of the
+  pictures the flight needs each refresh, or many pins would make the last of them in the air. The pictures of the pin on the card have room for the
   pins that melt into it from the start (`SentPinsLayer.makeRoom`).
 - A pin is never missing for a frame, and never brightens for one. Two windows' commits can reach the display a refresh apart in either order, so the
   panel's copy and the card's cross in small steps (`CopyCrossing`), with strengths that together look close to one copy (`SentPinsCrossing`). A step that shows late costs
