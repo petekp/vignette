@@ -29,6 +29,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var onKeysBack: (() -> Void)?
     /// The keys are about to leave its window, before any other app has them.
     var onKeysLeaving: (() -> Void)?
+    /// A window outside Vignette took the keys, as a launcher's does.
+    var onKeysTaken: (() -> Void)?
     /// The list of targets is about to open.
     var onTargetsOpening: (() -> Void)?
     /// Esc, when the hotkey did not take it first: live ink decides what it does (`LiveEscape`).
@@ -165,6 +167,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     func standAside(_ aside: Bool) {
         guard !closing, aside != standsAside else { return }
         standsAside = aside
+        keysTaken = nil
         showOpacity(over: (aside ? HangingPopover.fadeOut : HangingPopover.fadeIn) * Settings.shared.motionScale)
     }
 
@@ -354,9 +357,15 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         guard let window = content.window, NSApp.keyWindow === window else { return }
         onKeysLeaving?()
         fadeGlass()
+        isLettingGo = true
         if !standsAside { FocusReturn.shared.restore(reason: "live ink note") }
         window.resignKey()
+        isLettingGo = false
     }
+
+    private var isLettingGo = false
+    /// A window outside Vignette has the keys it took from the note (`keysWent`).
+    var keysTaken: KeysTaken?
 
     /// macOS swaps the glass for a darker one in one frame as the keys go.
     private func fadeGlass() {
@@ -379,7 +388,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         search.leavePickingNamed()
         caret = content.field.currentEditor()?.selectedRange
         showsKeys(false)
-        DispatchQueue.main.async { if NSApp.keyWindow == nil { FocusReturn.shared.restore(reason: "live ink note") } }
+        keysWent(taken: !isLettingGo)
         Log.write("[live-ink] note let go of the keys")
         if SystemPrompts.areUp { takeKeysAfterPrompts() }
     }
@@ -395,11 +404,11 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
 
     /// The note asked for the keys, or the person pressed on it. macOS also makes it key on its own when
     /// another window of Vignette's that had the keys closes, as the annotator's does, while the person
-    /// is back in their app: it gives those keys back at once.
+    /// is back in their app: it gives those keys back at once, unless they come back from outside (`keysTaken`).
     private func becameKey() {
         guard !closing, !sent, !menuOpen else { return }
         let pressed = NSApp.currentEvent.map { [.leftMouseDown, .rightMouseDown].contains($0.type) && $0.window === content.window } == true
-        guard askedForKeys || pressed else {
+        guard askedForKeys || pressed || keysComeBack() else {
             Log.write("[live-ink] note gave back keys macOS handed it")
             letGoOfKeys()
             return

@@ -60,6 +60,31 @@ final class LiveEscapeTests: XCTestCase {
         XCTAssertEqual(LiveEscape.next(state), .clearInk)
     }
 
+    func testEscIsTheAppsWhileOnlyACommentWithWordsWaits() {
+        var state = LiveEscape.Snapshot(isOn: true, pinsPassedOver: true, justLetGo: true, marksShown: true, pointerOnInk: true)
+        XCTAssertNil(LiveEscape.next(state))
+        state.inking = true
+        XCTAssertEqual(LiveEscape.next(state), .cancelHold)
+    }
+
+    func testEscIsTheAppsOnceAnotherWindowTookTheKeysFromTheComment() {
+        var state = LiveEscape.Snapshot(isOn: true, justLetGo: true, note: .withoutKeys, marksShown: true, pointerOnInk: true)
+        XCTAssertEqual(LiveEscape.next(state), .closeField)
+        state.justLetGo = false
+        XCTAssertNil(LiveEscape.next(state))
+        state.note = .hasKeys
+        XCTAssertEqual(LiveEscape.next(state), .closeField, "the person came back to the comment")
+    }
+
+    func testTheKeysALauncherTookComeBackUnlessThePersonWentOn() {
+        let since = Date(timeIntervalSince1970: 100)
+        let taken = KeysTaken(at: 50, appSince: since)
+        XCTAssertTrue(taken.comeBack(lastPress: 49, appSince: since))
+        XCTAssertFalse(taken.comeBack(lastPress: 49.9, appSince: since), "the press that took them")
+        XCTAssertFalse(taken.comeBack(lastPress: 51, appSince: since), "a press since")
+        XCTAssertFalse(taken.comeBack(lastPress: 49, appSince: since.addingTimeInterval(1)), "another app since")
+    }
+
     func testEscPastTheNoteAndReplysFieldIsTheAppsUnlessThePointerIsOnInk() {
         var state = everything()
         state.note = .none

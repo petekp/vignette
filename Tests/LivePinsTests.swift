@@ -192,6 +192,16 @@ final class LivePinsTests: XCTestCase {
         XCTAssertNil(pins.open)
     }
 
+    func testEscWithTheFieldClosedTakesOnlyPinsInSightWithoutWords() {
+        var pins = placed([(a, "first"), (b, " "), (c, "")])
+        pins.open(nil)
+        XCTAssertEqual(pins.discardTakenByEsc(waiting: [c]).map(\.id), [b])
+        XCTAssertEqual(pins.unsent.map(\.id), [a, c])
+        XCTAssertEqual(pins.discardTakenByEsc().map(\.id), [c])
+        XCTAssertEqual(pins.discardTakenByEsc(), [])
+        XCTAssertEqual(pins.entry(a)?.words, "first")
+    }
+
     func testTheFieldGoesToTheNewestPinLeftWhenItsPinLeaves() {
         var pins = placed([(a, "first"), (b, "second"), (c, "")])
         XCTAssertEqual(pins.left([c]).step, .open(b))
@@ -218,7 +228,7 @@ final class LivePinsTests: XCTestCase {
         pins.write("first", on: a)
         XCTAssertEqual(pins.forgetTaken(by: [b]), [])
         XCTAssertEqual(pins.forgetTaken(by: [a]), [taken.mark.id])
-        XCTAssertNil(pins.discardUnsent().first?.taken)
+        XCTAssertNil(pins.entry(a)?.taken)
     }
 
     func testAStoppedAskGivesItsPinsBackWithTheirWordsAndWhatTheyTook() {
@@ -235,7 +245,8 @@ final class LivePinsTests: XCTestCase {
         pins.giveBack([a], openingField: true)
         XCTAssertEqual(pins.unsent.map(\.id), [a, b])
         XCTAssertEqual(pins.entry(pins.open)?.words, "first")
-        XCTAssertEqual(pins.discardUnsent().first?.taken, taken)
+        pins.type("", on: a)
+        XCTAssertEqual(pins.discardTakenByEsc().first?.taken, taken)
         XCTAssertEqual(pins.nextNumber(), 1)
     }
 
@@ -251,9 +262,6 @@ final class LivePinsTests: XCTestCase {
         XCTAssertEqual(pins.givenBack, [a, b])
         pins.open(a)
         XCTAssertEqual(pins.givenBack, [b])
-        pins.open(nil)
-        XCTAssertEqual(pins.discardUnsent(waiting: pins.givenBack).map(\.id), [a])
-        XCTAssertEqual(pins.entry(b)?.words, "words")
         stopped.giveBack([a], openingField: false)
         stopped.giveBack([a, b], openingField: true)
         XCTAssertEqual(stopped.givenBack, [a], "stopping one ask leaves what another gave back")

@@ -8,6 +8,21 @@ extension NSEvent {
     }
 }
 
+/// When a window outside Vignette took the note's keys, as a launcher's panel does, in seconds of system uptime, and
+/// since when the person had been in their app then. macOS gives the keys back to the note as that window closes.
+struct KeysTaken {
+    let at: TimeInterval
+    let appSince: Date?
+
+    /// A press this soon before the keys went is what took them.
+    static let pressTakesKeys: TimeInterval = 0.5
+
+    /// The keys are the note's again, unless a press took them or the person pressed or went to another app since.
+    func comeBack(lastPress: TimeInterval, appSince: Date?) -> Bool {
+        lastPress < at - Self.pressTakesKeys && appSince == self.appSince
+    }
+}
+
 extension LiveNotePopover {
     /// How long the words and the ↩ take to dim or come back as the note loses or takes the keys.
     static let focusFade: TimeInterval = 0.18
@@ -18,8 +33,31 @@ extension LiveNotePopover {
 
     var hasKeys: Bool { content.window?.isKeyWindow == true }
 
+    /// The keys left the note, `taken` from it or let go. A turn later, with no window of Vignette's having them, they
+    /// go back to the person's app, or are with the window outside Vignette that took them.
+    func keysWent(taken: Bool) {
+        let at = ProcessInfo.processInfo.systemUptime
+        DispatchQueue.main.async { [weak self] in
+            guard NSApp.keyWindow == nil else { return }
+            if taken {
+                self?.keysTaken = KeysTaken(at: at, appSince: FocusReturn.shared.previousAppSince)
+                self?.onKeysTaken?()
+            }
+            FocusReturn.shared.restore(reason: "live ink note")
+        }
+    }
+
+    /// Whether macOS made the note key as the window outside Vignette that took the keys closed.
+    func keysComeBack() -> Bool {
+        defer { keysTaken = nil }
+        let presses: [CGEventType] = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let sincePress = presses.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? .infinity
+        return keysTaken?.comeBack(lastPress: ProcessInfo.processInfo.systemUptime - sincePress, appSince: FocusReturn.shared.previousAppSince) == true
+    }
+
     /// Shows whether it has the keys: the words, the ↩, and the cover of its glass, which changes with `fadeGlass`.
     func showsKeys(_ keys: Bool) {
+        if keys { keysTaken = nil }
         content.showsKeys(keys, duration: Self.focusFade * Settings.shared.motionScale)
         hanging.coversLightGlass = !keys
     }

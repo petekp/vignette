@@ -12,7 +12,8 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   checked before each wait of the main run loop, as Esc's hotkey is. A click elsewhere takes the keys and leaves the
   note where it hangs, inactive: its glass cross-fades to how macOS draws a window that is not key (`HangingPopover.fadeLook`), the caret
   goes, the words dim to 55% and the ↩ fades, since Return does nothing until the note has the keys
-  again. A press on it, with the chord held or not, or the chord let go, gives them back with the caret where it was, and the
+  again. A press on it, with the chord held or not, or the chord let go, gives them back with the caret where it was, and so does a launcher that took them as it closes
+  (`docs/live-ink-esc.md`). The
   list of targets is read again, so a session started meanwhile is there; a target picked by hand
   stays (`DestinationChoice`). A chord cut short by a key, as a window manager's ⌃⌥-arrow is
   (`HeldChord.Change.interrupted`), gives the note the keys only when the hold

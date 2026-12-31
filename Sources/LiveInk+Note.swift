@@ -70,6 +70,7 @@ extension LiveInk {
             self.refreshTargets(of: panel)
         }
         panel.onKeysLeaving = { [weak self] in self?.giveFieldKeys(false, because: "the note let go of the keys") }
+        panel.onKeysTaken = { [weak self] in self?.endEscapeAfterRelease(because: "a window outside Vignette took the keys") }
         // The list needs the pointer, which inking holds, so it ends the hold as a key does.
         panel.onTargetsOpening = { [weak self] in self?.chord?.cutShort() }
         panel.onEscape = { [weak self] in self?.escape() }
