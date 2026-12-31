@@ -271,11 +271,13 @@ final class ThumbnailController {
     func show(_ shot: Screenshot, drawing: Drawing? = nil) {
         guard var card = makeCard(shot) else { return }
         if let drawing { card.marks = marks(drawing, on: card) }
+        // The folder reports a sent comment's card again, which keeps its notice's time.
+        let hasNoticeTime = self.card(for: shot) != nil && showsNotice(card) && leaveTimer?.isValid == true
         // A new shot never closes an open annotator: the reducer answers `join` and the card joins the panel.
         send(.newShot(shot.key))
         if visible { insert(card) } else { comeUp([card]) }
         // An agent's card is something to read, not the echo of a capture the person just made.
-        leaveCorner(after: ui.thumbnailSeconds * (card.agent == nil ? 1 : 2))
+        if !hasNoticeTime { leaveCorner(after: ui.thumbnailSeconds * (card.agent == nil ? 1 : 2)) }
     }
 
     enum StackToggle: Equatable { case shown(Int), dismissed, empty }
@@ -1283,12 +1285,9 @@ final class ThumbnailController {
         panel.setFrame(NSRect(x: wide.minX, y: panel.frame.minY, width: wide.width, height: panel.frame.height), display: true)
     }
 
-    /// A lone thumbnail leaves the corner `seconds` from now. The newest news sets the time, so
-    /// each call replaces the last: a fresh capture's `thumbnailSeconds`, a notice's hold, a landing
-    /// with no notice. A copy therefore shortens a fresh thumbnail's stay, which is the point: the
-    /// person is done with it. It does not leave while the pointer is on a card, a card is in the
-    /// annotator or flying to or from it, or a send waits for its answer, which sets a time of its
-    /// own (`hold`). The recent stack stays until it is dismissed.
+    /// A lone thumbnail leaves the corner `seconds` from now. Each call replaces the last, so a copy
+    /// shortens a fresh thumbnail's stay: the person is done with it. It does not leave while the pointer is on a
+    /// card, a card is in the annotator or flying to or from it, or a send waits for its answer, which sets a time (`hold`).
     func leaveCorner(after seconds: TimeInterval) {
         guard keys.leavesOnItsOwn else { return }
         leaveTimer?.invalidate()
