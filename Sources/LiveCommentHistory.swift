@@ -1,0 +1,120 @@
+import Foundation
+
+/// What the person changed on their unsent comments, which Z with the chord held takes back, newest first. A pure
+/// value: `LiveInk+Undo.swift` tells it how the comments are before each wait of the main run loop, and it finds the changes.
+///
+/// A comment being written in the field changes nothing here until the field leaves it, so a sitting is one step.
+struct LiveCommentHistory {
+    /// A pin with its words, as it was at one moment.
+    struct Comment {
+        var pin: LiveInk.SentPin
+        /// Where the caret was in the words, when the field was on it.
+        var caret: Int?
+
+        var id: Mark.ID { pin.entry.id }
+        var words: String { pin.entry.words }
+        var hasWords: Bool { pin.entry.hasWords }
+        fileprivate var said: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    /// A comment as it was before a step, or nil when it had no words yet, and so was no comment.
+    struct Change {
+        let id: Mark.ID
+        let before: Comment?
+    }
+
+    /// The comment the field is on.
+    private struct Sitting {
+        var last: Comment
+        /// How it was before the deletion under way, or `last` when the person is not deleting.
+        var beforeDeleting: Comment
+
+        init(_ comment: Comment) {
+            last = comment
+            beforeDeleting = comment
+        }
+
+        mutating func go(on comment: Comment) {
+            if !Self.isDeletion(from: last.words, to: comment.words) { beforeDeleting = comment }
+            last = comment
+        }
+
+        /// Whether `words` are `old` with one stretch taken out.
+        private static func isDeletion(from old: String, to words: String) -> Bool {
+            guard words.count < old.count else { return false }
+            return old.commonPrefix(with: words, options: .literal).count + zip(old.reversed(), words.reversed()).prefix { $0 == $1 }.count >= words.count
+        }
+    }
+
+    static let mostSteps = 100
+
+    private var steps: [[Change]] = []
+    /// Each comment as its last step left it.
+    private var settled: [Mark.ID: Comment] = [:]
+    /// The pins an ask took. Their steps are passed over, and count again once the pins are unsent again.
+    private var sent: Set<Mark.ID> = []
+    private var sitting: Sitting?
+
+    var count: Int { steps.filter(canUndo).count }
+    var hasStep: Bool { steps.contains(where: canUndo) }
+    /// Whether there is a comment that could have changed.
+    var isFollowing: Bool { sitting != nil || !settled.isEmpty }
+
+    private func canUndo(_ step: [Change]) -> Bool { step.contains { !sent.contains($0.id) } }
+
+    /// How the comments are now: the `unsent` pins and those `asked` about, with the field and its keys on `field`. `there`
+    /// are the unsent pins, those with no place on a screen included.
+    mutating func record(unsent: [Comment], there: Set<Mark.ID>, asked: [Comment], field: Mark.ID?) {
+        let taken = Set(asked.map(\.id))
+        sent.subtract(there)
+        let now = Dictionary((unsent + asked).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if let ended = sitting, ended.last.id != field || !there.contains(ended.last.id) {
+            sitting = nil
+            let id = ended.last.id
+            var last = now[id] ?? ended.last
+            last.caret = ended.last.caret
+            if !last.hasWords { settle(ended.beforeDeleting) }
+            if last.hasWords || there.contains(id) || taken.contains(id) { settle(last) }
+        }
+        for comment in unsent {
+            if comment.id == field {
+                if sitting == nil { sitting = Sitting(comment) } else { sitting?.go(on: comment) }
+            } else if let old = settled[comment.id] {
+                // Words recognised after the field left belong to the step they were said in.
+                settled[comment.id] = Comment(pin: comment.pin, caret: old.said == comment.said ? old.caret : nil)
+            } else {
+                settle(comment)
+            }
+        }
+        sent.formUnion(taken)
+        let gone = settled.values.filter { !there.contains($0.id) && !sent.contains($0.id) }.sorted { $0.pin.entry.number < $1.pin.entry.number }
+        add(gone.filter(\.hasWords).map { Change(id: $0.id, before: $0) })
+        gone.forEach { settled[$0.id] = nil }
+    }
+
+    /// The field left this comment: what changed since its last step is one step.
+    private mutating func settle(_ comment: Comment) {
+        let old = settled[comment.id]
+        guard old != nil || comment.hasWords else { return }
+        settled[comment.id] = comment
+        if old?.said != comment.said { add([Change(id: comment.id, before: old)]) }
+    }
+
+    private mutating func add(_ step: [Change]) {
+        guard !step.isEmpty else { return }
+        steps.append(step)
+        guard steps.count > Self.mostSteps else { return }
+        steps.removeFirst(steps.count - Self.mostSteps)
+        let known = Set(steps.joined().map(\.id))
+        sent.formIntersection(known)
+        settled = settled.filter { known.contains($0.key) || !sent.contains($0.key) }
+    }
+
+    /// The newest step that can be taken back, which is gone from here then.
+    mutating func undo() -> [Change]? {
+        guard let index = steps.lastIndex(where: canUndo) else { return nil }
+        let changes = steps.remove(at: index).filter { !sent.contains($0.id) }
+        for change in changes { settled[change.id] = change.before }
+        return changes
+    }
+}

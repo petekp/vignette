@@ -49,6 +49,8 @@ extension LiveInk {
             "pair": Settings.shared.data.liveInkChordChoice.glyphs,
             "escape": (escapeRepeats == nil ? LiveEscape.next(escapeSnapshot)?.rawValue : nil) ?? NSNull(),
             "escapeHeld": escapeKey != nil,
+            "undoHeld": undo.key != nil,
+            "undoSteps": undo.history.count,
             "escapeAfterRelease": escapeAfterRelease != nil,
             "ask": asks.newest.map(\.stateJSON) ?? NSNull(),
             "asks": asks.asks.map(\.stateJSON),

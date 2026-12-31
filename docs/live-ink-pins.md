@@ -45,7 +45,7 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 
 | Key in the field | The pin has words | The pin has none |
 | --- | --- | --- |
-| Return | The field goes to the first pin without words. With none left, every pin is sent | The pin goes. The field goes to the first pin without words, or else to the newest. Nothing is sent |
+| Return | The field goes to the first pin without words. With none left, every pin is sent | The pin goes, and Undo brings back one that had words (`docs/live-ink-undo.md`). The field goes to the first pin without words, or else to the newest. Nothing is sent |
 | ⌘Return | Every pin with words is sent, and the others go | The same, or as Return when no pin has words |
 
 - The field's button says which it is: "Next ↩", "Send 3 ↩", or only "↩" for a lone pin.

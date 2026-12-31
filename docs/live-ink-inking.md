@@ -3,7 +3,7 @@
 The chord, the pointer while it is held, and how ink and an agent's shapes are drawn. The rest of live ink's rules, and which file owns which part, are in `docs/live-ink.md`. A person's pins are in `docs/live-ink-pins.md`.
 
 - The chord is `HeldChord`, a pure value with tests: exactly its pair, ended by any key or another
-  modifier (but for what is typed in the note, `docs/live-ink-typing.md`), and not begun again until its modifiers are let go, so a window manager's ⌃⌥-arrow
+  modifier (but for Esc, the Z of Undo, and what is typed in the note, `docs/live-ink-typing.md`), and not begun again until its modifiers are let go, so a window manager's ⌃⌥-arrow
   never inks, and neither does letting go of ⌘ out of ⌘⌃⌥. `ModifierChord` hears the modifiers and the keys
   through a listen-only event tap, and a key it hears ends the hold at once, a shortcut another app takes too. When the
   app may not listen to keys, NSEvent monitors hear the modifiers, and no monitor hears such a key.

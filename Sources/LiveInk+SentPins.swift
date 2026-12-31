@@ -83,13 +83,28 @@ extension LiveInk {
         let all = (sent + leftOut).sorted { $0.entry.number < $1.entry.number }, flown = Set(sent.map(\.entry.id))
         // Those still fading out go now, or they would take the pins put back with them.
         finished(Set(all.map(\.mark.id).filter(asks.isFinishing)))
-        let entries = pins.restore(all.map(\.entry)), among = inking.isEmpty ? activeSurfaces() : inking
-        let back = zip(all, entries).map { pin, entry in
+        let back = layOut(all, as: pins.restore(all.map(\.entry)), holdingBack: held ? flown : [])
+        Log.write("[live-ink] put \(back.count) pins back unsent")
+        // One that is up is for a newer box, and would dim them.
+        veil.lift(because: "a send was taken back")
+        showMarks()
+        showReturn()
+        closeEmpty(fade: 0)
+        awaitingField = Set(back.map(\.entry.id))
+        keepEscapeAfterRelease()
+        return back.filter { flown.contains($0.entry.id) }
+    }
+
+    /// Draws `gone`, unsent again as `entries`, where they were on their windows, or on the screen when their window is gone.
+    /// Those in `heldBack` stay out of sight until `showPutBack`, and the others draw themselves on. Answers them as they are now.
+    func layOut(_ gone: [SentPin], as entries: [LivePins.Entry], holdingBack heldBack: Set<Mark.ID> = []) -> [SentPin] {
+        let among = inking.isEmpty ? activeSurfaces() : inking
+        return zip(gone, entries).map { pin, entry in
             var pin = pin
             pin.entry = entry
             pin.mark.livePin?.number = entry.number
             _ = asks.reduce(.drew(entry.id))
-            if held, flown.contains(entry.id) { flyingBack.insert(entry.id) } else { drawingOn.insert(entry.id) }
+            if heldBack.contains(entry.id) { flyingBack.insert(entry.id) } else { drawingOn.insert(entry.id) }
             if let target = pin.window.flatMap(windows.existing(id:)) {
                 pin.mark = LiveWindows.translated(pin.mark, by: CGVector(dx: target.frame.minX - pin.origin.x, dy: target.frame.minY - pin.origin.y))
                 pin.origin = target.frame.origin
@@ -100,15 +115,6 @@ extension LiveInk {
             }
             return pin
         }
-        Log.write("[live-ink] put \(back.count) pins back unsent")
-        // One that is up is for a newer box, and would dim them.
-        veil.lift(because: "a send was taken back")
-        showMarks()
-        showReturn()
-        closeEmpty(fade: 0)
-        awaitingField = Set(back.map(\.entry.id))
-        keepEscapeAfterRelease()
-        return back.filter { flown.contains($0.entry.id) }
     }
 
     /// The field opens on the pins put back, unless the person went elsewhere meanwhile. It waits until they have landed in

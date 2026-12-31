@@ -267,17 +267,23 @@ struct LivePins: Equatable {
     }
 
     /// Pins that left with a note taken back before it was sent are unsent again, with their words and no field open on
-    /// them. All take new numbers when one of theirs was used meanwhile. Answers them as they are now.
-    mutating func restore(_ entries: [Entry]) -> [Entry] {
+    /// them. All take new numbers when one of theirs was used meanwhile. Without `typed`, words still being recognised go to
+    /// them. Answers them as they are now.
+    mutating func restore(_ entries: [Entry], typed: Bool = true) -> [Entry] {
         let used = Set((unsent + sent).map(\.number)), areTaken = entries.contains { used.contains($0.number) }
         if used.isEmpty { sentNumbers = [] }
         let highest = sentNumbers.union(used).max() ?? 0
         let back = entries.enumerated().map { index, entry in
-            Entry(id: entry.id, number: areTaken ? highest + index + 1 : entry.number, words: entry.words, typed: true)
+            Entry(id: entry.id, number: areTaken ? highest + index + 1 : entry.number, words: entry.words, typed: typed)
         }
         unsent = (unsent + back).sorted { $0.number < $1.number }
         givenBack.formUnion(back.map(\.id))
         return back
+    }
+
+    /// An unsent pin takes the place of an answer's mark, as it had before it went.
+    mutating func take(_ taken: Taken, with id: Mark.ID) {
+        if let index = unsent.firstIndex(where: { $0.id == id }) { unsent[index].taken = taken }
     }
 
     /// The field goes to the newest of these pins, whose send was taken back, but `waiting`. False when there is none.
