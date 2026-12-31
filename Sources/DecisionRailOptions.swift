@@ -61,7 +61,7 @@ struct DecisionOptions: View, Equatable {
             HStack(alignment: .top, spacing: 10) {
                 HStack(alignment: .optionTitle, spacing: 10) {
                     Text(label.label).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(letter)
-                        .fixedSize().frame(minWidth: 14)
+                        .fixedSize().frame(minWidth: 14).frame(height: isAnswer ? 0 : nil)
                         .opacity(isAnswer ? 0 : 1)
                         .overlay { if isAnswer { Check(color: option.isDestructive ? tint : words) } }
                         .alignmentGuide(.optionTitle) { $0[.firstTextBaseline] }

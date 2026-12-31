@@ -81,6 +81,7 @@ final class DecisionRailPanel {
         }
         let model = DecisionRailModel(rail: DecisionRail(card: card, sent: sent))
         model.shown = self.model?.shown ?? false
+        model.frames.screen = { [weak panel] in panel?.screen ?? NSScreen.main }
         self.model = model
         let rail = DecisionRailView(model: model, bar: bar,
                                     onStage: { [weak self] in self?.onStage?($0) },
@@ -132,10 +133,7 @@ final class DecisionRailPanel {
         if model.place.pictureTop != pictureTop { model.place.pictureTop = pictureTop }
         let column = NSRect(x: rail.minX, y: room.minY + margin, width: rail.width, height: tall)
         let framed = column.insetBy(dx: -DecisionRailView.padding, dy: -DecisionRailView.padding)
-        if panel.frame != framed {
-            panel.setFrame(framed, display: true)
-            model.frames.screen = panel.screen
-        }
+        if panel.frame != framed { panel.setFrame(framed, display: true) }
         hosting?.frame = panel.contentView?.bounds ?? .zero
         passMouseBesideRail()
     }
@@ -359,12 +357,12 @@ final class DecisionRailModel: ObservableObject {
 final class DecisionRailFrames {
     private var link: ScreenLink?
     private var moves = 0
-    weak var screen: NSScreen?
+    var screen: @MainActor () -> NSScreen? = { NSScreen.main }
 
     func start() {
         moves += 1
         guard link == nil else { return }
-        link = ScreenLink(self, #selector(refreshed), name: "decision-rail", fullRate: true) { [weak self] in self?.screen ?? NSScreen.main }
+        link = ScreenLink(self, #selector(refreshed), name: "decision-rail", fullRate: true, screen: screen)
     }
 
     func end() {
