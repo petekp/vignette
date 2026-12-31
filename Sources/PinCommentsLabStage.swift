@@ -201,14 +201,15 @@ final class CommentsLabStage: NSView {
         var sample = samples[index]
         let words = sample.composer.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         func postDraft() {
-            guard !words.isEmpty else { return }
+            guard !words.isEmpty, !sample.composer.isOnlyTag else { return }
             sample.pin.comments.append(Pin.Comment(text: words, at: Date()))
             sample.composer.draft = ""
             if sample.pin.number == 0 { sample.pin.number = 31 + index }
         }
         switch input {
-        case .changed(let draft, _):
+        case .changed(let draft, _, let isOnlyTag):
             samples[index].composer.draft = draft
+            samples[index].composer.isOnlyTag = isOnlyTag
             return
         case .post:
             postDraft()
