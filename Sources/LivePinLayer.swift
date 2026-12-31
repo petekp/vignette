@@ -11,6 +11,9 @@ final class LivePinLayer {
     /// Inside the root, whose opacity is the marks' own: what a look fades.
     private let faded = CALayer()
     private let pins = EditorPins(clipped: false)
+    private var lift: PinLift?
+    /// The pointer's marker, over the pin's glass until that shows.
+    private var flat: CALayer?
     private var look = CommentPinLook()
     /// The brightness of the page a sample pin is on, which stands in for the screen behind it.
     private let page: (() -> LivePacket.Luminance?)?
@@ -22,8 +25,8 @@ final class LivePinLayer {
     private var isOut = false
     private static let renumberFade: CFTimeInterval = 0.18
 
-    /// `blooms` grows the teardrop out of its tip as it first shows. A pin that moved here from another
-    /// surface does not grow again. A pin on a `page` never reads the screen.
+    /// `blooms` grows the teardrop out of its tip as it first shows, unless it is on its way from the pointer (`PinLift`).
+    /// A pin that moved here from another surface does not grow again. A pin on a `page` never reads the screen.
     init(scale: CGFloat, host: NSView?, blooms: Bool, page: (() -> LivePacket.Luminance?)? = nil) {
         self.scale = scale
         self.page = page
@@ -49,13 +52,50 @@ final class LivePinLayer {
             self.look = look
             if look.light != nil || pins.light != nil { pins.lit().show(look.light) }
         }
-        if new { pins.backdrop = screenBehind() }
+        if new {
+            pins.backdrop = screenBehind()
+            if let lift = PinLift.of(id) { follow(lift, color: markStyle.pin.personColor) }
+        }
         let outlined = pin.area == nil ? [] : [Pin(id: id, number: pin.number, place: pin.place, comments: [])]
         shown = EditorPins.Shown(placement: pin.placement(id: id, markStyle.pin), outlined: outlined, selected: [], handles: [],
                                  markStyle: markStyle, transform: .identity, size: size, out: out?.value ?? 0)
         if let shown { pins.show(shown) }
+        placeFlat()
         if isRenumbered { pins.fadeFace(of: id, over: Self.renumberFade * Settings.shared.fadeScale) }
         faded.opacity = Float(self.look.opacity)
+    }
+
+    private func follow(_ lift: PinLift, color: SRGB) {
+        pins.bloomsNumbered = false
+        pins.lift = lift
+        self.lift = lift
+        if lift.flat > 0 {
+            let flat = PinPointerMarker.layer(color: color, scale: scale * PinPointerMarker.pointerScale)
+            faded.addSublayer(flat)
+            self.flat = flat
+        }
+        lift.watch(self) { [weak self] in
+            self?.placeFlat()
+            self?.pins.stepped()
+        }
+    }
+
+    private func placeFlat() {
+        guard let lift, let pin else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        pins.layer.opacity = Float(lift.glass)
+        guard let flat else { return }
+        guard lift.flat > 0 else {
+            flat.removeFromSuperlayer()
+            self.flat = nil
+            return
+        }
+        let grown = lift.size * lift.whole / PinPointerMarker.side
+        flat.position = pin.tip.moved(by: lift.offset)
+        flat.setAffineTransform(CGAffineTransform(rotationAngle: lift.turned).scaledBy(x: grown, y: grown))
+        flat.opacity = Float(lift.flat)
     }
 
     /// Runs the thinking light in the teardrop, or puts it out, over `fade` seconds.

@@ -9,6 +9,7 @@ extension LiveInk {
         let id = UUID()
         /// Taken as the button goes down, so it stays the same all through a drag.
         let number: Int?
+        var marker = PressMarker.onPointer
     }
 
     /// What the pointer did while inking, on any screen. `press` is a press's number when the pointer's tap took it.
@@ -35,7 +36,8 @@ extension LiveInk {
         // The release of the press before never came.
         if press != nil { released() }
         menuLook = LiveMenus.Look()
-        showCursorForChord()
+        let pointerHasMarker = cursor.isHeld
+        showCursorForChord(forPress: true)
         if note?.pressList(at: point) == true {
             holdUsesNote = true
             return
@@ -55,6 +57,7 @@ extension LiveInk {
         turnedAt = Date()
         windows.lookForCovered()
         press = Press(press: LivePinPress(at: point), number: pins.nextNumber(waiting: pinsAway))
+        readyMarker(pointerHasIt: pointerHasMarker)
     }
 
     func dragged(to point: CGPoint) {
@@ -62,7 +65,8 @@ extension LiveInk {
         press.press.move(to: point, dragDistance: Settings.shared.data.ui.dragDistance)
         self.press = press
         noteMayMove(from: point)
-        if let area = press.press.area { showArea(area, of: press) }
+        if press.press.isDrag { haveMarker() }
+        if let area = press.press.area { show(press, at: area) }
     }
 
     /// The button came up: a click opens the pin or picks the answer's mark it is on, or drops a pin, and
@@ -70,11 +74,13 @@ extension LiveInk {
     @discardableResult
     func released() -> Outcome {
         guard let press else { return .nothing }
+        let start = press.press.start, placesPin = press.press.isDrag || PinLift.of(press.id) != nil
+        let clicked = placesPin ? nil : hit(at: start)
+        let place = press.press.placed(smallest: Settings.shared.data.ui.smallestRectangle)
+        if clicked == nil { sendMarker(to: place) }
         self.press = nil
         hover(at: nil)
-        let outcome = press.press.isDrag
-            ? placePin(press.id, number: press.number, at: press.press.placed(smallest: Settings.shared.data.ui.smallestRectangle))
-            : click(at: press.press.start)
+        let outcome = clicked.map { click($0, at: start) } ?? placePin(press.id, number: press.number, at: place)
         Log.write("[live-ink] \(outcome.description) marks=\(marks.count)")
         return outcome
     }
@@ -96,6 +102,8 @@ extension LiveInk {
     func cancelPress() {
         guard let press else { return }
         self.press = nil
+        if press.marker == .onScreen { cursor.marker.wait(until: CACurrentMediaTime() + LiveMarksLayer.removalFade) }
+        PinLift.drop(press.id)
         veil.lift(from: [press.id], because: "the press was cut short")
         for surface in surfaces where surface.marks.contains(where: { $0.id == press.id }) {
             surface.marks.removeAll { $0.id == press.id }
@@ -103,22 +111,21 @@ extension LiveInk {
         }
     }
 
-    private func click(at point: CGPoint) -> Outcome {
-        switch hit(at: point) {
+    private func click(_ hit: Hit, at point: CGPoint) -> Outcome {
+        switch hit {
         case .unsent(let entry):
             openField(on: entry.id)
             return .opened(entry.number)
         case .sent: return .nothing
         case .answer(let mark): return pick(mark, at: point)
-        case nil: return placePin(at: .point(point))
         }
     }
 
-    /// Draws the area of the drag under way, above every window. It goes onto the window under it once the
+    /// Draws the pin of the press under way, above every window. It goes onto the window under it once the
     /// button is up. Only the screens it is on are drawn again, since this runs for every move.
-    private func showArea(_ place: Pin.Place, of press: Press) {
+    func show(_ press: Press, at place: Pin.Place) {
         let id = press.id
-        guard let number = press.number, case .area(let frame, _) = place, frame.width > 0, frame.height > 0 else { return }
+        guard let number = press.number else { return }
         let among = inking.isEmpty ? activeSurfaces() : inking
         let drawing = among.filter { $0.marks.contains { $0.id == id } }
         if drawing.isEmpty {
@@ -127,14 +134,15 @@ extension LiveInk {
         }
         drawing.forEach { $0.marks.removeAll { $0.id == id } }
         let mark = pinMark(id, number: number, at: place)
+        moveMarker(of: press, to: mark)
         guard let home = home(of: mark, among: among) else { return }
         add(mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle)
         for surface in among where surface.marks.contains(where: { $0.id == id }) || drawing.contains(where: { $0 === surface }) { draw(surface) }
         drawingOn.remove(id)
-        showVeil(round: mark, placed: false)
+        if case .area = place { showVeil(round: mark, placed: false) }
     }
 
-    private func pinMark(_ id: Mark.ID, number: Int, at place: Pin.Place) -> Mark {
+    func pinMark(_ id: Mark.ID, number: Int, at place: Pin.Place) -> Mark {
         let markStyle = Settings.shared.data.ui.markStyle
         let tip = switch place {
         case .point(let point): point

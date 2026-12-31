@@ -35,10 +35,11 @@ extension EditorView {
 
     private static var commentCursors: [String: NSCursor] = [:]
 
-    /// The crosshair with its hot spot at the cross, and up and to its right a pin 10 pt across, so
-    /// the pointer says a click places a pin.
-    private static func commentCursor(_ color: SRGB) -> NSCursor {
-        if let cursor = commentCursors[color.hex] { return cursor }
+    /// The crosshair with its hot spot at the cross, and up and to its right a small marker, so
+    /// the pointer says a click places a pin. `share` is how much of its size the marker has.
+    static func commentCursor(_ color: SRGB, share: CGFloat = 1) -> NSCursor {
+        let steps = PinPointerMarker.side * 2, share = (share * steps).rounded() / steps, name = "\(color.hex) \(share)"
+        if let cursor = commentCursors[name] { return cursor }
         let spot = CGPoint(x: 8, y: 16)
         let image = NSImage(size: NSSize(width: 24, height: 24), flipped: true) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
@@ -51,22 +52,15 @@ extension EditorView {
                 ctx.setStrokeColor(gray: gray, alpha: 1)
                 ctx.strokePath()
             }
-            let pin = PinTeardrop(number: 0, agent: false, tip: CGPoint(x: spot.x + 4, y: spot.y - 4), orientation: .upRight,
-                                  side: 10, style: MarkStyle.standard.pin).body
-            ctx.setLineJoin(.round)
-            for (width, gray, alpha) in [(CGFloat(3.5), CGFloat(0), CGFloat(0.3)), (2, 1, 1)] {
-                ctx.addPath(pin)
-                ctx.setLineWidth(width)
-                ctx.setStrokeColor(gray: gray, alpha: alpha)
-                ctx.strokePath()
-            }
-            ctx.addPath(pin)
-            ctx.setFillColor(color.cgColor)
-            ctx.fillPath()
+            guard share > 0 else { return true }
+            let tip = CGPoint(x: spot.x + PinPointerMarker.toTip.dx, y: spot.y + PinPointerMarker.toTip.dy)
+            ctx.translateBy(x: tip.x, y: tip.y)
+            ctx.scaleBy(x: share, y: share)
+            PinPointerMarker.draw(in: ctx, tip: .zero, color: color)
             return true
         }
         let cursor = NSCursor(image: image, hotSpot: NSPoint(x: spot.x, y: spot.y))
-        commentCursors[color.hex] = cursor
+        commentCursors[name] = cursor
         return cursor
     }
 }

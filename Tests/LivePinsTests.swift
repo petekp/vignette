@@ -269,6 +269,8 @@ final class LivePinsTests: XCTestCase {
         XCTAssertEqual(press.area, .area(CGRect(x: 60, y: 100, width: 40, height: 30), tip: .bottomLeft))
         press.move(to: CGPoint(x: 101, y: 130), dragDistance: 4)
         XCTAssertEqual(press.area, .area(CGRect(x: 100, y: 100, width: 1, height: 30), tip: .bottomLeft), "a tremor keeps the corner")
+        press.move(to: CGPoint(x: 100, y: 130), dragDistance: 4)
+        XCTAssertEqual(press.area, .area(CGRect(x: 100, y: 100, width: 1, height: 30), tip: .bottomLeft), "a box with no width is still drawn")
         XCTAssertEqual(press.placed(smallest: 4), .point(CGPoint(x: 100, y: 100)))
     }
 }

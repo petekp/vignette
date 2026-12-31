@@ -71,6 +71,8 @@ final class EditorPins {
     private(set) var outlines: [PinGel.Shape] = []
     private var teardropTints: [Pin.ID: PinGel.Tint] = [:]
     private let blooms = PinBlooms()
+    /// How a live pin on its way from the pointer is drawn.
+    var lift: PinLift?
     /// The pins that give off more light and are higher, and those a hand moves.
     let raises = PinRises.toPointer(), holds = PinRises.inHand()
     /// The comment offer's teardrop, by the box it is on: the share of a pin's size it has grown to, and
@@ -164,7 +166,9 @@ final class EditorPins {
     private func draw(_ what: Shown, moving: Bool) {
         shown = what
         let sizeDrawn = scalesMarkers ? 1 : what.size
-        func grown(_ id: Pin.ID) -> CGFloat { blooms.share(of: id) * sizeDrawn }
+        func grown(_ id: Pin.ID) -> CGFloat { blooms.share(of: id) * sizeDrawn * (lift?.size ?? 1) }
+        func outlineGrown(_ id: Pin.ID) -> CGFloat { blooms.share(of: id) * sizeDrawn * (lift?.outline ?? 1) }
+        let offset = lift?.offset ?? .zero
         let transform = what.transform, zoom = transform.a, style = what.markStyle.pin
         let toImage = transform.inverted()
         var tints: [TintedShape: PinGel.Tint] = [:], drawn: [TintedShape: PinGel.Tint] = [:]
@@ -185,8 +189,8 @@ final class EditorPins {
             let tip = drop.tip.applying(transform), side = what.placement.side * zoom
             let whole = PinTeardrop(number: drop.number, agent: drop.agent, tip: tip, orientation: drop.orientation, side: side, style: style)
             let height = height(of: drop, in: what), size = grown(drop.id) * PinHeight.size(at: height, elevation: style.elevation)
-            let drawn = size == 1 ? whole
-                : PinTeardrop(number: drop.number, agent: drop.agent, tip: tip, orientation: drop.orientation, side: side * size, style: style)
+            let drawn = size == 1 && offset == .zero ? whole
+                : PinTeardrop(number: drop.number, agent: drop.agent, tip: tip.moved(by: offset), orientation: drop.orientation, side: side * size, style: style)
             return (drop: drop, drawn: drawn, whole: whole, size: size, height: height * min(grown(drop.id), 1))
         }
         // A pin's tint, judged under its teardrop's square, or its cluster's capsule, and along its area's outline, whether or not the outline shows.
@@ -201,10 +205,10 @@ final class EditorPins {
 
         var areaShapes: [PinGel.Shape] = [], shapes: [PinGel.Shape] = []
         for pin in what.outlined {
-            guard case .area(let frame, _) = pin.place, grown(pin.id) > 0 else { continue }
-            areaShapes.append(.outline(frame.applying(transform), width: style.gelOutline * grown(pin.id), corner: style.gelOutlineCorner,
+            guard case .area(let frame, _) = pin.place, outlineGrown(pin.id) > 0 else { continue }
+            areaShapes.append(.outline(frame.applying(transform), width: style.gelOutline * outlineGrown(pin.id), corner: style.gelOutlineCorner,
                                        tint: pinTint(pin.id, maker: pin.maker, resolved: pin.isResolved, area: frame),
-                                       height: PinHeight.outline(style.elevation) * min(grown(pin.id), 1)))
+                                       height: PinHeight.outline(style.elevation) * min(outlineGrown(pin.id), 1)))
         }
         var rings: CGPath?, ringShapes: [Pin.ID: PinGel.Shape] = [:]
         // A box's corner handles already say it is selected, so its pin has no ring.
@@ -248,13 +252,15 @@ final class EditorPins {
                 guard grown(drop.id) > 0 else { continue }
                 var body = PinGel.Shape.body(of: teardrop, tint: tint, height: height)
                 body.light = light(of: drop, in: what)
+                let shift = lift?.turn(&body, about: teardrop.tip) ?? .zero
                 let face = drops[drop.id] ?? PinLayer(scale: scale, body: false)
                 shapes.append(body)
                 // Over its pin's light, which would colour it.
                 if let ring = ringShapes[drop.id] { shapes.append(ring) }
                 face.show(whole, maker: drop.maker, resolved: drop.resolved, face: PinFace(drop.maker), answeringAgent: drop.answeringAgent,
                           pointScale: 1, markStyle: what.markStyle)
-                face.growth = size
+                (face.growth, face.shift) = (size, shift)
+                if let lift, face.fade == nil { face.showNumber(lift.number) }
                 drops[drop.id] = face
                 faces.append((face, ringShapes[drop.id] ?? body))
             }
