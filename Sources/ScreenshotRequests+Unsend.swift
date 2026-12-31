@@ -70,15 +70,3 @@ extension ScreenshotRequests {
         requests.values.filter { sourceKey(of: $0) == file }.sorted { $0.created < $1.created }
     }
 }
-
-extension ScreenshotRequests {
-    /// The options each send of `file` picked on its card's question, oldest first, counting only
-    /// the sends that reached their client: not one taken back, failed, or cleared before its client
-    /// answered.
-    func picks(of file: ScreenshotKey) -> [DecisionRail.Sent] {
-        sends(of: file).compactMap { record in
-            guard record.reachedClient == true, let picked = record.picked else { return nil }
-            return DecisionRail.Sent(options: picked.options, at: record.created)
-        }
-    }
-}

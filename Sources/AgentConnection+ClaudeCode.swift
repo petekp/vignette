@@ -156,7 +156,7 @@ struct ClaudeCodeConnection: AgentConnection {
     }
 
     /// Writes the request into the session's inbox. It refuses a session that is not
-    /// running, which `submit(_:to:watchingTurn:completion:)` starts first.
+    /// running, which `submit(_:to:watching:completion:)` starts first.
     func submit(_ line: String, to destination: AgentDestination) -> SubmissionOutcome {
         guard case .claudeSession(let session) = destination.address else {
             return .notSubmitted(code: .noAgent, detail: "not a Claude Code destination", reason: SubmissionOutcome.internalReason)
@@ -176,7 +176,7 @@ struct ClaudeCodeConnection: AgentConnection {
         return write(line, into: inbox, session: session)
     }
 
-    func submit(_ line: String, to destination: AgentDestination, watchingTurn: Bool,
+    func submit(_ line: String, to destination: AgentDestination, watching: LineWatch,
                 completion: @escaping @Sendable (SubmissionOutcome) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             guard let start = destination.start, case .claudeSession(let session) = destination.address else {

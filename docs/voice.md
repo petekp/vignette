@@ -120,6 +120,20 @@ The editor says the same words, From *sender*, else From *Agent*, in the line ab
 | --- | --- |
 | Reply is unavailable: no message, and the agent's drawing as it sent it (`AnnotatorToolbar.Model.nothingToReplyTip`) | Add a message or draw to reply |
 
+### The decision rail of an answered question (`DecisionRailView`)
+
+| When | Words |
+| --- | --- |
+| Over the option picked | Your answer · 13 min ago |
+| Under it, when the person wrote with it | The message in quotation marks |
+| The answer's turn runs | *Agent* is working on it |
+| A picture came back since the answer | *Agent* sent a picture back · Show |
+| To pick again, and to leave it | Change answer, Keep my answer |
+| An option that can't be undone, sent before the answer | sent earlier |
+| The message box | Add a follow-up |
+| Send with another pick | Change to *title*, Change to 3 choices. A title over 20 characters gives way to its letter |
+| Send with only words or a drawing | Send |
+
 ### Undo and Redo in the Edit menu, and VoiceOver after each (`StepName.title`)
 
 Each follows "Undo" or "Redo", as in Apple's editors: "Undo Arrow", "Redo Typing". Plain "Undo"

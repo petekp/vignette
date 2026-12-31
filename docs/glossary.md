@@ -239,8 +239,8 @@ then sends it.
 _Avoid_: Choice, button
 
 **Decision rail**:
-The panel beside the picture of a card with a decision: the question, its options, the message field
-and Send.
+The panel beside the picture of a card with a decision: the question, its options or the answer already
+given, the message field and Send.
 _Avoid_: Sidebar, drawer, decision panel
 
 **Destination**:

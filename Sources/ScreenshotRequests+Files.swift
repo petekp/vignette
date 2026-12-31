@@ -3,6 +3,10 @@ import Foundation
 // MARK: Files
 
 extension ScreenshotRequests {
+    func shot(at destination: URL) -> Screenshot {
+        Screenshot(key: ScreenshotKey(naming: destination, in: callbacks.watchFolder()))
+    }
+
     func payloadImageURL(_ reply: Reply) -> URL {
         ReplyProtocol.requestDirectory(root: root, requestID: reply.requestID)
             .appendingPathComponent("payloads").appendingPathComponent(reply.id + ".png")

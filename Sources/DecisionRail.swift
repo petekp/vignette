@@ -1,20 +1,31 @@
 import Foundation
 
 /// What the decision rail beside the editor's picture shows and what its keys do, for one card's
-/// decision: the options staged, the ones a send from the card already picked, and what Send and
-/// Return do with them (ADR 0039, ADR 0041). The rail shows the decision's first question; linked
-/// questions come with the rail's next step.
+/// decision: the options staged, the answer a send from the card already gave, and what Send and
+/// Return do with them (ADR 0039, ADR 0041). An answered question shows only its answer until the
+/// person asks to change it. The rail shows the decision's first question; linked questions come with
+/// the rail's next step.
 struct DecisionRail: Equatable {
     let card: DecisionCard
     /// The sends from this card that picked an option of this question and reached the session, oldest
     /// first. Read from the request records, so a send taken back with Don't send is not among them.
     let sent: [Sent]
+    /// The options' labels. When every title starts with a label of its own, "A. Lit from outside" or
+    /// "2) Pill", the agent's labels lead and leave the titles; otherwise each is numbered from 1.
+    let labels: [Label]
     /// The staged options' ids, in the order the card lists them.
     private(set) var staged: [String] = []
+    /// The person asked to change their answer, so every option shows again.
+    private(set) var isChanging = false
 
     struct Sent: Equatable {
         let options: [String]
         let at: Date
+        /// The person's own words that went with it.
+        var words: String? = nil
+
+        /// "13 min ago".
+        func age(now: Date) -> String { SentMessage.age(since: at, now: now) }
     }
 
     /// A staged option's title names Send only up to this many characters; past it Send says "Send".
@@ -24,13 +35,64 @@ struct DecisionRail: Equatable {
     /// an earlier question on the same file.
     init(card: DecisionCard, sent: [Sent]) {
         self.card = card
-        self.sent = sent.filter { $0.at >= card.asked }
+        labels = Self.labels(of: card.decision.questions[0].options)
+        let ids = Set(card.decision.questions[0].options.map(\.id))
+        self.sent = sent.filter { $0.at >= card.asked && !ids.isDisjoint(with: $0.options) }
     }
 
     var question: Decision.Question { card.decision.questions[0] }
     var stagedOptions: [Decision.Option] { question.options.filter { staged.contains($0.id) } }
-    var stagesDestructive: Bool { stagedOptions.contains(where: \.isDestructive) }
+    var stagesDestructive: Bool { newPick.contains(where: \.isDestructive) }
     private var picksSeveral: Bool { question.kind == .multi }
+
+    // MARK: The answer
+
+    /// The pick the session has: the newest send that made one.
+    var answer: Sent? { sent.last }
+    /// Only the answer shows, not the other options.
+    var isFolded: Bool { answer != nil && !isChanging }
+
+    func isAnswer(_ option: Decision.Option) -> Bool { answer?.options.contains(option.id) ?? false }
+
+    /// Whether `option`'s card has the blue look: it is staged, or it is the answer and nothing takes its place.
+    func isLit(_ option: Decision.Option) -> Bool {
+        if staged.contains(option.id) { return true }
+        guard isAnswer(option) else { return false }
+        return isFolded || (picksSeveral ? isLocked(option) : staged.isEmpty)
+    }
+
+    /// The answer's options that can go again, which "Change answer" starts from when a question picks several.
+    private var changeableAnswer: [String] {
+        question.options.filter { isAnswer($0) && !isLocked($0) }.map(\.id)
+    }
+
+    /// The staged options that Send would carry as a pick. None while they are the answer the session has.
+    var newPick: [Decision.Option] {
+        answer != nil && staged == changeableAnswer ? [] : stagedOptions
+    }
+
+    /// Shows every option again.
+    mutating func changeAnswer() {
+        guard isFolded else { return }
+        isChanging = true
+        staged = picksSeveral ? changeableAnswer : []
+    }
+
+    /// Drops the staged options and folds the question to its answer.
+    mutating func keepAnswer() {
+        isChanging = false
+        staged = []
+    }
+
+    /// Reads the card's sends again while the rail is open. What the person staged stays staged.
+    mutating func refresh(_ sent: [Sent]) {
+        var next = DecisionRail(card: card, sent: sent)
+        guard next.sent != self.sent else { return }
+        next.staged = staged.filter { id in next.question.options.contains { $0.id == id && !next.isLocked($0) } }
+        next.isChanging = next.answer != nil && (isChanging || !next.newPick.isEmpty)
+        if !next.isChanging, next.answer != nil { next.staged = [] }
+        self = next
+    }
 
     /// What an option's card in the rail shows: its label, the title after it, and the digit that stages
     /// it when the label is not that digit.
@@ -40,11 +102,8 @@ struct DecisionRail: Equatable {
         let key: Int?
     }
 
-    /// The options' labels. When every title starts with a label of its own, "A. Lit from outside" or
-    /// "2) Pill", the agent's labels lead and leave the titles; otherwise each is numbered from 1.
-    var labels: [Label] {
-        let options = question.options
-        let lead = options.map { Self.leadingLabel(of: $0.title) }
+    private static func labels(of options: [Decision.Option]) -> [Label] {
+        let lead = options.map { leadingLabel(of: $0.title) }
         return options.indices.map { index in
             let digit = index + 1
             guard lead.allSatisfy({ $0 != nil }), let (label, title) = lead[index] else {
@@ -75,15 +134,17 @@ struct DecisionRail: Equatable {
     }
 
     /// Stages `id`: the one staged option, or toggled among several when the question picks
-    /// several. False when the option is not the question's or is locked.
+    /// several. While an answer is changed, pressing the answer or the staged option again goes back to the
+    /// answer. False when the option is not the question's or is locked, and while only the answer shows.
     @discardableResult
     mutating func stage(_ id: String) -> Bool {
-        guard let option = question.options.first(where: { $0.id == id }), !isLocked(option) else { return false }
+        guard !isFolded, let option = question.options.first(where: { $0.id == id }), !isLocked(option) else { return false }
         if picksSeveral {
             if staged.contains(id) { staged.removeAll { $0 == id } } else { staged.append(id) }
             staged = question.options.map(\.id).filter(staged.contains)
         } else {
-            staged = [id]
+            let goesBack = answer != nil && (isAnswer(option) || staged == [id])
+            staged = goesBack ? [] : [id]
         }
         return true
     }
@@ -95,35 +156,41 @@ struct DecisionRail: Equatable {
         return stage(question.options[number - 1].id)
     }
 
-    /// ↑ or ↓ in a question that picks one: the option above or below the staged one, past locked
-    /// ones, from the first or the last when none is staged. False at either end.
+    /// ↑ or ↓ in a question that picks one: the option above or below the staged one or the answer, past
+    /// locked ones, from the first or the last when there is neither. False at either end, and while only
+    /// the answer shows.
     @discardableResult
     mutating func move(by step: Int) -> Bool {
-        guard !picksSeveral else { return false }
+        guard !picksSeveral, !isFolded else { return false }
         let options = question.options
-        var index = staged.first.flatMap { id in options.firstIndex { $0.id == id } } ?? (step > 0 ? -1 : options.count)
+        var index = marked.flatMap { marked in options.firstIndex { $0.id == marked.id } } ?? (step > 0 ? -1 : options.count)
         repeat {
             index += step
             guard options.indices.contains(index) else { return false }
         } while isLocked(options[index])
-        staged = [options[index].id]
+        staged = isAnswer(options[index]) ? [] : [options[index].id]
         return true
     }
 
+    /// In a question that picks one, the staged option, else the answer.
+    var marked: Decision.Option? { stagedOptions.first ?? question.options.first(where: isAnswer) }
+
     // MARK: Send and Return
 
-    /// Send's words: "Send", "Send Pill" when the one staged title fits, "Send 3 choices", "Send again"
-    /// after an earlier pick went, and an option that can't be undone by its own title. A title is
-    /// named without the label the rail shows beside it.
+    /// Send's words: "Send", "Send Pill" when the one staged title fits, "Send 3 choices", and an option
+    /// that can't be undone by its own title. A new pick for an answered question is "Change to Pill", or
+    /// "Change to 2", the option's label, when the title does not fit. A title is named without the label
+    /// the rail shows beside it.
     var sendTitle: String {
-        let picked = stagedOptions
+        let picked = newPick
         let title = { (option: Decision.Option) in label(of: option)?.title ?? option.title }
         if let destructive = picked.first(where: \.isDestructive) { return title(destructive) }
-        guard !picked.isEmpty else { return "Send" }
-        if !sent.isEmpty { return "Send again" }
-        if picked.count > 1 { return "Send \(picked.count) choices" }
-        let named = title(picked[0])
-        return named.count <= Self.namedSendLimit ? "Send \(named)" : "Send"
+        guard let first = picked.first else { return "Send" }
+        let verb = answer == nil ? "Send" : "Change to"
+        if picked.count > 1 { return "\(verb) \(picked.count) choices" }
+        let named = title(first)
+        if named.count <= Self.namedSendLimit { return "\(verb) \(named)" }
+        return answer == nil ? "Send" : "\(verb) \(label(of: first)?.label ?? named)"
     }
 
     enum ReturnPress: Equatable {
@@ -131,21 +198,22 @@ struct DecisionRail: Equatable {
         case send
         /// An option that can't be undone is staged: it goes only by a click on Send, which says so.
         case clickToSend(String)
-        /// Nothing is staged, typed or drawn: the options pulse once.
+        /// Nothing new is staged, typed or drawn: the options pulse once.
         case nothing
     }
 
-    /// What Return does, with words in the field or a drawing changed from the agent's.
+    /// What Return does, with words in the field or a drawing that has not gone yet.
     func returnPress(hasWords: Bool, hasDrawing: Bool) -> ReturnPress {
-        if let destructive = stagedOptions.first(where: \.isDestructive) { return .clickToSend(destructive.title) }
-        return staged.isEmpty && !hasWords && !hasDrawing ? .nothing : .send
+        if let destructive = newPick.first(where: \.isDestructive) { return .clickToSend(destructive.title) }
+        return newPick.isEmpty && !hasWords && !hasDrawing ? .nothing : .send
     }
 
-    /// The pick a send carries, with what it replaces when an earlier send from the card picked.
+    /// The pick a send carries, with what it replaces when an earlier send from the card picked. Nil when
+    /// the staged options are the answer the session has, so a follow-up never reads as a new answer.
     var picked: Decision.Picked? {
-        guard !staged.isEmpty else { return nil }
-        var picked = Decision.Picked(stagedOptions, of: question, in: card.decision)
-        if let last = sent.last {
+        guard !newPick.isEmpty else { return nil }
+        var picked = Decision.Picked(newPick, of: question, in: card.decision)
+        if let last = answer {
             picked.replaces = last.options
             picked.replacesSent = last.at
         }
@@ -169,6 +237,8 @@ struct DecisionRailFit: Equatable {
         /// The question.
         var head: CGFloat = 0
         var options: CGFloat = 0
+        /// What came of the answer, and the way to change it. 0 with no answer.
+        var foot: CGFloat = 0
         var words: CGFloat = 0
         /// The words under the message box, 0 with none.
         var under: CGFloat = 0
@@ -178,9 +248,11 @@ struct DecisionRailFit: Equatable {
 
     let head: CGFloat
     let options: CGFloat
+    let foot: CGFloat
     let under: CGFloat
-    /// How much of the head and the options shows.
+    /// How much of the head, the options and the foot shows.
     let shownQuestion: CGFloat
+    let questionScrolls: Bool
     /// How much of the message's words shows.
     let words: CGFloat
     /// The rail's height, and what it would be with nothing scrolled.
@@ -192,10 +264,12 @@ struct DecisionRailFit: Equatable {
     init(_ parts: Parts, fixed: CGFloat, oneLine: CGFloat, room: CGFloat) {
         head = parts.head
         options = parts.options
+        foot = parts.foot
         under = parts.under
-        let question = head + options
+        let question = head + options + foot
         let left = room - fixed - under
         shownQuestion = max(0, min(question, left - oneLine))
+        questionScrolls = shownQuestion < question
         let leftForWords = left - shownQuestion
         words = max(oneLine, parts.words <= leftForWords ? parts.words : (leftForWords / oneLine).rounded(.down) * oneLine)
         height = shownQuestion + words + under + fixed

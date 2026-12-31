@@ -135,11 +135,11 @@ Lists Codex threads and queues a line to one. Both are linear.
 | discover | `converse` fails (no process, timeout, parse) | `[]`, the same as "no threads" | — |
 | discover | `converse` answers | threads | with ids, appends each read thread that is absent, in the order of the ids |
 | submit | no binary | `noAgent` | — |
-| submit | `watchingTurn` | — | reads the rollout through another app-server first |
+| submit | `watching` a turn | — | reads the rollout through another app-server first |
 | submit | `codex queue` not run | `sendFailed` | `Subprocess.run` with a 25 s watchdog |
 | submit | `codex queue` `timedOut` | `.uncertain` | the watchdog has sent SIGTERM, so no late answer arrives |
 | submit | status != 0 | `failure(...)` | — |
-| submit | status 0, `watchingTurn` or the CLI printed no line id | `.accepted` when the thread is loaded, else `.queued` | no queue look |
+| submit | status 0, `watching: .turn` or the CLI printed no line id | `.accepted` when the thread is loaded, else `.queued` | no queue look. `.queueAndTurn` watches both |
 | submit | status 0, line id | `.accepted` when `look(at:)` finds the line `taken` or `removed`; `.accepted(line:)` for `held(.nothing)`; `.queued(line:)` for any other hold (turn running, question, stopped, not open, archived) | `look(at:)` asks `AppServer.queueRequests` (`thread/queue/list`) and reads the thread's rollout. A look that finds the thread gone or unread gives `.accepted` when loaded, else `.queued`. |
 
 **Invariants**

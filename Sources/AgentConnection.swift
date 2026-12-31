@@ -13,10 +13,9 @@ protocol AgentConnection: Sendable {
     func destinations(including ids: [String]) -> [AgentDestination]
     func submit(_ line: String, to destination: AgentDestination) -> SubmissionOutcome
     /// The same, answering `completion` off the main thread. The default runs `submit` on a pool
-    /// thread; a route that waits on something it can poll answers when that comes. `watchingTurn`
-    /// says a note will read the session's turn (`turn(of:)`) once the line is in, so a route that
-    /// must start reading before the line goes does so then, and only then.
-    func submit(_ line: String, to destination: AgentDestination, watchingTurn: Bool,
+    /// thread; a route that waits on something it can poll answers when that comes. `watching` says
+    /// what the caller reads once the line is in.
+    func submit(_ line: String, to destination: AgentDestination, watching: LineWatch,
                 completion: @escaping @Sendable (SubmissionOutcome) -> Void)
     /// Where the session is in its turns, or nil when the route cannot tell.
     func turn(of destination: AgentDestination) -> SessionTurn?
@@ -27,6 +26,15 @@ protocol AgentConnection: Sendable {
     func look(at line: QueuedLine, carrying text: String?) -> QueuedLine.State?
     /// Takes a line this route left in a queue back out, before the session starts it.
     func withdraw(_ line: QueuedLine) -> QueuedLine.Withdrawal
+}
+
+/// What the sender of a line reads of it once it is in.
+enum LineWatch {
+    /// The session's queue that holds it (`look(at:carrying:)`).
+    case queue
+    /// The session's turn (`turn(of:)`), and not the queue. A route that must start reading before the line goes does so.
+    case turn
+    case queueAndTurn
 }
 
 /// Where a session is in its turns, as far as a request sent to it is concerned.
@@ -60,7 +68,7 @@ extension AgentConnection {
     func look(at line: QueuedLine, carrying text: String?) -> QueuedLine.State? { nil }
     func withdraw(_ line: QueuedLine) -> QueuedLine.Withdrawal { .failed(detail: "\(client.label) has no queue") }
 
-    func submit(_ line: String, to destination: AgentDestination, watchingTurn: Bool,
+    func submit(_ line: String, to destination: AgentDestination, watching: LineWatch,
                 completion: @escaping @Sendable (SubmissionOutcome) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async { completion(submit(line, to: destination)) }
     }

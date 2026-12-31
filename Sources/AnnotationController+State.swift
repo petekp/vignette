@@ -25,7 +25,9 @@ extension AnnotationController {
             "offer": (current == nil ? nil : offerJSON) as Any,
             "decision": decision.map { rail -> [String: Any] in
                 ["id": rail.rail.card.decision.id, "staged": rail.rail.staged, "send": rail.rail.sendTitle,
-                 "shown": decisionRail.panel.isVisible, "marks": rail.marks, "comments": rail.comments]
+                 "folded": rail.rail.isFolded, "answer": rail.rail.answer?.options ?? [], "drawingIsNew": rail.drawingIsNew,
+                 "progress": rail.progress.map { if case .working = $0 { "working" } else { "sentBack" } } as Any,
+                 "shown": decisionRail.panel.isVisible, "key": decisionRail.panel.isKeyWindow, "marks": rail.marks, "comments": rail.comments]
             } as Any,
             "keptPick": keptPick.map { kept -> [String: Any] in
                 ["session": kept.session.id, "client": kept.session.client.rawValue,

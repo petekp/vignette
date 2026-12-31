@@ -54,22 +54,90 @@ final class DecisionRailTests: XCTestCase {
         let none = try XCTUnwrap(after.question.options.last)
         XCTAssertTrue(after.isLocked(none))
         XCTAssertEqual(after.sentAt(none), sentAt)
+        after.changeAnswer()
         XCTAssertFalse(after.stage("none"))
+        XCTAssertTrue(after.isLit(none), "what was sent still shows as the answer")
         XCTAssertTrue(after.move(by: -1))
-        XCTAssertEqual(after.staged, ["corner"], "the arrows pass over a locked option")
+        XCTAssertEqual(after.staged, ["corner"], "another option can still be picked")
+
+        var replaced = DecisionRail(card: try card(), sent: [.init(options: ["none"], at: sentAt), .init(options: ["pill"], at: sentAt.addingTimeInterval(60))])
+        replaced.changeAnswer()
+        XCTAssertTrue(replaced.move(by: 1))
+        XCTAssertFalse(replaced.move(by: 1), "the arrows pass over a locked option")
+        XCTAssertEqual(replaced.staged, ["corner"])
+    }
+
+    func testAnAnsweredQuestionShowsItsAnswerUntilThePersonChangesIt() throws {
+        let sent = DecisionRail.Sent(options: ["corner"], at: Date(timeIntervalSince1970: 600), words: "keep the shadow")
+        var rail = DecisionRail(card: try card(), sent: [.init(options: ["pill"], at: Date(timeIntervalSince1970: 300)), sent])
+        XCTAssertEqual(rail.answer, sent, "the newest send that picked is the answer")
+        XCTAssertTrue(rail.isFolded)
+        XCTAssertFalse(rail.stage(number: 1), "nothing is staged while only the answer shows")
+        XCTAssertFalse(rail.move(by: 1))
+        XCTAssertEqual(rail.sendTitle, "Send")
+        XCTAssertEqual(rail.returnPress(hasWords: false, hasDrawing: false), .nothing)
+        XCTAssertEqual(rail.returnPress(hasWords: true, hasDrawing: false), .send)
+        XCTAssertNil(rail.picked, "a follow-up carries no pick")
+
+        rail.changeAnswer()
+        XCTAssertFalse(rail.isFolded)
+        XCTAssertEqual(rail.marked?.id, "corner")
+        XCTAssertTrue(rail.stage(number: 1))
+        XCTAssertEqual(rail.sendTitle, "Change to Pill")
+        XCTAssertEqual(rail.returnPress(hasWords: false, hasDrawing: false), .send)
+        XCTAssertTrue(rail.stage("corner"))
+        XCTAssertEqual(rail.staged, [], "the answer itself is nothing new")
+        XCTAssertNil(rail.picked)
+        XCTAssertTrue(rail.move(by: -1))
+        XCTAssertEqual(rail.staged, ["pill"], "the arrows start from the answer")
+        rail.keepAnswer()
+        XCTAssertTrue(rail.isFolded)
+        XCTAssertNil(rail.picked)
+    }
+
+    func testAnAnswerThatArrivesWhileItsCardIsOpenKeepsAPickTheSessionHasNot() throws {
+        let sent = DecisionRail.Sent(options: ["pill"], at: Date(timeIntervalSince1970: 600))
+        var untouched = DecisionRail(card: try card(), sent: [])
+        untouched.refresh([sent])
+        XCTAssertTrue(untouched.isFolded)
+        var staged = DecisionRail(card: try card(), sent: [])
+        staged.stage("corner")
+        staged.refresh([sent])
+        XCTAssertFalse(staged.isFolded)
+        XCTAssertEqual(staged.staged, ["corner"])
+    }
+
+    func testChangingSeveralPicksStartsFromTheAnswer() throws {
+        let several = try card([["id": "a", "title": "A"], ["id": "b", "title": "B"], ["id": "c", "title": "C"]], kind: "multi")
+        var rail = DecisionRail(card: several, sent: [.init(options: ["a", "b"], at: Date(timeIntervalSince1970: 600))])
+        rail.changeAnswer()
+        XCTAssertEqual(rail.staged, ["a", "b"])
+        XCTAssertNil(rail.picked)
+        XCTAssertEqual(rail.sendTitle, "Send")
+        rail.stage("c")
+        XCTAssertEqual(rail.sendTitle, "Change to 3 choices")
+        rail.stage("a")
+        rail.stage("b")
+        XCTAssertEqual(rail.sendTitle, "Change to C")
+        XCTAssertEqual(rail.picked?.replaces, ["a", "b"])
+        rail.stage("c")
+        XCTAssertNil(rail.picked, "no pick at all is not a new answer")
     }
 
     func testAPickAfterAnEarlierSendGoesAgainAndSaysWhatItReplaces() throws {
         let first = Date(timeIntervalSince1970: 600)
         var rail = DecisionRail(card: try card(), sent: [.init(options: ["corner"], at: first)])
+        rail.changeAnswer()
         rail.stage("pill")
-        XCTAssertEqual(rail.sendTitle, "Send again")
         let picked = try XCTUnwrap(rail.picked)
         XCTAssertEqual(picked.options, ["pill"])
         XCTAssertEqual(picked.replaces, ["corner"])
         XCTAssertEqual(picked.replacesSent, first)
+
+        rail = DecisionRail(card: try card(), sent: [.init(options: ["pill"], at: first)])
+        rail.changeAnswer()
         rail.stage("corner")
-        XCTAssertEqual(rail.sendTitle, "Send again")
+        XCTAssertEqual(rail.sendTitle, "Change to 2", "a title too long for the button gives way to its label")
     }
 
     func testTheAgentsOwnLabelsLeadTheTitlesOnlyWhenEveryTitleHasOne() throws {

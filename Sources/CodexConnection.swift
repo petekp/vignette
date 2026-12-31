@@ -120,16 +120,16 @@ struct CodexConnection: AgentConnection {
     }
 
     func submit(_ line: String, to destination: AgentDestination) -> SubmissionOutcome {
-        submit(line, to: destination, watchingTurn: false)
+        submit(line, to: destination, watching: .queue)
     }
 
-    func submit(_ line: String, to destination: AgentDestination, watchingTurn: Bool,
+    func submit(_ line: String, to destination: AgentDestination, watching: LineWatch,
                 completion: @escaping @Sendable (SubmissionOutcome) -> Void) {
-        DispatchQueue.global(qos: .userInitiated).async { completion(submit(line, to: destination, watchingTurn: watchingTurn)) }
+        DispatchQueue.global(qos: .userInitiated).async { completion(submit(line, to: destination, watching: watching)) }
     }
 
     /// A line whose turn is watched has its thread's rollout found first, which runs an app-server.
-    func submit(_ line: String, to destination: AgentDestination, watchingTurn: Bool) -> SubmissionOutcome {
+    func submit(_ line: String, to destination: AgentDestination, watching: LineWatch) -> SubmissionOutcome {
         guard case .codexThread(let uuid) = destination.address else {
             return .notSubmitted(code: .noAgent, detail: "not a Codex destination", reason: SubmissionOutcome.internalReason)
         }
@@ -138,7 +138,7 @@ struct CodexConnection: AgentConnection {
                                  reason: "Sending to Codex needs the Codex app or its CLI.")
         }
         // Before the line goes, so the rollout is read from before the engine writes it.
-        if watchingTurn { turns.sending(line, to: uuid, rollout: rollout(of: uuid, codex: codex), loaded: isLoaded(uuid)) }
+        if watching != .queue { turns.sending(line, to: uuid, rollout: rollout(of: uuid, codex: codex), loaded: isLoaded(uuid)) }
         guard let result = run(codex, Self.arguments(thread: uuid, message: line), Self.queueTimeout) else {
             turns.unsent(line, to: uuid)
             return .notSubmitted(code: .sendFailed, detail: "codex queue did not run", reason: "Codex couldn't start. The log has details.")
@@ -154,10 +154,11 @@ struct CodexConnection: AgentConnection {
         let loaded = isLoaded(uuid)
         // A live ink note watches its turn through `turns`, not the queue. A CLI that prints no id
         // leaves nothing to watch.
-        guard !watchingTurn, let queued = QueuedLine.of(output: result.output, thread: uuid) else {
+        guard watching != .turn, let queued = QueuedLine.of(output: result.output, thread: uuid) else {
             guard loaded else { return .queued(detail: "thread=\(uuid) not loaded", reason: QueuedLine.Hold.notOpen.reason) }
             return .accepted(detail: "thread=\(uuid)")
         }
+        if watching == .queueAndTurn { turns.queued(line, as: queued) }
         let detail = "thread=\(uuid) line=\(queued.id)"
         switch look(at: queued, carrying: nil, codex: codex, loaded: loaded) {
         case .taken, .removed:
@@ -175,7 +176,9 @@ struct CodexConnection: AgentConnection {
 
     func look(at line: QueuedLine, carrying text: String?) -> QueuedLine.State? {
         guard let codex = binary() else { return .unread(detail: "no codex") }
-        return look(at: line, carrying: text, codex: codex, loaded: isLoaded(line.thread))
+        let state = look(at: line, carrying: text, codex: codex, loaded: isLoaded(line.thread))
+        if state == .removed { turns.removed(line) }
+        return state
     }
 
     /// One app-server lists the thread's queue and reads the thread, whose rollout says why the
@@ -213,7 +216,9 @@ struct CodexConnection: AgentConnection {
     func withdraw(_ line: QueuedLine) -> QueuedLine.Withdrawal {
         guard let codex = binary() else { return .failed(detail: "no codex") }
         switch AppServer.withdrawal(in: converse(codex, ["app-server"], AppServer.withdrawRequests(line))) {
-        case .success(true): return .removed
+        case .success(true):
+            turns.removed(line)
+            return .removed
         case .success(false): return .alreadyTaken
         case .failure(let refusal): return .failed(detail: refusal.message)
         }
