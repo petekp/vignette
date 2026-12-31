@@ -5,7 +5,8 @@ import AppKit
 /// somewhere: a mouse press off the ink, in any app, or another app becoming active. The activation
 /// Vignette causes itself, handing the keys back to the app the person was in (`FocusReturn.restore`),
 /// does not count when it comes within `handBackLeeway` of the hand-back. The person switching back
-/// to that app later does. It hears mouse presses, which needs no permission, from the release until it ends.
+/// to that app later does. The note losing the keys to a window outside Vignette ends it too
+/// (`LiveNotePopover.onKeysTaken`), since a launcher's panel shows neither sign. It hears mouse presses, which needs no permission, from the release until it ends.
 @MainActor
 final class LiveEscapeAfterRelease {
     private var pressWatch: Any?

@@ -52,8 +52,8 @@ struct LivePins: Equatable {
         didSet { if let open { givenBack.remove(open) } }
     }
     /// Pins given back with no field on them, by an ask that failed, or by the × or a send taken back while the field
-    /// could not open (`LiveInk.fieldMayOpen`), until it opens on them. The person may have gone on in another
-    /// app, so Esc there never takes them.
+    /// could not open (`LiveInk.fieldMayOpen`), until it opens on them. The ask that goes as the person stops
+    /// talking passes over them (`LiveInk.sendSaidPins`).
     private(set) var givenBack: Set<Mark.ID> = []
     /// The numbers asks took since the screen last had no pin.
     private var sentNumbers: Set<Int> = []
@@ -188,10 +188,15 @@ struct LivePins: Equatable {
         return current
     }
 
-    /// Esc with the field closed: every unsent pin goes but `waiting`, those Esc passes over.
-    mutating func discardUnsent(waiting: Set<Mark.ID> = []) -> [Entry] {
-        let gone = unsent.filter { !waiting.contains($0.id) }
-        unsent.removeAll { !waiting.contains($0.id) }
+    /// The unsent pins Esc takes with the field closed: those without words, but `waiting`, the pins out of sight.
+    func takenByEsc(waiting: Set<Mark.ID> = []) -> [Entry] {
+        unsent.filter { !$0.hasWords && !waiting.contains($0.id) }
+    }
+
+    /// Esc with the field closed: the pins it takes go.
+    mutating func discardTakenByEsc(waiting: Set<Mark.ID> = []) -> [Entry] {
+        let gone = takenByEsc(waiting: waiting)
+        unsent.removeAll { entry in gone.contains { $0.id == entry.id } }
         open = nil
         return gone
     }

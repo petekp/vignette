@@ -24,7 +24,7 @@ enum LiveEscape {
         /// The comment field closes, and a pin without words goes with it. While the field has the keys, or
         /// right after the chord is let go. Words heard after the release for no pin go too.
         case closeField = "close-field"
-        /// Every unsent pin goes but those Esc passes over, and an answer's marks they took come back.
+        /// The unsent pins in sight without words go, and an answer's marks they took come back.
         case discardPins = "discard-pins"
         /// The chord is held, or a press outlives it: inking stops, and words heard for no pin go.
         case cancelHold = "cancel-hold"
@@ -66,9 +66,9 @@ enum LiveEscape {
         var sessionListOpen = false
         /// A Return in the field waits for the last words heard (`LiveInk.returnForWords`).
         var returnWaits = false
-        /// An unsent pin is there that Esc may take.
+        /// An unsent pin is there that Esc may take: in sight, without words (`LiveInk.pinsEscTakes`).
         var pinsUnsent = false
-        /// An unsent pin is there that Esc passes over (`LiveInk.pinsEscPassesOver`).
+        /// An unsent pin is there that Esc passes over: one with words, or out of sight.
         var pinsPassedOver = false
         /// The chord was let go, and nothing `LiveInk.keepEscapeAfterRelease` lists has ended that since.
         var justLetGo = false

@@ -106,7 +106,7 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - It does not open when the person has pressed or gone elsewhere since, nor while another comment or a Reply is being
   written (`LiveInk.fieldMayOpen`). The pins then stay, and Esc passes over them (`docs/live-ink-esc.md`).
 - Esc is live ink's from Don't send on, wherever the pointer is, as it is after a release: the first closes the field, and
-  the next takes the pins.
+  the pins stay, since they have words.
 - Pins that have not left their windows yet stay there and are unsent a moment later, once the flying copies can cover the
   change: put back at once, they were gone for a frame and grew again.
 - They fly to where their windows are now. A window that is out of sight has them when it shows again.
