@@ -12,16 +12,23 @@ final class SentPinsTrips {
         self.cards = cards
     }
 
-    /// Draws the copies of a comment's pins over them, so they can leave the moment their card is up. The person sent it at `since`.
-    func getReady(_ request: String, _ sent: [LiveInk.SentPin], since: CFTimeInterval) {
+    /// Draws the copies of a comment's pins over them, so they can leave the moment their card is up. The person sent it at `since`, or
+    /// still writes it. False when they do not fly.
+    func getReady(_ request: String, _ sent: [LiveInk.SentPin], since: CFTimeInterval?) -> Bool {
+        if let trip = trips[request] {
+            if trip.change(to: sent, since: since) { return true }
+            trip.stay()
+        }
         let trip = trip(request, sent, landingTint: .pin(.person, resolved: false, over: .zero, backdrop: nil, markStyle: Settings.shared.data.ui.markStyle), since: since)
-        if trip.getReady() { trips[request] = trip }
+        guard trip.getReady() else { return false }
+        trips[request] = trip
+        return true
     }
 
     /// The pins of a comment that was not sent after all stay where they are.
     func stay(_ request: String) { trips[request]?.stay() }
 
-    private func trip(_ request: String, _ sent: [LiveInk.SentPin], landingTint: PinGel.Tint, since: CFTimeInterval) -> SentPinsTrip {
+    private func trip(_ request: String, _ sent: [LiveInk.SentPin], landingTint: PinGel.Tint, since: CFTimeInterval?) -> SentPinsTrip {
         SentPinsTrip(request, sent, landingTint: landingTint, liveInk: liveInk, cards: cards, since: since) { [weak self] trip in
             self?.trips[trip.request] = nil
             if trip.isTakenBack { self?.cards.dropSentPins(trip.request) }

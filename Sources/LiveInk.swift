@@ -54,13 +54,15 @@ final class LiveInk {
     var unsendNote: ((String) -> Void)?
     /// Flies the pins sent with a request to its card. False when they are to fade instead.
     var flyPins: ((_ request: String, [SentPin]) -> Bool)?
-    /// Draws the copies that are to fly for a request, before its card is up, for pins sent at `since`, or lets them go.
-    var readyPins: ((_ request: String, [SentPin], _ since: CFTimeInterval) -> Void)?
+    /// Draws the copies that are to fly for a request, before its card is up, for pins sent at `since` or not sent yet, or lets them go.
+    /// False when they do not fly.
+    var readyPins: ((_ request: String, [SentPin], _ since: CFTimeInterval?) -> Bool)?
     var dropReadyPins: ((_ request: String) -> Void)?
     /// The note that is on its way to its card and whose request is not stored yet.
     var unstoredNote: (() -> String?)?
     /// What each ask to a session sends, until it leaves.
     var outgoing: [LiveAsks.Ask.ID: Outgoing] = [:]
+    var standingBy: StandBy?
     /// The × that dismisses an answer, shown while the pointer is over its note, and the ask it ends.
     var dismissButton: LiveDismissButton?
     var dismissing: LiveAsks.Ask.ID?
@@ -75,7 +77,12 @@ final class LiveInk {
     /// A key or another modifier cut the chord short, as the start of a shortcut.
     var chordInterrupted = false
     /// The comment field: on the pin `pins.open` names, or by the pointer for words heard before any pin.
-    var note: LiveNotePopover?
+    var note: LiveNotePopover? {
+        didSet {
+            // What closes the field may be Return, which takes the copies that stand by.
+            if note !== oldValue { DispatchQueue.main.async { [weak self] in self?.standBy() } }
+        }
+    }
     /// Where the note hangs, in global top-left points, from the mark its `anchor` names, or by the pointer.
     var notePlace: PopoverPlace?
     /// Listening to the person while the chord is held, with speech on, in the order the holds began. One can span several
@@ -850,6 +857,7 @@ final class LiveInk {
                      heldBack: flyingBack.union(handOffs.map(\.pin)), pulsing: pulsing, failed: asks.failed, finishing: finishing, overDark: overDark)
         drawingOn = []
         keepNoteWithItsInk()
+        if note != nil { standBy() }
         // Watched while the reply is out of sight too, as when its window is minimized, so its × and
         // buttons come back when it fades back in.
         if hasReply {

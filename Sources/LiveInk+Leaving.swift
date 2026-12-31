@@ -5,7 +5,7 @@ import QuartzCore
 extension LiveInk {
     /// What an ask to a session sends, before it leaves.
     struct Outgoing {
-        let request = ReplyProtocol.newID()
+        let request: String
         let pins: Set<Mark.ID>
         let since = CACurrentMediaTime()
     }
@@ -13,7 +13,44 @@ extension LiveInk {
     /// The person just sent ask `id` about `marks` to a session.
     func prepareToLeave(_ marks: [Mark], for id: LiveAsks.Ask.ID) {
         let about = asks.ask(id)?.about ?? []
-        outgoing[id] = Outgoing(pins: Set(marks.filter { $0.livePin != nil && about.contains($0.id) }.map(\.id)))
+        let pins = Set(marks.filter { $0.livePin != nil && about.contains($0.id) }.map(\.id))
+        let ready = pins.isEmpty ? nil : standingBy
+        if ready != nil { standingBy = nil }
+        outgoing[id] = Outgoing(request: ready?.request ?? ReplyProtocol.newID(), pins: pins)
+    }
+
+    /// The copies of the pins the person has not sent yet, drawn while the field is open, so the pins can leave right after Return.
+    struct StandBy {
+        /// The request they will be sent with.
+        let request = ReplyProtocol.newID()
+        /// Those drawn so far.
+        var pins: Set<Mark.ID> = []
+        var mayDraw = false
+    }
+
+    /// How long after the field opens its pins' copies are drawn, so they take no frame from its opening.
+    private static let standByDelay = 0.4
+
+    /// The field opened, moved or closed, or its pins changed.
+    func standBy() {
+        guard note != nil, !pins.unsent.isEmpty else {
+            if let standingBy { dropReadyPins?(standingBy.request) }
+            standingBy = nil
+            return
+        }
+        guard let standingBy else {
+            let made = StandBy()
+            standingBy = made
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.standByDelay) { [weak self] in
+                guard let self, self.standingBy?.request == made.request else { return }
+                self.standingBy?.mayDraw = true
+                standBy()
+            }
+            return
+        }
+        let unsent = asDrawn(pins.unsent), ids = Set(unsent.map(\.entry.id))
+        guard standingBy.mayDraw, !unsent.isEmpty, ids != standingBy.pins else { return }
+        if readyPins?(standingBy.request, unsent, nil) == true { self.standingBy?.pins = ids }
     }
 
     /// Ask `id` ended or failed with its pins where they are.
@@ -39,7 +76,7 @@ extension LiveInk {
         let (card, message, person) = noteCard(packet, words: words, pins: sentPins, at: spot, for: id)
         // The window is in the packet by now, so nothing drawn from here on is in the picture.
         let flying = self.sentPins(Set(card.pins.map(\.id)))
-        if !flying.isEmpty { readyPins?(sending.request, flying, sending.since) }
+        if flying.isEmpty { dropReadyPins?(sending.request) } else { _ = readyPins?(sending.request, flying, sending.since) }
         var hasLeft = false
         let leave = { [weak self] in
             hasLeft = true

@@ -24,7 +24,7 @@ extension AppDelegate {
         liveInk.unstoredNote = { [weak self] in self?.noteCards.unstored }
         sentPinsTrips = SentPinsTrips(liveInk: liveInk, cards: thumbnail)
         noteCards.trips = sentPinsTrips
-        liveInk.readyPins = { [weak self] request, pins, since in self?.sentPinsTrips?.getReady(request, pins, since: since) }
+        liveInk.readyPins = { [weak self] request, pins, since in self?.sentPinsTrips?.getReady(request, pins, since: since) ?? false }
         liveInk.dropReadyPins = { [weak self] request in self?.sentPinsTrips?.stay(request) }
         liveInk.flyPins = { [weak self] request, pins in
             guard let self, let trips = sentPinsTrips, let shot = noteCards.card(of: request) else { return false }

@@ -24,8 +24,10 @@ extension LiveInk {
     }
 
     /// The pins `ids` as they are now, in number order.
-    func sentPins(_ ids: Set<Mark.ID>) -> [SentPin] {
-        pins.sent.filter { ids.contains($0.id) }.compactMap { entry in
+    func sentPins(_ ids: Set<Mark.ID>) -> [SentPin] { asDrawn(pins.sent.filter { ids.contains($0.id) }) }
+
+    func asDrawn(_ entries: [LivePins.Entry]) -> [SentPin] {
+        entries.compactMap { entry in
             guard let place = place(of: entry.id) else { return nil }
             return SentPin(mark: place.mark, window: place.window, origin: place.window.flatMap { windows.target(id: $0)?.frame.origin } ?? .zero,
                            entry: entry, tint: place.shown ? tint(of: entry.id) : nil)
