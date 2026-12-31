@@ -24,6 +24,8 @@ final class AnnotationController {
     /// Done: the drawing to render, copy and finish with.
     var onFinished: ((Screenshot, Drawing) -> Void)?
     var onClosed: ((RunEnding, CloseVia) -> Void)?
+    /// The window has gone off the screen, once the flight home is seen in its place.
+    var onWindowGone: (() -> Void)?
     /// The editor has this opening's screenshot, decoded at the screen's size.
     var onLoaded: ((Opening) -> Void)?
     /// The window server gives this window the presses on its frame now. Once per `show`.

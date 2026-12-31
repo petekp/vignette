@@ -4,9 +4,9 @@ import AppKit
 final class AnnotationWindow: NSWindow, TypingWindow {
     let fieldName = "text mark"
     /// Above the stack's backdrop blur (19) and the Dock (20), so the blur never paints over the
-    /// image, and under the stack and the flight layer (`.statusBar`, 25), so a flight image still
-    /// covers this window and the stack draws over its shadow.
-    static let level = NSWindow.Level(rawValue: 21)
+    /// image, and above lone thumbnails (21) and their peeling sheets (22) while it is up. Under the stack and the flight
+    /// layer (`.statusBar`, 25), so a flight image still covers this window and the stack draws over its shadow.
+    static let level = NSWindow.Level(rawValue: 23)
     var onCloseRequest: (() -> Void)?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }

@@ -205,6 +205,7 @@ extension AnnotationController {
             window?.orderOut(nil)
             // The window is out of sight, so the screenshot and the marks' layers are let go.
             editor.clear()
+            onWindowGone?()
         }
     }
 

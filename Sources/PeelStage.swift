@@ -86,7 +86,7 @@ final class PeelStage: NSObject {
         display = screen.displayNumber
         let surface = surface ?? PeelSurface()
         self.surface = surface
-        surface.orderIn(over: stack, on: screen)
+        surface.orderIn(over: stack, on: screen, mayGoDown: !isBusy)
         renderer.frames.async { renderer.prepare(sheets: 1) }
         if link == nil {
             let link = ScreenLink(self, #selector(tick), fullRate: true) { [weak self] in self?.screen ?? NSScreen.main }
@@ -97,6 +97,10 @@ final class PeelStage: NSObject {
             if isRunning { start() }
         }
     }
+
+    /// The window follows `stack` to its new level. It goes down only once nothing is in the air, since a sheet that lies
+    /// over a picture would go under it.
+    func followLevel(of stack: NSWindow) { surface?.takeLevel(over: stack, mayGoDown: !isBusy) }
 
     /// The stack has gone. The window follows once nothing is in the air.
     func stackGone() {

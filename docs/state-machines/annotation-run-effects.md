@@ -12,7 +12,7 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 
 - `run`. `sessionCard`, the card the run has open: set in `perform(.prepare)`, nil at `.endRun`. `annotating` is `run.isActive ? sessionCard : nil`.
 - `annotationFrame`, `parkedMarks`, `captureOrigin`, `flightPress`.
-- `model.annotating` and `flights.staysUp`: flipped together at the end of `handle` when `model.annotating != run.isActive`, which sends `keys.send(.editorOpened)` or `.editorClosed(ending)` with the `ending` from this batch's `endRun`.
+- `model.annotating` and `flights.staysUp`: flipped together at the end of `handle` when `model.annotating != run.isActive`, which sends `keys.send(.editorOpened)` or `.editorClosed(ending, lands:)` with the `ending` from this batch's `endRun`, and `lands` false when its picture left the screen.
 - `model.outCards` holds the session card's id from `.prepare` until `returnCard` arrives or `.hideAnnotator`, except while a lone thumbnail is out of the panel; a card that leaves with a dismissed column keeps it until the slide-out's completion empties `outCards`.
 - `dim`: shown at `.prepare`, hidden only at `.endRun`.
 
@@ -20,11 +20,11 @@ Carries out the run's effects and keeps the stack, the dim and the keys in step 
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| any | `.prepare` | `sessionCard` set, card in `outCards`, dim shown, `parkedMarks` cleared | returns silently when the stack has no card for the key (not reachable, `opens` made the card first) |
-| any | `.show` | — | `onAnnotatorShow`; a lone card alone in the corner leaves the panel |
+| any | `.prepare` | `sessionCard` set, card in `outCards` and out of `offscreen`, dim shown, `parkedMarks` cleared | returns silently when the stack has no card for the key (not reachable, `opens` made the card first) |
+| any | `.show` | — | `onAnnotatorShow`; a lone card with others in the corner moves its slot above them (`moveToTop`); alone there it leaves the panel until another comes up (`comeUp`) or the stack does (`presentStack`), unless `run.returnsCard` is false by then |
 | any | `.park` | `parkedMarks = annotatorMarks()` | `onAnnotatorHide` then `send(.parked(opening))` |
 | any | `.abandon` | `parkedMarks` set | `onAnnotatorAbandon` |
-| any | `.returnCard` | card home, or off the screen for a lone thumbnail with no notice to show (`leavesAtOnce`) | needs `sessionCard.key == opening.key`; re-inserts the card when the panel lacks it (`returnCard`) |
+| any | `.returnCard` | card home, or off the screen for a lone thumbnail with no notice to show (`leavesAtOnce`) | needs `sessionCard.key == opening.key`; re-inserts the card when the panel lacks it (`returnCard`), behind the first lone thumbnail (`moveBehindFront`) |
 | any | `.hideAnnotator` | `parkedMarks = nil` | with `leavingWithColumn` naming the card and the stack not visible, flies the image to its slot's place off the screen; otherwise ends the flight; clears `leavingWithColumn` |
 | any | `.endRun` | `sessionCard = nil` | `dim.hide()` |
 | any | `.landed`, `.liftFlight` | — | each needs `sessionCard` |
@@ -79,6 +79,7 @@ Phases, derived:
 | `current != nil` | `abandon` | Removing | `zoom.reduce(.close)`, `current = nil`, `park()`, `hideWindows()` |
 | `current != nil` and `opened == opening` | `renamed` | — | re-keys `current` |
 | Hiding | `renamed` | — (ignored; `opened` keeps the old key, so the flight home loses the title, `takeTitle(of:)`) | — |
+| Removing | `removal` ends | Closed | window ordered out, `editor.clear()`, `onWindowGone`, which clears `ThumbnailController.annotatorIsUp` |
 | any | `landed` | — | `run(.landed)` on the zoom, `editor.openFirstPin()`, sets the shadow, `revealTitle(.landed)`; not guarded by opening or `current` |
 
 **Invariants**

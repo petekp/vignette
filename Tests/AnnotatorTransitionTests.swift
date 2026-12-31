@@ -205,6 +205,7 @@ final class AnnotatorTransitionTests: XCTestCase {
                         case .shown(let o), .parked(let o): stale = o != t.opening
                         default: break
                         }
+                        let returnsCard = t.returnsCard
                         let effects = t.reduce(event)
                         trace.append("\(event) -> \(effects) [\(t.phase)]")
                         if answersPark { parksInFlight -= 1 }
@@ -226,6 +227,7 @@ final class AnnotatorTransitionTests: XCTestCase {
                                 XCTAssertEqual(k, prepared, "abandon is for the opening that was prepared (seed \(seed))")
                                 prepared = nil
                             case .returnCard, .hideAnnotator:
+                                if answersPark { XCTAssertEqual(returnsCard, effect != .hideAnnotator, "the park ends as it said it would (seed \(seed))") }
                                 prepared = nil
                             case .join:
                                 break

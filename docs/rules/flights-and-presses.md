@@ -6,8 +6,9 @@
   `ui.flightArcMax` (the bow's cap in points), and `ui.flightDepth`; the motion scale multiplies the
   first and the third, so `motion: 0` and Reduce Motion give a straight line. The side of the bow
   belongs to the line rather than the direction of travel, so a flight that turns around mid-air
-  keeps bowing the same way; `TransitionLayer`'s `Bow` blends between a flight's old and new paths,
-  so a flight re-aimed in mid-air crosses from one bow to the other instead of stepping sideways.
+  keeps bowing the same way. A flight re-aimed in mid-air crosses from one bow to the other instead of
+  stepping sideways. `Bow` adds up the bow of every path the flight has been on, each by its share
+  (`BowShares`). The shares move on springs, so a flight aimed a third time while it still bends goes on from there.
   A flight also carries a `Look` (corner, shadow opacity, radius, y, the ring's inset, how dark it is and how far it leans, and whether
   the picture fills the frame as a card's does or spans its width as the editor's does) animated
   from `.annotator(ui)` to `.card(ui)`; `AnnotationController` reads the annotator window's frame
@@ -89,6 +90,18 @@
   A flight turned round into an editor with nothing selected fades out the glass it had over its new one (`MarkLayers.glassLeaving`).
   `MarksView` swaps one flight's marks for the next with Core Animation's actions off, and a layer of marks takes its sublayers in
   and out without one (`MarkLayers.init`). Otherwise the default transition fades the old marks out in their old places while the picture moves on.
+
+  The picture leaving the annotator lands behind the thumbnail that is in the corner already, in the second slot
+  (`ThumbnailController+Home.swift`). The first slot is taken, so the flight never comes down on a card that is moving
+  out of its way. A picture that closes with no notice to show leaves the screen instead (`flyAway`), level with the
+  second slot while a thumbnail has the first, and toward the first in an empty corner. The thumbnails don't move for it.
+  To cross the edge level, it comes to the slot's height and size on a quick spring while a calmer one carries it across
+  (`FlightTiming.leveling`, `across`). Both start together, so it never slows between them, and they bend the path, so it has no bow.
+  A second picture can close before the first is gone, so `leaving` holds every one on its way off, and `present` keeps their flights.
+  Its empty slot, which lies above the others, closes once the picture is gone, or as something else changes the column
+  (`closeLeftSlots`). Until then `card(for:)` does not find its card.
+  The slots can move while either flies, as when a capture takes the first one. `turnFlightsHome` then aims the flight
+  again from where it is, so whatever moves the slots must go through `layoutPanel`.
 
   A flight takes two commits to start: one shows it at rest where it begins, and the next, in a turn of its own, starts
   it moving (`AfterCommit`). On the way home the toolbar leaves in the third. `DispatchQueue.main.async` would put all

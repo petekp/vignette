@@ -16,7 +16,7 @@ Events and who sends them:
 - `shortcut(StackRequest)`: `toggleRecent`, from `AppDelegate.pressRecent` (hotkey fire and hold, menu, `vignette://recent`).
 - `listed(found:)`: `openRecent`, always in the same drain as the `listRecent` effect.
 - `selected`: `StackSweep.move`, through a closure.
-- `editorOpened`, `editorClosed(RunEnding?)`: `handle`, when `model.annotating != run.isActive`.
+- `editorOpened`, `editorClosed(RunEnding?, lands:)`: `handle`, when `model.annotating != run.isActive`.
 - `cardLanded(id, others:)`: `returnCard`'s `arrived`, only if `visible`.
 - `dismiss(reason)`: `ThumbnailController.dismiss(by:)` (guarded by `visible`), Esc in `handleKey`, the `OutsideClick` callback (`CornerKeys.swift`, not guarded by `visible`).
 - `slidOut`: end of `slideOut`'s `asyncAfter`, only when its generation still matches.
@@ -36,7 +36,7 @@ Effects: `holdKeys`, `takeKeys(.current | .card(id))`, `releaseKeys`, `restoreFo
 | `.thumbnails`, no editor | `selected` | `.stack(false)` | `takeKeys(.current)` |
 | other | `selected` | — | — (ignored) |
 | any | `editorOpened` | `editorOpen = true`; `stackOnLanding = false` | `releaseKeys` |
-| any | `editorClosed(e)` | `editorOpen = false`; `stackOnLanding = (e == .back && mode == .thumbnails)` | `restoreFocus` when `e` is non-nil and not `.shortcut`; else — |
+| any | `editorClosed(e, lands)` | `editorOpen = false`; `stackOnLanding = (lands && e == .back && mode == .thumbnails)` | `restoreFocus` when `e` is non-nil and not `.shortcut`; else — |
 | `.thumbnails`, `stackOnLanding`, no editor, `others` | `cardLanded` | `.stack(false)` | `takeKeys(.card(id))` |
 | `isKeyed` | `cardLanded` | — | `takeKeys(.card(id))` |
 | other | `cardLanded` | `stackOnLanding = false` | — |
@@ -109,6 +109,16 @@ Decides when the panel is on screen, when cards slide out, and when a slide-out 
 | sliding out | `present` | the slide-out is reversed: the same cards turn around, and any other set replaces the column | `dismissGeneration` bumped, so the removal skips |
 | lone card in the editor | `takeOutOfPanel` | card removed; if the column is now empty, `visible = false` | `panel.orderOut`; mode stays `.thumbnails` |
 
+Level of the panel (`setPanelLevel`), unchanged while `mode == .hidden`. It runs after every corner event, when `annotatorIsUp` is set and when the last flight goes:
+
+| Corner | Picture | Level |
+|---|---|---|
+| the stack | any | `.statusBar` |
+| lone thumbnails | none out | `.statusBar` |
+| lone thumbnails | `annotatorIsUp` | `ThumbnailPanel.underAnnotator` |
+| lone thumbnails | only a flight, panel on screen | unchanged |
+| lone thumbnails | only a flight, panel not on screen | `ThumbnailPanel.underAnnotator` |
+
 **Invariants**
 
 - A slide-out's removal runs only if `dismissGeneration == gen && !visible`. Checked by: the guard in `slideOut`; `PeelStackTests.testAStackReopenedAsItsGapsCloseStandsWhereItBelongs`.
@@ -126,7 +136,7 @@ Owner: `ThumbnailController.swift`, armed by `leaveCorner(after:)`. Tests: none.
 
 Takes lone thumbnails off screen after a delay.
 
-**States**: `leaveTimer` armed or nil, with `keys.leavesOnItsOwn`, `model.hoveredCard`, `run.isActive`, `notices.awaitsAnswer`.
+**States**: `leaveTimer` armed or nil, with `keys.leavesOnItsOwn`, `model.hoveredCard`, `run.isActive`, a card in `outCards` that flies, `notices.awaitsAnswer`.
 
 **Transitions**
 
@@ -134,7 +144,7 @@ Takes lone thumbnails off screen after a delay.
 |---|---|---|---|
 | any | `leaveCorner(after:)` from `show`, a `show` call's `place`, `post`, `cancelled`, `awaitingPerson`, `returnCard`'s arrival | newest call sets the time | — |
 | `!leavesOnItsOwn` | `leaveCorner(after:)` | — | not armed (guard) |
-| armed | fires, `hoveredCard != nil` or `run.isActive` or a send awaits an answer or a card's sent pins fold back (`SentPins.isFolding`) | re-armed for 1.5 s | — |
+| armed | fires, `hoveredCard != nil` or `run.isActive` or a card flies home or a send awaits an answer or a card's sent pins fold back (`SentPins.isFolding`) | re-armed for 1.5 s | — |
 | armed | fires, none of those | — | `dismiss(.timeout)` (no-op when `!visible`) |
 | armed | `presentationChanged` with `!new.leavesOnItsOwn`, `perform(.prepare)`, `slideOut`, `present` | nil | invalidated |
 

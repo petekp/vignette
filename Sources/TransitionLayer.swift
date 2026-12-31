@@ -8,13 +8,6 @@ import SwiftUI
 /// That holds only while `ignoresMouseEvents` is never set: set to false, it takes clear pixels too.
 @MainActor
 final class TransitionLayer {
-    /// A rect that swallows every press for a while, whatever is under it.
-    struct SwallowRect: Identifiable {
-        let id = UUID()
-        let rect: NSRect       // on screen
-        let frame: CGRect      // top-left origin, in the layer's own coordinates
-    }
-
     @MainActor
     final class Model: ObservableObject {
         @Published var flights: [Flight] = []
@@ -25,6 +18,9 @@ final class TransitionLayer {
     /// A press on a flying card, and the drag and release that follow it, with the flight it began
     /// on: nil when it began beside a picture. `FlightPress` decides where it goes.
     var onPress: ((UUID?, FlightPress.Event) -> Void)?
+
+    /// The last flight has been taken off the layer.
+    var emptied: () -> Void = {}
 
     private let panel: NSPanel
     let model = Model()
@@ -157,23 +153,29 @@ final class TransitionLayer {
     /// flight's start.
     ///
     /// A flight moves by `ui.flightTiming` over `ui.expandDuration`. With `spring`, it moves on
-    /// `FlightTiming.slideOut` over that many seconds instead. `push` moves it down on top of its path.
-    func fly(id: UUID, image: NSImage, marks: MarkLayers? = nil, caption: Caption? = nil, from: NSRect, to: NSRect,
-             leavingAnnotator: Bool = false, lookFrom: Look, lookTo: Look, spring: Double? = nil, push: CardPress? = nil, on screen: NSScreen,
-             covered: @escaping () -> Void = {}, arrived: @escaping () -> Void = {}, dropped: (() -> Void)? = nil) {
+    /// `FlightTiming.slideOut` over that many seconds instead. With `levelsFirst`, it reaches the height and size of its
+    /// end long before it has gone all the way across. `push` moves it down on top of its path.
+    func fly(id: UUID, image: NSImage, marks: MarkLayers? = nil, caption: Caption? = nil, from: NSRect, to end: NSRect,
+             leavingAnnotator: Bool = false, lookFrom: Look, lookTo: Look, spring: Double? = nil, levelsFirst: Bool = false,
+             push: CardPress? = nil, on screen: NSScreen, covered: @escaping () -> Void = {}, arrived: @escaping () -> Void = {},
+             dropped: (() -> Void)? = nil) {
         let ui = Settings.shared.motionUI
         showPanel(on: screen)
         let duration = spring ?? ui.expandDuration
-        let timing = spring == nil ? FlightTiming(ui) : .slideOut
+        let whole = spring == nil ? FlightTiming(ui) : .slideOut
+        let timing = levelsFirst ? .leveling : whole, acrossTiming = levelsFirst ? .across : whole
+        let across = levelsFirst ? end.midX - from.midX : 0
+        let to = end.offsetBy(dx: -across, dy: 0)
         // At most half the flight, so the title is gone well before the card lands over the stack.
         let fade = min(ui.agentTitleFade, duration / 2)
         let caption = fade > 0 ? caption : nil
         let gen = start(id: id, image: image, marks: marks, caption: caption, leavingAnnotator: leavingAnnotator && caption != nil,
-                        from: from, to: to, look: lookFrom, push: push, ui: ui, dropped: dropped)
+                        from: from, to: to, look: lookFrom, push: push, curve: levelsFirst ? .straight : FlightCurve(ui: ui), dropped: dropped)
         marks?.growPins(image: image, from: (from, lookFrom), to: (to, lookTo))
         let travel = max(abs(to.minX - from.minX), abs(to.minY - from.minY),
                          abs(to.width - from.width), abs(to.height - from.height))
-        let settleTime = timing.settles(duration, distance: travel, within: Self.arrivalTolerance)
+        let settleTime = max(timing.settles(duration, distance: travel, within: Self.arrivalTolerance),
+                             acrossTiming.settles(duration, distance: abs(across), within: Self.arrivalTolerance))
         let coverTime = timing.covers(duration, distance: travel, within: Self.arrivalTolerance)
         let aspect = lookTo.aspect(of: image, in: to)
         // The starting state has to be committed before the animated change, or it starts at `to`.
@@ -183,11 +185,13 @@ final class TransitionLayer {
             guard let self, let i = self.model.flights.firstIndex(where: { $0.id == id }), self.model.flights[i].generation == gen else { return }
             if self.model.flights[i].leavingAnnotator { self.annotatorStoppedDrawing() }
             withAnimation(timing.animation(duration)) {
+                self.model.flights[i].acrossSpring = acrossTiming.animation(duration)
+                self.model.flights[i].across = across
                 self.model.flights[i].frame = self.local(to)
                 self.model.flights[i].look = lookTo
                 self.model.flights[i].aspect = aspect
                 self.model.flights[i].opacity = 1
-                self.model.flights[i].blend = 1
+                self.model.flights[i].bendAcross()
             }
             if self.model.flights[i].caption != nil { withAnimation(Anim.spring(fade)) { self.model.flights[i].caption?.opacity = 0 } }
             // Scheduled before the arrival, so a duration of 0 runs the two in this order.
@@ -204,7 +208,7 @@ final class TransitionLayer {
                     self.model.flights[i].frame = self.local(to)
                     self.model.flights[i].look = lookTo
                     self.model.flights[i].aspect = aspect
-                    self.model.flights[i].blend = 1
+                    self.model.flights[i].settleOnPath()
                 }
                 self.arrivedFlights.insert(id)
                 self.model.flights[i].dropped = nil
@@ -279,10 +283,9 @@ final class TransitionLayer {
 
     /// Adds the flight, or aims an existing one down a new path, and returns its generation.
     /// The curve is fixed when the path is, so a flight keeps the motion scale it started with.
-    /// Aiming again keeps the old path and resets `blend`, which `fly` then animates back to 1.
     private func start(id: UUID, image: NSImage, marks: MarkLayers?, caption: Caption? = nil, leavingAnnotator: Bool = false,
-                       from: NSRect, to: NSRect, look: Look, push: CardPress? = nil, ui: UITweaks, dropped: (() -> Void)? = nil) -> Int {
-        let path = Path(from: center(local(from)), to: center(local(to)), curve: FlightCurve(ui: ui))
+                       from: NSRect, to: NSRect, look: Look, push: CardPress? = nil, curve: FlightCurve, dropped: (() -> Void)? = nil) -> Int {
+        let path = Path(from: center(local(from)), to: center(local(to)), curve: curve)
         // It is going somewhere else now, so it has not arrived and any lift waits for the new end.
         arrivedFlights.remove(id)
         pendingLift.remove(id)
@@ -296,25 +299,15 @@ final class TransitionLayer {
             if let old = model.flights[i].marks, old !== marks { old.giveWay(to: marks) }
             model.flights[i].marks = marks
             if let caption { model.flights[i].caption = caption }
-            model.flights[i].previousPath = model.flights[i].path
-            model.flights[i].path = path
-            model.flights[i].blend = 0
+            model.flights[i].turn(onto: path)
             model.flights[i].push = push
             model.flights[i].dropped = dropped
             return gen
         }
         model.flights.append(Flight(id: id, image: image, marks: marks, frame: local(from), look: look,
                                     aspect: look.aspect(of: image, in: from), caption: caption,
-                                    leavingAnnotator: leavingAnnotator, path: path, previousPath: path, push: push, generation: gen, dropped: dropped))
+                                    leavingAnnotator: leavingAnnotator, paths: [path], push: push, generation: gen, dropped: dropped))
         return gen
-    }
-
-    /// The thing the flight stands in for is on screen now and draws the shadow itself. Called in
-    /// the same run loop turn as that card or window appearing, so the shadow is never drawn twice
-    /// (which darkens the edge for as long as the flight image stays) and never missing.
-    func dropShadow(id: UUID) {
-        guard let i = model.flights.firstIndex(where: { $0.id == id }) else { return }
-        model.flights[i].look.shadowOpacity = 0
     }
 
     /// Removes the flight once it has finished arriving, so what takes its place is at the same
@@ -343,6 +336,7 @@ final class TransitionLayer {
         pendingLift = pendingLift.filter { !leaves($0) }
         orderOutIfIdle()
         for handler in dropped { handler() }
+        if !hasFlights { emptied() }
     }
 
     /// Takes flights off the layer, and lets their marks go with every text still being drawn for them.

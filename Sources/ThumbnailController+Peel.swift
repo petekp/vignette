@@ -25,8 +25,9 @@ extension ThumbnailController {
             if visible, let card = model.cards.first(where: { $0.id == id }) { hover(landing: card) }
         }
         peels.emptied = { [weak self] in
-            guard let self, !visible, !panel.isVisible else { return }
-            peels.stackGone()
+            guard let self else { return }
+            peels.followLevel(of: panel)
+            if !visible, !panel.isVisible { peels.stackGone() }
         }
         model.columnDrawn = { [weak self] moves in self?.peels.columnDrawn(moves: moves) }
         peels.fade = { [weak self] in self?.columnFade ?? PeelDrawing.unfaded }
