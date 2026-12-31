@@ -47,7 +47,7 @@ extension LiveInk {
             listeningAfterRelease: tailMayOpenNote && heardWordsForNoPin,
             note: note.map { $0.hasKeys ? .hasKeys : .withoutKeys } ?? LiveEscape.Note.none,
             replyFieldOpen: actionsPanels.values.contains(where: \.isTyping),
-            askCanBeCancelled: cancellable != nil,
+            askCanBeCancelled: cancellable != nil || sendsWait && unstoredNote?() != nil,
             askSentOnRelease: cancellable.flatMap(asks.ask)?.sentOnRelease == true,
             tourRunning: tourRunning,
             answerShown: shows(asks.isSettledAnswer),
@@ -137,7 +137,7 @@ extension LiveInk {
         case .closeReplyField:
             actionsPanels.values.first(where: \.isTyping)?.closeField()
         case .cancelAsk, .discardAsk:
-            if let id = asks.cancellable(sendsWait: sendsWait) { cancelAsk(id) }
+            if let id = asks.cancellable(sendsWait: sendsWait) { cancelAsk(id) } else { _ = takeBackUnstoredNote() }
         case .endTour:
             letGoOfTour(because: "escape")
         case .closeAnswer:
@@ -213,7 +213,7 @@ extension LiveInk {
     /// An ask from before the release does not keep Esc.
     private func endEscapeAfterReleaseWhenDone() {
         guard let window = escapeAfterRelease, note == nil, pins.unsent.isEmpty,
-              asks.cancellable(sendsWait: sendsWait, after: window.asksBefore) == nil else { return }
+              asks.cancellable(sendsWait: sendsWait, after: window.asksBefore) == nil, unstoredNote?() == nil else { return }
         endEscapeAfterRelease(because: "nothing left to stop")
     }
 }

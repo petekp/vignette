@@ -1,0 +1,97 @@
+import AppKit
+import QuartzCore
+
+/// A comment sent to a session leaves for its card as soon as the card and its words are on disk, before its request is stored.
+extension LiveInk {
+    /// What an ask to a session sends, before it leaves.
+    struct Outgoing {
+        let request = ReplyProtocol.newID()
+        let pins: Set<Mark.ID>
+        let since = CACurrentMediaTime()
+    }
+
+    /// The person just sent ask `id` about `marks` to a session.
+    func prepareToLeave(_ marks: [Mark], for id: LiveAsks.Ask.ID) {
+        let about = asks.ask(id)?.about ?? []
+        outgoing[id] = Outgoing(pins: Set(marks.filter { $0.livePin != nil && about.contains($0.id) }.map(\.id)))
+    }
+
+    /// Ask `id` ended or failed with its pins where they are.
+    func stayPut(_ id: LiveAsks.Ask.ID) {
+        guard let sending = outgoing.removeValue(forKey: id) else { return }
+        dropReadyPins?(sending.request)
+    }
+
+    /// The marks with the thinking light. Pins about to leave have none, or they would wait for it to fade.
+    var pulsing: Set<Mark.ID> { outgoing.values.reduce(asks.pulsing) { $0.subtracting($1.pins) } }
+
+    /// Sends the note to a working session through Send, with the words and where the ink is in the
+    /// message, as a card: the window without the ink, with the person's ink on it and their words as
+    /// a note, which is what the session is sent. The ink and the note leave the window once the card is on
+    /// disk, or without pins once the request is stored, and `LiveNoteCards` waits on the session's turn.
+    func share(_ packet: LivePacket, words: String, pins: [Mark], with session: AgentDestination, titled title: String, from spot: CGRect?,
+               for id: LiveAsks.Ask.ID) {
+        var shared: Set<Mark.ID>?
+        for case .share(let about) in asks.reduce(.arrived(.packetCame, for: id)) { shared = about }
+        guard let about = shared else { return }
+        guard let sendNote, let sending = outgoing[id] else { return letGoOfNote(of: id) }
+        let sentPins = pins.filter { about.contains($0.id) && $0.livePin != nil }
+        let (card, message, person) = noteCard(packet, words: words, pins: sentPins, at: spot, for: id)
+        // The window is in the packet by now, so nothing drawn from here on is in the picture.
+        let flying = self.sentPins(Set(card.pins.map(\.id)))
+        if !flying.isEmpty { readyPins?(sending.request, flying, sending.since) }
+        var hasLeft = false
+        let leave = { [weak self] in
+            hasLeft = true
+            self?.leave(with: card, as: sending.request, ink: person, for: id)
+        }
+        sendNote(card, session, title, message, sending.request, leave) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let (request, reached)):
+                Log.write("[live-ink] sent to a session request=\(request) marks=\(card.marks.count) pins=\(card.pins.count)")
+                // A row that starts a session is remembered as the session it started, so Return on the next note does not start another.
+                lastTarget?.replace(session, with: reached)
+                if !hasLeft { leave() }
+            case .failure(let refusal):
+                let reason = "Not sent. " + refusal.reason
+                if hasLeft { say(reason, besidePinsAt: flying) }
+                else { failed(LiveResponder.Failure(reason: reason, detail: "send refused"), for: id) }
+            }
+        }
+    }
+
+    /// The pins and the note of ask `id` leave with `card`, unless the person stopped the ask meanwhile.
+    private func leave(with card: NoteCard, as request: String, ink: Set<Mark.ID>, for id: LiveAsks.Ask.ID) {
+        let effects = asks.reduce(.arrived(.sentToSession(ink: ink), for: id))
+        if effects == [.withdraw] {
+            Log.write("[live-ink] note withdrawn request=\(request)")
+            DispatchQueue.main.async { self.unsendNote?(request) }
+            return
+        }
+        guard !effects.isEmpty else { return }
+        outgoing[id] = nil
+        sendOff(Set(card.pins.map(\.id)), with: request)
+        // The note leaves with its pins, before the ask's end lets it go.
+        let leaving = effects.lazy.compactMap { if case .finish(_, let how) = $0 { how } else { nil } }.first
+        letGoOfNote(of: id, as: leaving)
+        run(effects)
+    }
+
+    /// Says why a note whose pins had left was not sent, beside the first of them. They fly back with their words.
+    private func say(_ reason: String, besidePinsAt pins: [SentPin]) {
+        Log.write("[live-ink] error note not sent after its pins left: \(reason)")
+        guard let point = pins.first?.mark.livePin?.tip,
+              let surface = activeSurfaces().first(where: { $0.overlay.globalFrame.contains(point) }) else { return }
+        surface.overlay.showNotice(reason, at: point)
+        DispatchQueue.main.asyncAfter(deadline: .now() + LiveNotice.duration + 1) { [weak self] in self?.closeEmpty(fade: 0) }
+    }
+
+    /// Esc or the × while a note has left and its request is not stored: its pins come back, and it is not sent.
+    func takeBackUnstoredNote() -> Bool {
+        guard sendsWait, let request = unstoredNote?() else { return false }
+        Log.write("[live-ink] note taken back before it was stored request=\(request)")
+        unsendNote?(request)
+        return true
+    }
+}

@@ -5,7 +5,7 @@ extension LiveNoteCards {
     /// points, and how the window looked round it until the turn's end no longer needs it.
     struct Note {
         var shot: Screenshot
-        let destination: AgentDestination
+        var destination: AgentDestination
         /// What its card calls the session, as the note's target showed it at Send.
         let title: String
         let window: CGWindowID?
@@ -13,6 +13,8 @@ extension LiveNoteCards {
         var before: Before?
         /// The person stopped the ask before its request was stored: the ask has settled what its comments and words do.
         var stoppedEarly = false
+        /// Its request is stored. Before that its card is up, with its pins on their way, and nothing is sent.
+        var isStored = false
         /// The result card made when the turn ended, which an answer that comes later is drawn on.
         var resultCard: Capture?
     }

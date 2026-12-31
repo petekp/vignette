@@ -16,15 +16,19 @@ extension AppDelegate {
             let including = SessionListing.readByID(kept: kept, cameFrom: nil, last: liveInk.lastTarget?.target.session?.address)
             sessions.list(including: including, answer)
         }
-        liveInk.sendNote = { [weak self] note, destination, title, message, done in
+        liveInk.sendNote = { [weak self] note, destination, title, message, request, isSafe, done in
             guard let self else { return done(.failure(ScreenshotRequests.Refusal(reason: SubmissionOutcome.internalReason))) }
-            noteCards.send(note, to: destination, titled: title, message: message, done: done)
+            noteCards.send(note, as: request, to: destination, titled: title, message: message, isSafe: isSafe, done: done)
         }
         liveInk.unsendNote = { [weak self] request in self?.noteCards.unsend(request: request) }
+        liveInk.unstoredNote = { [weak self] in self?.noteCards.unstored }
         sentPinsTrips = SentPinsTrips(liveInk: liveInk, cards: thumbnail)
+        noteCards.trips = sentPinsTrips
+        liveInk.readyPins = { [weak self] request, pins, since in self?.sentPinsTrips?.getReady(request, pins, since: since) }
+        liveInk.dropReadyPins = { [weak self] request in self?.sentPinsTrips?.stay(request) }
         liveInk.flyPins = { [weak self] request, pins in
             guard let self, let trips = sentPinsTrips, let shot = noteCards.card(of: request) else { return false }
-            return trips.send(request, pins, to: shot, canTakeBack: requests.grace(of: request) != nil)
+            return trips.send(request, pins, to: shot, canTakeBack: noteCards.unstored == request || requests.grace(of: request) != nil)
         }
     }
 

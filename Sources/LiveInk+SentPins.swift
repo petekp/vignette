@@ -24,7 +24,7 @@ extension LiveInk {
     }
 
     /// The pins `ids` as they are now, in number order.
-    private func sentPins(_ ids: Set<Mark.ID>) -> [SentPin] {
+    func sentPins(_ ids: Set<Mark.ID>) -> [SentPin] {
         pins.sent.filter { ids.contains($0.id) }.compactMap { entry in
             guard let place = place(of: entry.id) else { return nil }
             return SentPin(mark: place.mark, window: place.window, origin: place.window.flatMap { windows.target(id: $0)?.frame.origin } ?? .zero,

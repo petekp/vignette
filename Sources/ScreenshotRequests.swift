@@ -188,7 +188,7 @@ final class ScreenshotRequests {
     /// says a live ink note will read the session's turn once the line is in. `cardTitle` is what the
     /// card calls the session, recorded on the screenshot once the send reaches its client.
     @discardableResult
-    func send(_ picture: Picture, source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
+    func send(_ picture: Picture, as id: String = ReplyProtocol.newID(), source: ScreenshotKey, to destination: AgentDestination, message: String? = nil,
               instructions: String = SettingsData.defaultSendInstructions, grace: TimeInterval = 0,
               watchingTurn: Bool = false, cardTitle: String? = nil, picked: Decision.Picked? = nil,
               handPicked: Bool = false, typed: String? = nil) throws -> Record {
@@ -197,7 +197,6 @@ final class ScreenshotRequests {
             Log.write("[send] error \(CommandError.writeFailed.rawValue) too many open requests: \(open.count)")
             throw Refusal(reason: SubmissionOutcome.internalReason)
         }
-        let id = ReplyProtocol.newID()
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: id)
         // A New session row names no session yet. The one Vignette starts gets its id now, so the
         // start, the inbox check and a reply's card all name that session.
