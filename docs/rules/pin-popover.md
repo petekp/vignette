@@ -16,13 +16,17 @@ How a pin's popover shows its comments. The rest of the pins' rules are in `pins
 - What is highlighted in the field is what sends the comment. `CommentTarget.tags` finds the tags, and
   `live-comments.md` says what counts as one and which session it tags. With no session (`PinLiveComments.session` nil) nothing is highlighted or offered.
   A posted comment is highlighted by the session it went to, so a change of the bar leaves it alone.
+- A comment that is only a tag says nothing, so nothing posts it (`CommentTarget.isOnlyTag`). Return completes the name and leaves the
+  caret a space after it (`ComposerEditor.completeTag`), and the post button is off. Esc, ⌘Return, the ✓ and whatever else closes the
+  popover drop the tag, and a comment being edited keeps the words it had. The popover knows the session, so it
+  tells the core (`EditorCore.Composer.isOnlyTag`).
 - After an `@` that tags the session, the field offers the rest of its name, in the tag's look at
   `ui.pinTagOfferOpacity` of its colour (`CommentTarget.completion`, `ComposerEditor`). The name is the
   session's as the bar shows it, then the agent's, so "@cl" with tw-fade on the bar still offers "Claude". A
   card that offers Reply does the same with the session it came from. The `@` names one session and opens no list, so it does not use the
   message field's search (`session-search.md`). Typing the name matches
   along, in any case, and any other character drops the offer. Tab accepts it, with a space after it, and
-  Return accepts it and posts. Space accepts it at the start of the comment, unless the name itself goes on with a
+  Return accepts it and posts, unless the comment is only the tag, as below. Space accepts it at the start of the comment, unless the name itself goes on with a
   space, as "fix comments" does after "@fix". It drops it after other words, where an `@` may be the person's own, as in "wraps @ 390px". Backspace takes the offer first
   and leaves the `@`. Every other way of posting accepts it too: the post button, ⌘Return, the ✓, Esc, and
   whatever closes the popover or edits another comment, since the `@` is highlighted. For those last the

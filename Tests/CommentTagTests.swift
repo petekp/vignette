@@ -23,6 +23,17 @@ final class CommentTagTests: XCTestCase {
         XCTAssertNil(CommentTarget.tagged("@ make this wider", session: nil))
     }
 
+    func testWordsThatOnlyTagSayNothingElse() {
+        let session = TagSession(address: .claudeSession("a"), names: ["tw-fade"])
+        for words in ["@", " @ ", "@tw-fade", "@Claude \n", "@claude @tw-fade"] {
+            XCTAssertTrue(CommentTarget.isOnlyTag(words, session: session), words)
+        }
+        for words in ["", "  ", "@tw-fade?", "@inbox", "@ fix", "fix @"] {
+            XCTAssertFalse(CommentTarget.isOnlyTag(words, session: session), words)
+        }
+        XCTAssertFalse(CommentTarget.isOnlyTag("@", session: nil))
+    }
+
     func testEveryTagInACommentIsFoundWhereItStands() {
         func tagged(_ words: String, _ session: TagSession? = .claude) -> [String] {
             CommentTarget.tags(in: words, session: session).map { (words as NSString).substring(with: $0.range) + " at \($0.range.location)" }

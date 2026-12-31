@@ -14,7 +14,7 @@ final class PinPopoverTagTests: XCTestCase {
         XCTAssertEqual(field.sent.last, .changed("fix this @cl", offered: "fix this @Claude"))
         field.type("2")
         XCTAssertEqual(field.editor.string, "fix this @cl2")
-        XCTAssertFalse(field.sent.contains { if case .changed(let words, _) = $0 { return words.contains("Claude") } else { return false } })
+        XCTAssertFalse(field.sent.contains { if case .changed(let words, _, _) = $0 { return words.contains("Claude") } else { return false } })
     }
 
     func testSpaceAcceptsTheNameOnlyAtTheStartOfTheComment() throws {
@@ -32,12 +32,28 @@ final class PinPopoverTagTests: XCTestCase {
         defer { field.close() }
         field.type("@c")
         field.editor.doCommand(by: #selector(NSResponder.insertTab(_:)))
-        XCTAssertEqual(field.sent.last, .changed("@Codex "))
+        XCTAssertEqual(field.sent.last, .changed("@Codex ", isOnlyTag: true))
         XCTAssertNotNil(field.popover.field.currentEditor(), "the focus stays in the field")
         field.type("and @")
         XCTAssertEqual(field.editor.string, "@Codex and @Codex")
         field.editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         XCTAssertEqual(Array(field.sent.suffix(2)), [.changed("@Codex and @Codex"), .post])
+    }
+
+    func testReturnOnATagAloneCompletesTheNameAndWaitsForTheWords() throws {
+        for typed in ["@", "@tw", "@tw-fade"] {
+            let field = try TypedField(session: .twFade)
+            defer { field.close() }
+            field.type(typed)
+            XCTAssertFalse(field.popover.post.isEnabled, typed)
+            field.editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+            XCTAssertEqual(field.editor.string.lowercased(), "@tw-fade ", typed)
+            XCTAssertEqual(field.editor.selectedRange(), NSRange(location: 9, length: 0), typed)
+            field.type("why?")
+            XCTAssertTrue(field.popover.post.isEnabled, typed)
+            guard case .changed(let words, nil, false)? = field.sent.last else { return XCTFail(typed) }
+            XCTAssertEqual(words.lowercased(), "@tw-fade why?", typed)
+        }
     }
 
     func testEscAcceptsAHalfTypedNameAndBackspaceTakesItOutOfWhatClosingPosts() throws {

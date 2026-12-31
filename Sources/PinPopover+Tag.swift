@@ -220,6 +220,15 @@ final class ComposerEditor: NSTextView {
         breakUndoCoalescing()
     }
 
+    /// Return on a tag alone: the name is accepted, and the caret waits a space after it for the words.
+    func completeTag() {
+        guard !hasMarkedText() else { return }
+        acceptOffer(goesOn: true)
+        let caret = selectedRange(), end = (string as NSString).length
+        guard caret == NSRange(location: end, length: 0), string.last?.isWhitespace == false else { return }
+        super.insertText(" ", replacementRange: caret)
+    }
+
     /// The words with the offered name accepted, or nil while none is offered.
     var wordsWithOffer: String? {
         (offer?.completion).map { (words as NSString).replacingCharacters(in: $0.typed, with: $0.name) }
