@@ -54,7 +54,7 @@ How every animation moves, and where a display link comes from.
 - `by` says what was counted. `by=display` is the time the display showed each frame, which only Metal tells (the peel).
   `by=refresh` is each refresh the link asked for a step at, and `by=draw` each time SwiftUI drew: a full rate there says the app
   kept up, not that the display showed every frame. SwiftUI can draw more than one step in a refresh, which hides a late one,
-  so for a SwiftUI animation count the refreshes of a `ScreenLink` that runs as long as it moves (`DecisionRailFrames`). `behind-ms` is the time from the refresh a frame was for to the display showing it, and for
+  so for a SwiftUI animation count the refreshes of a `ScreenLink` that runs as long as it moves. `behind-ms` is the time from the refresh a frame was for to the display showing it, and for
   `by=refresh` from the refresh to the step.
 - A line under the screen's rate ends with the power source, Low Power Mode and the thermal state (0 is cool, 3 is critical).
 - A link that asks for less than the screen's rate is at rest and is not counted. Core Animation's and SwiftUI's own animations are

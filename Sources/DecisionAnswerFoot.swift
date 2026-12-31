@@ -41,7 +41,7 @@ struct DecisionAnswerFoot: View {
                 Text("\(agent) sent a picture back")
                 Spacer(minLength: 0)
                 Button("Show") { onShow(picture) }.buttonStyle(.plain)
-                    .foregroundStyle(DecisionOptions.accentWords(dark: dark))
+                    .foregroundStyle(DecisionRailView.accentWords(dark: dark))
             }
         }
         .font(.system(size: 12))
