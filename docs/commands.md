@@ -16,7 +16,6 @@ open -g vignette://copy-annotated             # copy with the drawing rendered i
 open -g vignette://paths                      # copy the path as text
 open -g vignette://open                       # open the newest recording in the app that plays movies
 open -g "vignette://trash?file=~/Dropbox/Screenshots/x.png"
-open -g "vignette://show-session?file=~/Dropbox/Screenshots/x.png"  # bring forward where the session a live ink note card went to runs, as Show session on the card does while that session waits for the person: its Herdr terminal, else the app among the session's parent processes, such as Ghostty; Codex's app for a Codex thread: [show-session] ok herdr=<terminal> session=<id> or app=<pid>, or error no-session-to-show
 open -g "vignette://unsend?file=~/Dropbox/Screenshots/x.png"  # take back a send, as Don't send on its card does: a send still in its grace period is cancelled, and a line in a Codex thread's queue is taken out: [unsend] ok request=<ids> <name>, or error nothing-to-unsend. Without file= it acts on the newest screenshot
 open -g "vignette://stitch?file=~/Dropbox/Screenshots/a.png&file=~/Dropbox/Screenshots/b.png"
 open -g vignette://last                       # show the newest screenshot or recording as a lone thumbnail
@@ -169,7 +168,7 @@ Every command answers with one line in `~/Library/Logs/Vignette.log`:
 menu bar opens it. The codes are fixed:
 `unknown-command`, `missing-file`, `outside-watch-folder`, `not-enough-files`, `unreadable-image`,
 `debug-disabled`, `no-apple-original`, `write-failed`, `unsupported-type`, `invalid-marks`,
-`invalid-pins`, `no-agent`, `send-failed`, `reply-refused`, `live-ink-off`, `invalid-points`, `live-ink-not-asked`, `unknown-section`, `nothing-to-unsend`, `no-session-to-show`, `too-many-files`, `unreadable-folder`. The log has one event per line,
+`invalid-pins`, `no-agent`, `send-failed`, `reply-refused`, `live-ink-off`, `invalid-points`, `live-ink-not-asked`, `unknown-section`, `nothing-to-unsend`, `too-many-files`, `unreadable-folder`. The log has one event per line,
 `HH:mm:ss.SSS [tag] key=value …`, and rotates to `Vignette.log.1` at 5 MB.
 
 `show` answers `[show] ok files=[<names>] agent=<name> session=<id> joined=<n> inColumn=<n> inEditor=<n>
@@ -195,16 +194,15 @@ label but a parent terminal, as the ones a coordinator starts have, is `delegate
 a Codex thread, for a terminal with neither, without Herdr, and until Claude Code's listing answers. The target is
 logged again when its role arrives, so the last `target` line before a send has it.
 
-`[send] picked <address> project=<detail> role=<role>` is a pick from the target's menu or after an `@`. The next
-line, `[send] menu top=<rows> list=top|project|search|at [submenu=<n>] [rows=<rows>] picked=<row>
+`[send] picked <address> project=<detail> role=<role>` is a pick from the target's menu. The next
+line, `[send] menu top=<rows> list=top|project|search [submenu=<n>] [rows=<rows>] picked=<row>
 row=<n>`, says where the pick was made:
 
 - `top` holds the menu's first rows, up to five: running sessions, or with none running, the rows
   that start one. A searched row that starts a session is `resume:<id>` or `new` in `rows=` and `picked=`.
 - `list=top` means the pick came from those rows, with no search typed.
 - `list=project` is the `submenu`-th project submenu, counted from the top.
-- `list=search` is the rows a search left, and `list=at` the rows an `@` in the message field listed.
-  A session named by its whole title after the `@` is picked without Tab, and is then the only row.
+- `list=search` is the rows a search left.
 - `rows` is that list when it is not `top`, and `row` is the picked row's place in it, from 1.
 - A row is a session id, `resume:<id>` for Continue last session, or `new` for New session.
 
