@@ -164,9 +164,9 @@ struct LivePins: Equatable {
     }
 
     /// Whether the pins go by themselves as the person stops talking, with `heard` what that listening heard for each:
-    /// some of it went to a pin, and `isAllSaid`.
+    /// some of it went to a pin not `givenBack`, and `isAllSaid`.
     func goAsTalkingStops(heard: [Mark.ID: String], waiting: Set<Mark.ID> = []) -> Bool {
-        heard.contains { entry($0.key) != nil && !$0.value.isEmpty } && isAllSaid(waiting: waiting)
+        heard.contains { entry($0.key) != nil && !givenBack.contains($0.key) && !$0.value.isEmpty } && isAllSaid(waiting: waiting)
     }
 
     /// The words of the pins sent together, as the conversation quotes them: each after its number, or

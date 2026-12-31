@@ -91,7 +91,7 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | open, without words | `pressReturn` | gone; the first without words, else the newest, open | `.open`, or `.close` with none left |
 | unsent | `pressCommandReturn`, some pin has words | those with words sent, the rest gone | `.send(ids)` |
 | open | `closeField` | with words: unsent, not open. Without: gone | `taken` comes back. One still owed its spoken words is kept in `LiveInk.undo.goneOwedWords` |
-| gone, in `goneOwedWords` | its words arrive | unsent with them, not open | `bringBackPins` |
+| gone, in `goneOwedWords` | its words arrive | unsent with them, not open, in `givenBack` | `bringBackPins`; `type` once its last words are in |
 | gone | `undoLastChange` takes back its removal | unsent with its words, not open | `bringBack`; `taken` leaves the answer again |
 | unsent with words | `undoLastChange` takes back a sitting | with the words before it | `type` |
 | unsent with words | `undoLastChange` takes back its placing | gone | `drop`; `taken` comes back |
@@ -101,7 +101,7 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | sent | `giveBack`: its ask was stopped | unsent with its words, the newest open | `takeBackPins` |
 | sent | `giveBack`: its ask failed, or its × stopped it while the field could not open | unsent with its words, `open` unchanged | `takeBackPins`; the pin is in `givenBack` until the field opens on it |
 
-Pins out of sight (`waitingPins`: on a minimized or covered window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardTakenByEsc`, `button`, `isAllSaid` and `nextNumber`. The ask that sends itself as the person stops talking (`sendSaidPins`) passes over those in `givenBack` as well.
+Pins out of sight (`waitingPins`: on a minimized or covered window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardTakenByEsc`, `button`, `isAllSaid` and `nextNumber`, and by Undo. The ask that sends itself as the person stops talking (`sendSaidPins`) passes over those in `givenBack` as well, and words heard on them do not start it.
 
 **Who owns a pin's words**
 
@@ -163,13 +163,15 @@ A pure value: the changes to unsent comments that an Undo can take back.
 | any | a pin's words change with no field on it | unchanged | `settled` follows; a first one makes the placing's step |
 | any | pins with words are gone, unsent | unchanged | one step for all of them |
 | any | an ask takes a pin, or gives it back | unchanged | `sent`: its steps are passed over, or count again |
-| a step | `undo` | that step gone | `settled` is how the comments were before it, so applying it makes no step |
+| a step that counts | `undo` | that step gone, but for its comments out of sight | `settled` is how the comments were before it, so applying it makes no step |
 
 **Invariants**
 
 - Taking back a step makes no step. Checked by: `LiveInkUndoTests`.
 - A step holds only comments that had words. Checked by: `LiveCommentHistoryTests`.
-- The key is held only while there is a step and no field is up. Checked by: `holdUndo`, nothing tests it.
+- A sent comment is never taken for a deleted one, also once its steps went past the limit. Checked by: `LiveCommentHistoryTests`.
+- An Undo changes no comment out of sight, nor brings one back there. Checked by: `LiveInkUndoTests`.
+- The key is held only while a step counts and no field is up. Checked by: `holdUndo`, nothing tests it.
 
 ### PinHandOff, a pin going from a surface to its window (implicit)
 

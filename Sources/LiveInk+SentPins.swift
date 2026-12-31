@@ -28,21 +28,26 @@ extension LiveInk {
     func sentPins(_ ids: Set<Mark.ID>) -> [SentPin] { asDrawn(pins.sent.filter { ids.contains($0.id) }) }
 
     func asDrawn(_ entries: [LivePins.Entry]) -> [SentPin] {
-        entries.compactMap { entry in
-            guard let place = place(of: entry.id) else { return nil }
+        guard !entries.isEmpty else { return [] }
+        let places = places
+        return entries.compactMap { entry in
+            guard let place = places[entry.id] else { return nil }
             return SentPin(mark: place.mark, window: place.window, origin: place.window.flatMap { windows.target(id: $0)?.frame.origin } ?? .zero,
                            entry: entry, tint: place.shown ? tint(of: entry.id) : nil)
         }
     }
 
-    private func place(of id: Mark.ID) -> (mark: Mark, shown: Bool, window: CGWindowID?)? {
-        if let pin = windows.marks.first(where: { $0.mark.id == id }) { return (pin.mark, pin.shown, pin.window) }
-        return surfaces.lazy.flatMap(\.marks).first { $0.id == id }.map { ($0, true, nil) }
+    /// Where each mark is, on its window before a screen.
+    private var places: [Mark.ID: (mark: Mark, shown: Bool, window: CGWindowID?)] {
+        var places: [Mark.ID: (mark: Mark, shown: Bool, window: CGWindowID?)] = [:]
+        for pin in windows.marks where places[pin.mark.id] == nil { places[pin.mark.id] = (pin.mark, pin.shown, pin.window) }
+        for mark in surfaces.lazy.flatMap(\.marks) where places[mark.id] == nil { places[mark.id] = (mark, true, nil) }
+        return places
     }
 
     /// `pin` where it is drawn now, unless its window is out of sight.
     func shown(_ pin: SentPin) -> SentPin? {
-        guard let place = place(of: pin.entry.id), place.shown else { return nil }
+        guard let place = places[pin.entry.id], place.shown else { return nil }
         var now = pin
         now.mark = place.mark
         now.window = place.window

@@ -128,6 +128,21 @@ final class LiveCommentHistoryTests: XCTestCase {
         XCTAssertEqual(undo(), [a: "blue"])
     }
 
+    func testCommentsWhoseStepsWentWithTheOldestStaySent() {
+        let sent = (0..<LiveCommentHistory.mostSteps + 20).map { _ in UUID() }
+        for id in sent {
+            type("blue", on: id)
+            now([id: "blue"])
+            now([:], sent: [id: "blue"])
+            now([:])
+        }
+        now([a: "red"])
+        for _ in 0..<3 { now([a: "red"]) }
+        XCTAssertEqual(history.count, 1)
+        XCTAssertEqual(undo(), [a: nil])
+        XCTAssertFalse(history.hasStep)
+    }
+
     func testTheOldestStepsGoPastTheMostThereMayBe() {
         for number in 0...LiveCommentHistory.mostSteps {
             type("\(number)", on: a)

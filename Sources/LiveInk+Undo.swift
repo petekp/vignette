@@ -21,6 +21,8 @@ extension LiveInk {
         var undone: Undone?
         /// Pins without words that Esc took while words said on them were still being recognised (`rememberOwedWords`).
         var goneOwedWords: [Mark.ID: SentPin] = [:]
+        /// Those that words brought back, until their last words are in (`keepWordsThatBroughtPinsBack`).
+        var backByWords: Set<Mark.ID> = []
         /// Where the steps of the field's own undo end (`splitTypingUndo`).
         var typing = LiveTypingUndo()
         var typingPause: Timer?
@@ -43,11 +45,25 @@ extension LiveInk {
         undo.history.record(unsent: comments(pins.unsent), there: Set(pins.unsent.map(\.id)), asked: comments(pins.sent), field: field)
     }
 
-    /// Takes back the newest change to an unsent comment. No field opens while the chord is held, since it would take
+    /// Whether an Undo may change a comment: the person sees it, or a comment that is gone would come back in sight.
+    var undoSight: LiveCommentHistory.Sight {
+        let waiting = waitingPins
+        var targets: [CGWindowID: LiveWindows.Target?] = [:]
+        return { [windows] id, gone in
+            guard let gone else { return !waiting.contains(id) }
+            guard let window = gone.window else { return true }
+            let target = targets[window] ?? windows.existing(id: window)
+            targets.updateValue(target, forKey: window)
+            return windows.wouldShow(gone, on: target)
+        }
+    }
+
+    /// Takes back the newest change to an unsent comment in sight. No field opens while the chord is held, since it would take
     /// the next Z as a letter (`openFieldOnUndone`).
     func undoLastChange() {
         recordChanges()
-        guard let changes = undo.history.undo() else { return }
+        windows.lookForCovered()
+        guard let changes = undo.history.undo(inSight: undoSight) else { return }
         var going: [LivePins.Entry] = [], returning: [SentPin] = []
         for change in changes {
             let entry = pins.entry(change.id)
@@ -60,7 +76,7 @@ extension LiveInk {
         }
         drop(going)
         bringBack(returning)
-        Log.write("[live-ink] undo changed=\(changes.count) back=\(returning.count) gone=\(going.count) left=\(undo.history.count)")
+        Log.write("[live-ink] undo changed=\(changes.count) back=\(returning.count) gone=\(going.count) left=\(undo.history.count(inSight: undoSight))")
     }
 
     /// These pins are unsent again where they were, with their words and no field on them, and each takes the answer's mark
@@ -107,8 +123,17 @@ extension LiveInk {
         let back = undo.goneOwedWords.filter { said[$0.key]?.isEmpty == false }.map(\.value)
         guard !back.isEmpty else { return }
         back.forEach { undo.goneOwedWords[$0.entry.id] = nil }
+        undo.backByWords.formUnion(back.map(\.entry.id))
         bringBack(back.sorted { $0.entry.number < $1.entry.number }, typed: false)
         Log.write("[live-ink] words brought back \(back.count) pins esc took")
+    }
+
+    /// The last words are in for pins that words brought back: the words are the person's to keep, as on a pin Don't send
+    /// gave back, so they send nothing by themselves.
+    func keepWordsThatBroughtPinsBack() {
+        let settled = undo.backByWords.subtracting(pinsOwedWords)
+        undo.backByWords.subtract(settled)
+        for entry in pins.unsent where settled.contains(entry.id) { pins.type(entry.words, on: entry.id) }
     }
 
     // MARK: The field's own undo

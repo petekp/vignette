@@ -27,6 +27,13 @@ extension LiveWindows {
         }
     }
 
+    /// Whether `pin`, which went, would show if it came back now on `window`, its own. With that closed, it comes back on the screen.
+    func wouldShow(_ pin: LiveInk.SentPin, on window: Target?) -> Bool {
+        guard let target = window else { return true }
+        let local = Self.translated(pin.mark, by: CGVector(dx: -pin.origin.x, dy: -pin.origin.y))
+        return target.onScreen && windows[target.id]?.isAway != true && Self.fits(local, in: target.frame.size)
+    }
+
     /// The marks on windows that are back on the screen and about to show again, but for those another window covers.
     var landing: Set<Mark.ID> {
         Set(windows.values.filter { $0.onScreen && $0.minimisingSince == nil && $0.showFrom != nil }.flatMap(\.pins).map(\.mark.id)).subtracting(covered)

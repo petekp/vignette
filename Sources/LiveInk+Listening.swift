@@ -255,6 +255,7 @@ extension LiveInk {
     private func wordsCame() {
         takeNextTurn()
         showHeard()
+        keepWordsThatBroughtPinsBack()
         undo.goneOwedWords = undo.goneOwedWords.filter { pinsOwedWords.contains($0.key) }
         dropPinsKeptForNothing()
         if !fieldIsOwedWords { note?.stopListening() }

@@ -7,7 +7,7 @@ extension LiveInk {
     /// take back, so with nothing to take back it is the frontmost app's. The main run loop asks before each wait
     /// (`followChanges`). VoiceOver has commands of its own on Control-Option, so while it runs the key is left to it.
     func holdUndo() {
-        let mayUndo = isInking && press == nil && note == nil && menusWaiting == nil && !NSWorkspace.shared.isVoiceOverEnabled && undo.history.hasStep
+        let mayUndo = isInking && press == nil && note == nil && menusWaiting == nil && !NSWorkspace.shared.isVoiceOverEnabled && undo.history.hasStep(inSight: undoSight)
         let chordFlags = Settings.shared.data.liveInkChordChoice.flags
         let wanted = mayUndo || undo.repeats != nil ? HotKeySpec.carbonModifiers(chordFlags) : nil
         guard wanted != undo.key?.modifiers else { return }

@@ -97,6 +97,85 @@ final class LiveInkUndoTests: LiveInkListeningCase {
         }
     }
 
+    func testWordsThatBringACommentBackSendNoneByThemselves() throws {
+        for clicked in [a, b] {
+            let note = openNote(on: a)
+            liveInk.chord = ModifierChord([.control, .option], tag: "test", name: "the chord") { _ in }
+            putInSight([a, b])
+            liveInk.pins.write("blue", on: a)
+            liveInk.pins.place(b)
+            liveInk.notePlace = place(on: b)
+            try listen()
+            try say("wider", heard: false)
+            liveInk.closeField()
+            XCTAssertEqual(words, ["blue"])
+            transcriber?.onWords?(transcriber?.said ?? [])
+            XCTAssertEqual(words, ["blue", "wider"])
+
+            liveInk.turnedAt = Date()
+            liveInk.pins.open(clicked)
+            liveInk.note = note
+            liveInk.notePlace = place(on: clicked)
+            liveInk.showWords(of: clicked, in: note)
+            liveInk.isInking = false
+            endListening()
+            XCTAssertEqual(words, ["blue", "wider"])
+            XCTAssertEqual(liveInk.pins.sent.map(\.id), [])
+        }
+    }
+
+    private func leaveTwoComments(_ first: String, _ second: String) throws {
+        _ = try write(first, on: a)
+        liveInk.closeField()
+        liveInk.pins.place(b)
+        liveInk.pins.type(second, on: b)
+        let empty = UUID()
+        liveInk.pins.place(empty)
+        liveInk.pins.open(nil)
+        putInSight([b, empty], onWindow: 8)
+        liveInk.recordChanges()
+    }
+
+    private func showSecondWindow(_ shown: Bool) { liveInk.windows.windows[8]?.onScreen = shown }
+
+    private var kept: [String] { words.filter { !$0.isEmpty } }
+
+    func testAnUndoPassesOverACommentOutOfSightUntilItsWindowIsBack() throws {
+        try leaveTwoComments("blue", "red")
+        showSecondWindow(false)
+        liveInk.undoLastChange()
+        XCTAssertEqual(kept, ["red"])
+        liveInk.undoLastChange()
+        XCTAssertEqual(kept, ["red"])
+        showSecondWindow(true)
+        liveInk.undoLastChange()
+        XCTAssertEqual(kept, [])
+    }
+
+    func testAnUndoBringsNoCommentBackOutOfSight() throws {
+        try leaveTwoComments("blue", "red")
+        liveInk.drop(liveInk.pins.unsent.filter { $0.id == b })
+        liveInk.recordChanges()
+        showSecondWindow(false)
+        liveInk.undoLastChange()
+        XCTAssertEqual(kept, [])
+        showSecondWindow(true)
+        liveInk.undoLastChange()
+        XCTAssertEqual(kept, ["red"])
+    }
+
+    func testOneUndoOfCommentsThatWentTogetherBringsBackThoseInSight() throws {
+        try leaveTwoComments("blue", "red")
+        liveInk.drop(liveInk.pins.unsent.filter(\.hasWords))
+        liveInk.recordChanges()
+        showSecondWindow(false)
+        liveInk.undoLastChange()
+        XCTAssertEqual(kept, ["blue"])
+        showSecondWindow(true)
+        liveInk.undoLastChange()
+        XCTAssertEqual(kept, ["blue", "red"])
+    }
+
     func testACommentEscTookStaysGoneWhenNoWordsCome() throws {
         _ = openNote(on: a)
         liveInk.chord = ModifierChord([.control, .option], tag: "test", name: "the chord") { _ in }

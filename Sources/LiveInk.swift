@@ -811,6 +811,7 @@ final class LiveInk {
         veil.lift(because: "the pins were cleared")
         pins = LivePins()
         undo.goneOwedWords = [:]
+        undo.backByWords = []
         press = nil
         closeNote()
         stopListening()

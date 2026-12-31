@@ -55,12 +55,46 @@ struct LiveCommentHistory {
     private var sent: Set<Mark.ID> = []
     private var sitting: Sitting?
 
-    var count: Int { steps.filter(canUndo).count }
-    var hasStep: Bool { steps.contains(where: canUndo) }
+    var count: Int { count(inSight: { _, _ in true }) }
+    var hasStep: Bool { hasStep(inSight: { _, _ in true }) }
     /// Whether there is a comment that could have changed.
     var isFollowing: Bool { sitting != nil || !settled.isEmpty }
 
-    private func canUndo(_ step: [Change]) -> Bool { step.contains { !sent.contains($0.id) } }
+    /// Whether the person sees this comment, or would see it once it came back: `gone` is then the pin as it was.
+    typealias Sight = (_ id: Mark.ID, _ gone: LiveInk.SentPin?) -> Bool
+
+    func count(inSight: Sight) -> Int {
+        var count = 0
+        walk(inSight: inSight) { _, _ in
+            count += 1
+            return true
+        }
+        return count
+    }
+
+    func hasStep(inSight: Sight) -> Bool {
+        var found = false
+        walk(inSight: inSight) { _, _ in
+            found = true
+            return false
+        }
+        return found
+    }
+
+    /// Visits the steps that count, newest first, until `visit` answers false, each with the comments it would change: those
+    /// not sent and `inSight`. One comment's steps all count or none does, so they are taken back in order.
+    private func walk(inSight: Sight, visit: (_ index: Int, _ ids: Set<Mark.ID>) -> Bool) {
+        var counts: [Mark.ID: Bool] = [:]
+        for index in steps.indices.reversed() {
+            var ids: Set<Mark.ID> = []
+            for change in steps[index] where !sent.contains(change.id) {
+                let inSight = counts[change.id] ?? inSight(change.id, settled[change.id] == nil ? change.before?.pin : nil)
+                counts[change.id] = inSight
+                if inSight { ids.insert(change.id) }
+            }
+            if !ids.isEmpty, !visit(index, ids) { return }
+        }
+    }
 
     /// How the comments are now: the `unsent` pins and those `asked` about, with the field and its keys on `field`. `there`
     /// are the unsent pins, those with no place on a screen included.
@@ -105,15 +139,22 @@ struct LiveCommentHistory {
         steps.append(step)
         guard steps.count > Self.mostSteps else { return }
         steps.removeFirst(steps.count - Self.mostSteps)
-        let known = Set(steps.joined().map(\.id))
-        sent.formIntersection(known)
-        settled = settled.filter { known.contains($0.key) || !sent.contains($0.key) }
+        let forgotten = sent.subtracting(steps.joined().map(\.id))
+        sent.subtract(forgotten)
+        forgotten.forEach { settled[$0] = nil }
     }
 
-    /// The newest step that can be taken back, which is gone from here then.
-    mutating func undo() -> [Change]? {
-        guard let index = steps.lastIndex(where: canUndo) else { return nil }
-        let changes = steps.remove(at: index).filter { !sent.contains($0.id) }
+    /// The newest step that counts, which is gone from here then, but for its comments out of sight.
+    mutating func undo(inSight: Sight = { _, _ in true }) -> [Change]? {
+        var newest: (index: Int, ids: Set<Mark.ID>)?
+        walk(inSight: inSight) { index, ids in
+            newest = (index, ids)
+            return false
+        }
+        guard let (index, ids) = newest else { return nil }
+        let changes = steps[index].filter { ids.contains($0.id) }
+        steps[index].removeAll { ids.contains($0.id) }
+        if steps[index].isEmpty { steps.remove(at: index) }
         for change in changes { settled[change.id] = change.before }
         return changes
     }
