@@ -61,17 +61,43 @@ final class LiveHandOffTests: XCTestCase {
         XCTAssertLessThan(try strength(of: window), 0.5 / 255)
     }
 
-    func testAPinThatCrossesToItsWindowNeverFadesOrFlaresEvenWhenOneCopyIsTwoRefreshesLate() {
-        for glass in [Float(0.2), 0.5, 0.75, 0.9] {
-            for late in -2...2 {
-                for step in 0...(PinHandOff.Crossing.steps + 2) {
-                    let over = glass * PinHandOff.Crossing(step: step).surface, under = glass * PinHandOff.Crossing(step: step - late).window
-                    XCTAssertEqual(1 - (1 - over) * (1 - under), glass, accuracy: 0.2)
-                }
-            }
+    private func crossing(after refreshes: Int, at tip: CGPoint = .zero) -> PinCrossing {
+        var crossing = PinCrossing(at: tip)
+        for _ in 0..<refreshes { crossing.refresh(at: tip, isDrawnOnWindow: true, hasGrown: true) }
+        return crossing
+    }
+
+    func testAPinCrossesOnceItsWindowDrewItAndItHasGrown() {
+        var crossing = PinCrossing(at: .zero)
+        for _ in 0..<20 { crossing.refresh(at: .zero, isDrawnOnWindow: false, hasGrown: true) }
+        for _ in 0..<20 { crossing.refresh(at: .zero, isDrawnOnWindow: true, hasGrown: false) }
+        XCTAssertEqual(crossing.onWindow, 0)
+        for _ in 0..<CopyCrossing.steps { crossing.refresh(at: .zero, isDrawnOnWindow: true, hasGrown: true) }
+        XCTAssertEqual(crossing.onSurface, 0)
+        XCTAssertFalse(crossing.isOver)
+        crossing.refresh(at: .zero, isDrawnOnWindow: true, hasGrown: true)
+        XCTAssertTrue(crossing.isOver)
+    }
+
+    func testAPinWhoseWindowKeepsMovingStaysOnTheSurfaceAlone() {
+        var crossing = PinCrossing(at: .zero)
+        for x in 1...60 {
+            crossing.refresh(at: CGPoint(x: x, y: 0), isDrawnOnWindow: true, hasGrown: true)
+            XCTAssertEqual(crossing.onWindow, 0)
+            XCTAssertEqual(crossing.onSurface, 1, accuracy: 0.0001)
         }
-        XCTAssertEqual(PinHandOff.Crossing(step: 0).surface, 1)
-        XCTAssertEqual(PinHandOff.Crossing(step: PinHandOff.Crossing.steps).surface, 0)
+    }
+
+    func testAPinWhoseWindowMovesAsItsCopiesCrossShowsTheStrongerCopyAlone() {
+        for refreshes in 7...17 {
+            var crossing = crossing(after: refreshes)
+            XCTAssertGreaterThan(crossing.onWindow, 0)
+            XCTAssertGreaterThan(crossing.onSurface, 0)
+            let windowIsStronger = crossing.onWindow > crossing.onSurface + 0.0001
+            crossing.refresh(at: CGPoint(x: 5, y: 0), isDrawnOnWindow: true, hasGrown: true)
+            XCTAssertEqual(crossing.onWindow, windowIsStronger ? 1 : 0, accuracy: 0.0001)
+            XCTAssertEqual(crossing.onSurface, windowIsStronger ? 0 : 1, accuracy: 0.0001)
+        }
     }
 
     func testAPinWhoseWindowClosesDuringTheHandOffIsDrawnOnceWhereItIsLaidOut() throws {

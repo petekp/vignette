@@ -1,34 +1,57 @@
 import AppKit
 import QuartzCore
 
-/// A pin drawn on the screens' surfaces goes onto a window. What the window's overlay draws can reach the
-/// display a refresh or two after a change on a surface does, so no one refresh can swap the copies. The surfaces keep
-/// theirs up, the only one that can be seen, until the overlay's was drawn all but clear and the marker has stopped growing.
-/// Then the two cross in small steps (`Crossing`), and one that shows late is a step behind.
-@MainActor
-final class PinHandOff: NSObject {
+/// How far a pin has crossed from the surfaces' copy to its window's.
+struct PinCrossing {
     /// The first refresh can come before the commit that draws the overlay's copy, and a new window came up as many as
     /// two refreshes after the commit that filled it.
     private static let refreshes = 6
+    /// How far the pin may move as its copies cross, in points, as for a sent comment's (`SentPinsCrossing`).
+    private static let sways: CGFloat = 0.75
 
-    /// How strongly the two copies show, the surfaces' over the window's, as one goes and the other comes.
-    struct Crossing: Equatable {
-        static let steps = 12
-        /// How opaque the glass is taken to be. A marker's body is about 0.75 and its light less, so together the copies look
-        /// close to one all the way: two at their whole strength would be brighter, and two at half a dip.
-        private static let density: Float = 0.7
+    /// Where the pin was when it last moved.
+    private var tip: CGPoint
+    private var left = PinCrossing.refreshes
+    /// The steps of the `CopyCrossing` taken.
+    private var step = 0
+    /// The last step has had a refresh of its own to show in.
+    private(set) var isOver = false
 
-        let window: Float
-        var surface: Float { (1 - window) / (1 - Self.density * window) }
+    init(at tip: CGPoint) { self.tip = tip }
 
-        init(step: Int) { window = Float(min(max(step, 0), Self.steps)) / Float(Self.steps) }
+    var onSurface: Float { CopyCrossing(step: step).over }
+    var onWindow: Float { CopyCrossing(step: step).under }
+
+    /// One refresh, with the pin at `tip` now. The display can show the two windows' copies of a pin that moves apart, so they
+    /// cross only while it stands still. Once it moves, the stronger copy shows alone.
+    mutating func refresh(at tip: CGPoint, isDrawnOnWindow: Bool, hasGrown: Bool) {
+        let moves = hypot(tip.x - self.tip.x, tip.y - self.tip.y) > Self.sways
+        if moves { self.tip = tip }
+        if step == CopyCrossing.steps {
+            isOver = true
+        } else if moves, step > CopyCrossing.steps / 2 {
+            step = CopyCrossing.steps
+        } else if moves {
+            step = 0
+            left = Self.refreshes
+        } else if left > 0 {
+            if isDrawnOnWindow { left -= 1 }
+        } else if hasGrown {
+            step += 1
+        }
     }
+}
 
+/// A pin drawn on the screens' surfaces goes onto a window. What the window's overlay draws can reach the
+/// display a refresh or two after a change on a surface does, so no one refresh can swap the copies. The surfaces keep
+/// theirs up, the only one that can be seen, until the overlay's was drawn all but clear and the marker has stopped growing.
+/// Then the two cross in small steps (`PinCrossing`).
+@MainActor
+final class PinHandOff: NSObject {
     let pin: Mark.ID
     /// Where the surfaces' copy was drawn: the pin's tip, in global top-left points.
     let tip: CGPoint
-    private var left = PinHandOff.refreshes
-    private var step = 0
+    private(set) var crossing: PinCrossing
     private var link: ScreenLink?
     private let refreshed: (PinHandOff) -> Void
 
@@ -36,6 +59,7 @@ final class PinHandOff: NSObject {
         self.pin = pin
         self.tip = tip
         self.refreshed = refreshed
+        crossing = PinCrossing(at: tip)
         super.init()
         let appKitTip = CGPoint(x: tip.x, y: StateReport.primaryHeight - tip.y)
         link = ScreenLink(self, #selector(refresh)) {
@@ -43,20 +67,13 @@ final class PinHandOff: NSObject {
         }
     }
 
-    var crossing: Crossing { Crossing(step: step) }
-    /// The last step has had a refresh of its own to show in.
-    var isOver: Bool { step > Crossing.steps }
+    func cross(at tip: CGPoint) {
+        crossing.refresh(at: tip, isDrawnOnWindow: !HeldPins.shared.isWaiting(pin), hasGrown: PinLift.of(pin) == nil)
+    }
 
     func stop() { link?.invalidate() }
 
-    @objc private func refresh() {
-        if left > 0 {
-            if !HeldPins.shared.isWaiting(pin) { left -= 1 }
-        } else if PinLift.of(pin) == nil {
-            step += 1
-        }
-        refreshed(self)
-    }
+    @objc private func refresh() { refreshed(self) }
 }
 
 /// Draws the pins held back while another layer shows them, one a refresh in number order: five drawn in one step miss a frame.
@@ -122,12 +139,13 @@ extension LiveInk {
         if let tip = onWindow.mark.livePin?.tip {
             let offset = CGPoint(x: tip.x - handOff.tip.x, y: tip.y - handOff.tip.y)
             surfaces.forEach { $0.overlay.marks.moveHandedOff(handOff.pin, by: offset) }
+            handOff.cross(at: tip)
         }
-        if handOff.isOver || !onWindow.shown { return end(handOff) }
         let crossing = handOff.crossing
-        guard crossing.window > 0 else { return }
-        windows.marksLayers.forEach { $0.showHeldBack(handOff.pin, at: crossing.window) }
-        surfaces.forEach { $0.overlay.marks.showHandedOff(handOff.pin, at: crossing.surface) }
+        if crossing.isOver || !onWindow.shown { return end(handOff) }
+        guard !HeldPins.shared.isWaiting(handOff.pin) else { return }
+        windows.marksLayers.forEach { $0.showHeldBack(handOff.pin, at: crossing.onWindow) }
+        surfaces.forEach { $0.overlay.marks.showHandedOff(handOff.pin, at: crossing.onSurface) }
     }
 
     private func end(_ handOff: PinHandOff) {

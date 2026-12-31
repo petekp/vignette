@@ -125,10 +125,11 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   order, and each pin's hand-off waits for its own. Pins that Don't send puts back come the same way, under their copies.
   Pins that stay on the screen when their window closes have no copy to wait under, so they are drawn at once.
   Six refreshes later, and once the marker has stopped growing, the two cross in twelve steps, one a refresh
-  (`PinHandOff.Crossing`). Swapped in one refresh, the pin was missing for a frame in 20 of 108 releases, 19 of them
+  (`PinCrossing`, with the strengths of `CopyCrossing`). Swapped in one refresh, the pin was missing for a frame in 20 of 108 releases, 19 of them
   while its marker still grew (filmed at 60 Hz, 2026-12-30). In small steps a copy that shows late is a step behind.
-  Two copies of the glass add up, so the surface's stays stronger than what the overlay's still lacks, by as much as
-  one takes of the other. The surface's drawing goes under its other marks at the release,
+  The display can show the two copies of a pin that moves apart, so they cross only once its window has stood still for
+  six refreshes. A window that moves as they cross ends it at once: past the middle the pin goes to its window, and before
+  it the surface's copy is whole again and waits. The surface's drawing goes under its other marks at the release,
   where the overlay is, so the two look the same when they change places. The surface stays at the inking
   level until then, since a window of Vignette's own can be above its resting level.
   The mark itself is on the window from the release on, so a click, the comment field, VoiceOver and `[state]`
